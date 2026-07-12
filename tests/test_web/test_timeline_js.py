@@ -10,7 +10,6 @@ loading the real timeline-math.js alongside. Skips without node.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -201,7 +200,7 @@ console.log('OK');
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_timeline_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -41,7 +40,7 @@ def test_realtime_static_assets_are_referenced_in_load_order() -> None:
     assert html.index('src="realtime-dashboard.js"') < html.index('src="app.js"')
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
     source = (STATIC_DIR / "api-client.js").read_text()
     script = textwrap.dedent(
@@ -111,7 +110,7 @@ def test_mobile_header_controls_have_realtime_overflow_guard() -> None:
     assert "overflow-wrap: anywhere;" in source
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -> None:
     source = (STATIC_DIR / "realtime-dashboard.js").read_text()
     script = textwrap.dedent(
@@ -263,7 +262,7 @@ def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_dashboard_exercise_slot_says_recording_while_running() -> None:
     """With no exercise selected the exercise slot used to read "live preview"
     for the whole take — even while a session recorded. The idle label is
@@ -401,7 +400,7 @@ def test_realtime_dashboard_exercise_slot_says_recording_while_running() -> None
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
     source = (STATIC_DIR / "realtime-dashboard.js").read_text()
     script = textwrap.dedent(
@@ -518,7 +517,7 @@ def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> None:
     source = (STATIC_DIR / "realtime-dashboard.js").read_text()
     script = textwrap.dedent(
@@ -729,7 +728,7 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
     assert result["noSignalDetail"] == "live_preview, unvoiced"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
     """The 30s "still running" hint must survive arming the 120s control timeout.
 
@@ -873,7 +872,7 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_mic_capture_worklet_posts_pcm_buffer_in_message_data() -> None:
     """The worklet must put the PCM ArrayBuffer in the message data, not only the
     transfer list, or the client reads ``event.data.buffer`` as undefined and
@@ -934,7 +933,7 @@ def test_mic_capture_worklet_posts_pcm_buffer_in_message_data() -> None:
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_client_resumes_suspended_audio_context() -> None:
     """A suspended AudioContext must be resumed, or the worklet never captures audio."""
     source = (STATIC_DIR / "realtime-client.js").read_text()
@@ -1037,7 +1036,7 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
     assert result == {"resumeCalls": 1, "state": "running"}
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_client_emits_on_started_when_server_confirms() -> None:
     """The client must emit ``onStarted`` when the server's ``started`` frame lands.
 
@@ -1155,7 +1154,7 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
     }
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required")
+@pytest.mark.requires_node
 def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None:
     """A ``packet_batch`` frame must emit one ``onPacket`` per packet, in order.
 

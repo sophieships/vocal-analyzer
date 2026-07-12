@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 import textwrap
 from pathlib import Path
@@ -35,7 +34,7 @@ def _extract_function_source(source: str, signature: str) -> str:
     raise ValueError(f"Could not extract function body for: {signature}")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_load_results_preserves_partial_results_when_summary_render_fails() -> None:
     result = _run_load_results_scenario(
         {
@@ -327,7 +326,7 @@ def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     assert "!dashboard.classList.contains('sidebar-collapsed')" in source
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_export_session_json_handles_non_json_error_response() -> None:
     result = _run_download_helper_scenario(
         "export",
@@ -343,7 +342,7 @@ def test_export_session_json_handles_non_json_error_response() -> None:
     assert result["statusMessages"] == ["Failed to export session JSON: Export request failed."]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_download_session_audio_reports_failed_response_without_anchor() -> None:
     result = _run_download_helper_scenario(
         "audio",
@@ -365,7 +364,7 @@ def test_download_session_audio_reports_failed_response_without_anchor() -> None
     ]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_download_session_audio_streams_after_successful_head_probe() -> None:
     result = _run_download_helper_scenario(
         "audio",
@@ -389,7 +388,7 @@ def test_download_session_audio_streams_after_successful_head_probe() -> None:
     assert result["statusMessages"] == ["Downloading session audio..."]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_load_results_combines_render_warnings_with_transcript_status_message() -> None:
     result = _run_load_results_scenario(
         {
@@ -406,7 +405,7 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
     assert result["transcriptClearCalls"] == 1
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_load_results_adds_resolved_whisper_backend_to_transport_meta() -> None:
     result = _run_load_results_scenario(
         {
@@ -428,7 +427,7 @@ def test_load_results_adds_resolved_whisper_backend_to_transport_meta() -> None:
     assert result["transportMetaText"] == "Whisper small · auto -> mlx"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     result = _run_load_results_scenario(
         {
@@ -653,14 +652,14 @@ def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
     return json.loads(completed.stdout.strip())
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_apply_preferred_zoom_honors_full_preference() -> None:
     # The whole point of the wiring (decision #11): a saved 'full' default opens
     # the timeline at full, not phrase.
     assert _run_apply_preferred_zoom('{"display": {"default_timeline_zoom": "full"}}') == ["full"]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     # No prefs loaded, and prefs present but missing the display field, both fall
     # back to phrase rather than passing undefined to setZoomMode.
@@ -731,7 +730,7 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
     return json.loads(completed.stdout.strip())
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_session_audio_loads_from_session_endpoint() -> None:
     # A persisted session's job has expired, so its audio must come from the
     # session endpoint — else the player stays at "00:00 / 00:00" (the bug).
@@ -742,13 +741,13 @@ def test_session_audio_loads_from_session_endpoint() -> None:
     assert result["reanalyzeDisplay"] == ""  # visible when a re-run is possible
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_job_audio_loads_from_job_endpoint() -> None:
     result = _run_load_audio_scenario(session=False)
     assert result["audioUrl"] == "/api/v1/jobs/job-1/audio"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_session_without_audio_skips_request_and_disables_transport() -> None:
     # has_audio:false means playback is impossible — the client must not fire
     # a doomed audio request, and the transport must disable with the note.
@@ -892,7 +891,7 @@ def _run_download_helper_scenario(
     return json.loads(completed.stdout.strip())
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     """setTransportAudio must disable play/speed/scrub and label the bar.
 
@@ -1004,7 +1003,7 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     assert enabled["available"] is True
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_transport_meta_built_from_stored_result() -> None:
     """The meta line reads "duration · sample rate · analyzed date" from the
     stored analysis result, so a history session whose audio sidecar is gone

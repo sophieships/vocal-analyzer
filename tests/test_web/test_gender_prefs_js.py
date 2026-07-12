@@ -8,7 +8,6 @@ runs under Node without jsdom. Skips when node is unavailable.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -177,7 +176,7 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_gender_prefs_resolver(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")

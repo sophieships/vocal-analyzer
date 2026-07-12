@@ -72,6 +72,7 @@ testpaths = ["tests"]
 pythonpath = ["src", "."]
 markers = [
     "regression: local benchmark regression suite",
+    "requires_node: frontend JS test that shells out to a `node` runtime; skips locally when node is absent, but fails when VOCAL_REQUIRE_GOLDEN=1 so CI cannot silently drop the coverage",
 ]
 
 [tool.ruff]
