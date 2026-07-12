@@ -169,6 +169,68 @@ def test_history_respects_limit_option(tmp_path, monkeypatch) -> None:
     assert "oldest" not in output
 
 
+# --- corrupt-session resilience (M15) --------------------------------------
+
+
+def _seed_corrupt_session(store: JobStore, *, label: str, created_at: str) -> Job:
+    """Persist a ``done`` analyze job whose analysis blob won't parse."""
+    job = (
+        Job.new(input={}, audio_path="/tmp/bad.wav", filename="bad.wav", label=label)
+        .with_updates(
+            status="done",
+            phase="done",
+            message="Complete",
+            result={"analysis": {"truncated": True}},
+        )
+        .with_updates(created_at=created_at)
+    )
+    store.create(job)
+    return job
+
+
+def test_history_skips_corrupt_session(tmp_path, monkeypatch) -> None:
+    """One unparseable session must not crash the whole history listing."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(tmp_path, monkeypatch)  # empty, patched in
+    _seed_session(
+        store, label="good take", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+    bad = _seed_corrupt_session(
+        store, label="bad take", created_at=datetime(2026, 1, 1, 13, 0, tzinfo=UTC).isoformat()
+    )
+
+    result = runner.invoke(app, ["history"])
+
+    assert result.exit_code == 0, result.output
+    assert "good take" in result.output.replace("\n", " ")
+    # The bad session is named on stderr and dropped from the table.
+    assert bad.id in result.stderr
+    assert "skipping unreadable session" in result.stderr
+
+
+def test_compare_last_skips_corrupt_session(tmp_path, monkeypatch) -> None:
+    """`compare --last` compares the readable sessions around a corrupt one."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(tmp_path, monkeypatch)
+    _seed_session(
+        store, label="older", created_at=datetime(2026, 1, 1, 10, 0, tzinfo=UTC).isoformat()
+    )
+    _seed_corrupt_session(
+        store, label="corrupt", created_at=datetime(2026, 1, 1, 11, 0, tzinfo=UTC).isoformat()
+    )
+    _seed_session(
+        store, label="newer", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+
+    result = runner.invoke(app, ["compare", "--last", "3"])
+
+    assert result.exit_code == 0, result.output
+    assert "skipping unreadable session" in result.stderr
+    output = result.output.replace("\n", " ")
+    assert "older" in output
+    assert "newer" in output
+
+
 # --- _analysis_from_job helper ---------------------------------------------
 
 
@@ -465,7 +527,7 @@ def test_compare_guard_needs_two_sessions(tmp_path, monkeypatch) -> None:
     result = runner.invoke(app, ["compare"])
 
     assert result.exit_code == 0
-    assert "Need at least 2 sessions to compare" in result.output
+    assert "Need at least 2 readable sessions to compare" in result.output
 
 
 def test_compare_falls_back_to_created_at_label_when_unlabelled(tmp_path, monkeypatch) -> None:

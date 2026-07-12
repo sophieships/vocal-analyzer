@@ -18,6 +18,24 @@ def _analysis_from_job(job: Job) -> AnalysisResult:
     return AnalysisResult.from_dict(job.result["analysis"])
 
 
+def _safe_analysis_from_job(job: Job) -> AnalysisResult | None:
+    """Parse a job's analysis, warning and returning None on a corrupt blob.
+
+    A single truncated or schema-drifted saved session must not crash the
+    whole ``history``/``compare`` listing: ``AnalysisResult.from_dict`` raises
+    (e.g. ``KeyError`` on a truncated blob), so callers that scan many
+    sessions skip the bad row and keep going, naming it on stderr.
+    """
+    try:
+        return _analysis_from_job(job)
+    except (KeyError, ValueError, TypeError) as exc:
+        typer.echo(
+            f"Warning: skipping unreadable session {job.id} ({exc}).",
+            err=True,
+        )
+        return None
+
+
 def _list_sessions(store: JobStore, *, limit: int) -> list[Job]:
     jobs, _ = store.list(
         kind="analyze",
@@ -52,7 +70,9 @@ def history(
 
     rows: list[HistoryRow] = []
     for s in sessions:
-        result = _analysis_from_job(s)
+        result = _safe_analysis_from_job(s)
+        if result is None:
+            continue
         date_str = s.created_at[:10]  # ISO date portion
         rows.append(
             {
@@ -64,6 +84,10 @@ def history(
                 "hnr": result.harmonicity.mean_hnr_db,
             }
         )
+
+    if not rows:
+        console.print("[dim]No readable sessions to show.[/dim]")
+        raise typer.Exit()
 
     render_history(rows)
 
@@ -124,23 +148,22 @@ def compare(
         render_comparison(label_a, result_a, label_b, result_b)
         return
 
-    # Compare last N sessions
+    # Compare last N sessions. Parse each defensively so one corrupt saved
+    # blob can't crash the comparison — skip it (with a stderr warning) and
+    # compare the readable ones, most-recent-first order preserved.
     sessions = _list_sessions(storage, limit=last)
-    if len(sessions) < 2:
+    readable = [
+        (session.label or session.created_at[:10], analysis)
+        for session in sessions
+        if (analysis := _safe_analysis_from_job(session)) is not None
+    ]
+    if len(readable) < 2:
         console.print(
-            "[dim]Need at least 2 sessions to compare. "
+            "[dim]Need at least 2 readable sessions to compare. "
             "Run 'vocal-analyzer analyze <file>' a few times first.[/dim]"
         )
         raise typer.Exit()
-    # sessions are most-recent-first, compare oldest to newest
-    session_a = sessions[-1]
-    session_b = sessions[0]
-
-    label_a = session_a.label or session_a.created_at[:10]
-    label_b = session_b.label or session_b.created_at[:10]
-    render_comparison(
-        label_a,
-        _analysis_from_job(session_a),
-        label_b,
-        _analysis_from_job(session_b),
-    )
+    # readable is most-recent-first, compare oldest to newest
+    label_a, result_a = readable[-1]
+    label_b, result_b = readable[0]
+    render_comparison(label_a, result_a, label_b, result_b)
