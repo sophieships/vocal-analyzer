@@ -113,7 +113,7 @@ by theme rather than one line per PR.
 
 - Cut test + CI wall time ~4–6x and CLI cold start ~2x; gate the whisper
   backend selector on server capabilities.
-- Enforce a coverage floor, test on Python 3.12, make generated assets and
+- Enforce a coverage floor, test on Python 3.11–3.13, make generated assets and
   the committed CSS bundle deterministic, and add a benchmark baseline gate
   with a recoverable scheduled PVQD run.
 - Refactor the web layer (raise-style structured errors, split `api.py` into

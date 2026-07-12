@@ -57,7 +57,7 @@ Once a session loads, a transport bar appears:
 - A **back** chevron closes the recording and returns to the library.
 - **Play / pause**, a **time display** (`00:00 / 00:00`), and a **scrub**
   slider that is kept in sync with the timeline below.
-- A **speed** button (1× / slower) for close listening.
+- A **speed** button that cycles 0.5×–2× for close (or quick) listening.
 - **Re-analyze** re-runs the analysis on this recording with your current
   settings, preserving the original.
 

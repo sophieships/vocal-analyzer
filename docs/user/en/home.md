@@ -96,5 +96,5 @@ The web app is an installable **PWA**. If your browser offers to install
 it, Home becomes a standalone app window, and — thanks to an offline app
 shell — a cold launch without a network shows the app rather than a browser
 error page. Live analysis still needs the local server running. See
-[Remote access and deployment](/docs/storage-privacy) for how the app is
+[Storage and privacy](/docs/storage-privacy) for how the app is
 served.
