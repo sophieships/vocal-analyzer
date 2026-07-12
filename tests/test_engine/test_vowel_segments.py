@@ -353,6 +353,47 @@ def test_measure_aligned_vowel_segments_rejects_short_or_unvoiced_segments() -> 
     )
 
 
+def test_measure_aligned_vowel_segments_drops_out_of_band_f3() -> None:
+    """An F3 above the Burg ceiling is impossible and is discarded, not averaged.
+
+    Mirrors the #421 Linux CI defect where an out-of-band formant reading
+    leaked into a per-vowel median. With the ceiling guard the spurious F3
+    is dropped (f3 becomes None); without a ceiling the same reading survives.
+    """
+    aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.2, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    formant = _SequenceFormant(
+        {1: [500.0] * 20, 2: [1600.0] * 20, 3: [14050.9] * 20},
+    )
+
+    guarded = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+        ceiling_hz=6500.0,
+    )
+    assert len(guarded) == 1
+    assert guarded[0].f1 == 500.0
+    assert guarded[0].f3 is None
+
+    unguarded_formant = _SequenceFormant(
+        {1: [500.0] * 20, 2: [1600.0] * 20, 3: [14050.9] * 20},
+    )
+    unguarded = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        unguarded_formant,  # type: ignore[arg-type]
+        sound_duration=1.0,
+    )
+    assert len(unguarded) == 1
+    assert unguarded[0].f3 == 14050.9
+
+
 def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
     aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
     voiced_info = VoicedFrameInfo(
