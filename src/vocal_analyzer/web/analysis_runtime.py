@@ -503,7 +503,9 @@ def _watchdog_check(now: float | None = None) -> None:
                         row.id,
                         WATCHDOG_TIMEOUT_SECONDS,
                     )
-            except OSError:
+            except (OSError, sqlite3.Error):
+                # A transient DB error (e.g. locked) on one held delete must not
+                # abort the sweep or bubble a 500 out of the calling route.
                 logger.exception("Watchdog: failed to delete stale held job %s.", row.id)
             continue
         _flip_stale_job_to_error(row.id, from_status=row.status)
@@ -582,7 +584,9 @@ def reconcile_abandoned_jobs() -> None:
                         "Reconcile: deleted held job %s from a previous process.",
                         row.id,
                     )
-            except OSError:
+            except (OSError, sqlite3.Error):
+                # Isolate the sweep: one held delete failing (e.g. a locked DB)
+                # must not abort reconciling the remaining abandoned jobs.
                 logger.exception("Reconcile: failed to delete held job %s.", row.id)
             continue
         try:

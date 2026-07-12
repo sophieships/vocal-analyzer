@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import time
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -1407,6 +1408,38 @@ def test_result_returns_409_until_job_finishes(client):
     assert "result" not in resp.json()
 
 
+def test_get_job_does_not_duplicate_result_or_shadow_envelope(client):
+    """M4: the result blob rides only under ``result`` — it is not merged into
+    the top level (no doubled payload), and result keys never shadow envelope
+    fields (status/error/label)."""
+    # A result blob that deliberately collides with envelope keys.
+    _seed_job(
+        "done-m4",
+        status="done",
+        filename="voice.wav",
+        result={
+            "analysis": {"pitch": {}},
+            "ranges": {"pitch": {}},
+            "status": "SHADOW",
+            "error": "SHADOW",
+            "label": "SHADOW",
+        },
+    )
+
+    body = client.get("/api/v1/jobs/done-m4").json()
+
+    # Result keys are not merged onto the top level.
+    assert "analysis" not in body
+    assert "ranges" not in body
+    # Envelope fields win over same-named result keys.
+    assert body["status"] == "done"
+    assert body["error"] is None
+    assert body["label"] == "voice.wav"
+    # The blob is still served, once, under "result".
+    assert body["result"]["analysis"] == {"pitch": {}}
+    assert body["result"]["status"] == "SHADOW"
+
+
 def test_audio_unknown_job(client):
     """Requesting audio for a non-existent job should return 404."""
     resp = client.get("/api/v1/jobs/nonexistent/audio")
@@ -2710,7 +2743,8 @@ def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
 
 
 def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client, monkeypatch):
-    """H2: a worker that lands ``done`` between scan and flip keeps its result."""
+    """H2: a worker that lands ``done`` between scan and flip keeps its result,
+    and the lost flip publishes no phantom ``error`` event over SSE/WS."""
     now = 10_000.0
     _seed_job("racer", status="analyzing", last_heartbeat=0.0)
     store = analysis_runtime._get_job_store()
@@ -2725,12 +2759,26 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
     monkeypatch.setattr(store, "list_active", racing_list_active)
 
-    analysis_runtime._watchdog_check(now=now)
+    subscriber = analysis_runtime._event_bus.subscribe("racer")
+    try:
+        analysis_runtime._watchdog_check(now=now)
+    finally:
+        analysis_runtime._event_bus.unsubscribe("racer", subscriber)
 
     job = store.get("racer")
     assert job is not None
     assert job.status == "done"
     assert job.result == {"ok": True}
+
+    # The losing flip must not emit an error event onto a job the client already
+    # saw resolve to done: the watchdog transition returns None and stays silent.
+    events = []
+    while True:
+        try:
+            events.append(subscriber.get_nowait())
+        except queue.Empty:
+            break
+    assert not any(event.type == "error" for event in events)
 
 
 def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
@@ -2750,6 +2798,11 @@ def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
     analysis_runtime._expire_jobs()
 
     assert calls == 1  # subsequent request-triggered sweeps are throttled out
+
+    # An explicit now= (tests driving a fixed clock) always bypasses the throttle.
+    analysis_runtime._expire_jobs(now=123.0)
+    analysis_runtime._expire_jobs(now=124.0)
+    assert calls == 3
 
 
 # ── Session persistence + load endpoints ──────────────────────
@@ -4615,6 +4668,28 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
 
     assert analysis_runtime._get_job_store().get("held-stale") is None
     assert not audio.exists()
+
+
+def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypatch):
+    """A transient DB error deleting one stale hold must be isolated: the sweep
+    keeps going (and never bubbles a 500 out of the calling route)."""
+    import sqlite3
+
+    now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
+    _seed_job("held-boom", status="held", last_heartbeat=100.0)
+    _seed_job("stuck-after", status="analyzing", last_heartbeat=100.0)
+    store = analysis_runtime._get_job_store()
+
+    def boom(job_id, status):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "delete_if_status", boom)
+
+    # Must not raise despite the held-delete failing.
+    analysis_runtime._watchdog_check(now=now)
+
+    # The other stale job is still flipped — the sweep was not aborted.
+    assert analysis_runtime._get_job_snapshot("stuck-after")["status"] == "error"
 
 
 def test_watchdog_leaves_fresh_held_jobs_alone(client):
