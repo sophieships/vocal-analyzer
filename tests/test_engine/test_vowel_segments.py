@@ -9,6 +9,7 @@ import pytest
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch
 from vocal_analyzer.engine.vowel_segments import (
     _classify_vowel,
+    _expand_and_validate_segment,
     _merge_overlapping,
     compute_weighted_formants,
     detect_vowel_segments,
@@ -392,6 +393,68 @@ def test_measure_aligned_vowel_segments_drops_out_of_band_f3() -> None:
     )
     assert len(unguarded) == 1
     assert unguarded[0].f3 == 14050.9
+
+
+def test_measure_aligned_vowel_segments_excludes_out_of_band_survivors() -> None:
+    """A run of out-of-band F2 readings drops its paired F1 samples too, so the
+    surviving in-band samples alone drive the median. Without the guard the same
+    impossible spread makes the segment fail the CV stability check entirely."""
+    aligned = [AlignedVowelSegment(label="AA", start=0.1, end=0.2)]
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.1, 0.2, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    values = {1: [500.0] * 20, 2: [1600.0] * 12 + [14050.9] * 8, 3: [2500.0] * 20}
+
+    guarded = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        _SequenceFormant(values),  # type: ignore[arg-type]
+        sound_duration=1.0,
+        ceiling_hz=6500.0,
+    )
+    assert len(guarded) == 1
+    assert guarded[0].f1 == 500.0
+    assert guarded[0].f2 == 1600.0
+    assert guarded[0].f3 == 2500.0
+
+    unguarded = measure_aligned_vowel_segments(
+        aligned,
+        voiced_info,
+        _SequenceFormant(values),  # type: ignore[arg-type]
+        sound_duration=1.0,
+    )
+    assert unguarded == []
+
+
+def test_expand_and_validate_segment_drops_out_of_band_f3() -> None:
+    """The heuristic detect path guards through _expand_and_validate_segment:
+    an out-of-band F3 is discarded while stable in-band F1/F2 keep the segment."""
+
+    class _FlatIntensity:
+        def get_value(self, _time: float) -> float:
+            return 70.0
+
+    class _FlatSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    formant = _SequenceFormant(
+        {1: [500.0] * 400, 2: [1600.0] * 400, 3: [14050.9] * 400},
+    )
+
+    segment = _expand_and_validate_segment(
+        0.5,
+        _FlatIntensity(),  # type: ignore[arg-type]
+        formant,  # type: ignore[arg-type]
+        lambda _time: True,
+        _FlatSound(),  # type: ignore[arg-type]
+        ceiling_hz=6500.0,
+    )
+    assert segment is not None
+    assert segment.f1 == 500.0
+    assert segment.f3 is None
 
 
 def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:

@@ -82,11 +82,11 @@ def detect_vowel_segments(
             building a local Burg object.
         max_number_of_formants: Number of formants to track when building
             a local Burg object.
-        ceiling_hz: Burg ceiling that produced ``formant``, used to discard
-            out-of-band readings (see ``is_formant_within_ceiling``). Defaults
-            to ``max_formant`` when a local Burg object is built, and to no
-            upper guard when a precomputed ``formant`` is passed without its
-            ceiling.
+        ceiling_hz: Burg ceiling that produced a precomputed ``formant``, used
+            to discard out-of-band readings (see ``is_formant_within_ceiling``).
+            Ignored when a local Burg object is built (its ``max_formant``
+            ceiling is used); ``None`` with a precomputed ``formant`` means no
+            upper guard.
 
     Returns:
         List of detected VowelSegment objects, sorted by start time.
@@ -100,7 +100,9 @@ def detect_vowel_segments(
             maximum_formant=max_formant,
             max_number_of_formants=max_number_of_formants,
         )
-        plausibility_ceiling = max_formant if ceiling_hz is None else ceiling_hz
+        # A locally built object's ceiling is max_formant, so guard against
+        # that; a ceiling_hz meant for a reused object does not apply here.
+        plausibility_ceiling = max_formant
     else:
         plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
