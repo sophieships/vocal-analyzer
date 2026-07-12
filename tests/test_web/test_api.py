@@ -4089,6 +4089,66 @@ def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
     assert load_preferences(path).display.default_timeline_zoom == "full"
 
 
+def test_patch_preferences_merges_display_per_field(client, tmp_path, monkeypatch):
+    from vocal_analyzer.web.preferences import (
+        DisplayPrefs,
+        Preferences,
+        load_preferences,
+        save_preferences,
+    )
+
+    path = tmp_path / "preferences.json"
+    save_preferences(
+        Preferences(
+            display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")
+        ),
+        path,
+    )
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"resonance_unit": "dispersion_hz"}},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["display"] == {
+        "resonance_unit": "dispersion_hz",
+        "default_timeline_zoom": "full",
+    }
+    assert load_preferences(path).display.default_timeline_zoom == "full"
+
+
+@pytest.mark.parametrize("field", ["resonance_unit", "default_timeline_zoom"])
+def test_patch_preferences_rejects_explicit_null_display_field(
+    client, tmp_path, monkeypatch, field
+):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+
+    resp = client.patch("/api/v1/preferences", json={"display": {field: None}})
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_failed"
+
+
+def test_get_preferences_keeps_complete_display_wire_shape(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+
+    resp = client.get("/api/v1/preferences")
+
+    assert resp.status_code == 200
+    assert resp.json()["display"] == {
+        "resonance_unit": "dispersion_hz",
+        "default_timeline_zoom": "phrase",
+    }
+
+
 def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     """The display keystone: saved overrides reach the resolved profile
     build_metric_displays renders from — and classification stays available

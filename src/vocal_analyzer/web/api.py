@@ -54,7 +54,6 @@ from vocal_analyzer.web.practice_records import (
 )
 from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
-    DisplayPrefs,
     LayoutBlock,
     TargetOverride,
     load_preferences,
@@ -231,14 +230,16 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                     ),
                 )
 
-        display = (
-            None
-            if patch.display is None
-            else DisplayPrefs(
-                resonance_unit=patch.display.resonance_unit,
-                default_timeline_zoom=patch.display.default_timeline_zoom,
-            )
-        )
+        display: dict[str, str] | None = None
+        if patch.display is not None:
+            # Forward only fields present in the request. DTO defaults keep the
+            # standalone schema useful, while model_fields_set distinguishes a
+            # missing field from a field the client intentionally changed.
+            display = {
+                field: getattr(patch.display, field)
+                for field in ("resonance_unit", "default_timeline_zoom")
+                if field in patch.display.model_fields_set
+            }
 
         surface_display: dict[str, dict[str, str] | None] | None = None
         if patch.surface_display is not None:

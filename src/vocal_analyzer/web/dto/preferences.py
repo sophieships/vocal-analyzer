@@ -50,6 +50,9 @@ class LayoutBlockDTO(BaseDTO):
 
 
 class DisplayPrefsDTO(BaseDTO):
+    # Both fields may be omitted from PATCH. Keep non-null Literal types so an
+    # explicit JSON null retains the existing validation_failed semantics; the
+    # handler uses model_fields_set to merge only fields actually supplied.
     resonance_unit: ResonanceUnit = DEFAULT_RESONANCE_UNIT  # type: ignore[assignment]
     default_timeline_zoom: TimelineZoom = DEFAULT_TIMELINE_ZOOM  # type: ignore[assignment]
 

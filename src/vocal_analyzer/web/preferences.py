@@ -330,19 +330,13 @@ def _parse_display(raw: object) -> DisplayPrefs:
         return DisplayPrefs()
 
 
-# Block types that once existed and were removed from the catalog. Stripped on
-# every load (not just at a version bump) so any document written while the
-# type briefly existed can't leave a dead block that 422s future layout saves.
-RETIRED_HOME_BLOCK_TYPES = ("recent_practice",)
-
-
 def _migrate(data: dict[str, object]) -> dict[str, object]:
     """Bring an on-disk document up to the current schema version.
 
     v2 briefly appended a ``recent_practice`` block to saved Home layouts;
-    the block type was retired (practice records render inside the
-    recordings list now), so v1 → v2 is a plain version stamp again and the
-    strip below cleans up any document the appending build wrote.
+    the block type was retired (practice records render inside the recordings
+    list now). The catalog sanitation applied after parsing handles that and
+    any future catalog drift uniformly.
     """
     version = data.get("schema_version")
     if isinstance(version, int) and version > SCHEMA_VERSION:
@@ -356,39 +350,35 @@ def _migrate(data: dict[str, object]) -> dict[str, object]:
             SCHEMA_VERSION,
         )
     data["schema_version"] = SCHEMA_VERSION
-    _strip_retired_home_blocks(data)
     return data
 
 
-def _strip_retired_home_blocks(data: dict[str, object]) -> None:
-    layout = data.get("layout")
-    if not isinstance(layout, dict):
-        return
-    home = layout.get("home")
-    if not isinstance(home, list):
-        return
-    kept = [
-        entry
-        for entry in home
-        if not (isinstance(entry, dict) and entry.get("type") in RETIRED_HOME_BLOCK_TYPES)
-    ]
-    if len(kept) == len(home):
-        return
-    logger.info("Stripping %d retired block(s) from the saved home layout.", len(home) - len(kept))
-    # Replace the layout dict rather than writing into it — _migrate gets a
-    # shallow copy, so the nested dicts still belong to the caller's document.
-    new_layout = dict(layout)
-    new_layout["home"] = kept
-    data["layout"] = new_layout
+def _sanitize_saved_layout(
+    layout: Mapping[str, tuple[LayoutBlock, ...]],
+) -> dict[str, tuple[LayoutBlock, ...]]:
+    # Local import avoids the intentional preferences ↔ catalog type cycle:
+    # ui_catalog imports LayoutBlock, while this tolerant load path consumes
+    # the catalog only after all preference domain types have been defined.
+    from vocal_analyzer.web.ui_catalog import sanitize_layout
+
+    sanitized_layout: dict[str, tuple[LayoutBlock, ...]] = {}
+    for surface, blocks in layout.items():
+        sanitized, corrections = sanitize_layout(surface, blocks)
+        if corrections:
+            logger.info("Sanitized saved %s layout: %s", surface, "; ".join(corrections))
+        if sanitized:
+            sanitized_layout[surface] = sanitized
+    return sanitized_layout
 
 
 def preferences_from_dict(data: dict[str, object]) -> Preferences:
     """Build a Preferences from a raw (already JSON-parsed) document."""
     migrated = _migrate(dict(data))
+    parsed_layout = _parse_layout(migrated.get("layout"))
     return Preferences(
         schema_version=SCHEMA_VERSION,
         target_overrides=_parse_target_overrides(migrated.get("target_overrides")),
-        layout=_parse_layout(migrated.get("layout")),
+        layout=_sanitize_saved_layout(parsed_layout),
         display=_parse_display(migrated.get("display")),
         surface_display=_parse_surface_display(migrated.get("surface_display")),
     )
@@ -425,6 +415,7 @@ def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
 
 # The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
 _SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode"})
+_DISPLAY_FIELDS = frozenset({"resonance_unit", "default_timeline_zoom"})
 
 
 def apply_patch(
@@ -432,7 +423,7 @@ def apply_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
 ) -> Preferences:
     """Return ``current`` with the provided fields merged in (pure function).
@@ -440,7 +431,8 @@ def apply_patch(
     - ``target_overrides``: per-metric merge — a metric mapped to ``None``
       clears that override; any other value sets/replaces it.
     - ``layout``: per-surface replace — a provided surface replaces its blocks.
-    - ``display``: replaces the display prefs wholesale.
+    - ``display``: per-field merge when passed as a mapping; a full
+      ``DisplayPrefs`` replaces the entry wholesale.
     - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
       ``None`` clears its whole entry; a plain mapping sets only the fields it
       names and keeps the surface's other stored fields (so a gender-coding
@@ -462,6 +454,18 @@ def apply_patch(
     if layout is not None:
         for surface, blocks in layout.items():
             new_layout[surface] = tuple(blocks)
+
+    new_display = current.display
+    if display is not None:
+        if isinstance(display, DisplayPrefs):
+            new_display = display
+        else:
+            unknown = set(display) - _DISPLAY_FIELDS
+            if unknown:
+                raise ValueError(
+                    f"Unknown display field(s): {', '.join(sorted(unknown))}."
+                )
+            new_display = DisplayPrefs(**{**current.display.to_dict(), **dict(display)})
 
     new_surface_display = dict(current.surface_display)
     if surface_display is not None:
@@ -485,7 +489,7 @@ def apply_patch(
         schema_version=SCHEMA_VERSION,
         target_overrides=new_overrides,
         layout=new_layout,
-        display=display if display is not None else current.display,
+        display=new_display,
         surface_display=new_surface_display,
     )
 
@@ -494,7 +498,7 @@ def persist_preferences_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
     path: Path | None = None,
 ) -> Preferences:
