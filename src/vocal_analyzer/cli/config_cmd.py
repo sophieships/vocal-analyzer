@@ -8,6 +8,7 @@ from vocal_analyzer.cli.config import (
     get_config_path,
     load_config,
     update_goal_profile,
+    update_show_classification,
     update_whisper_backend,
     update_whisper_model,
 )
@@ -41,6 +42,7 @@ def show() -> None:
     console.print(f"whisper_model = [bold]{config.whisper_model}[/bold]")
     console.print(f"whisper_backend = [bold]{config.whisper_backend}[/bold]")
     console.print(f"goal_profile  = [bold]{config.goal_profile}[/bold]")
+    console.print(f"show_classification = [bold]{str(config.show_classification).lower()}[/bold]")
 
 
 @set_app.command("whisper-model")
@@ -100,3 +102,23 @@ def set_goal_profile(
     config_path = get_config_path()
     update_goal_profile(value, config_path)
     console.print(f"[green]Saved[/green] goal_profile = [bold]{value}[/bold] to {config_path}")
+
+
+@set_app.command("show-classification")
+def set_show_classification(
+    value: bool = typer.Argument(
+        ...,
+        help=(
+            "Whether to show reference-band (gender-coding) classification. "
+            "Turning it off keeps every metric value but drops the "
+            "masculine/androgynous/feminine labels and bands."
+        ),
+    ),
+) -> None:
+    """Persist the reference-band classification toggle to the user config file."""
+    config_path = get_config_path()
+    update_show_classification(value, config_path)
+    console.print(
+        f"[green]Saved[/green] show_classification = "
+        f"[bold]{str(value).lower()}[/bold] to {config_path}"
+    )
