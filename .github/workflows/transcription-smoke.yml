@@ -57,6 +57,11 @@ jobs:
           # unable to load libblas.so.3 (weekly run 29202205686).
           packages: ffmpeg libblas3 liblapack3
           version: "1.1"
+          # Run the packages' postinst scripts on cache restore: restoring
+          # only untars package-owned files, but libblas.so.3/liblapack.so.3
+          # are update-alternatives symlinks that postinst creates — without
+          # this, every cache-hit run gets an ffmpeg that cannot load BLAS.
+          execute_install_scripts: true
 
       - name: Verify ffmpeg runs
         run: ffmpeg -version
