@@ -12,7 +12,12 @@ concurrency:
 jobs:
   pvqd-pilot-baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The full rated cohort is 296 Mendeley files (~650 MB) at roughly 6
+    # files/min cold, plus normalization and analysis — the old 30-minute
+    # budget could never finish a cold run and timed the job out daily
+    # (which also skipped the cache save, so every day started cold again).
+    # Warm-cache runs are far faster; 120 covers the cold path with margin.
+    timeout-minutes: 120
 
     steps:
       - name: Check out repository
@@ -40,19 +45,40 @@ jobs:
           echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
           echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
 
-      - name: Cache corpus archives
-        uses: actions/cache@v4
+      # Restore/save are split (instead of actions/cache) so a failed or
+      # timed-out run still checkpoints whatever it materialized — entries
+      # already on disk are skipped by materialize, so progress accumulates
+      # across runs instead of restarting the full rated-cohort download cold
+      # every day. actions/cache only saves on job success, which is how the
+      # baseline got stuck re-downloading 296 files daily after the cohort
+      # expansion. GitHub caches are immutable per key, so the save key is
+      # scoped to the run id (a stable key would freeze the first — possibly
+      # partial — save forever) and restore takes the newest checkpoint via
+      # prefix match.
+      - name: Restore corpus archives
+        id: corpus-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             benchmarks/.cache/downloads
             benchmarks/.cache/corpus
-          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ env.CORPUS_KEY }}-
 
-      - name: Cache normalized corpus
-        uses: actions/cache@v4
+      - name: Restore normalized corpus
+        id: normalized-cache
+        uses: actions/cache/restore@v4
         with:
           path: benchmarks/.cache/normalized
-          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-
+
+      - name: Record cache file counts
+        run: |
+          echo "CORPUS_FILES_BEFORE=$(find benchmarks/.cache/downloads benchmarks/.cache/corpus -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_FILES_BEFORE=$(find benchmarks/.cache/normalized -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
       - name: Run PVQD pilot suite
         run: uv run python -m benchmarks.run --suite pvqd-pilot --json > run.json
@@ -91,3 +117,28 @@ jobs:
             echo "Injected PVQD pitch drift unexpectedly passed."
             exit 1
           fi
+
+      # Save even when the job failed or timed out (that's the point of the
+      # split), but skip when the run added nothing beyond what it restored —
+      # re-saving an identical corpus daily would just churn the cache quota.
+      - name: Measure cache growth
+        if: always()
+        run: |
+          echo "CORPUS_FILES_AFTER=$(find benchmarks/.cache/downloads benchmarks/.cache/corpus -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_FILES_AFTER=$(find benchmarks/.cache/normalized -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: Save corpus archives
+        if: always() && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            benchmarks/.cache/downloads
+            benchmarks/.cache/corpus
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+
+      - name: Save normalized corpus
+        if: always() && env.NORMALIZED_FILES_AFTER != env.NORMALIZED_FILES_BEFORE
+        uses: actions/cache/save@v4
+        with:
+          path: benchmarks/.cache/normalized
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}
