@@ -35,11 +35,18 @@ recordings or results.
 
 ## Where it lives
 
-For local `make dev-serve` or CLI use, jobs and enrollments live under
-the platform data directory reported by `platformdirs.user_data_dir("vocal-analyzer")`.
+For local `make dev-serve` or CLI use, jobs, enrollments, and lightweight
+practice summaries share the platform data directory reported by
+`platformdirs.user_data_dir("vocal-analyzer")`.
 On many desktop systems this is a user-scoped application-data folder
 such as `~/Library/Application Support/vocal-analyzer` on macOS or
 `~/.local/share/vocal-analyzer` on Linux.
+
+Small whole-file stores (`config.toml`, `preferences.json`, and practice
+summaries) are replaced atomically after their new contents are flushed. An
+interrupted save therefore keeps the previous complete file instead of leaving
+a partially written document. This protects file integrity; it is not a backup
+or a substitute for free disk space and writable storage.
 
 For Docker, the same paths are mapped to persistent volumes. The
 important one is `vocal-data` mounted at `/data`, which holds completed
