@@ -9,7 +9,6 @@ Skips without node.
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -135,7 +134,7 @@ const okResponse = (body) => ({ ok: true, json: async () => body });
 """
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is required for frontend JS tests")
+@pytest.mark.requires_node
 def test_dedup_fetch(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
