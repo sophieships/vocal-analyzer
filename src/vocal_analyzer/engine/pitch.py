@@ -108,7 +108,10 @@ def extract_pitch_frame_track(
     )
     return PitchFrameTrack(
         frequencies_hz=pitch.selected_array["frequency"],
-        times_s=np.array([pitch.get_time_from_frame_number(i + 1) for i in range(pitch.n_frames)]),
+        # pitch.xs() is the vectorized frame-center times — identical to
+        # calling get_time_from_frame_number per frame (~60k Praat calls for
+        # 10-min audio), in one C-level call.
+        times_s=pitch.xs(),
         effective_floor_hz=effective_floor,
         effective_ceiling_hz=effective_ceiling,
     )
