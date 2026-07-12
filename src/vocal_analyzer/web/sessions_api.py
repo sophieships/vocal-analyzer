@@ -64,6 +64,11 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             label_set=True,
             limit=limit,
             cursor=cursor,
+            # One corrupt or unsupported-schema blob (only legacy, not-yet-
+            # backfilled rows even hit the blob) must not 500/422 the whole
+            # session list — skip-and-warn, matching the jobs listing and the
+            # watchdog scan. Backfilled rows never read a blob here at all.
+            skip_read_errors=True,
         )
     except JobSchemaError as exc:
         raise RaisedApiError(
@@ -118,6 +123,13 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
 async def get_session(session_id: str) -> JSONResponse:
     # Intentionally untyped in #398: result is the dynamic analysis blob.
     """Return one completed analyze job through the session view."""
+    # Reads and JSON-parses the full result blob and re-derives live metrics, so
+    # the blocking work runs off the event loop (same rationale as list_sessions).
+    return await asyncio.to_thread(_get_session_sync, session_id)
+
+
+def _get_session_sync(session_id: str) -> JSONResponse:
+    """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = analysis_runtime._load_saved_session(session_id)
 
     return JSONResponse(

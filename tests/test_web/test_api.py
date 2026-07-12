@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import time
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -291,6 +292,11 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    # Disable the request-triggered sweep throttle so every route call runs the
+    # watchdog deterministically (production floors it at 30s; tests that seed a
+    # stale job and hit a route rely on the sweep firing immediately).
+    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
     # reads the developer's real files — toggling gender coding in the app
@@ -1402,6 +1408,38 @@ def test_result_returns_409_until_job_finishes(client):
     assert "result" not in resp.json()
 
 
+def test_get_job_does_not_duplicate_result_or_shadow_envelope(client):
+    """M4: the result blob rides only under ``result`` — it is not merged into
+    the top level (no doubled payload), and result keys never shadow envelope
+    fields (status/error/label)."""
+    # A result blob that deliberately collides with envelope keys.
+    _seed_job(
+        "done-m4",
+        status="done",
+        filename="voice.wav",
+        result={
+            "analysis": {"pitch": {}},
+            "ranges": {"pitch": {}},
+            "status": "SHADOW",
+            "error": "SHADOW",
+            "label": "SHADOW",
+        },
+    )
+
+    body = client.get("/api/v1/jobs/done-m4").json()
+
+    # Result keys are not merged onto the top level.
+    assert "analysis" not in body
+    assert "ranges" not in body
+    # Envelope fields win over same-named result keys.
+    assert body["status"] == "done"
+    assert body["error"] is None
+    assert body["label"] == "voice.wav"
+    # The blob is still served, once, under "result".
+    assert body["result"]["analysis"] == {"pitch": {}}
+    assert body["result"]["status"] == "SHADOW"
+
+
 def test_audio_unknown_job(client):
     """Requesting audio for a non-existent job should return 404."""
     resp = client.get("/api/v1/jobs/nonexistent/audio")
@@ -1647,8 +1685,9 @@ def test_sessions_endpoint_handles_bad_cursor(client):
     assert "Failed to load saved sessions" in body["message"]
 
 
-def test_sessions_endpoint_wraps_corrupt_job_result(client):
-    """Corrupt result blobs should keep the dashboard on structured errors."""
+def test_sessions_endpoint_skips_corrupt_job_result(client):
+    """M5: a single corrupt session blob is skipped-and-warned, not fatal — the
+    session list must not 500 the whole dashboard on one bad row."""
     _seed_job(
         "session-1",
         status="done",
@@ -1659,10 +1698,8 @@ def test_sessions_endpoint_wraps_corrupt_job_result(client):
 
     resp = client.get("/api/v1/sessions")
 
-    assert resp.status_code == 500
-    body = resp.json()
-    assert body["code"] == "session_read_failed"
-    assert "Failed to load saved sessions" in body["message"]
+    assert resp.status_code == 200
+    assert resp.json()["items"] == []
 
 
 def test_exercises_endpoint_skips_unreadable_history_job(client):
@@ -1763,7 +1800,7 @@ def test_upload_happy_path_returns_completed_result(client):
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
     assert set(payload["ranges"]) == {"pitch", "formant_dispersion"}
     assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
     assert payload["summary"] == "Looks good."
@@ -1868,7 +1905,7 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     # Both vowel chart SVGs should be non-empty server-rendered strings
     # mirroring the standalone HTML report.
@@ -1898,7 +1935,7 @@ def test_upload_preserves_null_gated_timeline_formant_spans(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["timeline"]["formant_tracks"][1] == [0.2, None, None, None]
 
@@ -1918,7 +1955,7 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -1955,7 +1992,7 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["transcript_status"]["state"] == "unavailable"
     message = payload["transcript_status"]["message"]
@@ -1969,7 +2006,7 @@ def test_upload_alignment_mfa_request_falls_back_to_transcript_words(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["requested_backend"] == "mfa"
     assert payload["alignment"]["backend_name"] == "transcript"
@@ -1986,7 +2023,7 @@ def test_upload_alignment_unsupported_language_keeps_words_but_flags_phone_layer
         resp = _upload(client, alignment_language="fr")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["language"] == "fr"
     assert payload["alignment"]["word_status"]["state"] == "available"
@@ -2006,7 +2043,7 @@ def test_upload_alignment_survives_segment_formant_failure(client):
         resp = _upload(client)
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["transcript"] is None
     assert payload["transcript_status"]["state"] == "error"
@@ -2047,7 +2084,7 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["phone_segments"] == [
         {"label": "S", "start": 0.1, "end": 0.2, "word_text": "sip"}
@@ -2076,7 +2113,7 @@ def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["word_status"] == {
         "state": "unavailable",
@@ -2098,7 +2135,7 @@ def test_upload_alignment_unexpected_error_surfaces_error_status(client):
         resp = _upload(client)
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["word_status"] == {
         "state": "error",
@@ -2123,7 +2160,7 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2189,7 +2226,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2232,7 +2269,7 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2258,7 +2295,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
         resp = _upload(client, sibilant_method="word_gated")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
     message = payload["transcript_status"]["message"]
     assert payload["transcript_status"]["state"] == "unavailable"
     assert "word-gated" in message
@@ -2294,7 +2331,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2580,6 +2617,37 @@ def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
     assert snapshot["error"] == "Process restarted before analysis completed."
 
 
+def test_reconcile_tolerates_a_corrupt_completed_blob(client):
+    """M5: one corrupt result blob on a completed session must not abort
+    reconciling the still-active jobs (the scan is index-only)."""
+    _seed_job("corrupt-done", status="done", result={"analysis": {}})
+    _corrupt_job_result("corrupt-done")
+    _seed_job("abandoned1", status="analyzing")
+
+    analysis_runtime.reconcile_abandoned_jobs()
+
+    assert analysis_runtime._get_job_snapshot("abandoned1")["status"] == "error"
+
+
+def test_list_sessions_skips_unreadable_session_and_keeps_the_rest(client):
+    """M5: a single corrupt session blob must not 500 the whole session list;
+    the readable sessions still come back."""
+    _seed_job(
+        "good-sess",
+        status="done",
+        filename="good.wav",
+        result={"metrics": [{"key": "f0", "value": 180.0}]},
+    )
+    # An all-NULL-column (legacy-shaped) row forces the blob fallback; corrupt it.
+    _seed_job("bad-sess", status="done", filename="bad.wav", result={})
+    _corrupt_job_result("bad-sess")
+
+    resp = client.get("/api/v1/sessions")
+
+    assert resp.status_code == 200
+    assert {item["id"] for item in resp.json()["items"]} == {"good-sess"}
+
+
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
@@ -2646,6 +2714,95 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
     assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
     assert analysis_runtime._get_job_snapshot("fresh")["status"] == "analyzing"
     assert analysis_runtime._get_job_snapshot("terminal")["status"] == "done"
+
+
+def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
+    """H1: the sweep is an index-only scan — it never reads a done job's blob.
+
+    Completed sessions dominate the store; opening each result.json per sweep is
+    the O(N) hot path this fixes. Only the one stale job the sweep actually flips
+    is read (the status-guarded transition re-reads it under the lock).
+    """
+    now = 10_000.0
+    for i in range(3):
+        _seed_job(f"done-{i}", status="done", last_heartbeat=0.0, result={"blob": i})
+    _seed_job("stale", status="analyzing", last_heartbeat=0.0)
+
+    store = analysis_runtime._get_job_store()
+    read_ids: list[str] = []
+    original_get = store.get
+    monkeypatch.setattr(
+        store, "get", lambda job_id: (read_ids.append(job_id), original_get(job_id))[1]
+    )
+
+    analysis_runtime._watchdog_check(now=now)
+
+    # No completed blob was opened; only the flipped job was read.
+    assert not any(job_id.startswith("done-") for job_id in read_ids)
+    assert analysis_runtime._get_job_snapshot("stale")["status"] == "error"
+
+
+def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client, monkeypatch):
+    """H2: a worker that lands ``done`` between scan and flip keeps its result,
+    and the lost flip publishes no phantom ``error`` event over SSE/WS."""
+    now = 10_000.0
+    _seed_job("racer", status="analyzing", last_heartbeat=0.0)
+    store = analysis_runtime._get_job_store()
+
+    original_list_active = store.list_active
+
+    def racing_list_active(**kwargs):
+        rows = original_list_active(**kwargs)
+        # The worker completes the job right after the sweep snapshots it stale.
+        store.update("racer", status="done", result={"ok": True})
+        return rows
+
+    monkeypatch.setattr(store, "list_active", racing_list_active)
+
+    subscriber = analysis_runtime._event_bus.subscribe("racer")
+    try:
+        analysis_runtime._watchdog_check(now=now)
+    finally:
+        analysis_runtime._event_bus.unsubscribe("racer", subscriber)
+
+    job = store.get("racer")
+    assert job is not None
+    assert job.status == "done"
+    assert job.result == {"ok": True}
+
+    # The losing flip must not emit an error event onto a job the client already
+    # saw resolve to done: the watchdog transition returns None and stays silent.
+    events = []
+    while True:
+        try:
+            events.append(subscriber.get_nowait())
+        except queue.Empty:
+            break
+    assert not any(event.type == "error" for event in events)
+
+
+def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
+    """H1: without an explicit ``now``, sweeps are floored to one per interval."""
+    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 60.0)
+    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
+    calls = 0
+
+    def counting_check(now=None):
+        nonlocal calls
+        calls += 1
+
+    monkeypatch.setattr(analysis_runtime, "_watchdog_check", counting_check)
+
+    analysis_runtime._expire_jobs()
+    analysis_runtime._expire_jobs()
+    analysis_runtime._expire_jobs()
+
+    assert calls == 1  # subsequent request-triggered sweeps are throttled out
+
+    # An explicit now= (tests driving a fixed clock) always bypasses the throttle.
+    analysis_runtime._expire_jobs(now=123.0)
+    analysis_runtime._expire_jobs(now=124.0)
+    assert calls == 3
 
 
 # ── Session persistence + load endpoints ──────────────────────
@@ -3258,7 +3415,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     job_id = upload.json()["job_id"]
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
-    blob = result_resp.json()
+    blob = result_resp.json()["result"]
     # Raw analysis payload carries the coherence record
     assert blob["analysis"]["f0_tilt_coherence"]["classification"] == "matched"
     # Tile is present in the metric_displays array
@@ -3477,7 +3634,7 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert voice_quality_payload["alpha_ratio_db"] == -12.4
@@ -3498,7 +3655,7 @@ def test_upload_payload_carries_perturbation_fields_in_voice_quality(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert voice_quality_payload["jitter_local_percent"] == 0.42
@@ -3518,7 +3675,7 @@ def test_upload_payload_carries_sibilant_fields(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload == {
@@ -3558,7 +3715,7 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
         resp = _upload(client, sibilant_method="word_gated")
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload["method"] == "word_gated"
@@ -3704,7 +3861,7 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert "sibilants" not in payload["analysis"]
     metric_keys = {m["key"] for m in payload["metrics"]}
@@ -3756,7 +3913,7 @@ def test_upload_surfaces_segment_formants_failure_distinct_status(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["transcript_status"] == {
         "state": "error",
@@ -3838,7 +3995,7 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert "alpha_ratio_db" not in voice_quality_payload
@@ -4511,6 +4668,28 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
 
     assert analysis_runtime._get_job_store().get("held-stale") is None
     assert not audio.exists()
+
+
+def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypatch):
+    """A transient DB error deleting one stale hold must be isolated: the sweep
+    keeps going (and never bubbles a 500 out of the calling route)."""
+    import sqlite3
+
+    now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
+    _seed_job("held-boom", status="held", last_heartbeat=100.0)
+    _seed_job("stuck-after", status="analyzing", last_heartbeat=100.0)
+    store = analysis_runtime._get_job_store()
+
+    def boom(job_id, status):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(store, "delete_if_status", boom)
+
+    # Must not raise despite the held-delete failing.
+    analysis_runtime._watchdog_check(now=now)
+
+    # The other stale job is still flipped — the sweep was not aborted.
+    assert analysis_runtime._get_job_snapshot("stuck-after")["status"] == "error"
 
 
 def test_watchdog_leaves_fresh_held_jobs_alone(client):

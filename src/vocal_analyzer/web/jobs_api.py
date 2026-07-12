@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import mimetypes
@@ -174,10 +175,17 @@ async def upload_audio(
 
 @jobs_router.get("/jobs/{job_id}")
 async def get_job(job_id: str) -> JSONResponse:
-    # Intentionally untyped in #398: completed jobs merge the dynamic analysis
-    # result blob into this resource, so a static response DTO would be false.
+    # Intentionally untyped in #398: completed jobs carry the dynamic analysis
+    # result blob under "result", so a static response DTO would be false.
     """Return one durable job resource."""
     analysis_runtime._expire_jobs()
+    # _load_job_record reads and JSON-parses the full result blob (analysis +
+    # timeline + embedded SVGs) for a completed job, so run it off the loop.
+    return await asyncio.to_thread(_get_job_response, job_id)
+
+
+def _get_job_response(job_id: str) -> JSONResponse:
+    """Synchronous body of ``get_job`` (runs off the event loop)."""
     job = analysis_runtime._load_job_record(job_id)
 
     payload: dict[str, Any] = {
@@ -195,9 +203,12 @@ async def get_job(job_id: str) -> JSONResponse:
         "error": job.error,
     }
     if job.status == "done":
+        # The result blob rides under a single "result" key. It was previously
+        # ALSO merged into the top level (payload.update(job.result)), doubling a
+        # multi-MB response and letting result keys shadow envelope fields
+        # (status/error/label). Frontend consumers read data.result, so the merge
+        # is dropped: the envelope always wins and the blob is sent once.
         payload["result"] = job.result
-        if job.result:
-            payload.update(job.result)
     return JSONResponse(payload)
 
 

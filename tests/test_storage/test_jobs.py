@@ -418,3 +418,44 @@ def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
+
+
+def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="queued1", input={}))
+    store.create(Job.new(id="analyzing1", input={}).with_updates(status="analyzing"))
+    store.create(Job.new(id="held1", input={}).with_updates(status="held", phase="held"))
+    _done_session(store, "done1")
+    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
+
+    # A corrupt blob on a completed job must not affect the scan: list_active is
+    # a pure index read and never opens result.json.
+    (tmp_path / "jobs" / "done1" / "result.json").write_text("{not-json}\n")
+
+    active = store.list_active(kind="analyze")
+
+    assert {row.id for row in active} == {"queued1", "analyzing1", "held1"}
+    assert {row.status for row in active} == {"queued", "analyzing", "held"}
+    assert all(isinstance(row.updated_at, str) for row in active)
+
+
+def test_write_blob_leaves_no_tmp_when_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M6: a failed rename during the result/job write must not strand a .tmp."""
+    import vocal_analyzer.storage.atomic as atomic_module
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="job1", input={}))
+
+    def raise_os_error(_src: object, _dst: object) -> None:
+        raise OSError("simulated rename failure")
+
+    monkeypatch.setattr(atomic_module.os, "replace", raise_os_error)
+
+    with pytest.raises(OSError, match="simulated rename failure"):
+        store.update("job1", status="done", phase="done", result={"analysis": {}})
+
+    job_dir = tmp_path / "jobs" / "job1"
+    leftovers = sorted(p.name for p in job_dir.iterdir() if p.name.endswith(".tmp"))
+    assert leftovers == [], f"unexpected tmp files left after failed write: {leftovers}"
