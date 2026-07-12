@@ -54,6 +54,19 @@ def _format_optional_hz(value: float | None, *, precision: int = 1) -> str:
     return f"{value:.{precision}f} Hz" if value is not None else "unavailable"
 
 
+def safe_strftime(raw: str, fmt: str) -> str:
+    """Format an ISO timestamp, falling back to the raw string if it won't parse.
+
+    A hand-edited or schema-drifted saved session can carry a malformed
+    ``timestamp``/``recording_date``; a bare ``datetime.fromisoformat`` would
+    crash the whole render, so degrade to showing the stored value verbatim.
+    """
+    try:
+        return datetime.fromisoformat(raw).strftime(fmt)
+    except (ValueError, TypeError):
+        return raw
+
+
 def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     """Render a colored bar showing where a value falls on the spectrum."""
     full_low = ranges.masculine.low
@@ -69,7 +82,9 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
 
     masc_chars = max(1, round(masc_width * BAR_WIDTH))
     andro_chars = max(1, round(andro_width * BAR_WIDTH))
-    fem_chars = BAR_WIDTH - masc_chars - andro_chars
+    # Rounding (and the min-1 floors above) can make masc+andro exceed
+    # BAR_WIDTH; clamp so the feminine segment width is never negative.
+    fem_chars = max(0, BAR_WIDTH - masc_chars - andro_chars)
 
     # Build the bar
     bar = Text()
@@ -123,17 +138,17 @@ def render_analysis(
 
     # Header
     if result.audio_info.recording_date:
-        rec_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        recorded_line = f"Recorded: {rec_dt.strftime('%Y-%m-%d')} | "
+        recorded = safe_strftime(result.audio_info.recording_date, "%Y-%m-%d")
+        recorded_line = f"Recorded: {recorded} | "
     else:
         recorded_line = ""
-    analysis_dt = datetime.fromisoformat(result.timestamp)
+    analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     profile = get_profile(result.goal_profile)
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
             f"File: {result.audio_info.file_path}\n"
-            f"{recorded_line}Analyzed: {analysis_dt.strftime('%Y-%m-%d')}\n"
+            f"{recorded_line}Analyzed: {analyzed_str}\n"
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
             f"Voiced: {result.pitch.percentage_voiced:.0%}\n"
@@ -565,14 +580,13 @@ def render_markdown(
     if metrics is None:
         metrics = build_metric_displays(result)
 
-    analysis_dt = datetime.fromisoformat(result.timestamp)
+    analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
 
     if result.audio_info.recording_date:
-        recording_dt = datetime.fromisoformat(result.audio_info.recording_date)
-        title_date = recording_dt.strftime("%Y.%m.%d")
-        recorded_str = recording_dt.strftime("%Y-%m-%d")
+        title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
+        recorded_str = safe_strftime(result.audio_info.recording_date, "%Y-%m-%d")
     else:
-        title_date = analysis_dt.strftime("%Y.%m.%d")
+        title_date = safe_strftime(result.timestamp, "%Y.%m.%d")
         recorded_str = "unknown"
 
     title = f"# Voice Analysis — {title_date}"
@@ -585,7 +599,7 @@ def render_markdown(
         "",
         f"**File:** `{result.audio_info.file_path}`  ",
         f"**Recorded:** {recorded_str}  ",
-        f"**Analyzed:** {analysis_dt.strftime('%Y-%m-%d')}  ",
+        f"**Analyzed:** {analyzed_str}  ",
         f"**Goal:** {profile.display_name}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "

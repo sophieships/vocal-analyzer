@@ -268,14 +268,18 @@ def analyze(
 
     # Save to history unless --no-save
     if not no_save:
+        # Import outside the try/except below: the except tuple references
+        # sqlite3.DatabaseError and JobSchemaError, so importing them inside
+        # the try would let an ImportError raise NameError while evaluating
+        # the tuple and mask the real failure.
+        import sqlite3
+
+        from vocal_analyzer.storage.jobs import Job, JobStore
+        from vocal_analyzer.storage.jobs import (
+            UnsupportedSchemaVersionError as JobSchemaError,
+        )
+
         try:
-            import sqlite3
-
-            from vocal_analyzer.storage.jobs import Job, JobStore
-            from vocal_analyzer.storage.jobs import (
-                UnsupportedSchemaVersionError as JobSchemaError,
-            )
-
             storage = JobStore()
             filename = Path(result.audio_info.file_path).name
             session = Job.new(

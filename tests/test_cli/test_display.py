@@ -1,15 +1,19 @@
 """Tests for the markdown renderer and path derivation."""
 
+import dataclasses
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
 from vocal_analyzer.cli.display import (
+    _render_range_bar,
     console,
     render_analysis,
     render_comparison,
     render_history,
     render_markdown,
+    safe_strftime,
 )
+from vocal_analyzer.models.ranges import MetricRanges, Range
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -923,3 +927,52 @@ def test_derive_md_path_preserves_directory():
     p = _derive_md_path(Path("/some/deep/dir/recording.wav"))
     assert p.parent == Path("/some/deep/dir")
     assert p.name == "recording_analysis.md"
+
+
+# --- robustness: malformed dates and range-bar clamping ---------------------
+
+
+def test_safe_strftime_formats_valid_iso() -> None:
+    assert safe_strftime("2026-03-30T12:00:00+00:00", "%Y-%m-%d") == "2026-03-30"
+
+
+def test_safe_strftime_falls_back_to_raw_on_garbage() -> None:
+    assert safe_strftime("not-a-date", "%Y-%m-%d") == "not-a-date"
+
+
+def test_render_markdown_tolerates_malformed_timestamp() -> None:
+    """A malformed stored timestamp must not crash the markdown render."""
+    result = dataclasses.replace(_make_result(), timestamp="corrupted-timestamp")
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+
+    md = render_markdown(result, summary, metrics=metrics)
+
+    assert "corrupted-timestamp" in md
+
+
+def test_render_analysis_tolerates_malformed_timestamp(capsys) -> None:
+    """A malformed stored timestamp must not crash the terminal render."""
+    result = dataclasses.replace(_make_result(), timestamp="corrupted-timestamp")
+
+    render_analysis(result, "summary text")
+
+    assert "corrupted-timestamp" in capsys.readouterr().out
+
+
+def test_render_range_bar_clamps_negative_feminine_segment() -> None:
+    """A near-degenerate band split must not produce a negative segment width."""
+    ranges = MetricRanges(
+        metric_name="Test",
+        unit="Hz",
+        # Masculine covers ~99% of the span; androgynous is a sliver whose
+        # min-1 floor plus rounding would push masc+andro past BAR_WIDTH.
+        masculine=Range(label="masculine", low=0.0, high=99.0),
+        androgynous=Range(label="androgynous", low=99.0, high=99.5),
+        feminine=Range(label="feminine", low=99.5, high=100.0),
+    )
+
+    bar = _render_range_bar(50.0, ranges)
+
+    # Renders without raising; the clamp keeps the bar well-formed.
+    assert bar.plain
