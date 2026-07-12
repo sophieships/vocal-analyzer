@@ -95,7 +95,17 @@ async def get_evidence_status() -> JSONResponse:
 
 @router.get("/exercises", response_model=ExerciseLibraryView)
 async def get_exercises() -> ExerciseLibraryView:
-    """Return adaptive realtime exercise definitions for the current history."""
+    """Return adaptive realtime exercise definitions for the current history.
+
+    Reads and parses up to 100 full result blobs to derive the adaptive target
+    profile, so the blocking work runs in a worker thread to keep the event loop
+    free (same rationale as list_sessions).
+    """
+    return await asyncio.to_thread(_get_exercises_sync)
+
+
+def _get_exercises_sync() -> ExerciseLibraryView:
+    """Synchronous body of ``get_exercises`` (runs off the event loop)."""
     results: list[AnalysisResult] = []
     jobs, _ = analysis_runtime._get_job_store().list(
         kind="analyze",

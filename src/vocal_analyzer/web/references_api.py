@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from pathlib import Path
@@ -107,7 +108,11 @@ async def create_reference(
         )
 
     try:
-        enrollment = enroll_from_audio(audio_path, name=normalized_name)
+        # WeSpeaker ONNX model load + inference is seconds of CPU; run it in a
+        # worker thread so it never blocks the event loop (realtime WS/SSE).
+        enrollment = await asyncio.to_thread(
+            enroll_from_audio, audio_path, name=normalized_name
+        )
     except NeuralUnavailableError as exc:
         raise RaisedApiError(
             ApiError(
