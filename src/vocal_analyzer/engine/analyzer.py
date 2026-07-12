@@ -881,12 +881,19 @@ def analyze_workspace(
             formant=workspace.formant_analysis.formant,
             voiced_times=voiced_info.voiced_times,
         )
-    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
+    # These extractors only feed the voice-quality object (CPPS/LTAS/
+    # perturbation are attached via replace()), so when correction failed and
+    # voice_quality is None their results would be discarded — skip them
+    # entirely. voice_quality is only ever set on the high-sample-rate path, so
+    # this guard also implies sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ. The
+    # metric-evidence reason codes below already gate on ``voice_quality is not
+    # None``, so no evidence code is lost by not running these here.
+    if voice_quality is not None:
         cpps_db = extract_cpps(sound)
-        if voice_quality is not None and cpps_db is not None:
+        if cpps_db is not None:
             voice_quality = replace(voice_quality, cpps_db=cpps_db)
         ltas_measures = extract_ltas_measures(sound)
-        if voice_quality is not None and ltas_measures is not None:
+        if ltas_measures is not None:
             voice_quality = replace(
                 voice_quality,
                 alpha_ratio_db=ltas_measures.alpha_ratio_db,
@@ -898,7 +905,7 @@ def analyze_workspace(
             pitch_floor_hz=workspace.effective_pitch_floor_hz,
             pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
         )
-        if voice_quality is not None and perturbation_measures is not None:
+        if perturbation_measures is not None:
             voice_quality = replace(
                 voice_quality,
                 jitter_local_percent=perturbation_measures.jitter_local_percent,
