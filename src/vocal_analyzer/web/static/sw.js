@@ -62,20 +62,30 @@ importScripts("sw-logic.js");
     event.respondWith(handleAsset(request));
   });
 
-  async function cachePut(request, response) {
+  // Refresh the cache from a good response — OUTSIDE the offline-fallback
+  // failure domain. cache.put can reject for non-network reasons (storage
+  // quota on an installed iOS PWA, most realistically); a fresh 200 must
+  // still be served even when it can't be persisted, and the failure must
+  // not masquerade as "offline". Fire-and-forget with a warn.
+  function cachePut(request, response) {
     if (!L.isCacheableResponse(response)) return;
-    var cache = await caches.open(SHELL_CACHE);
-    await cache.put(request, response.clone());
+    var copy = response.clone();
+    caches
+      .open(SHELL_CACHE)
+      .then(function (cache) { return cache.put(request, copy); })
+      .catch(function (err) {
+        console.warn("sw: cache write failed for", request.url, err);
+      });
   }
 
   // Network-first, caching a good shell for offline reloads. Falls back to the
   // cached shell, then the self-contained offline card (never a browser error
-  // page for the installed PWA).
+  // page for the installed PWA). Only the fetch itself sits in the try: its
+  // catch means "the network is unreachable", nothing else.
   async function handleNavigate(request) {
+    var response;
     try {
-      var response = await fetch(request);
-      await cachePut(request, response);
-      return response;
+      response = await fetch(request);
     } catch (_err) {
       var cached = await caches.match(request);
       if (cached) return cached;
@@ -84,20 +94,24 @@ importScripts("sw-logic.js");
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
+    cachePut(request, response);
+    return response;
   }
 
   // Network-first: online is always current (the shell sends Cache-Control:
   // no-cache + ETag, so no stale-JS trap), the versioned cache is the offline
-  // fallback, refreshed on every success.
+  // fallback, refreshed on every success. As above, only the fetch is in the
+  // try — a rethrown error is always a genuine network failure.
   async function handleAsset(request) {
+    var response;
     try {
-      var response = await fetch(request);
-      await cachePut(request, response);
-      return response;
+      response = await fetch(request);
     } catch (err) {
       var cached = await caches.match(request);
       if (cached) return cached;
       throw err;
     }
+    cachePut(request, response);
+    return response;
   }
 })();
