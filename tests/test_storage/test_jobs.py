@@ -418,3 +418,22 @@ def test_job_store_list_can_skip_unsupported_schema_jobs(tmp_path: Path) -> None
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
+
+
+def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="queued1", input={}))
+    store.create(Job.new(id="analyzing1", input={}).with_updates(status="analyzing"))
+    store.create(Job.new(id="held1", input={}).with_updates(status="held", phase="held"))
+    _done_session(store, "done1")
+    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
+
+    # A corrupt blob on a completed job must not affect the scan: list_active is
+    # a pure index read and never opens result.json.
+    (tmp_path / "jobs" / "done1" / "result.json").write_text("{not-json}\n")
+
+    active = store.list_active(kind="analyze")
+
+    assert {row.id for row in active} == {"queued1", "analyzing1", "held1"}
+    assert {row.status for row in active} == {"queued", "analyzing", "held"}
+    assert all(isinstance(row.updated_at, str) for row in active)

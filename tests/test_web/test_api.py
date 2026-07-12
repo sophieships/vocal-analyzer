@@ -291,6 +291,11 @@ def client(tmp_path, monkeypatch):
 
     monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    # Disable the request-triggered sweep throttle so every route call runs the
+    # watchdog deterministically (production floors it at 30s; tests that seed a
+    # stale job and hit a route rely on the sweep firing immediately).
+    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
     # reads the developer's real files — toggling gender coding in the app
@@ -2646,6 +2651,75 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
     assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
     assert analysis_runtime._get_job_snapshot("fresh")["status"] == "analyzing"
     assert analysis_runtime._get_job_snapshot("terminal")["status"] == "done"
+
+
+def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
+    """H1: the sweep is an index-only scan — it never reads a done job's blob.
+
+    Completed sessions dominate the store; opening each result.json per sweep is
+    the O(N) hot path this fixes. Only the one stale job the sweep actually flips
+    is read (the status-guarded transition re-reads it under the lock).
+    """
+    now = 10_000.0
+    for i in range(3):
+        _seed_job(f"done-{i}", status="done", last_heartbeat=0.0, result={"blob": i})
+    _seed_job("stale", status="analyzing", last_heartbeat=0.0)
+
+    store = analysis_runtime._get_job_store()
+    read_ids: list[str] = []
+    original_get = store.get
+    monkeypatch.setattr(
+        store, "get", lambda job_id: (read_ids.append(job_id), original_get(job_id))[1]
+    )
+
+    analysis_runtime._watchdog_check(now=now)
+
+    # No completed blob was opened; only the flipped job was read.
+    assert not any(job_id.startswith("done-") for job_id in read_ids)
+    assert analysis_runtime._get_job_snapshot("stale")["status"] == "error"
+
+
+def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client, monkeypatch):
+    """H2: a worker that lands ``done`` between scan and flip keeps its result."""
+    now = 10_000.0
+    _seed_job("racer", status="analyzing", last_heartbeat=0.0)
+    store = analysis_runtime._get_job_store()
+
+    original_list_active = store.list_active
+
+    def racing_list_active(**kwargs):
+        rows = original_list_active(**kwargs)
+        # The worker completes the job right after the sweep snapshots it stale.
+        store.update("racer", status="done", result={"ok": True})
+        return rows
+
+    monkeypatch.setattr(store, "list_active", racing_list_active)
+
+    analysis_runtime._watchdog_check(now=now)
+
+    job = store.get("racer")
+    assert job is not None
+    assert job.status == "done"
+    assert job.result == {"ok": True}
+
+
+def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
+    """H1: without an explicit ``now``, sweeps are floored to one per interval."""
+    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 60.0)
+    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
+    calls = 0
+
+    def counting_check(now=None):
+        nonlocal calls
+        calls += 1
+
+    monkeypatch.setattr(analysis_runtime, "_watchdog_check", counting_check)
+
+    analysis_runtime._expire_jobs()
+    analysis_runtime._expire_jobs()
+    analysis_runtime._expire_jobs()
+
+    assert calls == 1  # subsequent request-triggered sweeps are throttled out
 
 
 # ── Session persistence + load endpoints ──────────────────────

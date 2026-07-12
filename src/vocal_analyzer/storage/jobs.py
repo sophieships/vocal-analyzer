@@ -205,6 +205,28 @@ class Job:
         )
 
 
+#: Statuses a job never leaves. The watchdog/reconcile sweeps only care about
+#: the complement (queued/held/transcribing/analyzing), so ``list_active`` filters
+#: on ``status NOT IN`` these — a pure index scan with zero blob reads.
+_TERMINAL_STATUSES: Final = ("done", "error")
+
+
+@dataclass(frozen=True)
+class ActiveJobRow:
+    """A non-terminal job's index row: id/status/updated_at, no blob read.
+
+    The watchdog sweep needs exactly these three scalars to decide whether a
+    heartbeat is stale; reading the full job.json + result.json per row (as
+    ``list`` does via ``get``) is what made the sweep an O(N) blob scan on the
+    event loop. :meth:`JobStore.list_active` returns these straight off the
+    covering index instead.
+    """
+
+    id: str
+    status: JobStatus
+    updated_at: str
+
+
 @dataclass(frozen=True)
 class SessionHeadline:
     """A saved session's listing row: metadata + denormalized headline scalars.
@@ -536,6 +558,30 @@ class JobStore:
             last = jobs[-1]
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
+
+    def list_active(self, *, kind: JobKind | None = None) -> list[ActiveJobRow]:
+        """Return lightweight rows for every non-terminal job (no blob reads).
+
+        A pure index scan over ``status NOT IN (done, error)`` — the watchdog
+        and startup reconcile only need id/status/updated_at to decide staleness,
+        so this never opens job.json or result.json. ``held`` is non-terminal and
+        is included; callers handle it specially (delete, not error).
+        """
+        clauses = [f"status NOT IN ({', '.join('?' * len(_TERMINAL_STATUSES))})"]
+        params: list[Any] = list(_TERMINAL_STATUSES)
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        where = " WHERE " + " AND ".join(clauses)
+        rows = (
+            self._connect()
+            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
+            .fetchall()
+        )
+        return [
+            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
+            for row in rows
+        ]
 
     def _headline_from_row(self, row: sqlite3.Row) -> SessionHeadline | None:
         # The pre-denormalization listing went through get(), which returns

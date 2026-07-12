@@ -7,7 +7,9 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 import tempfile
+import time
 import uuid
 from collections.abc import AsyncIterator, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -137,6 +139,17 @@ WATCHDOG_STUCK_ERROR_MESSAGE = (
     "model, then re-run."
 )
 TERMINAL_JOB_STATUSES = {"done", "error"}
+# Minimum wall-clock gap between watchdog sweeps triggered by request traffic.
+# The dashboard polls every 1-2s during analysis and several async routes run
+# the sweep inline; without a floor that is one job scan per request. Stuck
+# jobs are defined by a 30-minute silence, so a coarse sweep cadence loses
+# nothing. Tests set this to 0 (and/or pass an explicit ``now``) to force a
+# deterministic sweep on every call.
+WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS = 30.0
+# Monotonic timestamp of the last request-triggered sweep; ``None`` until the
+# first sweep. Only consulted when ``_expire_jobs`` is called without an explicit
+# ``now`` (i.e. real request traffic, not a test driving a fixed clock).
+_last_watchdog_sweep_monotonic: float | None = None
 # Top-level module names considered "optional transcription dependencies".
 # An ImportError inside the transcription try-block is re-classified as
 # "unavailable" (with an install hint) only if the failing module is in
@@ -450,69 +463,98 @@ def _require_job_audio(job: Job, *, message: str) -> Path:
 def _watchdog_check(now: float | None = None) -> None:
     """Flip non-terminal jobs with stale heartbeats to ``error``.
 
-    Check-and-flip happens in one critical section. If it were split
-    into collect-under-lock / mark-outside-lock, a worker that finished
-    between the two could land ``done`` first and then have it
-    overwritten with ``error``, silently dropping a legitimate result.
-    Holding the lock across the write is cheap — the work is a dict
-    mutation.
+    The scan is a pure index read (``JobStore.list_active``): it returns only
+    id/status/updated_at for non-terminal jobs and never opens a result blob,
+    so a directory full of completed sessions costs nothing here.
+
+    Scan and flip are two steps, not one critical section: a worker may complete
+    a job between the ``list_active`` snapshot and the flip. The flip is therefore
+    status-guarded (``transition(from_status=...)``) so a just-landed ``done``
+    wins — the sweep only overwrites a job still sitting in the exact status the
+    scan observed. The job-update event is published only when the transition
+    actually wins.
     """
     current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
     cutoff = current_time - timedelta(seconds=WATCHDOG_TIMEOUT_SECONDS)
     try:
-        active, _ = _get_job_store().list(
-            kind="analyze",
-            limit=10_000,
-            skip_read_errors=True,
-        )
-    except (JobSchemaError, OSError, json.JSONDecodeError, ValueError):
+        active = _get_job_store().list_active(kind="analyze")
+    except (OSError, sqlite3.Error):
         logger.exception("Watchdog skipped job scan after a storage read failure.")
         return
-    flipped_job_ids: list[str] = []
-    for job in active:
-        if job.status in TERMINAL_JOB_STATUSES:
-            continue
+    for row in active:
         try:
-            updated_at = datetime.fromisoformat(job.updated_at)
+            updated_at = datetime.fromisoformat(row.updated_at)
         except ValueError:
-            logger.warning("Watchdog: job %s has invalid updated_at.", job.id)
+            logger.warning("Watchdog: job %s has invalid updated_at.", row.id)
             continue
         if updated_at > cutoff:
             continue
-        if job.status == "held":
+        if row.status == "held":
             # An abandoned hold (the recap was never resolved). Erroring it
             # would strand the WAV with no API path to remove it; delete the
             # job and its audio — that is the held design's bounded lifetime.
             # Status-guarded: a Save that just transitioned the job out of
             # `held` must not lose its audio to this sweep.
             try:
-                if _get_job_store().delete_if_status(job.id, "held"):
+                if _get_job_store().delete_if_status(row.id, "held"):
                     logger.warning(
                         "Watchdog: deleted held job %s — abandoned for >%ds "
                         "without a Save/Discard decision.",
-                        job.id,
+                        row.id,
                         WATCHDOG_TIMEOUT_SECONDS,
                     )
             except OSError:
-                logger.exception("Watchdog: failed to delete stale held job %s.", job.id)
+                logger.exception("Watchdog: failed to delete stale held job %s.", row.id)
             continue
-        if _update_job(
-            job.id,
-            status="error",
-            error=WATCHDOG_STUCK_ERROR_MESSAGE,
-        ):
-            flipped_job_ids.append(job.id)
+        _flip_stale_job_to_error(row.id, from_status=row.status)
 
-    for job_id in flipped_job_ids:
-        logger.error(
-            "Watchdog: job %s had no heartbeat for >%ds — marked errored.",
+
+def _flip_stale_job_to_error(job_id: str, *, from_status: str) -> None:
+    """Flip one stale job to ``error`` iff it is still in ``from_status``.
+
+    Routes through the status-guarded ``transition`` so a worker that completed
+    between the scan and this call keeps its ``done`` result. Publishes the
+    job-update event only when the transition wins; a lost race is a silent
+    no-op (the winning writer already published its own state).
+    """
+    try:
+        updated = _get_job_store().transition(
             job_id,
-            WATCHDOG_TIMEOUT_SECONDS,
+            from_status=from_status,  # type: ignore[arg-type]
+            status="error",
+            phase="error",
+            error={"code": CODE_JOB_NOT_COMPLETE, "message": WATCHDOG_STUCK_ERROR_MESSAGE},
         )
+    except (OSError, sqlite3.Error, JobSchemaError):
+        logger.exception("Watchdog: failed to flip stale job %s to error.", job_id)
+        return
+    if updated is None:
+        # The job left ``from_status`` between the scan and the flip — most
+        # often a worker landing ``done``. Leave the winner's state untouched.
+        return
+    _publish_job_update(job_id, updated)
+    logger.error(
+        "Watchdog: job %s had no heartbeat for >%ds — marked errored.",
+        job_id,
+        WATCHDOG_TIMEOUT_SECONDS,
+    )
 
 
 def _expire_jobs(now: float | None = None) -> None:
-    """Run lightweight maintenance for durable jobs."""
+    """Run lightweight maintenance for durable jobs.
+
+    Throttled: request traffic (``now`` unset) runs the sweep at most once per
+    ``WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS`` so the dashboard's 1-2s polling does
+    not trigger a scan per request. A caller passing an explicit ``now`` (tests
+    driving a fixed clock) always sweeps.
+    """
+    global _last_watchdog_sweep_monotonic
+    if now is None:
+        current = time.monotonic()
+        last = _last_watchdog_sweep_monotonic
+        if last is not None and current - last < WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS:
+            return
+        _last_watchdog_sweep_monotonic = current
     _watchdog_check(now=now)
 
 
