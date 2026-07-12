@@ -9,6 +9,33 @@ import typer
 from vocal_analyzer.cli.display import console
 
 
+def _print_capability_banner() -> None:
+    """Warn once at startup when optional web capabilities are missing.
+
+    ``uv sync --extra web`` yields a UI without whisper transcription or
+    WeSpeaker similarity and gives no startup signal. Reuse the shared
+    capability probes (find_spec-based, never importing the optional deps) to
+    echo a single reduced-capability line — not per request.
+    """
+    from vocal_analyzer.capabilities import (
+        speaker_similarity_capabilities,
+        transcription_capabilities,
+    )
+
+    missing: list[str] = []
+    if not any(transcription_capabilities().values()):
+        missing.append("whisper transcription (uv sync --extra transcribe)")
+    similarity = speaker_similarity_capabilities()
+    if not similarity["onnxruntime"] or not similarity["model_present"]:
+        missing.append("WeSpeaker speaker similarity (uv sync --extra neural + download the model)")
+    if missing:
+        console.print(
+            "[yellow]Running with reduced capabilities[/yellow] — unavailable: "
+            + "; ".join(missing)
+            + ".\n  Run 'vocal-analyzer doctor' for the full report."
+        )
+
+
 def serve(
     host: Annotated[
         str,
@@ -49,6 +76,7 @@ def serve(
     console.print(
         f"[bold]Vocal Analyzer[/bold] web interface starting at [cyan]http://{host}:{port}[/cyan]"
     )
+    _print_capability_banner()
 
     if not no_open:
         import threading

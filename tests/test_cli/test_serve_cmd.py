@@ -77,3 +77,50 @@ def test_serve_importerror_surfaces_transitive_module_name():
 
     assert result.exit_code == 1
     assert "benchmarks" in result.output
+
+
+def _fake_uvicorn() -> ModuleType:
+    module = ModuleType("uvicorn")
+    module.run = lambda _app, **_kwargs: None  # type: ignore[attr-defined]
+    return module
+
+
+def test_serve_warns_when_optional_capabilities_missing():
+    """A stripped web install must announce reduced capabilities at startup."""
+    with (
+        patch.dict("sys.modules", {"uvicorn": _fake_uvicorn()}),
+        patch(
+            "vocal_analyzer.capabilities.transcription_capabilities",
+            return_value={"faster_whisper": False, "mlx": False},
+        ),
+        patch(
+            "vocal_analyzer.capabilities.speaker_similarity_capabilities",
+            return_value={"onnxruntime": False, "model_present": False},
+        ),
+    ):
+        result = runner.invoke(app, ["serve", "--no-open"])
+
+    assert result.exit_code == 0
+    output = result.output.replace("\n", " ")
+    assert "reduced capabilities" in output
+    assert "whisper transcription" in output
+    assert "speaker similarity" in output.lower()
+
+
+def test_serve_no_banner_when_all_capabilities_present():
+    """A full install stays quiet — no reduced-capability banner."""
+    with (
+        patch.dict("sys.modules", {"uvicorn": _fake_uvicorn()}),
+        patch(
+            "vocal_analyzer.capabilities.transcription_capabilities",
+            return_value={"faster_whisper": True, "mlx": False},
+        ),
+        patch(
+            "vocal_analyzer.capabilities.speaker_similarity_capabilities",
+            return_value={"onnxruntime": True, "model_present": True},
+        ),
+    ):
+        result = runner.invoke(app, ["serve", "--no-open"])
+
+    assert result.exit_code == 0
+    assert "reduced capabilities" not in result.output
