@@ -1447,4 +1447,18 @@
 
   window._renderResultPayload = renderResultPayload;
 
+  // Register the app-shell service worker (feature-detected, non-fatal). It
+  // caches the shell + static assets so the installed PWA opens to an offline
+  // card instead of a browser error page when the host (Mac / tailscale) is
+  // unreachable. It never caches /api, the SSE streams, or the realtime
+  // WebSocket — see sw.js. Registered from the shell's root path so its scope
+  // is the whole app.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function (err) {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+
 })();
