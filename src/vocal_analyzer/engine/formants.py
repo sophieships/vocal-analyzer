@@ -30,6 +30,8 @@ from vocal_analyzer.engine.analysis_types import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
+    is_formant_within_ceiling,
+    is_out_of_band_formant,
     prepare_formant_analysis,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
@@ -184,26 +186,36 @@ def extract_whole_recording_formants(
         )
 
     formant = analysis.formant
+    ceiling_hz = analysis.formant_ceiling_hz
 
-    f1_values = []
-    f2_values = []
-    f3_values = []
-    f4_values = []
+    f1_values: list[float] = []
+    f2_values: list[float] = []
+    f3_values: list[float] = []
+    f4_values: list[float] = []
+    out_of_band = 0
 
     for t in voiced_info.voiced_times:
-        f1 = formant.get_value_at_time(1, t)
-        f2 = formant.get_value_at_time(2, t)
-        f3 = formant.get_value_at_time(3, t)
-        f4 = formant.get_value_at_time(4, t)
+        for index, bucket in ((1, f1_values), (2, f2_values), (3, f3_values), (4, f4_values)):
+            value = formant.get_value_at_time(index, t)
+            if is_formant_within_ceiling(value, ceiling_hz):
+                bucket.append(value)
+            elif is_out_of_band_formant(value, ceiling_hz):
+                out_of_band += 1
 
-        if not math.isnan(f1):
-            f1_values.append(f1)
-        if not math.isnan(f2):
-            f2_values.append(f2)
-        if not math.isnan(f3):
-            f3_values.append(f3)
-        if not math.isnan(f4):
-            f4_values.append(f4)
+    if out_of_band:
+        # One aggregate line rather than per-sample spam. Above-ceiling readings
+        # are physically impossible, so a nonzero count on the whole-recording
+        # path — the continuity/benchmark baseline, computed in the default
+        # "both" and "whole" modes — flags a defective Praat/BLAS build rather
+        # than ordinary sparse voicing (see issue #421 and the VTL-discard
+        # precedent below). "per_vowel"-only mode skips this path, so the
+        # per-word extractor carries its own equivalent warning.
+        logger.warning(
+            "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
+            "a nonzero count can indicate a defective Praat/BLAS build (see issue #421).",
+            out_of_band,
+            ceiling_hz,
+        )
 
     f1_median = round(float(np.median(f1_values)), 1) if f1_values else 0.0
     f2_median = round(float(np.median(f2_values)), 1) if f2_values else 0.0
@@ -248,12 +260,14 @@ def extract_per_vowel_formants(
                 voiced_info,
                 analysis.formant,
                 sound_duration=sound.get_total_duration(),
+                ceiling_hz=analysis.formant_ceiling_hz,
             )
         else:
             segments = detect_vowel_segments(
                 sound,
                 voiced_info,
                 formant=analysis.formant,
+                ceiling_hz=analysis.formant_ceiling_hz,
             )
     except parselmouth.PraatError as exc:
         logger.warning("Per-vowel formant analysis unavailable: %s", exc)

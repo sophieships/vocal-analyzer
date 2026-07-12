@@ -10,8 +10,10 @@ from vocal_analyzer.engine import formants as formants_module
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
     CORRIDOR_COARSE_STRIDE,
+    PreparedFormantAnalysis,
     _score_formant_track,
     _select_formant_analysis_corridor,
+    is_formant_within_ceiling,
     prepare_formant_analysis,
     select_formant_ceiling,
     select_formant_ceiling_corridor,
@@ -28,6 +30,100 @@ from vocal_analyzer.models.timeline import AlignedVowelSegment
 # Number of Burg evaluations in the coarse pass (every ``CORRIDOR_COARSE_STRIDE``-th
 # grid point). The refine pass adds one or two more, bracketing the coarse winner.
 _COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE))
+
+
+class _ConstantFormant:
+    """Fake Burg formant object returning fixed per-index values."""
+
+    def __init__(self, values: dict[int, float]) -> None:
+        self.values = values
+
+    def get_value_at_time(self, formant_index: int, _time: float) -> float:
+        return self.values.get(formant_index, float("nan"))
+
+
+@pytest.mark.parametrize(
+    ("value", "ceiling", "expected"),
+    [
+        (2500.0, 6500.0, True),  # ordinary in-band F3
+        (6500.0, 6500.0, True),  # exactly at the ceiling is still usable
+        (14050.9, 6500.0, False),  # the #421 out-of-band leak
+        (float("nan"), 6500.0, False),  # undefined reading
+        (float("inf"), 6500.0, False),  # stricter than the old `not isnan`
+        (0.0, 6500.0, False),  # a non-positive frequency is never a formant
+        (-100.0, 6500.0, False),
+    ],
+)
+def test_is_formant_within_ceiling(value: float, ceiling: float, expected: bool) -> None:
+    assert is_formant_within_ceiling(value, ceiling) is expected
+
+
+def test_whole_recording_drops_out_of_band_formant() -> None:
+    """A whole-recording F3 above the ceiling is excluded from the median.
+
+    Under a 6.5 kHz ceiling the out-of-band reading is dropped, leaving no F3
+    (median 0.0); raising the ceiling above the reading lets it back in, which
+    confirms the ceiling — not some other filter — is what gates it.
+    """
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.0, 0.1, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    values = {1: 500.0, 2: 1500.0, 3: 14050.9}
+
+    guarded = extract_whole_recording_formants(
+        voiced_info,
+        analysis=PreparedFormantAnalysis(
+            formant=_ConstantFormant(values),  # type: ignore[arg-type]
+            formant_ceiling_hz=6500.0,
+        ),
+    )
+    assert guarded.f1_median == 500.0
+    assert guarded.f3_median == 0.0
+
+    kept = extract_whole_recording_formants(
+        voiced_info,
+        analysis=PreparedFormantAnalysis(
+            formant=_ConstantFormant(values),  # type: ignore[arg-type]
+            formant_ceiling_hz=15000.0,
+        ),
+    )
+    assert kept.f3_median == 14050.9
+
+
+def test_whole_recording_warns_on_out_of_band(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Dropping an impossible reading is logged once per extraction, so a
+    systematically broken engine build stays visible (issue #421)."""
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.0, 0.1, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    values = {1: 500.0, 2: 1500.0, 3: 14050.9}
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.engine.formants"):
+        extract_whole_recording_formants(
+            voiced_info,
+            analysis=PreparedFormantAnalysis(
+                formant=_ConstantFormant(values),  # type: ignore[arg-type]
+                formant_ceiling_hz=6500.0,
+            ),
+        )
+    assert "out-of-band" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.engine.formants"):
+        extract_whole_recording_formants(
+            voiced_info,
+            analysis=PreparedFormantAnalysis(
+                formant=_ConstantFormant(values),  # type: ignore[arg-type]
+                formant_ceiling_hz=15000.0,
+            ),
+        )
+    assert "out-of-band" not in caplog.text
 
 
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
