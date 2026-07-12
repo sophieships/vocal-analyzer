@@ -68,6 +68,26 @@ def test_sidebar_reflects_nav_order(built_site: dict[str, str]) -> None:
     )
 
 
+def test_every_internal_docs_link_targets_a_built_page(
+    built_site: dict[str, str],
+) -> None:
+    """No page anywhere in the corpus links to a slug that would 404.
+
+    The per-page tests assert that specific load-bearing cross-links exist;
+    this sweep catches the inverse rot — a typo'd ``/docs/<slug>`` in any page
+    body, including pages with no dedicated content test.
+    """
+    import re
+
+    link = re.compile(r'href="/docs/([^"#?]+)"')
+    for page_slug, html in built_site.items():
+        for target in link.findall(html):
+            assert target in built_site, (
+                f"{page_slug!r} links to /docs/{target}, which is not a built "
+                "page and would 404 in docs_router."
+            )
+
+
 def test_missing_frontmatter_fails_the_build(tmp_path: Path) -> None:
     src = tmp_path / "en"
     dst = tmp_path / "build"
