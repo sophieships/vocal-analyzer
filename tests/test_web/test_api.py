@@ -1652,8 +1652,9 @@ def test_sessions_endpoint_handles_bad_cursor(client):
     assert "Failed to load saved sessions" in body["message"]
 
 
-def test_sessions_endpoint_wraps_corrupt_job_result(client):
-    """Corrupt result blobs should keep the dashboard on structured errors."""
+def test_sessions_endpoint_skips_corrupt_job_result(client):
+    """M5: a single corrupt session blob is skipped-and-warned, not fatal — the
+    session list must not 500 the whole dashboard on one bad row."""
     _seed_job(
         "session-1",
         status="done",
@@ -1664,10 +1665,8 @@ def test_sessions_endpoint_wraps_corrupt_job_result(client):
 
     resp = client.get("/api/v1/sessions")
 
-    assert resp.status_code == 500
-    body = resp.json()
-    assert body["code"] == "session_read_failed"
-    assert "Failed to load saved sessions" in body["message"]
+    assert resp.status_code == 200
+    assert resp.json()["items"] == []
 
 
 def test_exercises_endpoint_skips_unreadable_history_job(client):
