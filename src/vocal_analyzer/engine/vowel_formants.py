@@ -135,7 +135,11 @@ def extract_segment_formants(
         # tell whether the gating logic, the pitch floor, or Whisper
         # itself is the cause. See issue #84 for the full reasoning.
         # Do NOT change this back to a silent `continue` — the
-        # placeholder is the contract.
+        # placeholder is the contract. Note that since #421 an all-voiced
+        # segment can also reach num_frames == 0 when every reading is
+        # out-of-band (a defective engine build); the whole-recording path
+        # logs an aggregate warning in that case, so distinguish the two
+        # causes there rather than assuming a voicing disagreement here.
         results.append(
             VowelFormant(
                 segment=seg,

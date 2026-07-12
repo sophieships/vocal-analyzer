@@ -92,6 +92,40 @@ def test_whole_recording_drops_out_of_band_formant() -> None:
     assert kept.f3_median == 14050.9
 
 
+def test_whole_recording_warns_on_out_of_band(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Dropping an impossible reading is logged once per extraction, so a
+    systematically broken engine build stays visible (issue #421)."""
+    voiced_info = VoicedFrameInfo(
+        voiced_times=np.arange(0.0, 0.1, 0.005),
+        voiced_mask=np.array([True] * 20),
+        total_frames=20,
+    )
+    values = {1: 500.0, 2: 1500.0, 3: 14050.9}
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.engine.formants"):
+        extract_whole_recording_formants(
+            voiced_info,
+            analysis=PreparedFormantAnalysis(
+                formant=_ConstantFormant(values),  # type: ignore[arg-type]
+                formant_ceiling_hz=6500.0,
+            ),
+        )
+    assert "out-of-band" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.engine.formants"):
+        extract_whole_recording_formants(
+            voiced_info,
+            analysis=PreparedFormantAnalysis(
+                formant=_ConstantFormant(values),  # type: ignore[arg-type]
+                formant_ceiling_hz=15000.0,
+            ),
+        )
+    assert "out-of-band" not in caplog.text
+
+
 def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
     _, voiced_info = extract_pitch(sine_200hz)
     result = extract_formants(

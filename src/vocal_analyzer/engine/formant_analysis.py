@@ -28,18 +28,30 @@ logger = logging.getLogger(__name__)
 def is_formant_within_ceiling(value: float, ceiling_hz: float) -> bool:
     """Return True if a Burg formant reading is a usable in-band frequency.
 
-    Praat's Burg tracker resamples to twice the ceiling it is given and can
-    only resolve formant candidates below that ceiling, so a value above the
-    ceiling is physically impossible. Some platform Praat/BLAS builds emit an
-    occasional out-of-band frequency (see issue #421, where a Linux CI build
-    produced a 14 kHz per-vowel median under a 6.5 kHz ceiling); treat those
-    like a NaN so one spurious sample cannot blow out a formant median.
+    Praat's Burg tracker resamples to twice the ceiling it is given and
+    resolves formant candidates up to that ceiling, so a value above the
+    ceiling is physically impossible; values at or below it are accepted (the
+    inclusive boundary is deliberate). At least one Linux CI Praat build has
+    emitted out-of-band frequencies — issue #421, where a per-vowel median
+    came back as 14050.9 Hz under a corridor ceiling of at most 6.5 kHz (root
+    cause still under investigation there). Treat such readings like a NaN so
+    spurious out-of-band samples cannot dominate a formant median.
 
-    ``math.isfinite`` also rejects ``inf``/``-inf`` (a stricter guard than the
-    prior bare ``not isnan`` filter), and a non-positive frequency is never a
-    real formant.
+    ``math.isfinite`` also rejects ``inf``/``-inf`` (stricter than a bare
+    ``not isnan``), and a non-positive frequency is never a real formant.
     """
     return math.isfinite(value) and 0.0 < value <= ceiling_hz
+
+
+def is_out_of_band_formant(value: float, ceiling_hz: float) -> bool:
+    """True if a reading is a real frequency above the ceiling (impossible).
+
+    Distinguishes the #421 out-of-band case from an ordinary undefined (NaN)
+    reading so callers can count and warn on only the anomalous drops — an
+    undefined formant is routine, an above-ceiling one signals a defective
+    engine build.
+    """
+    return math.isfinite(value) and value > ceiling_hz
 
 
 @dataclass(frozen=True)
@@ -71,6 +83,12 @@ def _score_formant_track(
 
     Lower scores indicate smoother (more physically plausible) formant tracks.
     Each NaN/missing value adds a fixed penalty.
+
+    Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
+    an out-of-band reading (the #421 case) already inflates the squared-diff
+    roughness cost enormously, so the ceiling that produced it loses the search
+    on its own. Only NaNs are penalized here; the extraction paths apply the
+    stricter ceiling guard once a ceiling has been chosen.
     """
     total_cost = 0.0
 
