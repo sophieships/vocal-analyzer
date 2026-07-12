@@ -669,3 +669,56 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     output = result.output.replace("\n", " ")
     assert "requires the transcribe extra" in output
     assert "--extra transcribe" in output
+
+
+# --- show_classification threading (GitHub #309) ----------------------------
+
+
+def _md_metrics_rows(md_text: str) -> list[str]:
+    """Return the pipe-delimited data rows of the '## Metrics' table."""
+    lines = md_text.splitlines()
+    start = lines.index("## Metrics")
+    rows: list[str] = []
+    for line in lines[start + 1 :]:
+        if line.startswith("## "):
+            break
+        if line.startswith("|") and "----" not in line and "Classification" not in line:
+            rows.append(line)
+    return rows
+
+
+def test_analyze_markdown_shows_classification_when_enabled(tmp_path, monkeypatch) -> None:
+    """With show_classification on, the Metrics table carries band labels."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=True))
+    out_path = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--format", "md", "--output", str(out_path), "--no-save"]
+    )
+
+    assert result.exit_code == 0, result.output
+    rows = _md_metrics_rows(out_path.read_text(encoding="utf-8"))
+    assert rows, "expected classified metric rows when classification is on"
+    assert any(
+        band in row for row in rows for band in ("Masculine", "Androgynous", "Feminine")
+    )
+
+
+def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypatch) -> None:
+    """With show_classification off, values remain but band labels are dropped."""
+    _stub_analyze_ok(monkeypatch)
+    _redirect_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=False))
+    out_path = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app, ["analyze", "test.wav", "--format", "md", "--output", str(out_path), "--no-save"]
+    )
+
+    assert result.exit_code == 0, result.output
+    md_text = out_path.read_text(encoding="utf-8")
+    assert _md_metrics_rows(md_text) == []
+    # Metric values are still reported in the detailed sections.
+    assert "170.0 Hz" in md_text
