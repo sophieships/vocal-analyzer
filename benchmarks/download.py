@@ -10,6 +10,7 @@ import re
 import shutil
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,6 +24,12 @@ from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 from benchmarks.validation import ptdb_tug, synthetic_formants
 
 logger = logging.getLogger(__name__)
+
+# Per-file Mendeley transfers occasionally truncate mid-stream (the scheduled
+# PVQD baseline saw pinned-hash mismatches on a different file each time);
+# retry a few times with a short growing delay before failing the run.
+MENDELEY_DOWNLOAD_ATTEMPTS = 3
+MENDELEY_RETRY_DELAY_SECONDS = 2.0
 MAX_HF_ROWS_STALLED_PAGE_REPEATS = 3
 DIRECT_SOURCE_FORMATS = {
     "hf_rows",
@@ -718,6 +725,45 @@ def _validate_mendeley_file_identity(
 
 
 def _download_mendeley_file_with_provenance(
+    *,
+    spec: ArchiveSpec,
+    entry: CorpusEntry,
+    file_payload: dict[str, object],
+    destination: Path,
+) -> None:
+    # Mendeley serves files via a redirect to S3, and urllib treats a dropped
+    # connection as end-of-stream — a truncated body surfaces here as a SHA256
+    # or size mismatch against the pinned reference, not as a network error.
+    # Both failure shapes are transient (the metadata identity was already
+    # validated against the pin before download), so retry the transfer before
+    # giving up.
+    last_error: Exception | None = None
+    for attempt in range(1, MENDELEY_DOWNLOAD_ATTEMPTS + 1):
+        try:
+            _attempt_mendeley_download(
+                spec=spec,
+                entry=entry,
+                file_payload=file_payload,
+                destination=destination,
+            )
+            return
+        except (RuntimeError, ValueError) as exc:
+            last_error = exc
+            if attempt == MENDELEY_DOWNLOAD_ATTEMPTS:
+                break
+            logger.warning(
+                "Mendeley download attempt %d/%d for %s failed (%s); retrying",
+                attempt,
+                MENDELEY_DOWNLOAD_ATTEMPTS,
+                entry.entry_id,
+                exc,
+            )
+            time.sleep(MENDELEY_RETRY_DELAY_SECONDS * attempt)
+    assert last_error is not None
+    raise last_error
+
+
+def _attempt_mendeley_download(
     *,
     spec: ArchiveSpec,
     entry: CorpusEntry,

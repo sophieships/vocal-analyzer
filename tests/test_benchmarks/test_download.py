@@ -931,18 +931,77 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
             ]
         },
     )
-    monkeypatch.setattr(
-        download.urllib.request,
-        "urlopen",
-        lambda _request: _AudioResponse(b"nope", url="https://cdn.mendeley.test/nope"),
-    )
+    urlopen_calls: list[object] = []
+
+    def fake_urlopen(request: object) -> _AudioResponse:
+        urlopen_calls.append(request)
+        return _AudioResponse(b"nope", url="https://cdn.mendeley.test/nope")
+
+    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(download.time, "sleep", lambda _seconds: None)
 
     with pytest.raises(ValueError, match="Mendeley SHA256 mismatch"):
         download._copy_mendeley_entries(spec, manifest, list(manifest.entries))
 
+    # A persistent mismatch is retried before it fails the run.
+    assert len(urlopen_calls) == download.MENDELEY_DOWNLOAD_ATTEMPTS
     raw_dir = tmp_path / "corpus" / manifest.name / "raw" / "pvqd"
     assert not (raw_dir / "pvqd-bl01-enss.wav").exists()
     assert list(raw_dir.glob("*.tmp")) == []
+
+
+def test_mendeley_dataset_retries_truncated_download(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    audio_bytes = b"RIFF....WAVE"
+    manifest = _mendeley_manifest()
+    spec = manifest.archive("pvqd")
+    entry = manifest.entries[0]
+
+    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(
+        download,
+        "_fetch_json",
+        lambda _url: {
+            "files": [
+                {
+                    "filename": "BL01 ENSS.wav",
+                    "id": "file-1",
+                    "status": "COMPLETED",
+                    "content_details": {
+                        "sha256_hash": hashlib.sha256(audio_bytes).hexdigest(),
+                        "size": len(audio_bytes),
+                        "download_url": "https://data.mendeley.test/file_downloaded",
+                    },
+                }
+            ]
+        },
+    )
+    # First transfer drops mid-stream (urllib reports a short body as plain
+    # EOF, so it only surfaces as a pinned-hash mismatch); the retry gets the
+    # full file.
+    responses = iter(
+        [
+            _AudioResponse(audio_bytes[:5], url="https://cdn.mendeley.test/truncated"),
+            _AudioResponse(audio_bytes, url="https://cdn.mendeley.test/full"),
+        ]
+    )
+    monkeypatch.setattr(download.urllib.request, "urlopen", lambda _request: next(responses))
+    sleeps: list[float] = []
+    monkeypatch.setattr(download.time, "sleep", sleeps.append)
+
+    with caplog.at_level(logging.WARNING):
+        resolved = download._copy_mendeley_entries(spec, manifest, [entry])
+
+    raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
+    assert resolved == {entry.entry_id: str(raw_path)}
+    assert raw_path.read_bytes() == audio_bytes
+    assert sleeps == [download.MENDELEY_RETRY_DELAY_SECONDS]
+    assert "Mendeley download attempt 1/3" in caplog.text
+    assert "retrying" in caplog.text
+    assert list(raw_path.parent.glob("*.tmp")) == []
 
 
 def test_materialize_manifest_uses_mendeley_dataset_adapter(
