@@ -153,9 +153,9 @@ def compare(
     # compare the readable ones, most-recent-first order preserved.
     sessions = _list_sessions(storage, limit=last)
     readable = [
-        (session.label or session.created_at[:10], analysis)
+        (session.label or session.created_at[:10], parsed)
         for session in sessions
-        if (analysis := _safe_analysis_from_job(session)) is not None
+        if (parsed := _safe_analysis_from_job(session)) is not None
     ]
     if len(readable) < 2:
         console.print(
