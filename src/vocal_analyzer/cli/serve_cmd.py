@@ -14,8 +14,9 @@ def _print_capability_banner() -> None:
 
     ``uv sync --extra web`` yields a UI without whisper transcription or
     WeSpeaker similarity and gives no startup signal. Reuse the shared
-    capability probes (find_spec-based, never importing the optional deps) to
-    echo a single reduced-capability line — not per request.
+    capability probes — module checks are find_spec-based and the WeSpeaker
+    model check is a cache-file existence probe, so none import the heavy
+    optional deps — to echo a single reduced-capability line, not per request.
     """
     from vocal_analyzer.capabilities import (
         speaker_similarity_capabilities,

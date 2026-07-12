@@ -15,9 +15,8 @@ that *is* the H1-H2 side of the preferred-metric ladder, moved out but
 behaviorally unchanged. The LTAS and perturbation helpers moved to
 ``voice_quality_perturbation``; those are descriptive timbre/cycle-to-cycle
 complements that sit outside the ladder. This module keeps the low-level
-harmonic-correction/FFT-peak primitives, CPPS, and whole-recording spectral
-tilt, and re-exports the moved public entry points for a stable import
-surface.
+harmonic-correction/FFT-peak primitives and CPPS, and re-exports the moved
+public entry points for a stable import surface.
 """
 
 from __future__ import annotations
@@ -40,8 +39,8 @@ from vocal_analyzer.engine.constants import (
 
 # The correction-stage assembly and the LTAS/perturbation descriptive
 # measures were hoisted out to keep this module focused on the low-level
-# primitives, CPPS, and whole-recording spectral tilt (see the module
-# docstring). Both re-imports below are eager (this module is the
+# primitives and CPPS (see the module docstring). Both re-imports below are
+# eager (this module is the
 # higher-level side of the edge); each moved module's only reference back to
 # ``voice_quality`` is a lazy, function-body-local import. That lazy edge is
 # load-bearing for two reasons: structurally it avoids an import-time cycle
@@ -69,11 +68,12 @@ from vocal_analyzer.engine.voice_quality_spectra import (
 )
 
 # ``__all__`` declares this module's public/test-facing surface. It lists the
-# locally-defined public entry points (``extract_cpps``,
-# ``HIGH_F0_SUPPRESSION_HZ``) alongside the names re-imported above from the
-# split-out modules. Only the re-imported names would otherwise trip ruff's
-# F401 (nothing in this module calls them any more); listing them here marks
-# those imports as intentional re-exports. The two spectra helpers
+# one locally-defined public entry point (``extract_cpps``) alongside the
+# re-exported names (``HIGH_F0_SUPPRESSION_HZ`` from ``engine.constants``,
+# plus the names re-imported above from the split-out modules). The
+# split-out-module re-imports would otherwise trip ruff's F401 (nothing in
+# this module calls them any more); listing them here marks those imports as
+# intentional re-exports. The two spectra helpers
 # (``_compute_residual_h1_star``, ``_extract_per_frame_h1_star_and_rms``) are
 # included because the test suite imports them directly from ``voice_quality``
 # and patches the latter here, so they must stay bound as attributes of this
