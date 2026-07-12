@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -587,19 +589,19 @@ def test_mid_stream_disk_failure_surfaces_audio_save_failed(
     ):
         websocket.send_json({"type": "start", "config": config.to_dict()})
         assert websocket.receive_json()["type"] == "started"
-        # The first submit seeds the writer; the stored failure is re-raised by
-        # a later submit. Keep streaming until the error frame arrives (skipping
-        # packet batches).
-        message = None
-        for _ in range(20):
-            websocket.send_bytes(frame.samples.astype("<f4").tobytes())
-            message = websocket.receive_json()
-            while message["type"] == "packet_batch":
-                message = websocket.receive_json()
-            if message["type"] == "error":
-                break
-        assert message is not None
-        assert message["type"] == "error"
+        # The first submit seeds the writer, whose append fails in the
+        # background; a LATER submit re-raises the stored error from the
+        # receive loop. Stream a burst of frames without blocking on receives
+        # (blocking would deadlock: no further submit ever happens and only the
+        # 30s idle finalize would surface the error), yielding briefly between
+        # sends so the writer task gets to run and record its failure. Sends
+        # after the server errors and closes may raise; that means the error
+        # frame is already queued, so stop sending and drain.
+        with contextlib.suppress(Exception):
+            for _ in range(20):
+                websocket.send_bytes(frame.samples.astype("<f4").tobytes())
+                time.sleep(0.02)
+        message = _receive_until(websocket, "error")
         assert message["error"]["code"] == "audio_save_failed"
 
 
