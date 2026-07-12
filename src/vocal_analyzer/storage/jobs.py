@@ -563,7 +563,11 @@ class JobStore:
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
 
-    def list_active(self, *, kind: JobKind | None = None) -> list[ActiveJobRow]:
+    def list_active(
+        self, *, kind: JobKind | None = None
+        # ``JobStore.list`` shadows the builtin in annotations at class scope, so
+        # the return type must name the builtin explicitly (as list_session_headlines does).
+    ) -> builtins.list[ActiveJobRow]:
         """Return lightweight rows for every non-terminal job (no blob reads).
 
         A pure index scan over ``status NOT IN (done, error)`` — the watchdog
