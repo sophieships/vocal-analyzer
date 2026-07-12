@@ -343,7 +343,10 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(analyzer_module, "estimate_f0", fail)
     monkeypatch.setattr(analyzer_module, "sibilant_candidate_from_samples", fail)
     monkeypatch.setattr(analyzer_module, "estimate_live_quality", fail)
-    monkeypatch.setattr(analyzer_module, "estimate_live_resonance", fail)
+    # Resonance now runs through a decimator + accumulator constructed only when
+    # the metric is enabled; a levels-only analyzer must construct neither.
+    monkeypatch.setattr(analyzer_module, "StreamingDecimator", fail)
+    monkeypatch.setattr(analyzer_module, "StreamingResonanceAccumulator", fail)
 
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.040)
     analyzer = StreamingAnalyzer(RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",)))

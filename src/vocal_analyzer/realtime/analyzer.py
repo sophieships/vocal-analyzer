@@ -25,7 +25,8 @@ from vocal_analyzer.realtime.models import (
 )
 from vocal_analyzer.realtime.pitch import PitchEstimate, estimate_f0
 from vocal_analyzer.realtime.quality import estimate_live_quality
-from vocal_analyzer.realtime.resonance import estimate_live_resonance
+from vocal_analyzer.realtime.resampling import StreamingDecimator
+from vocal_analyzer.realtime.resonance import StreamingResonanceAccumulator
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
 from vocal_analyzer.realtime.rolling_stats import RollingPitchStats
 from vocal_analyzer.realtime.sibilants import (
@@ -99,6 +100,18 @@ class StreamingAnalyzer:
             sample_rate_hz=self.config.sample_rate_hz,
             window_duration_s=self.config.rolling_window_s,
         )
+        # Resonance analyzes a decimated 16 kHz stream (see StreamingDecimator):
+        # LPC order ~18 over the 0-8 kHz formant band, matching the offline
+        # engine, instead of order ~50 over the native 0-24 kHz band. Sibilants
+        # deliberately stay on the native stream above — their spectral moment
+        # band reaches 11 kHz, which 16 kHz's 8 kHz Nyquist would silently clip.
+        self._decimator: StreamingDecimator | None = None
+        self._resonance: StreamingResonanceAccumulator | None = None
+        if "resonance" in self.config.enabled_metrics:
+            self._decimator = StreamingDecimator(source_rate_hz=self.config.sample_rate_hz)
+            self._resonance = StreamingResonanceAccumulator(
+                sample_rate_hz=self._decimator.output_rate_hz,
+            )
 
     def accept_samples(
         self,
@@ -142,7 +155,7 @@ class StreamingAnalyzer:
             rolling = self._rolling_metrics_if_enabled(position.timestamp_s, pitch)
             sibilants = self._sibilants_if_enabled(end_sample)
             quality = self._quality_if_enabled(end_sample)
-            resonance = self._resonance_if_enabled(end_sample)
+            resonance = self._resonance_if_enabled(frame_samples)
             exercise = self._exercise_score(position.timestamp_s, frame, resonance)
             latency_ms = (time.perf_counter() - frame_started) * 1000.0
             packets.append(
@@ -263,14 +276,20 @@ class StreamingAnalyzer:
             sample_rate_hz=self.config.sample_rate_hz,
         )
 
-    def _resonance_if_enabled(self, end_sample: int) -> RealtimeResonanceEstimate | None:
-        if "resonance" not in self.config.enabled_metrics:
+    def _resonance_if_enabled(
+        self,
+        hop_samples: np.ndarray,
+    ) -> RealtimeResonanceEstimate | None:
+        if self._resonance is None or self._decimator is None:
             return None
-        return estimate_live_resonance(
-            self._buffer.window_ending_at(end_sample, RESONANCE_WINDOW_S),
-            sample_rate_hz=self.config.sample_rate_hz,
+        # Decimate this hop's native samples to 16 kHz once (the decimator
+        # carries state across hops, so the stream is seamless) and feed the
+        # accumulator, which LPC-analyzes each new sub-frame exactly once.
+        self._resonance.add_samples(
+            self._decimator.process(hop_samples),
             min_rms=self._voicing_min_rms(),
         )
+        return self._resonance.metrics()
 
     def _exercise_score(
         self,
