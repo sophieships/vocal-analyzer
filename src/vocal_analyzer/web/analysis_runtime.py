@@ -907,6 +907,10 @@ def _run_analysis(
                             if workspace.formant_analysis is not None
                             else None
                         ),
+                        # The reused Burg object shares the whole-recording
+                        # ceiling; pass it so out-of-band readings are discarded
+                        # here too (#421), not just when a local object is built.
+                        ceiling_hz=selected_formant_ceiling,
                     )
                     transcript.vowel_formants = vowel_formants
                     transcript_data = transcript.to_dict()

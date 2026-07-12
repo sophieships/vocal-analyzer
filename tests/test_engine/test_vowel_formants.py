@@ -208,6 +208,47 @@ def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
     assert results[0].num_frames == 1
 
 
+def test_extract_segment_formants_drops_out_of_band_f3_with_ceiling() -> None:
+    """An external Burg object's out-of-band F3 is discarded when its ceiling
+    is supplied, and survives when it is not (the pre-#421 behaviour).
+
+    This is the path the web runtime uses (reusing the whole-recording Burg
+    object), so the ceiling must be threaded in for the guard to apply.
+    """
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 14050.9}[formant_index]
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    segments = [TranscriptSegment(text="word", start=0.1, end=0.3)]
+    voiced_times = np.array([0.1, 0.11, 0.12])
+
+    guarded = extract_segment_formants(
+        _FakeSound(),
+        segments,
+        voiced_times,
+        formant_obj=_FakeFormant(),
+        time_step=0.05,
+        ceiling_hz=6500.0,
+    )
+    assert len(guarded) == 1
+    assert guarded[0].f1_median == 500.0
+    assert guarded[0].f3_median is None
+
+    unguarded = extract_segment_formants(
+        _FakeSound(),
+        segments,
+        voiced_times,
+        formant_obj=_FakeFormant(),
+        time_step=0.05,
+    )
+    assert unguarded[0].f3_median == 14050.9
+
+
 def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments() -> None:
     """Per #84: when every sample in a transcript segment is gated out
     by voicing, emit a placeholder VowelFormant with all-None medians
