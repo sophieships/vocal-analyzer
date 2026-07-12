@@ -1517,11 +1517,11 @@
   // presented as eternally "running". Same shared watcher Home uses for
   // uploads (parse-guarded frames, capped reconnects).
   function watchSavedAnalysis(jobId) {
-    if (!window.vaJobEvents) return;
     // Supersede the prior take: stop its SSE follow and claim a fresh
     // generation. Any callback the old watcher/probe already queued sees a
     // stale token and no-ops instead of clobbering this take's note.
     if (savedAnalysisWatcher) savedAnalysisWatcher.close();
+    savedAnalysisWatcher = null;
     savedAnalysisToken += 1;
     var token = savedAnalysisToken;
     function current() {
@@ -1530,11 +1530,17 @@
     function refreshSavedAnalysisLists() {
       // The take is now a done session: tell the surfaces that list it.
       // Without this ping Home kept the practice card unlinked ("no Open
-      // in Studio") until the next hard navigation.
-      if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
-        window.VocalAnalyzerHome.reload();
+      // in Studio") until the next hard navigation. A repaint failure here
+      // must not bubble into the probe chain and revert the just-set terminal
+      // note (it would be relabeled a "probe failed"), so swallow-and-log it.
+      try {
+        if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
+          window.VocalAnalyzerHome.reload();
+        }
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+      } catch (err) {
+        console.warn("Practice saved-analysis list refresh failed", err);
       }
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
     }
     function showReady() {
       if (!current()) return;
@@ -1570,7 +1576,8 @@
           clearTimeout(timer);
           // 404 = the job is gone (audio expired, or cleaned up): terminal, so
           // say so rather than sending the user to refresh a job that no
-          // longer exists. Home folds any non-ok probe into "gone" too.
+          // longer exists. Only 404 is terminal-gone here; other non-ok
+          // statuses (e.g. a 5xx hiccup) degrade to the retryable refresh hint.
           if (resp.status === 404) {
             showGone();
             return null;
@@ -1591,6 +1598,16 @@
           showNeedsRefresh();
         });
     }
+    // The shared watcher needs EventSource + apiClient; if it can't attach
+    // (module absent, or watchJob returns null) the caller's non-terminal
+    // "the full analysis is running." note would otherwise stay pinned forever
+    // with no follow to resolve it. Degrade to the refresh hint so the status
+    // stays honest, and log the miss.
+    if (!window.vaJobEvents) {
+      console.warn("Practice saved-analysis watcher unavailable (vaJobEvents missing)");
+      showNeedsRefresh();
+      return;
+    }
     savedAnalysisWatcher = window.vaJobEvents.watchJob(jobId, {
       onDone: showReady,
       onError: function (info) {
@@ -1599,9 +1616,17 @@
           probeAfterExhaustion();
           return;
         }
+        // Terminal server error frame: keep the diagnostic (job-events carries
+        // the server's message/payload) rather than dropping it behind the
+        // generic note — otherwise a failure's cause is unrecoverable.
+        console.warn("Practice saved-analysis failed", info.message, info.payload);
         showFailed();
       },
     });
+    if (!savedAnalysisWatcher) {
+      console.warn("Practice saved-analysis watcher could not attach");
+      showNeedsRefresh();
+    }
   }
 
   function saveSummary() {
