@@ -9,7 +9,12 @@ import typer
 
 from vocal_analyzer.cli.display import HistoryRow, console, render_comparison, render_history
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.jobs import (
+    Job,
+    JobReadError,
+    JobStore,
+    UnsupportedSchemaVersionError,
+)
 
 
 def _analysis_from_job(job: Job) -> AnalysisResult:
@@ -19,12 +24,16 @@ def _analysis_from_job(job: Job) -> AnalysisResult:
 
 
 def _safe_analysis_from_job(job: Job) -> AnalysisResult | None:
-    """Parse a job's analysis, warning and returning None on a corrupt blob.
+    """Parse a job's analysis, warning and returning None on a corrupt payload.
 
-    A single truncated or schema-drifted saved session must not crash the
-    whole ``history``/``compare`` listing: ``AnalysisResult.from_dict`` raises
-    (e.g. ``KeyError`` on a truncated blob), so callers that scan many
-    sessions skip the bad row and keep going, naming it on stderr.
+    One corrupt saved session must not crash the whole ``history``/``compare``
+    listing. This guard covers the payload level: a blob that reads fine but
+    whose analysis dict is structurally malformed (``AnalysisResult.from_dict``
+    raises KeyError/ValueError/TypeError). Storage-level failures — truncated
+    JSON, schema drift — raise inside ``store.list`` before any row reaches
+    this function, so ``_list_sessions`` passes ``skip_read_errors=True`` to
+    skip those. Together the two layers keep the scanning paths total; the
+    skipped row is named on stderr here (the storage layer logs its own).
     """
     try:
         return _analysis_from_job(job)
@@ -37,19 +46,34 @@ def _safe_analysis_from_job(job: Job) -> AnalysisResult | None:
 
 
 def _list_sessions(store: JobStore, *, limit: int) -> list[Job]:
+    # skip_read_errors: a blob that fails at the storage layer (truncated
+    # JSON -> JobReadError, schema drift -> UnsupportedSchemaVersionError)
+    # raises inside store.list, before _safe_analysis_from_job ever sees the
+    # row. Skipping keeps one unreadable session from crashing the whole
+    # listing, consistent with the payload-level guard.
     jobs, _ = store.list(
         kind="analyze",
         status="done",
         label_set=True,
         limit=limit,
+        skip_read_errors=True,
     )
     return jobs
 
 
 def _get_session(store: JobStore, session_id: str) -> Job | None:
+    """Resolve an exact or prefix session id.
+
+    Raises ``JobReadError``/``UnsupportedSchemaVersionError`` when the named
+    session exists but its blob is unreadable — the caller explicitly asked
+    for that session, so it must surface an error rather than skip. The
+    prefix scan skips unrelated unreadable rows.
+    """
     if job := store.get(session_id):
         return job
-    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10_000)
+    jobs, _ = store.list(
+        kind="analyze", status="done", label_set=True, limit=10_000, skip_read_errors=True
+    )
     matches = [job for job in jobs if job.id.startswith(session_id)]
     return matches[0] if len(matches) == 1 else None
 
@@ -122,13 +146,22 @@ def compare(
 
         resolved: list[tuple[str, AnalysisResult]] = []
         for arg in session_ids[:2]:
-            session = _get_session(storage, arg)
+            # The user named this session explicitly, so an unreadable blob
+            # must error cleanly (not skip): storage-level read failures
+            # surface from _get_session, payload-level parse failures from
+            # _analysis_from_job — the same modes _safe_analysis_from_job
+            # skips over on the scanning paths.
+            try:
+                session = _get_session(storage, arg)
+            except (JobReadError, UnsupportedSchemaVersionError) as exc:
+                console.print(f"[red]Error:[/red] session {arg} is unreadable: {exc}")
+                raise typer.Exit(1) from None
             if session is not None:
                 label = session.label or session.created_at[:10]
                 try:
                     analysis = _analysis_from_job(session)
-                except ValueError as exc:
-                    console.print(f"[red]Error:[/red] {exc}")
+                except (KeyError, ValueError, TypeError) as exc:
+                    console.print(f"[red]Error:[/red] session {arg} is unreadable: {exc}")
                     raise typer.Exit(1) from None
                 resolved.append((label, analysis))
                 continue

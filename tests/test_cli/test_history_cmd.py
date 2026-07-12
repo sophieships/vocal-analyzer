@@ -208,6 +208,79 @@ def test_history_skips_corrupt_session(tmp_path, monkeypatch) -> None:
     assert "skipping unreadable session" in result.stderr
 
 
+def _truncate_result_blob(store: JobStore, job: Job) -> None:
+    """Corrupt a session at the storage layer: truncated result JSON."""
+    result_path = store._result_path(store.get(job.id) or job)
+    result_path.write_text(result_path.read_text()[:40], encoding="utf-8")
+
+
+def test_history_skips_storage_level_read_errors(tmp_path, monkeypatch) -> None:
+    """A truncated on-disk blob (JobReadError inside store.list) is skipped."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(tmp_path, monkeypatch)
+    _seed_session(
+        store, label="good take", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+    truncated = _seed_session(
+        store, label="truncated", created_at=datetime(2026, 1, 1, 13, 0, tzinfo=UTC).isoformat()
+    )
+    _truncate_result_blob(store, truncated)
+
+    result = runner.invoke(app, ["history"])
+
+    assert result.exit_code == 0, result.output
+    output = result.output.replace("\n", " ")
+    assert "good take" in output
+    assert "truncated" not in output
+
+
+def test_history_all_corrupt_exits_with_hint(tmp_path, monkeypatch) -> None:
+    """When every session is unreadable, history exits cleanly with a hint."""
+    _widen_console(monkeypatch)
+    store = _seeded_store(tmp_path, monkeypatch)
+    _seed_corrupt_session(
+        store, label="bad", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+
+    result = runner.invoke(app, ["history"])
+
+    assert result.exit_code == 0, result.output
+    assert "No readable sessions to show" in result.output
+
+
+def test_compare_explicit_id_names_unreadable_session(tmp_path, monkeypatch) -> None:
+    """An explicitly named corrupt session errors cleanly, not a traceback."""
+    store = _seeded_store(tmp_path, monkeypatch)
+    good = _seed_session(
+        store, label="good", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+    bad = _seed_corrupt_session(
+        store, label="bad", created_at=datetime(2026, 1, 1, 13, 0, tzinfo=UTC).isoformat()
+    )
+
+    result = runner.invoke(app, ["compare", good.id, bad.id])
+
+    assert result.exit_code == 1
+    assert "unreadable" in result.output
+
+
+def test_compare_explicit_id_names_truncated_session(tmp_path, monkeypatch) -> None:
+    """A storage-level read error on a named session errors cleanly too."""
+    store = _seeded_store(tmp_path, monkeypatch)
+    good = _seed_session(
+        store, label="good", created_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC).isoformat()
+    )
+    truncated = _seed_session(
+        store, label="truncated", created_at=datetime(2026, 1, 1, 13, 0, tzinfo=UTC).isoformat()
+    )
+    _truncate_result_blob(store, truncated)
+
+    result = runner.invoke(app, ["compare", good.id, truncated.id])
+
+    assert result.exit_code == 1
+    assert "unreadable" in result.output
+
+
 def test_compare_last_skips_corrupt_session(tmp_path, monkeypatch) -> None:
     """`compare --last` compares the readable sessions around a corrupt one."""
     _widen_console(monkeypatch)
