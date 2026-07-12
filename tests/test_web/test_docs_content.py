@@ -324,6 +324,41 @@ def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
         assert f"/docs/{slug}" in html, f"Studio page should link to /docs/{slug}."
 
 
+def test_home_overview_page(built_site: dict[str, str]) -> None:
+    html = built_site["home"]
+    _assert_page_renders(built_site, "home", "Home overview")
+    for phrase in ["Standing", "Progress chart", "Recordings", "This month"]:
+        assert phrase in html, f"Home page should cover {phrase!r}."
+    for slug in ["dashboard", "practice", "settings"]:
+        assert f"/docs/{slug}" in html, f"Home page should link to /docs/{slug}."
+
+
+def test_practice_page(built_site: dict[str, str]) -> None:
+    html = built_site["practice"]
+    _assert_page_renders(built_site, "practice", "Guided practice")
+    for phrase in [
+        "Feedback fading",
+        "Guide",
+        "Glance",
+        "Blind",
+        "Carryover",
+        "Listen back first",
+        "formant dispersion",
+    ]:
+        assert phrase in html, f"Practice page should cover {phrase!r}."
+    for slug in ["realtime", "settings", "exercises"]:
+        assert f"/docs/{slug}" in html, f"Practice page should link to /docs/{slug}."
+
+
+def test_settings_page(built_site: dict[str, str]) -> None:
+    html = built_site["settings"]
+    _assert_page_renders(built_site, "settings", "Settings")
+    for phrase in ["Gender coding", "Resonance unit", "Whisper", "Targets"]:
+        assert phrase in html, f"Settings page should cover {phrase!r}."
+    for slug in ["profiles", "configuration", "formants"]:
+        assert f"/docs/{slug}" in html, f"Settings page should link to /docs/{slug}."
+
+
 def test_coherence_reference_page(built_site: dict[str, str]) -> None:
     html = built_site["coherence"]
     _assert_page_renders(built_site, "coherence", "percentile")
