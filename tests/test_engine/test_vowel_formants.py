@@ -1,5 +1,6 @@
 """Tests for per-segment vowel formant extraction."""
 
+import logging
 import math
 from types import SimpleNamespace
 
@@ -247,6 +248,47 @@ def test_extract_segment_formants_drops_out_of_band_f3_with_ceiling() -> None:
         time_step=0.05,
     )
     assert unguarded[0].f3_median == 14050.9
+
+
+def test_extract_segment_formants_warns_on_out_of_band(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """This path runs standalone (transcribe CLI, per-vowel-only mode) where the
+    whole-recording sentinel does not, so it must warn on its own drops (#421)."""
+
+    class _FakeFormant:
+        def get_value_at_time(self, formant_index: int, _time: float) -> float:
+            return {1: 500.0, 2: 1500.0, 3: 14050.9}[formant_index]
+
+    class _FakeSound:
+        def get_total_duration(self) -> float:
+            return 1.0
+
+    segments = [TranscriptSegment(text="word", start=0.1, end=0.3)]
+    voiced_times = np.array([0.1, 0.11, 0.12])
+
+    logger_name = "vocal_analyzer.engine.vowel_formants"
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        extract_segment_formants(
+            _FakeSound(),
+            segments,
+            voiced_times,
+            formant_obj=_FakeFormant(),
+            time_step=0.05,
+            ceiling_hz=6500.0,
+        )
+    assert "out-of-band" in caplog.text
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger=logger_name):
+        extract_segment_formants(
+            _FakeSound(),
+            segments,
+            voiced_times,
+            formant_obj=_FakeFormant(),
+            time_step=0.05,
+        )
+    assert "out-of-band" not in caplog.text
 
 
 def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments() -> None:
