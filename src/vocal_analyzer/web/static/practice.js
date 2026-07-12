@@ -121,7 +121,7 @@
     feedbackMode: "guide",
     // Live exercise-contour scoring, driven by packet.exercise (ExerciseFrameScore).
     // Populated when a drill/phrase exercise with a target contour is armed.
-    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
+    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [], lastDot: null },
     // Recap: the ear-first self-rating for the current take (null until rated),
     // and the loaded practice records used to compute the "vs recent" delta
     // (failure tracked so the recap never claims "your first take" on a blip).
@@ -1040,6 +1040,7 @@
       within: 0,
       scored: 0,
       points: [],
+      lastDot: null,
     };
     ui.contourTarget.setAttribute(
       "d",
@@ -1052,9 +1053,12 @@
     ui.contourStrip.style.display = "";
   }
 
-  // Fold one streamed exercise-frame score into the live contour: accumulate the
-  // on-contour tally, plot the observed point, and refresh the trace + %.
-  function renderExerciseContour(score) {
+  // Fold one streamed exercise-frame score into the live contour tally + trace
+  // buffer. Pure ACCUMULATION, no DOM: it must run once per packet (a batched
+  // drain has to count every frame's verdict and plot every observed point, or
+  // the on-contour % undercounts), while the paint below is coalesced per
+  // animation frame with the rest of the live render.
+  function ingestExerciseScore(score) {
     var c = state.contour;
     if (!c.active || !score || score.exercise_id !== c.id) return;
     // Tally only frames with a real verdict: a malformed score frame (observed
@@ -1067,10 +1071,22 @@
     // A null (unvoiced / missing metric) breaks the trace so a gap shows.
     c.points.push(pt);
     if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
+    // The marker dot holds the last actually-observed point through unvoiced
+    // gaps (same as when the dot was only moved on a non-null frame).
+    if (pt) c.lastDot = pt;
+  }
+
+  // Paint the live contour from the accumulated tally: the trace path, the
+  // marker at the last observed point, and the on-contour %. Runs from the
+  // coalesced renderLive — once per animation frame, after every packet in
+  // the batch has been ingested above.
+  function renderExerciseContour() {
+    var c = state.contour;
+    if (!c.active) return;
     ui.contourTrace.setAttribute("d", L.contourTracePath(c.points));
-    if (pt) {
-      ui.contourDot.setAttribute("cx", pt.x.toFixed(1));
-      ui.contourDot.setAttribute("cy", pt.y.toFixed(1));
+    if (c.lastDot) {
+      ui.contourDot.setAttribute("cx", c.lastDot.x.toFixed(1));
+      ui.contourDot.setAttribute("cy", c.lastDot.y.toFixed(1));
       ui.contourDot.setAttribute("visibility", "visible");
     }
     var pct = L.onContourPercent(c.within, c.scored);
@@ -1294,6 +1310,10 @@
     state.running = false;
     state.finishing = false;
     state.client = null;
+    // Drop the live render snapshot so a rAF frame queued before Stop (or a
+    // stale one surviving into the next take) can never repaint old data —
+    // renderLive's guard then holds by invariant, not timing.
+    state.live = null;
     ui.liveDot.classList.add("idle");
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
@@ -1362,6 +1382,11 @@
       }
     }
     if (voicedF0 != null) state.pitchSamples.push(voicedF0);
+    // Contour accumulation is also per packet (packet.exercise =
+    // ExerciseFrameScore): every frame's verdict and observed point must be
+    // counted, or a batched drain would undercount the on-contour %. The
+    // contour PAINT rides the coalesced renderLive below.
+    if (packet && packet.exercise) ingestExerciseScore(packet.exercise);
 
     // Snapshot the per-packet render inputs; renderLive paints from this plus the
     // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
@@ -1375,7 +1400,6 @@
       clipping: packet && packet.input ? packet.input.clipping_fraction : null,
       // The trace colour tracks the last packet's pitch state (null in silence).
       traceColor: voicedF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
-      exercise: packet && packet.exercise ? packet.exercise : null,
     };
     scheduleLiveRender();
   }
@@ -1404,9 +1428,9 @@
       g.render(g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView));
     });
     renderSessionStats();
-    // Live exercise-contour score (packet.exercise = ExerciseFrameScore); a
-    // no-op unless a drill/phrase contour is armed for this exercise.
-    if (live.exercise) renderExerciseContour(live.exercise);
+    // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
+    // unless a drill/phrase contour is armed for this exercise.
+    renderExerciseContour();
     renderTrace(live.traceColor);
   }
 
