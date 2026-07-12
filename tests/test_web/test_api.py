@@ -1768,7 +1768,7 @@ def test_upload_happy_path_returns_completed_result(client):
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
     assert set(payload["ranges"]) == {"pitch", "formant_dispersion"}
     assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
     assert payload["summary"] == "Looks good."
@@ -1873,7 +1873,7 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     # Both vowel chart SVGs should be non-empty server-rendered strings
     # mirroring the standalone HTML report.
@@ -1903,7 +1903,7 @@ def test_upload_preserves_null_gated_timeline_formant_spans(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["timeline"]["formant_tracks"][1] == [0.2, None, None, None]
 
@@ -1923,7 +1923,7 @@ def test_upload_marks_whisper_unavailable_without_failing_job(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -1960,7 +1960,7 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["transcript_status"]["state"] == "unavailable"
     message = payload["transcript_status"]["message"]
@@ -1974,7 +1974,7 @@ def test_upload_alignment_mfa_request_falls_back_to_transcript_words(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["requested_backend"] == "mfa"
     assert payload["alignment"]["backend_name"] == "transcript"
@@ -1991,7 +1991,7 @@ def test_upload_alignment_unsupported_language_keeps_words_but_flags_phone_layer
         resp = _upload(client, alignment_language="fr")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["language"] == "fr"
     assert payload["alignment"]["word_status"]["state"] == "available"
@@ -2011,7 +2011,7 @@ def test_upload_alignment_survives_segment_formant_failure(client):
         resp = _upload(client)
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["transcript"] is None
     assert payload["transcript_status"]["state"] == "error"
@@ -2052,7 +2052,7 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["phone_segments"] == [
         {"label": "S", "start": 0.1, "end": 0.2, "word_text": "sip"}
@@ -2081,7 +2081,7 @@ def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
         resp = _upload(client, alignment_backend="mfa")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["word_status"] == {
         "state": "unavailable",
@@ -2103,7 +2103,7 @@ def test_upload_alignment_unexpected_error_surfaces_error_status(client):
         resp = _upload(client)
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
 
     assert payload["alignment"]["word_status"] == {
         "state": "error",
@@ -2128,7 +2128,7 @@ def test_upload_marks_transcription_exception_without_failing_job(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2194,7 +2194,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2237,7 +2237,7 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -2263,7 +2263,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
         resp = _upload(client, sibilant_method="word_gated")
 
     assert resp.status_code == 200
-    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()
+    payload = client.get(f"/api/v1/jobs/{resp.json()['job_id']}").json()["result"]
     message = payload["transcript_status"]["message"]
     assert payload["transcript_status"]["state"] == "unavailable"
     assert "word-gated" in message
@@ -2299,7 +2299,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
     job_id = resp.json()["job_id"]
 
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    payload = result_resp.json()
+    payload = result_resp.json()["result"]
 
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
@@ -3332,7 +3332,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     job_id = upload.json()["job_id"]
     result_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert result_resp.status_code == 200
-    blob = result_resp.json()
+    blob = result_resp.json()["result"]
     # Raw analysis payload carries the coherence record
     assert blob["analysis"]["f0_tilt_coherence"]["classification"] == "matched"
     # Tile is present in the metric_displays array
@@ -3551,7 +3551,7 @@ def test_upload_payload_carries_ltas_fields_in_voice_quality(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert voice_quality_payload["alpha_ratio_db"] == -12.4
@@ -3572,7 +3572,7 @@ def test_upload_payload_carries_perturbation_fields_in_voice_quality(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert voice_quality_payload["jitter_local_percent"] == 0.42
@@ -3592,7 +3592,7 @@ def test_upload_payload_carries_sibilant_fields(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload == {
@@ -3632,7 +3632,7 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
         resp = _upload(client, sibilant_method="word_gated")
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     sibilants_payload = payload["analysis"]["sibilants"]
     assert sibilants_payload["method"] == "word_gated"
@@ -3778,7 +3778,7 @@ def test_upload_payload_omits_sibilant_fields_when_absent(client):
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert "sibilants" not in payload["analysis"]
     metric_keys = {m["key"] for m in payload["metrics"]}
@@ -3830,7 +3830,7 @@ def test_upload_surfaces_segment_formants_failure_distinct_status(client):
 
     assert resp.status_code == 200
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     assert payload["transcript_status"] == {
         "state": "error",
@@ -3912,7 +3912,7 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
         resp = _upload(client)
 
     job_id = resp.json()["job_id"]
-    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()["result"]
 
     voice_quality_payload = payload["analysis"]["voice_quality"]
     assert "alpha_ratio_db" not in voice_quality_payload

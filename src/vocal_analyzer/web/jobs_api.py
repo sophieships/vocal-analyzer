@@ -195,9 +195,12 @@ async def get_job(job_id: str) -> JSONResponse:
         "error": job.error,
     }
     if job.status == "done":
+        # The result blob rides under a single "result" key. It was previously
+        # ALSO merged into the top level (payload.update(job.result)), doubling a
+        # multi-MB response and letting result keys shadow envelope fields
+        # (status/error/label). Frontend consumers read data.result, so the merge
+        # is dropped: the envelope always wins and the blob is sent once.
         payload["result"] = job.result
-        if job.result:
-            payload.update(job.result)
     return JSONResponse(payload)
 
 
