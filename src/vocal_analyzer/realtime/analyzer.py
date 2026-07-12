@@ -285,6 +285,11 @@ class StreamingAnalyzer:
         # Decimate this hop's native samples to 16 kHz once (the decimator
         # carries state across hops, so the stream is seamless) and feed the
         # accumulator, which LPC-analyzes each new sub-frame exactly once.
+        # Contiguity contract: ``hop_samples`` spans exactly one scheduler hop
+        # (the scheduler's hop IS packet_duration_s, and the frame window uses
+        # the same round()), so consecutive calls hand the stateful decimator
+        # contiguous, non-overlapping samples. Feeding it an overlapping window
+        # would corrupt its carried FIR/read-head state.
         self._resonance.add_samples(
             self._decimator.process(hop_samples),
             min_rms=self._voicing_min_rms(),
