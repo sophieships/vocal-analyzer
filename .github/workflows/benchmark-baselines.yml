@@ -124,14 +124,21 @@ jobs:
       - name: Run suite
         run: uv run python -m benchmarks.run --suite "$SUITE" --subset "$SUBSET" --json > run.json
 
-      - name: Extract run directory
-        run: echo "RUN_DIR=$(jq -r .run_dir run.json)" >> "$GITHUB_ENV"
+      - name: Resolve run directory and blessed baseline
+        # Assignment-form command substitutions so `set -e` actually aborts
+        # when a key is missing — in argument position a failed $(jq -e ...)
+        # is swallowed and the comparator would chase a literal "null" path.
+        run: |
+          RUN_DIR="$(jq -er .run_dir run.json)"
+          echo "RUN_DIR=$RUN_DIR" >> "$GITHUB_ENV"
+          BASELINE_NAME="$(jq -er --arg k "$BASELINE_KEY" '.[$k]' benchmarks/baselines/registry.json)"
+          echo "BASELINE_NAME=$BASELINE_NAME" >> "$GITHUB_ENV"
 
       - name: Compare to blessed baseline
         run: |
           uv run python -m benchmarks.compare against-baseline \
             "$RUN_DIR" \
-            "$(jq -er --arg k "$BASELINE_KEY" '.[$k]' benchmarks/baselines/registry.json)" \
+            "$BASELINE_NAME" \
             --suite "$SUITE" \
             --subset "$SUBSET" \
             --exit-nonzero-on-fail
@@ -172,7 +179,7 @@ jobs:
 
           if uv run python -m benchmarks.compare against-baseline \
             "$RUN_DIR" \
-            "$(jq -er --arg k "$BASELINE_KEY" '.[$k]' benchmarks/baselines/registry.json)" \
+            "$BASELINE_NAME" \
             --suite "$SUITE" \
             --subset "$SUBSET" \
             --exit-nonzero-on-fail; then
