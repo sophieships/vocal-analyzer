@@ -56,6 +56,11 @@
     let latestPacket = null;
     let renderPending = false;
     let sessionToken = 0;
+    // The rolling-window length the "warming up" detail reports. Every session
+    // echoes its real value (RealtimeConfig.rolling_window_s on `started`, and
+    // each packet's rolling.window_duration_s), so read it instead of hardcoding
+    // 2.0 s — a session started with a different window used to lie here.
+    let rollingWindowS = 2.0;
     let exercisesById = new Map();
     let exerciseScores = [];
     let activeExercise = null;
@@ -64,6 +69,10 @@
 
     function isCurrent(token) {
       return token === sessionToken;
+    }
+
+    function windowLabel() {
+      return rollingWindowS.toFixed(1) + ' s window';
     }
 
     function setVisible(visible) {
@@ -112,7 +121,7 @@
       elements.voicingValue.textContent = 'idle';
       elements.voicingValue.title = '';
       elements.rollingValue.textContent = 'warming up';
-      elements.rollingDetail.textContent = '2.0 s window';
+      elements.rollingDetail.textContent = windowLabel();
       elements.backpressureValue.textContent = 'queue 0';
       elements.clippingValue.textContent = 'no clipping';
       elements.f1Value.textContent = '-- Hz';
@@ -201,13 +210,15 @@
         ? frame.confidence + ' confidence'
         : '';
 
+      // The packet echoes the real window length; keep the label honest with it.
+      if (rolling && rolling.window_duration_s) rollingWindowS = rolling.window_duration_s;
       if (rolling && rolling.median_f0_hz) {
         elements.rollingValue.textContent = formatHz(rolling.median_f0_hz);
         elements.rollingDetail.textContent = Math.round((rolling.percentage_voiced || 0) * 100)
           + '% voiced';
       } else {
         elements.rollingValue.textContent = 'warming up';
-        elements.rollingDetail.textContent = '2.0 s window';
+        elements.rollingDetail.textContent = windowLabel();
       }
 
       const droppedPackets = status.dropped_packets || 0;
@@ -299,6 +310,12 @@
         onStatus: (message) => {
           if (!isCurrent(token)) return;
           setStatus(message);
+        },
+        onStarted: (config) => {
+          if (!isCurrent(token)) return;
+          // Read the effective rolling window from the server-confirmed config
+          // so the "warming up" detail reports the real value before any packet.
+          if (config && config.rolling_window_s) rollingWindowS = config.rolling_window_s;
         },
         onPacket: (packet) => {
           if (!isCurrent(token)) return;

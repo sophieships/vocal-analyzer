@@ -424,6 +424,31 @@
     return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   }
 
+  // A once-per-frame render coalescer. The server batches a drain's packets
+  // into a single WS frame; realtime-client fans them back out into N synchronous
+  // onPacket calls in one tick. Each packet's DATA must still be ingested (the
+  // trace, tallies and rolling estimates accumulate), but the heavy DOM/SVG paint
+  // (gauges + the up-to-400-point trace path) only needs to run once, for the
+  // latest state. schedule() records the newest payload and, on the first call of
+  // a frame, asks `raf` to run `flush(latest)` next frame; further calls in the
+  // same frame just update the payload. When `raf` isn't a function (a non-visual
+  // host — some test/SSR contexts), it flushes synchronously so behaviour is
+  // identical, just uncoalesced. Mirrors realtime-dashboard.js' scheduleRender.
+  function createFrameScheduler(raf, flush) {
+    var pending = false;
+    var latest;
+    return function schedule(payload) {
+      latest = payload;
+      if (typeof raf !== "function") { flush(latest); return; }
+      if (pending) return;
+      pending = true;
+      raf(function () {
+        pending = false;
+        flush(latest);
+      });
+    };
+  }
+
   // SVG arc path from a0 to a1 (degrees) on a circle.
   function describeArc(cx, cy, r, a0, a1) {
     var start = polar(cx, cy, r, a1);
@@ -458,6 +483,7 @@
     contourTracePath: contourTracePath,
     onContourPercent: onContourPercent,
     pitchFraction: pitchFraction,
+    createFrameScheduler: createFrameScheduler,
     polar: polar,
     describeArc: describeArc,
   };

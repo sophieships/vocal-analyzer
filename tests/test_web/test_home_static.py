@@ -278,3 +278,26 @@ def test_home_entrance_animation_plays_only_on_first_paint() -> None:
     for css in (src_css, bundle):
         assert "#home-view.settled .reveal" in css
         assert "#home-view.settled .led .seg" in css
+
+
+def test_home_progress_frames_patch_the_inflight_row_not_the_whole_surface() -> None:
+    """An SSE progress frame arrives several times/sec per upload and only
+    moves that upload's bar + label. The old handler called render() on every
+    frame, tearing down and rebuilding the entire surface (hero, three LED
+    meters, the trend SVG, the recordings list). The progress handler now
+    patches just the row (patchInflightRow) and only falls back to a full
+    render when the row isn't on screen — the M8 hot path."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    # The in-flight row carries the id + bar/label hooks the patch targets.
+    assert '"data-inflight": String(id)' in source
+    assert '"data-inflight-bar": ""' in source
+    assert '"data-inflight-progress": ""' in source
+    assert "function patchInflightRow(id)" in source
+
+    # The progress handler must patch first and only render() as a fallback —
+    # never call render() unconditionally on a progress frame again.
+    progress = source[source.index("onProgress: function (data) {") :]
+    progress = progress[: progress.index("onDone:")]
+    assert "if (!patchInflightRow(jobId)) render();" in progress
+    assert progress.count("render();") == 1, "progress frames must not force a full render"

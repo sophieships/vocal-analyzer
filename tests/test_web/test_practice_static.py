@@ -580,8 +580,19 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     running on-contour percentage — the score frames were previously ignored."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "if (packet && packet.exercise) renderExerciseContour(packet.exercise)" in source
-    assert "function renderExerciseContour(score)" in source
+    # M9 split: contour ACCUMULATION runs per packet inside handlePacket (a
+    # batched drain must count every frame's verdict or the on-contour %
+    # undercounts); only the PAINT is coalesced into renderLive.
+    assert "function ingestExerciseScore(score)" in source
+    assert "function renderExerciseContour()" in source
+    handle = source[source.index("function handlePacket") : source.index("function renderLive")]
+    assert "ingestExerciseScore(packet.exercise)" in handle, (
+        "contour tallying must stay per-packet in handlePacket"
+    )
+    render_live_start = source.index("function renderLive")
+    render_live = source[render_live_start : source.index("scheduleLiveRender = ")]
+    assert "renderExerciseContour();" in render_live, "the contour paint rides the coalesced render"
+    assert "ingestExerciseScore(" not in render_live, "renderLive must not tally (paint only)"
     assert "L.contourPath(exercise.targets" in source
     assert "L.onContourPercent(c.within, c.scored)" in source
     # Only drill/phrase exercises get a contour (warmup/carryover/free do not).

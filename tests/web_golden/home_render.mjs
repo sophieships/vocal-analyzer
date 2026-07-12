@@ -299,6 +299,44 @@ function renderPracticeSummary(window, seed) {
   hooks.finishSession();
 }
 
+// Seed in-flight uploads on the Home surface and drive the SSE-progress row
+// patch (M8): the scenario's `homeInflight.jobs` populate state.inflight and a
+// full render paints the rows; each `homeInflight.progress` entry then mutates
+// its job (as subscribeJob.onProgress would) and calls patchInflightRow — the
+// targeted DOM patch that replaced the per-frame full render. Returns are
+// asserted so a patch that reports failure (falling back to a full render in
+// production) fails the scenario loudly.
+function driveHomeInflight(window, seed) {
+  const hooks = window._homeTestHooks;
+  if (!hooks || typeof hooks.patchInflightRow !== "function" || !hooks.state) {
+    throw new Error(
+      "window._homeTestHooks is not exposed — the test hook at the end of " +
+        "home.js' IIFE must expose { state, render, patchInflightRow }.",
+    );
+  }
+  for (const job of seed.jobs || []) {
+    hooks.state.inflight.set(job.id, {
+      filename: job.filename,
+      status: job.status || "analyzing",
+      progress: job.progress || "queued",
+      percent: job.percent || 10,
+    });
+  }
+  hooks.render();
+  for (const step of seed.progress || []) {
+    const entry = hooks.state.inflight.get(step.id);
+    if (!entry) throw new Error(`homeInflight.progress names an unknown job: ${step.id}`);
+    if (step.progress) entry.progress = step.progress;
+    if (step.percent != null) entry.percent = step.percent;
+    const patched = hooks.patchInflightRow(step.id);
+    if (step.expectPatched !== undefined && patched !== step.expectPatched) {
+      throw new Error(
+        `patchInflightRow(${step.id}) returned ${patched}, expected ${step.expectPatched}`,
+      );
+    }
+  }
+}
+
 // Drive a sequence of realtime packets through the live handlePacket path, so
 // the tallies/session-stat DOM update exactly as a live take would — used to
 // prove stats accumulate under a faded feedback mode (glance/blind) without any
@@ -352,6 +390,11 @@ async function renderScenario(scenarioPath) {
     window.location.hash = "home";
     window.VocalAnalyzerHome.activate();
     await drainMicrotasks(8);
+    // Optional: seed in-flight uploads and drive the SSE-progress row patch.
+    if (scenario.homeInflight) {
+      driveHomeInflight(window, scenario.homeInflight);
+      await drainMicrotasks(3);
+    }
   }
 
   // Optional post-paint clicks: each selector must match (a selector that

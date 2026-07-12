@@ -82,6 +82,62 @@ def test_static_index_references_icon_family() -> None:
     assert '<meta name="theme-color" content="#0F1117">' in source
 
 
+def test_service_worker_is_served_at_root_scope() -> None:
+    """sw.js must serve from the root path so its default scope is the whole app
+    ("/") — no Service-Worker-Allowed header needed. It imports the pure logic
+    module, and both carry no-cache so a worker/logic update is never trapped
+    behind heuristic freshness."""
+    with TestClient(create_app()) as client:
+        sw = client.get("/sw.js")
+        assert sw.status_code == 200
+        assert "importScripts(\"sw-logic.js\")" in sw.text
+        assert "addEventListener(\"fetch\"" in sw.text
+        assert sw.headers.get("cache-control") == "no-cache"
+
+        logic = client.get("/sw-logic.js")
+        assert logic.status_code == 200
+        assert "vaSwLogic" in logic.text
+        assert logic.headers.get("cache-control") == "no-cache"
+
+
+def test_service_worker_never_caches_dynamic_endpoints() -> None:
+    """The worker must leave /api (REST + the SSE streams + the realtime WS
+    upgrade) to the network, and only ever cache real same-origin 200s. The
+    decision lives in sw-logic.js (node-tested); this pins the wiring so a
+    refactor can't silently start caching a dynamic endpoint."""
+    logic = (STATIC_DIR / "sw-logic.js").read_text()
+    sw = (STATIC_DIR / "sw.js").read_text()
+
+    assert 'parsed.pathname.indexOf("/api/") === 0) return "bypass"' in logic
+    assert 'method !== "GET") return "bypass"' in logic
+    # sw.js acts on the classification and never handles a bypassed request.
+    assert "L.classifyRequest(" in sw
+    assert 'if (kind === "bypass") return;' in sw
+    # Only cacheable (ok + same-origin) responses are stored.
+    assert "isCacheableResponse" in sw
+
+
+def test_service_worker_assets_are_self_contained() -> None:
+    """CSP + the same-origin model forbid external hosts: neither the worker nor
+    its logic (nor the offline card) may reference a remote asset."""
+    for name in ("sw.js", "sw-logic.js"):
+        source = (STATIC_DIR / name).read_text()
+        assert "http://" not in source, f"{name} references an external http host"
+        assert "https://" not in source, f"{name} references an external https host"
+
+
+def test_shell_registers_the_service_worker() -> None:
+    """The app shell registers the worker, feature-detected and non-fatal. A
+    failed registration must warn, never throw."""
+    app_js = (STATIC_DIR / "app.js").read_text()
+
+    assert "'serviceWorker' in navigator" in app_js
+    assert "navigator.serviceWorker.register('sw.js')" in app_js
+    # Non-fatal: registration failure is caught and logged, not thrown.
+    register = app_js[app_js.index("navigator.serviceWorker.register('sw.js')") :]
+    assert ".catch(" in register[:200]
+
+
 def test_manifest_is_served_as_static_asset() -> None:
     with TestClient(create_app()) as client:
         response = client.get("/manifest.json")

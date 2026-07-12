@@ -96,6 +96,9 @@
     pitchSamples: [],
     dispersionSamples: [],
     trace: [],
+    // Latest packet's render snapshot (see handlePacket); renderLive paints it
+    // once per animation frame rather than once per packet.
+    live: null,
     // The held analysis job for the current take: the server finalized the
     // WAV on Stop but defers analysis until Save (Discard deletes it).
     heldJobId: null,
@@ -118,7 +121,7 @@
     feedbackMode: "guide",
     // Live exercise-contour scoring, driven by packet.exercise (ExerciseFrameScore).
     // Populated when a drill/phrase exercise with a target contour is armed.
-    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [] },
+    contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [], lastDot: null },
     // Recap: the ear-first self-rating for the current take (null until rated),
     // and the loaded practice records used to compute the "vs recent" delta
     // (failure tracked so the recap never claims "your first take" on a blip).
@@ -1037,6 +1040,7 @@
       within: 0,
       scored: 0,
       points: [],
+      lastDot: null,
     };
     ui.contourTarget.setAttribute(
       "d",
@@ -1049,9 +1053,12 @@
     ui.contourStrip.style.display = "";
   }
 
-  // Fold one streamed exercise-frame score into the live contour: accumulate the
-  // on-contour tally, plot the observed point, and refresh the trace + %.
-  function renderExerciseContour(score) {
+  // Fold one streamed exercise-frame score into the live contour tally + trace
+  // buffer. Pure ACCUMULATION, no DOM: it must run once per packet (a batched
+  // drain has to count every frame's verdict and plot every observed point, or
+  // the on-contour % undercounts), while the paint below is coalesced per
+  // animation frame with the rest of the live render.
+  function ingestExerciseScore(score) {
     var c = state.contour;
     if (!c.active || !score || score.exercise_id !== c.id) return;
     // Tally only frames with a real verdict: a malformed score frame (observed
@@ -1064,10 +1071,22 @@
     // A null (unvoiced / missing metric) breaks the trace so a gap shows.
     c.points.push(pt);
     if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
+    // The marker dot holds the last actually-observed point through unvoiced
+    // gaps (same as when the dot was only moved on a non-null frame).
+    if (pt) c.lastDot = pt;
+  }
+
+  // Paint the live contour from the accumulated tally: the trace path, the
+  // marker at the last observed point, and the on-contour %. Runs from the
+  // coalesced renderLive — once per animation frame, after every packet in
+  // the batch has been ingested above.
+  function renderExerciseContour() {
+    var c = state.contour;
+    if (!c.active) return;
     ui.contourTrace.setAttribute("d", L.contourTracePath(c.points));
-    if (pt) {
-      ui.contourDot.setAttribute("cx", pt.x.toFixed(1));
-      ui.contourDot.setAttribute("cy", pt.y.toFixed(1));
+    if (c.lastDot) {
+      ui.contourDot.setAttribute("cx", c.lastDot.x.toFixed(1));
+      ui.contourDot.setAttribute("cy", c.lastDot.y.toFixed(1));
       ui.contourDot.setAttribute("visibility", "visible");
     }
     var pct = L.onContourPercent(c.within, c.scored);
@@ -1291,6 +1310,10 @@
     state.running = false;
     state.finishing = false;
     state.client = null;
+    // Drop the live render snapshot so a rAF frame queued before Stop (or a
+    // stale one surviving into the next take) can never repaint old data —
+    // renderLive's guard then holds by invariant, not timing.
+    state.live = null;
     ui.liveDot.classList.add("idle");
     ui.startBtn.disabled = false;
     ui.stopBtn.disabled = true;
@@ -1306,6 +1329,15 @@
     setStatus(msg || "Ready");
   }
 
+  // Ingest one packet's DATA every time (trace, tallies, rolling estimates,
+  // samples) — that must never be dropped — then request a single coalesced
+  // paint. The server batches a drain's packets into one WS frame that
+  // realtime-client fans back out into N synchronous handlePacket calls in one
+  // tick (worst on backpressure recovery); the heavy DOM/SVG paint (gauges + the
+  // up-to-400-point trace path) then only needs to run once, for the latest
+  // state, instead of N times with only the last visible (M9). All of this
+  // packet's data is folded into state below, so the coalesced frame still
+  // reflects every packet in the batch — only the redundant paints are dropped.
   function handlePacket(packet) {
     var frame = (packet && packet.frame) || {};
     var resonance = (packet && packet.resonance) || null;
@@ -1319,9 +1351,6 @@
     // and the "last 8 seconds" caption stays honest.
     state.trace.push(voicedF0);
     if (state.trace.length > TRACE_LEN) state.trace.shift();
-    // The clock and the voiced tally are session facts, not voicing facts —
-    // tick them on every packet so silence doesn't freeze the readout.
-    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
     var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
     // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
     if (frame.voiced) {
@@ -1330,20 +1359,6 @@
         state.inTargetS += frameS;
       }
     }
-    var elapsedS = state.startMs ? (nowMs - state.startMs) / 1000 : 0;
-    var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
-    ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
-    // The realtime frame carries rms_dbfs (level_dbfs never existed — the
-    // old fallback chain read a phantom field first).
-    var dbfs = frame.rms_dbfs;
-    var levelView = L.levelLabel(dbfs);
-    ui.levelBarText.textContent = "· " + levelView.text;
-    ui.levelBarText.className = levelView.quiet ? "" : "mono";
-    ui.levelFill.style.width = (L.levelFraction(dbfs) * 100).toFixed(0) + "%";
-    var clipping = packet && packet.input ? packet.input.clipping_fraction : null;
-    ui.clipText.textContent = clipping > 0
-      ? "clipping " + (clipping * 100).toFixed(1) + "%"
-      : "no clipping";
     if (disp != null) state.dispersionSamples.push(disp);
 
     // Both displays advance on every packet (trace colour + summary stay
@@ -1351,9 +1366,6 @@
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
     var centerView = pitchCenter.update(nowMs, voicedF0);
     var dispView = dispersionDisplay.update(nowMs, disp);
-    state.gauges.forEach(function (g) {
-      g.render(g.def.key === "f0" ? liveOpts(pitchView, centerView) : rollingOpts(dispView));
-    });
     // Resonance dwell: voiced time the settled estimate held its zone. Gated on
     // voicing (the median lingers up to maxAgeMs into silence, but a posture is
     // not being *held* through a pause) and on a targeted band (no zone to be in
@@ -1369,18 +1381,67 @@
         state.resInTargetS += frameS;
       }
     }
-    renderSessionStats();
-    // Live exercise-contour score (packet.exercise = ExerciseFrameScore); a
-    // no-op unless a drill/phrase contour is armed for this exercise.
-    if (packet && packet.exercise) renderExerciseContour(packet.exercise);
+    if (voicedF0 != null) state.pitchSamples.push(voicedF0);
+    // Contour accumulation is also per packet (packet.exercise =
+    // ExerciseFrameScore): every frame's verdict and observed point must be
+    // counted, or a batched drain would undercount the on-contour %. The
+    // contour PAINT rides the coalesced renderLive below.
+    if (packet && packet.exercise) ingestExerciseScore(packet.exercise);
 
-    if (voicedF0 != null) {
-      state.pitchSamples.push(voicedF0);
-      renderTrace(pitchView.state ? STATE_INK[pitchView.state] : null);
-    } else {
-      renderTrace(null);
-    }
+    // Snapshot the per-packet render inputs; renderLive paints from this plus the
+    // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
+    // never existed — the old fallback chain read a phantom field first).
+    state.live = {
+      pitchView: pitchView,
+      centerView: centerView,
+      dispView: dispView,
+      level: L.levelLabel(frame.rms_dbfs),
+      levelFillPct: (L.levelFraction(frame.rms_dbfs) * 100).toFixed(0),
+      clipping: packet && packet.input ? packet.input.clipping_fraction : null,
+      // The trace colour tracks the last packet's pitch state (null in silence).
+      traceColor: voicedF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
+    };
+    scheduleLiveRender();
   }
+
+  // Paint the live cockpit from the latest packet snapshot (state.live) plus the
+  // accumulated session state. Coalesced to one call per animation frame by
+  // scheduleLiveRender, so a batch of packets repaints the gauges + trace once.
+  // A frame queued just before Stop is dropped: resetTransport clears running
+  // and has already painted the idle state, which a stray paint must not undo.
+  function renderLive() {
+    var live = state.live;
+    if (!live || !state.running) return;
+    // The clock and the voiced tally are session facts, not voicing facts —
+    // tick them so silence doesn't freeze the readout.
+    ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+    var elapsedS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
+    var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
+    ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
+    ui.levelBarText.textContent = "· " + live.level.text;
+    ui.levelBarText.className = live.level.quiet ? "" : "mono";
+    ui.levelFill.style.width = live.levelFillPct + "%";
+    ui.clipText.textContent = live.clipping > 0
+      ? "clipping " + (live.clipping * 100).toFixed(1) + "%"
+      : "no clipping";
+    state.gauges.forEach(function (g) {
+      g.render(g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView));
+    });
+    renderSessionStats();
+    // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
+    // unless a drill/phrase contour is armed for this exercise.
+    renderExerciseContour();
+    renderTrace(live.traceColor);
+  }
+
+  // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
+  // when requestAnimationFrame is absent so behaviour is identical, uncoalesced.
+  var scheduleLiveRender = L.createFrameScheduler(
+    (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
+      ? window.requestAnimationFrame.bind(window)
+      : null,
+    renderLive
+  );
 
   // ── post-Stop summary ────────────────────────────────────────────────────
   function finishSession() {

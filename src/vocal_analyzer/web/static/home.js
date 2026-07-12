@@ -931,21 +931,26 @@
     return el("div", { attrs: { "data-cluster": cluster.key }, children: children });
   }
 
-  function inflightRow(job) {
+  function inflightRow(job, id) {
     var detail;
     if (job.status === "error") {
       detail = el("span", { class: "text-xs", style: "color:var(--rust)", text: job.message || "Analysis failed" });
     } else {
+      // The bar fill + progress label carry data hooks so a progress frame can
+      // patch just this row (patchInflightRow) instead of rebuilding the surface.
       detail = el("div", {
         class: "mt-2 flex items-center gap-3",
         children: [
-          el("div", { class: "bar flex-1 max-w-[260px]", children: [el("i", { style: "width:" + (job.percent || 8) + "%" })] }),
-          el("span", { class: "text-xs text-fog2", text: job.progress || "queued" }),
+          el("div", { class: "bar flex-1 max-w-[260px]", children: [
+            el("i", { style: "width:" + (job.percent || 8) + "%", attrs: { "data-inflight-bar": "" } }),
+          ] }),
+          el("span", { class: "text-xs text-fog2", text: job.progress || "queued", attrs: { "data-inflight-progress": "" } }),
         ],
       });
     }
     return el("div", {
       class: "row-rec flex items-center gap-4 py-4",
+      attrs: id == null ? {} : { "data-inflight": String(id) },
       children: [
         el("span", { class: "tick", style: "background:var(--" + (job.status === "error" ? "rust" : "amber-fill") + ")" }),
         el("div", {
@@ -1002,7 +1007,7 @@
 
   function renderRecordings(block, ctx) {
     var rows = [];
-    ctx.state.inflight.forEach(function (job) { rows.push(inflightRow(job)); });
+    ctx.state.inflight.forEach(function (job, id) { rows.push(inflightRow(job, id)); });
     var sessions = ctx.state.sessions || [];
     var records = ctx.state.practiceRecords || [];
     // Which sessions are claimed by a saved take (folded into the practice row
@@ -1448,6 +1453,34 @@
     return !!(main && main.children.length && !main.querySelector('[role="status"]'));
   }
 
+  // Surgically update one in-flight upload row's progress bar + label in place.
+  // An SSE progress frame arrives several times/sec per upload and only moves
+  // this row's bar and text — a full render() would tear down and rebuild the
+  // whole surface (hero, LED meters, the trend SVG, the recordings list) on
+  // every tick. Returns false (so the caller falls back to a full render) when
+  // the row isn't on screen: the surface hasn't painted yet, it's in Customize
+  // mode, another view is up, or the entry has flipped to an error card (which
+  // renders no bar and must go through render()). Matches the id by attribute
+  // scan rather than a CSS selector so an odd job id can't break the query.
+  function patchInflightRow(id) {
+    var main = view.querySelector("main.va-home");
+    if (!main) return false;
+    var entry = state.inflight.get(id);
+    if (!entry || entry.status === "error") return false;
+    var rows = main.querySelectorAll("[data-inflight]");
+    var row = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-inflight") === String(id)) { row = rows[i]; break; }
+    }
+    if (!row) return false;
+    var bar = row.querySelector("[data-inflight-bar]");
+    var text = row.querySelector("[data-inflight-progress]");
+    if (!bar || !text) return false;
+    bar.style.width = (entry.percent || 8) + "%";
+    text.textContent = entry.progress || "queued";
+    return true;
+  }
+
   // A cheap signature of the fetch-derived state refresh() can change, so a warm
   // revisit can skip repainting when the background fetches returned nothing new.
   // Transient view-state (deleteError, showAllActivity, progressView) is excluded
@@ -1761,7 +1794,10 @@
         if (data && data.progress) entry.progress = data.progress;
         entry.percent = Math.min(95, (entry.percent || 10) + 12);
         state.inflight.set(jobId, entry);
-        render();
+        // Patch only this row; full render() is the fallback when it isn't on
+        // screen (see patchInflightRow). Stops the whole surface rebuilding
+        // several times/sec per upload — the M8 SSE-progress hot path.
+        if (!patchInflightRow(jobId)) render();
       },
       onDone: function () {
         state.inflight.delete(jobId);
@@ -1854,5 +1890,14 @@
   window.VocalAnalyzerHome = {
     activate: activate,
     reload: refresh,
+  };
+
+  // Test hook (same pattern as practice.js' _practiceTestHooks): lets the
+  // jsdom harness seed in-flight uploads and drive the SSE-progress row patch
+  // without a live upload. Not part of the surface's public contract.
+  window._homeTestHooks = {
+    state: state,
+    render: render,
+    patchInflightRow: patchInflightRow,
   };
 })();

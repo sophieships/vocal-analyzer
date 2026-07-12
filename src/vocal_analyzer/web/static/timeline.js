@@ -549,8 +549,22 @@ class TimelineRenderer {
       var time = this._xToTime(e.clientX - rect.left);
       if (this._onSeek) this._onSeek(time);
     });
+    // rAF-gate the resize: a drag-resize fires `resize` dozens of times/sec, and
+    // each _rebuildSampled re-runs resampleToGrid + peakEnvelope over the ENTIRE
+    // recording. Collapse a burst into a single rebuild + repaint on the next
+    // frame (falling back to a timer when requestAnimationFrame is absent).
+    var raf = (typeof window.requestAnimationFrame === "function")
+      ? window.requestAnimationFrame.bind(window)
+      : (cb) => setTimeout(cb, 16);
     window.addEventListener("resize", () => {
-      if (this.data) { this._resize(); this.render(); }
+      if (!this.data || this._resizePending) return;
+      this._resizePending = true;
+      raf(() => {
+        this._resizePending = false;
+        if (!this.data) return;
+        this._resize();
+        this.render();
+      });
     });
     // Theme toggles repaint the canvas with the new tokens (theme.js event).
     window.addEventListener("va-theme-change", () => {
