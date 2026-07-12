@@ -583,6 +583,54 @@ def test_practice_live_contour_score_renders_from_packets(
     assert "Let the note float up." in dom, "cue copy did not render"
 
 
+def test_home_inflight_progress_patches_the_row_in_place(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """An SSE progress frame patches its in-flight row's bar + label in place
+    (M8) instead of rebuilding the surface.
+
+    The scenario seeds an analyzing upload at 22% plus a failed one, then
+    drives a progress mutation through the real patchInflightRow. The harness
+    itself asserts the return contract (patched=true for the live row,
+    false for the error row — production falls back to a full render there);
+    this test asserts the DOM outcome: the bar shows the NEW width and label,
+    the old width is gone, and the error row still shows its failure card.
+    """
+    dom = _render(rendered_scenarios, "home_inflight_patch.json")
+    assert 'data-inflight="job-1"' in dom, "the in-flight row lost its patch hook"
+    # jsdom normalizes a style-property write to "width: 55%;" (space + colon).
+    assert "width: 55%;" in dom, "the progress patch did not move the bar fill"
+    assert "width:22%" not in dom and "width: 22%" not in dom, "the pre-patch bar width survived"
+    assert "extracting formants" in dom, "the progress patch did not update the label"
+    # The failed upload keeps its error card (patch refused, full render owns it).
+    assert "broken-take.wav" in dom
+    assert "should never paint" not in dom, "an error row must never take a progress patch"
+
+
+def test_practice_contour_tally_counts_every_packet_in_a_batch(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The on-contour tally must count EVERY packet's verdict, even when the
+    packets arrive as one synchronous batch that coalesces into a single paint.
+
+    The scenario drives three score frames in one tick (exactly how
+    realtime-client fans out a packet_batch) with the middle one out of
+    tolerance: the correct tally is 2/3 -> 67%. A regression that tallies in
+    the coalesced paint path (only the latest packet of the frame) would read
+    100% — the M9 undercount this test pins.
+    """
+    dom = _render(rendered_scenarios, "practice_contour_batch.json")
+    assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
+    assert "on contour 67%" in dom, (
+        "the contour tally must aggregate all packets in a coalesced batch, "
+        "not just the frame's latest packet"
+    )
+    # A DOM write that moved from per-packet into the coalesced renderLive
+    # (M9) must still paint: the aside level readout shows the last packet's
+    # rms_dbfs (-18 dBFS in this scenario).
+    assert "-18.0 dBFS" in dom, "the coalesced renderLive did not paint the level readout"
+
+
 def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     rendered_scenarios: dict[str, str],
 ) -> None:

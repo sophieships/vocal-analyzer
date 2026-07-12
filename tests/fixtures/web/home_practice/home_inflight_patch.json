@@ -1,0 +1,15 @@
+{
+  "_comment": "M8 in-flight progress patch. Seeds two uploads on Home (one analyzing, one failed), paints them with a full render, then drives SSE-style progress mutations through patchInflightRow: the analyzing row must be patched IN PLACE (expectPatched true; bar width + label update without a surface rebuild), while the error row must refuse the patch (expectPatched false) so production falls back to the full render that draws the error card.",
+  "view": "home",
+  "fetch": {},
+  "homeInflight": {
+    "jobs": [
+      { "id": "job-1", "filename": "warmup-take.wav", "status": "analyzing", "progress": "analyzing", "percent": 22 },
+      { "id": "job-2", "filename": "broken-take.wav", "status": "error", "message": "Analysis failed" }
+    ],
+    "progress": [
+      { "id": "job-1", "percent": 55, "progress": "extracting formants", "expectPatched": true },
+      { "id": "job-2", "progress": "should never paint", "expectPatched": false }
+    ]
+  }
+}

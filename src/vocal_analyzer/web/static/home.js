@@ -1891,4 +1891,13 @@
     activate: activate,
     reload: refresh,
   };
+
+  // Test hook (same pattern as practice.js' _practiceTestHooks): lets the
+  // jsdom harness seed in-flight uploads and drive the SSE-progress row patch
+  // without a live upload. Not part of the surface's public contract.
+  window._homeTestHooks = {
+    state: state,
+    render: render,
+    patchInflightRow: patchInflightRow,
+  };
 })();
