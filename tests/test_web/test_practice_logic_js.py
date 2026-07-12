@@ -369,6 +369,30 @@ assert.strictEqual(L.voicedPercent(9, 8), 100, 'clamps over 100');
 assert.strictEqual(L.voicedPercent(1, 0), null);
 assert.strictEqual(L.voicedPercent(null, 8), null);
 
+// createFrameScheduler: coalesce N schedules in a frame into one flush of the
+// latest payload; flush synchronously when there is no requestAnimationFrame.
+let raf = [];
+let flushed = [];
+const sched = L.createFrameScheduler((cb) => { raf.push(cb); }, (p) => flushed.push(p));
+sched('a');
+sched('b');
+sched('c');
+assert.strictEqual(raf.length, 1, 'only one frame requested for a burst');
+assert.deepStrictEqual(flushed, [], 'nothing painted until the frame runs');
+raf[0]();
+assert.deepStrictEqual(flushed, ['c'], 'the frame paints only the latest payload');
+// The next schedule after the frame ran requests a fresh frame.
+sched('d');
+assert.strictEqual(raf.length, 2, 'a schedule after the frame ran re-arms');
+raf[1]();
+assert.deepStrictEqual(flushed, ['c', 'd']);
+// No rAF available -> synchronous flush every call (identical, uncoalesced).
+let syncFlushed = [];
+const syncSched = L.createFrameScheduler(null, (p) => syncFlushed.push(p));
+syncSched('x');
+syncSched('y');
+assert.deepStrictEqual(syncFlushed, ['x', 'y'], 'no rAF -> flush each call synchronously');
+
 console.log('OK');
 """
 

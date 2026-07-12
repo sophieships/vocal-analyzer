@@ -580,7 +580,10 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     running on-contour percentage — the score frames were previously ignored."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "if (packet && packet.exercise) renderExerciseContour(packet.exercise)" in source
+    # The latest packet's exercise score is snapshotted in ingest and painted by
+    # the coalesced renderLive (M9), not rendered synchronously per packet.
+    assert "exercise: packet && packet.exercise ? packet.exercise : null" in source
+    assert "if (live.exercise) renderExerciseContour(live.exercise)" in source
     assert "function renderExerciseContour(score)" in source
     assert "L.contourPath(exercise.targets" in source
     assert "L.onContourPercent(c.within, c.scored)" in source
