@@ -287,6 +287,8 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
 
     monkeypatch.setattr(realtime_api, "_discard_connection", never_returns)
 
+    writer_cancels: list[bool] = []
+
     async def run() -> RealtimeSessionManager:
         manager = RealtimeSessionManager(max_active_sessions=1)
         session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
@@ -294,6 +296,9 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
         connection = realtime_api._RealtimeConnection(
             session=session,
             recorder=SimpleNamespace(),  # type: ignore[arg-type]
+            writer=SimpleNamespace(  # type: ignore[arg-type]
+                cancel=lambda: writer_cancels.append(True),
+            ),
             settings=SimpleNamespace(),  # type: ignore[arg-type]
             final_audio_submitted=True,
         )
@@ -310,6 +315,9 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
         if thread.name == "realtime-teardown":
             thread.join(timeout=2.0)
     _wait_for_active_count(manager, 0)
+    # The loop-owned writer task must be cancelled from the loop thread before
+    # the detached teardown thread takes over (it cannot touch asyncio objects).
+    assert writer_cancels == [True]
 
 
 def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> None:

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketState
 
@@ -473,9 +476,20 @@ def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
         def close(self, *, discard: bool) -> None:
             del discard
 
+    class _NoopWriter:
+        async def flush_and_join(self) -> None:
+            return
+
+        def cancel(self) -> None:
+            return
+
+        async def aclose(self) -> None:
+            return
+
     connection = realtime_api._RealtimeConnection(
         session=_FakeSession(),  # type: ignore[arg-type]
         recorder=SimpleNamespace(),  # type: ignore[arg-type]
+        writer=_NoopWriter(),  # type: ignore[arg-type]
         settings=SimpleNamespace(),  # type: ignore[arg-type]
     )
 
@@ -490,3 +504,147 @@ def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
 
     assert connection.final_audio_submitted is True
     assert sends == []
+
+
+def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A slow recorder disk write must not block live feedback and must still
+    land every captured frame in the finalized WAV (M13).
+
+    Persistence rides an ordered background writer, so the receive loop feeds
+    the analyzer without waiting on disk; finalize flushes the writer before
+    reading the WAV, so a stalled disk truncates nothing.
+    """
+    import time as _time
+
+    from vocal_analyzer.realtime.recorder import PcmRecorder
+
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(
+        analysis_runtime._executor,
+        "submit",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+
+    original_append = PcmRecorder.append_samples
+
+    def _slow_append(self, samples):
+        _time.sleep(0.02)  # simulate a disk stall on every frame
+        return original_append(self, samples)
+
+    monkeypatch.setattr(PcmRecorder, "append_samples", _slow_append)
+
+    # Six 0.2s frames = 1.2s total, comfortably past MIN_DURATION_SECONDS.
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.2)
+    config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        for _ in range(6):
+            websocket.send_bytes(frame.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+        stopped = _receive_until(websocket, "stopped")
+
+    job = analysis_runtime._job_store.get(stopped["job_id"])
+    assert job is not None
+    assert job.audio_path is not None
+    audio_path = Path(job.audio_path)
+    info = validate_audio(load_audio(audio_path), audio_path)
+    # Every frame flushed: 6 x 0.2s captured, nothing dropped by the stall.
+    assert info.duration_seconds == pytest.approx(1.2, abs=0.01)
+
+
+def test_mid_stream_disk_failure_surfaces_audio_save_failed(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A background write failure mid-stream must surface as audio_save_failed
+    (M13's 'don't silently drop the recording' contract), not vanish."""
+    from vocal_analyzer.realtime.recorder import PcmRecorder
+
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(
+        analysis_runtime._executor,
+        "submit",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+
+    def _failing_append(self, samples):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(PcmRecorder, "append_samples", _failing_append)
+
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.2)
+    config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        # The first submit seeds the writer, whose append fails in the
+        # background; a LATER submit re-raises the stored error from the
+        # receive loop. Stream a burst of frames without blocking on receives
+        # (blocking would deadlock: no further submit ever happens and only the
+        # 30s idle finalize would surface the error), yielding briefly between
+        # sends so the writer task gets to run and record its failure. Sends
+        # after the server errors and closes may raise; that means the error
+        # frame is already queued, so stop sending and drain.
+        with contextlib.suppress(Exception):
+            for _ in range(20):
+                websocket.send_bytes(frame.samples.astype("<f4").tobytes())
+                time.sleep(0.02)
+        message = _receive_until(websocket, "error")
+        assert message["error"]["code"] == "audio_save_failed"
+
+
+def test_finalize_flush_failure_surfaces_audio_save_failed(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A writer error still queued at stop must abort finalize with
+    audio_save_failed instead of finalizing a truncated WAV."""
+    from vocal_analyzer.realtime.recorder import PcmRecorder
+
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobs"))
+    monkeypatch.setattr(
+        analysis_runtime._executor,
+        "submit",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+
+    original_append = PcmRecorder.append_samples
+    failures = {"count": 0}
+
+    def _fail_on_second(self, samples):
+        failures["count"] += 1
+        if failures["count"] >= 2:
+            raise OSError("disk full")
+        return original_append(self, samples)
+
+    monkeypatch.setattr(PcmRecorder, "append_samples", _fail_on_second)
+
+    frame = sine_wave(sample_rate_hz=16_000, duration_s=0.6)
+    config = RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels",))
+
+    with (
+        TestClient(create_app()) as client,
+        client.websocket_connect("/api/v1/realtime/ws") as websocket,
+    ):
+        websocket.send_json({"type": "start", "config": config.to_dict()})
+        assert websocket.receive_json()["type"] == "started"
+        # Two frames then an immediate stop: the second write fails inside the
+        # background writer, and flush_and_join at finalize must surface it.
+        websocket.send_bytes(frame.samples.astype("<f4").tobytes())
+        websocket.send_bytes(frame.samples.astype("<f4").tobytes())
+        websocket.send_json({"type": "stop"})
+        message = _receive_until(websocket, "error")
+
+    assert message["error"]["code"] == "audio_save_failed"

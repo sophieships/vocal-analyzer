@@ -449,3 +449,110 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
     assert len(sent) == 1
     assert sent[0]["type"] == REALTIME_PACKET_BATCH_TYPE
     assert sent[0]["packets"] == [{"index": 0}, {"index": 1}, {"index": 2}]
+
+
+def test_disconnect_during_started_ack_releases_the_session_slot() -> None:
+    """A client that vanishes during the ``started`` acknowledgement must not
+    leak the manager slot, worker thread, or recorder tempfile (H4).
+
+    The send in ``_handle_text_message`` that acknowledges a freshly created
+    session used to be the one unguarded send in the module: if it raised
+    because the client had already disconnected, the exception propagated before
+    the connection was handed back to the caller, so its ``finally`` cleaned up
+    ``None`` and the just-created session leaked forever. Two of those and no new
+    realtime session can start until the server restarts.
+    """
+    from vocal_analyzer.realtime.recorder import PcmRecorder
+
+    manager = realtime_api.realtime_session_manager
+    assert manager.active_count == 0
+
+    created_recorders: list[PcmRecorder] = []
+    original_recorder = realtime_api.PcmRecorder
+
+    def _tracking_recorder(**kwargs: object) -> PcmRecorder:
+        recorder = original_recorder(**kwargs)
+        created_recorders.append(recorder)
+        return recorder
+
+    class _AckFailsWebSocket:
+        application_state = WebSocketState.CONNECTED
+
+        async def send_json(self, payload: dict) -> None:
+            if payload.get("type") == "started":
+                raise WebSocketDisconnect(code=1006)
+
+        async def close(self, code: int = 1000) -> None:  # pragma: no cover - unused
+            pass
+
+    async def run() -> tuple[bool, object]:
+        return await realtime_api._handle_text_message(
+            _AckFailsWebSocket(),
+            (
+                '{"type": "start", "config": '
+                '{"sample_rate_hz": 16000, "enabled_metrics": ["levels"]}}'
+            ),
+            None,
+            None,
+            asyncio.Event(),
+        )
+
+    realtime_api.PcmRecorder = _tracking_recorder  # type: ignore[misc]
+    try:
+        should_close, connection = asyncio.run(run())
+    finally:
+        realtime_api.PcmRecorder = original_recorder  # type: ignore[misc]
+
+    # Caller is told to close, and is handed no connection to tear down again.
+    assert should_close is True
+    assert connection is None
+    # The slot the create_session() call took is released again.
+    assert manager.active_count == 0
+    # The recorder's temp .pcm file was discarded, not leaked.
+    assert created_recorders
+    assert not created_recorders[0].raw_path.exists()
+
+
+def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
+    """The ordered background writer must persist all frames in capture order
+    when finalize flushes it (M13)."""
+    import numpy as np
+
+    class _CollectingRecorder:
+        def __init__(self) -> None:
+            self.appended: list[list[float]] = []
+
+        def append_samples(self, samples) -> None:
+            self.appended.append([float(v) for v in np.asarray(samples).ravel()])
+
+    recorder = _CollectingRecorder()
+
+    async def run() -> None:
+        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        for index in range(5):
+            writer.submit(np.array([float(index)], dtype="<f4"))
+        await writer.flush_and_join()
+
+    asyncio.run(run())
+
+    assert recorder.appended == [[0.0], [1.0], [2.0], [3.0], [4.0]]
+
+
+def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
+    """A failed disk write must surface (not be silently swallowed) so a
+    truncated recording is never finalized as if it were complete (M13)."""
+    import numpy as np
+
+    class _FailingRecorder:
+        def append_samples(self, samples) -> None:
+            raise OSError("disk full")
+
+    recorder = _FailingRecorder()
+
+    async def run() -> None:
+        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer.submit(np.array([0.0], dtype="<f4"))
+        await writer.flush_and_join()
+
+    with pytest.raises(OSError, match="disk full"):
+        asyncio.run(run())

@@ -12,6 +12,7 @@ from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any, Final, cast
 
+import numpy as np
 from anyio import BrokenResourceError, ClosedResourceError
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -64,6 +65,7 @@ REALTIME_WALL_TIMEOUT_S: Final[float] = DEFAULT_MAX_SESSION_DURATION_S
 class _RealtimeConnection:
     session: RealtimeSession
     recorder: PcmRecorder
+    writer: _RecorderWriter
     settings: AnalysisSettings
     final_audio_submitted: bool = False
     # Declared on start (finalize: {mode: "hold", label}): every finalize path
@@ -88,6 +90,73 @@ class _RealtimeReceiveTimeoutError(RuntimeError):
 
 class _RealtimeSenderClosedError(RuntimeError):
     """Raised when the realtime packet sender finishes before a receive."""
+
+
+class _RecorderWriter:
+    """Persist recorder PCM through a single ordered background task.
+
+    The recorder disk write used to sit on the WebSocket receive loop (each
+    frame was ``await``-ed to the recorder *before* the analyzer was fed), so a
+    disk stall delayed live pitch feedback. This moves persistence off the
+    critical path: the receive loop feeds the analyzer synchronously, then hands
+    the frame to this writer without waiting. One consumer task drains an
+    ordered FIFO, so WAV frames land in capture order; ``flush_and_join`` on
+    finalize guarantees every frame is on disk before the held-take WAV is read.
+
+    A write failure is captured and re-raised on the next ``submit`` or on
+    ``flush_and_join`` rather than being silently dropped, so a failed recording
+    surfaces to the client instead of finalizing a truncated WAV.
+    """
+
+    def __init__(self, recorder: PcmRecorder) -> None:
+        self._recorder = recorder
+        self._queue: asyncio.Queue[np.ndarray | None] = asyncio.Queue()
+        self._error: Exception | None = None
+        self._task = asyncio.create_task(self._run())
+
+    async def _run(self) -> None:
+        while True:
+            item = await self._queue.get()
+            if item is None:
+                return
+            try:
+                await asyncio.to_thread(self._recorder.append_samples, item)
+            except Exception as exc:
+                # Exception, not BaseException: cancel() during an in-flight
+                # write must propagate CancelledError so the task actually
+                # cancels rather than storing the cancellation and finishing
+                # "cleanly" (a stored CancelledError re-raised by submit/flush
+                # would also bypass the finalize error handlers). Log at
+                # capture: the discard/disconnect teardowns never re-read the
+                # stored error, and a systemic disk failure must not vanish
+                # just because that particular take was being thrown away.
+                logger.exception("Realtime recorder writer failed to persist PCM.")
+                self._error = exc
+                return
+
+    def submit(self, samples: np.ndarray) -> None:
+        """Queue one frame for background persistence in submission order."""
+        if self._error is not None:
+            raise self._error
+        self._queue.put_nowait(samples)
+
+    async def flush_and_join(self) -> None:
+        """Drain every queued frame to disk, then surface any write failure."""
+        self._queue.put_nowait(None)
+        await self._task
+        if self._error is not None:
+            raise self._error
+
+    def cancel(self) -> None:
+        """Request cancellation of the writer task (loop-thread, non-blocking)."""
+        if not self._task.done():
+            self._task.cancel()
+
+    async def aclose(self) -> None:
+        """Cancel the writer task and await its exit; idempotent."""
+        self.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await self._task
 
 
 @realtime_router.websocket(REALTIME_WS_PATH)
@@ -173,7 +242,14 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         frame,
                         channel_count=connection.session.config.channel_count,
                     )
-                    await asyncio.to_thread(connection.recorder.append_samples, interleaved)
+                    # Persistence and analysis are both O(1) hand-offs now: the
+                    # actual disk write happens on the ordered background writer,
+                    # never on this receive loop, so live pitch/resonance feedback
+                    # no longer waits behind a disk stall (the whole point of M13).
+                    # Submit before enqueue so the frame that trips the duration
+                    # cap is still captured — the cap finalizes what we recorded
+                    # rather than discarding the user's last frame.
+                    connection.writer.submit(interleaved)
                     connection.session.enqueue_samples(mono)
                 except RealtimeSessionDurationExceededError as exc:
                     # Cap reached mid-stream: finalize what we captured rather
@@ -199,6 +275,25 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         sender_stop=sender_stop,
                         code=CODE_REALTIME_AUDIO_INVALID,
                         message=str(exc),
+                    )
+                    return
+                except OSError as exc:
+                    # The background writer surfaced a persistence failure via
+                    # submit() (in practice writer errors are OSErrors from the
+                    # disk write: decode_pcm_frame validates finiteness and
+                    # channel alignment before frames reach the recorder, and
+                    # recorder-lifecycle errors cannot occur while this loop is
+                    # still consuming). Report it rather than silently dropping
+                    # the recording.
+                    logger.exception("Failed to persist realtime session audio.")
+                    await _send_control_error_and_close(
+                        websocket,
+                        sender_task=sender_task,
+                        sender_stop=sender_stop,
+                        code=CODE_AUDIO_SAVE_FAILED,
+                        message="Failed to save realtime session audio.",
+                        details={"error": str(exc)},
+                        close_code=1011,
                     )
                     return
     except WebSocketDisconnect:
@@ -273,6 +368,7 @@ async def _handle_text_message(
             connection = _RealtimeConnection(
                 session=session,
                 recorder=recorder,
+                writer=_RecorderWriter(recorder),
                 settings=settings,
                 hold_final_audio=hold,
                 final_label=final_label,
@@ -310,12 +406,30 @@ async def _handle_text_message(
                 close_code=1013,
             )
             return True, connection
-        await websocket.send_json(
-            {
-                "type": "started",
-                "config": connection.session.config.to_dict(),
-            }
-        )
+        # Build the ack outside the try so a payload bug (e.g. in to_dict())
+        # surfaces loudly instead of being misread as a client disconnect.
+        started_message = {
+            "type": "started",
+            "config": connection.session.config.to_dict(),
+        }
+        try:
+            await websocket.send_json(started_message)
+        except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
+            # The client vanished in the window between a successful
+            # create_session() and this acknowledgement. Every other send in
+            # this module is guarded; this one was not, so the raise used to
+            # propagate before ``connection`` was returned to the caller — its
+            # ``finally`` then tore down ``None`` and permanently leaked the
+            # manager slot (capped at 2), the daemon worker thread, and the
+            # recorder's temp .pcm file. Tear the just-created session down here
+            # and report it as already handled (connection=None) so the caller
+            # closes without double cleanup.
+            logger.debug(
+                "Client disconnected during the realtime started ack; "
+                "tearing down the just-created session."
+            )
+            await _discard_connection(connection)
+            return True, None
         return False, connection
 
     if message_type == "discard":
@@ -467,6 +581,9 @@ async def _finalize_and_send_stop(
         await websocket.close(code=1000)
         return
     try:
+        # Flush every queued PCM frame to disk before reading the WAV, so the
+        # held take is complete; a surfaced writer error aborts finalize here.
+        await connection.writer.flush_and_join()
         job_id = await asyncio.to_thread(
             _finalize_and_submit,
             connection.recorder,
@@ -591,6 +708,9 @@ def _release_connection_resources(connection: _RealtimeConnection) -> None:
 
 
 async def _discard_connection(connection: _RealtimeConnection) -> None:
+    # Stop the background PCM writer (loop-owned task) before the thread-side
+    # teardown so it can't keep appending to a recorder that is being discarded.
+    await connection.writer.aclose()
     await asyncio.to_thread(_release_connection_resources, connection)
 
 
@@ -628,6 +748,10 @@ async def _drain_disconnect_cleanup(
             await _finish_sender_task(sender_task, cancel=True)
     except asyncio.CancelledError:
         if connection is not None:
+            # The loop-owned writer task must be cancelled from the loop thread
+            # (the detached teardown thread cannot touch it); request it here so
+            # it does not linger awaiting its queue after the handler is gone.
+            connection.writer.cancel()
             threading.Thread(
                 target=_teardown_connection_thread,
                 args=(connection,),

@@ -4,7 +4,97 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
-from vocal_analyzer.realtime.resonance import estimate_live_resonance
+from vocal_analyzer.realtime import resonance as resonance_module
+from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
+from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime.resonance import (
+    StreamingResonanceAccumulator,
+    estimate_live_resonance,
+)
+
+
+def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
+    """Feed a synthetic vowel through the analyzer in ~20 ms wire packets."""
+    vowel = vowel_like_harmonic(
+        f0_hz=180.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=duration_s,
+        formants_hz=(550.0, 1700.0, 2700.0),
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "resonance"),
+        )
+    )
+    hop = round(sample_rate_hz * 0.02)
+    estimates = []
+    for start in range(0, len(vowel.samples), hop):
+        for packet in analyzer.accept_samples(
+            vowel.samples[start : start + hop],
+            sample_rate_hz=sample_rate_hz,
+            timestamp_s=start / sample_rate_hz,
+        ):
+            if packet.resonance is not None and packet.resonance.formant_dispersion_hz is not None:
+                estimates.append(packet.resonance)
+    return estimates
+
+
+@pytest.mark.parametrize("sample_rate_hz", [48_000, 44_100])
+def test_streamed_resonance_is_stable_and_plausible_at_native_rates(sample_rate_hz: int) -> None:
+    """A 48 kHz / 44.1 kHz vowel decimates to 16 kHz and yields stable, ordered,
+    physically plausible formant estimates — the point of H3's decimation."""
+    estimates = _stream_resonance(sample_rate_hz)
+
+    assert len(estimates) >= 10
+    for estimate in estimates:
+        assert estimate.f1_median_hz is not None
+        assert estimate.f2_median_hz is not None
+        assert estimate.f3_median_hz is not None
+        assert estimate.f1_median_hz < estimate.f2_median_hz < estimate.f3_median_hz
+        assert estimate.formant_dispersion_hz is not None
+        assert estimate.formant_dispersion_hz > 0
+        # F1 of this vowel sits at 550 Hz; the decimated LPC recovers it closely.
+        assert estimate.f1_median_hz == pytest.approx(550.0, abs=150.0)
+
+    # Stability: the trailing-window medians of F1 barely move across the take.
+    f1_values = [estimate.f1_median_hz for estimate in estimates]
+    assert max(f1_values) - min(f1_values) < 120.0
+
+
+def test_streaming_accumulator_analyzes_each_subframe_only_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The whole point of the streaming rewrite: as the 300 ms window slides,
+    each new sub-frame is LPC-analyzed exactly once, not the entire window
+    re-analyzed every packet (~14 sub-frames, ~13 unchanged)."""
+    calls = 0
+    real_voiced_frame_formants = resonance_module._voiced_frame_formants
+
+    def _counting(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return real_voiced_frame_formants(*args, **kwargs)
+
+    accumulator = StreamingResonanceAccumulator(sample_rate_hz=16_000)
+    vowel = vowel_like_harmonic(f0_hz=180.0, sample_rate_hz=16_000, duration_s=1.0)
+
+    hop = round(16_000 * 0.02)
+    packet_count = 0
+    monkeypatch.setattr(resonance_module, "_voiced_frame_formants", _counting)
+    for start in range(0, len(vowel.samples), hop):
+        chunk = vowel.samples[start : start + hop]
+        if chunk.size == 0:
+            continue
+        accumulator.add_samples(chunk, min_rms=1e-4)
+        packet_count += 1
+
+    # One LPC analysis per newly completed 20 ms sub-frame (a couple fewer than
+    # the packet count while the first frame warms up) — never packet_count x the
+    # ~14 sub-frames a 300 ms window holds, which the old re-scan would have cost.
+    assert calls <= packet_count
+    assert calls >= packet_count - 3
+    assert calls < packet_count * 3  # decisively sub-linear in window frames
 
 
 def test_live_resonance_returns_ordered_experimental_formants_for_vowel() -> None:
