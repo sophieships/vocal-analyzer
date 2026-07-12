@@ -989,3 +989,34 @@ def test_render_range_bar_stays_bar_width_on_real_ranges() -> None:
     bar = _render_range_bar(170.0, PITCH_RANGES)
 
     assert len(bar.plain) == BAR_WIDTH
+
+
+def test_render_analysis_hides_band_language_when_classification_off(
+    capsys, monkeypatch
+) -> None:
+    """Hidden-classification metrics render values but no band legend/labels."""
+    from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+
+    # Widen the shared console so the metrics table's value cell isn't
+    # ellipsized at the 80-col non-TTY fallback width.
+    monkeypatch.setattr(console, "_width", 200, raising=False)
+    result = _make_result()
+    hidden_profile = resolve_effective_profile(
+        get_profile(result.goal_profile), show_classification=False
+    )
+    metrics = build_metric_displays(result, goal_profile=hidden_profile)
+
+    render_analysis(result, "summary text", metrics=metrics)
+
+    out = capsys.readouterr().out
+    assert "Reference bands" not in out
+    assert "170.0" in out
+
+
+def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> None:
+    """Default profile still renders the reference-band legend."""
+    result = _make_result()
+
+    render_analysis(result, "summary text", metrics=build_metric_displays(result))
+
+    assert "Reference bands" in capsys.readouterr().out

@@ -719,6 +719,10 @@ def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypat
 
     assert result.exit_code == 0, result.output
     md_text = out_path.read_text(encoding="utf-8")
-    assert _md_metrics_rows(md_text) == []
+    # The classified-metrics section is omitted entirely — no dangling header,
+    # no classification column. (The Goal line still names the target profile,
+    # which is target language, not a classification of the speaker.)
+    assert "## Metrics" not in md_text
+    assert "Classification" not in md_text
     # Metric values are still reported in the detailed sections.
     assert "170.0 Hz" in md_text

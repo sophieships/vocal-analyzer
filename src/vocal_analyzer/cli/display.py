@@ -209,18 +209,22 @@ def render_analysis(
     console.print(table)
 
     # Reference-band legend. The segments describe the band an acoustic
-    # cue falls within, not a classification of the speaker.
-    legend = Text()
-    legend.append("  Reference bands:  ", style="dim")
-    legend.append("━━ ", style="blue")
-    legend.append("Masculine  ", style="dim")
-    legend.append("━━ ", style="yellow")
-    legend.append("Androgynous  ", style="dim")
-    legend.append("━━ ", style="magenta")
-    legend.append("Feminine  ", style="dim")
-    legend.append("◆ ", style="bold white")
-    legend.append("= your cue", style="dim")
-    console.print(legend)
+    # cue falls within, not a classification of the speaker. Only shown when
+    # at least one row actually rendered a band — with gender coding off
+    # (show_classification=false / tracking-only profile) the legend would
+    # describe bands no row displays.
+    if any(metric.classification for metric, _rng in primary_rows):
+        legend = Text()
+        legend.append("  Reference bands:  ", style="dim")
+        legend.append("━━ ", style="blue")
+        legend.append("Masculine  ", style="dim")
+        legend.append("━━ ", style="yellow")
+        legend.append("Androgynous  ", style="dim")
+        legend.append("━━ ", style="magenta")
+        legend.append("Feminine  ", style="dim")
+        legend.append("◆ ", style="bold white")
+        legend.append("= your cue", style="dim")
+        console.print(legend)
     console.print()
 
     coherence_metric = next(
@@ -608,26 +612,31 @@ def render_markdown(
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",
         "",
         "---",
-        "",
-        "## Metrics",
-        "",
-        "| Metric | Value | Classification |",
-        "|--------|------:|:--------------:|",
     ]
 
-    for metric in metrics:
-        # The summary table is intentionally limited to classified PRIMARY
-        # metrics. Descriptive metrics like Pitch Expressiveness live in the
-        # Detailed Results blocks below.
-        if metric.category is not MetricCategory.PRIMARY:
-            continue
-        if not metric.classification or metric.value is None:
-            continue
-        lines.append(
-            f"| {metric.label} "
-            f"| {metric.value:.1f} {metric.unit} "
-            f"| {metric.classification.capitalize()} |"
-        )
+    # The summary table is intentionally limited to classified PRIMARY
+    # metrics. Descriptive metrics like Pitch Expressiveness live in the
+    # Detailed Results blocks below. With gender coding off
+    # (show_classification=false / tracking-only profile) no row classifies,
+    # so the whole section is omitted rather than rendering a bare header.
+    metric_rows = [
+        f"| {metric.label} "
+        f"| {metric.value:.1f} {metric.unit} "
+        f"| {metric.classification.capitalize()} |"
+        for metric in metrics
+        if metric.category is MetricCategory.PRIMARY
+        and metric.classification
+        and metric.value is not None
+    ]
+    if metric_rows:
+        lines += [
+            "",
+            "## Metrics",
+            "",
+            "| Metric | Value | Classification |",
+            "|--------|------:|:--------------:|",
+            *metric_rows,
+        ]
 
     lines += [
         "",

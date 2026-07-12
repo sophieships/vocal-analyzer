@@ -678,6 +678,11 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
                     f"</div>"
                 )
                 break
+    # No classified rows (gender coding off / tracking-only profile): omit
+    # the whole section — an empty card with a reference-band legend would
+    # leak band language the user turned off. Matches _html_gauges/_html_radar.
+    if not rows:
+        return ""
     # Reference-band legend. The segments describe the band an acoustic
     # cue falls within, not a classification of the speaker.
     legend = (
