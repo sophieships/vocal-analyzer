@@ -10,7 +10,6 @@ from __future__ import annotations
 import builtins
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import threading
@@ -23,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 SCHEMA_VERSION = "2"
@@ -335,25 +335,29 @@ class JobStore:
         return self._job_dir(job.id) / (job.result_path or "result.json")
 
     def _write_blob(self, job: Job) -> None:
+        # Both files go through atomic_write_text (tmp + fsync + os.replace, with
+        # tmp cleanup on failure). The bare write_text + os.replace used before
+        # could land the rename before the data on power loss, leaving job.json
+        # pointing at a truncated result.json (a JobReadError on next read).
         job_dir = self._job_dir(job.id)
         job_dir.mkdir(parents=True, exist_ok=True)
         job_to_write = job
         if job.result is not None:
             result_path = "result.json"
-            result_tmp = (job_dir / result_path).with_suffix(".json.tmp")
             result_payload = {**job.result, "schema_version": SCHEMA_VERSION}
-            result_tmp.write_text(
+            atomic_write_text(
+                job_dir / result_path,
                 json.dumps(result_payload, indent=2, sort_keys=True),
             )
-            os.replace(result_tmp, job_dir / result_path)
             job_to_write = job.with_updates(
                 result=None,
                 result_path=result_path,
                 updated_at=job.updated_at,
             )
-        tmp = self._job_path(job.id).with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True))
-        os.replace(tmp, self._job_path(job.id))
+        atomic_write_text(
+            self._job_path(job.id),
+            json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
+        )
 
     def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
         headline_f0, headline_dispersion, headline_expressiveness, duration_seconds = (

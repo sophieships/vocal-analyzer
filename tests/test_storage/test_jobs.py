@@ -437,3 +437,25 @@ def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path:
     assert {row.id for row in active} == {"queued1", "analyzing1", "held1"}
     assert {row.status for row in active} == {"queued", "analyzing", "held"}
     assert all(isinstance(row.updated_at, str) for row in active)
+
+
+def test_write_blob_leaves_no_tmp_when_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """M6: a failed rename during the result/job write must not strand a .tmp."""
+    import vocal_analyzer.storage.atomic as atomic_module
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="job1", input={}))
+
+    def raise_os_error(_src: object, _dst: object) -> None:
+        raise OSError("simulated rename failure")
+
+    monkeypatch.setattr(atomic_module.os, "replace", raise_os_error)
+
+    with pytest.raises(OSError, match="simulated rename failure"):
+        store.update("job1", status="done", phase="done", result={"analysis": {}})
+
+    job_dir = tmp_path / "jobs" / "job1"
+    leftovers = sorted(p.name for p in job_dir.iterdir() if p.name.endswith(".tmp"))
+    assert leftovers == [], f"unexpected tmp files left after failed write: {leftovers}"
