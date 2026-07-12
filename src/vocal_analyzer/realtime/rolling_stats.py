@@ -42,43 +42,24 @@ class RollingPitchStats:
         self.window_duration_s = float(window_duration_s)
         self.min_voiced_frames = min_voiced_frames
         self._frames: deque[PitchFrame] = deque()
-        self._session_total_frames = 0
-        self._session_voiced_f0: list[float] = []
-        self._session_confidences: list[float] = []
-        self._first_timestamp_s: float | None = None
+        # Only the last accepted timestamp is retained, purely to enforce the
+        # monotonic-input contract. Expanding per-session accumulators used to
+        # live here to back a session_metrics() summary that nothing ever called;
+        # they grew unbounded (~60k floats over a 10-minute take) as pure dead
+        # cost, so both the accumulators and that summary were removed.
         self._last_timestamp_s: float | None = None
-        self._last_window_duration_s: float | None = None
 
     @property
     def rolling_frame_count(self) -> int:
         return len(self._frames)
-
-    @property
-    def session_frame_count(self) -> int:
-        return self._session_total_frames
-
-    @property
-    def session_duration_s(self) -> float:
-        if self._first_timestamp_s is None or self._last_timestamp_s is None:
-            return 0.0
-        return max(0.0, self._last_timestamp_s - self._first_timestamp_s)
 
     def add(self, timestamp_s: float, estimate: PitchEstimate) -> None:
         """Add one preview pitch estimate at a monotonic frame timestamp."""
         frame = self._frame_from_estimate(timestamp_s, estimate)
         if self._last_timestamp_s is not None and frame.timestamp_s < self._last_timestamp_s:
             raise ValueError("timestamp_s must be monotonic")
-
-        if self._first_timestamp_s is None:
-            self._first_timestamp_s = frame.timestamp_s
         self._last_timestamp_s = frame.timestamp_s
-        self._last_window_duration_s = frame.window_duration_s
-
         self._frames.append(frame)
-        self._session_total_frames += 1
-        self._session_confidences.append(frame.confidence)
-        if frame.voiced and frame.f0_hz is not None:
-            self._session_voiced_f0.append(frame.f0_hz)
         self._trim_expired(frame.timestamp_s)
 
     def rolling_metrics(self) -> RealtimeRollingMetrics:
@@ -88,22 +69,6 @@ class RollingPitchStats:
             window_duration_s=self.window_duration_s,
             min_voiced_frames=self.min_voiced_frames,
             success_reasons=("trailing_window",),
-        )
-
-    def session_metrics(self) -> RealtimeRollingMetrics:
-        """Return stats for every frame accepted by this tracker."""
-        duration_s = self.session_duration_s
-        if self._last_window_duration_s is not None:
-            duration_s = max(duration_s, self._last_window_duration_s)
-        if duration_s <= 0:
-            duration_s = self.window_duration_s
-        return _summarize_values(
-            self._session_voiced_f0,
-            total_frames=self._session_total_frames,
-            confidences=self._session_confidences,
-            window_duration_s=duration_s,
-            min_voiced_frames=self.min_voiced_frames,
-            success_reasons=("live_preview",),
         )
 
     def _frame_from_estimate(self, timestamp_s: float, estimate: PitchEstimate) -> PitchFrame:

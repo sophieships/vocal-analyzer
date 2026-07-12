@@ -68,34 +68,18 @@ def test_rolling_results_match_deterministic_pitch_distribution() -> None:
     assert metrics.percentage_voiced == 1.0
 
 
-def test_rolling_window_expires_frames_while_session_keeps_them() -> None:
+def test_rolling_window_expires_frames_outside_the_trailing_window() -> None:
     stats = RollingPitchStats(window_duration_s=0.10, min_voiced_frames=2)
     stats.add(0.00, _voiced(100.0))
     stats.add(0.05, _voiced(200.0))
     stats.add(0.15, _voiced(300.0))
 
     rolling = stats.rolling_metrics()
-    session = stats.session_metrics()
 
+    # The 0.00 frame has fallen out of the 0.10s trailing window.
     assert stats.rolling_frame_count == 2
-    assert stats.session_frame_count == 3
     assert rolling.median_f0_hz == 250.0
     assert rolling.p5_f0_hz == 205.0
-    assert session.window_duration_s == pytest.approx(0.15)
-    assert session.reasons == ("live_preview",)
-    assert session.median_f0_hz == 200.0
-    assert session.p5_f0_hz == 110.0
-
-
-def test_session_metrics_use_estimate_window_for_single_frame_duration() -> None:
-    stats = RollingPitchStats(window_duration_s=2.0, min_voiced_frames=1)
-    stats.add(0.0, _voiced(180.0))
-
-    metrics = stats.session_metrics()
-
-    assert metrics.window_duration_s == pytest.approx(0.080)
-    assert metrics.reasons == ("live_preview",)
-    assert metrics.median_f0_hz == 180.0
 
 
 def test_mixed_voicing_reports_percentage_voiced_and_confidence_label() -> None:
