@@ -310,12 +310,25 @@ async def _handle_text_message(
                 close_code=1013,
             )
             return True, connection
-        await websocket.send_json(
-            {
-                "type": "started",
-                "config": connection.session.config.to_dict(),
-            }
-        )
+        try:
+            await websocket.send_json(
+                {
+                    "type": "started",
+                    "config": connection.session.config.to_dict(),
+                }
+            )
+        except (BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect):
+            # The client vanished in the window between a successful
+            # create_session() and this acknowledgement. Every other send in
+            # this module is guarded; this one was not, so the raise used to
+            # propagate before ``connection`` was returned to the caller — its
+            # ``finally`` then tore down ``None`` and permanently leaked the
+            # manager slot (capped at 2), the daemon worker thread, and the
+            # recorder's temp .pcm file. Tear the just-created session down here
+            # and report it as already handled (connection=None) so the caller
+            # closes without double cleanup.
+            await _discard_connection(connection)
+            return True, None
         return False, connection
 
     if message_type == "discard":
