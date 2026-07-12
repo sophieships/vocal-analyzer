@@ -1,5 +1,10 @@
 # Metric Model V3
 
+> **Historical (2026-07):** this design shipped. It is kept as the record of
+> the V3 decisions and their spike evidence; it no longer describes pending
+> work. Current metric-surface guidance lives in `design-system.md` and the
+> registry defaults documented in `CLAUDE.md` / INTEGRATION-PLAN §4.
+
 ## Summary
 
 Metric Model V3 incorporates empirical findings from the FormantPath evaluation

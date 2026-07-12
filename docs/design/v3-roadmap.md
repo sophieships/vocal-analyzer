@@ -1,5 +1,8 @@
 # Metric Model V3 Implementation Roadmap
 
+> **Historical (2026-07):** this roadmap was executed and is kept for
+> provenance only. See `metric-model-v3.md` for the decisions it implemented.
+
 ## Overview
 
 V3 is intentionally conservative: no extractor swaps, no new classified
