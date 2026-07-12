@@ -90,6 +90,13 @@ jobs:
         if: matrix.python-version == '3.11'
         run: make css-check
 
+      # AGENTS.md is a byte-for-byte copy of CLAUDE.md kept in sync by
+      # scripts/sync_agents.sh (and the opt-in local hook). Enforce it in CI so
+      # a drift can't slip in when a contributor hasn't enabled the hook.
+      - name: Check AGENTS.md is in sync with CLAUDE.md
+        if: matrix.python-version == '3.11'
+        run: scripts/sync_agents.sh --check
+
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
 
