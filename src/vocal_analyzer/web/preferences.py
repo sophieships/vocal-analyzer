@@ -425,6 +425,7 @@ def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
 
 # The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
 _SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode"})
+_DISPLAY_FIELDS = frozenset({"resonance_unit", "default_timeline_zoom"})
 
 
 def apply_patch(
@@ -432,7 +433,7 @@ def apply_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
 ) -> Preferences:
     """Return ``current`` with the provided fields merged in (pure function).
@@ -440,7 +441,8 @@ def apply_patch(
     - ``target_overrides``: per-metric merge — a metric mapped to ``None``
       clears that override; any other value sets/replaces it.
     - ``layout``: per-surface replace — a provided surface replaces its blocks.
-    - ``display``: replaces the display prefs wholesale.
+    - ``display``: per-field merge when passed as a mapping; a full
+      ``DisplayPrefs`` replaces the entry wholesale.
     - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
       ``None`` clears its whole entry; a plain mapping sets only the fields it
       names and keeps the surface's other stored fields (so a gender-coding
@@ -462,6 +464,18 @@ def apply_patch(
     if layout is not None:
         for surface, blocks in layout.items():
             new_layout[surface] = tuple(blocks)
+
+    new_display = current.display
+    if display is not None:
+        if isinstance(display, DisplayPrefs):
+            new_display = display
+        else:
+            unknown = set(display) - _DISPLAY_FIELDS
+            if unknown:
+                raise ValueError(
+                    f"Unknown display field(s): {', '.join(sorted(unknown))}."
+                )
+            new_display = DisplayPrefs(**{**current.display.to_dict(), **dict(display)})
 
     new_surface_display = dict(current.surface_display)
     if surface_display is not None:
@@ -485,7 +499,7 @@ def apply_patch(
         schema_version=SCHEMA_VERSION,
         target_overrides=new_overrides,
         layout=new_layout,
-        display=display if display is not None else current.display,
+        display=new_display,
         surface_display=new_surface_display,
     )
 
@@ -494,7 +508,7 @@ def persist_preferences_patch(
     *,
     target_overrides: Mapping[str, TargetOverride | None] | None = None,
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
     path: Path | None = None,
 ) -> Preferences:
