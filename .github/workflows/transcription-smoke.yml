@@ -13,9 +13,9 @@ on:
       - "src/vocal_analyzer/engine/_whisper_faster.py"
       - "src/vocal_analyzer/engine/transcription.py"
       - "src/vocal_analyzer/engine/transcription_errors.py"
-      # audio.py feeds the transcription pipeline (decode/resample), so a
-      # break there can regress live transcription without touching the
-      # whisper modules above.
+      # audio.py backs the per-word formant extraction the transcribe
+      # command layers on top of whisper output, so a break there degrades
+      # the transcribe flow without touching the whisper modules above.
       - "src/vocal_analyzer/engine/audio.py"
       # A transitive dependency bump (faster-whisper, ctranslate2, torch)
       # lands in the lockfile without touching src/, yet can break decoding.

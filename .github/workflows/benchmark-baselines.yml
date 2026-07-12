@@ -2,7 +2,7 @@ name: Benchmark Baselines (weekly)
 
 # Regression gate for the release-blessed benchmark suites that no other
 # workflow covers. benchmark-smoke.yml only runs the `smoke` subset of
-# public-seed on PRs; `make bench-gold` / `bench-robustness` are local-only;
+# public-seed; `make bench-gold` / `bench-robustness` are local-only;
 # and regression-marked tests are excluded from CI. That left the
 # gold-standard suite — the whole-recording continuity baseline CLAUDE.md
 # designates as authoritative — with zero automated regression signal. This
@@ -17,8 +17,8 @@ name: Benchmark Baselines (weekly)
 #
 # Baseline status (issue #390): #390 tracks re-blessing the gold-standard
 # baseline for the perturbation metrics. As of this workflow landing, the
-# gold-standard comparison PASSES locally (exit 0; two shimmer readings warn
-# but warnings are non-fatal), so the schedule is ACTIVE. If a scheduled run
+# gold-standard comparison passes locally, so the schedule is ACTIVE
+# (warnings are non-fatal; only comparator failures gate). If a scheduled run
 # goes red purely because of #390's pending re-bless, downgrade this to
 # workflow_dispatch-only (comment out the `schedule:` block) rather than
 # re-blessing here — that continuity decision belongs to #390.
