@@ -396,6 +396,83 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
     assert merged.target_overrides["pitch"].low == 145.0
 
 
+def test_apply_patch_merges_display_per_field() -> None:
+    current = Preferences(
+        display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")
+    )
+
+    unit_only = apply_patch(current, display={"resonance_unit": "dispersion_hz"})
+    assert unit_only.display == DisplayPrefs(
+        resonance_unit="dispersion_hz", default_timeline_zoom="full"
+    )
+
+    zoom_only = apply_patch(current, display={"default_timeline_zoom": "phrase"})
+    assert zoom_only.display == DisplayPrefs(
+        resonance_unit="vtl_cm", default_timeline_zoom="phrase"
+    )
+
+
+@pytest.mark.parametrize(
+    ("surface", "field_block", "valid_field", "sibling"),
+    [
+        (
+            "home",
+            {"id": "strip", "type": "standing_strip", "fields": ["f0", "retired_field"]},
+            "f0",
+            {"id": "hero", "type": "hero"},
+        ),
+        (
+            "studio",
+            {"id": "bay", "type": "patch_bay", "fields": ["f0", "retired_field"]},
+            "f0",
+            {"id": "verdict", "type": "verdict"},
+        ),
+        (
+            "practice",
+            {"id": "ring", "type": "ring", "fields": ["f0", "retired_field"]},
+            "f0",
+            {"id": "summary", "type": "summary"},
+        ),
+    ],
+)
+def test_load_sanitizes_catalog_drift_per_surface(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    surface: str,
+    field_block: dict[str, object],
+    valid_field: str,
+    sibling: dict[str, object],
+) -> None:
+    """Unknown blocks disappear, bad fields are stripped, and valid siblings survive."""
+    import logging
+
+    path = tmp_path / "preferences.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "layout": {
+                    surface: [
+                        sibling,
+                        {"id": "removed", "type": "removed_block_type"},
+                        field_block,
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with caplog.at_level(logging.INFO):
+        prefs = load_preferences(path)
+
+    assert [block.id for block in prefs.layout[surface]] == [sibling["id"], field_block["id"]]
+    assert prefs.layout[surface][1].fields == (valid_field,)
+    assert f"Sanitized saved {surface} layout" in caplog.text
+    assert "removed_block_type" in caplog.text
+    assert "retired_field" in caplog.text
+
+
 def test_persist_patch_is_lock_guarded_read_modify_write(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     save_preferences(Preferences(display=DisplayPrefs(resonance_unit="vtl_cm")), path)
