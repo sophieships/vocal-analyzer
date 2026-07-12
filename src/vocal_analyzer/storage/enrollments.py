@@ -28,7 +28,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Final
 
-from platformdirs import user_data_dir
+from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,7 @@ class Enrollment:
 
 def enrollment_dir() -> Path:
     """Return the directory on disk where enrollment JSON files live."""
-    return Path(user_data_dir("vocal-analyzer")) / _ENROLLMENT_SUBDIR
+    return DEFAULT_DATA_ROOT / _ENROLLMENT_SUBDIR
 
 
 def sanitize_name(name: str) -> str:

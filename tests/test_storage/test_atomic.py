@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 import threading
 from pathlib import Path
 
@@ -30,6 +31,27 @@ def test_atomic_write_text_replaces_existing_content(tmp_path: Path) -> None:
 
     assert target.read_text(encoding="utf-8") == '{"new": true}\n'
     assert not (tmp_path / "prefs.json.tmp").exists()
+
+
+def test_atomic_write_text_preserves_existing_permissions(tmp_path: Path) -> None:
+    target = tmp_path / "preferences.json"
+    target.write_text('{"old": true}\n', encoding="utf-8")
+    target.chmod(0o600)
+
+    atomic_write_text(target, '{"new": true}\n')
+
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_atomic_write_text_new_file_honors_umask(tmp_path: Path) -> None:
+    target = tmp_path / "preferences.json"
+    previous_umask = os.umask(0o077)
+    try:
+        atomic_write_text(target, '{"private": true}\n')
+    finally:
+        os.umask(previous_umask)
+
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
 def test_atomic_write_text_creates_parent_directories(tmp_path: Path) -> None:
