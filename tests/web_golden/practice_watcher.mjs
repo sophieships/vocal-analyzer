@@ -177,6 +177,9 @@ async function buildPractice(sources, probeResponders) {
           this.listeners[name] = fn;
         }
         emit(name, data) {
+          // A closed source is silent — like a real EventSource — so a test
+          // can prove close() actually severs a superseded take's stream.
+          if (this.closed) return;
           if (this.listeners[name]) this.listeners[name]({ data });
         }
         close() {
@@ -249,6 +252,20 @@ async function driveOutcome(jobId, responder) {
   return note.textContent;
 }
 
+// Drive a *direct* SSE terminal frame (the common case — the stream reports the
+// terminal state itself, no reconnect exhaustion / probe). No probe responder
+// is installed, so an accidental probe throws and fails the run.
+async function driveDirectFrame(jobId, frameName, frameData) {
+  const sources = [];
+  const { hooks } = await buildPractice(sources, {});
+  const note = hooks.ui.savedNoteText;
+  note.textContent = "PENDING";
+  hooks.watchSavedAnalysis(jobId);
+  findSource(sources, jobId).emit(frameName, frameData);
+  await drainMicrotasks(4);
+  return note.textContent;
+}
+
 // The superseded-watcher guard: take A's watcher exhausts and its probe is in
 // flight when take B's Save starts a new watcher. When A's probe finally
 // resolves "done", the per-take generation token must stop it from clobbering
@@ -279,6 +296,52 @@ async function driveSuperseded() {
   resolveProbeA(jsonResponse({ status: "done" }));
   await drainMicrotasks(8);
   return note.textContent;
+}
+
+// A ready outcome whose post-ready list refresh throws: the terminal READY
+// note must survive. Without the swallow-and-log guard the refresh exception
+// would bubble into the probe's catch and revert the note to the refresh hint.
+async function driveReadyThrowingRefresh() {
+  const sources = [];
+  const { window, hooks } = await buildPractice(sources, {
+    thrower: () => jsonResponse({ status: "done" }),
+  });
+  const note = hooks.ui.savedNoteText;
+  note.textContent = "PENDING";
+  window.VocalAnalyzerHome = {
+    reload() {
+      throw new Error("home repaint boom");
+    },
+  };
+  hooks.watchSavedAnalysis("thrower");
+  exhaust(findSource(sources, "thrower"));
+  await drainMicrotasks(8);
+  return note.textContent;
+}
+
+// The superseded guard against a *live* (not-yet-exhausted) take A: B's Save
+// must close A's still-open stream, and A's late "done" frame must neither be
+// delivered (stream closed) nor clobber B's note (generation guard). Returns
+// both the note and whether A's source was actually closed.
+async function driveSupersededLive() {
+  const sources = [];
+  const { hooks } = await buildPractice(sources, {});
+  const note = hooks.ui.savedNoteText;
+
+  hooks.watchSavedAnalysis("liveA");
+  const sourceA = findSource(sources, "liveA");
+  await drainMicrotasks(2);
+
+  // Take B supersedes A while A is still streaming.
+  hooks.watchSavedAnalysis("liveB");
+  note.textContent = "TAKE_B_RUNNING";
+  await drainMicrotasks(2);
+
+  // A late "done" on A's stream must be a no-op: the stream is closed, and even
+  // if it were delivered the generation guard drops the note write.
+  sourceA.emit("done", "");
+  await drainMicrotasks(4);
+  return { note: note.textContent, sourceAClosed: sourceA.closed };
 }
 
 // A hung probe: the responder never resolves except on abort. Intercept the
@@ -329,17 +392,28 @@ async function driveHung() {
 
 async function main() {
   const results = {};
+  // Direct SSE terminal frames — the common path (no exhaustion / probe).
+  results.sse_done = await driveDirectFrame("sdone", "done", "");
+  results.sse_error = await driveDirectFrame(
+    "serr",
+    "error",
+    JSON.stringify({ code: "boom", message: "Transcription failed" }),
+  );
+  // Exhaustion -> probe outcomes.
   results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
   results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
   results.needs_refresh = await driveOutcome("running", () =>
     jsonResponse({ status: "analyzing" }),
   );
+  results.http_500 = await driveOutcome("srverr", () => jsonResponse({ detail: "boom" }, 500));
   results.probe_error = await driveOutcome("neterr", () =>
     Promise.reject(new Error("network down")),
   );
   results.gone_404 = await driveOutcome("gone", () => jsonResponse({ detail: "not found" }, 404));
   results.hung_timeout = await driveHung();
+  results.ready_throwing_refresh = await driveReadyThrowingRefresh();
   results.superseded = await driveSuperseded();
+  results.superseded_live = await driveSupersededLive();
   process.stdout.write(JSON.stringify(results));
 }
 

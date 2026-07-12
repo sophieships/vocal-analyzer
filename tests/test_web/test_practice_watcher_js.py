@@ -12,14 +12,18 @@ source), a logic inversion regresses the suite: swapping ``showReady`` and
 ``showFailed`` flips the ``ready`` and ``failed`` cases below.
 
 Covered (the #408 follow-up gaps):
+    - the direct SSE terminal path (the common case): a live `done`/`error`
+      frame drives the note via the watcher's own onDone/onError wiring.
     - exhaustion -> probe outcomes: ready (done) / failed (error) /
-      needs-refresh (still running) / probe-error (network failure).
+      needs-refresh (still running) / non-404 HTTP error / probe-error
+      (network failure).
     - the AbortController timeout: a hung probe resolves to a terminal note
       instead of staying on "checking…" forever.
     - a 404 probe: the job is gone/expired -> an accurate terminal note, not
       the "refresh Home or Studio" hint.
-    - the superseded-watcher guard: take A's late "done" probe cannot overwrite
-      take B's note after a new Save supersedes it.
+    - the superseded-watcher guard, for both an exhausted prior take and a
+      still-live one (the live case also asserts its stream was closed): a
+      superseded take's late "done" cannot overwrite the current take's note.
 """
 
 from __future__ import annotations
@@ -74,7 +78,7 @@ def _require_runtime() -> None:
 
 
 @pytest.fixture(scope="module")
-def outcomes() -> dict[str, str]:
+def outcomes() -> dict[str, object]:
     """Run the watcher harness once and return {case: resulting note text}."""
     _require_runtime()
     proc = subprocess.run(
@@ -94,12 +98,26 @@ def outcomes() -> dict[str, str]:
     return json.loads(proc.stdout)
 
 
-def test_probe_ready_shows_analysis_ready(outcomes: dict[str, str]) -> None:
+def test_direct_sse_done_shows_analysis_ready(outcomes: dict[str, object]) -> None:
+    """The common path: a live SSE `done` frame -> the ready note via onDone.
+
+    Reaches showReady through the watcher's own onDone wiring (not the probe),
+    so a regression that dropped or rewired onDone is caught here.
+    """
+    assert outcomes["sse_done"] == READY
+
+
+def test_direct_sse_error_shows_failed(outcomes: dict[str, object]) -> None:
+    """A terminal SSE error frame -> the failed note via the onError wiring."""
+    assert outcomes["sse_error"] == FAILED
+
+
+def test_probe_ready_shows_analysis_ready(outcomes: dict[str, object]) -> None:
     """Exhaustion -> probe returns done -> the ready note (showReady)."""
     assert outcomes["ready"] == READY
 
 
-def test_probe_error_status_shows_failed(outcomes: dict[str, str]) -> None:
+def test_probe_error_status_shows_failed(outcomes: dict[str, object]) -> None:
     """Exhaustion -> probe returns status=error -> the failed note (showFailed).
 
     Distinct from the ``ready`` case: swapping showReady/showFailed makes both
@@ -108,24 +126,31 @@ def test_probe_error_status_shows_failed(outcomes: dict[str, str]) -> None:
     assert outcomes["failed"] == FAILED
 
 
-def test_probe_still_running_shows_needs_refresh(outcomes: dict[str, str]) -> None:
+def test_probe_still_running_shows_needs_refresh(outcomes: dict[str, object]) -> None:
     """A still-running job (queued/analyzing) -> the refresh hint."""
     assert outcomes["needs_refresh"] == NEEDS_REFRESH
 
 
-def test_probe_network_error_shows_needs_refresh(outcomes: dict[str, str]) -> None:
+def test_probe_non_404_http_error_shows_needs_refresh(outcomes: dict[str, object]) -> None:
+    """A non-404 error (e.g. 500) is a retryable hiccup -> the refresh hint,
+    not the terminal 'gone' note reserved for a 404."""
+    assert outcomes["http_500"] == NEEDS_REFRESH
+    assert outcomes["http_500"] != GONE
+
+
+def test_probe_network_error_shows_needs_refresh(outcomes: dict[str, object]) -> None:
     """A rejected probe fetch degrades to the refresh hint, not a stuck note."""
     assert outcomes["probe_error"] == NEEDS_REFRESH
     assert outcomes["probe_error"] != CHECKING
 
 
-def test_probe_404_shows_gone(outcomes: dict[str, str]) -> None:
+def test_probe_404_shows_gone(outcomes: dict[str, object]) -> None:
     """A 404 (job gone/expired) shows an accurate terminal note, not refresh."""
     assert outcomes["gone_404"] == GONE
     assert outcomes["gone_404"] != NEEDS_REFRESH
 
 
-def test_hung_probe_times_out_to_terminal_note(outcomes: dict[str, str]) -> None:
+def test_hung_probe_times_out_to_terminal_note(outcomes: dict[str, object]) -> None:
     """A hung probe is aborted by the timeout and lands on a terminal note.
 
     Without the AbortController the note would stay on "checking…" forever;
@@ -136,7 +161,19 @@ def test_hung_probe_times_out_to_terminal_note(outcomes: dict[str, str]) -> None
     assert outcomes["hung_timeout"] != CHECKING
 
 
-def test_superseded_watcher_cannot_overwrite_current_note(outcomes: dict[str, str]) -> None:
+def test_ready_note_survives_a_throwing_list_refresh(outcomes: dict[str, object]) -> None:
+    """A post-ready Home/Studio repaint failure must not revert the READY note.
+
+    showReady sets the note, then pings the surfaces that list the take. That
+    side-effect is swallowed-and-logged; without the guard its exception would
+    bubble into the probe's catch and mislabel a ready analysis as needing a
+    refresh.
+    """
+    assert outcomes["ready_throwing_refresh"] == READY
+    assert outcomes["ready_throwing_refresh"] != NEEDS_REFRESH
+
+
+def test_superseded_watcher_cannot_overwrite_current_note(outcomes: dict[str, object]) -> None:
     """Take A's late "done" probe must not clobber take B's note.
 
     Take A exhausts and its probe is in flight when take B's Save supersedes
@@ -145,3 +182,20 @@ def test_superseded_watcher_cannot_overwrite_current_note(outcomes: dict[str, st
     """
     assert outcomes["superseded"] == "TAKE_B_RUNNING"
     assert outcomes["superseded"] != READY
+
+
+def test_superseded_live_watcher_is_closed_and_cannot_overwrite(
+    outcomes: dict[str, object],
+) -> None:
+    """Superseding a still-live take closes its stream and protects the note.
+
+    Take A is still streaming (not exhausted) when take B's Save supersedes it.
+    B must close A's EventSource (so the connection can't linger), and A's late
+    "done" frame must not overwrite take B's note — severed stream + generation
+    guard together. This is the exact scenario the close() fix exists for; the
+    exhaustion-based `superseded` case above can't reach it (A is already
+    closed by the reconnect cap).
+    """
+    result = outcomes["superseded_live"]
+    assert result["sourceAClosed"] is True, "superseding did not close take A's live stream"
+    assert result["note"] == "TAKE_B_RUNNING", "take A's late done clobbered take B's note"
