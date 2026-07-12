@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,60 @@ def test_append_and_load_roundtrip(tmp_path: Path) -> None:
     assert loaded[0].median_dispersion_hz == 1200.0
     assert loaded[0].target_low == 145.0
     assert loaded[0].target_high == 175.0
+
+
+def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    path = tmp_path / "practice.json"
+    first = append_practice_record(
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-04T10:00:00+00:00",
+        path=path,
+    )
+
+    def fail_replace(_source: object, _target: object) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError, match="simulated replace failure"):
+        append_practice_record(
+            duration_seconds=20.0,
+            percent_in_target=75.0,
+            timestamp="2026-06-04T11:00:00+00:00",
+            path=path,
+        )
+
+    assert [record.id for record in load_practice_records(path)] == [first.id]
+    assert not path.with_name(path.name + ".tmp").exists()
+
+
+def test_append_and_delete_route_through_atomic_writer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vocal_analyzer.storage.atomic import atomic_write_text as real_atomic_write_text
+    from vocal_analyzer.web import practice_records
+
+    writes: list[Path] = []
+
+    def tracking_write(path: Path, body: str, *, encoding: str = "utf-8") -> None:
+        writes.append(path)
+        real_atomic_write_text(path, body, encoding=encoding)
+
+    monkeypatch.setattr(practice_records, "atomic_write_text", tracking_write)
+    path = tmp_path / "practice.json"
+    record = append_practice_record(
+        duration_seconds=10.0,
+        percent_in_target=50.0,
+        timestamp="2026-06-04T10:00:00+00:00",
+        path=path,
+    )
+    assert delete_practice_record(record.id, path=path) is True
+
+    assert writes == [path, path]
 
 
 def test_records_load_newest_first(tmp_path: Path) -> None:

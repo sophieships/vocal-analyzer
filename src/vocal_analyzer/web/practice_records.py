@@ -24,13 +24,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import Lock
 
-from platformdirs import user_data_dir
-
-from vocal_analyzer.storage.atomic import locked_file
+from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 logger = logging.getLogger(__name__)
 
-DATA_APP_NAME = "vocal-analyzer"
 PRACTICE_FILENAME = "practice_records.json"
 MAX_RECORDS = 500  # cap so the file can't grow unbounded
 _WRITE_LOCK = Lock()
@@ -83,7 +81,12 @@ class PracticeRecord:
 
 
 def get_practice_path() -> Path:
-    return Path(user_data_dir(DATA_APP_NAME)) / PRACTICE_FILENAME
+    return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
+
+
+def _persist_records(path: Path, records: list[PracticeRecord]) -> None:
+    """Crash-safely replace the complete practice-record list."""
+    atomic_write_text(path, json.dumps([record.to_dict() for record in records], indent=2) + "\n")
 
 
 def _coerce(record: dict[str, object]) -> PracticeRecord | None:
@@ -94,9 +97,7 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
     target_low = _opt_float(record.get("target_low"))
     target_high = _opt_float(record.get("target_high"))
     if (target_low is None) != (target_high is None):
-        logger.warning(
-            "Dropping half-corrupt practice target band on record %r.", record.get("id")
-        )
+        logger.warning("Dropping half-corrupt practice target band on record %r.", record.get("id"))
         target_low = target_high = None
     try:
         return PracticeRecord(
@@ -272,10 +273,7 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
                 "y" if raw_count - len(existing) == 1 else "ies",
                 record_id,
             )
-        records_path.parent.mkdir(parents=True, exist_ok=True)
-        records_path.write_text(
-            json.dumps([r.to_dict() for r in kept], indent=2) + "\n", encoding="utf-8"
-        )
+        _persist_records(records_path, kept)
     return True
 
 
@@ -351,8 +349,5 @@ def append_practice_record(
                     return stored
         existing.insert(0, record)
         trimmed = existing[:MAX_RECORDS]
-        records_path.parent.mkdir(parents=True, exist_ok=True)
-        records_path.write_text(
-            json.dumps([r.to_dict() for r in trimmed], indent=2) + "\n", encoding="utf-8"
-        )
+        _persist_records(records_path, trimmed)
     return record
