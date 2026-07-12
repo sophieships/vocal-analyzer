@@ -43,6 +43,17 @@ def test_atomic_write_text_preserves_existing_permissions(tmp_path: Path) -> Non
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
+def test_atomic_write_text_new_file_honors_umask(tmp_path: Path) -> None:
+    target = tmp_path / "preferences.json"
+    previous_umask = os.umask(0o077)
+    try:
+        atomic_write_text(target, '{"private": true}\n')
+    finally:
+        os.umask(previous_umask)
+
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
 def test_atomic_write_text_creates_parent_directories(tmp_path: Path) -> None:
     target = tmp_path / "nested" / "deep" / "config.toml"
 
