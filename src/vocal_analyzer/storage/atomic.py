@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -44,8 +45,13 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        # Match normal text-file creation: let the process umask narrow 0666.
+        mode = 0o666
+    try:
         # Open with a real fd so the data is fsync'd before the rename.
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
         try:
             # fdopen takes ownership of fd; the ``with`` then closes it exactly
             # once. If fdopen itself raises, ownership never transfers, so close
@@ -58,6 +64,9 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
             handle.write(body)
             handle.flush()
             os.fsync(handle.fileno())
+        # A stale sibling temp may already have different permissions. Path
+        # chmod is available on both POSIX and Windows, unlike os.fchmod.
+        tmp.chmod(mode)
         os.replace(tmp, path)
     except BaseException:
         # A truncated temp file (or a failed replace) must not linger as a stale

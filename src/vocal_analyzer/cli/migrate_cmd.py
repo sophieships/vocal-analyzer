@@ -9,14 +9,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import typer
-from platformdirs import user_data_dir
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage.jobs import Job, JobStore, UnsupportedSchemaVersionError
+from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 WEB_SCHEMA_VERSION = "2"
-DEFAULT_DATA_DIR = Path(user_data_dir("vocal-analyzer"))
+# Compatibility alias retained for callers/tests that supply migration paths.
+DEFAULT_DATA_DIR = DEFAULT_DATA_ROOT
 DEFAULT_FILE = DEFAULT_DATA_DIR / "history.json"
 DEFAULT_SESSIONS_ROOT = DEFAULT_DATA_DIR / "sessions"
 

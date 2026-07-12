@@ -23,10 +23,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
-from platformdirs import user_data_dir
+from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 SCHEMA_VERSION = "2"
-DEFAULT_ROOT = Path(user_data_dir("vocal-analyzer"))
+# Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
+# platform-specific value itself has one canonical definition.
+DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
 
 # Denormalized session-listing headline scalars, cached on each row so the web
