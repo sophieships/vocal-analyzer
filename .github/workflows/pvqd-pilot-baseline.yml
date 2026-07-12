@@ -34,8 +34,15 @@ jobs:
       - name: Install ffmpeg (cached)
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
-          packages: ffmpeg
-          version: "1.0"
+          # libblas3/liblapack3 listed explicitly: the cache action skips
+          # dependencies preinstalled on the image at cache-creation time, and
+          # a 2026-07 image update dropped libblas3, leaving cached ffmpeg
+          # unable to load libblas.so.3 (weekly run 29202205686).
+          packages: ffmpeg libblas3 liblapack3
+          version: "1.1"
+
+      - name: Verify ffmpeg runs
+        run: ffmpeg -version
 
       - name: Install dependencies
         run: uv sync --dev
