@@ -8,9 +8,10 @@ frontend-logic coverage green-but-absent).
 
 Mark such a test with ``@pytest.mark.requires_node``. The hook below turns the
 marker into a skip locally and an error when ``VOCAL_REQUIRE_GOLDEN=1`` (which
-the CI workflow always sets). This mirrors the inline ``_require_runtime``
-guards the jsdom DOM-golden tests already use, centralized so every node test
-gets the same fail-loud behavior.
+the CI workflow always sets). This mirrors the node-presence half of the
+inline ``_require_runtime`` guards the jsdom DOM-golden tests keep (those
+also check for their jsdom node_modules), centralized so every
+``requires_node``-marked test gets the same fail-loud behavior.
 """
 
 from __future__ import annotations
@@ -29,9 +30,10 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if shutil.which("node") is not None:
         return
     if os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1":
-        raise AssertionError(
+        pytest.fail(
             f"VOCAL_REQUIRE_GOLDEN=1 but {_NODE_REASON}. "
             "CI must install node before invoking pytest — a silent skip here "
-            "would drop the frontend-logic coverage while CI stayed green."
+            "would drop the frontend-logic coverage while CI stayed green.",
+            pytrace=False,
         )
     pytest.skip(_NODE_REASON)
