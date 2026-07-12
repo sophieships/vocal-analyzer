@@ -80,11 +80,13 @@ def _render_range_bar(value: float, ranges: MetricRanges) -> Text:
     masc_width = (ranges.masculine.high - ranges.masculine.low) / full_span
     andro_width = (ranges.androgynous.high - ranges.androgynous.low) / full_span
 
-    masc_chars = max(1, round(masc_width * BAR_WIDTH))
-    andro_chars = max(1, round(andro_width * BAR_WIDTH))
-    # Rounding (and the min-1 floors above) can make masc+andro exceed
-    # BAR_WIDTH; clamp so the feminine segment width is never negative.
-    fem_chars = max(0, BAR_WIDTH - masc_chars - andro_chars)
+    # Rounding (and the min-1 floors) could push masc+andro past BAR_WIDTH,
+    # rendering an over-wide bar with a negative feminine remainder. Cap each
+    # segment so the remainder is never negative and the three always sum to
+    # exactly BAR_WIDTH.
+    masc_chars = max(1, min(round(masc_width * BAR_WIDTH), BAR_WIDTH - 2))
+    andro_chars = max(1, min(round(andro_width * BAR_WIDTH), BAR_WIDTH - 1 - masc_chars))
+    fem_chars = BAR_WIDTH - masc_chars - andro_chars
 
     # Build the bar
     bar = Text()

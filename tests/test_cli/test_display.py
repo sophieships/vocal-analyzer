@@ -5,6 +5,7 @@ from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
 from vocal_analyzer.cli.display import (
+    BAR_WIDTH,
     _render_range_bar,
     console,
     render_analysis,
@@ -960,13 +961,17 @@ def test_render_analysis_tolerates_malformed_timestamp(capsys) -> None:
     assert "corrupted-timestamp" in capsys.readouterr().out
 
 
-def test_render_range_bar_clamps_negative_feminine_segment() -> None:
-    """A near-degenerate band split must not produce a negative segment width."""
+def test_render_range_bar_stays_bar_width_on_degenerate_split() -> None:
+    """A near-degenerate band split must still render exactly BAR_WIDTH chars.
+
+    Masculine covers ~99% of the span (rounding to the full bar) and
+    androgynous is a sliver floored to 1 char: uncapped, masc+andro would
+    exceed BAR_WIDTH and render an over-wide bar with a negative feminine
+    remainder.
+    """
     ranges = MetricRanges(
         metric_name="Test",
         unit="Hz",
-        # Masculine covers ~99% of the span; androgynous is a sliver whose
-        # min-1 floor plus rounding would push masc+andro past BAR_WIDTH.
         masculine=Range(label="masculine", low=0.0, high=99.0),
         androgynous=Range(label="androgynous", low=99.0, high=99.5),
         feminine=Range(label="feminine", low=99.5, high=100.0),
@@ -974,5 +979,13 @@ def test_render_range_bar_clamps_negative_feminine_segment() -> None:
 
     bar = _render_range_bar(50.0, ranges)
 
-    # Renders without raising; the clamp keeps the bar well-formed.
-    assert bar.plain
+    assert len(bar.plain) == BAR_WIDTH
+
+
+def test_render_range_bar_stays_bar_width_on_real_ranges() -> None:
+    """The shipped pitch reference bands render exactly BAR_WIDTH chars."""
+    from vocal_analyzer.models.ranges import PITCH_RANGES
+
+    bar = _render_range_bar(170.0, PITCH_RANGES)
+
+    assert len(bar.plain) == BAR_WIDTH
