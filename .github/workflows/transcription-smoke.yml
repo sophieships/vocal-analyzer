@@ -8,13 +8,24 @@ name: Transcription Smoke (Linux amd64)
 on:
   workflow_dispatch:
   pull_request:
-    paths:
+    paths: &smoke-paths
       - "spikes/fixtures/**"
       - "src/vocal_analyzer/engine/_whisper_faster.py"
       - "src/vocal_analyzer/engine/transcription.py"
       - "src/vocal_analyzer/engine/transcription_errors.py"
+      # audio.py feeds the transcription pipeline (decode/resample), so a
+      # break there can regress live transcription without touching the
+      # whisper modules above.
+      - "src/vocal_analyzer/engine/audio.py"
+      # A transitive dependency bump (faster-whisper, ctranslate2, torch)
+      # lands in the lockfile without touching src/, yet can break decoding.
       - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/transcription-smoke.yml"
+  push:
+    branches:
+      - main
+    paths: *smoke-paths
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
