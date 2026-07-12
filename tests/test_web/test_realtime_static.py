@@ -1283,3 +1283,21 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
     result = json.loads(completed.stdout)
 
     assert result == {"count": 3, "order": [0, 1, 2]}
+
+
+def test_rolling_window_label_reads_from_config_not_a_hardcode() -> None:
+    """The live "warming up" detail reports the rolling-window length. It must
+    read the real value the session echoes (RealtimeConfig.rolling_window_s on
+    `started`, and each packet's rolling.window_duration_s), not a hardcoded
+    "2.0 s window" that would lie for a session started with another window."""
+    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+
+    # The label is derived, and the two former hardcodes are gone.
+    assert "function windowLabel()" in source
+    assert "rollingWindowS.toFixed(1) + ' s window'" in source
+    assert "'2.0 s window'" not in source
+    # Both config sources feed it.
+    assert "config.rolling_window_s" in source
+    assert "rolling.window_duration_s" in source
+    # The warming-up branches render the derived label.
+    assert source.count("elements.rollingDetail.textContent = windowLabel();") == 2
