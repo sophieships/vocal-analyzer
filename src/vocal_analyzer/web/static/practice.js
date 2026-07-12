@@ -1499,50 +1499,121 @@
     advanceStage(); // a discarded take still completes its rung — move onward
   }
 
+  // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
+  // a time (this surface shows a single saved-take note), so a new Save closes
+  // the prior take's SSE follow and bumps a generation token that neuters any
+  // callback — or in-flight probe — a superseded watcher has already scheduled.
+  // Without this, take A's watcher/probe could resolve late and overwrite take
+  // B's note. Mirrors home.js's practiceWatchers map (home.js:1282-1336).
+  var savedAnalysisWatcher = null;
+  var savedAnalysisToken = 0;
+  // Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
+  // the note on "checking…" indefinitely (home.js's probe has no analogue —
+  // its rows just stay unresolved; this note is user-facing, so it must land).
+  var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
+
   // After a linked Save, follow the analysis to its terminal state — no
   // surface shows errored jobs, so without this a failed analysis would be
   // presented as eternally "running". Same shared watcher Home uses for
   // uploads (parse-guarded frames, capped reconnects).
   function watchSavedAnalysis(jobId) {
-    if (!window.vaJobEvents) return;
+    // Supersede the prior take: stop its SSE follow and claim a fresh
+    // generation. Any callback the old watcher/probe already queued sees a
+    // stale token and no-ops instead of clobbering this take's note.
+    if (savedAnalysisWatcher) savedAnalysisWatcher.close();
+    savedAnalysisWatcher = null;
+    savedAnalysisToken += 1;
+    var token = savedAnalysisToken;
+    function current() {
+      return token === savedAnalysisToken;
+    }
     function refreshSavedAnalysisLists() {
       // The take is now a done session: tell the surfaces that list it.
       // Without this ping Home kept the practice card unlinked ("no Open
-      // in Studio") until the next hard navigation.
-      if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
-        window.VocalAnalyzerHome.reload();
+      // in Studio") until the next hard navigation. Refresh each surface
+      // independently and swallow-and-log failures: one surface throwing must
+      // not skip the other, and neither may bubble into the probe chain and
+      // revert the just-set terminal note (it would be relabeled "probe failed").
+      try {
+        if (window.VocalAnalyzerHome && window.VocalAnalyzerHome.reload) {
+          window.VocalAnalyzerHome.reload();
+        }
+      } catch (err) {
+        console.warn("Practice saved-analysis Home refresh failed", err);
       }
-      if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+      try {
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+      } catch (err) {
+        console.warn("Practice saved-analysis Studio refresh failed", err);
+      }
     }
     function showReady() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
       refreshSavedAnalysisLists();
     }
     function showFailed() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
     }
     function showNeedsRefresh() {
+      if (!current()) return;
       ui.savedNoteText.textContent =
         "Saved — refresh Home or Studio to check the full analysis status. ";
     }
+    function showGone() {
+      if (!current()) return;
+      ui.savedNoteText.textContent =
+        "Saved the summary — the full analysis is no longer available. ";
+    }
     function probeAfterExhaustion() {
+      if (!current()) return;
       ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
-      fetch(api.getJob(jobId))
+      // Time-bound the probe: a hung request must resolve to a terminal note
+      // rather than leaving "checking…" on screen forever. AbortError lands in
+      // the catch below, which degrades to the refresh hint.
+      var controller = new AbortController();
+      var timer = setTimeout(function () {
+        controller.abort();
+      }, SAVED_ANALYSIS_PROBE_TIMEOUT_MS);
+      fetch(api.getJob(jobId), { signal: controller.signal })
         .then(function (resp) {
+          clearTimeout(timer);
+          // 404 = the job is gone (audio expired, or cleaned up): terminal, so
+          // say so rather than sending the user to refresh a job that no
+          // longer exists. Only 404 is terminal-gone here; other non-ok
+          // statuses (e.g. a 5xx hiccup) degrade to the retryable refresh hint.
+          if (resp.status === 404) {
+            showGone();
+            return null;
+          }
           if (!resp.ok) throw new Error("saved analysis probe failed (" + resp.status + ")");
           return resp.json();
         })
         .then(function (job) {
+          if (!job) return; // 404 already handled
           if (job.status === "done") showReady();
           else if (job.status === "error") showFailed();
           else showNeedsRefresh();
         })
         .catch(function (err) {
+          clearTimeout(timer);
+          if (!current()) return;
           console.warn("Practice saved-analysis probe failed", err);
           showNeedsRefresh();
         });
     }
-    window.vaJobEvents.watchJob(jobId, {
+    // The shared watcher needs EventSource + apiClient; if it can't attach
+    // (module absent, or watchJob returns null) the caller's non-terminal
+    // "the full analysis is running." note would otherwise stay pinned forever
+    // with no follow to resolve it. Degrade to the refresh hint so the status
+    // stays honest, and log the miss.
+    if (!window.vaJobEvents) {
+      console.warn("Practice saved-analysis watcher unavailable (vaJobEvents missing)");
+      showNeedsRefresh();
+      return;
+    }
+    savedAnalysisWatcher = window.vaJobEvents.watchJob(jobId, {
       onDone: showReady,
       onError: function (info) {
         if (info.transient) return;
@@ -1550,9 +1621,17 @@
           probeAfterExhaustion();
           return;
         }
+        // Terminal server error frame: keep the diagnostic (job-events carries
+        // the server's message/payload) rather than dropping it behind the
+        // generic note — otherwise a failure's cause is unrecoverable.
+        console.warn("Practice saved-analysis failed", info.message, info.payload);
         showFailed();
       },
     });
+    if (!savedAnalysisWatcher) {
+      console.warn("Practice saved-analysis watcher could not attach");
+      showNeedsRefresh();
+    }
   }
 
   function saveSummary() {
@@ -1842,6 +1921,8 @@
     finishSession: finishSession,
     handlePacket: handlePacket,
     applyFeedbackMode: applyFeedbackMode,
+    watchSavedAnalysis: watchSavedAnalysis,
     state: state,
+    ui: ui,
   };
 })();
