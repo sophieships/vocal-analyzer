@@ -27,7 +27,7 @@ authenticating reverse proxy, and the deployment hardening controls in
 the Docker docs before allowing microphone capture from that origin.
 
 When the browser asks for permission, choose the microphone you intend
-to use. If permission is denied, the dashboard will show an error and
+to use. If permission is denied, the app will show an error and
 you can allow the site in browser settings before trying again.
 
 ## What the live numbers mean
@@ -53,8 +53,8 @@ the live preview and remains the canonical record in history.
 ## Stop versus discard
 
 Press **Stop** when you want to keep the take. The browser stops sending
-new audio, the server writes a WAV, and the dashboard follows the normal
-job progress stream until the final report is ready.
+new audio, the server writes a WAV, and the Studio surface follows the
+normal job progress stream until the final report is ready.
 
 Press **Discard** when you do not want to keep the take. The server
 clears the realtime session and removes temporary audio. Discarded live

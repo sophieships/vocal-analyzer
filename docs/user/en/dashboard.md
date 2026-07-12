@@ -1,181 +1,165 @@
 ---
-title: Dashboard walkthrough
+title: Studio walkthrough
 slug: dashboard
 category: how-to
 ---
 
-# Dashboard walkthrough
+# Studio walkthrough
 
-This page is a guided tour of every piece of the web dashboard, in
-the order a user normally reads it. For the narrative version, see
-[Interpreting your first result](/docs/interpreting-your-first-result);
-for per-metric depth, see the **Metric reference** sidebar section.
+**Studio** is the surface where you read a single recording in depth. It
+is reached from the **Studio** link in the top navigation (the hash URL is
+`#analyze`), or by clicking **Open in Studio** on any recording from
+[Home](/docs/home). This page tours it in the order you normally read it.
+For the narrative version see
+[Interpreting your first result](/docs/interpreting-your-first-result); for
+per-metric depth see the **Metric reference** sidebar section.
 
-## The header
+> The web app is a single page with four surfaces —
+> [Home](/docs/home), Studio, [Practice](/docs/practice), and
+> [Settings](/docs/settings) — switched from the top navigation bar. Studio
+> replaces what earlier versions called the "dashboard".
 
-At the top of the page:
+## The top navigation
 
-- **Vocal Analyzer** title on the left.
-- **Analyzer / Benchmarks** tabs. The Analyzer tab is the default and
-  contains everything this page describes. The Benchmarks tab shows
-  regression-test results and is primarily for developers.
-- A **status** text readout that shows the current analysis state.
-- An **Upload Audio** button that opens a file picker. Drag-and-drop
-  onto the page also works.
+Every surface shares a sticky top rail:
 
-## The sidebar (left)
+- The **Vocal Analyzer** wordmark on the left returns you to Home.
+- **Home / Studio / Practice** links switch surfaces.
+- A **status** readout shows the current analysis state.
+- **Customize** enters layout-edit mode on Home (reorder, hide, add, or
+  swap panels).
+- A **gear** icon opens [Settings](/docs/settings) and a **sun/moon**
+  button toggles light or dark theme.
 
-The sidebar collapses and expands via the chevron button at its top.
-It contains two sections:
+There is no account or avatar — the app has no login and stores everything
+locally. See [Storage and privacy](/docs/storage-privacy).
 
-### Settings
+## The library rail
 
-Analysis overrides, applied to the next upload:
+The left column of Studio is the **Library**: the master list of every
+saved session, newest first. Each row shows the recording name (or "Live
+session" for a live take), and a meta line like `Jun 7 · 0:42 · median
+182 Hz`. Click a row to load it into the detail pane; hover to reveal a
+delete (×). The header has a collapse chevron so you can widen the reading
+area, and — when you have at least two comparable takes — a **Compare A/B**
+button that suggests a pair to line up side by side.
 
-- **Pitch floor / ceiling** — the extraction range for F0. Defaults
-  to 75–600 Hz. See [Configuration](/docs/configuration).
-- **Formant mode** — whole, per-vowel, or both. See
-  [Goal profiles](/docs/profiles) on why whole-recording is the
-  continuity anchor.
-- **Sibilant analysis** — energy heuristic (default), word-gated, or
-  off. See [Sibilants](/docs/sibilants).
-- **Speaker reference** — optional; only appears when enrollments
-  exist. See [Speaker similarity](/docs/speaker-similarity).
-- **Adaptive pitch range / optimize formant ceiling** checkboxes.
-  Recommended on unless you have a specific reason to override.
-- **Whisper model** — used for transcription. Larger models are more
-  accurate but slower on CPU.
-
-### History
-
-Every completed analysis appears as a session here. Click a session
-to load it back into the main view. Row actions let you re-run with
-current settings, export the saved result JSON, download the original
-audio, or delete the session. Sessions persist across browser reloads
-until you explicitly delete them. The app currently has no automatic
-age-based retention policy; see [Storage and privacy](/docs/storage-privacy).
+Before you pick anything the detail pane shows a **Studio** empty state
+with an **Upload audio file** button. You can also drag a file anywhere on
+the page (a "Drop audio file here" overlay appears) — WAV, MP3, or AIFF.
+Upload streams live progress ("Uploading…", "Analyzing…") and then renders
+the result.
 
 ## The player bar
 
-Directly under the header once an analysis finishes:
+Once a session loads, a transport bar appears:
 
-- **Play / pause** button.
-- **Time display** (current / total).
-- **Speed** toggle (1× / 0.75× / 0.5× / etc.).
+- A **back** chevron closes the recording and returns to the library.
+- **Play / pause**, a **time display** (`00:00 / 00:00`), and a **scrub**
+  slider that is kept in sync with the timeline below.
+- A **speed** button that cycles 0.5×–2× for close (or quick) listening.
+- **Re-analyze** re-runs the analysis on this recording with your current
+  settings, preserving the original.
 
-Playback is in sync with the timeline canvas below.
+## Reading · this take
 
-## The timeline canvas
+The headline block gives you the one-glance read:
 
-A multi-track plot of the recording:
+- A **verdict** sentence — e.g. "Feminine-leaning pitch, androgynous
+  resonance." — with any off-target phrase emphasized. When gender coding
+  is off it reads "Tracking your voice — gender coding is off." instead.
+- A **subline** comparing your median to your target band, with an
+  **edit target** link into [Settings](/docs/settings).
+- Three **key numbers**: median pitch, resonance (formant dispersion), and
+  expressiveness.
 
-- **Waveform** as the background.
-- **Pitch track** (F0) overlaid in one colour.
-- **Formant tracks** (F1, F2) overlaid in distinct colours.
-- **Word segments** from the transcript (when available) as highlight
-  bands that light up as playback crosses them.
+### Perception spectrum
 
-The canvas scrolls horizontally for long recordings; click anywhere to
-seek the player to that time.
+To the right, a **Gender coding · on/off** switch controls this surface's
+display (a per-page override; see below). When on, one or two spectrum rows
+— **Pitch (F0)** and **Resonance · formant dispersion** — show a marker over
+masculine / androgynous / feminine zones with a "reference overlay, not a
+verdict" footnote. When off, the reference bands are withheld and only your
+own target band shows on the meters. See [Pitch](/docs/pitch) and
+[Formants](/docs/formants).
 
-## The summary panel
+Resonance is reported as **formant dispersion in hertz**. Vocal-tract
+length in centimetres is only a derived display unit you can switch on in
+Settings — it is never a 0–100 score.
 
-To the right of the timeline (or below it on narrow layouts):
+## The timeline
 
-### Gender Perception Spectrum
+A canvas plots your **pitch** (amber) and **resonance / formant dispersion**
+(mint) contours over the recording, on a real hertz axis, with your target
+bands shaded. A **Phrase / Full** control zooms between a moving phrase
+window and the whole recording. Click to seek; the player follows.
 
-Two spectrum bars — **Pitch (F0)** and **Formant Dispersion** — with a
-diamond indicator and a three-zone band (masculine / androgynous /
-feminine). These are the primary cues with reference-band overlays.
-See [Pitch](/docs/pitch) and [Formants](/docs/formants).
+When a transcript is available, a synced **transcript** strip renders below
+the timeline, with phrase-consistency chips highlighting how steady each
+phrase was.
 
-### Voice Detail (tile grid)
+## Metric patch-bays
 
-A grid of secondary-metric tiles:
-
-- Pitch family (expressiveness, distribution, range, PDQ, % voiced).
-- Resonance family (VTL).
-- Quality family (HNR, voice quality with the active rung label,
-  CPPS, alpha ratio, Hammarberg index, spectral slope).
-- Sibilants (CoG + spread/skewness/kurtosis).
-- Optional: speaker similarity.
-
-Each tile shows its label, the formatted value, and an info icon.
-Hover or focus the icon to read the tooltip. A commit-21 change adds
-a **"Learn more →"** link to each tile that carries the reader into
-the relevant reference page.
-
-### Evidence Status
-
-A compact acoustic-evidence card summarizes the evidence tier attached
-to the metrics in the current result:
+Below the timeline, secondary metrics are grouped into **family patch-bays**
+in a fixed order: **Pitch → Resonance → Weight & quality → Spectral &
+sibilants**. A short legend, **"How to read the evidence dots"**, explains
+the coloured dot on each cell:
 
 - **Externally anchored** — checked against a gold-standard acoustic
-  reference or review-pinned acoustic anchor.
+  reference or review-pinned anchor.
 - **Continuity-tested** — tracked against blessed benchmark baselines.
-- **Descriptive only** — useful context without an external anchor.
-- **Experimental** — opt-in or early-stage tracking cue.
+- **Descriptive** — useful context without an external anchor.
+- **Validated / experimental** — opt-in or early-stage tracking cue.
 
-These labels describe benchmark support for the measurement, not whether
-the recording will be perceived a certain way.
+These describe benchmark support for the measurement, not whether a
+recording will be perceived a certain way.
 
-### Vowel Space (F1 × F2)
+Each cell shows a short label, its evidence dot, an **ⓘ** toggle that
+expands a plain-language explanation, the formatted value with unit, an
+optional mini target meter, and a status caption ("19 Hz below target",
+"within the typical 2–4 ST range", "derived from dispersion"). Jitter and
+shimmer fold into one cell; distribution and coverage metrics render as
+compact multi-part values.
 
-A scatter plot of detected vowel segments on F1 × F2 axes, with vowel-
-class labels. Visible only when transcription found enough vowels.
+Some cells carry a small **confidence** note when this recording's
+measurement quality is Moderate, Low, or Unavailable — that describes this
+recording, whereas the evidence dot describes the metric's broader support.
 
-### Per-Vowel Resonance
+## Vowel panels
 
-Bar chart of per-vowel F1/F2/F3 medians. Visible only when the per-
-vowel aggregate is populated.
+When transcription found enough vowels, two panels render from the
+per-vowel data:
 
-### Detailed Measurements
+- **Vowel space · F1 × F2** — a scatter of vowel clusters (u/o/a/e/i/ə)
+  with labelled medians; wider spread means more articulation.
+- **Per-vowel resonance · F2** — labelled bars per vowel; higher is
+  brighter / more fronted.
 
-A definition-list of raw per-frame measurements: F1 / F2 / F3 / F4
-medians, formant ceiling, voiced-frame count, duration, sample rate.
-Use this card when you want to sanity-check the extraction against
-numbers you know.
+These hide entirely when a recording has no vowel data, and a mid-render
+failure clears them rather than showing the previous take's chart.
+
+Benchmark continuity is anchored to **whole-recording** formant mode; the
+per-vowel view is additive. See [Methodology](/docs/methodology).
+
+## Live microphone in Studio
+
+Studio also hosts a **Live Microphone** panel for a quick previewed take.
+Its previews, Stop/Discard behaviour, and how the final report differs from
+the live numbers are covered in [Live microphone preview](/docs/realtime).
+For a coached, structured practice session use the [Practice](/docs/practice)
+surface instead.
 
 ## Measurement warnings
 
-Red or yellow tiles at the top of the summary panel:
-
-- **Sample rate below 16 kHz** — the voice-quality / formant pipeline
-  is skipped for this recording.
-- **High-F0 Burg instability** — formant estimates should be read
-  cautiously.
-- **Source-filter coupling** — F0 is close to F1.
-- **Low SNR** — noisy recording; HNR and voice quality most affected.
-- **High-F0 suppression** — raw H1-H2 is suppressed above 175 Hz; see
-  [Voice quality](/docs/voice-quality).
-- **Insufficient usable formants** — could not aggregate reliable
-  whole-recording formants.
-- **Correction failed** — voice-quality correction pipeline could not
-  complete; the ladder fell back a rung.
-
-The full list and plain-language explanations live in
+When the extraction is uncertain, a status line collects per-section
+warnings (for example "sample rate below 16 kHz", "high-F0 Burg
+instability", "source-filter coupling", "low SNR", "insufficient usable
+formants"). The full list and plain-language explanations live in
 [Methodology](/docs/methodology).
 
-## Confidence badges
+## Comparing takes
 
-Tiles with non-default confidence display a small badge:
-
-- **High** (omitted; no badge).
-- **Moderate** — reported with the measurement but with a reason
-  visible on hover.
-- **Low** — reported with an explicit "read with caution" framing.
-- **Unavailable** — the measurement could not be computed reliably
-  for this recording; no value is shown.
-
-Evidence-status badges may appear alongside confidence badges. Confidence
-describes this recording's measurement quality; evidence status describes the
-metric's broader acoustic benchmark support.
-
-## Comparing across sessions
-
-- Click any session in the sidebar history to load it.
-- Use **Rerun** from a session's context menu to analyse the same
-  audio with different settings. The original session is preserved.
-- Benchmark continuity is anchored to **whole-recording** formant
-  mode; switching modes mid-series changes the aggregation, not the
-  voice. See [Methodology](/docs/methodology).
+- Load any library row to read a past take; the analysis is preserved.
+- Use **Re-analyze** to re-run the same audio with different settings.
+- Use **Compare A/B** (or a `#analyze/<a>/vs/<b>` deep link) to line two
+  takes up side by side.

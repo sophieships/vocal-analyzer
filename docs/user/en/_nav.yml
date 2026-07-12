@@ -40,9 +40,12 @@ sections:
   - label: Using the app
     category: how-to
     pages:
+      - home
       - dashboard
+      - practice
       - realtime
       - exercises
+      - settings
       - profiles
       - configuration
       - storage-privacy

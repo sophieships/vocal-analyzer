@@ -68,6 +68,26 @@ def test_sidebar_reflects_nav_order(built_site: dict[str, str]) -> None:
     )
 
 
+def test_every_internal_docs_link_targets_a_built_page(
+    built_site: dict[str, str],
+) -> None:
+    """No page anywhere in the corpus links to a slug that would 404.
+
+    The per-page tests assert that specific load-bearing cross-links exist;
+    this sweep catches the inverse rot — a typo'd ``/docs/<slug>`` in any page
+    body, including pages with no dedicated content test.
+    """
+    import re
+
+    link = re.compile(r'href="/docs/([^"#?]+)"')
+    for page_slug, html in built_site.items():
+        for target in link.findall(html):
+            assert target in built_site, (
+                f"{page_slug!r} links to /docs/{target}, which is not a built "
+                "page and would 404 in docs_router."
+            )
+
+
 def test_missing_frontmatter_fails_the_build(tmp_path: Path) -> None:
     src = tmp_path / "en"
     dst = tmp_path / "build"
@@ -308,16 +328,55 @@ def test_configuration_page(built_site: dict[str, str]) -> None:
 
 def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
     html = built_site["dashboard"]
-    _assert_page_renders(built_site, "dashboard", "timeline canvas")
+    _assert_page_renders(built_site, "dashboard", "Studio walkthrough")
     for phrase in [
-        "Settings",
-        "History",
-        "Gender Perception Spectrum",
-        "Voice Detail",
-        "Detailed Measurements",
+        "library rail",
+        "Perception spectrum",
+        "formant dispersion",
+        "Metric patch-bays",
         "Measurement warnings",
+        "Comparing takes",
     ]:
-        assert phrase in html, f"Dashboard page should cover {phrase!r}."
+        assert phrase in html, f"Studio page should cover {phrase!r}."
+    # The slug stays `dashboard` for stable bookmarks even though the surface
+    # is now called Studio; cross-links resolve to real nav entries.
+    for slug in ["home", "practice", "settings", "interpreting-your-first-result"]:
+        assert f"/docs/{slug}" in html, f"Studio page should link to /docs/{slug}."
+
+
+def test_home_overview_page(built_site: dict[str, str]) -> None:
+    html = built_site["home"]
+    _assert_page_renders(built_site, "home", "Home overview")
+    for phrase in ["Standing", "Progress chart", "Recordings", "This month"]:
+        assert phrase in html, f"Home page should cover {phrase!r}."
+    for slug in ["dashboard", "practice", "settings"]:
+        assert f"/docs/{slug}" in html, f"Home page should link to /docs/{slug}."
+
+
+def test_practice_page(built_site: dict[str, str]) -> None:
+    html = built_site["practice"]
+    _assert_page_renders(built_site, "practice", "Guided practice")
+    for phrase in [
+        "Feedback fading",
+        "Guide",
+        "Glance",
+        "Blind",
+        "Carryover",
+        "Listen back first",
+        "formant dispersion",
+    ]:
+        assert phrase in html, f"Practice page should cover {phrase!r}."
+    for slug in ["realtime", "settings", "exercises"]:
+        assert f"/docs/{slug}" in html, f"Practice page should link to /docs/{slug}."
+
+
+def test_settings_page(built_site: dict[str, str]) -> None:
+    html = built_site["settings"]
+    _assert_page_renders(built_site, "settings", "Settings")
+    for phrase in ["Gender coding", "Resonance unit", "Whisper", "Targets"]:
+        assert phrase in html, f"Settings page should cover {phrase!r}."
+    for slug in ["profiles", "configuration", "formants"]:
+        assert f"/docs/{slug}" in html, f"Settings page should link to /docs/{slug}."
 
 
 def test_coherence_reference_page(built_site: dict[str, str]) -> None:
