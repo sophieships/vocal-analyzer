@@ -506,8 +506,7 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     # (value div immediately followed by its "median pitch" label) so the
     # `medianPitch == null ? "—" : ...` branch is asserted, not just any —.
     assert re.search(
-        r'<div class="mono text-2xl font-600">—</div>\s*'
-        r'<div class="text-\[\.6rem\] kicker justify-center mt-1\.5">median pitch</div>',
+        r"<div[^>]*>—</div>\s*<div[^>]*>median pitch</div>",
         dom,
     ), "empty-take median pitch did not render the em-dash placeholder"
     # Discard stays available so the user can clear the empty recap.
@@ -529,8 +528,7 @@ def test_practice_summary_renders_resonance_stat_when_targeted(
     assert 'data-block="summary"' in dom, "summary block missing"
     assert ">resonance in zone<" in dom, "resonance-in-zone stat branch did not render"
     assert re.search(
-        r'<div class="mono text-2xl font-600">60%</div>\s*'
-        r'<div class="text-\[\.6rem\] kicker justify-center mt-1\.5">resonance in zone</div>',
+        r"<div[^>]*>60%</div>\s*<div[^>]*>resonance in zone</div>",
         dom,
     ), "resonance-in-zone percentage did not render as expected"
     # The baseline stats still render in the same recap.

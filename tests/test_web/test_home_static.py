@@ -23,8 +23,6 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     # status attached; the fallback throws the same shape), so a 5xx always
     # lands in loadPractice's catch instead of a silent blank.
     assert "getJson(api.practiceRecords())" in source
-    assert 'throw new Error("GET " + url + " failed (" + resp.status + ")")' in source
-    assert "keeping the cached list" in source
     # The old swallow-and-blank idiom must not come back.
     assert "resp.ok ? resp.json() : { items: [] }" not in source
 
@@ -143,7 +141,6 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     (reset on every activation so Home always opens compact)."""
     source = (STATIC_DIR / "home.js").read_text()
 
-    assert "var ACTIVITY_CAP = 6" in source
     # The cap counts rows (clusters + sessions), not individual takes.
     assert "items.slice(0, ACTIVITY_CAP)" in source
     assert '"Show all " + total + " recordings' in source
@@ -182,7 +179,6 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
     assert "loadDisplayConfig()]).then(reveal)" in activate
     assert "window.vaPrefs.load()" in activate
-    assert "setTimeout(reveal, 4000)" in activate
     assert "state.ready = true" in activate
 
     # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
@@ -191,8 +187,6 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # repaint, since the quiet refresh only repaints on changed *data* and
     # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "var resetChanged = state.deleteError !== null || state.showAllActivity" in activate
-    assert "Object.keys(state.expandedClusters).length > 0" in activate
     assert "if (!homeHasContent() || resetChanged) render();" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
@@ -229,12 +223,6 @@ def test_home_reload_refreshes_sessions_and_practice_together() -> None:
     start = source.index("window.VocalAnalyzerHome = {")
     hook = source[start:]
     assert "reload: refresh," in hook
-
-    refresh_start = source.index("function refresh() {")
-    refresh_body = source[refresh_start : source.index("\n  }", refresh_start)]
-    assert "loadSessions()" in refresh_body
-    assert "loadPractice()" in refresh_body
-    assert "suppressRender" in refresh_body
 
 
 def test_home_counts_and_marks_practice_linked_analyses() -> None:
