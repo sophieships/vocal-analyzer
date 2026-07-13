@@ -20,7 +20,20 @@ CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 # neighbours bracketing the coarse winner. The winner is always one of the
 # original nine grid ceilings.
 CORRIDOR_COARSE_STRIDE = 2
-FORMANT_TRACK_NAN_PENALTY = 1e6
+# Cost added per NaN frame in ``_score_formant_track``, in the same
+# dimensionless units as the median-normalized roughness term. 4.0 is the
+# normalized cost of one frame-to-frame jump of twice the track median
+# ((2.0)**2); equivalently, a transient spike to ~2.4x the median (a spike to
+# k*median costs ~2*(k-1)**2 for the jump up plus the jump back down, and
+# 2*(k-1)**2 = 4 at k ~ 2.4). One undefined frame is "worth" that much
+# roughness. This keeps the pre-#432 semantics — NaNs trade off against
+# roughness instead of dominating selection lexicographically (the old 1e6
+# raw-Hz penalty equalled a 1000 Hz jump, comparable to real track roughness;
+# 1e6 in normalized units would not be) — and it preserves the #421 guarantee:
+# a ceiling that emits a spurious finite spike beyond ~2.4x the median accrues
+# MORE cost than a ceiling that honestly leaves the same frame undefined
+# (a #421-scale 14 kHz spike against a ~2.8 kHz median costs ~32 vs 4).
+FORMANT_TRACK_NAN_PENALTY = 4.0
 
 logger = logging.getLogger(__name__)
 
@@ -84,11 +97,28 @@ def _score_formant_track(
     Lower scores indicate smoother (more physically plausible) formant tracks.
     Each NaN/missing value adds a fixed penalty.
 
+    The per-formant roughness is **median-normalized** before summing: each
+    track's squared frame-to-frame diffs are divided by that track's median
+    frequency squared, so every formant contributes a dimensionless *relative*
+    roughness. Without this, raw-Hz squared diffs let F3 (the highest-frequency,
+    largest-absolute-magnitude formant) dominate the sum, and because a lower
+    Burg ceiling compresses every formant toward lower absolute frequencies it
+    systematically accrues a smaller raw-Hz cost — biasing the corridor search
+    toward lower ceilings regardless of true track smoothness (issue #432). This
+    matches the per-formant normalization in the Escudero et al. corridor
+    method that ``select_formant_ceiling_corridor`` implements. Median (rather
+    than per-frame log-Hz) normalization uses one robust scale per track, so a
+    single outlier frame cannot rescale its neighbours' contributions.
+
     Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
-    an out-of-band reading (the #421 case) already inflates the squared-diff
-    roughness cost enormously, so the ceiling that produced it loses the search
-    on its own. Only NaNs are penalized here; the extraction paths apply the
-    stricter ceiling guard once a ceiling has been chosen.
+    an out-of-band reading (the #421 case) inflates the *relative* roughness
+    cost past the NaN penalty — a 14 kHz spike against a ~2.8 kHz median costs
+    ~32 in normalized units, versus ``FORMANT_TRACK_NAN_PENALTY`` (4.0, a spike
+    to ~2.4x the median) for honestly leaving the frame undefined — so a
+    ceiling that fabricates a large finite reading loses to one that reports a
+    NaN for the same frame, and the spike ceiling loses the search on its own.
+    The extraction paths apply the stricter ceiling guard once a ceiling has
+    been chosen.
     """
     total_cost = 0.0
 
@@ -99,7 +129,15 @@ def _score_formant_track(
         valid = values[~nan_mask]
         if len(valid) > 1:
             diffs = np.diff(valid)
-            total_cost += float(np.sum(diffs**2))
+            median = float(np.median(valid))
+            # Normalize per formant so tracks are compared on relative
+            # (dimensionless) roughness. A non-positive median is a degenerate
+            # track (real formants are positive) with no meaningful roughness
+            # scale; contribute nothing rather than a raw-Hz sum that is not
+            # commensurable with the normalized sibling candidates. Its NaN
+            # penalties above still count.
+            if median > 0.0:
+                total_cost += float(np.sum((diffs / median) ** 2))
 
     return total_cost
 

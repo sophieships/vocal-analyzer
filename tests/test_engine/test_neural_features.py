@@ -5,12 +5,22 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine.neural.features import compute_fbank_features
+from vocal_analyzer.engine.neural.features import (
+    _povey_window,
+    compute_fbank_features,
+)
 
 
 def _make_sine(duration_s: float, freq_hz: float, sample_rate_hz: int) -> np.ndarray:
     t = np.arange(int(duration_s * sample_rate_hz)) / sample_rate_hz
     return np.sin(2.0 * np.pi * freq_hz * t).astype(np.float32)
+
+
+def _reference_fixture_input() -> np.ndarray:
+    """A tiny deterministic 60 ms signal (four 25 ms frames at 10 ms hop)."""
+    sr = 16_000
+    t = np.arange(0, 0.06, 1.0 / sr)
+    return (np.sin(2 * np.pi * 175 * t) + 0.5 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
 
 
 def test_compute_fbank_features_default_shape_and_dtype() -> None:
@@ -131,3 +141,66 @@ def test_compute_fbank_features_frame_count_for_known_length() -> None:
     feats = compute_fbank_features(samples, 16_000)
 
     assert feats.shape == (98, 80)
+
+
+def test_povey_window_matches_kaldi_definition() -> None:
+    """The window is Povey (``hann**0.85``), not Hamming (issue #431).
+
+    Povey decays to exactly zero at both edges (Hamming does not), and its
+    interior equals ``np.hanning(N)**0.85`` by definition.
+    """
+    win = _povey_window(400)
+
+    assert win[0] == pytest.approx(0.0, abs=1e-12)
+    assert win[-1] == pytest.approx(0.0, abs=1e-12)
+    np.testing.assert_allclose(win, np.hanning(400) ** 0.85, atol=1e-12)
+    # Distinct from Hamming, whose endpoints are 0.08.
+    assert abs(win[0] - np.hamming(400)[0]) > 0.05
+
+
+def test_compute_fbank_features_removes_dc_offset_per_frame() -> None:
+    """A constant offset added to the whole signal leaves the fbank unchanged.
+
+    Kaldi removes the DC offset inside each frame, so any additive constant is
+    subtracted away frame-by-frame before pre-emphasis and windowing. The
+    offset is applied in float64 so the check exercises the algorithm rather
+    than float32 catastrophic cancellation in near-silent mel bins.
+    """
+    base = _reference_fixture_input().astype(np.float64)
+
+    feats = compute_fbank_features(base, 16_000)
+    feats_offset = compute_fbank_features(base + 100.0, 16_000)
+
+    np.testing.assert_allclose(feats, feats_offset, atol=1e-4)
+
+
+def test_compute_fbank_features_matches_kaldi_reference_fixture() -> None:
+    """Pin the aligned Kaldi front-end against hand-derived reference values.
+
+    The expected literals were computed by an independent, explicit-loop
+    implementation of Kaldi's per-frame ``ProcessWindow`` recipe (DC-offset
+    removal → 0.97 pre-emphasis with ``y[0]=x[0]*(1-0.97)`` → Povey window →
+    512-pt power spectrum → 80 HTK-mel filters over 20-7600 Hz → natural log
+    with a 1e-10 floor → per-utterance mean subtraction). That reference agreed
+    with ``compute_fbank_features`` to a max absolute difference of 0.0 on this
+    input; the values below are the resulting float32 outputs, pinned so any
+    future drift in the front-end is caught. Regenerate only with a deliberate,
+    reviewed recipe change.
+    """
+    feats = compute_fbank_features(_reference_fixture_input(), 16_000)
+
+    assert feats.shape == (4, 80)
+    # First frame, mel bins 0-5.
+    np.testing.assert_allclose(
+        feats[0, 0:6],
+        [0.132282, 1.669912, -0.050500, 0.000716, -0.001031, -0.001069],
+        atol=2e-4,
+    )
+    # Last frame, mel bins 38-43.
+    np.testing.assert_allclose(
+        feats[3, 38:44],
+        [-0.060370, -0.256146, -0.110769, -0.220045, -0.200515, -0.143124],
+        atol=2e-4,
+    )
+    # Per-utterance mean subtraction leaves every column zero-mean.
+    np.testing.assert_allclose(feats.mean(axis=0), 0.0, atol=1e-6)
