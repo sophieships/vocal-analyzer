@@ -15,9 +15,10 @@
   var D = window.vaDescriptors;
   var api = window.apiClient;
   var M = window.vaHomeMath;
+  var HL = window.vaHomeLogic;
   var F = window.vaRecFormat;
   var view = document.getElementById("home-view");
-  if (!D || !api || !M || !F || !view) return;
+  if (!D || !api || !M || !HL || !F || !view) return;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
   // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
@@ -678,13 +679,10 @@
     render();
   }
 
-  // Throwable Error carrying the HTTP status, so the catch can tell an auth
-  // refusal (fix the key in Settings) apart from a failure worth retrying.
-  function httpError(status) {
-    var e = new Error("HTTP " + status);
-    e.status = status;
-    return e;
-  }
+  // Throwable Error carrying the HTTP status — one copy, in home-logic.js,
+  // shared with the extracted practice-delete chain so the auth-refusal
+  // semantics (#446) can't drift between the two delete paths.
+  var httpError = HL.httpError;
 
   // The shared auth-refusal message (points at Settings → Remote access), or
   // null for non-auth failures so each catch keeps its own copy.
@@ -727,32 +725,26 @@
       ? "Delete this practice entry and its full analysis?"
       : "Delete this practice entry?";
     if (!window.confirm(msg)) return;
-    // Two resources, two steps: the record first, then the linked session.
-    // recordDeleted lets the catch report which half actually failed — a
-    // partial failure must not claim "couldn't delete the entry" when the
-    // entry is already gone.
-    var recordDeleted = false;
-    fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })
-      .then(function (resp) {
-        if (!resp.ok && resp.status !== 404) throw httpError(resp.status);
-        recordDeleted = true;
-        return !sessionId
-          ? null
-          : fetch(api.deleteSession(sessionId), { method: "DELETE" }).then(function (sresp) {
-              if (!sresp.ok && sresp.status !== 404) throw httpError(sresp.status);
-            });
-      })
+    // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
+    // which-half messaging) lives in home-logic.js so it can be node-tested;
+    // home.js just orchestrates state + refresh around it. sessionId is null
+    // for an orphaned record (see linkedSessionId), so only the record is
+    // deleted. Chain rejections carry .status and .recordDeleted, and their
+    // .message already routed 401/403 through vaAuthFetch.authErrorMessage
+    // (the #446 Settings → Remote access copy) before the generic delete copy.
+    HL.deletePracticeChain(fetch, api, rec, sessionId)
       .then(function () {
         state.deleteError = null;
         refreshStudioRail(); // may have deleted a linked session — same deduped request
         return refresh();
       })
       .catch(function (err) {
+        // Only chain rejections carry a user-facing .message; anything else
+        // (a throw from the post-confirm steps above) must not surface a raw
+        // internal error string as "couldn't delete" copy.
+        var fromChain = err && typeof err.recordDeleted === "boolean";
         reportDeleteError(
-          authDeleteMessage(err)
-            || (recordDeleted
-              ? "Removed the practice entry, but its full analysis couldn't be deleted — try again from its own row."
-              : "Couldn't delete the practice entry — try again."),
+          fromChain ? err.message : "Couldn't delete the practice entry — try again.",
           err
         );
         // Refresh either way: after a partial failure the merged row is

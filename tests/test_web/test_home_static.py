@@ -82,23 +82,38 @@ def test_home_rows_delete_in_place() -> None:
     # A failed delete must be visible on the page, not only in the console.
     assert "state.deleteError" in source
     assert "Couldn't delete the recording" in source
-    # 404 is success for a delete; anything else non-ok is an error.
-    assert source.count("resp.status !== 404") >= 2
+    # The recording-row delete still tolerates 404 (already gone) inline.
+    assert "resp.status !== 404" in source
 
-    # The two-step chain (record, then linked session) lives inside
-    # deletePracticeRow, and a partial failure must blame the right half —
-    # the record is already gone, so "couldn't delete the entry" is a lie.
+    # The branchy two-step chain (record, then linked session; which-half +
+    # auth-aware messaging) moved to home-logic.js (#345) — home.js only
+    # orchestrates. Behavior is pinned by the node test test_home_logic_js.py;
+    # here we just assert the thin wiring: deletePracticeRow delegates to the
+    # extracted chain, only surfaces a chain rejection's user-facing message
+    # (never a raw internal error string), and routes both legs through the
+    # one coalesced refresh().
     start = source.index("function deletePracticeRow")
     chain = source[start : source.index("function practiceRow")]
-    assert 'fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in chain
-    assert "fetch(api.deleteSession(sessionId)" in chain
-    assert "recordDeleted = true;" in chain
-    assert "Removed the practice entry, but its full analysis couldn't be deleted" in chain
+    assert "HL.deletePracticeChain(fetch, api, rec, sessionId)" in chain
+    assert 'typeof err.recordDeleted === "boolean"' in chain
+    assert "fromChain ? err.message :" in chain
     # Success and catch both go through the coalesced refresh() — both lists
     # reload together and the surface repaints once, so a delete can't
     # visibly rebuild the page once per fetch.
     assert chain.count("refresh();") == 2
     assert "loadSessions()" not in chain and "loadPractice()" not in chain
+    # The extracted chain itself owns the record/session DELETEs + partial
+    # message, honors 404 on both legs, and routes 401/403 through the shared
+    # vaAuthFetch copy (#446) before the generic delete copy.
+    logic = (STATIC_DIR / "home-logic.js").read_text()
+    assert 'fetchFn(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in logic
+    assert "fetchFn(api.deleteSession(sessionId)" in logic
+    assert "recordDeleted = true;" in logic
+    assert "Removed the practice entry, but its full analysis couldn't be deleted" in logic
+    assert logic.count("!== 404") >= 2  # both legs tolerate already-gone
+    assert "root.vaAuthFetch.authErrorMessage(status)" in logic
+    # home.js shares home-logic's httpError (one copy of the #446 semantics).
+    assert "var httpError = HL.httpError;" in source
 
 
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
