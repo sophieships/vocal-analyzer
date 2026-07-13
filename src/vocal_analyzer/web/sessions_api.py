@@ -260,12 +260,18 @@ async def rerun_session(
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = analysis_runtime._load_job_record(session_id, resource="session")
-    # Deletable: a saved session (done + labeled) or a held realtime take the
-    # user discarded before saving. A held job has no worker touching it, so
-    # the delete cannot race an in-flight analysis.
+    # Deletable: a saved session (done + labeled), a held realtime take the
+    # user discarded before saving, or an errored analysis. Held and errored
+    # are terminal-for-deletion states with no worker writing the job, so the
+    # delete cannot race an in-flight analysis. (A concurrent retry can flip an
+    # errored job back to queued; that races the user's own two actions and the
+    # worker degrades cleanly if its dir vanishes, so it needs no extra guard.)
+    # Erroring jobs used to strand their directories forever with no delete path
+    # (#342).
     is_session = session.status == "done" and session.label is not None
     is_held = session.status == "held"
-    if session.kind != "analyze" or not (is_session or is_held):
+    is_errored = session.status == "error"
+    if session.kind != "analyze" or not (is_session or is_held or is_errored):
         raise analysis_runtime._session_not_found_error()
 
     try:

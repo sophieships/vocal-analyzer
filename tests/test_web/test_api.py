@@ -4574,6 +4574,20 @@ def test_delete_session_accepts_a_held_take(client):
     assert not audio.exists()
 
 
+def test_delete_session_accepts_an_errored_job(client):
+    """An errored analysis is deletable so its directory (and any audio) can be
+    reclaimed — before #342 an errored job had no delete path and leaked forever."""
+    _seed_job("err-1", status="error", error="Analysis failed: boom")
+    audio = Path(analysis_runtime._get_job_store().get("err-1").audio_path)
+    assert audio.exists()
+
+    resp = client.delete("/api/v1/sessions/err-1")
+
+    assert resp.status_code == 204
+    assert analysis_runtime._get_job_store().get("err-1") is None
+    assert not audio.exists()
+
+
 def test_delete_session_still_rejects_in_flight_jobs(client):
     """Queued/analyzing jobs stay undeletable — a worker may be writing."""
     for job_id, status in (("q-2", "queued"), ("a-2", "analyzing")):
