@@ -242,7 +242,7 @@ def test_sanitize_name_rejects_non_string() -> None:
         sanitize_name(None)  # type: ignore[arg-type]
 
 
-def test_enrollment_dir_points_at_user_data(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_enrollment_dir_points_at_user_data() -> None:
     path = enrollment_dir()
 
     assert path.name == "enrollments"

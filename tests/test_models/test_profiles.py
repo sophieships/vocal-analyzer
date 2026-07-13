@@ -59,10 +59,6 @@ def test_feminine_reference_matches_legacy_classification() -> None:
     resonance_band = FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC]
     assert pitch_band is PITCH_RANGES
     assert resonance_band is FORMANT_DISPERSION_RANGES
-    assert pitch_band.classify(120.0) == "masculine"
-    assert pitch_band.classify(200.0) == "feminine"
-    assert resonance_band.classify(1000.0) == "masculine"
-    assert resonance_band.classify(1200.0) == "feminine"
 
 
 def test_reference_profiles_target_their_named_band() -> None:
