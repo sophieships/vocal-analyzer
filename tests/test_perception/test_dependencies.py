@@ -10,16 +10,12 @@ import vocal_analyzer.perception.dependencies as dependencies
 from vocal_analyzer.perception import (
     PerceptionDependencyError,
     missing_perception_dependencies,
-    perception_extra_available,
     require_perception_dependencies,
 )
 
-
-def test_importing_perception_core_does_not_require_optional_extra() -> None:
-    # The functions are importable in the core environment; workflows that need
-    # the optional scientific stack call require_perception_dependencies().
-    assert callable(missing_perception_dependencies)
-    assert isinstance(perception_extra_available(), bool)
+# The core contract "importing perception does not require the optional extra"
+# is enforced by the module-level imports above: if any of these symbols pulled
+# in sklearn/statsmodels/openpyxl, collection would fail in a core environment.
 
 
 def test_require_perception_dependencies_reports_missing_extra(

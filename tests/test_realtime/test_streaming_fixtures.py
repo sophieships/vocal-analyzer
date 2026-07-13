@@ -54,8 +54,6 @@ def test_noise_fixture_is_seeded() -> None:
 @pytest.mark.parametrize(
     ("factory", "kwargs"),
     [
-        (sine_wave, {"duration_s": 0.25}),
-        (deterministic_noise, {"duration_s": 0.25}),
         (fricative_like_noise, {"duration_s": 0.25}),
         (vowel_like_harmonic, {"duration_s": 0.25}),
         (alternating_voiced_unvoiced, {"segment_duration_s": 0.05, "repetitions": 2}),

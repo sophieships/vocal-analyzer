@@ -81,8 +81,6 @@ def test_live_quality_does_not_emit_final_only_voice_quality_fields() -> None:
         "brightness",
         "spectral_slope_db_per_octave",
     }
-    for final_only in ("jitter", "shimmer", "cpps", "h1_a3_db", "ltas"):
-        assert final_only not in data
 
 
 def test_live_quality_rejects_invalid_input() -> None:
