@@ -235,6 +235,26 @@
         ui.whisperModelSelect),
     ] }));
 
+    // Remote access — the shared-secret access key for a tailscale-served
+    // server. Client-local (stored per device in localStorage via vaAuthFetch),
+    // so it saves on edit independently of the one-save form below.
+    ui.authKeyInput = el("input", { class: "sel", attrs: {
+      type: "password", autocomplete: "off", autocapitalize: "none",
+      spellcheck: "false", placeholder: "Paste your access key",
+      "aria-label": "Remote access key" },
+      on: { change: function (e) { onAuthKeyChange(e.target.value); } } });
+    ui.authStatus = el("div", { class: "set-help mt-1", text: "" });
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+      el("p", { class: "kicker mb-2", text: "Remote access" }),
+      settingRow("Access key",
+        "Only needed when this server is exposed to your tailnet with a shared "
+        + "secret (VOCAL_WEB_SECRET). Paste the same key here so uploads, saves, "
+        + "and deletes are allowed from this device. Stored on this device only; "
+        + "leave blank on a localhost server.",
+        el("div", { class: "flex flex-col items-stretch gap-1 shrink-0", style: "min-width:16rem",
+          children: [ui.authKeyInput, ui.authStatus] })),
+    ] }));
+
     // Layout
     main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
       el("p", { class: "kicker mb-2", text: "Layout" }),
@@ -497,6 +517,40 @@
     syncControls();
   }
 
+  // ── remote access key (client-local, self-persisting) ───────────────────────
+  var authApi = window.vaAuthFetch;
+
+  function onAuthKeyChange(value) {
+    if (!authApi) return;
+    authApi.setKey(window, value);
+    setAuthStatus(value && value.trim()
+      ? "Saved on this device."
+      : "Cleared on this device.");
+  }
+
+  function setAuthStatus(msg) {
+    if (ui.authStatus) ui.authStatus.textContent = msg;
+  }
+
+  // Reflect the stored key and whether the server requires one. Failure to read
+  // /auth (offline, old server) is non-fatal — the field still works.
+  function loadAuthStatus() {
+    if (!authApi || !ui.authKeyInput) return;
+    ui.authKeyInput.value = authApi.getKey(window) || "";
+    fetch(api.authStatus())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (data && data.required) {
+          setAuthStatus(authApi.getKey(window)
+            ? "This server requires a key — set on this device."
+            : "This server requires a key — paste it to enable saving.");
+        } else if (data) {
+          setAuthStatus("This server doesn't require a key.");
+        }
+      });
+  }
+
   function resetLayouts() {
     prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
       setStatus("Layouts reset.");
@@ -695,6 +749,7 @@
       state.baseline = snapshot();
       renderBands();
       syncControls();
+      loadAuthStatus();
     }).catch(function (err) {
       // Leaving the pre-load state with a null baseline silently bricked the
       // form: Save stayed disabled (nothing is "dirty" against no baseline)
