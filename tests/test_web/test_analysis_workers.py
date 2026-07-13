@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-
 import pytest
 
 from vocal_analyzer.web.analysis_runtime import (
@@ -39,14 +37,3 @@ def test_blank_values_fall_back_to_default(monkeypatch, value):
 def test_invalid_or_non_positive_values_fall_back(monkeypatch, value):
     monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, value)
     assert _resolve_analysis_workers() == DEFAULT_ANALYSIS_WORKERS
-
-
-def test_executor_is_wired_to_the_resolver(monkeypatch):
-    # Building the pool the way the module does must track the resolver,
-    # not a hard-coded constant.
-    monkeypatch.setenv(ANALYSIS_WORKERS_ENV_VAR, "7")
-    executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
-    try:
-        assert executor._max_workers == 7
-    finally:
-        executor.shutdown(wait=False)

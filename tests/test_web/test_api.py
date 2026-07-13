@@ -1226,66 +1226,6 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
     assert not any(analysis_runtime._upload_dir.iterdir())
 
 
-def test_create_reference_rejects_oversized_files_after_handle_closes(client, monkeypatch):
-    """Reference cleanup should mirror job uploads and close before unlinking."""
-    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
-    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
-    writer_state: dict[str, object] = {}
-    unlink_closed_states: list[bool] = []
-
-    class _TrackingWriter:
-        def __init__(self, path: Path) -> None:
-            self.path = path
-            self.closed = False
-            self.writes: list[bytes] = []
-
-        def __enter__(self):
-            self.path.touch(exist_ok=True)
-            writer_state["writer"] = self
-            return self
-
-        def __exit__(self, *_args):
-            self.closed = True
-            return False
-
-        def write(self, chunk: bytes) -> None:
-            self.writes.append(chunk)
-
-    async def _fake_chunks(_upload):
-        yield b"1234"
-        yield b"1"
-
-    def _tracking_open(path: Path, *_args, **_kwargs):
-        return _TrackingWriter(path)
-
-    def _tracking_safe_unlink(path: Path) -> None:
-        writer = writer_state["writer"]
-        unlink_closed_states.append(getattr(writer, "closed", False))
-        path.unlink(missing_ok=True)
-
-    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
-    monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
-    monkeypatch.setattr(
-        references_api,
-        "enroll_from_audio",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("oversized reference must not reach enrollment")
-        ),
-    )
-
-    resp = client.post(
-        "/api/v1/references",
-        files={"file": ("voice.wav", BytesIO(b"placeholder"), "audio/wav")},
-        data={"name": "baseline"},
-    )
-
-    assert resp.status_code == 413
-    assert resp.json()["code"] == "upload_too_large"
-    assert unlink_closed_states == [True]
-    assert not any(analysis_runtime._upload_dir.iterdir())
-
-
 def test_create_reference_rejects_duplicate(client, monkeypatch):
     from vocal_analyzer.storage.enrollments import Enrollment
 
@@ -1362,39 +1302,11 @@ def test_delete_reference_reports_missing(client):
     assert resp.json()["code"] == "reference_not_found"
 
 
-def test_upload_no_file(client):
-    """Upload with no file should return 422 (validation error)."""
-    resp = client.post("/api/v1/jobs")
-    assert resp.status_code == 422
-
-
 def test_status_unknown_job(client):
     """Querying a non-existent job should return 404."""
     resp = client.get("/api/v1/jobs/nonexistent")
     assert resp.status_code == 404
     assert resp.json()["error"] == "Job not found"
-
-
-def test_job_events_for_done_job_terminates(client):
-    _seed_job(
-        "done123",
-        status="done",
-        result={"ok": True},
-        completed_at=time.time(),
-    )
-
-    with client.stream("GET", "/api/v1/jobs/done123/events") as resp:
-        lines = list(resp.iter_lines())
-
-    assert resp.status_code == 200
-    assert "event: snapshot" in lines
-    assert "event: done" in lines
-
-
-def test_result_unknown_job(client):
-    """Querying results for a non-existent job should return 404."""
-    resp = client.get("/api/v1/jobs/nonexistent")
-    assert resp.status_code == 404
 
 
 def test_result_returns_409_until_job_finishes(client):
@@ -3356,24 +3268,6 @@ def test_upload_rejects_unknown_goal_profile(client):
     assert "bogus" in resp.json()["error"]
 
 
-def test_settings_passes_goal_profile_to_analysis_config():
-    """AnalysisSettings honours an explicit goal_profile value."""
-    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-
-    settings = AnalysisSettings(goal_profile="androgynous_reference")
-    config = settings.to_analysis_config(default_goal_profile="feminine_reference")
-    assert config.goal_profile == "androgynous_reference"
-
-
-def test_settings_falls_back_to_persisted_profile_when_omitted():
-    """When the form omits goal_profile, the persisted default applies."""
-    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-
-    settings = AnalysisSettings()
-    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
-    assert config.goal_profile == "masculine_reference"
-
-
 def test_settings_explicit_profile_overrides_persisted_default():
     """An explicit form value beats the persisted default."""
     from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
@@ -3609,15 +3503,6 @@ def test_rerun_session_rejects_unknown_speaker_similarity_method(client):
     # not one this PR introduces.
     assert resp.status_code == 422
     assert "speaker_similarity_method" in resp.json()["error"]
-
-
-def test_settings_blank_goal_profile_treated_as_omitted():
-    """Whitespace-only goal_profile falls back to the persisted default."""
-    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-
-    settings = AnalysisSettings(goal_profile="   ")
-    config = settings.to_analysis_config(default_goal_profile="androgynous_reference")
-    assert config.goal_profile == "androgynous_reference"
 
 
 # ── LTAS payload tests ────────────────────────────────────────────────

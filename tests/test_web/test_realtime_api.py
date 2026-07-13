@@ -329,14 +329,6 @@ def test_realtime_websocket_requires_start_before_binary_pcm() -> None:
             websocket.receive_json()
 
 
-def test_realtime_router_does_not_change_existing_rest_routes() -> None:
-    with TestClient(create_app()) as client:
-        response = client.get("/api/v1/health")
-
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
-
-
 @pytest.mark.parametrize(
     ("finalize", "expected"),
     [

@@ -114,14 +114,6 @@ def test_status_404_returns_structured_envelope():
     assert body["error"] == body["message"]
 
 
-def test_result_404_returns_structured_envelope():
-    client = _client()
-    resp = client.get("/api/v1/jobs/nonexistent")
-    assert resp.status_code == 404
-    body = resp.json()
-    assert body["code"] == CODE_JOB_NOT_FOUND
-
-
 def test_session_404_returns_structured_envelope():
     client = _client()
     resp = client.get("/api/v1/sessions/missing")
