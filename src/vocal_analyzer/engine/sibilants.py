@@ -22,18 +22,78 @@ from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 
+# Detector thresholds. Provenance for each is stated below: a literature
+# anchor where the acoustics genuinely ground it, otherwise an explicit
+# "empirically tuned" note stating its test evidence (a boundary-pinning
+# test where one exists, and an honest gap note where none does). The
+# spectral-moments framework (center of gravity, spread, skewness, kurtosis)
+# and the finding that /s/ frication concentrates its energy in a high band
+# with a high center of gravity are from the fricative-acoustics literature
+# (Forrest et al. 1988, JASA 84; Jongman, Wayland & Wong 2000, JASA 108),
+# which this detector applies. The exact cutoff *values*, however, are this
+# module's operating parameters, not quantities those papers prescribe, so
+# most are marked empirical and pinned by a boundary test.
+
+# The 8 kHz high band cannot exist below a 16 kHz Nyquist, so inputs under
+# this rate are rejected outright. Pinned by
+# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse
+# and exercised by test_sibilants::test_detect_candidate_frames_rejects_low_sample_rate.
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
+# Standard short-time analysis grid (25 ms frame / 10 ms hop) — the same
+# scale as Praat's spectral/intensity analysis: long enough for a stable
+# high-band FFT, short enough to localize a frication burst. Pinned by
+# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
 FRAME_DURATION_S: Final[float] = 0.025
 HOP_DURATION_S: Final[float] = 0.010
+# High-frequency frication band. /s/ energy concentrates in roughly the
+# 4-8 kHz region (Jongman et al. 2000), and 8 kHz is the 16 kHz Nyquist, so
+# this band is the widest one every supported input can compute. Pinned by
+# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
 HIGH_BAND_LOW_HZ: Final[float] = 4_000.0
 HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
+# Band over which the four spectral moments are computed. Brackets fricative
+# energy while excluding sub-1 kHz voicing formants; the 11 kHz top follows
+# the spectral-moments literature's use of a broad band but is clipped to
+# Nyquist per input. Pinned by
+# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
 MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
 MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
+# Minimum share of frame power that must fall in the 4-8 kHz high band for
+# the frame to read as frication rather than voicing. Empirically tuned; the
+# gate is exercised by
+# test_sibilants::test_detect_candidate_frames_rejects_low_band_dominant_mix
+# (a low-band-dominant mix must fail this check). The finds-frication test
+# also asserts each accepted frame's measured ratio exceeds 0.5, but that
+# measures the fixture's frames, not this constant's boundary.
 MIN_HIGH_BAND_RATIO: Final[float] = 0.5
+# A frame is dropped if its high-band power is more than 50 dB below the
+# loudest frame's, so trailing quiet decays don't count as frication.
+# Empirically tuned; exercised (not boundary-pinned — the fixture's drop is
+# ~-60 dB, well past the threshold) by
+# test_sibilants::test_detect_candidate_frames_drops_frames_below_peak_db.
 MIN_RELATIVE_HIGH_BAND_DB: Final[float] = -50.0
+# Zero-crossing rate tracks dominant spectral frequency; frication sits well
+# above voiced speech. Empirically tuned; no test currently isolates this
+# floor: the voiced/low-band rejection tests trip the earlier high-band-ratio
+# check before the ZCR gate is consulted, and the finds-frication test's
+# zero_crossing_rate > 3000 assertion measures the accepted 6.5 kHz fixture's
+# frames, not this constant's boundary.
 MIN_ZERO_CROSSING_RATE: Final[float] = 3_000.0
+# A merged segment shorter than this is discarded as a transient, not a
+# sustained /s/. Empirically tuned; the 40 ms boundary is pinned by
+# test_sibilants::test_form_sibilant_segments_accepts_duration_exactly_at_threshold
+# and ::test_form_sibilant_segments_rejects_duration_just_below_threshold.
 MIN_SEGMENT_DURATION_S: Final[float] = 0.040
+# Candidate frames within one hop of each other are merged across the gap.
+# Empirically tuned (equal to HOP_DURATION_S — one missed frame bridges);
+# pinned by test_sibilants::test_form_sibilant_segments_merges_gap_exactly_at_threshold
+# and ::test_form_sibilant_segments_splits_gap_just_above_threshold.
 MAX_SEGMENT_GAP_S: Final[float] = 0.010
+# A segment's median center of gravity must clear this to count as /s/,
+# separating it from lower-CoG palatals (/ʃ/) whose CoG the literature places
+# lower. Empirically tuned; the 4500 Hz boundary is pinned by
+# test_sibilants::test_form_sibilant_segments_accepts_median_cog_exactly_at_threshold
+# and ::test_form_sibilant_segments_rejects_median_cog_just_below_threshold.
 MIN_SIBILANT_COG_HZ: Final[float] = 4_500.0
 
 
