@@ -2675,6 +2675,39 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
+def test_retention_sweep_partial_rmtree_leaves_the_row_for_the_next_sweep(client, monkeypatch):
+    """A partial rmtree (locked file, EBUSY) must be self-healing: the error
+    row survives, so the NEXT sweep retries the delete. The old row-first
+    ordering orphaned the directory forever — the sweep re-queries the index,
+    the row is gone, and nothing ever retries the cleanup."""
+    import shutil as shutil_module
+
+    seeded_at = 1_000_000.0
+    _seed_job("err-locked", status="error", error="boom", last_heartbeat=seeded_at)
+    audio = Path(analysis_runtime._get_job_store().get("err-locked").audio_path)
+    real_rmtree = shutil_module.rmtree
+    calls = {"n": 0}
+
+    def flaky_rmtree(path, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError("simulated EBUSY: file is locked")
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
+
+    # First sweep: rmtree fails → the row must survive (still errored).
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+    job = analysis_runtime._get_job_store().get("err-locked")
+    assert job is not None
+    assert job.status == "error"
+
+    # Second sweep: the retry succeeds and reclaims row + directory + audio.
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+    assert analysis_runtime._get_job_store().get("err-locked") is None
+    assert not audio.exists()
+
+
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
     """With no explicit argument the sweep resolves the window from config."""
     from vocal_analyzer.cli.config import UserConfig

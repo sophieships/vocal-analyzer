@@ -452,6 +452,56 @@ def test_list_by_status_returns_only_matching_rows_without_blob_reads(tmp_path: 
     assert all(isinstance(row.updated_at, str) for row in errored)
 
 
+def test_delete_if_status_reclaims_the_directory_before_the_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed rmtree must leave the index row intact (self-healing: the next
+    sweep retries), and a later call must finish the job. The old row-first
+    ordering orphaned the directory forever on a partial rmtree."""
+    import shutil as shutil_module
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
+    job_dir = tmp_path / "jobs" / "err1"
+    assert job_dir.exists()
+    # Capture BEFORE patching: jobs.py does a plain `import shutil`, so the
+    # setattr below mutates the global shutil module, not a jobs-local alias.
+    real_rmtree = shutil_module.rmtree
+
+    def boom(path: object, *args: object, **kwargs: object) -> None:
+        raise OSError("simulated EBUSY")
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+    with pytest.raises(OSError, match="EBUSY"):
+        store.delete_if_status("err1", "error")
+
+    # The row survived the failed cleanup — the job is still discoverable.
+    assert {row.id for row in store.list_by_status("error")} == {"err1"}
+    assert job_dir.exists()
+
+    # Retry with a working rmtree reclaims directory + row.
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
+    assert store.delete_if_status("err1", "error") is True
+    assert store.list_by_status("error") == []
+    assert not job_dir.exists()
+
+
+def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pre-check gates the rmtree: a job that already left the expected
+    status keeps its directory (a queued analysis must not lose its audio)."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="q1", input={}))  # queued
+
+    def boom(path: object, *args: object, **kwargs: object) -> None:
+        raise AssertionError("rmtree must not run on a status mismatch")
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+    assert store.delete_if_status("q1", "error") is False
+    assert (tmp_path / "jobs" / "q1").exists()
+
+
 def test_write_blob_leaves_no_tmp_when_replace_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
