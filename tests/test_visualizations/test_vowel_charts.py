@@ -133,8 +133,8 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
     svg = render_vowel_space_svg(result)
     assert svg.startswith("<svg")
     assert svg.endswith("</svg>")
-    # Two segments → at least two data circles. Reference markers add more
-    # circles, so we just lower-bound by counting.
+    # Two segments → exactly two data circles (opacity 0.65). Reference
+    # markers use a distinct opacity (0.12), so this count is exact.
     dot_count = svg.count('opacity="0.65"')
     assert dot_count == 2
 
@@ -142,16 +142,18 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
 def test_render_vowel_space_svg_uses_vowel_class_colors():
     result = _make_result()
     svg = render_vowel_space_svg(result)
-    # Both classes that appear in the segments should be colored.
-    assert VOWEL_DOT_COLORS["open"] in svg
-    assert VOWEL_DOT_COLORS["close-front"] in svg
+    # Both classes that appear in the segments should color a *data dot*
+    # (opacity 0.65), not merely the always-present reference circle
+    # (opacity 0.12) that every class emits unconditionally.
+    assert f'fill="{VOWEL_DOT_COLORS["open"]}" opacity="0.65"' in svg
+    assert f'fill="{VOWEL_DOT_COLORS["close-front"]}" opacity="0.65"' in svg
 
 
 def test_render_vowel_space_svg_dot_radius_scales_with_stability():
     result = _make_result()
     svg = render_vowel_space_svg(result)
-    # Stability 0.9 → 2.5 + 0.9*2.5 = 4.75 ; stability 0.0 → 2.5
-    assert 'r="4.8"' in svg or 'r="4.7"' in svg
+    # Stability 0.9 → 2.5 + 0.9*2.5 = 4.75 → "4.8" under :.1f ; stability 0.0 → 2.5
+    assert 'r="4.8"' in svg
     assert 'r="2.5"' in svg
 
 
