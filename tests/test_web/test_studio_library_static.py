@@ -23,17 +23,17 @@ def test_library_rail_is_wired_into_the_studio_shell() -> None:
 def test_library_selection_flows_through_app_js() -> None:
     """Clicks report to app.js (which owns the detail pane); session loads
     mark the active row; deletes clear it; the rail refreshes exactly once
-    per event — on delete, on job completion, and on job error (so a retried
-    job that fails AGAIN returns to the Needs-attention group; loadResults
-    must not add a second pass, and the hidden legacy history no longer
-    refreshes at all)."""
+    per event — on delete, on job completion, on job error (so a retried job
+    that fails AGAIN returns to the Needs-attention group), and on a benign
+    already-done retry conflict (loadResults must not add a second pass, and
+    the hidden legacy history no longer refreshes at all)."""
     app = (STATIC_DIR / "app.js").read_text()
 
     assert "onSelect: (sessionId) => openSession(sessionId)" in app
-    assert "onDelete: (sessionId) => deleteSession(sessionId)" in app
+    assert "onDelete: (sessionId, opts) => deleteSession(sessionId, opts)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
-    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 3
+    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 4
     assert "history.refresh()" not in app
 
 
@@ -128,7 +128,7 @@ def test_errored_rows_can_be_retried() -> None:
     app = (STATIC_DIR / "app.js").read_text()
 
     assert 'class: "lib-row-retry"' in lib
-    assert "if (state.onRetry) state.onRetry(item.id);" in lib
+    assert "if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id);" in lib
     assert "state.onRetry = callbacks && callbacks.onRetry;" in lib
     assert "function removeErrored(jobId)" in lib
     assert "removeErrored: removeErrored," in lib
@@ -145,6 +145,30 @@ def test_errored_rows_can_be_retried() -> None:
     # Auth refusals route to the shared "set your key in Settings" copy.
     assert "window.vaAuthFetch.authErrorMessage(resp.status)" in app
 
+    # In-flight guard: a double-click must not double-POST, and the losing
+    # request's 409 must not read as a failure after the retry succeeded — the
+    # row's controls disable for the duration, and an "already on its way" 409
+    # (details.status queued/analyzing/transcribing/done) is treated as benign.
+    assert "const retriesInFlight = new Set();" in app
+    assert "if (retriesInFlight.has(jobId)) return;" in app
+    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, true)" in app
+    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false)" in app
+    assert "retriesInFlight.delete(jobId);" in app
+    assert "conflictStatus === 'queued'" in app
+    assert "function setErroredBusy(jobId, busy)" in lib
+    assert "setErroredBusy: setErroredBusy," in lib
+
+
+def test_errored_rows_without_audio_offer_delete_only() -> None:
+    """The server ships has_audio on each errored row; a row whose audio was
+    already reclaimed (retention sweep, manual cleanup) must not offer a Retry
+    that can only 404 — it renders delete-only with an honest hint."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+
+    assert "var canRetry = item.has_audio !== false;" in lib
+    assert '"Audio no longer available — delete only."' in lib
+    assert "retry = canRetry ? el(" in lib
+
 
 def test_errored_rows_can_be_deleted() -> None:
     """An errored analysis carries a Delete control routed through app.js's
@@ -156,7 +180,10 @@ def test_errored_rows_can_be_deleted() -> None:
 
     # The errored row's Delete reuses the session affordance + onDelete callback.
     assert 'class: "lib-row-del"' in lib
-    assert "if (state.onDelete) state.onDelete(item.id);" in lib
+    assert (
+        "if (!state.busy[item.id] && state.onDelete) "
+        "state.onDelete(item.id, { errored: true });"
+    ) in lib
     # removeLocal (app.js's confirmed-delete drop) prunes BOTH arrays, so a
     # deleted failure doesn't linger if the reconciling refresh fails.
     assert "state.errored = state.errored.filter(function (e) {" in lib
@@ -169,6 +196,9 @@ def test_errored_rows_can_be_deleted() -> None:
     # copy instead of a generic message.
     assert "vaAuthFetch.authErrorMessage(resp.status)" in app
     assert app.count("authErrorMessage(resp.status)") >= 2  # delete + retry
+    # Errored takes aren't saved sessions — the confirm names what is deleted.
+    assert "'Delete this failed analysis? This also removes its audio.'" in app
+    assert "opts && opts.errored" in app
 
 
 def test_library_rail_collapses_and_remembers_per_device() -> None:

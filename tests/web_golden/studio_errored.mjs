@@ -115,7 +115,8 @@ async function main() {
   });
   Lib.init({
     onSelect() {},
-    onDelete(id) { deleted.push(id); },
+    // Errored rows flag themselves so app.js can pick accurate confirm copy.
+    onDelete(id, opts) { deleted.push({ id, errored: !!(opts && opts.errored) }); },
     onCompare() {},
     onRetry(id) { retried.push(id); },
   });
@@ -163,7 +164,10 @@ async function main() {
   assert.ok(delBtn, "the errored row has a Delete control");
   delBtn.dispatchEvent(new window.Event("click"));
   await drain();
-  assert.deepStrictEqual(deleted, ["e2"], "Delete reports the job id to app.js");
+  assert.deepStrictEqual(
+    deleted, [{ id: "e2", errored: true }],
+    "Delete reports the job id with the errored flag (accurate confirm copy)",
+  );
 
   Lib.removeLocal("e2"); // app.js's confirmed-delete optimistic drop
   await drain(1);
@@ -176,12 +180,54 @@ async function main() {
     "a failed post-delete refresh does not resurrect the errored row",
   );
 
-  // An errored-only library still surfaces the group (never "No recordings yet").
-  fetchImpl = async () => listResponse({ items: [], errored: [errored("only", "boom")] });
+  // Phase 4 — busy: while a retry request is outstanding (app.js drives the
+  // flag), the row's controls disable so a double-click can't double-submit.
+  fetchImpl = async () => listResponse({ items: [], errored: [errored("b1", "boom")] });
+  await Lib.refresh();
+  await drain();
+  Lib.setErroredBusy("b1", true);
+  await drain(1);
+  const busyRetry = window.document.querySelector(
+    '.lib-row-errored[data-errored-id="b1"] .lib-row-retry',
+  );
+  const busyDel = window.document.querySelector(
+    '.lib-row-errored[data-errored-id="b1"] .lib-row-del',
+  );
+  assert.ok(busyRetry.hasAttribute("disabled"), "Retry disables while the request is in flight");
+  assert.ok(busyDel.hasAttribute("disabled"), "Delete disables while the request is in flight");
+  const retriesBefore = retried.length;
+  busyRetry.dispatchEvent(new window.Event("click"));
+  await drain(1);
+  assert.strictEqual(retried.length, retriesBefore, "a busy row's Retry click is ignored");
+  Lib.setErroredBusy("b1", false);
+  await drain(1);
+  assert.ok(
+    !window.document
+      .querySelector('.lib-row-errored[data-errored-id="b1"] .lib-row-retry')
+      .hasAttribute("disabled"),
+    "clearing the busy flag re-enables the controls",
+  );
+
+  // Phase 5 — pruned audio: has_audio:false means a Retry could only 404, so
+  // the row is delete-only with an honest hint. Also: an errored-only library
+  // still surfaces the group (never "No recordings yet").
+  const noAudio = errored("only", "boom");
+  noAudio.has_audio = false;
+  fetchImpl = async () => listResponse({ items: [], errored: [noAudio] });
   await Lib.refresh();
   await drain();
   assert.deepStrictEqual(erroredRows(), ["only"], "an errored-only library shows the group");
   assert.strictEqual(sessionRows().length, 0, "no session rows when there are no saved sessions");
+  const prunedRow = window.document.querySelector('.lib-row-errored[data-errored-id="only"]');
+  assert.strictEqual(
+    prunedRow.querySelector(".lib-row-retry"), null,
+    "a row without audio offers no Retry",
+  );
+  assert.ok(prunedRow.querySelector(".lib-row-del"), "delete stays available");
+  assert.ok(
+    prunedRow.textContent.includes("Audio no longer available — delete only."),
+    "the delete-only hint explains why Retry is missing",
+  );
 
   process.stdout.write("OK\n");
 }

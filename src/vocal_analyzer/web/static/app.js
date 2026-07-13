@@ -709,8 +709,12 @@
   const closeSessionBtn = document.getElementById('close-session-btn');
   if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
 
-  async function deleteSession(sessionId) {
-    if (!window.confirm('Delete this session?')) return;
+  async function deleteSession(sessionId, opts) {
+    // Errored takes aren't saved sessions — say what is actually being deleted.
+    const confirmCopy = opts && opts.errored
+      ? 'Delete this failed analysis? This also removes its audio.'
+      : 'Delete this session?';
+    if (!window.confirm(confirmCopy)) return;
 
     try {
       const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
@@ -756,24 +760,62 @@
   // errored row optimistically and watch the re-queued job run. On completion
   // subscribeToJob refreshes the library, so the retried take reappears as a
   // saved session. #348.
+  const retriesInFlight = new Set();
   async function retryErroredJob(jobId) {
+    // In-flight guard: a double-click must not send a second POST whose losing
+    // 409 would read as a scary failure AFTER the first retry succeeded. The
+    // row's controls also disable (setErroredBusy) for the request's duration.
+    if (retriesInFlight.has(jobId)) return;
+    retriesInFlight.add(jobId);
+    if (window.VocalAnalyzerStudioLibrary) {
+      window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, true);
+    }
     setStatus('Retrying analysis...');
     try {
       const resp = await fetch(window.apiClient.analyzeHeldJob(jobId), { method: 'POST' });
       if (!resp.ok) {
         const payload = await readResponseJson(resp, 'Retry failed.');
-        // Route auth refusals to the shared "set your key in Settings" copy.
-        const authMsg = window.vaAuthFetch
-          && window.vaAuthFetch.authErrorMessage(resp.status);
-        setStatus(authMsg || readApiError(payload, 'Retry failed.'), true);
-        return;
+        // A structured 409 saying the job is already on its way (another tab's
+        // retry won the transition) is benign: proceed exactly as if this
+        // request had queued it. `done` means it already finished — the library
+        // refresh below repaints it as a saved session.
+        const conflictStatus = resp.status === 409
+          && payload && payload.details && payload.details.status;
+        const benign = conflictStatus === 'queued'
+          || conflictStatus === 'analyzing'
+          || conflictStatus === 'transcribing'
+          || conflictStatus === 'done';
+        if (!benign) {
+          // Route auth refusals to the shared "set your key in Settings" copy.
+          const authMsg = window.vaAuthFetch
+            && window.vaAuthFetch.authErrorMessage(resp.status);
+          setStatus(authMsg || readApiError(payload, 'Retry failed.'), true);
+          if (window.VocalAnalyzerStudioLibrary) {
+            window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false);
+          }
+          return;
+        }
+        if (conflictStatus === 'done') {
+          if (window.VocalAnalyzerStudioLibrary) {
+            window.VocalAnalyzerStudioLibrary.removeErrored(jobId);
+            window.VocalAnalyzerStudioLibrary.refresh();
+          }
+          setStatus('Analysis already completed.');
+          return;
+        }
       }
     } catch (err) {
       console.warn('Retry failed:', err);
       setStatus('Failed to retry analysis: network error.', true);
+      if (window.VocalAnalyzerStudioLibrary) {
+        window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false);
+      }
       return;
+    } finally {
+      retriesInFlight.delete(jobId);
     }
-    // The job is queued again — drop the errored row now, then watch it run.
+    // The job is queued again — drop the errored row now (this also clears the
+    // busy flag), then watch it run.
     if (window.VocalAnalyzerStudioLibrary) {
       window.VocalAnalyzerStudioLibrary.removeErrored(jobId);
     }
@@ -787,7 +829,7 @@
   if (window.VocalAnalyzerStudioLibrary) {
     window.VocalAnalyzerStudioLibrary.init({
       onSelect: (sessionId) => openSession(sessionId),
-      onDelete: (sessionId) => deleteSession(sessionId),
+      onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
       onRetry: (jobId) => retryErroredJob(jobId),
       // The rail's Compare affordance opens the A/B deep link (shareable,
       // reload-safe) with the pair the rail suggested via vaCompareLogic.

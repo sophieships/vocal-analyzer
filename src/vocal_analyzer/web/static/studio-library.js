@@ -27,6 +27,9 @@
   var state = {
     sessions: [],
     errored: [],
+    // job id -> true while a retry/delete request for that errored row is in
+    // flight; the row's controls disable so a double-click can't double-submit.
+    busy: {},
     activeId: null,
     onSelect: null,
     onDelete: null,
@@ -101,6 +104,12 @@
   function erroredRow(item) {
     var name = F.displayName(item);
     var when = F.dateLabel(item.timestamp);
+    // A retry needs the stored audio; the server says up front when it is gone
+    // (has_audio: false — e.g. the retention sweep already reclaimed it), so
+    // offer delete-only with an honest hint instead of a Retry that can only
+    // 404. Missing field (older payload) reads as retryable.
+    var canRetry = item.has_audio !== false;
+    var busy = !!state.busy[item.id];
     var main = el("div", {
       class: "lib-row-main lib-row-errmain min-w-0 flex-1",
       children: [
@@ -110,6 +119,10 @@
           attrs: { title: item.filename || "" },
         }),
         el("span", { class: "lib-row-errmsg block mt-0.5", text: item.error || "Analysis failed." }),
+        canRetry ? null : el("span", {
+          class: "mono text-xs text-fog2 block mt-0.5",
+          text: "Audio no longer available — delete only.",
+        }),
         when
           ? el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: when })
           : null,
@@ -117,23 +130,34 @@
     });
     // Retry reuses the analyze go-signal (error→queued) via app.js, which owns
     // the POST + progress subscription; the row is dropped optimistically on
-    // success (removeErrored).
-    var retry = el("button", {
+    // success (removeErrored). While a retry is in flight (setBusy) both
+    // controls disable, so a double-click can't race the first request into a
+    // scary-looking 409 after it already succeeded.
+    var retry = canRetry ? el("button", {
       class: "lib-row-retry",
       text: "Retry",
       attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
-      on: { click: function () { if (state.onRetry) state.onRetry(item.id); } },
-    });
+      on: { click: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); } },
+    }) : null;
     // Delete reuses the session row's affordance + app.js's confirm → DELETE →
     // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
     // jobs. On an errored row it stays visible (no select target to hover
-    // against — see .lib-row-errored .lib-row-del in app.css).
+    // against — see .lib-row-errored .lib-row-del in app.css). The errored flag
+    // lets app.js pick accurate confirm copy (a failed analysis, not a session).
     var del = el("button", {
       class: "lib-row-del",
       text: "×",
       attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
-      on: { click: function () { if (state.onDelete) state.onDelete(item.id); } },
+      on: {
+        click: function () {
+          if (!state.busy[item.id] && state.onDelete) state.onDelete(item.id, { errored: true });
+        },
+      },
     });
+    if (busy) {
+      if (retry) retry.setAttribute("disabled", "");
+      del.setAttribute("disabled", "");
+    }
     return el("div", {
       class: "lib-row lib-row-errored",
       attrs: { "data-errored-id": item.id, role: "listitem" },
@@ -288,6 +312,7 @@
     // SHARE that stale promise and resurrect this row. Invalidate the entry so
     // post-delete reconciliation always fetches fresh.
     if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+    delete state.busy[sessionId];
     var before = state.sessions.length + state.errored.length;
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
     // Errored rows delete through this same path (app.js's shared onDelete), so
@@ -305,9 +330,20 @@
   function removeErrored(jobId) {
     if (!jobId) return;
     if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+    delete state.busy[jobId];
     var before = state.errored.length;
     state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
     if (state.errored.length !== before) render();
+  }
+
+  // Mark an errored row's controls busy (disabled) while its retry/delete
+  // request is outstanding; app.js clears the flag on failure, and success
+  // paths clear it via removeErrored/removeLocal.
+  function setErroredBusy(jobId, busy) {
+    if (!jobId) return;
+    if (busy) state.busy[jobId] = true;
+    else delete state.busy[jobId];
+    render();
   }
 
   function setActive(sessionId) {
@@ -339,6 +375,7 @@
     refresh: refresh,
     removeLocal: removeLocal,
     removeErrored: removeErrored,
+    setErroredBusy: setErroredBusy,
     setActive: setActive,
   };
 })();
