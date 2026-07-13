@@ -49,7 +49,10 @@ def test_cosine_similarity_clamps_above_one() -> None:
 
     score = cosine_similarity(v, v)
 
-    assert -1.0 <= score <= 1.0
+    # Self-similarity is exactly 1.0. round(score, 6) forces this with or
+    # without the clamp at speaker_similarity.py:53, so the clamp itself is
+    # unobservable here; this pins the self-similarity == 1.0 contract.
+    assert score == 1.0
 
 
 def test_cosine_similarity_rejects_zero_vector() -> None:

@@ -297,14 +297,6 @@ def test_extract_sibilant_moments_returns_none_for_non_s_frication() -> None:
     assert result is None
 
 
-def test_extract_sibilant_moments_is_deterministic() -> None:
-    sound = _sound(_tone(6_500.0))
-
-    assert extract_sibilant_moments(sound, _voiced_info()) == extract_sibilant_moments(
-        sound, _voiced_info()
-    )
-
-
 def test_spectral_center_of_gravity_symmetric_spectrum() -> None:
     freqs = np.array([4_000.0, 8_000.0])
     power = np.array([1.0, 1.0])

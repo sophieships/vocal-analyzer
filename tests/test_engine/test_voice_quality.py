@@ -72,14 +72,12 @@ def test_correct_harmonic_amplitude_subtracts_all_corrections() -> None:
         [(500.0, 100.0), (1500.0, 100.0)],
     )
 
-    assert corrected == pytest.approx(
-        round(
-            12.0
-            - _formant_correction_db(500.0, 500.0, 100.0)
-            - _formant_correction_db(500.0, 1500.0, 100.0),
-            2,
-        )
-    )
+    # Hand-computed reference so a shared bug in _formant_correction_db can't
+    # pass this test. raw=12.0 minus the two corrections:
+    #   c1 = _formant_correction_db(500, 500, 100) ≈ 3.0103 dB
+    #   c2 = _formant_correction_db(500, 1500, 100) ≈ 0.0011 dB
+    #   round(12.0 - c1 - c2, 2) == 8.99
+    assert corrected == pytest.approx(8.99)
 
 
 def test_correct_harmonic_amplitude_returns_none_for_missing_raw_value() -> None:

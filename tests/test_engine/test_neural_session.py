@@ -108,24 +108,16 @@ def test_load_passes_session_options_through(monkeypatch, tmp_path):
     assert calls[0]["sess_options"] is sentinel
 
 
-def test_missing_runtime_wins_over_missing_file(monkeypatch, tmp_path):
-    # When both the runtime and the model file are absent, the runtime
-    # error wins — the user needs the install hint before they can fix
-    # the file. Swapping this order would send them chasing a download
-    # they still can't use.
-    missing_path = tmp_path / "missing.onnx"
-    manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="missing.onnx")
-    monkeypatch.setitem(sys.modules, "onnxruntime", None)
-
-    with pytest.raises(neural.OnnxRuntimeNotAvailableError):
-        load_inference_session(manifest, missing_path)
-
-
-def test_missing_runtime_wins_over_sha_mismatch(monkeypatch, tmp_path):
-    # Same rationale: a sha mismatch would have the user re-download a
-    # model they can't load anyway without the extra.
+@pytest.mark.parametrize("file_present", [False, True])
+def test_missing_runtime_wins_over_file_state(monkeypatch, tmp_path, file_present):
+    # load_inference_session calls _require_onnxruntime() first (session.py:68),
+    # so the missing-runtime error wins whether the file is absent or present
+    # (and thus sha-mismatched). The user needs the install hint before they
+    # can act on either; swapping the order would send them chasing a download
+    # they still can't use. The file state is dead setup either way.
     path = tmp_path / "m.onnx"
-    path.write_bytes(b"whatever payload")
+    if file_present:
+        path.write_bytes(b"whatever payload")
     manifest = NeuralModelManifest(name="x", version="v1", sha256="0" * 64, filename="m.onnx")
     monkeypatch.setitem(sys.modules, "onnxruntime", None)
 
