@@ -1,11 +1,18 @@
 """Kaldi-style log-mel Fbank features for neural speaker embeddings.
 
 Pure-numpy implementation mirroring the canonical
-``torchaudio.compliance.kaldi.fbank`` configuration WeSpeaker's
-VoxCeleb ResNet34 checkpoint was trained against: 25 ms / 10 ms
-Hamming-windowed frames at 16 kHz, pre-emphasis 0.97, power
-spectrum, 80 triangular mel filters between 20 Hz and 7600 Hz,
-natural log with a floor, and per-utterance mean subtraction.
+``torchaudio.compliance.kaldi.fbank`` / Kaldi ``compute-fbank-feats``
+configuration WeSpeaker's VoxCeleb ResNet34 checkpoint was trained
+against: 25 ms / 10 ms frames at 16 kHz, and — following Kaldi's
+per-frame ``ProcessWindow`` order — per-frame DC-offset removal, then
+per-frame pre-emphasis (0.97), then a Povey window (``hann**0.85``),
+then power spectrum, 80 triangular mel filters between 20 Hz and
+7600 Hz, natural log with a floor, and per-utterance mean subtraction.
+
+Kaldi applies DC removal and pre-emphasis **inside each frame** (not
+once over the whole signal) and windows with Povey rather than Hamming;
+matching that order keeps the fbank on the training distribution the
+ONNX checkpoint expects (issue #431).
 
 This module is import-safe without ``onnxruntime``; it returns a
 plain numpy array that the embedding helper feeds into an ONNX
@@ -23,7 +30,12 @@ _LOG_FLOOR: Final[float] = 1e-10
 
 
 def _hz_to_mel(hz: np.ndarray) -> np.ndarray:
-    """Hz → mel, Slaney formula used by Kaldi fbank."""
+    """Hz → mel using the HTK formula (``1127·ln(1 + hz/700)``).
+
+    This is the mel scale Kaldi's fbank uses; despite the ``700``/``1000``
+    constants it shares with Slaney, the natural-log (rather than piecewise
+    linear/log) form is HTK's, matching ``torchaudio.compliance.kaldi``.
+    """
     return 1127.0 * np.log(1.0 + hz / 700.0)
 
 
@@ -33,6 +45,16 @@ def _mel_to_hz(mel: np.ndarray) -> np.ndarray:
 
 def _next_power_of_two(n: int) -> int:
     return 1 << (n - 1).bit_length()
+
+
+def _povey_window(frame_size: int) -> np.ndarray:
+    """Return Kaldi's Povey window: a Hann window raised to the 0.85 power.
+
+    Kaldi defines it as ``(0.5 - 0.5·cos(2πi/(N-1)))**0.85`` — a Hamming-like
+    taper that, unlike Hamming, decays to exactly zero at both edges.
+    ``np.hanning`` supplies the ``0.5 - 0.5·cos(2πi/(N-1))`` factor.
+    """
+    return np.power(np.hanning(frame_size), 0.85)
 
 
 def _mel_filterbank(
@@ -106,23 +128,31 @@ def compute_fbank_features(
     if len(samples) < frame_size:
         return np.zeros((0, n_mels), dtype=np.float32)
 
-    # Pre-emphasis: y[n] = x[n] - 0.97·x[n-1]; first sample passes through
-    # so the pre-emphasised signal has the same length as the input.
-    preemphasized = np.empty_like(samples)
-    preemphasized[0] = samples[0]
-    preemphasized[1:] = samples[1:] - _PRE_EMPHASIS * samples[:-1]
-
-    n_frames = 1 + (len(preemphasized) - frame_size) // hop_size
-    # copy() because we scale the view in-place with the Hamming window;
-    # the stride view aliases the same memory across overlapping frames.
+    n_frames = 1 + (len(samples) - frame_size) // hop_size
+    # copy() because every step below scales the frames in-place; the stride
+    # view aliases the same memory across overlapping frames.
     frames = np.lib.stride_tricks.as_strided(
-        preemphasized,
+        samples,
         shape=(n_frames, frame_size),
-        strides=(hop_size * preemphasized.itemsize, preemphasized.itemsize),
+        strides=(hop_size * samples.itemsize, samples.itemsize),
     ).copy()
-    frames *= np.hamming(frame_size)
 
-    power_spectrum = np.square(np.abs(np.fft.rfft(frames, n=n_fft, axis=1)))
+    # Kaldi ProcessWindow order, applied per frame (feature-window.cc):
+    #   1. remove the DC offset (subtract the frame mean),
+    #   2. pre-emphasise: y[n] = x[n] - 0.97·x[n-1] with y[0] = x[0]·(1-0.97)
+    #      (Kaldi processes the frame high index → low, so every tap reads the
+    #      *original* neighbour; a straight vectorised diff reproduces that),
+    #   3. multiply by the Povey window (``hann**0.85``, zero at the edges).
+    # Doing DC removal and pre-emphasis inside each frame — rather than once
+    # over the whole signal — is what keeps the features on the checkpoint's
+    # training distribution (issue #431).
+    frames -= frames.mean(axis=1, keepdims=True)
+    preemphasized = np.empty_like(frames)
+    preemphasized[:, 0] = frames[:, 0] * (1.0 - _PRE_EMPHASIS)
+    preemphasized[:, 1:] = frames[:, 1:] - _PRE_EMPHASIS * frames[:, :-1]
+    preemphasized *= _povey_window(frame_size)
+
+    power_spectrum = np.square(np.abs(np.fft.rfft(preemphasized, n=n_fft, axis=1)))
     filterbank = _mel_filterbank(n_mels, n_fft, sample_rate_hz, fmin_hz, fmax_hz)
     log_fbank = np.log(np.maximum(power_spectrum @ filterbank, _LOG_FLOOR))
     # Per-utterance mean subtraction (CMVN) — matches WeSpeaker's
