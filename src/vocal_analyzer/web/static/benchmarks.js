@@ -8,6 +8,13 @@
 var BenchmarkDashboard = (function () {
   'use strict';
 
+  // Shared element builder (dom-helpers.js, loaded before this script). The
+  // dashboard builds every table/panel through this instead of innerHTML
+  // string-building (issue #329). A local alias keeps call sites terse; the
+  // issue anticipated a local el() copy only because dom-helpers.js might not
+  // have landed yet — it has, so we alias the canonical one.
+  var el = window.vaDom.el;
+
   var _initialized = false;
   var _historyRecords = [];
   var _tolerances = {};
@@ -169,28 +176,25 @@ var BenchmarkDashboard = (function () {
   function renderRecentRunsTable() {
     var tbody = document.getElementById('bench-runs-body');
     if (!tbody) return;
-    tbody.innerHTML = '';
 
     var recent = _historyRecords.slice(-20).reverse();
+    var rows = [];
     recent.forEach(function (r) {
       if (!r.run_id) return;
-      var tr = document.createElement('tr');
-      tr.style.cursor = 'pointer';
-      tr.addEventListener('click', function () { loadRunDetail(r.run_id); });
-
-      var warnClass = r.warn_count > 0 ? ' class="bench-class-andro"' : '';
-      var failClass = r.fail_count > 0 ? ' class="bench-metric-fail"' : '';
-
-      tr.innerHTML =
-        '<td>' + esc(formatTimestamp(r.timestamp)) + '</td>' +
-        '<td>' + esc(shortBranch(r.branch) + ' @ ' + (r.short_sha || '')) + '</td>' +
-        '<td>' + esc(r.suite || '') + '</td>' +
-        '<td style="color:var(--success)">' + (r.pass_count || 0) + '</td>' +
-        '<td' + warnClass + '>' + (r.warn_count || 0) + '</td>' +
-        '<td' + failClass + '>' + (r.fail_count || 0) + '</td>';
-
-      tbody.appendChild(tr);
+      rows.push(el('tr', {
+        style: 'cursor:pointer',
+        on: { click: function () { loadRunDetail(r.run_id); } },
+        children: [
+          el('td', { text: formatTimestamp(r.timestamp) }),
+          el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
+          el('td', { text: r.suite || '' }),
+          el('td', { text: r.pass_count || 0, style: 'color:var(--success)' }),
+          el('td', { text: r.warn_count || 0, class: r.warn_count > 0 ? 'bench-class-andro' : undefined }),
+          el('td', { text: r.fail_count || 0, class: r.fail_count > 0 ? 'bench-metric-fail' : undefined }),
+        ],
+      }));
     });
+    tbody.replaceChildren(...rows);
   }
 
   // ── Run detail ──────────────────────────────────────
