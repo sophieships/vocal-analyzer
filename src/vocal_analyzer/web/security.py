@@ -62,10 +62,42 @@ def load_shared_secret() -> str | None:
     """Return the configured shared secret, or ``None`` when disabled.
 
     A missing or whitespace-only ``VOCAL_WEB_SECRET`` disables the feature so
-    the localhost default stays zero-config.
+    the localhost default stays zero-config. A present-but-whitespace value is
+    almost certainly a deployment typo that would silently downgrade security,
+    so it is warned about loudly rather than just ignored.
     """
-    raw = os.environ.get(SHARED_SECRET_ENV_VAR, "").strip()
-    return raw or None
+    raw = os.environ.get(SHARED_SECRET_ENV_VAR, "")
+    stripped = raw.strip()
+    if raw and not stripped:
+        logger.warning(
+            "%s is set but whitespace-only — ignoring it. The shared-secret "
+            "write guard is DISABLED; fix the value if you meant to enable it.",
+            SHARED_SECRET_ENV_VAR,
+        )
+    return stripped or None
+
+
+def log_guard_posture(secret: str | None) -> None:
+    """Log the write-guard posture unconditionally at app construction.
+
+    A typo'd env var silently disabling the guard is a classic silent security
+    downgrade — one INFO line per startup makes the actual posture visible in
+    the serve log either way.
+    """
+    if secret is None:
+        logger.info(
+            "Shared-secret write guard DISABLED (%s unset) — fine for "
+            "localhost; recommended for tailnet exposure "
+            "(docs/deploy/remote-access.md).",
+            SHARED_SECRET_ENV_VAR,
+        )
+    else:
+        logger.info(
+            "Shared-secret write guard ENABLED — mutating /api/ routes "
+            "require the %s header; the realtime WebSocket is same-origin "
+            "only.",
+            AUTH_HEADER,
+        )
 
 
 def secret_matches(provided: str | None, expected: str) -> bool:
@@ -88,21 +120,39 @@ def is_mutating_api_request(method: str, path: str) -> bool:
     return method.upper() in MUTATING_METHODS and path.startswith(API_PATH_PREFIX)
 
 
-def is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
+def is_same_origin_websocket(
+    origin: str | None,
+    host: str | None,
+    forwarded_host: str | None = None,
+) -> bool:
     """Whether a WebSocket handshake may proceed under the origin allowlist.
 
     - No ``Origin`` header → allow. Non-browser clients (the CLI, tests,
       ``websockets``) omit it; browsers always send it on a WS handshake, so
-      only a first-party page reaches the ``origin == host`` branch.
+      only a first-party page reaches the equality branches.
     - ``Origin`` host:port equals the request ``Host`` → allow (same-origin,
       including behind ``tailscale serve`` which forwards the tailnet Host).
+    - ``Origin`` host:port equals the first ``X-Forwarded-Host`` value → allow.
+      Some proxies (a Docker port-map, reverse-proxy setups that pin
+      ``proxy_set_header Host`` to the upstream) rewrite ``Host`` to the
+      backend's own address while preserving the browser-facing host in
+      ``X-Forwarded-Host`` — without this fallback those legitimate
+      same-origin handshakes would be rejected. The header can carry a
+      comma-separated chain; the first entry is the client-facing host.
     - Anything else (a cross-site page, or an opaque ``"null"`` origin) → deny.
     """
     if not origin:
         return True
-    if not host:
+    origin_netloc = urlsplit(origin).netloc
+    if not origin_netloc:
         return False
-    return urlsplit(origin).netloc == host
+    if host and origin_netloc == host:
+        return True
+    if forwarded_host:
+        first = forwarded_host.split(",", 1)[0].strip()
+        if first and origin_netloc == first:
+            return True
+    return False
 
 
 def add_shared_secret_middleware(app: FastAPI, secret: str) -> None:

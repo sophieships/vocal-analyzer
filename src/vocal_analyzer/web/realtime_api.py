@@ -174,8 +174,14 @@ async def realtime_websocket(websocket: WebSocket) -> None:
         not is_same_origin_websocket(
             websocket.headers.get("origin"),
             websocket.headers.get("host"),
+            websocket.headers.get("x-forwarded-host"),
         )
     ):
+        # Accept, then close with 1008: rejecting before accept surfaces to a
+        # browser as an opaque handshake failure (onclose code 1006), while an
+        # accepted-then-closed socket delivers the policy-violation code so the
+        # client can say "origin policy" instead of a generic connection error.
+        await websocket.accept()
         await websocket.close(code=1008)
         return
     await websocket.accept()
