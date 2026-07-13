@@ -6,7 +6,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
@@ -68,6 +68,20 @@ logger = logging.getLogger(__name__)
 @router.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get("/auth")
+async def auth_status(request: Request) -> JSONResponse:
+    """Report whether this server requires the shared-secret access key.
+
+    The bundled UI reads this on boot to decide whether to prompt for (and
+    attach) the key on write requests. It deliberately reveals only *whether*
+    a key is required, never the key itself — the client supplies the secret
+    it was configured with. On a default localhost server this returns
+    ``{"required": false}`` and the UI attaches nothing.
+    """
+    secret = getattr(request.app.state, "shared_secret", None)
+    return JSONResponse({"required": secret is not None})
 
 
 # Intentionally untyped response maps in #398: docs-links, evidence-status,

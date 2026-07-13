@@ -1382,6 +1382,23 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/auth": {
+      "get": {
+        "description": "Report whether this server requires the shared-secret access key.\n\nThe bundled UI reads this on boot to decide whether to prompt for (and\nattach) the key on write requests. It deliberately reveals only *whether*\na key is required, never the key itself \u2014 the client supplies the secret\nit was configured with. On a default localhost server this returns\n``{\"required\": false}`` and the UI attaches nothing.",
+        "operationId": "auth_status_api_v1_auth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Status"
+      }
+    },
     "/api/v1/benchmarks/compare": {
       "get": {
         "description": "Compare a metric across multiple runs for drill-down charts.",
