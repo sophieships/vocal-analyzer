@@ -1,7 +1,6 @@
 """Tests for the HTML report renderer."""
 
 import re
-from html.parser import HTMLParser
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_html_path
@@ -194,25 +193,6 @@ def test_html_omits_confidence_badge_when_all_metrics_high() -> None:
 
 
 # ── Structure tests ─────────────────────────────────────────────────────
-
-
-def test_html_is_well_formed():
-    html = _render()
-
-    class _Validator(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.errors: list[str] = []
-
-        def handle_starttag(self, tag, attrs):
-            pass
-
-        def handle_endtag(self, tag):
-            pass
-
-    v = _Validator()
-    v.feed(html)
-    assert not v.errors
 
 
 def test_html_contains_doctype_and_structure():

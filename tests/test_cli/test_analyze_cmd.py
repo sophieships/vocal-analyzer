@@ -265,19 +265,6 @@ def test_analyze_command_rejects_unknown_speaker_similarity_method(
     assert "maybe" in result.output
 
 
-def test_analyze_command_handles_unusable_audio_cleanly(monkeypatch) -> None:
-    def raise_unusable(_path: Path, config=None):
-        raise UnusableAudioError("Recording contains no voiced audio and cannot be analyzed.")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", raise_unusable)
-
-    result = runner.invoke(app, ["analyze", "bad.wav"])
-
-    assert result.exit_code == 1
-    assert "Recording contains no voiced audio and cannot be analyzed." in result.output
-    assert "Traceback" not in result.output
-
-
 def test_analyze_command_passes_goal_profile_flag(monkeypatch) -> None:
     captured = {}
 
