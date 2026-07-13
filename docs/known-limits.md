@@ -26,7 +26,8 @@ corpus work, protocol design, and validation.
 
 Some detector thresholds are empirically tuned operating points, not values
 derived from a literature source. They are documented at their definition and
-pinned by boundary tests, but carry no external citation: the sibilant
+covered by tests (boundary tests where noted there), but carry no external
+citation: the sibilant
 detector's high-band ratio, relative-dB, zero-crossing, segment-duration,
 segment-gap, and center-of-gravity floors (`engine/sibilants.py`); the
 realtime per-metric analysis windows and adaptive noise-floor gate constants

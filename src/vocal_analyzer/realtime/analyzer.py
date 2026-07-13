@@ -50,8 +50,11 @@ from vocal_analyzer.realtime.sibilants import (
 #   QUALITY_WINDOW_S  SNR/level stats want more frames to average noise out,
 #                     so 120 ms sits above the pitch window.
 #   RESONANCE_WINDOW_S  LPC formant medians are the noisiest estimate here and
-#                     need the longest horizon; 300 ms is the trailing window
-#                     the accumulator medians over (see realtime/resonance.py).
+#                     need the longest horizon; 300 ms sizes the ring buffer
+#                     here, while the accumulator medians over resonance.py's
+#                     own RESONANCE_WINDOW_S default (it is constructed below
+#                     without window_duration_s) — the two 300 ms constants
+#                     are independent and must be retuned together.
 #   SIBILANT_FRAME_S  a single 25 ms spectral frame, matching the batch
 #                     detector's FRAME_DURATION_S so live and offline frication
 #                     decisions use the same grid.
@@ -67,12 +70,16 @@ SIBILANT_FRAME_S = 0.025
 # quietest recent packet RMS and require voicing to clear it by a margin —
 # speech rides well above its own room (soft speech ~12-15 dB, conversation
 # 20+), while steady noise by definition cannot out-climb itself. The four
-# constants below are empirically tuned, each pinned by a regression test in
-# tests/test_realtime/test_analyzer.py added with that commit.
+# constants below are empirically tuned from that adaptive-gate work; the
+# regression tests named per constant live in
+# tests/test_realtime/test_analyzer.py.
 #
 # 10 s of rolling packet RMS: long enough to hold a genuine quiet frame
-# between phrases, short enough to follow a changing room. Pinned behaviorally
-# by test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor.
+# between phrases, short enough to follow a changing room. The gate behavior
+# is exercised by
+# test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor, but
+# that test feeds only ~1.5 s of audio — the 10 s window length itself is
+# not pinned by any test.
 NOISE_FLOOR_WINDOW_S = 10.0
 # 10 dB of required headroom over the tracked room floor: below the soft-speech
 # margin (~12-15 dB) so real speech still passes, above steady noise's own

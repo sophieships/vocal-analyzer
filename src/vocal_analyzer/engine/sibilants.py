@@ -24,7 +24,8 @@ from vocal_analyzer.models.transcription import TranscriptSegment
 
 # Detector thresholds. Provenance for each is stated below: a literature
 # anchor where the acoustics genuinely ground it, otherwise an explicit
-# "empirically tuned" note naming the test that pins the exact value. The
+# "empirically tuned" note stating its test evidence (a boundary-pinning
+# test where one exists, and an honest gap note where none does). The
 # spectral-moments framework (center of gravity, spread, skewness, kurtosis)
 # and the finding that /s/ frication concentrates its energy in a high band
 # with a high center of gravity are from the fricative-acoustics literature
@@ -59,23 +60,24 @@ MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
 MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
 # Minimum share of frame power that must fall in the 4-8 kHz high band for
 # the frame to read as frication rather than voicing. Empirically tuned; the
-# 0.5 floor is pinned behaviorally by
+# gate is exercised by
 # test_sibilants::test_detect_candidate_frames_rejects_low_band_dominant_mix
-# and asserted directly (high_band_ratio > 0.5) in
-# test_sibilants::test_detect_candidate_frames_finds_high_frequency_frication.
+# (a low-band-dominant mix must fail this check). The finds-frication test
+# also asserts each accepted frame's measured ratio exceeds 0.5, but that
+# measures the fixture's frames, not this constant's boundary.
 MIN_HIGH_BAND_RATIO: Final[float] = 0.5
 # A frame is dropped if its high-band power is more than 50 dB below the
 # loudest frame's, so trailing quiet decays don't count as frication.
-# Empirically tuned; pinned by
+# Empirically tuned; exercised (not boundary-pinned — the fixture's drop is
+# ~-60 dB, well past the threshold) by
 # test_sibilants::test_detect_candidate_frames_drops_frames_below_peak_db.
 MIN_RELATIVE_HIGH_BAND_DB: Final[float] = -50.0
 # Zero-crossing rate tracks dominant spectral frequency; frication sits well
-# above voiced speech. Empirically tuned; the 3000 floor is pinned
-# behaviorally by the voiced/low-band rejections
-# (test_sibilants::test_detect_candidate_frames_rejects_voiced_tone,
-# ::test_detect_candidate_frames_rejects_low_band_signal) and asserted
-# directly (zero_crossing_rate > 3000) in
-# test_sibilants::test_detect_candidate_frames_finds_high_frequency_frication.
+# above voiced speech. Empirically tuned; no test currently isolates this
+# floor: the voiced/low-band rejection tests trip the earlier high-band-ratio
+# check before the ZCR gate is consulted, and the finds-frication test's
+# zero_crossing_rate > 3000 assertion measures the accepted 6.5 kHz fixture's
+# frames, not this constant's boundary.
 MIN_ZERO_CROSSING_RATE: Final[float] = 3_000.0
 # A merged segment shorter than this is discarded as a transient, not a
 # sustained /s/. Empirically tuned; the 40 ms boundary is pinned by
