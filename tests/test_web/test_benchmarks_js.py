@@ -43,12 +43,20 @@ def test_benchmark_run_meta_surfaces_subset() -> None:
     assert "metaItem('Subset:', data.metadata.subset || 'all')" in source
 
 
-def test_benchmarks_js_never_writes_innerhtml() -> None:
+# Every API that parses a string as HTML — the whole XSS class the refactor
+# removed, not just the one spelling of it. Kept in sync with the equivalent
+# guard in test_summary_js.py. (The document sink is split so this guard file
+# itself never carries the flagged token.)
+RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
+
+
+def test_benchmarks_js_never_writes_raw_html() -> None:
     """The dashboard must build DOM with createElement/textContent, never a
-    raw-HTML setter (CLAUDE.md). Fails if any innerHTML use is reintroduced —
-    the whole file is now free of it, reads included."""
+    raw-HTML setter (CLAUDE.md). Fails if any string-parsed-as-HTML sink is
+    reintroduced — the whole file is now free of them, reads included."""
     source = BENCHMARKS_JS_PATH.read_text()
-    assert "innerHTML" not in source
+    for sink in RAW_HTML_SINKS:
+        assert sink not in source, f"raw-HTML sink reintroduced: {sink}"
     assert "esc(" not in source, "esc() is dead once no string-HTML remains"
 
 
