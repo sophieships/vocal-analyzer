@@ -756,6 +756,30 @@ def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
     assert _score_formant_track(honest, times) < _score_formant_track(spiky, times)
 
 
+def test_score_formant_track_degenerate_median_contributes_zero_roughness():
+    """A non-positive-median track adds no roughness (but NaNs still count).
+
+    Raw-Hz roughness from a degenerate track would not be commensurable with
+    the normalized costs of sibling candidates, so it is dropped entirely.
+    """
+
+    class _DegenerateF3:
+        def __init__(self):
+            self._time_index: dict[float, int] = {}
+
+        def get_value_at_time(self, formant_index: int, time: float) -> float:
+            idx = self._time_index.setdefault(time, len(self._time_index) % 4)
+            if formant_index == 3:
+                # Median 0.0 (non-positive) with nonzero raw diffs.
+                return [-50.0, 50.0, -50.0, 50.0][idx]
+            return {1: 500.0, 2: 1600.0}[formant_index]
+
+    times = np.linspace(0.1, 0.4, 4)
+    # F1/F2 are constant (zero roughness) and F3's degenerate track must
+    # contribute nothing, so the total cost is exactly 0.0.
+    assert _score_formant_track(_DegenerateF3(), times) == 0.0
+
+
 def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
     caplog: pytest.LogCaptureFixture,
 ):

@@ -131,13 +131,13 @@ def _score_formant_track(
             diffs = np.diff(valid)
             median = float(np.median(valid))
             # Normalize per formant so tracks are compared on relative
-            # (dimensionless) roughness. Guard a non-positive median — real
-            # formants are positive, but a degenerate track falls back to the
-            # raw-Hz cost rather than dividing by zero.
+            # (dimensionless) roughness. A non-positive median is a degenerate
+            # track (real formants are positive) with no meaningful roughness
+            # scale; contribute nothing rather than a raw-Hz sum that is not
+            # commensurable with the normalized sibling candidates. Its NaN
+            # penalties above still count.
             if median > 0.0:
                 total_cost += float(np.sum((diffs / median) ** 2))
-            else:
-                total_cost += float(np.sum(diffs**2))
 
     return total_cost
 
