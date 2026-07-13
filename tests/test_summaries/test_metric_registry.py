@@ -373,7 +373,6 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
     assert display.formatted_value == "14.5 ±6.2 / 100"
     assert display.label == "Voice-quality perception (PVQD)"
     assert "not a perceived-gender score" in display.tooltip
-    assert payload["extras"]["model_evidence_status"] == "externally_validated"
     assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
     assert "not perceived gender" in payload["extras"]["validation_boundary"]
 

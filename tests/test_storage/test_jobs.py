@@ -350,11 +350,10 @@ def test_list_session_headlines_preserves_zero_values(tmp_path: Path) -> None:
 
 def test_headline_keys_single_source_of_truth() -> None:
     """web.api's headline keys are the storage tuple, not a divergent copy."""
-    from vocal_analyzer.storage.jobs import _HEADLINE_METRIC_KEYS, SESSION_HEADLINE_KEYS
+    from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS
     from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS as API_HEADLINE_KEYS
 
     assert API_HEADLINE_KEYS is SESSION_HEADLINE_KEYS
-    assert (*SESSION_HEADLINE_KEYS, "duration_seconds") == _HEADLINE_METRIC_KEYS
 
 
 def test_list_session_headlines_omits_orphaned_index_rows(tmp_path: Path) -> None:

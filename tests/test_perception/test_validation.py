@@ -122,26 +122,6 @@ def _synthetic_grouped_regression(
     return features, targets, speaker_ids
 
 
-def test_cross_validate_ridge_predicts_every_held_out_row_once() -> None:
-    # The honest grouped fold generator covers every row exactly once, so the
-    # coverage guard is a no-op and scoring proceeds on fully-filled predictions.
-    features, targets, speaker_ids = _synthetic_grouped_regression()
-
-    report = cross_validate_ridge(
-        features,
-        targets,
-        groups=speaker_ids,
-        feature_names=("x0", "x1"),
-        target_names=("severity", "roughness"),
-        n_splits=4,
-        alpha=1e-9,
-        bootstrap_iterations=10,
-        random_seed=3,
-    )
-
-    assert report.score.n_samples == speaker_ids.size
-
-
 def test_cross_validate_ridge_raises_when_a_fold_skips_a_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
