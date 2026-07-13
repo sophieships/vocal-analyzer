@@ -27,6 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 SETTINGS_LOGIC_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings-logic.js"
 SETTINGS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings.js"
+DOM_HELPERS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "dom-helpers.js"
 
 
 def test_gender_switch_persists_on_click() -> None:
@@ -117,7 +118,7 @@ def test_gender_switch_success_preserves_pending_edits_status() -> None:
 _DOM_HARNESS = r"""
 const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const [logicPath, settingsPath] = process.argv.slice(2);
+const [logicPath, settingsPath, domHelpersPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 
 const profilesDoc = {
@@ -165,6 +166,7 @@ async function render(scenario) {
     s.textContent = fs.readFileSync(path, 'utf8');
     window.document.body.appendChild(s);
   };
+  inject(domHelpersPath);
   inject(logicPath);
   inject(settingsPath);
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
@@ -276,7 +278,7 @@ def backend_selector(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
     result = subprocess.run(
-        ["node", str(harness), str(SETTINGS_LOGIC_JS), str(SETTINGS_JS)],
+        ["node", str(harness), str(SETTINGS_LOGIC_JS), str(SETTINGS_JS), str(DOM_HELPERS_JS)],
         capture_output=True,
         text=True,
         timeout=120,

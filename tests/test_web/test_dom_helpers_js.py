@@ -130,3 +130,15 @@ def test_va_dom_el_covers_every_option(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     assert result.stdout.strip() == "ok"
+
+
+def test_el_is_defined_only_in_dom_helpers() -> None:
+    """The whole point of #334: one el(), not five. ``function el(`` may appear
+    only in dom-helpers.js — every surface aliases the shared builder instead of
+    carrying its own copy, so the definitions can't drift."""
+    offenders = [
+        path.name
+        for path in sorted(STATIC_DIR.glob("*.js"))
+        if path.name != "dom-helpers.js" and "function el(" in path.read_text()
+    ]
+    assert not offenders, f"local el() copies still present in: {offenders}"
