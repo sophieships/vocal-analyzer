@@ -876,6 +876,48 @@ def test_perturbation_measures_reject_invalid_field(
         PerturbationMeasures(**kwargs)
 
 
+def test_extract_perturbation_measures_pins_fraction_to_percent_conversion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pin the Praat-fraction -> percent conversion and the jitter/shimmer wiring.
+
+    Praat computes the raw perturbation *fractions*; our code multiplies by 100
+    and rounds to 3 dp (round(frac * 100, 3)) and must route each fraction to the
+    matching field. The real jitter/shimmer numbers are Praat's and vary per
+    platform, so instead we feed known fractions through a fake praat.call and
+    pin the resulting percents. This catches a unit-convention change (e.g.
+    treating the value as already-a-percent), a rounding change, or a
+    jitter/shimmer field swap -- none of which would crash.
+
+      jitter  frac 0.0123456 -> round(1.23456, 3) = 1.235 %
+      shimmer frac 0.0089    -> round(0.89, 3)     = 0.89 %
+    """
+    import vocal_analyzer.engine.voice_quality_perturbation as vqp
+
+    point_process = object()
+
+    def fake_call(target: object, command: str, *args: object) -> object:
+        if command == "To PointProcess (periodic, cc)":
+            return point_process
+        if command == "Get jitter (local)":
+            return 0.0123456
+        if command == "Get shimmer (local)":
+            return 0.0089
+        raise AssertionError(f"unexpected praat command {command!r}")
+
+    monkeypatch.setattr(vqp.praat, "call", fake_call)
+
+    measures = extract_perturbation_measures(
+        parselmouth.Sound(np.zeros(4_410), sampling_frequency=44_100),
+        pitch_floor_hz=75.0,
+        pitch_ceiling_hz=300.0,
+    )
+
+    assert measures is not None
+    assert measures.jitter_local_percent == pytest.approx(1.235)
+    assert measures.shimmer_local_percent == pytest.approx(0.89)
+
+
 # ── extract_ltas_measures ─────────────────────────────────────────────
 
 
