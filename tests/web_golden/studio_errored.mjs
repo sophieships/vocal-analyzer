@@ -106,6 +106,7 @@ async function main() {
   assert.ok(Lib, "library module booted");
 
   const retried = [];
+  const deleted = [];
 
   // Phase 1 — render: one saved session + two failed analyses.
   fetchImpl = async () => listResponse({
@@ -114,7 +115,7 @@ async function main() {
   });
   Lib.init({
     onSelect() {},
-    onDelete() {},
+    onDelete(id) { deleted.push(id); },
     onCompare() {},
     onRetry(id) { retried.push(id); },
   });
@@ -152,6 +153,28 @@ async function main() {
   Lib.removeErrored("e1");
   await drain(1);
   assert.deepStrictEqual(erroredRows(), ["e2"], "removeErrored drops the retried row");
+
+  // Phase 3 — delete: the Delete control routes through app.js's shared
+  // onDelete, and removeLocal prunes the errored row (a failing reconcile
+  // refresh must not resurrect it — #347).
+  const delBtn = window.document.querySelector(
+    '.lib-row-errored[data-errored-id="e2"] .lib-row-del',
+  );
+  assert.ok(delBtn, "the errored row has a Delete control");
+  delBtn.dispatchEvent(new window.Event("click"));
+  await drain();
+  assert.deepStrictEqual(deleted, ["e2"], "Delete reports the job id to app.js");
+
+  Lib.removeLocal("e2"); // app.js's confirmed-delete optimistic drop
+  await drain(1);
+  assert.deepStrictEqual(erroredRows(), [], "removeLocal prunes the errored row too");
+  fetchImpl = async () => { throw new Error("network down"); };
+  await Lib.refresh();
+  await drain();
+  assert.deepStrictEqual(
+    erroredRows(), [],
+    "a failed post-delete refresh does not resurrect the errored row",
+  );
 
   // An errored-only library still surfaces the group (never "No recordings yet").
   fetchImpl = async () => listResponse({ items: [], errored: [errored("only", "boom")] });

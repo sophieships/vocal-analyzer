@@ -124,10 +124,20 @@
       attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
       on: { click: function () { if (state.onRetry) state.onRetry(item.id); } },
     });
+    // Delete reuses the session row's affordance + app.js's confirm → DELETE →
+    // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
+    // jobs. On an errored row it stays visible (no select target to hover
+    // against — see .lib-row-errored .lib-row-del in app.css).
+    var del = el("button", {
+      class: "lib-row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
+      on: { click: function () { if (state.onDelete) state.onDelete(item.id); } },
+    });
     return el("div", {
       class: "lib-row lib-row-errored",
       attrs: { "data-errored-id": item.id, role: "listitem" },
-      children: [main, retry],
+      children: [main, retry, del],
     });
   }
 
@@ -278,9 +288,13 @@
     // SHARE that stale promise and resurrect this row. Invalidate the entry so
     // post-delete reconciliation always fetches fresh.
     if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
-    var before = state.sessions.length;
+    var before = state.sessions.length + state.errored.length;
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
-    if (state.sessions.length !== before) render();
+    // Errored rows delete through this same path (app.js's shared onDelete), so
+    // prune them here too — a deleted failure must not linger if the reconciling
+    // refresh transiently fails.
+    state.errored = state.errored.filter(function (e) { return e.id !== sessionId; });
+    if (state.sessions.length + state.errored.length !== before) render();
   }
 
   // Optimistically drop an errored row the user just retried (the job is

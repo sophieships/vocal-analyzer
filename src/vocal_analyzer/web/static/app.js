@@ -715,9 +715,13 @@
     try {
       const resp = await fetch(window.apiClient.deleteSession(sessionId), { method: 'DELETE' });
       if (!resp.ok && resp.status !== 404) {
-        // Surface the server's structured reason, not a generic shrug.
+        // Surface the server's structured reason, not a generic shrug. An auth
+        // refusal routes to the shared "set your key in Settings" copy (the
+        // same path errored-row deletes take).
         const payload = await readResponseJson(resp, 'Failed to delete session.');
-        setStatus(readApiError(payload, 'Failed to delete session.'), true);
+        const authMsg = window.vaAuthFetch
+          && window.vaAuthFetch.authErrorMessage(resp.status);
+        setStatus(authMsg || readApiError(payload, 'Failed to delete session.'), true);
         return;
       }
     } catch (err) {

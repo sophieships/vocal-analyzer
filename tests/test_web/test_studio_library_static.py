@@ -144,6 +144,31 @@ def test_errored_rows_can_be_retried() -> None:
     assert "window.vaAuthFetch.authErrorMessage(resp.status)" in app
 
 
+def test_errored_rows_can_be_deleted() -> None:
+    """An errored analysis carries a Delete control routed through app.js's
+    shared onDelete → confirm → DELETE /sessions/{id} (which now accepts errored
+    jobs) → optimistic prune. removeLocal prunes the errored array too, and the
+    delete surfaces auth-aware error copy (#342/#348)."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+    app = (STATIC_DIR / "app.js").read_text()
+
+    # The errored row's Delete reuses the session affordance + onDelete callback.
+    assert 'class: "lib-row-del"' in lib
+    assert "if (state.onDelete) state.onDelete(item.id);" in lib
+    # removeLocal (app.js's confirmed-delete drop) prunes BOTH arrays, so a
+    # deleted failure doesn't linger if the reconciling refresh fails.
+    assert "state.errored = state.errored.filter(function (e) {" in lib
+    assert "return e.id !== sessionId; });" in lib
+    # An errored row keeps Delete visible (no hover-reveal select target).
+    css = (STATIC_DIR / "app.css").read_text()
+    assert ".lib-row-errored .lib-row-del" in css
+
+    # Session delete (shared by errored rows) routes auth refusals to the shared
+    # copy instead of a generic message.
+    assert "vaAuthFetch.authErrorMessage(resp.status)" in app
+    assert app.count("authErrorMessage(resp.status)") >= 2  # delete + retry
+
+
 def test_library_rail_collapses_and_remembers_per_device() -> None:
     """The rail folds to a single re-opener so one analysis can own the
     page. Collapse is per-device view state (localStorage, like the theme),
