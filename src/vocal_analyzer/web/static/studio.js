@@ -19,17 +19,9 @@
   var L = window.vaStudioLogic;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
-  function el(tag, opts) {
-    var node = document.createElement(tag);
-    opts = opts || {};
-    if (opts.class) node.className = opts.class;
-    if (opts.text != null) node.textContent = String(opts.text);
-    if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { node.setAttribute(k, opts.attrs[k]); });
-    if (opts.style) node.setAttribute("style", opts.style);
-    if (opts.title) node.title = opts.title;
-    (opts.children || []).forEach(function (c) { if (c) node.appendChild(c); });
-    return node;
-  }
+  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // so the call sites below stay untouched.
+  var el = window.vaDom.el;
   function clear(node) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
   // The .reveal entrance animation must never leave a block translucent: if
