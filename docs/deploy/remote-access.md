@@ -115,7 +115,11 @@ With the secret set:
   read-only `GET`s stay open.
 - **The realtime practice WebSocket** accepts a handshake only from a
   same-origin page. Browsers cannot attach a custom header to a WebSocket, so
-  an origin check is the equivalent guard there.
+  an origin check is the closest available guard there. Note its limit
+  honestly: it stops cross-site *browser* pages, but a non-browser client on
+  your tailnet can still open the socket (it simply omits the `Origin`
+  header) — consistent with the tailnet-as-trust-boundary model above, where
+  devices you admit to the tailnet are trusted.
 
 ### Tell each device its key
 
