@@ -206,6 +206,24 @@
       });
   }
 
+  // Optimistically drop a session the server just confirmed deleted, so its
+  // row leaves the rail immediately — the follow-up refresh() reconciles to the
+  // fetched truth, but a transient failure of THAT refresh must not leave a
+  // confirmed-gone row on screen (the keep-the-cache policy is for ambient
+  // refreshes, not right after a destructive action the server acknowledged).
+  // #347. A no-op if the id wasn't loaded here.
+  function removeLocal(sessionId) {
+    if (!sessionId) return;
+    // An ambient /sessions GET already in flight is coalesced by vaDedupFetch;
+    // its response predates the delete, and the reconciling refresh() would
+    // SHARE that stale promise and resurrect this row. Invalidate the entry so
+    // post-delete reconciliation always fetches fresh.
+    if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+    var before = state.sessions.length;
+    state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
+    if (state.sessions.length !== before) render();
+  }
+
   function setActive(sessionId) {
     var changed = state.activeId !== (sessionId || null);
     state.activeId = sessionId || null;
@@ -232,6 +250,7 @@
       refresh();
     },
     refresh: refresh,
+    removeLocal: removeLocal,
     setActive: setActive,
   };
 })();

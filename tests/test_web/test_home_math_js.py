@@ -13,13 +13,18 @@ from pathlib import Path
 import pytest
 
 HOME_MATH_JS = Path("src/vocal_analyzer/web/static/home-math.js")
+HOME_LOGIC_JS = Path("src/vocal_analyzer/web/static/home-logic.js")
 
 HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
-const [mathPath] = process.argv.slice(2);
+const [mathPath, logicPath] = process.argv.slice(2);
 global.window = undefined;
+// home-logic loads first: mergedActivity delegates its session-id resolution
+// to vaHomeLogic.linkedSessionId (with an inline fallback if it is absent), so
+// loading it here exercises the real integration rather than the fallback.
+vm.runInThisContext(fs.readFileSync(logicPath, 'utf8'), { filename: logicPath });
 vm.runInThisContext(fs.readFileSync(mathPath, 'utf8'), { filename: mathPath });
 const M = globalThis.vaHomeMath;
 
@@ -472,7 +477,7 @@ def test_home_math(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(HOME_MATH_JS)],
+        ["node", str(harness), str(HOME_MATH_JS), str(HOME_LOGIC_JS)],
         capture_output=True,
         text=True,
         timeout=60,

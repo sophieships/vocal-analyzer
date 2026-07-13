@@ -35,6 +35,31 @@ def test_library_selection_flows_through_app_js() -> None:
     assert "history.refresh()" not in app
 
 
+def test_confirmed_delete_removes_the_row_optimistically() -> None:
+    """A server-confirmed delete drops the row from local state before the
+    reconciling refresh, so a transient refresh failure can't leave a
+    confirmed-gone row lingering (#347). app.js calls removeLocal right before
+    refresh; studio-library.js filters state.sessions and repaints. The
+    behavior is pinned by test_studio_delete_dom.py; this is the wiring guard."""
+    app = (STATIC_DIR / "app.js").read_text()
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+
+    # removeLocal fires on the confirmed-delete path, BEFORE the refresh.
+    assert "window.VocalAnalyzerStudioLibrary.removeLocal(sessionId)" in app
+    remove_idx = app.index("window.VocalAnalyzerStudioLibrary.removeLocal(sessionId)")
+    # The very next StudioLibrary call is the reconciling refresh.
+    next_refresh = app.index("window.VocalAnalyzerStudioLibrary.refresh()", remove_idx)
+    assert next_refresh > remove_idx
+
+    assert "function removeLocal(sessionId)" in lib
+    assert "state.sessions = state.sessions.filter(" in lib
+    assert "removeLocal: removeLocal," in lib  # exported on the public API
+    # An ambient in-flight /sessions GET is coalesced by vaDedupFetch and
+    # predates the delete — the reconciling refresh must not share it, or the
+    # pruned row silently resurrects. removeLocal invalidates the entry.
+    assert "vaDedupFetch.invalidate(window.apiClient.listSessions())" in lib
+
+
 def test_library_rows_read_like_home_recordings() -> None:
     """Same display language as Home: live takes read as 'Live session',
     rows carry date · duration · median pitch, and the active row is an

@@ -20,6 +20,7 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,
     build_metric_displays,
@@ -125,11 +126,32 @@ def _result_with_live_metrics(
             "expressiveness": _expressiveness_band(effective_profile),
         }
     except Exception:
-        logger.warning(
+        # Deliberate stale fallback: the display degrades to the frozen
+        # at-analysis-time payload rather than a 500. ERROR, not warning — a
+        # systematic rebuild failure means every read of this session serves
+        # data the current preferences no longer describe.
+        logger.error(
             "Serving session %s's stored metric displays/targets: the stored "
             "analysis would not rebuild through the live profile.",
             session_id,
             exc_info=True,
         )
         return stored
+    try:
+        # The stored summary paragraph bakes the analysis-time classification
+        # language; rebuild it through the same live profile as the metrics so
+        # a target-band override that reclassifies a value (feminine -> below
+        # band, say) can't leave the summary asserting the stale class the
+        # metrics no longer carry (#346, extends the #344 read-time funnel).
+        # Its own try: prose is decoration next to the metrics, so a summary
+        # defect must not discard the successfully rebuilt metrics/targets —
+        # only the summary falls back to the stored paragraph.
+        refreshed["summary"] = generate_summary(result, profile=effective_profile)
+    except Exception:
+        logger.warning(
+            "Serving session %s's stored summary: the live-profile summary "
+            "rebuild failed (metrics/targets were still rebuilt).",
+            session_id,
+            exc_info=True,
+        )
     return refreshed

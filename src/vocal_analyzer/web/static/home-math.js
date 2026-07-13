@@ -120,8 +120,11 @@
     (sessions || []).forEach(function (s) { sessionIds[s.id] = true; });
     var claimed = {};
     var entries = [];
+    var resolveLinked = root.vaHomeLogic
+      ? root.vaHomeLogic.linkedSessionId
+      : function (id, ids) { return id && ids[id] ? id : null; };
     (practiceRecords || []).forEach(function (rec) {
-      var linked = rec.session_id && sessionIds[rec.session_id] ? rec.session_id : null;
+      var linked = resolveLinked(rec.session_id, sessionIds);
       if (linked) claimed[linked] = true;
       entries.push({
         kind: "practice",

@@ -80,6 +80,26 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
     assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
 
 
+def test_customize_button_shows_on_home_only() -> None:
+    """The header Customize button drives layout editing, which only home.js
+    wires (header-customize-btn). On Studio/Practice it rendered but did
+    nothing, so applyRoute must hide it on every non-Home route — not just the
+    old settings/benchmarks pair (#438)."""
+    source = APP_JS_PATH.read_text()
+
+    apply_route = _extract_function_source(source, "function applyRoute")
+    # Show on Home, hide everywhere else — a single route check, not an
+    # allow/deny list that silently re-exposes it on a future surface.
+    assert "headerCustomizeBtn.classList.toggle('hidden', route !== 'home')" in apply_route
+    # The stale settings/benchmarks-only guard must be gone.
+    assert "route === 'settings' || route === 'benchmarks'" not in source
+    # Only Home references the button in JS — Studio/Practice never wire it, so
+    # hiding it there strands no functionality.
+    static = APP_JS_PATH.parent
+    assert "header-customize-btn" not in (static / "studio.js").read_text()
+    assert "header-customize-btn" not in (static / "practice.js").read_text()
+
+
 def test_close_control_returns_to_the_library_not_home() -> None:
     """The transport's back control used to be a hard #home link — closing a
     recording threw the user off the Studio surface entirely. With the

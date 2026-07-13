@@ -2870,6 +2870,65 @@ def test_get_session_targets_follow_saved_overrides(client):
     assert after["pitch"] == {"low": 145.0, "high": 175.0}
 
 
+def test_get_session_summary_rebuilds_through_the_live_profile(client):
+    """PR #344 rebuilt metrics + evidence_status through the live profile, but
+    the stored summary paragraph baked the analysis-time classification
+    language. Reading a session now recomputes the summary through the SAME
+    live profile, so a target-band override that reclassifies the pitch value
+    can't leave the summary asserting the stale class the metrics no longer
+    carry (#346)."""
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    def summary():
+        return client.get(f"/api/v1/sessions/{session_id}").json()["result"]["summary"]
+
+    # Fixture median 205 Hz sits in the base feminine band (165-255), so the
+    # analysis-time summary names the feminine-labeled reference band.
+    assert "feminine-labeled reference band" in summary()
+
+    # Reshape the pitch band so 205 Hz no longer reads feminine (same override
+    # the metrics-reclassification test uses).
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
+    )
+    assert resp.status_code == 200
+
+    after = summary()
+    assert "feminine-labeled reference band" not in after, (
+        "the read-time summary must not keep the stale analysis-time class"
+    )
+    # And it tracks the live metrics: the f0 metric read the same funnel is no
+    # longer feminine either, so the two agree.
+    metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
+    assert next(m for m in metrics if m["key"] == "f0")["classification"] != "feminine"
+
+
+def test_get_job_summary_is_the_at_analysis_time_payload(client):
+    """The raw job view serves the AT-ANALYSIS-TIME payload verbatim — an
+    in-flight run shows the result THIS run produced, not a retro-edited one.
+    Unlike GET /sessions/{id}, a later preference change must NOT rewrite the
+    job's summary (the intentional split noted in _get_job_response, #346)."""
+    job_id = _upload_with_analysis(client)
+
+    def job_summary():
+        return client.get(f"/api/v1/jobs/{job_id}").json()["result"]["summary"]
+
+    before = job_summary()
+
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
+    )
+    assert resp.status_code == 200
+
+    # The session read of the SAME result rebuilds its summary through the
+    # override (covered by the sibling test); the job view does not — it serves
+    # the stored payload verbatim, so an override never rewrites it.
+    assert job_summary() == before, "the job view is served verbatim, not rebuilt"
+
+
 def test_get_session_refreshes_evidence_status_too(client):
     """The recompute must replace evidence_status alongside metrics — a
     stored sentinel value must not leak through a successful rebuild."""
@@ -2904,10 +2963,15 @@ def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
     assert resp.json()["result"]["metrics"] == sentinel
 
 
-def test_get_session_survives_display_pipeline_surprises(client, monkeypatch):
+def test_get_session_survives_display_pipeline_surprises(client, monkeypatch, caplog):
     """The recompute's fallback contract is "never fail the session view":
     even an exception type nobody anticipated (here AttributeError from the
-    display pipeline) must degrade to the stored payloads, not a 500."""
+    display pipeline) must degrade to the stored payloads, not a 500 — and the
+    deliberate stale fallback must be LOUD in logs (error, not a warning):
+    every read of the session is now serving data the current preferences no
+    longer describe."""
+    import logging
+
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
     stored_metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
@@ -2917,9 +2981,54 @@ def test_get_session_survives_display_pipeline_surprises(client, monkeypatch):
 
     monkeypatch.setattr(results_view, "build_metric_displays", _boom)
 
-    resp = client.get(f"/api/v1/sessions/{session_id}")
+    with caplog.at_level(logging.ERROR, logger=results_view.logger.name):
+        resp = client.get(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 200
     assert resp.json()["result"]["metrics"] == stored_metrics
+    assert any(
+        rec.levelno == logging.ERROR and "would not rebuild through the live profile" in rec.message
+        for rec in caplog.records
+    ), "the stale fallback must log at ERROR severity"
+
+
+def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypatch, caplog):
+    """The summary rebuild is nested in its own try: prose is decoration next
+    to the metrics, so a summary defect must fall back to the STORED summary
+    only (with a warning) — it must not discard the successfully rebuilt
+    metrics/evidence/targets and silently serve the fully stale payload."""
+    import logging
+
+    _upload_with_analysis(client)
+    session_id = _session_items(client)[0]["id"]
+
+    # Reshape the pitch band so the live rebuild demonstrably differs from the
+    # stored payload (205 Hz leaves the feminine band, same as the sibling
+    # tests) — proving the served metrics are the REBUILT ones.
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
+    )
+    assert resp.status_code == 200
+
+    stored_summary = analysis_runtime._get_job_store().get(session_id).result["summary"]
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("summary prose surprise")
+
+    monkeypatch.setattr(results_view, "generate_summary", _boom)
+
+    with caplog.at_level(logging.WARNING, logger=results_view.logger.name):
+        served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+
+    # Metrics still rebuilt through the live override — not the stale payload.
+    f0 = next(m for m in served["metrics"] if m["key"] == "f0")
+    assert f0["classification"] != "feminine"
+    assert served["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
+    # Only the summary degraded, to the stored paragraph.
+    assert served["summary"] == stored_summary
+    assert any(
+        "live-profile summary rebuild failed" in rec.message for rec in caplog.records
+    ), "the summary-only fallback must be logged"
 
 
 def test_get_session_audio_returns_file(client, tmp_path):

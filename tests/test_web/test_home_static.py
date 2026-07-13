@@ -82,23 +82,75 @@ def test_home_rows_delete_in_place() -> None:
     # A failed delete must be visible on the page, not only in the console.
     assert "state.deleteError" in source
     assert "Couldn't delete the recording" in source
-    # 404 is success for a delete; anything else non-ok is an error.
-    assert source.count("resp.status !== 404") >= 2
+    # The recording-row delete still tolerates 404 (already gone) inline.
+    assert "resp.status !== 404" in source
 
-    # The two-step chain (record, then linked session) lives inside
-    # deletePracticeRow, and a partial failure must blame the right half —
-    # the record is already gone, so "couldn't delete the entry" is a lie.
+    # The branchy two-step chain (record, then linked session; which-half +
+    # auth-aware messaging) moved to home-logic.js (#345) — home.js only
+    # orchestrates. Behavior is pinned by the node test test_home_logic_js.py;
+    # here we just assert the thin wiring: deletePracticeRow delegates to the
+    # extracted chain, only surfaces a chain rejection's user-facing message
+    # (never a raw internal error string), and routes both legs through the
+    # one coalesced refresh().
     start = source.index("function deletePracticeRow")
     chain = source[start : source.index("function practiceRow")]
-    assert 'fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in chain
-    assert "fetch(api.deleteSession(sessionId)" in chain
-    assert "recordDeleted = true;" in chain
-    assert "Removed the practice entry, but its full analysis couldn't be deleted" in chain
+    assert "HL.deletePracticeChain(fetch, api, rec, sessionId)" in chain
+    assert 'typeof err.recordDeleted === "boolean"' in chain
+    assert "fromChain ? err.message :" in chain
     # Success and catch both go through the coalesced refresh() — both lists
     # reload together and the surface repaints once, so a delete can't
     # visibly rebuild the page once per fetch.
     assert chain.count("refresh();") == 2
     assert "loadSessions()" not in chain and "loadPractice()" not in chain
+    # The extracted chain itself owns the record/session DELETEs + partial
+    # message, honors 404 on both legs, and routes 401/403 through the shared
+    # vaAuthFetch copy (#446) before the generic delete copy.
+    logic = (STATIC_DIR / "home-logic.js").read_text()
+    assert 'fetchFn(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in logic
+    assert "fetchFn(api.deleteSession(sessionId)" in logic
+    assert "recordDeleted = true;" in logic
+    assert "Removed the practice entry, but its full analysis couldn't be deleted" in logic
+    assert logic.count("!== 404") >= 2  # both legs tolerate already-gone
+    assert "root.vaAuthFetch.authErrorMessage(status)" in logic
+    # home.js shares home-logic's httpError (one copy of the #446 semantics).
+    assert "var httpError = HL.httpError;" in source
+
+
+def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
+    """A server-confirmed delete drops the row from the cached lists before the
+    reconciling refresh, so a transient refresh failure can't leave a
+    confirmed-gone row lingering (#347). deleteSessionRow prunes the session;
+    deletePracticeRow prunes the record (+ its linked session on full success,
+    record-only on a partial failure). pruneDeleted repaints, so the removal is
+    visible independent of the refresh."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function pruneDeleted(recordId, sessionId)" in source
+    assert "state.practiceRecords = state.practiceRecords.filter(" in source
+    assert "state.sessions = state.sessions.filter(" in source
+    # An ambient in-flight GET for either list is coalesced by vaDedupFetch and
+    # predates the delete — the reconciling refresh() must not share it, or the
+    # pruned row silently resurrects. pruneDeleted invalidates both entries.
+    assert "window.vaDedupFetch.invalidate(api.listSessions())" in source
+    assert "window.vaDedupFetch.invalidate(api.practiceRecords())" in source
+
+    # Recording-row delete prunes the session once the server confirmed.
+    session_fn = source[
+        source.index("function deleteSessionRow") : source.index("function refreshStudioRail")
+    ]
+    assert "pruneDeleted(null, sessionId);" in session_fn
+
+    # Practice-row delete: both-legs success prunes record + session; a partial
+    # failure (record gone, session leg failed) prunes the record ONLY, leaving
+    # the orphaned session to resurface as its own row.
+    practice_fn = source[
+        source.index("function deletePracticeRow") : source.index("function practiceRow")
+    ]
+    assert "pruneDeleted(rec.id, sessionId);" in practice_fn
+    # Partial-failure prune is gated on the error COMING FROM THE CHAIN — a
+    # non-chain throw (e.g. from the post-confirm steps) has no recordDeleted
+    # verdict and must not prune anything.
+    assert "if (fromChain && err.recordDeleted) pruneDeleted(rec.id, null);" in practice_fn
 
 
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
