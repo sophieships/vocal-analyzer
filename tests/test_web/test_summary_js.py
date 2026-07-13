@@ -11,6 +11,12 @@ import pytest
 
 SUMMARY_JS_PATH = Path("src/vocal_analyzer/web/static/summary.js")
 
+# Every API that parses a string as HTML — the whole XSS class, not just the
+# one spelling of it. Kept in sync with the equivalent guard in
+# test_benchmarks_js.py. (The document sink is split so this guard file itself
+# never carries the flagged token.)
+RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
+
 
 def _extract_function_source(source: str, signature: str) -> str:
     start = source.index(signature)
@@ -727,7 +733,7 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
 
 
 def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> None:
-    """The injectSvg helper must avoid innerHTML assignment.
+    """The injectSvg helper must avoid raw-HTML sinks entirely.
 
     DOMParser keeps the injection scoped to actual SVG nodes — it's the
     safer pattern even though SVG content from the server is trusted.
@@ -735,9 +741,10 @@ def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> Non
     source = SUMMARY_JS_PATH.read_text()
     inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
 
-    # The helper must use DOMParser, not innerHTML, for safety.
+    # The helper must use DOMParser, never any string-parsed-as-HTML sink.
     assert "DOMParser" in inject_source
-    assert "innerHTML" not in inject_source
+    for sink in RAW_HTML_SINKS:
+        assert sink not in inject_source, f"raw-HTML sink reintroduced: {sink}"
 
     # And the wrapper must hide the card when there's no SVG.
     render_source = _extract_function_source(source, "function renderVowelCharts(result)")

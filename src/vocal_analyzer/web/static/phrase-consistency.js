@@ -24,15 +24,9 @@
   var P = window.vaPhraseLogic;
   var CARD_ID = "phrase-consistency-card";
 
-  function el(tag, opts) {
-    var n = document.createElement(tag);
-    opts = opts || {};
-    if (opts.class) n.className = opts.class;
-    if (opts.text != null) n.textContent = String(opts.text);
-    if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { n.setAttribute(k, opts.attrs[k]); });
-    (opts.children || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
-  }
+  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // so the call sites below stay untouched.
+  var el = window.vaDom.el;
 
   function existing() { return document.getElementById(CARD_ID); }
 

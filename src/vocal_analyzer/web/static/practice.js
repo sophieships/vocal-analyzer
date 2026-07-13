@@ -43,17 +43,9 @@
   var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
   var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
 
-  function el(tag, opts) {
-    var n = document.createElement(tag);
-    opts = opts || {};
-    if (opts.class) n.className = opts.class;
-    if (opts.text != null) n.textContent = String(opts.text);
-    if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { n.setAttribute(k, opts.attrs[k]); });
-    if (opts.style) n.setAttribute("style", opts.style);
-    if (opts.on) Object.keys(opts.on).forEach(function (e) { n.addEventListener(e, opts.on[e]); });
-    (opts.children || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
-  }
+  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // so the call sites below stay untouched.
+  var el = window.vaDom.el;
   function svgEl(tag, attrs) {
     var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });

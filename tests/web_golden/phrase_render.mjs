@@ -34,6 +34,7 @@ function loadModule(name) {
   script.textContent = readFileSync(resolve(STATIC_DIR, name), "utf8");
   window.document.body.appendChild(script);
 }
+loadModule("dom-helpers.js");
 loadModule("phrase-logic.js");
 loadModule("phrase-consistency.js");
 

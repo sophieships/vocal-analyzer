@@ -20,30 +20,9 @@
   if (!D || !api || !M || !F || !view) return;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
-  function el(tag, opts) {
-    var node = document.createElement(tag);
-    opts = opts || {};
-    if (opts.class) node.className = opts.class;
-    if (opts.text != null) node.textContent = String(opts.text);
-    if (opts.html === true) {
-      /* intentionally unused; we never assign innerHTML */
-    }
-    if (opts.attrs) {
-      Object.keys(opts.attrs).forEach(function (k) {
-        node.setAttribute(k, opts.attrs[k]);
-      });
-    }
-    if (opts.style) node.setAttribute("style", opts.style);
-    if (opts.on) {
-      Object.keys(opts.on).forEach(function (evt) {
-        node.addEventListener(evt, opts.on[evt]);
-      });
-    }
-    (opts.children || []).forEach(function (child) {
-      if (child) node.appendChild(child);
-    });
-    return node;
-  }
+  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // so the call sites below stay untouched.
+  var el = window.vaDom.el;
 
   function svgEl(tag, attrs) {
     var node = document.createElementNS("http://www.w3.org/2000/svg", tag);

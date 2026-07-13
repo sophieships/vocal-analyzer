@@ -8,6 +8,13 @@
 var BenchmarkDashboard = (function () {
   'use strict';
 
+  // Shared element builder (dom-helpers.js, loaded before this script). The
+  // dashboard builds every table/panel through this instead of raw-HTML
+  // string-building (issue #329). A local alias keeps call sites terse; the
+  // issue anticipated a local el() copy only because dom-helpers.js might not
+  // have landed yet — it has, so we alias the canonical one.
+  var el = window.vaDom.el;
+
   var _initialized = false;
   var _historyRecords = [];
   var _tolerances = {};
@@ -169,28 +176,25 @@ var BenchmarkDashboard = (function () {
   function renderRecentRunsTable() {
     var tbody = document.getElementById('bench-runs-body');
     if (!tbody) return;
-    tbody.innerHTML = '';
 
     var recent = _historyRecords.slice(-20).reverse();
+    var rows = [];
     recent.forEach(function (r) {
       if (!r.run_id) return;
-      var tr = document.createElement('tr');
-      tr.style.cursor = 'pointer';
-      tr.addEventListener('click', function () { loadRunDetail(r.run_id); });
-
-      var warnClass = r.warn_count > 0 ? ' class="bench-class-andro"' : '';
-      var failClass = r.fail_count > 0 ? ' class="bench-metric-fail"' : '';
-
-      tr.innerHTML =
-        '<td>' + esc(formatTimestamp(r.timestamp)) + '</td>' +
-        '<td>' + esc(shortBranch(r.branch) + ' @ ' + (r.short_sha || '')) + '</td>' +
-        '<td>' + esc(r.suite || '') + '</td>' +
-        '<td style="color:var(--success)">' + (r.pass_count || 0) + '</td>' +
-        '<td' + warnClass + '>' + (r.warn_count || 0) + '</td>' +
-        '<td' + failClass + '>' + (r.fail_count || 0) + '</td>';
-
-      tbody.appendChild(tr);
+      rows.push(el('tr', {
+        style: 'cursor:pointer',
+        on: { click: function () { loadRunDetail(r.run_id); } },
+        children: [
+          el('td', { text: formatTimestamp(r.timestamp) }),
+          el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
+          el('td', { text: r.suite || '' }),
+          el('td', { text: r.pass_count || 0, style: 'color:var(--success)' }),
+          el('td', { text: r.warn_count || 0, class: r.warn_count > 0 ? 'bench-class-andro' : undefined }),
+          el('td', { text: r.fail_count || 0, class: r.fail_count > 0 ? 'bench-metric-fail' : undefined }),
+        ],
+      }));
     });
+    tbody.replaceChildren(...rows);
   }
 
   // ── Run detail ──────────────────────────────────────
@@ -214,14 +218,16 @@ var BenchmarkDashboard = (function () {
         var metaEl = document.getElementById('bench-run-meta');
         if (metaEl && data.metadata) {
           var env = data.metadata.environment || {};
-          metaEl.innerHTML =
-            '<div class="bench-run-meta">' +
-            '<span class="bench-meta-item"><strong>Suite:</strong> ' + esc(data.metadata.suite || '') + '</span>' +
-            '<span class="bench-meta-item"><strong>Subset:</strong> ' + esc(data.metadata.subset || 'all') + '</span>' +
-            '<span class="bench-meta-item"><strong>Machine:</strong> ' + esc(env.machine || '') + '</span>' +
-            '<span class="bench-meta-item"><strong>Files analyzed:</strong> ' + (data.result_count || 0) + '</span>' +
-            (data.failure_count ? '<span class="bench-meta-item" style="color:var(--error)"><strong>Failures:</strong> ' + data.failure_count + '</span>' : '') +
-            '</div>';
+          var metaItems = [
+            metaItem('Suite:', data.metadata.suite || ''),
+            metaItem('Subset:', data.metadata.subset || 'all'),
+            metaItem('Machine:', env.machine || ''),
+            metaItem('Files analyzed:', data.result_count || 0),
+          ];
+          if (data.failure_count) {
+            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--error)'));
+          }
+          metaEl.replaceChildren(el('div', { class: 'bench-run-meta', children: metaItems }));
         }
 
         var compEl = document.getElementById('bench-run-comparison');
@@ -230,11 +236,20 @@ var BenchmarkDashboard = (function () {
             var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
             var label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
             var warns = (data.comparison.warnings || []).length;
-            compEl.innerHTML =
-              '<span class="bench-badge ' + badge + '">' + label + '</span>' +
-              (warns ? ' <span class="bench-badge bench-badge-warn">' + warns + ' warning' + (warns > 1 ? 's' : '') + '</span>' : '');
+            var compNodes = [el('span', { class: 'bench-badge ' + badge, text: label })];
+            if (warns) {
+              compNodes.push(document.createTextNode(' '));
+              compNodes.push(el('span', {
+                class: 'bench-badge bench-badge-warn',
+                text: warns + ' warning' + (warns > 1 ? 's' : ''),
+              }));
+            }
+            compEl.replaceChildren(...compNodes);
           } else {
-            compEl.innerHTML = '<span style="color:var(--text-dim);font-size:0.8rem;">Baseline comparison not yet run for this benchmark</span>';
+            compEl.replaceChildren(el('span', {
+              style: 'color:var(--text-dim);font-size:0.8rem;',
+              text: 'Baseline comparison not yet run for this benchmark',
+            }));
           }
         }
 
@@ -255,20 +270,35 @@ var BenchmarkDashboard = (function () {
     { key: 'harmonicity.mean_hnr_db', label: 'HNR (dB)' },
   ];
 
+  // Returns a <td> DOM node (previously an HTML string). The &plusmn; entity
+  // becomes a literal ± now that the text goes through textContent.
   function metricCell(detail) {
-    if (!detail || detail.value === null || detail.value === undefined) return '<td>—</td>';
+    if (!detail || detail.value === null || detail.value === undefined) {
+      return el('td', { text: '—' });
+    }
     var val = detail.value.toFixed(1);
     if (detail.status === 'pass') {
       var exp = detail.expected !== null ? detail.expected.toFixed(1) : '?';
-      return '<td><span class="bench-metric-pass">' + val + '</span>' +
-        '<span class="bench-metric-expected">expected ' + exp + ' (&plusmn;' + detail.allowed.toFixed(1) + ')</span></td>';
+      return el('td', { children: [
+        el('span', { class: 'bench-metric-pass', text: val }),
+        el('span', {
+          class: 'bench-metric-expected',
+          text: 'expected ' + exp + ' (±' + detail.allowed.toFixed(1) + ')',
+        }),
+      ] });
     }
     if (detail.status === 'fail') {
       var exp2 = detail.expected !== null ? detail.expected.toFixed(1) : '?';
-      return '<td><span class="bench-metric-fail">' + val + '</span>' +
-        '<span class="bench-metric-expected">expected ' + exp2 + ' (&plusmn;' + detail.allowed.toFixed(1) + '), off by ' + detail.delta.toFixed(1) + '</span></td>';
+      return el('td', { children: [
+        el('span', { class: 'bench-metric-fail', text: val }),
+        el('span', {
+          class: 'bench-metric-expected',
+          text: 'expected ' + exp2 + ' (±' + detail.allowed.toFixed(1)
+            + '), off by ' + detail.delta.toFixed(1),
+        }),
+      ] });
     }
-    return '<td>' + val + '</td>';
+    return el('td', { text: val });
   }
 
   function loadRunResults(runId) {
@@ -281,31 +311,30 @@ var BenchmarkDashboard = (function () {
         if (!tbody) return;
 
         if (thead) {
-          var cols = '<th>Audio File</th><th>Corpus</th><th>Pitch Class</th><th>Formant Class</th>';
-          DETAIL_COLUMNS.forEach(function (col) { cols += '<th>' + esc(col.label) + '</th>'; });
-          thead.innerHTML = cols;
+          var headLabels = ['Audio File', 'Corpus', 'Pitch Class', 'Formant Class']
+            .concat(DETAIL_COLUMNS.map(function (col) { return col.label; }));
+          thead.replaceChildren(
+            ...headLabels.map(function (label) { return el('th', { text: label }); })
+          );
         }
 
-        tbody.innerHTML = '';
-        _latestRunResults.forEach(function (row) {
-          var tr = document.createElement('tr');
+        var bodyRows = _latestRunResults.map(function (row) {
           var pitchClass = (row.classifications || {}).pitch || '';
           var fdClass = (row.classifications || {}).formant_dispersion || '';
           var details = row.metric_details || {};
 
-          var html =
-            '<td>' + esc(entryLabel(row.entry_id)) + '</td>' +
-            '<td>' + esc(row.dataset || '') + '</td>' +
-            '<td class="bench-class-' + esc(pitchClass) + '">' + esc(pitchClass) + '</td>' +
-            '<td class="bench-class-' + esc(fdClass) + '">' + esc(fdClass) + '</td>';
-
+          var cells = [
+            el('td', { text: entryLabel(row.entry_id) }),
+            el('td', { text: row.dataset || '' }),
+            el('td', { class: 'bench-class-' + pitchClass, text: pitchClass }),
+            el('td', { class: 'bench-class-' + fdClass, text: fdClass }),
+          ];
           DETAIL_COLUMNS.forEach(function (col) {
-            html += metricCell(details[col.key]);
+            cells.push(metricCell(details[col.key]));
           });
-
-          tr.innerHTML = html;
-          tbody.appendChild(tr);
+          return el('tr', { children: cells });
         });
+        tbody.replaceChildren(...bodyRows);
 
         var baselineNote = document.getElementById('bench-baseline-note');
         if (baselineNote) {
@@ -319,8 +348,13 @@ var BenchmarkDashboard = (function () {
         console.error('Failed to load run results:', err);
         var tbody = document.getElementById('bench-results-body');
         if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="8" style="color:var(--error);text-align:center">' +
-            esc('Failed to load results: ' + err.message) + '</td></tr>';
+          tbody.replaceChildren(el('tr', { children: [
+            el('td', {
+              attrs: { colspan: '8' },
+              style: 'color:var(--error);text-align:center',
+              text: 'Failed to load results: ' + err.message,
+            }),
+          ] }));
         }
       });
   }
@@ -371,7 +405,7 @@ var BenchmarkDashboard = (function () {
   function populateMetricSelect() {
     var select = document.getElementById('bench-metric-select');
     if (!select) return;
-    select.innerHTML = '';
+    select.replaceChildren();
 
     var groups = {pitch: [], formants: [], voice_quality: [], other: []};
     Object.keys(_tolerances).sort().forEach(function (key) {
@@ -411,7 +445,7 @@ var BenchmarkDashboard = (function () {
     if (!select) return;
 
     if (_latestRunResults.length) {
-      select.innerHTML = '';
+      select.replaceChildren();
 
       var byDataset = {};
       _latestRunResults.forEach(function (row) {
@@ -502,17 +536,21 @@ var BenchmarkDashboard = (function () {
 
   // ── Helpers ─────────────────────────────────────────
 
-  function esc(str) {
-    var el = document.createElement('span');
-    el.textContent = str;
-    return el.innerHTML;
+  // <span class="bench-meta-item"><strong>Label</strong> value</span>. The
+  // trailing text node reproduces the space between the bold label and value.
+  function metaItem(label, value, style) {
+    return el('span', {
+      class: 'bench-meta-item',
+      style: style,
+      children: [el('strong', { text: label }), document.createTextNode(' ' + value)],
+    });
   }
 
   function showError(section, message) {
-    var el = document.getElementById('bench-' + section + '-empty');
-    if (el) {
-      el.hidden = false;
-      el.innerHTML = '<p style="color:var(--error)">' + esc(message) + '</p>';
+    var host = document.getElementById('bench-' + section + '-empty');
+    if (host) {
+      host.hidden = false;
+      host.replaceChildren(el('p', { style: 'color:var(--error)', text: message }));
     }
   }
 
