@@ -7,6 +7,7 @@ import typer
 from vocal_analyzer.cli.config import (
     get_config_path,
     load_config,
+    update_errored_job_retention_days,
     update_goal_profile,
     update_show_classification,
     update_whisper_backend,
@@ -124,4 +125,26 @@ def set_show_classification(
     console.print(
         f"[green]Saved[/green] show_classification = "
         f"[bold]{str(value).lower()}[/bold] to {config_path}"
+    )
+
+
+@set_app.command("errored-job-retention-days")
+def set_errored_job_retention_days(
+    value: int = typer.Argument(
+        ...,
+        help=(
+            "Days a failed analysis (and its audio) is kept before the web "
+            "retention sweep reclaims it. 0 disables the sweep."
+        ),
+    ),
+) -> None:
+    """Persist the errored-analysis retention window to the user config file."""
+    try:
+        update_errored_job_retention_days(value, get_config_path())
+    except ValueError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    console.print(
+        f"[green]Saved[/green] errored_job_retention_days = "
+        f"[bold]{value}[/bold] to {get_config_path()}"
     )

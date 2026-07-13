@@ -219,6 +219,32 @@ def test_config_load_falls_back_on_invalid_retention_days(
     assert any("errored_job_retention_days" in rec.message for rec in caplog.records)
 
 
+def test_config_set_errored_job_retention_days_persists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "errored-job-retention-days", "30"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).errored_job_retention_days == 30
+
+
+def test_config_set_errored_job_retention_days_rejects_negative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    # `--` stops option parsing so the negative value reaches our validator
+    # (rather than typer treating "-1" as an unknown option).
+    result = runner.invoke(app, ["config", "set", "errored-job-retention-days", "--", "-1"])
+
+    assert result.exit_code == 1, result.output
+    assert not config_path.exists()
+
+
 def test_config_show_reports_retention_days(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

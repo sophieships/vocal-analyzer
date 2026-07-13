@@ -293,3 +293,12 @@ def update_goal_profile(profile: str, path: Path | None = None) -> UserConfig:
 def update_show_classification(show: bool, path: Path | None = None) -> UserConfig:
     """Update just the reference-band classification toggle and persist it."""
     return persist_config_update(show_classification=show, path=path)
+
+
+def update_errored_job_retention_days(days: int, path: Path | None = None) -> UserConfig:
+    """Update just the errored-job retention window and persist it.
+
+    Raises ``ValueError`` via ``UserConfig.__post_init__`` if ``days`` is
+    negative — callers should catch and surface a clear error.
+    """
+    return persist_config_update(errored_job_retention_days=days, path=path)
