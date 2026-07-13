@@ -1401,6 +1401,65 @@ def test_sessions_endpoint(client):
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
 
 
+def test_sessions_endpoint_surfaces_errored_jobs_separately(client):
+    """Errored analyses ride in an additive `errored` array — never mixed into
+    `items` — carrying the failure message and audio availability (#348)."""
+    _seed_job(
+        "done-1",
+        status="done",
+        filename="ok.wav",
+        result={"analysis": {}},
+        last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
+    )
+    _seed_job(
+        "err-1",
+        status="error",
+        filename="broken.wav",
+        error="Analysis failed: dispersion crash",
+        last_heartbeat=datetime(2026, 4, 3, 10, tzinfo=UTC).timestamp(),
+    )
+
+    payload = client.get("/api/v1/sessions").json()
+
+    # The done session is the only item; the errored job never pollutes it.
+    assert [i["id"] for i in payload["items"]] == ["done-1"]
+    assert payload["errored"] == [
+        {
+            "id": "err-1",
+            "label": None,
+            "timestamp": "2026-04-03T10:00:00+00:00",
+            "filename": "broken.wav",
+            "error": "Analysis failed: dispersion crash",
+            "has_audio": True,
+        }
+    ]
+
+
+def test_sessions_errored_reports_missing_audio(client):
+    """A retry needs the audio; the errored row says up front when it's gone so
+    the client can offer delete-only (a retry would 404)."""
+    _seed_job("err-noaudio", status="error", filename="gone.wav", error="boom")
+    Path(analysis_runtime._get_job_store().get("err-noaudio").audio_path).unlink()
+
+    errored = client.get("/api/v1/sessions").json()["errored"]
+    row = next(e for e in errored if e["id"] == "err-noaudio")
+    assert row["has_audio"] is False
+
+
+def test_sessions_errored_group_only_on_the_first_page(client):
+    """A paginated scroll through saved sessions must not re-list failures on
+    every page — the errored group rides only the uncursored first page."""
+    from vocal_analyzer.storage.jobs import encode_cursor
+
+    _seed_job("err-page", status="error", filename="x.wav", error="boom")
+
+    first = client.get("/api/v1/sessions").json()
+    assert [e["id"] for e in first["errored"]] == ["err-page"]
+
+    paged = client.get("/api/v1/sessions?cursor=" + encode_cursor("2099-01-01", "zzz")).json()
+    assert paged["errored"] == []
+
+
 def test_sessions_report_missing_audio_sidecar(client):
     """has_audio flips off when the persisted audio file is gone.
 

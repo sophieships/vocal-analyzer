@@ -26,6 +26,7 @@
 
   var state = {
     sessions: [],
+    errored: [],
     activeId: null,
     onSelect: null,
     onDelete: null,
@@ -91,6 +92,48 @@
     });
   }
 
+  // A failed analysis: a quiet, distinct row carrying the error message so a
+  // take that errored server-side is visible (it used to vanish everywhere —
+  // Home's inflight map is page-session-only and the done-list excludes it,
+  // #348) instead of a selectable session. The message is server text rendered
+  // via textContent (el's `text`), never raw HTML.
+  function erroredRow(item) {
+    var name = F.displayName(item);
+    var when = F.dateLabel(item.timestamp);
+    var main = el("div", {
+      class: "lib-row-main lib-row-errmain min-w-0 flex-1",
+      children: [
+        el("span", {
+          class: "font-600 truncate block",
+          text: name,
+          attrs: { title: item.filename || "" },
+        }),
+        el("span", { class: "lib-row-errmsg block mt-0.5", text: item.error || "Analysis failed." }),
+        when
+          ? el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: when })
+          : null,
+      ],
+    });
+    return el("div", {
+      class: "lib-row lib-row-errored",
+      attrs: { "data-errored-id": item.id, role: "listitem" },
+      children: [main],
+    });
+  }
+
+  // The failed-analysis group renders below the saved sessions under its own
+  // quiet heading, so errored takes are visible without reordering or diluting
+  // the saved-session list (#348).
+  function renderErrored() {
+    if (!state.errored.length) return;
+    host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
+    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+    state.errored.forEach(function (item) {
+      list.appendChild(erroredRow(item));
+    });
+    host.appendChild(list);
+  }
+
   function render() {
     while (host.firstChild) host.removeChild(host.firstChild);
     host.classList.toggle("collapsed", state.collapsed);
@@ -127,7 +170,7 @@
         }),
       ],
     }));
-    if (!state.sessions.length) {
+    if (!state.sessions.length && !state.errored.length) {
       if (state.failed) {
         // A failed FIRST load is an error, not an empty library — telling a
         // user with fifty sessions "No recordings yet" buries the failure.
@@ -148,14 +191,19 @@
       }));
       return;
     }
-    // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
-    // selection changes) without rebuilding the rail — a full re-render here
-    // would collapse the rail's scroll position and drop keyboard focus.
-    host.appendChild(el("div", { class: "lib-compare-slot" }));
-    syncCompareSlot();
-    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
-    state.sessions.forEach(function (s) { list.appendChild(row(s)); });
-    host.appendChild(list);
+    if (state.sessions.length) {
+      // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
+      // selection changes) without rebuilding the rail — a full re-render here
+      // would collapse the rail's scroll position and drop keyboard focus.
+      host.appendChild(el("div", { class: "lib-compare-slot" }));
+      syncCompareSlot();
+      var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+      state.sessions.forEach(function (s) { list.appendChild(row(s)); });
+      host.appendChild(list);
+    }
+    // Failed analyses render last, in their own group — a library that is
+    // otherwise empty still surfaces them (they are never "No recordings yet").
+    renderErrored();
   }
 
   // Fill the Compare slot: suggest an A/B pair (B = the open session or the
@@ -192,6 +240,7 @@
     return listing
       .then(function (data) {
         state.sessions = (data && data.items) || [];
+        state.errored = (data && data.errored) || [];
         state.loaded = true;
         state.failed = false;
         render();

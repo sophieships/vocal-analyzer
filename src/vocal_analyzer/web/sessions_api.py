@@ -110,6 +110,13 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
         {
             "items": items,
             "next_cursor": next_cursor,
+            # Errored analyses ride alongside the done sessions as an additive
+            # sibling array — never mixed into ``items`` — so the client can
+            # surface them in a separate "needs attention" group without
+            # polluting the saved-session ordering (#348). They carry no
+            # headlines (there is no result), just enough to render a quiet row
+            # with the failure reason plus retry/delete affordances.
+            "errored": _errored_items(cursor, limit),
             "targets": {
                 "pitch": results_view._target_band(profile, PITCH_METRIC),
                 "resonance": results_view._target_band(profile, RESONANCE_METRIC),
@@ -117,6 +124,35 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             },
         }
     )
+
+
+def _errored_items(cursor: str | None, limit: int) -> list[dict]:
+    """List errored analyze jobs for the library's needs-attention group.
+
+    Only the first page carries the errored group (there is no separate errored
+    cursor — a paginated scroll through saved sessions must not re-list the
+    failures on every page). Errored jobs have no result blob, so ``list``
+    reads only their tiny job.json; one unreadable row is skipped, not fatal.
+    """
+    if cursor:
+        return []
+    jobs, _ = analysis_runtime._get_job_store().list(
+        kind="analyze",
+        status="error",
+        limit=limit,
+        skip_read_errors=True,
+    )
+    return [
+        {
+            "id": job.id,
+            "label": job.label,
+            "timestamp": job.created_at,
+            "filename": job.filename,
+            "error": (job.error or {}).get("message") or "Analysis failed.",
+            "has_audio": _job_has_audio(job),
+        }
+        for job in jobs
+    ]
 
 
 @sessions_router.get("/sessions/{session_id}")

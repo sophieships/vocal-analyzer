@@ -94,6 +94,30 @@ def test_library_rows_carry_a_delete_affordance() -> None:
     assert ".lib-row-del:focus-visible" in css
 
 
+def test_library_surfaces_errored_analyses_in_their_own_group() -> None:
+    """A failed analysis (invisible before #348 — Home's inflight map is
+    page-session-only and the done-list excludes it) renders as a distinct
+    .lib-row-errored row with its error message, under a quiet heading, without
+    reordering or diluting the saved-session list. The message is server text
+    rendered via el's textContent, never raw HTML."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+    css = (STATIC_DIR / "app.css").read_text()
+
+    # Populated from the additive `errored` sibling array, not `items`.
+    assert "state.errored = (data && data.errored) || [];" in source
+    assert "function erroredRow(item)" in source
+    assert "function renderErrored()" in source
+    assert 'class: "lib-row lib-row-errored"' in source
+    # The failure reason is textContent (el `text`), never a raw-HTML setter.
+    assert 'class: "lib-row-errmsg block mt-0.5", text: item.error' in source
+    assert '"data-errored-id": item.id' in source
+    # An errored-only library still surfaces the group (never a false empty state).
+    assert "if (!state.sessions.length && !state.errored.length) {" in source
+
+    assert ".lib-row-errored" in css
+    assert ".lib-errored-head" in css
+
+
 def test_library_rail_collapses_and_remembers_per_device() -> None:
     """The rail folds to a single re-opener so one analysis can own the
     page. Collapse is per-device view state (localStorage, like the theme),
