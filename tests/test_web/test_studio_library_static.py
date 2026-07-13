@@ -23,15 +23,17 @@ def test_library_rail_is_wired_into_the_studio_shell() -> None:
 def test_library_selection_flows_through_app_js() -> None:
     """Clicks report to app.js (which owns the detail pane); session loads
     mark the active row; deletes clear it; the rail refreshes exactly once
-    per event — on delete and on job completion (loadResults must not add a
-    second pass, and the hidden legacy history no longer refreshes at all)."""
+    per event — on delete, on job completion, and on job error (so a retried
+    job that fails AGAIN returns to the Needs-attention group; loadResults
+    must not add a second pass, and the hidden legacy history no longer
+    refreshes at all)."""
     app = (STATIC_DIR / "app.js").read_text()
 
     assert "onSelect: (sessionId) => openSession(sessionId)" in app
     assert "onDelete: (sessionId) => deleteSession(sessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
-    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 2
+    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 3
     assert "history.refresh()" not in app
 
 

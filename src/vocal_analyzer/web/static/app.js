@@ -902,11 +902,16 @@
         }
       },
       onError(info) {
-        if (!isEventCurrent(jobId, eventState)) return;
         if (info.transient) {
-          setStatus('Connection interrupted. Reconnecting...');
+          if (isEventCurrent(jobId, eventState)) setStatus('Connection interrupted. Reconnecting...');
           return;
         }
+        // A job that errors — including a retried job failing AGAIN — must
+        // reappear in the library's "Needs attention" group (retry removed its
+        // errored row optimistically). Mirror the onDone refresh, before the
+        // foreground gate: a background job's failure must repaint the rail too.
+        if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+        if (!isEventCurrent(jobId, eventState)) return;
         let message = info.exhausted
           ? 'Lost connection to the analyzer — reload to retry.'
           : info.message || 'Analysis failed';
