@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import queue
 import time
 from contextlib import ExitStack
@@ -1444,6 +1445,25 @@ def test_sessions_errored_reports_missing_audio(client):
     errored = client.get("/api/v1/sessions").json()["errored"]
     row = next(e for e in errored if e["id"] == "err-noaudio")
     assert row["has_audio"] is False
+
+
+def test_sessions_errored_tolerates_a_malformed_error_blob(client):
+    """job.error comes off disk untyped; a row whose error isn't a dict (a
+    hand-edited or corrupt blob) must degrade to the generic message, never
+    500 the whole library listing."""
+    _seed_job("err-malformed", status="error", filename="weird.wav", error="boom")
+    # Simulate a hand-edited blob: replace the structured error dict with a
+    # bare string directly on disk (the store itself only writes dicts).
+    blob_path = analysis_runtime._get_job_store().jobs_dir / "err-malformed" / "job.json"
+    blob = json.loads(blob_path.read_text())
+    blob["error"] = "not-a-dict"
+    blob_path.write_text(json.dumps(blob))
+
+    resp = client.get("/api/v1/sessions")
+
+    assert resp.status_code == 200
+    row = next(e for e in resp.json()["errored"] if e["id"] == "err-malformed")
+    assert row["error"] == "Analysis failed."
 
 
 def test_sessions_errored_group_only_on_the_first_page(client):

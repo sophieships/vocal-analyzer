@@ -148,7 +148,12 @@ def _errored_items(cursor: str | None, limit: int) -> list[dict]:
             "label": job.label,
             "timestamp": job.created_at,
             "filename": job.filename,
-            "error": (job.error or {}).get("message") or "Analysis failed.",
+            # job.error comes off disk untyped (Job.from_dict passes it
+            # through), so one hand-edited/corrupt blob whose error isn't a
+            # dict must degrade to the generic message here — never 500 the
+            # whole library listing.
+            "error": (job.error.get("message") if isinstance(job.error, dict) else None)
+            or "Analysis failed.",
             "has_audio": _job_has_audio(job),
         }
         for job in jobs

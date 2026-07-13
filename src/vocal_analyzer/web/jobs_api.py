@@ -405,5 +405,8 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": current.status},
             ),
         )
+    # If this submit raises after the transition above, the job is stranded
+    # queued-with-no-worker; the watchdog's stale-heartbeat sweep is the
+    # designed recovery (it flips the job to error, where retry/delete apply).
     analysis_runtime._submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)
