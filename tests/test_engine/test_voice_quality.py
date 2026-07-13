@@ -636,6 +636,22 @@ def test_compute_residual_h1_star_returns_none_constant_rms() -> None:
     assert _compute_residual_h1_star(h1_star, rms) is None
 
 
+def test_compute_residual_h1_star_pins_reference_value() -> None:
+    """Deterministic reference value for the residual-H1* regression math.
+
+    The existing residual tests use random inputs and only assert approx-zero or
+    a loose bound, so a change from median-of-residuals to mean, or dropping the
+    OLS intercept, could slip through. Here H1* = 1.5*rms + 8 with two injected
+    offsets (+2 at index 3, -1 at index 7) over 10 frames. The OLS best fit
+    absorbs most of the offsets; the median residual is -0.10, derived
+    independently via numpy least-squares (not the code under test).
+    """
+    rms = np.array([-40.0, -38.0, -36.0, -34.0, -32.0, -30.0, -28.0, -26.0, -24.0, -22.0])
+    h1_star = np.array([-52.0, -49.0, -46.0, -41.0, -40.0, -37.0, -34.0, -32.0, -28.0, -25.0])
+
+    assert _compute_residual_h1_star(h1_star, rms) == pytest.approx(-0.1)
+
+
 # ── Residual H1* in the extraction pipeline ─────────────────────────────
 
 
@@ -1069,3 +1085,35 @@ def test_extract_ltas_measures_returns_none_when_to_ltas_raises_praat_error(
 
     monkeypatch.setattr(vq_module.praat, "call", _raise_praat)
     assert extract_ltas_measures(_white_noise_sound(seed=12)) is None
+
+
+def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the LTAS spectral-slope fit to a hand-derived reference value.
+
+    The slope is a least-squares fit of the in-band dB values against
+    log2(frequency). Existing tests only exercise the None short-circuits
+    (NaN fit, too-few bins); nothing pins the fitted number, so a change to the
+    frequency basis (e.g. log10 vs log2) or the sign convention would pass CI.
+    Feed 10 known (frequency, dB) bins through a fake praat.call; the slope,
+    computed independently via numpy polyfit over log2 frequencies, is -4.51
+    dB/octave.
+    """
+    import vocal_analyzer.engine.voice_quality as vq_module
+
+    freqs = [100.0, 200.0, 400.0, 600.0, 900.0, 1300.0, 1800.0, 2500.0, 3400.0, 4600.0]
+    db_values = [-20.0, -23.0, -26.0, -28.0, -31.0, -33.0, -36.0, -39.0, -42.0, -45.0]
+
+    def fake_call(_ltas: object, command: str, *args: object) -> object:
+        if command == "Get number of bins":
+            return len(freqs)
+        if command == "Get frequency from bin number":
+            return freqs[int(args[0]) - 1]
+        if command == "Get value in bin":
+            return db_values[int(args[0]) - 1]
+        raise AssertionError(f"unexpected praat command {command!r}")
+
+    monkeypatch.setattr(vq_module.praat, "call", fake_call)
+
+    slope = vq_module._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
+
+    assert slope == pytest.approx(-4.51)
