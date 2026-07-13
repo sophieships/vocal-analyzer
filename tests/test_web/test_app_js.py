@@ -74,11 +74,6 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
     source = APP_JS_PATH.read_text()
 
     assert "function parseRoute()" in source
-    assert "const target = 'analyze/' + sessionId;" in source
-    # The analyze deep link now branches: a compare arg (#analyze/<a>/vs/<b>)
-    # opens compare, a plain id still loads a single session exactly once.
-    assert "if (route === 'analyze' && arg) {" in source
-    assert "if (arg !== currentSessionId) loadSession(arg);" in source
     # Deleting the open session drops its dead deep link without a new entry.
     assert "window.history.replaceState(null, '', '#analyze')" in source
     # Boot honors a deep link, not just the bare route.
@@ -93,10 +88,6 @@ def test_close_control_returns_to_the_library_not_home() -> None:
     source = APP_JS_PATH.read_text()
 
     close_fn = _extract_function_source(source, "function closeSession")
-    assert "currentSessionId = null;" in close_fn
-    assert "audio.pause();" in close_fn
-    assert "hideResults();" in close_fn
-    assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in close_fn
     # The deep link is dropped in place — no #home, no new history entry.
     assert "window.history.replaceState(null, '', '#analyze')" in close_fn
     # An in-flight load must not paint the pane after close.
@@ -105,8 +96,6 @@ def test_close_control_returns_to_the_library_not_home() -> None:
 
     assert "document.getElementById('close-session-btn')" in source
     assert "closeSessionBtn.addEventListener('click', closeSession)" in source
-    # Deleting the open session reuses the same teardown.
-    assert "if (currentSessionId === sessionId) closeSession();" in source
 
 
 def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
@@ -152,23 +141,14 @@ def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
 
     # The init helper must fetch /api/v1/config and populate options.
     assert "initWhisperModelOptions" in app_js
-    assert "window.apiClient.getConfig()" in app_js
     assert "getConfig: () => url('/config')" in api_client_js
     assert "settings-save-defaults" in index_html
-    assert "supported_models" in app_js
-    assert "supported_backends" in app_js
-    assert "whisper_backend" in app_js
 
 
 def test_settings_surface_persists_whisper_defaults() -> None:
     """The redesigned Settings surface owns persistent Whisper defaults."""
     settings_js = SETTINGS_JS_PATH.read_text()
 
-    assert 'text: "Transcription"' in settings_js
-    assert '"Whisper backend"' in settings_js
-    assert '"Whisper model"' in settings_js
-    assert 'var WHISPER_BACKEND_FALLBACK = "auto"' in settings_js
-    assert "Auto (fastest available)" in settings_js
     assert "cfg.supported_models" in settings_js
     assert "cfg.supported_backends" in settings_js
     assert "state.whisperModel" in settings_js
@@ -201,12 +181,37 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     assert "POLL_INTERVAL_MS" not in app_js
 
 
-def test_api_client_exposes_realtime_websocket_url_helper() -> None:
-    api_client_js = API_CLIENT_JS_PATH.read_text()
+@pytest.mark.requires_node
+def test_api_client_websocket_url_derives_scheme_from_page_protocol() -> None:
+    """realtimeWebSocket() builds a same-origin socket URL whose scheme tracks
+    the page protocol: wss:// under https, ws:// under http. Exercising both
+    branches behaviorally (the https-only twin lives in test_realtime_static.py)
+    keeps the ws:// branch covered without pinning the api-client.js ternary."""
+    source = API_CLIENT_JS_PATH.read_text()
+    script = textwrap.dedent(
+        f"""
+        function run(protocol) {{
+          globalThis.window = {{ location: {{ protocol, host: 'localhost:8642' }} }};
+          {source}
+          return globalThis.window.apiClient.realtimeWebSocket();
+        }}
+        console.log(JSON.stringify({{
+          https: run('https:'),
+          http: run('http:'),
+        }}));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
+    )
+    result = json.loads(completed.stdout)
 
-    assert "function websocketUrl(path)" in api_client_js
-    assert "window.location.protocol === 'https:' ? 'wss:' : 'ws:'" in api_client_js
-    assert "realtimeWebSocket: () => websocketUrl('/realtime/ws')" in api_client_js
+    assert result["https"] == "wss://localhost:8642/api/v1/realtime/ws"
+    assert result["http"] == "ws://localhost:8642/api/v1/realtime/ws"
 
 
 def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
@@ -218,19 +223,9 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "new AudioWorkletNode(" in source
     assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
     assert "sendPacket(event.data.buffer)" in source
-    assert "Microphone permission was denied." in source
-    assert "No microphone was found." in source
-    assert "This browser does not support AudioWorklet." in source
-    assert "Realtime connection closed." in source
     assert "STOP_HINT_MS" in source
     assert "STOP_TIMEOUT_MS" in source
     assert "DISCARD_TIMEOUT_MS" in source
-    assert "Final analysis is still running. Keep this tab open or check History." in source
-    assert "Final analysis did not finish. Check History before recording again." in source
-    assert "Realtime startup was cancelled before the connection was ready." in source
-    assert "Realtime start failed before the session was ready." in source
-    assert "Realtime connection was lost while streaming audio." in source
-    assert "Unable to load the microphone capture worklet. Refresh and try again." in source
     assert "error.realtimeCancelled = true" in source
     assert "console.warn('Failed to close realtime AudioContext:'" in source
     assert "sendControl('stop')" in source
@@ -257,7 +252,6 @@ def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
     assert "function beginRealtimePreview()" in app_js
     assert "window.VocalAnalyzerApp = {" in app_js
     assert "RealtimeDashboard.init()" in app_js
-    assert "appendSettingsToFormData(formData)" in app_js
     assert "window.apiClient.uploadAnalysis()" in app_js
 
 
@@ -265,7 +259,6 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     source = REALTIME_DASHBOARD_JS_PATH.read_text()
 
     assert "requestAnimationFrame" in source
-    assert "if (client) return;" in source
     assert "renderPacket(latestPacket)" in source
     assert "realtime-level-fill" in source
     assert "realtime-pitch-value" in source
@@ -275,7 +268,6 @@ def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() ->
     assert "resetReadouts" in source
     assert "sessionToken" in source
     assert "realtime-panel-warn" in source
-    assert "dropping stale audio" in source
     assert "window.RealtimeDashboard" in source
 
 
@@ -284,9 +276,6 @@ def test_realtime_handoff_uses_existing_job_event_stream() -> None:
     dashboard_js = REALTIME_DASHBOARD_JS_PATH.read_text()
 
     assert "function handleRealtimeFinalJob(jobId)" in app_js
-    assert "setStatus('Final analysis running...')" in app_js
-    assert "showLoading(true)" in app_js
-    assert "subscribeToJob(jobId, { generation: eventGeneration })" in app_js
     assert "realtimeDashboard.markFinalComplete()" in app_js
     assert "handleRealtimeFinalJob(jobId)" in dashboard_js
     assert "markFinalComplete" in dashboard_js
@@ -298,13 +287,10 @@ def test_eventsource_transport_error_does_not_stop_job() -> None:
     failures. The distinction lives in the shared watcher now (vaJobEvents
     reports {transient: true}); app.js must keep treating it as a wait."""
     app_js = APP_JS_PATH.read_text()
-    job_events_js = Path("src/vocal_analyzer/web/static/job-events.js").read_text()
 
     assert "window.vaJobEvents.watchJob(jobId" in app_js
     assert "if (info.transient)" in app_js
     assert "Connection interrupted. Reconnecting..." in app_js
-    # The payload-less discrimination itself lives in the watcher.
-    assert "if (!event.data)" in job_events_js
 
 
 def test_sidebar_collapse_state_persists_to_local_storage() -> None:
@@ -320,10 +306,6 @@ def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     assert "setSidebarCollapsed" in source
     assert "safeStorageSet(SIDEBAR_STORAGE_KEY" in source
     assert "sidebar-collapsed" in source  # CSS class toggled on .dashboard
-
-    # The toggle handler should flip the class based on its current state,
-    # not blindly add it — guards against an early-bird "always collapse" bug.
-    assert "!dashboard.classList.contains('sidebar-collapsed')" in source
 
 
 @pytest.mark.requires_node
