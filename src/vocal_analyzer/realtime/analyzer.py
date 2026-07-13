@@ -34,24 +34,58 @@ from vocal_analyzer.realtime.sibilants import (
     sibilant_candidate_from_samples,
 )
 
+# Per-metric analysis windows. Each trades update cadence against estimator
+# variance: the scheduler fires every packet, but each estimator reads a
+# trailing window sized to how much signal that estimator needs to be stable,
+# not to how often we can afford to update. Longer window = steadier reading,
+# more lag before it reflects a change. These are empirically tuned operating
+# points, not cited constants; the values below are exercised behaviorally by
+# tests/test_realtime/test_analyzer.py (e.g.
+# test_streaming_analyzer_handles_common_sample_rates asserts an 80 ms pitch
+# window recovers a 180 Hz tone) rather than pinned by name.
+#
+#   PITCH_WINDOW_S    autocorrelation F0 needs a few periods of the lowest
+#                     supported pitch to lock; 80 ms spans ~7 cycles at
+#                     ~90 Hz, enough to be stable without smearing fast glides.
+#   QUALITY_WINDOW_S  SNR/level stats want more frames to average noise out,
+#                     so 120 ms sits above the pitch window.
+#   RESONANCE_WINDOW_S  LPC formant medians are the noisiest estimate here and
+#                     need the longest horizon; 300 ms is the trailing window
+#                     the accumulator medians over (see realtime/resonance.py).
+#   SIBILANT_FRAME_S  a single 25 ms spectral frame, matching the batch
+#                     detector's FRAME_DURATION_S so live and offline frication
+#                     decisions use the same grid.
 PITCH_WINDOW_S = 0.080
 QUALITY_WINDOW_S = 0.120
 RESONANCE_WINDOW_S = 0.300
 SIBILANT_FRAME_S = 0.025
 
-# Adaptive voicing gate. The absolute floor (RealtimeConfig.min_level_dbfs)
+# Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
+# headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
 # cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
 # and its rumble reads as an ~88 Hz "voice" for a whole session. So track the
 # quietest recent packet RMS and require voicing to clear it by a margin —
 # speech rides well above its own room (soft speech ~12-15 dB, conversation
-# 20+), while steady noise by definition cannot out-climb itself.
+# 20+), while steady noise by definition cannot out-climb itself. The four
+# constants below are empirically tuned, each pinned by a regression test in
+# tests/test_realtime/test_analyzer.py added with that commit.
+#
+# 10 s of rolling packet RMS: long enough to hold a genuine quiet frame
+# between phrases, short enough to follow a changing room. Pinned behaviorally
+# by test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor.
 NOISE_FLOOR_WINDOW_S = 10.0
+# 10 dB of required headroom over the tracked room floor: below the soft-speech
+# margin (~12-15 dB) so real speech still passes, above steady noise's own
+# self-margin (~0 dB) so it stays gated. Pinned by
+# test_streaming_analyzer_noise_floor_gates_room_above_absolute_floor.
 NOISE_FLOOR_MARGIN_DB = 10.0
 # The adaptive gate never rises above this, so continuous loud input (no
-# quiet frame left in the window) cannot gate itself.
+# quiet frame left in the window) cannot gate itself. Pinned by
+# test_streaming_analyzer_loud_continuous_input_never_gates_itself.
 ADAPTIVE_GATE_CEILING_DBFS = -30.0
 # Frames below this RMS are digital silence (mic warm-up zeros), not room
 # tone; letting them anchor the floor would disable the gate for a window.
+# Pinned by test_streaming_analyzer_warmup_silence_cannot_anchor_the_noise_floor.
 NOISE_FLOOR_MIN_RMS = 1e-5
 
 
