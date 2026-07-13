@@ -134,9 +134,10 @@ def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
         optimize_ceiling=False,
     )
     assert result.whole_recording is not None
-    # A sine wave won't have realistic formants, but values should be non-zero
-    assert result.f1_median >= 0
+    # A sine wave won't have realistic formants, but voiced frames must yield a
+    # positive F1 median (the 0.0 fallback only fires when nothing is voiced).
     assert result.num_voiced_frames > 0
+    assert result.f1_median > 0
     assert result.formant_ceiling_hz == 5500.0
 
 

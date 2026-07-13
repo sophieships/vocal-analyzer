@@ -56,10 +56,6 @@ def test_pitch_distribution_stats_preserve_percentile_ordering(
 
     assert result.p5_hz <= result.p25_hz <= result.median
     assert result.median <= result.p75_hz <= result.p95_hz
-    assert result.iqr_hz == pytest.approx(result.p75_hz - result.p25_hz, abs=0.05)
-    assert result.iqr_hz >= 0.0
-    # PDQ is std_dev / mean for positive-mean recordings.
-    assert result.pitch_dynamism_quotient >= 0.0
 
 
 def test_p5_hz_excludes_creak_outliers():

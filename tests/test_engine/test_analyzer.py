@@ -1165,7 +1165,13 @@ def test_analyze_sound_adds_expected_measurement_warnings(
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
-    assert len(result.measurement_warnings) == 3
+    warnings = result.measurement_warnings
+    # One warning per triggered condition (analyzer.py:222-240): F0 > 200 Hz
+    # Burg caution, F0 > 175 Hz voice-quality caveat, and F0 close to F1
+    # source-filter coupling.
+    assert any("High F0" in w for w in warnings)
+    assert any("above 175 Hz" in w for w in warnings)
+    assert any("source-filter coupling" in w for w in warnings)
 
 
 def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
