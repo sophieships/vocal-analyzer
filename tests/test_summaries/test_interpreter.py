@@ -300,6 +300,30 @@ def test_summary_masculine_reference_uses_classification_lead() -> None:
     assert "tracking-only profile is active" not in summary.lower()
 
 
+def test_summary_profile_override_drives_classification_language() -> None:
+    """generate_summary's optional ``profile`` overrides the classification the
+    prose is built from (the web read path passes the live resolved profile so
+    a saved session's summary reflects the same bands its metrics were rebuilt
+    through — #346). The stored goal_profile is ignored when a profile is
+    passed."""
+    from vocal_analyzer.models.profiles import get_profile
+
+    # A feminine-profile result summarized through the feminine profile names a
+    # reference band; through the tracking-only profile it goes value-only.
+    result = _make_result(pitch_median=210.0)
+    result.goal_profile = "feminine_reference"
+
+    feminine = generate_summary(result, profile=get_profile("feminine_reference"))
+    assert "falls within the current" in feminine
+
+    tracking = generate_summary(result, profile=get_profile("custom_tracking_only"))
+    assert "falls within the current" not in tracking
+    assert "without a reference-band overlay" in tracking
+
+    # Omitting profile falls back to the stored goal_profile (behavior-preserving).
+    assert generate_summary(result) == feminine
+
+
 def test_summary_default_profile_matches_explicit_feminine_reference() -> None:
     """Default goal_profile and explicit feminine_reference must produce identical leads."""
     default_result = _make_result(pitch_median=210.0)

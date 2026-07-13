@@ -208,6 +208,13 @@ def _get_job_response(job_id: str) -> JSONResponse:
         # multi-MB response and letting result keys shadow envelope fields
         # (status/error/label). Frontend consumers read data.result, so the merge
         # is dropped: the envelope always wins and the blob is sent once.
+        #
+        # Intentional: this serves the AT-ANALYSIS-TIME payload verbatim
+        # (metrics, evidence_status, and summary as computed when the job ran).
+        # Unlike GET /sessions/{id}, in-flight job views are NOT rebuilt through
+        # the live profile — they show the just-produced result of THIS run, so
+        # a later preference change must not retro-edit it here (#346). Saved
+        # sessions get the read-time refresh (results_view._result_with_live_metrics).
         payload["result"] = job.result
     return JSONResponse(payload)
 

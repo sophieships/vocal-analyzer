@@ -22,6 +22,7 @@ from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
+    VoiceGoalProfile,
     get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
@@ -283,7 +284,9 @@ def _classification_aware_lead(
     )
 
 
-def generate_summary(result: AnalysisResult) -> str:
+def generate_summary(
+    result: AnalysisResult, profile: VoiceGoalProfile | None = None
+) -> str:
     """Generate a brief data-only summary paragraph for an analysis result.
 
     The summary respects ``result.goal_profile``. A profile with no metrics
@@ -291,8 +294,17 @@ def generate_summary(result: AnalysisResult) -> str:
     only lead paragraph and skips reference-band language. Reference
     profiles use their selected band data — today, all reference profiles
     share band values, so only labels and target differ.
+
+    ``profile`` overrides the profile the classification language is built
+    from. It defaults to the analysis-time profile (``result.goal_profile``),
+    but the web read path passes the *live resolved* profile so a saved
+    session's summary reflects the same target bands its metrics were rebuilt
+    through (target-band overrides can shift a value across a band edge, and
+    the stale summary must not keep the analysis-time classification). See
+    ``results_view._result_with_live_metrics`` (#346, extends the #344 funnel).
     """
-    profile = get_profile(result.goal_profile)
+    if profile is None:
+        profile = get_profile(result.goal_profile)
     parts: list[str] = []
 
     if not profile.classify_metrics:
