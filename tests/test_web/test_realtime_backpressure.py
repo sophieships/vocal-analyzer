@@ -250,8 +250,11 @@ def test_realtime_websocket_wall_timeout_releases_session_slot(monkeypatch) -> N
             }
         )
         assert websocket.receive_json()["type"] == "started"
-        time.sleep(0.08)
-        message = _receive_json_with_timeout(websocket, timeout_s=1.0)
+        # Poll on a monotonic deadline (like the rest of this file) instead of a
+        # fixed sleep timed to the 0.05 s wall timeout: the server pushes the
+        # timeout error asynchronously, so we wait for it to arrive rather than
+        # guessing how long that takes.
+        message = _receive_until(websocket, "error", timeout_s=1.0)
 
     assert message["type"] == "error"
     assert message["error"]["code"] == "realtime_timeout"
