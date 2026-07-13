@@ -2538,6 +2538,99 @@ def test_reconcile_tolerates_a_corrupt_completed_blob(client):
     assert analysis_runtime._get_job_snapshot("abandoned1")["status"] == "error"
 
 
+_DAY_SECONDS = 24 * 60 * 60
+
+
+def test_retention_sweep_prunes_errored_jobs_past_the_window(client, caplog):
+    """An errored job older than the retention window is deleted with its audio,
+    and the destructive delete is logged (#342)."""
+    seeded_at = 1_000_000.0
+    _seed_job("err-old", status="error", error="boom", last_heartbeat=seeded_at)
+    audio = Path(analysis_runtime._get_job_store().get("err-old").audio_path)
+    assert audio.exists()
+
+    with caplog.at_level("WARNING"):
+        analysis_runtime.prune_errored_jobs(
+            retention_days=14, now=seeded_at + 15 * _DAY_SECONDS
+        )
+
+    assert analysis_runtime._get_job_store().get("err-old") is None
+    assert not audio.exists()
+    assert any("deleted errored job err-old" in rec.message for rec in caplog.records)
+
+
+def test_retention_sweep_deletes_at_exactly_the_boundary(client):
+    """A job updated exactly N days ago is on the reclaim side of the cutoff."""
+    seeded_at = 1_000_000.0
+    _seed_job("err-boundary", status="error", error="boom", last_heartbeat=seeded_at)
+
+    analysis_runtime.prune_errored_jobs(
+        retention_days=14, now=seeded_at + 14 * _DAY_SECONDS
+    )
+
+    assert analysis_runtime._get_job_store().get("err-boundary") is None
+
+
+def test_retention_sweep_keeps_errored_jobs_inside_the_window(client):
+    """A recently errored job stays put — the sweep only reclaims old failures."""
+    seeded_at = 1_000_000.0
+    _seed_job("err-fresh", status="error", error="boom", last_heartbeat=seeded_at)
+
+    analysis_runtime.prune_errored_jobs(
+        retention_days=14, now=seeded_at + 1 * _DAY_SECONDS
+    )
+
+    assert analysis_runtime._get_job_store().get("err-fresh") is not None
+
+
+def test_retention_sweep_never_touches_non_errored_jobs(client):
+    """Held/queued/analyzing/done jobs are immune however old they are — only
+    ``error`` rows are reclaimed, so the sweep can't eat live or saved audio."""
+    seeded_at = 1_000_000.0
+    for job_id, status in (
+        ("keep-held", "held"),
+        ("keep-queued", "queued"),
+        ("keep-analyzing", "analyzing"),
+        ("keep-done", "done"),
+    ):
+        _seed_job(job_id, status=status, last_heartbeat=seeded_at)
+
+    analysis_runtime.prune_errored_jobs(
+        retention_days=14, now=seeded_at + 999 * _DAY_SECONDS
+    )
+
+    store = analysis_runtime._get_job_store()
+    for job_id in ("keep-held", "keep-queued", "keep-analyzing", "keep-done"):
+        assert store.get(job_id) is not None, job_id
+
+
+def test_retention_sweep_disabled_when_retention_is_zero(client):
+    """retention_days=0 disables the sweep entirely (keep until deleted by hand)."""
+    seeded_at = 1_000_000.0
+    _seed_job("err-zero", status="error", error="boom", last_heartbeat=seeded_at)
+
+    analysis_runtime.prune_errored_jobs(
+        retention_days=0, now=seeded_at + 999 * _DAY_SECONDS
+    )
+
+    assert analysis_runtime._get_job_store().get("err-zero") is not None
+
+
+def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
+    """With no explicit argument the sweep resolves the window from config."""
+    from vocal_analyzer.cli.config import UserConfig
+
+    monkeypatch.setattr(
+        analysis_runtime, "load_config", lambda: UserConfig(errored_job_retention_days=7)
+    )
+    seeded_at = 1_000_000.0
+    _seed_job("err-cfg", status="error", error="boom", last_heartbeat=seeded_at)
+
+    analysis_runtime.prune_errored_jobs(now=seeded_at + 8 * _DAY_SECONDS)
+
+    assert analysis_runtime._get_job_store().get("err-cfg") is None
+
+
 def test_list_sessions_skips_unreadable_session_and_keeps_the_rest(client):
     """M5: a single corrupt session blob must not 500 the whole session list;
     the readable sessions still come back."""

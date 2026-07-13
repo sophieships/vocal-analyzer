@@ -43,6 +43,9 @@ def show() -> None:
     console.print(f"whisper_backend = [bold]{config.whisper_backend}[/bold]")
     console.print(f"goal_profile  = [bold]{config.goal_profile}[/bold]")
     console.print(f"show_classification = [bold]{str(config.show_classification).lower()}[/bold]")
+    console.print(
+        f"errored_job_retention_days = [bold]{config.errored_job_retention_days}[/bold]"
+    )
 
 
 @set_app.command("whisper-model")

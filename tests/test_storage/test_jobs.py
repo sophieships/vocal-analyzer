@@ -438,6 +438,20 @@ def test_list_active_returns_only_non_terminal_rows_without_blob_reads(tmp_path:
     assert all(isinstance(row.updated_at, str) for row in active)
 
 
+def test_list_by_status_returns_only_matching_rows_without_blob_reads(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="queued1", input={}))
+    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
+    store.create(Job.new(id="err2", input={}).with_updates(status="error", phase="error"))
+    _done_session(store, "done1")
+
+    errored = store.list_by_status("error", kind="analyze")
+
+    assert {row.id for row in errored} == {"err1", "err2"}
+    assert {row.status for row in errored} == {"error"}
+    assert all(isinstance(row.updated_at, str) for row in errored)
+
+
 def test_write_blob_leaves_no_tmp_when_replace_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

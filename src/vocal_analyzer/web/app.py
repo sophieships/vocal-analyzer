@@ -13,7 +13,10 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
-from vocal_analyzer.web.analysis_runtime import reconcile_abandoned_jobs
+from vocal_analyzer.web.analysis_runtime import (
+    prune_errored_jobs,
+    reconcile_abandoned_jobs,
+)
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
@@ -141,6 +144,10 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(realtime_router, prefix="/api/v1")
 
     app.router.on_startup.append(reconcile_abandoned_jobs)
+    # Reclaim errored-job directories older than the retention window on boot
+    # (#342). Runs after reconcile so any jobs it just flipped to ``error`` are
+    # freshly stamped and safe from this pass; only genuinely old errors go.
+    app.router.on_startup.append(prune_errored_jobs)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

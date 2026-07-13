@@ -599,6 +599,59 @@ def reconcile_abandoned_jobs() -> None:
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
 
 
+def prune_errored_jobs(retention_days: int | None = None, now: float | None = None) -> None:
+    """Delete errored analyze jobs (and their audio) older than the retention window.
+
+    Errored analyses — failed runs, watchdog-flipped stalls, reconcile-flipped
+    restarts — are terminal and otherwise keep their directories (including any
+    audio) forever (#342). This sweep reclaims them once they are older than
+    ``retention_days`` (from ``config.errored_job_retention_days``; 0 disables
+    the sweep). It is wired on startup like :func:`reconcile_abandoned_jobs`.
+
+    Only ``error`` rows are ever touched — never held/queued/analyzing/done —
+    and each delete is status-guarded (:meth:`JobStore.delete_if_status`), so a
+    concurrent retry that just flipped a job back to ``queued`` keeps its audio.
+    Deleting user audio is destructive, so every reclaimed job is logged.
+
+    ``retention_days``/``now`` are injectable for tests; production reads the
+    config and the wall clock. Age is measured from ``updated_at`` (when the job
+    entered ``error``); a job exactly ``retention_days`` old is reclaimed.
+    """
+    if retention_days is None:
+        retention_days = load_config().errored_job_retention_days
+    if retention_days <= 0:
+        # 0 (or a defensively-clamped negative) disables the sweep — keep every
+        # errored job until it is deleted by hand.
+        return
+    current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
+    cutoff = current_time - timedelta(days=retention_days)
+    try:
+        errored = _get_job_store().list_by_status("error", kind="analyze")
+    except (OSError, sqlite3.Error):
+        logger.exception("Retention sweep skipped after a storage read failure.")
+        return
+    for row in errored:
+        try:
+            updated_at = datetime.fromisoformat(row.updated_at)
+        except ValueError:
+            logger.warning("Retention sweep: job %s has invalid updated_at.", row.id)
+            continue
+        if updated_at > cutoff:
+            continue
+        try:
+            if _get_job_store().delete_if_status(row.id, "error"):
+                logger.warning(
+                    "Retention sweep: deleted errored job %s (and its audio) — "
+                    "errored for >%d days.",
+                    row.id,
+                    retention_days,
+                )
+        except (OSError, sqlite3.Error):
+            # Isolate the sweep: one failed delete (e.g. a locked DB) must not
+            # abort reclaiming the remaining errored jobs.
+            logger.exception("Retention sweep: failed to delete errored job %s.", row.id)
+
+
 def shutdown_resources() -> None:
     """Clean up executor threads and temporary upload artifacts."""
     _executor.shutdown(wait=False, cancel_futures=True)

@@ -591,6 +591,31 @@ class JobStore:
             for row in rows
         ]
 
+    def list_by_status(
+        self, status: JobStatus, *, kind: JobKind | None = None
+    ) -> builtins.list[ActiveJobRow]:
+        """Return lightweight rows (id/status/updated_at) for one status.
+
+        A pure index scan, no blob reads — the retention sweep only needs
+        id + updated_at to decide whether an errored job is old enough to
+        reclaim. Mirrors :meth:`list_active` (which filters the complement).
+        """
+        clauses = ["status = ?"]
+        params: list[Any] = [status]
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        where = " WHERE " + " AND ".join(clauses)
+        rows = (
+            self._connect()
+            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
+            .fetchall()
+        )
+        return [
+            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
+            for row in rows
+        ]
+
     def _headline_from_row(self, row: sqlite3.Row) -> SessionHeadline | None:
         # The pre-denormalization listing went through get(), which returns
         # None for a missing blob — so an orphaned index row (crash between
