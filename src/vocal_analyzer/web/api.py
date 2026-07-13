@@ -84,6 +84,22 @@ async def auth_status(request: Request) -> JSONResponse:
     return JSONResponse({"required": secret is not None})
 
 
+@router.post("/auth/check")
+async def auth_check() -> JSONResponse:
+    """Authenticated no-op for verifying a stored access key.
+
+    A POST under ``/api/``, so the shared-secret middleware guards it exactly
+    like a real write: the Settings surface fires one request here after the
+    user pastes a key and reads the status — 200 means the key works, 401/403
+    means it does not. A dedicated no-op is used instead of an "idempotent"
+    write like ``PATCH /preferences {}`` because that still takes the
+    preferences file lock and rewrites the file; this route has zero side
+    effects by construction. With no secret configured it returns 200 for
+    anything, which is the honest answer ("this server accepts your writes").
+    """
+    return JSONResponse({"ok": True})
+
+
 # Intentionally untyped response maps in #398: docs-links, evidence-status,
 # and ui/catalog have dynamic keys and would require RootModel plus nested DTOs
 # that duplicate their builders. Preferences are also intentionally untyped:
