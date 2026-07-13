@@ -71,7 +71,9 @@ const withAttrs = el('a', { attrs: { href: '#x', 'aria-label': 'go' } });
 assert.strictEqual(withAttrs.attributes.href, '#x', 'attrs href');
 assert.strictEqual(withAttrs.attributes['aria-label'], 'go', 'attrs aria-label');
 
-// style -> setAttribute('style', ...); undefined/empty is skipped (studio.js:341)
+// style -> setAttribute('style', ...); falsy is skipped — surfaces pass
+// `style: undefined` for the "no inline style" case and must not end up
+// with a literal style="undefined" on the node
 assert.strictEqual(el('div', { style: 'color:red' }).attributes.style, 'color:red', 'style set');
 assert.ok(!('style' in el('div', { style: undefined }).attributes), 'undefined style skipped');
 assert.ok(!('style' in el('div', {}).attributes), 'missing style skipped');
