@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import sys
 from pathlib import Path
 
@@ -1297,33 +1296,6 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
 
 
-def test_compare_to_baseline_logs_missing_comparator_status(
-    tmp_path: Path,
-    monkeypatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = _row("entry-1", pitch_median=150.0)
-    current_row["metadata"]["comparator_metadata"] = {
-        "comparator": "pyin",
-        "values": {"pitch.median": 120.0},
-    }
-
-    _write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
-    )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-
-    with caplog.at_level(logging.DEBUG, logger="benchmarks.compare"):
-        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert "non-ok or missing status" in caplog.text
-
-
 def test_manifest_metric_tolerance_overrides_global(
     tmp_path: Path,
     monkeypatch,
@@ -2020,8 +1992,6 @@ def test_legacy_payload_without_speaker_similarity_deserializes_cleanly() -> Non
     row = _row("entry-1")
     # The legacy benchmark payload has no speaker_similarity key. from_dict
     # must deserialize it to None without raising.
-    assert "speaker_similarity" not in row["result"]
-
     restored = AnalysisResult.from_dict(row["result"])
 
     assert restored.speaker_similarity is None

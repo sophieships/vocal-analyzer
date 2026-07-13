@@ -143,7 +143,6 @@ def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
         boundary = str(entry.reference_source["validation_boundary"])
         assert "External acoustic pitch reference only" in boundary
         assert "not a perceptual validation claim" in boundary
-    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
 
 
 def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:

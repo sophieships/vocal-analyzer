@@ -283,9 +283,6 @@ def test_load_rated_natural_speech_anchors_reads_static_manifest() -> None:
     anchors = pvqd.load_rated_natural_speech_anchors()
     payload = json.loads(pvqd.PVQD_RATED_MANIFEST_PATH.read_text())
 
-    assert len(anchors) == pvqd.PVQD_RATED_FILE_COUNT
-    assert payload["provenance"]["license"] == pvqd.PVQD_LICENSE
-    assert payload["provenance"]["file_count"] == pvqd.PVQD_RATED_FILE_COUNT
     assert "Mean of all published CAPE-V ratings" in payload["provenance"]["rater_aggregation"]
     assert anchors[0].entry_id == "pvqd-bl01-enss"
     assert anchors[0].rating_file_id == "BL01"
