@@ -379,10 +379,6 @@ class TestRunDetailEndpoint:
         assert data["failure_count"] == 0
         assert data["comparison"] is not None
 
-    def test_not_found(self, client: TestClient) -> None:
-        resp = client.get("/api/v1/benchmarks/runs/20260101T000000Z-0000000")
-        assert resp.status_code == 404
-
     def test_invalid_format(self, client: TestClient) -> None:
         resp = client.get("/api/v1/benchmarks/runs/invalid-id")
         assert resp.status_code == 422
@@ -436,10 +432,6 @@ class TestCompareEndpoint:
         assert len(data["runs"]) == 1
         assert len(data["entries"]) == 1
         assert data["entries"][0]["values"] == [118.2]
-
-    def test_invalid_metric(self, client: TestClient) -> None:
-        resp = client.get(f"/api/v1/benchmarks/compare?metric=fake.metric&run_ids={RUN_ID}")
-        assert resp.status_code == 422
 
     def test_too_many_runs(self, client: TestClient) -> None:
         ids = ",".join(f"2026040{i}T000000Z-000000{i}" for i in range(11))

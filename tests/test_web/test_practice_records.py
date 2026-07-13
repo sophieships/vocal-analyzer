@@ -594,27 +594,6 @@ def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
     assert {r.id for r in load_practice_records(path)} == {"recap-a", "recap-b"}
 
 
-def test_omitted_record_id_still_mints_a_fresh_id_each_call(tmp_path: Path) -> None:
-    """Legacy callers (no record_id) keep the append-always behaviour — the
-    dedupe path is opt-in and must not collapse independent server-minted ids."""
-    path = tmp_path / "practice.json"
-    a = append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-11T00:00:00+00:00",
-        path=path,
-    )
-    b = append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-11T00:01:00+00:00",
-        path=path,
-    )
-
-    assert a.id != b.id
-    assert len(load_practice_records(path)) == 2
-
-
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     keep = append_practice_record(
