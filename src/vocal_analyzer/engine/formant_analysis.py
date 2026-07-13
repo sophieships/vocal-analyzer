@@ -84,11 +84,25 @@ def _score_formant_track(
     Lower scores indicate smoother (more physically plausible) formant tracks.
     Each NaN/missing value adds a fixed penalty.
 
+    The per-formant roughness is **median-normalized** before summing: each
+    track's squared frame-to-frame diffs are divided by that track's median
+    frequency squared, so every formant contributes a dimensionless *relative*
+    roughness. Without this, raw-Hz squared diffs let F3 (the highest-frequency,
+    largest-absolute-magnitude formant) dominate the sum, and because a lower
+    Burg ceiling compresses every formant toward lower absolute frequencies it
+    systematically accrues a smaller raw-Hz cost — biasing the corridor search
+    toward lower ceilings regardless of true track smoothness (issue #432). This
+    matches the per-formant normalization in the Escudero et al. corridor
+    method that ``select_formant_ceiling_corridor`` implements. Median (rather
+    than per-frame log-Hz) normalization uses one robust scale per track, so a
+    single outlier frame cannot rescale its neighbours' contributions.
+
     Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
-    an out-of-band reading (the #421 case) already inflates the squared-diff
-    roughness cost enormously, so the ceiling that produced it loses the search
-    on its own. Only NaNs are penalized here; the extraction paths apply the
-    stricter ceiling guard once a ceiling has been chosen.
+    an out-of-band reading (the #421 case) still inflates the *relative*
+    roughness cost enormously — a 14 kHz spike against a ~2.8 kHz median is a
+    several-hundred-percent jump — so the ceiling that produced it still loses
+    the search on its own. Only NaNs are penalized here; the extraction paths
+    apply the stricter ceiling guard once a ceiling has been chosen.
     """
     total_cost = 0.0
 
@@ -99,7 +113,15 @@ def _score_formant_track(
         valid = values[~nan_mask]
         if len(valid) > 1:
             diffs = np.diff(valid)
-            total_cost += float(np.sum(diffs**2))
+            median = float(np.median(valid))
+            # Normalize per formant so tracks are compared on relative
+            # (dimensionless) roughness. Guard a non-positive median — real
+            # formants are positive, but a degenerate track falls back to the
+            # raw-Hz cost rather than dividing by zero.
+            if median > 0.0:
+                total_cost += float(np.sum((diffs / median) ** 2))
+            else:
+                total_cost += float(np.sum(diffs**2))
 
     return total_cost
 

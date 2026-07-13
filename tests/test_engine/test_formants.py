@@ -662,6 +662,65 @@ def test_corridor_score_prefers_smoother_tracks():
     assert smooth_score < jumpy_score
 
 
+def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
+    """Per-formant normalization removes the raw-Hz lower-ceiling bias (#432).
+
+    Two candidate analyses are compared frame-for-frame:
+
+    * ``HIGH`` — correct-scale formants that are *smooth* in relative terms
+      (each formant wobbles ~5 % around its median).
+    * ``LOW`` — the same shape compressed toward lower absolute frequencies
+      (as a lower Burg ceiling would do) and genuinely *rougher* in relative
+      terms (~7-8 % wobble), yet with **smaller absolute** Hz jumps.
+
+    The raw-Hz squared-diff cost (the pre-#432 behaviour) wrongly prefers
+    ``LOW`` because its absolute jumps are smaller; the median-normalized cost
+    correctly prefers the relatively smoother ``HIGH`` track.
+    """
+
+    class _TrackFormant:
+        """Fake ``parselmouth.Formant`` replaying per-index value arrays by frame."""
+
+        def __init__(self, tracks: dict[int, list[float]]):
+            self._tracks = tracks
+            self._time_index: dict[float, int] = {}
+
+        def get_value_at_time(self, formant_index: int, time: float) -> float:
+            # Map each distinct timestamp to a stable frame index so repeated
+            # per-formant sweeps read the same frame.
+            idx = self._time_index.setdefault(time, len(self._time_index) % 6)
+            return self._tracks[formant_index][idx]
+
+    def _raw_hz_cost(formant: _TrackFormant, times: np.ndarray) -> float:
+        cost = 0.0
+        for fi in (1, 2, 3):
+            values = np.array([formant.get_value_at_time(fi, t) for t in times])
+            cost += float(np.sum(np.diff(values) ** 2))
+        return cost
+
+    # Six frames, alternating high/low around each formant's median.
+    high = _TrackFormant(
+        {
+            1: [820, 780, 820, 780, 820, 780],  # median 800, |Δ|=40  (5.0 %)
+            2: [1850, 1750, 1850, 1750, 1850, 1750],  # median 1800, |Δ|=100 (5.6 %)
+            3: [2960, 2840, 2960, 2840, 2960, 2840],  # median 2900, |Δ|=120 (4.1 %)
+        }
+    )
+    low = _TrackFormant(
+        {
+            1: [415, 385, 415, 385, 415, 385],  # median 400, |Δ|=30  (7.5 %)
+            2: [935, 865, 935, 865, 935, 865],  # median 900, |Δ|=70  (7.8 %)
+            3: [1445, 1355, 1445, 1355, 1445, 1355],  # median 1400, |Δ|=90 (6.4 %)
+        }
+    )
+    times = np.linspace(0.1, 0.6, 6)
+
+    # Pre-#432 raw-Hz cost picks the wrong (relatively rougher) LOW candidate…
+    assert _raw_hz_cost(low, times) < _raw_hz_cost(high, times)
+    # …while the shipped median-normalized cost picks the smoother HIGH one.
+    assert _score_formant_track(high, times) < _score_formant_track(low, times)
+
+
 def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
     caplog: pytest.LogCaptureFixture,
 ):
