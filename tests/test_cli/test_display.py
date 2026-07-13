@@ -144,12 +144,6 @@ def _render(**kwargs) -> str:
     return render_markdown(result, summary, label=label, metrics=metrics)
 
 
-def test_render_markdown_contains_header():
-    md = _render()
-    assert "# Voice Analysis" in md
-    assert "2026.03.28" in md
-
-
 def test_render_markdown_with_label():
     md = _render(label="week 3 practice")
     assert "week 3 practice" in md

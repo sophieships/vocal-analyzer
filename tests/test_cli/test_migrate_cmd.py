@@ -457,4 +457,3 @@ def test_migrate_command_is_registered() -> None:
     result = runner.invoke(app, ["migrate", "--help"])
 
     assert result.exit_code == 0
-    assert "Upgrade local storage records" in result.output

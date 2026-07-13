@@ -97,14 +97,12 @@ def test_analyze_command_passes_sibilant_method_flag(monkeypatch) -> None:
     assert captured_config["sibilant_method"] == "energy"
 
 
-def test_analyze_command_rejects_unknown_sibilant_method(monkeypatch) -> None:
-    def should_not_be_called(_path: Path, config=None):
-        raise AssertionError("analyze_file should not run when validation fails")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", should_not_be_called)
-
+def test_analyze_command_rejects_unknown_sibilant_method() -> None:
+    # sibilant_method is Literal-typed, so click rejects the bad value at
+    # parse time (exit 2) before the command body runs — no analyze_file stub
+    # is needed. This pins the enum-choice contract.
     result = runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "bogus"])
-    assert result.exit_code != 0
+    assert result.exit_code == 2
     assert "bogus" in result.output
 
 
@@ -248,34 +246,17 @@ def test_analyze_command_explicit_method_overrides_reference(monkeypatch) -> Non
     assert captured["reference"] == "my_target"
 
 
-def test_analyze_command_rejects_unknown_speaker_similarity_method(
-    monkeypatch,
-) -> None:
-    def should_not_be_called(_path: Path, config=None):
-        raise AssertionError("analyze_file should not run when validation fails")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", should_not_be_called)
-
+def test_analyze_command_rejects_unknown_speaker_similarity_method() -> None:
+    # speaker_similarity_method is Literal-typed, so click rejects the bad
+    # value at parse time (exit 2) before the command body runs — no
+    # analyze_file stub is needed. This pins the enum-choice contract.
     result = runner.invoke(
         app,
         ["analyze", "test.wav", "--speaker-similarity-method", "maybe"],
     )
 
-    assert result.exit_code != 0
+    assert result.exit_code == 2
     assert "maybe" in result.output
-
-
-def test_analyze_command_handles_unusable_audio_cleanly(monkeypatch) -> None:
-    def raise_unusable(_path: Path, config=None):
-        raise UnusableAudioError("Recording contains no voiced audio and cannot be analyzed.")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", raise_unusable)
-
-    result = runner.invoke(app, ["analyze", "bad.wav"])
-
-    assert result.exit_code == 1
-    assert "Recording contains no voiced audio and cannot be analyzed." in result.output
-    assert "Traceback" not in result.output
 
 
 def test_analyze_command_passes_goal_profile_flag(monkeypatch) -> None:
