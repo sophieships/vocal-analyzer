@@ -28,12 +28,18 @@ def _connect_ok(client: TestClient, headers: dict[str, str] | None) -> None:
 
 
 def _connect_rejected(client: TestClient, headers: dict[str, str]) -> None:
-    """A handshake the server closes before accept raises on entry."""
+    """A refused handshake is accepted then closed with 1008 (policy violation).
+
+    Accept-then-close (rather than rejecting the handshake outright) is what
+    delivers the 1008 code to a browser's ``onclose`` — a pre-accept rejection
+    surfaces as an opaque 1006 the client cannot attribute to origin policy.
+    """
     with (
-        pytest.raises(WebSocketDisconnect),
+        pytest.raises(WebSocketDisconnect) as excinfo,
         client.websocket_connect(WS_PATH, headers=headers) as ws,
     ):
         ws.receive_text()
+    assert excinfo.value.code == 1008
 
 
 def test_secret_disabled_allows_cross_origin() -> None:
@@ -63,3 +69,21 @@ def test_secret_enabled_rejects_cross_origin() -> None:
 def test_secret_enabled_rejects_opaque_origin() -> None:
     with TestClient(create_app(shared_secret=SECRET)) as client:
         _connect_rejected(client, {"origin": "null"})
+
+
+def test_secret_enabled_allows_forwarded_host_match() -> None:
+    # A proxy that rewrites Host but forwards the browser-facing host in
+    # X-Forwarded-Host must not break a legitimate same-origin handshake.
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        _connect_ok(
+            client,
+            {"origin": "https://phone.tail.ts.net", "x-forwarded-host": "phone.tail.ts.net"},
+        )
+
+
+def test_secret_enabled_forwarded_host_does_not_admit_cross_origin() -> None:
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        _connect_rejected(
+            client,
+            {"origin": CROSS_ORIGIN, "x-forwarded-host": "phone.tail.ts.net"},
+        )

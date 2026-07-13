@@ -12,11 +12,16 @@ Plus unit coverage for the pure helpers.
 
 from __future__ import annotations
 
+import logging
 from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.security import (
     AUTH_HEADER,
@@ -76,6 +81,74 @@ def test_is_same_origin_websocket() -> None:
     assert is_same_origin_websocket("https://evil.example", "host.ts.net") is False
     # Opaque origin (sandboxed iframe).
     assert is_same_origin_websocket("null", "host.ts.net") is False
+
+
+def test_is_same_origin_websocket_forwarded_host_fallback() -> None:
+    # A proxy that rewrites Host (docker port-map, reverse-proxy configs that
+    # pin the upstream Host) keeps the browser-facing host in X-Forwarded-Host.
+    assert (
+        is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "host.ts.net") is True
+    )
+    # Comma-separated chain: the first entry is the client-facing host.
+    assert (
+        is_same_origin_websocket(
+            "https://host.ts.net", "127.0.0.1:8642", "host.ts.net, inner.proxy"
+        )
+        is True
+    )
+    # Cross-site stays cross-site even with a forwarded host present.
+    assert (
+        is_same_origin_websocket("https://evil.example", "127.0.0.1:8642", "host.ts.net") is False
+    )
+    # A forwarded host that matches nothing does not open the door.
+    assert (
+        is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "other.example") is False
+    )
+    # Empty forwarded header behaves as absent.
+    assert is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "") is False
+
+
+def test_load_shared_secret_warns_on_whitespace_only(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A present-but-whitespace value is a deployment typo that silently
+    # downgrades security — it must WARN, not just quietly disable.
+    monkeypatch.setenv("VOCAL_WEB_SECRET", "   ")
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.web.security"):
+        assert load_shared_secret() is None
+    assert any("whitespace-only" in rec.message for rec in caplog.records)
+
+
+def test_load_shared_secret_unset_does_not_warn(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.web.security"):
+        assert load_shared_secret() is None
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    ("secret", "expected"),
+    [(None, "DISABLED"), (SECRET, "ENABLED")],
+)
+def test_create_app_logs_guard_posture(
+    secret: str | None,
+    expected: str,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # shared_secret=None falls through to the env read — pin it unset so the
+    # DISABLED case is hermetic regardless of the developer's shell.
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    with caplog.at_level(logging.INFO, logger="vocal_analyzer.web.security"):
+        create_app(shared_secret=secret)
+    postures = [rec.message for rec in caplog.records if "write guard" in rec.message]
+    assert len(postures) == 1
+    assert expected in postures[0]
+    # The secret itself must never be logged.
+    if secret is not None:
+        assert secret not in postures[0]
 
 
 # ── secret unset: zero-config localhost is unchanged ────────────────────────
@@ -168,3 +241,79 @@ def test_case_insensitive_header_name() -> None:
             "DELETE", "/api/v1/nonexistent", headers={"x-vocal-auth": SECRET}
         )
         assert resp.status_code not in (401, 403)
+
+
+# ── POST /auth/check: the key-verification no-op ────────────────────────────
+
+
+def test_auth_check_verifies_the_key() -> None:
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        missing = client.post("/api/v1/auth/check")
+        assert missing.status_code == 401
+        assert missing.json()["code"] == "auth_required"
+
+        wrong = client.post("/api/v1/auth/check", headers={AUTH_HEADER: "nope"})
+        assert wrong.status_code == 403
+        assert wrong.json()["code"] == "auth_invalid"
+
+        right = client.post("/api/v1/auth/check", headers={AUTH_HEADER: SECRET})
+        assert right.status_code == 200
+        assert right.json() == {"ok": True}
+
+
+def test_auth_check_open_when_secret_unset() -> None:
+    # Graceful degradation: on a no-guard server the probe answers 200 for
+    # anything ("this server accepts your writes").
+    with TestClient(create_app(shared_secret=None)) as client:
+        resp = client.post("/api/v1/auth/check")
+        assert resp.status_code == 200
+        assert resp.json() == {"ok": True}
+
+
+# ── multipart body streams intact through the middleware ────────────────────
+
+
+def test_multipart_upload_with_key_streams_body_through_middleware(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real authorized upload reaches the handler with its body intact.
+
+    BaseHTTPMiddleware has a history of body-buffering quirks; the passing
+    case must be proven on a genuine multipart POST, not only body-less
+    requests. The analysis submit is stubbed out, but the upload write path
+    is real — the artifact on disk must byte-match what was sent.
+    """
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    store = JobStore(tmp_path / "jobstore")
+    monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    monkeypatch.setattr(
+        analysis_runtime,
+        "_submit_analysis",
+        lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
+    )
+    # Hermetic config/prefs, mirroring the test_api client fixture: the plan
+    # step resolves the effective profile via load_config()/load_preferences().
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: tmp_path / "config.toml",
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    payload = b"RIFF" + bytes(range(256)) * 64 + b"WAVE"
+
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        resp = client.post(
+            "/api/v1/jobs",
+            files={"file": ("voice.wav", BytesIO(payload), "audio/wav")},
+            headers={AUTH_HEADER: SECRET},
+        )
+
+    assert resp.status_code == 200, resp.text
+    job_id = resp.json()["job_id"]
+    job = store.get(job_id)
+    assert job is not None
+    assert Path(job.audio_path).read_bytes() == payload
