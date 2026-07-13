@@ -151,9 +151,23 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
 
     assert result is not None
     assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is not None
-    assert result.h1_a3_db is not None
-    assert result.corrected_h1_h2_db != result.raw_h1_h2_db
+    # Pin the metrics the correction module *composes* from the primitives to
+    # hand-derived literals, so a regression in how voice_quality_correction
+    # wires formant pairs into each harmonic (or its per-stage rounding) can't
+    # pass CI while merely staying non-None. Derived independently from the
+    # Iseli-Alwan correction C(h,f,b) = 10*log10(1 + d^2/((h-f)^2 + d^2)) with
+    # d = b/(2*pi), rounding to 2 dp at each stage exactly as production does:
+    #   raw H1=10 @200 Hz, H2=3 @400 Hz, A3=1 @3000 Hz;
+    #   F1/F2/F3 = 500/1500/3000 Hz, B1/B2/B3 = 100/120/150 Hz.
+    #   corrected H1 = round(10 - C(200,500,100) - C(200,1500,120), 2)  = 9.99
+    #   corrected H2 = round(3  - C(400,500,100) - C(400,1500,120), 2)  = 2.89
+    #   corrected H1-H2 = round(9.99 - 2.89, 2)                          = 7.10
+    #   A3 harmonic # = round(3000/200) = 15 -> 3000 Hz; corrected A3 subtracts
+    #   ALL three formant corrections:
+    #     round(1 - C(3000,500,100) - C(3000,1500,120) - C(3000,3000,150), 2) = -2.01
+    #   corrected H1-A3 = round(9.99 - (-2.01), 2)                       = 12.00
+    assert result.corrected_h1_h2_db == pytest.approx(7.1)
+    assert result.h1_a3_db == pytest.approx(12.0)
     assert result.preferred_metric == "h1_a3"
     assert result.preferred_value() == result.h1_a3_db
 
