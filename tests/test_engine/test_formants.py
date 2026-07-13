@@ -134,9 +134,10 @@ def test_formants_with_voiced_frames(sine_200hz: parselmouth.Sound):
         optimize_ceiling=False,
     )
     assert result.whole_recording is not None
-    # A sine wave won't have realistic formants, but values should be non-zero
-    assert result.f1_median >= 0
+    # A sine wave won't have realistic formants, but voiced frames must yield a
+    # positive F1 median (the 0.0 fallback only fires when nothing is voiced).
     assert result.num_voiced_frames > 0
+    assert result.f1_median > 0
     assert result.formant_ceiling_hz == 5500.0
 
 
@@ -255,7 +256,7 @@ def test_extract_formants_populates_per_vowel_evidence(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    from vocal_analyzer.models.results import VowelClassSummary, VowelSegment
+    from vocal_analyzer.models.results import VowelSegment
 
     _, voiced_info = extract_pitch(sine_200hz)
     fake_segments = [
@@ -284,30 +285,6 @@ def test_extract_formants_populates_per_vowel_evidence(
         formants_module,
         "detect_vowel_segments",
         lambda *_args, **_kwargs: fake_segments,
-    )
-    monkeypatch.setattr(
-        formants_module,
-        "summarize_by_vowel_class",
-        lambda _segments: [
-            VowelClassSummary(
-                vowel_class="open",
-                count=1,
-                f1_median=500.0,
-                f2_median=1600.0,
-                f3_median=2800.0,
-                f1_std=0.0,
-                f2_std=0.0,
-            ),
-            VowelClassSummary(
-                vowel_class="close-front",
-                count=1,
-                f1_median=330.0,
-                f2_median=2200.0,
-                f3_median=2900.0,
-                f1_std=0.0,
-                f2_std=0.0,
-            ),
-        ],
     )
 
     result = extract_formants(sine_200hz, voiced_info=voiced_info, mode="per_vowel")

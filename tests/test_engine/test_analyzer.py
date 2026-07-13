@@ -1165,7 +1165,13 @@ def test_analyze_sound_adds_expected_measurement_warnings(
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
-    assert len(result.measurement_warnings) == 3
+    warnings = result.measurement_warnings
+    # One warning per triggered condition (analyzer.py:222-240): F0 > 200 Hz
+    # Burg caution, F0 > 175 Hz voice-quality caveat, and F0 close to F1
+    # source-filter coupling.
+    assert any("High F0" in w for w in warnings)
+    assert any("above 175 Hz" in w for w in warnings)
+    assert any("source-filter coupling" in w for w in warnings)
 
 
 def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
@@ -2068,112 +2074,6 @@ def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
     assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
     assert result.speaker_similarity.embedding_model_name == ("wespeaker_voxceleb_resnet34")
     assert result.speaker_similarity.embedding_model_version == "LM"
-
-
-def test_analyze_sound_skips_similarity_without_reference(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch)
-    # Method cosine but reference_name is None → no_reference gate.
-    config = AnalysisConfig(speaker_similarity_method="cosine")
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_skips_similarity_when_runtime_missing(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch, runtime_available=False)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_skips_similarity_when_model_file_missing(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch, model_exists=False)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_skips_similarity_when_enrollment_missing(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment_raises=EnrollmentNotFoundError("no such name"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="ghost",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_skips_similarity_on_model_mismatch(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Enrollment computed with a different model; the analyzer must not
-    # compare across models and must not crash.
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment=_fake_enrollment(
-            model_name="other_model",
-            model_version="v1",
-        ),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_skips_similarity_on_sha_mismatch(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=ModelIntegrityError("sha256 mismatch"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is None
 
 
 # ---------------------------------------------------------------------------

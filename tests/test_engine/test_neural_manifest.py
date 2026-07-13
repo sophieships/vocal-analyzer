@@ -91,7 +91,9 @@ def test_manifest_rejects_non_hex_sha():
 
 def test_compute_sha256_matches_hashlib(tmp_path):
     path = tmp_path / "blob"
-    payload = b"hello onnx world" * 1000
+    # ~1.28 MB so the read spans multiple _READ_CHUNK_BYTES (1 MB) chunks,
+    # exercising the chunked-read loop in compute_sha256 (manifest.py:89-95).
+    payload = bytes(range(256)) * 5000
     path.write_bytes(payload)
 
     expected = hashlib.sha256(payload).hexdigest()

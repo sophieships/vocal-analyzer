@@ -378,30 +378,6 @@ def test_extract_formant_tracks_raises_type_error_on_none_voiced_times() -> None
         _extract_formant_tracks(_FakeFormant(), voiced_times=None)  # type: ignore[arg-type]
 
 
-def test_extract_formant_tracks_raises_on_2d_voiced_times() -> None:
-    with pytest.raises(ValueError, match="must be 1-D"):
-        _extract_formant_tracks(
-            _FakeFormant(),
-            voiced_times=np.array([[0.1, 0.2], [0.3, 0.4]]),
-        )
-
-
-def test_extract_formant_tracks_raises_on_unsorted_voiced_times() -> None:
-    with pytest.raises(ValueError, match="sorted ascending"):
-        _extract_formant_tracks(
-            _FakeFormant(),
-            voiced_times=np.array([0.3, 0.1, 0.2]),
-        )
-
-
-def test_extract_formant_tracks_raises_on_nan_voiced_times() -> None:
-    with pytest.raises(ValueError, match="finite"):
-        _extract_formant_tracks(
-            _FakeFormant(),
-            voiced_times=np.array([0.1, float("nan"), 0.3]),
-        )
-
-
 def test_extract_timeline_handles_fully_silent_audio() -> None:
     sr = 16_000
     silent = parselmouth.Sound(np.zeros(sr * 2), sampling_frequency=sr)

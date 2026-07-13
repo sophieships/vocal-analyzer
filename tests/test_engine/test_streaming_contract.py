@@ -6,26 +6,14 @@ import pytest
 
 from tests.helpers.streaming_audio import fricative_like_noise, sine_wave
 from vocal_analyzer.engine import formant_analysis as formant_analysis_module
+from vocal_analyzer.engine import sibilants as engine_sibilants
 from vocal_analyzer.engine.formant_analysis import (
     HIGH_FORMANT_CEILING_HZ,
     prepare_formant_analysis,
 )
 from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch_frame_track
-from vocal_analyzer.engine.sibilants import (
-    FRAME_DURATION_S,
-    HIGH_BAND_HIGH_HZ,
-    HIGH_BAND_LOW_HZ,
-    HOP_DURATION_S,
-    MIN_SAMPLE_RATE_HZ,
-    MOMENT_BAND_HIGH_HZ,
-    MOMENT_BAND_LOW_HZ,
-    aggregate_sibilant_segments,
-    detect_sibilant_candidate_frames,
-    form_sibilant_segments,
-    merge_sibilant_candidate_frames,
-    sibilant_frame_frequency_view,
-    sibilant_spectral_moments,
-)
+from vocal_analyzer.engine.sibilants import detect_sibilant_candidate_frames
+from vocal_analyzer.realtime import sibilants as realtime_sibilants
 
 
 def _sound_fixture() -> parselmouth.Sound:
@@ -77,26 +65,20 @@ def test_prepare_formant_analysis_can_skip_corridor_search(
 
 
 def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> None:
-    # The realtime accumulator reuses the batch detector's frame decisions
-    # instead of reimplementing another spectral detector with subtly
-    # different thresholds.
-    assert MIN_SAMPLE_RATE_HZ == 16_000
-    assert FRAME_DURATION_S == 0.025
-    assert HOP_DURATION_S == 0.010
-    assert HIGH_BAND_LOW_HZ == 4_000.0
-    assert HIGH_BAND_HIGH_HZ == 8_000.0
-    assert MOMENT_BAND_LOW_HZ == 1_000.0
-    assert MOMENT_BAND_HIGH_HZ == 11_000.0
-
-    for helper in (
-        sibilant_frame_frequency_view,
-        sibilant_spectral_moments,
-        detect_sibilant_candidate_frames,
-        merge_sibilant_candidate_frames,
-        form_sibilant_segments,
-        aggregate_sibilant_segments,
+    # The realtime accumulator reuses the batch detector's frame primitives by
+    # importing them directly, instead of reimplementing another spectral
+    # detector with subtly different thresholds. These identity assertions pin
+    # that reuse contract for every symbol realtime/sibilants.py imports from
+    # engine.sibilants: if realtime forked its own copy they would fail.
+    for name in (
+        "MIN_SAMPLE_RATE_HZ",
+        "SibilantCandidateFrame",
+        "build_sibilant_frame_view",
+        "decide_sibilant_candidate_frame",
+        "form_sibilant_segments",
+        "aggregate_sibilant_segments",
     ):
-        assert callable(helper)
+        assert getattr(realtime_sibilants, name) is getattr(engine_sibilants, name)
 
 
 def test_sibilant_candidate_detector_accepts_frame_level_voicing_info() -> None:

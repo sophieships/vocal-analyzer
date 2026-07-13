@@ -283,6 +283,8 @@ def test_compute_speaker_embedding_wraps_session_errors_as_inference_failed(
 
 
 def test_wespeaker_manifest_input_output_specs() -> None:
-    # Downstream analyzer code relies on the declared shape tags.
+    # These spec strings are informational documentation pins only
+    # (manifest.py:36-40); no downstream code parses them. They guard against
+    # accidental edits to the human-readable shape tags.
     assert "80" in WESPEAKER_VOXCELEB_RESNET34_MANIFEST.input_spec
     assert "256" in WESPEAKER_VOXCELEB_RESNET34_MANIFEST.output_spec
