@@ -131,18 +131,20 @@ def test_transcribe_json_output(tmp_path):
 
 
 def test_transcribe_invalid_model(tmp_path):
-    """Unsupported model names should be caught."""
+    """Unsupported model names hit the real SUPPORTED_MODELS guard.
+
+    The guard fires at the top of transcribe_audio (transcription.py:110-113),
+    before any backend import or audio loading, so no stub is needed — the
+    empty touch()'d wav is never read. Patching transcribe_audio here would
+    bypass the very validation this test is named for.
+    """
     audio = tmp_path / "test.wav"
     audio.touch()
 
-    with patch(
-        "vocal_analyzer.engine.transcription.transcribe_audio",
-        side_effect=ValueError("Unsupported model"),
-    ):
-        result = runner.invoke(app, ["transcribe", str(audio), "--model", "huge"])
+    result = runner.invoke(app, ["transcribe", str(audio), "--model", "huge"])
 
-    # The ValueError propagates — typer shows an error
     assert result.exit_code != 0
+    assert "Unsupported model" in result.output
 
 
 def test_transcribe_uses_configured_default_model(tmp_path):
