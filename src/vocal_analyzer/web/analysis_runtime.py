@@ -653,10 +653,15 @@ def prune_errored_jobs(retention_days: int | None = None, now: float | None = No
             continue
         try:
             if _get_job_store().delete_if_status(row.id, "error"):
+                # This is a destructive delete of user audio at WARNING level:
+                # carry enough context (when it errored, which directory went)
+                # for a user hunting a vanished take to correlate it.
                 logger.warning(
-                    "Retention sweep: deleted errored job %s (and its audio) — "
-                    "errored for >%d days.",
+                    "Retention sweep: deleted errored job %s (dir %s, and its "
+                    "audio) — errored since %s, past the %d-day retention window.",
                     row.id,
+                    _get_job_store().jobs_dir / row.id,
+                    row.updated_at,
                     retention_days,
                 )
         except (OSError, sqlite3.Error):

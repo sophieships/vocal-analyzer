@@ -2615,7 +2615,15 @@ def test_retention_sweep_prunes_errored_jobs_past_the_window(client, caplog):
 
     assert analysis_runtime._get_job_store().get("err-old") is None
     assert not audio.exists()
-    assert any("deleted errored job err-old" in rec.message for rec in caplog.records)
+    # The destructive delete logs enough to correlate a vanished take: the id,
+    # the reclaimed directory, and when the job errored (its updated_at).
+    entry = next(
+        rec.getMessage() for rec in caplog.records if "deleted errored job err-old" in rec.message
+    )
+    assert str(analysis_runtime._get_job_store().jobs_dir / "err-old") in entry
+    assert "errored since" in entry
+    expected_updated_at = datetime.fromtimestamp(seeded_at, tz=UTC).isoformat()
+    assert expected_updated_at in entry
 
 
 def test_retention_sweep_deletes_at_exactly_the_boundary(client):
