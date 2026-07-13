@@ -738,7 +738,13 @@
         window.history.replaceState(null, '', '#analyze');
       }
     }
-    if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.refresh();
+    if (window.VocalAnalyzerStudioLibrary) {
+      // Optimistically drop the row now the server confirmed the delete, then
+      // reconcile with the fetched list — so a transient refresh failure can't
+      // leave a confirmed-gone row on screen (#347).
+      window.VocalAnalyzerStudioLibrary.removeLocal(sessionId);
+      window.VocalAnalyzerStudioLibrary.refresh();
+    }
   }
 
   if (window.VocalAnalyzerStudioLibrary) {

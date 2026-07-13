@@ -116,6 +116,43 @@ def test_home_rows_delete_in_place() -> None:
     assert "var httpError = HL.httpError;" in source
 
 
+def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
+    """A server-confirmed delete drops the row from the cached lists before the
+    reconciling refresh, so a transient refresh failure can't leave a
+    confirmed-gone row lingering (#347). deleteSessionRow prunes the session;
+    deletePracticeRow prunes the record (+ its linked session on full success,
+    record-only on a partial failure). pruneDeleted repaints, so the removal is
+    visible independent of the refresh."""
+    source = (STATIC_DIR / "home.js").read_text()
+
+    assert "function pruneDeleted(recordId, sessionId)" in source
+    assert "state.practiceRecords = state.practiceRecords.filter(" in source
+    assert "state.sessions = state.sessions.filter(" in source
+    # An ambient in-flight GET for either list is coalesced by vaDedupFetch and
+    # predates the delete — the reconciling refresh() must not share it, or the
+    # pruned row silently resurrects. pruneDeleted invalidates both entries.
+    assert "window.vaDedupFetch.invalidate(api.listSessions())" in source
+    assert "window.vaDedupFetch.invalidate(api.practiceRecords())" in source
+
+    # Recording-row delete prunes the session once the server confirmed.
+    session_fn = source[
+        source.index("function deleteSessionRow") : source.index("function refreshStudioRail")
+    ]
+    assert "pruneDeleted(null, sessionId);" in session_fn
+
+    # Practice-row delete: both-legs success prunes record + session; a partial
+    # failure (record gone, session leg failed) prunes the record ONLY, leaving
+    # the orphaned session to resurface as its own row.
+    practice_fn = source[
+        source.index("function deletePracticeRow") : source.index("function practiceRow")
+    ]
+    assert "pruneDeleted(rec.id, sessionId);" in practice_fn
+    # Partial-failure prune is gated on the error COMING FROM THE CHAIN — a
+    # non-chain throw (e.g. from the post-confirm steps) has no recordDeleted
+    # verdict and must not prune anything.
+    assert "if (fromChain && err.recordDeleted) pruneDeleted(rec.id, null);" in practice_fn
+
+
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
     """The pill is a real switch now: it reads the effective per-surface flag
     from the shared resolver (override → global config), stays neutral until

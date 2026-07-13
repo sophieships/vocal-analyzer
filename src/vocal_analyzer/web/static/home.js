@@ -692,12 +692,44 @@
       : null;
   }
 
+  // Optimistic local-state removal after the server confirms a delete: drop the
+  // practice record and/or session from the cached lists so the row leaves the
+  // screen immediately, before (and independently of) the reconciling refresh.
+  // Without this a transient failure of the post-delete refresh left a
+  // server-confirmed-gone row lingering with only a console.warn (#347). The
+  // keep-the-cache policy still governs ambient refreshes — this runs ONLY on a
+  // confirmed destructive action.
+  function pruneDeleted(recordId, sessionId) {
+    // An ambient GET for either list may already be in flight, coalesced by
+    // vaDedupFetch — its response predates the delete, and the reconciling
+    // refresh() below would SHARE that stale promise and resurrect the pruned
+    // row. Invalidate both entries so post-delete reconciliation always
+    // fetches fresh (in-flight coalescing is for ambient bursts, not for
+    // reads that must observe a write).
+    if (window.vaDedupFetch) {
+      window.vaDedupFetch.invalidate(api.listSessions());
+      window.vaDedupFetch.invalidate(api.practiceRecords());
+    }
+    if (recordId != null) {
+      state.practiceRecords = state.practiceRecords.filter(function (r) {
+        return r.id !== recordId;
+      });
+    }
+    if (sessionId != null) {
+      state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
+    }
+    render();
+  }
+
   function deleteSessionRow(sessionId, label) {
     if (!window.confirm('Delete "' + label + '"? This removes its analysis and audio.')) return;
     fetch(api.deleteSession(sessionId), { method: "DELETE" })
       .then(function (resp) {
         if (!resp.ok && resp.status !== 404) throw httpError(resp.status);
         state.deleteError = null;
+        // Server confirmed: drop the row now so a failed refresh can't leave it
+        // lingering (#347); refresh() reconciles to the fetched truth.
+        pruneDeleted(null, sessionId);
         // Coalesced refresh, not a bare loadSessions(): one repaint after the
         // lists settle. The raw reload repainted once per fetch — and the probe
         // pass marking the now-dangling practice link repainted again, so a
@@ -735,6 +767,9 @@
     HL.deletePracticeChain(fetch, api, rec, sessionId)
       .then(function () {
         state.deleteError = null;
+        // Server confirmed both legs: drop the record + its linked session now
+        // so a failed refresh can't leave the row lingering (#347).
+        pruneDeleted(rec.id, sessionId);
         refreshStudioRail(); // may have deleted a linked session — same deduped request
         return refresh();
       })
@@ -747,10 +782,13 @@
           fromChain ? err.message : "Couldn't delete the practice entry — try again.",
           err
         );
-        // Refresh either way: after a partial failure the merged row is
-        // stale (the record is gone), and the orphaned session must
-        // resurface as its own row — with its own delete — right now.
-        // refresh() reloads both lists and repaints them together.
+        // Partial failure: the record IS gone (err.recordDeleted), so drop it
+        // now — but NOT the session, which the failing leg left in place and
+        // must resurface as its own row. Then refresh either way: after a
+        // partial failure the merged row is stale, and the orphaned session
+        // needs its own row — with its own delete — right now. refresh()
+        // reloads both lists and repaints them together.
+        if (fromChain && err.recordDeleted) pruneDeleted(rec.id, null);
         refreshStudioRail();
         refresh();
       });

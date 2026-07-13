@@ -1,0 +1,184 @@
+// jsdom harness for the Studio library's optimistic-delete reconciliation
+// (#347). It boots studio-library.js in isolation (plus its shared deps —
+// dom-helpers.js, recordings-format.js, and dedup-fetch.js, the coalescing
+// layer the reconciliation must not trust blindly) against a controllable
+// fetch, then drives the removeLocal → refresh sequence and asserts:
+//   1. the deleted row does NOT reappear when the reconciling refresh fails;
+//   2. a later successful refresh still reconciles to server truth;
+//   3. an ambient /sessions GET already in flight at delete time (whose
+//      response predates the delete) cannot be shared by the reconciling
+//      refresh — removeLocal invalidates the deduper entry, so reconciliation
+//      fetches fresh and the pruned row stays gone.
+//
+// Usage: node studio_delete.mjs   (no args; prints "OK" on success)
+
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import assert from "node:assert";
+
+import { JSDOM, VirtualConsole } from "jsdom";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..");
+const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
+
+function readStatic(name) {
+  return readFileSync(resolve(STATIC_DIR, name), "utf8");
+}
+
+// dom-helpers + recordings-format are studio-library's load-time module deps;
+// dedup-fetch is loaded too so refresh() exercises the real coalescing layer
+// (phase 5 is specifically about it). Inlined in index.html's order so the
+// module under test aliases the real shared modules, not stubs.
+const html = `<!doctype html><html><body>
+  <div id="studio-library"></div>
+  <script>${readStatic("dedup-fetch.js")}</script>
+  <script>${readStatic("dom-helpers.js")}</script>
+  <script>${readStatic("recordings-format.js")}</script>
+  <script>${readStatic("studio-library.js")}</script>
+</body></html>`;
+
+const virtualConsole = new VirtualConsole();
+// The refresh-failure path logs a console.warn by design ("keeping the
+// current list") — collect warnings rather than failing on them, and assert
+// the expected one fired.
+const warnings = [];
+virtualConsole.on("warn", (...args) => warnings.push(args.map(String).join(" ")));
+virtualConsole.on("error", (...args) => {
+  process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
+});
+virtualConsole.on("jsdomError", (err) => {
+  process.stderr.write(`[jsdom] ${err.stack || err.message}\n`);
+});
+
+// The current fetch behavior is swapped between phases via this holder.
+let fetchImpl = null;
+
+const dom = new JSDOM(html, {
+  runScripts: "dangerously",
+  virtualConsole,
+  url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
+  beforeParse(window) {
+    window.apiClient = { listSessions: () => "/api/v1/sessions" };
+    window.fetch = (...args) => fetchImpl(...args);
+  },
+});
+
+const { window } = dom;
+
+function rows() {
+  return Array.from(window.document.querySelectorAll(".lib-row")).map((r) =>
+    r.getAttribute("data-session-id"),
+  );
+}
+
+async function drain(rounds = 6) {
+  for (let i = 0; i < rounds; i += 1) {
+    await new Promise((r) => setImmediate(r));
+  }
+}
+
+function listResponse(items) {
+  // Node's global Response (jsdom does not expose one on window here).
+  return new Response(JSON.stringify({ items }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function session(id) {
+  return { id, filename: `${id}.wav`, timestamp: "2026-06-01T10:00:00Z" };
+}
+
+async function main() {
+  const Lib = window.VocalAnalyzerStudioLibrary;
+  assert.ok(Lib && typeof Lib.removeLocal === "function", "removeLocal is exported");
+
+  // Phase 1: initial load paints two rows.
+  fetchImpl = async () => listResponse([session("s1"), session("s2")]);
+  Lib.init({ onSelect() {}, onDelete() {}, onCompare() {} });
+  await drain();
+  assert.deepStrictEqual(rows(), ["s1", "s2"], "two sessions loaded");
+
+  // Phase 2: the server confirmed s1's delete → optimistic removeLocal drops
+  // its row immediately, before any refresh.
+  Lib.removeLocal("s1");
+  await drain(1);
+  assert.deepStrictEqual(rows(), ["s2"], "removeLocal drops the confirmed-gone row");
+
+  // Phase 3: the reconciling refresh FAILS. The row must stay gone — a
+  // transient failure keeps the (already-pruned) cache, it must not resurrect
+  // the deleted row. This is the exact #347 regression.
+  fetchImpl = async () => {
+    throw new Error("network down");
+  };
+  await Lib.refresh();
+  await drain();
+  assert.deepStrictEqual(
+    rows(), ["s2"],
+    "a failed post-delete refresh does not resurrect the deleted row",
+  );
+  assert.ok(
+    warnings.some((w) => w.includes("keeping the current list")),
+    "the failed refresh logged the keep-the-cache warning",
+  );
+
+  // Phase 4: a LATER successful refresh still reconciles to server truth.
+  // Re-seeds two fresh sessions for the coalescing phase below. Proves
+  // removeLocal is optimistic, not a permanent client-side veto.
+  fetchImpl = async () => listResponse([session("sA"), session("sB")]);
+  await Lib.refresh();
+  await drain();
+  assert.deepStrictEqual(rows(), ["sA", "sB"], "a successful refresh reconciles to server truth");
+
+  // Phase 5 (the coalescing window): an ambient /sessions GET is already in
+  // flight when the delete confirms. Its response is the PRE-delete snapshot;
+  // if the reconciling refresh shared it via vaDedupFetch, the pruned row
+  // would blink back with no signal. removeLocal invalidates the deduper
+  // entry, so the reconciliation starts a FRESH fetch.
+  let resolveStale;
+  const staleGate = new Promise((r) => { resolveStale = r; });
+  let fetchCount = 0;
+  fetchImpl = () => {
+    fetchCount += 1;
+    if (fetchCount === 1) {
+      // The ambient request: held open across the delete, resolves with the
+      // pre-delete snapshot (sA still present).
+      return staleGate.then(() => listResponse([session("sA"), session("sB")]));
+    }
+    // Any later request (the reconciliation) sees the post-delete truth.
+    return Promise.resolve(listResponse([session("sB")]));
+  };
+
+  // Ambient caller starts the stale GET (coalesced under the sessions URL).
+  const ambient = window.vaDedupFetch.json(window.apiClient.listSessions());
+  assert.strictEqual(fetchCount, 1, "the ambient GET is in flight");
+
+  // Server confirms sA's delete → prune + invalidate, then reconcile.
+  Lib.removeLocal("sA");
+  await drain(1);
+  assert.deepStrictEqual(rows(), ["sB"], "the confirmed-gone row is pruned");
+  const reconciled = Lib.refresh();
+  assert.strictEqual(
+    fetchCount, 2,
+    "the reconciling refresh starts a FRESH fetch instead of sharing the stale in-flight GET",
+  );
+  await reconciled;
+  // Now the stale ambient response lands, after the fresh one — it belongs to
+  // the ambient caller only and must not repaint the rail.
+  resolveStale();
+  await ambient;
+  await drain();
+  assert.deepStrictEqual(
+    rows(), ["sB"],
+    "the stale coalesced snapshot cannot resurrect the deleted row",
+  );
+
+  process.stdout.write("OK\n");
+}
+
+main().catch((err) => {
+  process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
+  process.exit(1);
+});
