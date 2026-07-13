@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -87,11 +86,9 @@ _ALLOWED_CATEGORIES = (
 )
 
 
-@pytest.mark.parametrize("category", _ALLOWED_CATEGORIES)
-def test_known_categories_allowed(category: str) -> None:
+def test_known_categories_allowed() -> None:
     """The style guide enumerates these five categories — reject typos."""
     nav = _load_nav()
     referenced = {section["category"] for section in nav["sections"]}
     unknown = referenced - set(_ALLOWED_CATEGORIES)
     assert not unknown, f"Unknown categories in _nav.yml: {unknown}"
-    _ = category  # silence unused-param warning; the parametrize pins allowed set
