@@ -504,9 +504,16 @@ def _watchdog_check(now: float | None = None) -> None:
                         WATCHDOG_TIMEOUT_SECONDS,
                     )
             except (OSError, sqlite3.Error):
-                # A transient DB error (e.g. locked) on one held delete must not
-                # abort the sweep or bubble a 500 out of the calling route.
-                logger.exception("Watchdog: failed to delete stale held job %s.", row.id)
+                # A transient failure (locked file mid-rmtree, locked DB) on one
+                # held delete must not abort the sweep or bubble a 500 out of
+                # the calling route. delete_if_status reclaims the directory
+                # BEFORE the row, so on failure the held row is still indexed
+                # and the next sweep retries the whole delete.
+                logger.exception(
+                    "Watchdog: failed to delete stale held job %s; "
+                    "its row remains held and the next sweep will retry.",
+                    row.id,
+                )
             continue
         _flip_stale_job_to_error(row.id, from_status=row.status)
 
@@ -585,9 +592,15 @@ def reconcile_abandoned_jobs() -> None:
                         row.id,
                     )
             except (OSError, sqlite3.Error):
-                # Isolate the sweep: one held delete failing (e.g. a locked DB)
-                # must not abort reconciling the remaining abandoned jobs.
-                logger.exception("Reconcile: failed to delete held job %s.", row.id)
+                # Isolate the sweep: one held delete failing (e.g. a locked DB
+                # or a locked file mid-rmtree) must not abort reconciling the
+                # remaining abandoned jobs. delete_if_status is dir-first, so
+                # the row survives and the next startup/watchdog sweep retries.
+                logger.exception(
+                    "Reconcile: failed to delete held job %s; "
+                    "its row remains held and a later sweep will retry.",
+                    row.id,
+                )
             continue
         try:
             _update_job(
@@ -597,6 +610,72 @@ def reconcile_abandoned_jobs() -> None:
             )
         except (RuntimeError, JobSchemaError):
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
+
+
+def prune_errored_jobs(retention_days: int | None = None, now: float | None = None) -> None:
+    """Delete errored analyze jobs (and their audio) older than the retention window.
+
+    Errored analyses — failed runs, watchdog-flipped stalls, reconcile-flipped
+    restarts — are terminal and otherwise keep their directories (including any
+    audio) forever (#342). This sweep reclaims them once they are older than
+    ``retention_days`` (from ``config.errored_job_retention_days``; 0 disables
+    the sweep). It is wired on startup like :func:`reconcile_abandoned_jobs`.
+
+    Only ``error`` rows are ever touched — never held/queued/analyzing/done —
+    and each delete is status-guarded (:meth:`JobStore.delete_if_status`), so a
+    concurrent retry that just flipped a job back to ``queued`` keeps its audio.
+    Deleting user audio is destructive, so every reclaimed job is logged.
+
+    ``retention_days``/``now`` are injectable for tests; production reads the
+    config and the wall clock. Age is measured from ``updated_at`` (when the job
+    entered ``error``); a job exactly ``retention_days`` old is reclaimed.
+    """
+    if retention_days is None:
+        retention_days = load_config().errored_job_retention_days
+    if retention_days <= 0:
+        # 0 (or a defensively-clamped negative) disables the sweep — keep every
+        # errored job until it is deleted by hand.
+        return
+    current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
+    cutoff = current_time - timedelta(days=retention_days)
+    try:
+        errored = _get_job_store().list_by_status("error", kind="analyze")
+    except (OSError, sqlite3.Error):
+        logger.exception("Retention sweep skipped after a storage read failure.")
+        return
+    for row in errored:
+        try:
+            updated_at = datetime.fromisoformat(row.updated_at)
+        except ValueError:
+            logger.warning("Retention sweep: job %s has invalid updated_at.", row.id)
+            continue
+        if updated_at > cutoff:
+            continue
+        try:
+            if _get_job_store().delete_if_status(row.id, "error"):
+                # This is a destructive delete of user audio at WARNING level:
+                # carry enough context (when it errored, which directory went)
+                # for a user hunting a vanished take to correlate it.
+                logger.warning(
+                    "Retention sweep: deleted errored job %s (dir %s, and its "
+                    "audio) — errored since %s, past the %d-day retention window.",
+                    row.id,
+                    _get_job_store().jobs_dir / row.id,
+                    row.updated_at,
+                    retention_days,
+                )
+        except (OSError, sqlite3.Error):
+            # Isolate the sweep: one failed delete (a locked DB, or a locked
+            # file mid-rmtree) must not abort reclaiming the remaining errored
+            # jobs. delete_if_status reclaims the directory BEFORE the index
+            # row, so on failure the error row is still indexed and the next
+            # sweep retries the whole delete (self-healing, never a silent
+            # forever-orphaned directory).
+            logger.exception(
+                "Retention sweep: failed to reclaim errored job %s; "
+                "its row remains errored and the next sweep will retry.",
+                row.id,
+            )
 
 
 def shutdown_resources() -> None:

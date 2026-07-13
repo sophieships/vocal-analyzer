@@ -180,3 +180,79 @@ def test_config_set_show_classification_persists(
 
     assert result.exit_code == 0, result.output
     assert load_config(config_path).show_classification is True
+
+
+def test_errored_job_retention_days_roundtrips_through_config_file(tmp_path: Path) -> None:
+    """The retention scalar survives save → load (#342)."""
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(errored_job_retention_days=30), config_path)
+
+    assert load_config(config_path).errored_job_retention_days == 30
+    assert "errored_job_retention_days = 30" in config_path.read_text()
+
+
+def test_errored_job_retention_days_defaults_to_fourteen() -> None:
+    from vocal_analyzer.cli.config import DEFAULT_ERRORED_JOB_RETENTION_DAYS
+
+    assert UserConfig().errored_job_retention_days == 14
+    assert DEFAULT_ERRORED_JOB_RETENTION_DAYS == 14
+
+
+@pytest.mark.parametrize("bad", [-1, True, 1.5, "14"])
+def test_errored_job_retention_days_rejects_invalid_values(bad: object) -> None:
+    with pytest.raises(ValueError):
+        UserConfig(errored_job_retention_days=bad)  # type: ignore[arg-type]
+
+
+def test_config_load_falls_back_on_invalid_retention_days(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A hand-edited negative retention value logs and falls back to the default,
+    rather than bricking config loading."""
+    config_path = tmp_path / "config.toml"
+    config_path.write_text("errored_job_retention_days = -5\n")
+
+    with caplog.at_level("WARNING"):
+        loaded = load_config(config_path)
+
+    assert loaded.errored_job_retention_days == 14
+    assert any("errored_job_retention_days" in rec.message for rec in caplog.records)
+
+
+def test_config_set_errored_job_retention_days_persists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "set", "errored-job-retention-days", "30"])
+
+    assert result.exit_code == 0, result.output
+    assert load_config(config_path).errored_job_retention_days == 30
+
+
+def test_config_set_errored_job_retention_days_rejects_negative(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    _patch_config_path(monkeypatch, config_path)
+
+    # `--` stops option parsing so the negative value reaches our validator
+    # (rather than typer treating "-1" as an unknown option).
+    result = runner.invoke(app, ["config", "set", "errored-job-retention-days", "--", "-1"])
+
+    assert result.exit_code == 1, result.output
+    assert not config_path.exists()
+
+
+def test_config_show_reports_retention_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(errored_job_retention_days=21), config_path)
+    _patch_config_path(monkeypatch, config_path)
+
+    result = runner.invoke(app, ["config", "show"])
+
+    assert result.exit_code == 0, result.output
+    assert "errored_job_retention_days = 21" in result.output

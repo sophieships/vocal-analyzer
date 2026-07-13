@@ -36,6 +36,12 @@ logger = logging.getLogger(__name__)
 CONFIG_APP_NAME = "vocal-analyzer"
 CONFIG_FILENAME = "config.toml"
 
+# Days an errored analysis job (and its audio) is kept before the retention
+# sweep reclaims it. A scalar preference, so it lives in config.toml alongside
+# goal_profile rather than in preferences.json. 0 disables the sweep (keep
+# errored jobs until deleted by hand).
+DEFAULT_ERRORED_JOB_RETENTION_DAYS = 14
+
 
 @dataclass(frozen=True)
 class UserConfig:
@@ -58,6 +64,11 @@ class UserConfig:
     # switch the redesign's Settings surface flips. Shared scalar, so it lives
     # in config.toml alongside goal_profile rather than in preferences.json.
     show_classification: bool = True
+    # Days an errored analysis job survives before the web retention sweep
+    # deletes it and its audio (#342). 0 disables the sweep entirely; negative
+    # values are rejected. A destructive default, so it only ever touches jobs
+    # in the ``error`` status — never held/queued/done.
+    errored_job_retention_days: int = DEFAULT_ERRORED_JOB_RETENTION_DAYS
 
     def __post_init__(self) -> None:
         if self.whisper_model not in SUPPORTED_MODELS:
@@ -75,6 +86,20 @@ class UserConfig:
             raise ValueError(
                 f"show_classification must be a boolean, got "
                 f"{type(self.show_classification).__name__}."
+            )
+        # bool is a subclass of int; reject it so ``True`` can't silently mean
+        # "1 day" through a hand-edited or mis-typed config.
+        if isinstance(self.errored_job_retention_days, bool) or not isinstance(
+            self.errored_job_retention_days, int
+        ):
+            raise ValueError(
+                f"errored_job_retention_days must be an integer, got "
+                f"{type(self.errored_job_retention_days).__name__}."
+            )
+        if self.errored_job_retention_days < 0:
+            raise ValueError(
+                "errored_job_retention_days must be >= 0 "
+                f"(0 disables the sweep), got {self.errored_job_retention_days}."
             )
 
 
@@ -104,6 +129,9 @@ def load_config(path: Path | None = None) -> UserConfig:
     raw_backend = data.get("whisper_backend", DEFAULT_BACKEND)
     raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
     raw_show_classification = data.get("show_classification", True)
+    raw_retention = data.get(
+        "errored_job_retention_days", DEFAULT_ERRORED_JOB_RETENTION_DAYS
+    )
     # Construction raises ValueError via __post_init__ on an invalid value.
     # Catch per-field so a hand-edited config file can't brick the CLI —
     # log the bad value(s) and fall back to defaults for any field that
@@ -152,11 +180,23 @@ def load_config(path: Path | None = None) -> UserConfig:
             config_path,
         )
         safe_show_classification = True
+    safe_retention = raw_retention
+    try:
+        UserConfig(errored_job_retention_days=raw_retention)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid errored_job_retention_days %r in %s; falling back to %r.",
+            raw_retention,
+            config_path,
+            DEFAULT_ERRORED_JOB_RETENTION_DAYS,
+        )
+        safe_retention = DEFAULT_ERRORED_JOB_RETENTION_DAYS
     return UserConfig(
         whisper_model=safe_model,
         whisper_backend=safe_backend,
         goal_profile=safe_profile,
         show_classification=safe_show_classification,
+        errored_job_retention_days=safe_retention,
     )
 
 
@@ -180,6 +220,7 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
         f'whisper_backend = "{config.whisper_backend}"\n'
         f'goal_profile = "{config.goal_profile}"\n'
         f"show_classification = {str(config.show_classification).lower()}\n"
+        f"errored_job_retention_days = {config.errored_job_retention_days}\n"
     )
     # Crash-safe: a kill or full disk mid-save leaves the previous config.toml
     # readable rather than a truncated, unparsable file.
@@ -193,6 +234,7 @@ def persist_config_update(
     whisper_backend: str | None = None,
     goal_profile: str | None = None,
     show_classification: bool | None = None,
+    errored_job_retention_days: int | None = None,
     path: Path | None = None,
 ) -> UserConfig:
     """Persist a partial config update through the shared validation path."""
@@ -216,6 +258,10 @@ def persist_config_update(
             new_config = replace(new_config, goal_profile=goal_profile)
         if show_classification is not None:
             new_config = replace(new_config, show_classification=show_classification)
+        if errored_job_retention_days is not None:
+            new_config = replace(
+                new_config, errored_job_retention_days=errored_job_retention_days
+            )
         save_config(new_config, config_path)
         return new_config
 
@@ -247,3 +293,12 @@ def update_goal_profile(profile: str, path: Path | None = None) -> UserConfig:
 def update_show_classification(show: bool, path: Path | None = None) -> UserConfig:
     """Update just the reference-band classification toggle and persist it."""
     return persist_config_update(show_classification=show, path=path)
+
+
+def update_errored_job_retention_days(days: int, path: Path | None = None) -> UserConfig:
+    """Update just the errored-job retention window and persist it.
+
+    Raises ``ValueError`` via ``UserConfig.__post_init__`` if ``days`` is
+    negative — callers should catch and surface a clear error.
+    """
+    return persist_config_update(errored_job_retention_days=days, path=path)

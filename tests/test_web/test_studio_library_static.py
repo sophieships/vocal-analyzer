@@ -23,15 +23,17 @@ def test_library_rail_is_wired_into_the_studio_shell() -> None:
 def test_library_selection_flows_through_app_js() -> None:
     """Clicks report to app.js (which owns the detail pane); session loads
     mark the active row; deletes clear it; the rail refreshes exactly once
-    per event — on delete and on job completion (loadResults must not add a
-    second pass, and the hidden legacy history no longer refreshes at all)."""
+    per event — on delete, on job completion, on job error (so a retried job
+    that fails AGAIN returns to the Needs-attention group), and on a benign
+    already-done retry conflict (loadResults must not add a second pass, and
+    the hidden legacy history no longer refreshes at all)."""
     app = (STATIC_DIR / "app.js").read_text()
 
     assert "onSelect: (sessionId) => openSession(sessionId)" in app
-    assert "onDelete: (sessionId) => deleteSession(sessionId)" in app
+    assert "onDelete: (sessionId, opts) => deleteSession(sessionId, opts)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
-    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 2
+    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 4
     assert "history.refresh()" not in app
 
 
@@ -92,6 +94,111 @@ def test_library_rows_carry_a_delete_affordance() -> None:
     assert "state.onDelete = callbacks && callbacks.onDelete;" in source
     # Hidden-until-hover must stay keyboard-reachable: opacity, not display.
     assert ".lib-row-del:focus-visible" in css
+
+
+def test_library_surfaces_errored_analyses_in_their_own_group() -> None:
+    """A failed analysis (invisible before #348 — Home's inflight map is
+    page-session-only and the done-list excludes it) renders as a distinct
+    .lib-row-errored row with its error message, under a quiet heading, without
+    reordering or diluting the saved-session list. The message is server text
+    rendered via el's textContent, never raw HTML."""
+    source = (STATIC_DIR / "studio-library.js").read_text()
+    css = (STATIC_DIR / "app.css").read_text()
+
+    # Populated from the additive `errored` sibling array, not `items`.
+    assert "state.errored = (data && data.errored) || [];" in source
+    assert "function erroredRow(item)" in source
+    assert "function renderErrored()" in source
+    assert 'class: "lib-row lib-row-errored"' in source
+    # The failure reason is textContent (el `text`), never a raw-HTML setter.
+    assert 'class: "lib-row-errmsg block mt-0.5", text: item.error' in source
+    assert '"data-errored-id": item.id' in source
+    # An errored-only library still surfaces the group (never a false empty state).
+    assert "if (!state.sessions.length && !state.errored.length) {" in source
+
+    assert ".lib-row-errored" in css
+    assert ".lib-errored-head" in css
+
+
+def test_errored_rows_can_be_retried() -> None:
+    """An errored analysis carries a Retry control that reports to app.js, which
+    POSTs the analyze go-signal (error→queued, the same endpoint the held Save
+    uses) and drops the row optimistically via removeErrored (#348)."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+    app = (STATIC_DIR / "app.js").read_text()
+
+    assert 'class: "lib-row-retry"' in lib
+    assert "if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id);" in lib
+    assert "state.onRetry = callbacks && callbacks.onRetry;" in lib
+    assert "function removeErrored(jobId)" in lib
+    assert "removeErrored: removeErrored," in lib
+    # The errored optimistic-drop follows the session rule: invalidate the
+    # coalesced /sessions entry so a pre-retry snapshot can't resurrect the row.
+    assert "state.errored = state.errored.filter(" in lib
+
+    assert "onRetry: (jobId) => retryErroredJob(jobId)" in app
+    assert "async function retryErroredJob(jobId)" in app
+    # Retry hits the analyze endpoint and watches the re-queued job run.
+    assert "window.apiClient.analyzeHeldJob(jobId)" in app
+    assert "window.VocalAnalyzerStudioLibrary.removeErrored(jobId)" in app
+    assert "subscribeToJob(jobId, { generation: eventGeneration })" in app
+    # Auth refusals route to the shared "set your key in Settings" copy.
+    assert "window.vaAuthFetch.authErrorMessage(resp.status)" in app
+
+    # In-flight guard: a double-click must not double-POST, and the losing
+    # request's 409 must not read as a failure after the retry succeeded — the
+    # row's controls disable for the duration, and an "already on its way" 409
+    # (details.status queued/analyzing/transcribing/done) is treated as benign.
+    assert "const retriesInFlight = new Set();" in app
+    assert "if (retriesInFlight.has(jobId)) return;" in app
+    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, true)" in app
+    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false)" in app
+    assert "retriesInFlight.delete(jobId);" in app
+    assert "conflictStatus === 'queued'" in app
+    assert "function setErroredBusy(jobId, busy)" in lib
+    assert "setErroredBusy: setErroredBusy," in lib
+
+
+def test_errored_rows_without_audio_offer_delete_only() -> None:
+    """The server ships has_audio on each errored row; a row whose audio was
+    already reclaimed (retention sweep, manual cleanup) must not offer a Retry
+    that can only 404 — it renders delete-only with an honest hint."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+
+    assert "var canRetry = item.has_audio !== false;" in lib
+    assert '"Audio no longer available — delete only."' in lib
+    assert "retry = canRetry ? el(" in lib
+
+
+def test_errored_rows_can_be_deleted() -> None:
+    """An errored analysis carries a Delete control routed through app.js's
+    shared onDelete → confirm → DELETE /sessions/{id} (which now accepts errored
+    jobs) → optimistic prune. removeLocal prunes the errored array too, and the
+    delete surfaces auth-aware error copy (#342/#348)."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+    app = (STATIC_DIR / "app.js").read_text()
+
+    # The errored row's Delete reuses the session affordance + onDelete callback.
+    assert 'class: "lib-row-del"' in lib
+    assert (
+        "if (!state.busy[item.id] && state.onDelete) "
+        "state.onDelete(item.id, { errored: true });"
+    ) in lib
+    # removeLocal (app.js's confirmed-delete drop) prunes BOTH arrays, so a
+    # deleted failure doesn't linger if the reconciling refresh fails.
+    assert "state.errored = state.errored.filter(function (e) {" in lib
+    assert "return e.id !== sessionId; });" in lib
+    # An errored row keeps Delete visible (no hover-reveal select target).
+    css = (STATIC_DIR / "app.css").read_text()
+    assert ".lib-row-errored .lib-row-del" in css
+
+    # Session delete (shared by errored rows) routes auth refusals to the shared
+    # copy instead of a generic message.
+    assert "vaAuthFetch.authErrorMessage(resp.status)" in app
+    assert app.count("authErrorMessage(resp.status)") >= 2  # delete + retry
+    # Errored takes aren't saved sessions — the confirm names what is deleted.
+    assert "'Delete this failed analysis? This also removes its audio.'" in app
+    assert "opts && opts.errored" in app
 
 
 def test_library_rail_collapses_and_remembers_per_device() -> None:

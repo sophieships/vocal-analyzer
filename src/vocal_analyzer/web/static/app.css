@@ -1988,6 +1988,63 @@ footer {
   background: color-mix(in srgb, var(--rust) 12%, transparent);
 }
 
+/* Failed-analysis group: a quiet heading, then distinct rows that read as
+   "needs attention", never as a selectable session (#348). */
+.lib-errored-head {
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  color: var(--fog-2);
+}
+
+.lib-row-errored {
+  border-left-color: color-mix(in srgb, var(--rust) 55%, transparent);
+  background: color-mix(in srgb, var(--rust) 6%, transparent);
+}
+
+.lib-row-errored:hover {
+  background: color-mix(in srgb, var(--rust) 10%, transparent);
+}
+
+.lib-row-errmain {
+  cursor: default;
+  padding: 0.55rem 0.7rem;
+}
+
+.lib-row-errmsg {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--rust);
+  white-space: normal;
+}
+
+/* Retry sits beside the message; Delete reuses .lib-row-del but stays visible
+   on an errored row (there is no select target to hover-reveal it against). */
+.lib-row-retry {
+  flex: 0 0 auto;
+  height: 1.6rem;
+  margin-right: 0.35rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--fog-2);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--chalk);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.lib-row-retry:hover,
+.lib-row-retry:focus-visible {
+  color: var(--ink);
+  background: var(--amber-fill);
+  border-color: var(--amber-fill);
+}
+
+.lib-row-errored .lib-row-del {
+  opacity: 1;
+}
+
 #analyzer-view .sidebar {
   display: none;
 }

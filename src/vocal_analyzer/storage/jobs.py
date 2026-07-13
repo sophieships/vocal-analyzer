@@ -444,21 +444,45 @@ class JobStore:
             return updated
 
     def delete_if_status(self, job_id: str, status: JobStatus) -> bool:
-        """Delete a job (row + on-disk artifacts) only if it still has ``status``.
+        """Delete a job (on-disk artifacts + row) only if it still has ``status``.
 
-        Used by the held-take sweep: a concurrent Save may have just
-        transitioned the job out of ``held``, and deleting it then would pull
-        the audio out from under a queued analysis.
+        Used by the sweeps (held-take watchdog/reconcile, errored retention): a
+        concurrent submit (Save/retry) may have just transitioned the job out of
+        ``status``, and deleting it then would pull the audio out from under a
+        queued analysis — hence the status pre-check and the status-guarded row
+        DELETE.
+
+        The directory is reclaimed BEFORE the index row, deliberately: with the
+        old row-first order, a partial ``rmtree`` failure (locked file, EBUSY)
+        orphaned the directory FOREVER — the next sweep re-queries the index,
+        the row is gone, and nothing ever retries the cleanup. Dir-first is
+        self-healing instead: a failed ``rmtree`` raises, the row survives in
+        ``status``, and the next sweep retries the whole delete.
+
+        Narrow race this order opens — a concurrent submit landing between the
+        pre-check and the row DELETE:
+
+        - Submit lands after the ``rmtree``: the analyze endpoint's audio check
+          (``_require_job_audio``) runs BEFORE its status transition, so the
+          missing directory 404s the submit, the job never leaves ``status``,
+          and the guarded row DELETE below wins cleanly.
+        - Submit wins the transition before the pre-check/rmtree completes: the
+          guarded DELETE rowcounts 0 (we return False), and if the rmtree
+          already removed the audio the worker fails loudly on the missing
+          file — an errored job, not silent corruption.
         """
+        conn = self._connect()
+        row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if row is None or row["status"] != status:
+            return False
+        job_dir = self._job_dir(job_id)
+        if job_dir.exists():
+            shutil.rmtree(job_dir)
         with self._transaction() as conn:
             deleted = conn.execute(
                 "DELETE FROM jobs WHERE id = ? AND status = ?",
                 (job_id, status),
             ).rowcount
-        if deleted:
-            job_dir = self._job_dir(job_id)
-            if job_dir.exists():
-                shutil.rmtree(job_dir)
         return deleted > 0
 
     def get(self, job_id: str) -> Job | None:
@@ -577,6 +601,31 @@ class JobStore:
         """
         clauses = [f"status NOT IN ({', '.join('?' * len(_TERMINAL_STATUSES))})"]
         params: list[Any] = list(_TERMINAL_STATUSES)
+        if kind is not None:
+            clauses.append("kind = ?")
+            params.append(kind)
+        where = " WHERE " + " AND ".join(clauses)
+        rows = (
+            self._connect()
+            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
+            .fetchall()
+        )
+        return [
+            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
+            for row in rows
+        ]
+
+    def list_by_status(
+        self, status: JobStatus, *, kind: JobKind | None = None
+    ) -> builtins.list[ActiveJobRow]:
+        """Return lightweight rows (id/status/updated_at) for one status.
+
+        A pure index scan, no blob reads — the retention sweep only needs
+        id + updated_at to decide whether an errored job is old enough to
+        reclaim. Mirrors :meth:`list_active` (which filters the complement).
+        """
+        clauses = ["status = ?"]
+        params: list[Any] = [status]
         if kind is not None:
             clauses.append("kind = ?")
             params.append(kind)

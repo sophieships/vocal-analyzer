@@ -322,54 +322,70 @@ async def get_audio(job_id: str) -> Response:
     )
 
 
+# Statuses this endpoint may submit for analysis: a held realtime take (the
+# Save decision) or an errored analysis the user asks to retry (#348). Both
+# have a finalized WAV and stored settings and no worker touching the job, so
+# the flip to ``queued`` is safe. Everything else (queued/analyzing/done) is
+# already past this gate.
+_SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
+
+
 @jobs_router.post("/jobs/{job_id}/analyze")
 async def analyze_held_job(job_id: str) -> JSONResponse:
-    """Submit analysis for a held realtime take — the Save decision.
+    """Submit analysis for a held realtime take or retry an errored analysis.
 
-    The realtime stop already finalized the WAV and stored the analysis
-    settings on the held job, so this is a pure go-signal: flip the job to
-    queued and hand it to the executor. Discard is the existing
-    ``DELETE /sessions/{id}``.
+    The realtime stop (for a held take) or the prior failed run (for an errored
+    job) already finalized the WAV and stored the analysis settings, so this is
+    a pure go-signal: flip the job to queued and hand it to the executor.
+    Discard/remove is the existing ``DELETE /sessions/{id}``.
     """
     analysis_runtime._expire_jobs()  # a stale hold should read as deleted here, not flip later
     job = analysis_runtime._load_job_record(job_id)
     if job.kind != "analyze":
         raise analysis_runtime._job_not_found_error()
-    if job.status != "held":
+    if job.status not in _SUBMITTABLE_STATUSES:
         # The status rides in details so the client can tell "already
         # submitted — proceed" (queued/analyzing/done) from anything else.
         raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_NOT_HELD,
-                message="Job is not held for a save decision.",
+                message="Job is not awaiting analysis submission.",
                 status=409,
                 details={"status": job.status},
             ),
         )
-    audio_path = analysis_runtime._require_job_audio(job, message="Held audio not found")
+    audio_path = analysis_runtime._require_job_audio(
+        job,
+        # A retry whose audio was already pruned (retention sweep, manual
+        # cleanup) must fail cleanly here, not 500 later in the worker.
+        message="Audio not found" if job.status == "error" else "Held audio not found",
+    )
 
     try:
         settings = AnalysisSettings(**job.input)
         plan = analysis_runtime._plan_analysis(settings)
     except (TypeError, ValueError, ValidationError) as exc:
-        logger.exception("Held job %s carries unusable analysis settings.", job_id)
+        logger.exception("Job %s carries unusable analysis settings.", job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_READ_FAILED,
-                message="Held job settings could not be restored.",
+                message="Job settings could not be restored.",
                 status=500,
             ),
         ) from exc
 
-    # The transition IS the gate: two concurrent Saves both read `held`
-    # above, but only one wins this status-guarded flip — the loser answers
-    # from the job's actual state instead of double-submitting the executor.
+    # The transition IS the gate: two concurrent Saves/retries both read the
+    # same submittable status above, but only one wins this status-guarded flip
+    # — the loser answers from the job's actual state instead of double-
+    # submitting the executor. ``error=None`` clears the prior failure so a
+    # retried job carries no stale error dict once it re-queues.
     transitioned = analysis_runtime._get_job_store().transition(
         job_id,
-        from_status="held",
+        from_status=job.status,
         status="queued",
         phase="queued",
         message="Queued for analysis",
+        error=None,
     )
     if transitioned is None:
         current = analysis_runtime._get_job_store().get(job_id)
@@ -384,10 +400,13 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
         raise RaisedApiError(
             ApiError(
                 code=CODE_JOB_NOT_HELD,
-                message="Job is not held for a save decision.",
+                message="Job is not awaiting analysis submission.",
                 status=409,
                 details={"status": current.status},
             ),
         )
+    # If this submit raises after the transition above, the job is stranded
+    # queued-with-no-worker; the watchdog's stale-heartbeat sweep is the
+    # designed recovery (it flips the job to error, where retry/delete apply).
     analysis_runtime._submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)

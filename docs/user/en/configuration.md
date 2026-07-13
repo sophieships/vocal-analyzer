@@ -116,3 +116,21 @@ core acoustic metric intact.
 Selects which built-in profile the analyzer applies to the overlay
 layer. See [Goal profiles](/docs/profiles) for the full list and the
 effect on the dashboard.
+
+## Errored-analysis retention
+
+When an analysis fails it is kept as a failed row in the Studio
+library (with its error message, plus Retry and Delete), so nothing
+disappears silently. A background sweep then reclaims failed analyses —
+and any audio they still hold — once they are older than
+`errored_job_retention_days` (default **14**; set `0` to disable the
+sweep and keep failures until you delete them by hand). The sweep only
+ever touches failed analyses, never saved sessions, held takes, or
+in-progress jobs.
+
+This is a persisted CLI scalar, alongside `goal_profile` in
+`config.toml`:
+
+```
+vocal-analyzer config set errored-job-retention-days 30
+```

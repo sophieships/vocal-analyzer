@@ -110,6 +110,13 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
         {
             "items": items,
             "next_cursor": next_cursor,
+            # Errored analyses ride alongside the done sessions as an additive
+            # sibling array — never mixed into ``items`` — so the client can
+            # surface them in a separate "needs attention" group without
+            # polluting the saved-session ordering (#348). They carry no
+            # headlines (there is no result), just enough to render a quiet row
+            # with the failure reason plus retry/delete affordances.
+            "errored": _errored_items(cursor, limit),
             "targets": {
                 "pitch": results_view._target_band(profile, PITCH_METRIC),
                 "resonance": results_view._target_band(profile, RESONANCE_METRIC),
@@ -117,6 +124,40 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             },
         }
     )
+
+
+def _errored_items(cursor: str | None, limit: int) -> list[dict]:
+    """List errored analyze jobs for the library's needs-attention group.
+
+    Only the first page carries the errored group (there is no separate errored
+    cursor — a paginated scroll through saved sessions must not re-list the
+    failures on every page). Errored jobs have no result blob, so ``list``
+    reads only their tiny job.json; one unreadable row is skipped, not fatal.
+    """
+    if cursor:
+        return []
+    jobs, _ = analysis_runtime._get_job_store().list(
+        kind="analyze",
+        status="error",
+        limit=limit,
+        skip_read_errors=True,
+    )
+    return [
+        {
+            "id": job.id,
+            "label": job.label,
+            "timestamp": job.created_at,
+            "filename": job.filename,
+            # job.error comes off disk untyped (Job.from_dict passes it
+            # through), so one hand-edited/corrupt blob whose error isn't a
+            # dict must degrade to the generic message here — never 500 the
+            # whole library listing.
+            "error": (job.error.get("message") if isinstance(job.error, dict) else None)
+            or "Analysis failed.",
+            "has_audio": _job_has_audio(job),
+        }
+        for job in jobs
+    ]
 
 
 @sessions_router.get("/sessions/{session_id}")
@@ -260,12 +301,18 @@ async def rerun_session(
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = analysis_runtime._load_job_record(session_id, resource="session")
-    # Deletable: a saved session (done + labeled) or a held realtime take the
-    # user discarded before saving. A held job has no worker touching it, so
-    # the delete cannot race an in-flight analysis.
+    # Deletable: a saved session (done + labeled), a held realtime take the
+    # user discarded before saving, or an errored analysis. Held and errored
+    # are terminal-for-deletion states with no worker writing the job, so the
+    # delete cannot race an in-flight analysis. (A concurrent retry can flip an
+    # errored job back to queued; that races the user's own two actions and the
+    # worker degrades cleanly if its dir vanishes, so it needs no extra guard.)
+    # Erroring jobs used to strand their directories forever with no delete path
+    # (#342).
     is_session = session.status == "done" and session.label is not None
     is_held = session.status == "held"
-    if session.kind != "analyze" or not (is_session or is_held):
+    is_errored = session.status == "error"
+    if session.kind != "analyze" or not (is_session or is_held or is_errored):
         raise analysis_runtime._session_not_found_error()
 
     try:

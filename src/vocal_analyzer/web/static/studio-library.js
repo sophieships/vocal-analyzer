@@ -26,10 +26,15 @@
 
   var state = {
     sessions: [],
+    errored: [],
+    // job id -> true while a retry/delete request for that errored row is in
+    // flight; the row's controls disable so a double-click can't double-submit.
+    busy: {},
     activeId: null,
     onSelect: null,
     onDelete: null,
     onCompare: null,
+    onRetry: null,
     loaded: false,
     failed: false,
     collapsed: readCollapsed(),
@@ -91,6 +96,88 @@
     });
   }
 
+  // A failed analysis: a quiet, distinct row carrying the error message so a
+  // take that errored server-side is visible (it used to vanish everywhere —
+  // Home's inflight map is page-session-only and the done-list excludes it,
+  // #348) instead of a selectable session. The message is server text rendered
+  // via textContent (el's `text`), never raw HTML.
+  function erroredRow(item) {
+    var name = F.displayName(item);
+    var when = F.dateLabel(item.timestamp);
+    // A retry needs the stored audio; the server says up front when it is gone
+    // (has_audio: false — e.g. the retention sweep already reclaimed it), so
+    // offer delete-only with an honest hint instead of a Retry that can only
+    // 404. Missing field (older payload) reads as retryable.
+    var canRetry = item.has_audio !== false;
+    var busy = !!state.busy[item.id];
+    var main = el("div", {
+      class: "lib-row-main lib-row-errmain min-w-0 flex-1",
+      children: [
+        el("span", {
+          class: "font-600 truncate block",
+          text: name,
+          attrs: { title: item.filename || "" },
+        }),
+        el("span", { class: "lib-row-errmsg block mt-0.5", text: item.error || "Analysis failed." }),
+        canRetry ? null : el("span", {
+          class: "mono text-xs text-fog2 block mt-0.5",
+          text: "Audio no longer available — delete only.",
+        }),
+        when
+          ? el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: when })
+          : null,
+      ],
+    });
+    // Retry reuses the analyze go-signal (error→queued) via app.js, which owns
+    // the POST + progress subscription; the row is dropped optimistically on
+    // success (removeErrored). While a retry is in flight (setBusy) both
+    // controls disable, so a double-click can't race the first request into a
+    // scary-looking 409 after it already succeeded.
+    var retry = canRetry ? el("button", {
+      class: "lib-row-retry",
+      text: "Retry",
+      attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
+      on: { click: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); } },
+    }) : null;
+    // Delete reuses the session row's affordance + app.js's confirm → DELETE →
+    // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
+    // jobs. On an errored row it stays visible (no select target to hover
+    // against — see .lib-row-errored .lib-row-del in app.css). The errored flag
+    // lets app.js pick accurate confirm copy (a failed analysis, not a session).
+    var del = el("button", {
+      class: "lib-row-del",
+      text: "×",
+      attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
+      on: {
+        click: function () {
+          if (!state.busy[item.id] && state.onDelete) state.onDelete(item.id, { errored: true });
+        },
+      },
+    });
+    if (busy) {
+      if (retry) retry.setAttribute("disabled", "");
+      del.setAttribute("disabled", "");
+    }
+    return el("div", {
+      class: "lib-row lib-row-errored",
+      attrs: { "data-errored-id": item.id, role: "listitem" },
+      children: [main, retry, del],
+    });
+  }
+
+  // The failed-analysis group renders below the saved sessions under its own
+  // quiet heading, so errored takes are visible without reordering or diluting
+  // the saved-session list (#348).
+  function renderErrored() {
+    if (!state.errored.length) return;
+    host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
+    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+    state.errored.forEach(function (item) {
+      list.appendChild(erroredRow(item));
+    });
+    host.appendChild(list);
+  }
+
   function render() {
     while (host.firstChild) host.removeChild(host.firstChild);
     host.classList.toggle("collapsed", state.collapsed);
@@ -127,7 +214,7 @@
         }),
       ],
     }));
-    if (!state.sessions.length) {
+    if (!state.sessions.length && !state.errored.length) {
       if (state.failed) {
         // A failed FIRST load is an error, not an empty library — telling a
         // user with fifty sessions "No recordings yet" buries the failure.
@@ -148,14 +235,19 @@
       }));
       return;
     }
-    // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
-    // selection changes) without rebuilding the rail — a full re-render here
-    // would collapse the rail's scroll position and drop keyboard focus.
-    host.appendChild(el("div", { class: "lib-compare-slot" }));
-    syncCompareSlot();
-    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
-    state.sessions.forEach(function (s) { list.appendChild(row(s)); });
-    host.appendChild(list);
+    if (state.sessions.length) {
+      // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
+      // selection changes) without rebuilding the rail — a full re-render here
+      // would collapse the rail's scroll position and drop keyboard focus.
+      host.appendChild(el("div", { class: "lib-compare-slot" }));
+      syncCompareSlot();
+      var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+      state.sessions.forEach(function (s) { list.appendChild(row(s)); });
+      host.appendChild(list);
+    }
+    // Failed analyses render last, in their own group — a library that is
+    // otherwise empty still surfaces them (they are never "No recordings yet").
+    renderErrored();
   }
 
   // Fill the Compare slot: suggest an A/B pair (B = the open session or the
@@ -192,6 +284,7 @@
     return listing
       .then(function (data) {
         state.sessions = (data && data.items) || [];
+        state.errored = (data && data.errored) || [];
         state.loaded = true;
         state.failed = false;
         render();
@@ -219,9 +312,38 @@
     // SHARE that stale promise and resurrect this row. Invalidate the entry so
     // post-delete reconciliation always fetches fresh.
     if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
-    var before = state.sessions.length;
+    delete state.busy[sessionId];
+    var before = state.sessions.length + state.errored.length;
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
-    if (state.sessions.length !== before) render();
+    // Errored rows delete through this same path (app.js's shared onDelete), so
+    // prune them here too — a deleted failure must not linger if the reconciling
+    // refresh transiently fails.
+    state.errored = state.errored.filter(function (e) { return e.id !== sessionId; });
+    if (state.sessions.length + state.errored.length !== before) render();
+  }
+
+  // Optimistically drop an errored row the user just retried (the job is
+  // re-queued and no longer errored), so it leaves the group immediately; the
+  // reconciling refresh() then agrees. Invalidate the coalesced /sessions entry
+  // so that reconciliation can't SHARE a pre-retry snapshot and resurrect the
+  // row (#347, same rule as the session removeLocal). A no-op for unknown ids.
+  function removeErrored(jobId) {
+    if (!jobId) return;
+    if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+    delete state.busy[jobId];
+    var before = state.errored.length;
+    state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
+    if (state.errored.length !== before) render();
+  }
+
+  // Mark an errored row's controls busy (disabled) while its retry/delete
+  // request is outstanding; app.js clears the flag on failure, and success
+  // paths clear it via removeErrored/removeLocal.
+  function setErroredBusy(jobId, busy) {
+    if (!jobId) return;
+    if (busy) state.busy[jobId] = true;
+    else delete state.busy[jobId];
+    render();
   }
 
   function setActive(sessionId) {
@@ -246,11 +368,14 @@
       state.onSelect = callbacks && callbacks.onSelect;
       state.onDelete = callbacks && callbacks.onDelete;
       state.onCompare = callbacks && callbacks.onCompare;
+      state.onRetry = callbacks && callbacks.onRetry;
       render();
       refresh();
     },
     refresh: refresh,
     removeLocal: removeLocal,
+    removeErrored: removeErrored,
+    setErroredBusy: setErroredBusy,
     setActive: setActive,
   };
 })();
