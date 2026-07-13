@@ -151,9 +151,23 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
 
     assert result is not None
     assert result.raw_h1_h2_db == 7.0
-    assert result.corrected_h1_h2_db is not None
-    assert result.h1_a3_db is not None
-    assert result.corrected_h1_h2_db != result.raw_h1_h2_db
+    # Pin the metrics the correction module *composes* from the primitives to
+    # hand-derived literals, so a regression in how voice_quality_correction
+    # wires formant pairs into each harmonic (or its per-stage rounding) can't
+    # pass CI while merely staying non-None. Derived independently from the
+    # Iseli-Alwan correction C(h,f,b) = 10*log10(1 + d^2/((h-f)^2 + d^2)) with
+    # d = b/(2*pi), rounding to 2 dp at each stage exactly as production does:
+    #   raw H1=10 @200 Hz, H2=3 @400 Hz, A3=1 @3000 Hz;
+    #   F1/F2/F3 = 500/1500/3000 Hz, B1/B2/B3 = 100/120/150 Hz.
+    #   corrected H1 = round(10 - C(200,500,100) - C(200,1500,120), 2)  = 9.99
+    #   corrected H2 = round(3  - C(400,500,100) - C(400,1500,120), 2)  = 2.89
+    #   corrected H1-H2 = round(9.99 - 2.89, 2)                          = 7.10
+    #   A3 harmonic # = round(3000/200) = 15 -> 3000 Hz; corrected A3 subtracts
+    #   ALL three formant corrections:
+    #     round(1 - C(3000,500,100) - C(3000,1500,120) - C(3000,3000,150), 2) = -2.01
+    #   corrected H1-A3 = round(9.99 - (-2.01), 2)                       = 12.00
+    assert result.corrected_h1_h2_db == pytest.approx(7.1)
+    assert result.h1_a3_db == pytest.approx(12.0)
     assert result.preferred_metric == "h1_a3"
     assert result.preferred_value() == result.h1_a3_db
 
@@ -622,6 +636,22 @@ def test_compute_residual_h1_star_returns_none_constant_rms() -> None:
     assert _compute_residual_h1_star(h1_star, rms) is None
 
 
+def test_compute_residual_h1_star_pins_reference_value() -> None:
+    """Deterministic reference value for the residual-H1* regression math.
+
+    The existing residual tests use random inputs and only assert approx-zero or
+    a loose bound, so a change from median-of-residuals to mean, or dropping the
+    OLS intercept, could slip through. Here H1* = 1.5*rms + 8 with two injected
+    offsets (+2 at index 3, -1 at index 7) over 10 frames. The OLS best fit
+    absorbs most of the offsets; the median residual is -0.10, derived
+    independently via numpy least-squares (not the code under test).
+    """
+    rms = np.array([-40.0, -38.0, -36.0, -34.0, -32.0, -30.0, -28.0, -26.0, -24.0, -22.0])
+    h1_star = np.array([-52.0, -49.0, -46.0, -41.0, -40.0, -37.0, -34.0, -32.0, -28.0, -25.0])
+
+    assert _compute_residual_h1_star(h1_star, rms) == pytest.approx(-0.1)
+
+
 # ── Residual H1* in the extraction pipeline ─────────────────────────────
 
 
@@ -862,6 +892,48 @@ def test_perturbation_measures_reject_invalid_field(
         PerturbationMeasures(**kwargs)
 
 
+def test_extract_perturbation_measures_pins_fraction_to_percent_conversion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pin the Praat-fraction -> percent conversion and the jitter/shimmer wiring.
+
+    Praat computes the raw perturbation *fractions*; our code multiplies by 100
+    and rounds to 3 dp (round(frac * 100, 3)) and must route each fraction to the
+    matching field. The real jitter/shimmer numbers are Praat's and vary per
+    platform, so instead we feed known fractions through a fake praat.call and
+    pin the resulting percents. This catches a unit-convention change (e.g.
+    treating the value as already-a-percent), a rounding change, or a
+    jitter/shimmer field swap -- none of which would crash.
+
+      jitter  frac 0.0123456 -> round(1.23456, 3) = 1.235 %
+      shimmer frac 0.0089    -> round(0.89, 3)     = 0.89 %
+    """
+    import vocal_analyzer.engine.voice_quality_perturbation as vqp
+
+    point_process = object()
+
+    def fake_call(target: object, command: str, *args: object) -> object:
+        if command == "To PointProcess (periodic, cc)":
+            return point_process
+        if command == "Get jitter (local)":
+            return 0.0123456
+        if command == "Get shimmer (local)":
+            return 0.0089
+        raise AssertionError(f"unexpected praat command {command!r}")
+
+    monkeypatch.setattr(vqp.praat, "call", fake_call)
+
+    measures = extract_perturbation_measures(
+        parselmouth.Sound(np.zeros(4_410), sampling_frequency=44_100),
+        pitch_floor_hz=75.0,
+        pitch_ceiling_hz=300.0,
+    )
+
+    assert measures is not None
+    assert measures.jitter_local_percent == pytest.approx(1.235)
+    assert measures.shimmer_local_percent == pytest.approx(0.89)
+
+
 # ── extract_ltas_measures ─────────────────────────────────────────────
 
 
@@ -1013,3 +1085,35 @@ def test_extract_ltas_measures_returns_none_when_to_ltas_raises_praat_error(
 
     monkeypatch.setattr(vq_module.praat, "call", _raise_praat)
     assert extract_ltas_measures(_white_noise_sound(seed=12)) is None
+
+
+def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the LTAS spectral-slope fit to a hand-derived reference value.
+
+    The slope is a least-squares fit of the in-band dB values against
+    log2(frequency). Existing tests only exercise the None short-circuits
+    (NaN fit, too-few bins); nothing pins the fitted number, so a change to the
+    frequency basis (e.g. log10 vs log2) or the sign convention would pass CI.
+    Feed 10 known (frequency, dB) bins through a fake praat.call; the slope,
+    computed independently via numpy polyfit over log2 frequencies, is -4.51
+    dB/octave.
+    """
+    import vocal_analyzer.engine.voice_quality as vq_module
+
+    freqs = [100.0, 200.0, 400.0, 600.0, 900.0, 1300.0, 1800.0, 2500.0, 3400.0, 4600.0]
+    db_values = [-20.0, -23.0, -26.0, -28.0, -31.0, -33.0, -36.0, -39.0, -42.0, -45.0]
+
+    def fake_call(_ltas: object, command: str, *args: object) -> object:
+        if command == "Get number of bins":
+            return len(freqs)
+        if command == "Get frequency from bin number":
+            return freqs[int(args[0]) - 1]
+        if command == "Get value in bin":
+            return db_values[int(args[0]) - 1]
+        raise AssertionError(f"unexpected praat command {command!r}")
+
+    monkeypatch.setattr(vq_module.praat, "call", fake_call)
+
+    slope = vq_module._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
+
+    assert slope == pytest.approx(-4.51)
