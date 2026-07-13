@@ -1932,7 +1932,7 @@
     },
     "/api/v1/jobs/{job_id}/analyze": {
       "post": {
-        "description": "Submit analysis for a held realtime take \u2014 the Save decision.\n\nThe realtime stop already finalized the WAV and stored the analysis\nsettings on the held job, so this is a pure go-signal: flip the job to\nqueued and hand it to the executor. Discard is the existing\n``DELETE /sessions/{id}``.",
+        "description": "Submit analysis for a held realtime take or retry an errored analysis.\n\nThe realtime stop (for a held take) or the prior failed run (for an errored\njob) already finalized the WAV and stored the analysis settings, so this is\na pure go-signal: flip the job to queued and hand it to the executor.\nDiscard/remove is the existing ``DELETE /sessions/{id}``.",
         "operationId": "analyze_held_job_api_v1_jobs__job_id__analyze_post",
         "parameters": [
           {

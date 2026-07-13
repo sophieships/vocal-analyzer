@@ -31,6 +31,7 @@
     onSelect: null,
     onDelete: null,
     onCompare: null,
+    onRetry: null,
     loaded: false,
     failed: false,
     collapsed: readCollapsed(),
@@ -114,10 +115,19 @@
           : null,
       ],
     });
+    // Retry reuses the analyze go-signal (error→queued) via app.js, which owns
+    // the POST + progress subscription; the row is dropped optimistically on
+    // success (removeErrored).
+    var retry = el("button", {
+      class: "lib-row-retry",
+      text: "Retry",
+      attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
+      on: { click: function () { if (state.onRetry) state.onRetry(item.id); } },
+    });
     return el("div", {
       class: "lib-row lib-row-errored",
       attrs: { "data-errored-id": item.id, role: "listitem" },
-      children: [main],
+      children: [main, retry],
     });
   }
 
@@ -273,6 +283,19 @@
     if (state.sessions.length !== before) render();
   }
 
+  // Optimistically drop an errored row the user just retried (the job is
+  // re-queued and no longer errored), so it leaves the group immediately; the
+  // reconciling refresh() then agrees. Invalidate the coalesced /sessions entry
+  // so that reconciliation can't SHARE a pre-retry snapshot and resurrect the
+  // row (#347, same rule as the session removeLocal). A no-op for unknown ids.
+  function removeErrored(jobId) {
+    if (!jobId) return;
+    if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+    var before = state.errored.length;
+    state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
+    if (state.errored.length !== before) render();
+  }
+
   function setActive(sessionId) {
     var changed = state.activeId !== (sessionId || null);
     state.activeId = sessionId || null;
@@ -295,11 +318,13 @@
       state.onSelect = callbacks && callbacks.onSelect;
       state.onDelete = callbacks && callbacks.onDelete;
       state.onCompare = callbacks && callbacks.onCompare;
+      state.onRetry = callbacks && callbacks.onRetry;
       render();
       refresh();
     },
     refresh: refresh,
     removeLocal: removeLocal,
+    removeErrored: removeErrored,
     setActive: setActive,
   };
 })();

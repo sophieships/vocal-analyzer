@@ -118,6 +118,32 @@ def test_library_surfaces_errored_analyses_in_their_own_group() -> None:
     assert ".lib-errored-head" in css
 
 
+def test_errored_rows_can_be_retried() -> None:
+    """An errored analysis carries a Retry control that reports to app.js, which
+    POSTs the analyze go-signal (error→queued, the same endpoint the held Save
+    uses) and drops the row optimistically via removeErrored (#348)."""
+    lib = (STATIC_DIR / "studio-library.js").read_text()
+    app = (STATIC_DIR / "app.js").read_text()
+
+    assert 'class: "lib-row-retry"' in lib
+    assert "if (state.onRetry) state.onRetry(item.id);" in lib
+    assert "state.onRetry = callbacks && callbacks.onRetry;" in lib
+    assert "function removeErrored(jobId)" in lib
+    assert "removeErrored: removeErrored," in lib
+    # The errored optimistic-drop follows the session rule: invalidate the
+    # coalesced /sessions entry so a pre-retry snapshot can't resurrect the row.
+    assert "state.errored = state.errored.filter(" in lib
+
+    assert "onRetry: (jobId) => retryErroredJob(jobId)" in app
+    assert "async function retryErroredJob(jobId)" in app
+    # Retry hits the analyze endpoint and watches the re-queued job run.
+    assert "window.apiClient.analyzeHeldJob(jobId)" in app
+    assert "window.VocalAnalyzerStudioLibrary.removeErrored(jobId)" in app
+    assert "subscribeToJob(jobId, { generation: eventGeneration })" in app
+    # Auth refusals route to the shared "set your key in Settings" copy.
+    assert "window.vaAuthFetch.authErrorMessage(resp.status)" in app
+
+
 def test_library_rail_collapses_and_remembers_per_device() -> None:
     """The rail folds to a single re-opener so one analysis can own the
     page. Collapse is per-device view state (localStorage, like the theme),

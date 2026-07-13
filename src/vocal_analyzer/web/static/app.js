@@ -747,10 +747,44 @@
     }
   }
 
+  // Retry a failed analysis: POST the analyze go-signal (the same endpoint the
+  // held-take Save uses — it now accepts errored jobs too), then drop the
+  // errored row optimistically and watch the re-queued job run. On completion
+  // subscribeToJob refreshes the library, so the retried take reappears as a
+  // saved session. #348.
+  async function retryErroredJob(jobId) {
+    setStatus('Retrying analysis...');
+    try {
+      const resp = await fetch(window.apiClient.analyzeHeldJob(jobId), { method: 'POST' });
+      if (!resp.ok) {
+        const payload = await readResponseJson(resp, 'Retry failed.');
+        // Route auth refusals to the shared "set your key in Settings" copy.
+        const authMsg = window.vaAuthFetch
+          && window.vaAuthFetch.authErrorMessage(resp.status);
+        setStatus(authMsg || readApiError(payload, 'Retry failed.'), true);
+        return;
+      }
+    } catch (err) {
+      console.warn('Retry failed:', err);
+      setStatus('Failed to retry analysis: network error.', true);
+      return;
+    }
+    // The job is queued again — drop the errored row now, then watch it run.
+    if (window.VocalAnalyzerStudioLibrary) {
+      window.VocalAnalyzerStudioLibrary.removeErrored(jobId);
+    }
+    eventGeneration += 1;
+    currentJobId = jobId;
+    currentSessionId = null;
+    showLoading(true);
+    subscribeToJob(jobId, { generation: eventGeneration });
+  }
+
   if (window.VocalAnalyzerStudioLibrary) {
     window.VocalAnalyzerStudioLibrary.init({
       onSelect: (sessionId) => openSession(sessionId),
       onDelete: (sessionId) => deleteSession(sessionId),
+      onRetry: (jobId) => retryErroredJob(jobId),
       // The rail's Compare affordance opens the A/B deep link (shareable,
       // reload-safe) with the pair the rail suggested via vaCompareLogic.
       onCompare: (aId, bId) => {

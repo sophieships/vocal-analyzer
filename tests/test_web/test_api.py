@@ -4712,6 +4712,68 @@ def test_analyze_held_job_404s_when_audio_is_gone(client, monkeypatch):
     assert resp.json()["code"] == "audio_not_found"
 
 
+def test_analyze_retries_an_errored_job(client, monkeypatch):
+    """POST /jobs/{id}/analyze retries an errored analysis: the job flips from
+    error back to queued (error cleared) and lands on the executor once (#348)."""
+    submitted = []
+    monkeypatch.setattr(
+        analysis_runtime._executor,
+        "submit",
+        lambda fn, *args, **kwargs: submitted.append(args[0]),
+    )
+    _seed_job("retry-1", status="error", error="Analysis failed: boom")
+
+    resp = client.post("/api/v1/jobs/retry-1/analyze")
+
+    assert resp.status_code == 202
+    assert resp.json() == {"job_id": "retry-1"}
+    assert submitted == ["retry-1"]
+    job = analysis_runtime._get_job_store().get("retry-1")
+    assert job.status == "queued"
+    assert job.error is None  # the prior failure is cleared on retry
+
+
+def test_double_retry_is_gated_by_the_transition(client, monkeypatch):
+    """Two retries race: the first flips error→queued, the second must see the
+    job already queued and answer with a structured 409 (not a second submit)."""
+    submitted = []
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
+    )
+    _seed_job("retry-race", status="error", error="boom")
+    real_transition = analysis_runtime._get_job_store().transition
+
+    def steal_then_transition(job_id, **kwargs):
+        # Another retry wins the flip between this request's status check and
+        # its own transition attempt.
+        real_transition(job_id, from_status="error", status="queued")
+        return real_transition(job_id, **kwargs)
+
+    monkeypatch.setattr(analysis_runtime._get_job_store(), "transition", steal_then_transition)
+
+    resp = client.post("/api/v1/jobs/retry-race/analyze")
+
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "job_not_held"
+    assert resp.json()["details"]["status"] == "queued"
+    assert submitted == []
+
+
+def test_retry_of_errored_job_with_pruned_audio_fails_cleanly(client, monkeypatch):
+    """Retrying an errored job whose audio was already reclaimed (retention
+    sweep / manual cleanup) must be a structured 404, never a 500."""
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
+    _seed_job("retry-noaudio", status="error", error="boom")
+    Path(analysis_runtime._get_job_store().get("retry-noaudio").audio_path).unlink()
+
+    resp = client.post("/api/v1/jobs/retry-noaudio/analyze")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "audio_not_found"
+    # The job stays errored — a failed retry must not strand it in queued.
+    assert analysis_runtime._get_job_store().get("retry-noaudio").status == "error"
+
+
 def test_delete_session_accepts_a_held_take(client):
     """Discard deletes the held job and its WAV — a held job has no worker
     touching it, so the delete cannot race an in-flight analysis."""
@@ -4888,9 +4950,10 @@ def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
 
 def test_analyze_held_job_409_carries_the_jobs_actual_status(client, monkeypatch):
     """The client needs to distinguish 'already submitted — proceed' from
-    'errored/expired — degrade honestly'; the 409 details carry the status."""
+    other states; the 409 details carry the status. (Errored jobs are now
+    submittable via retry, so they 202 instead — covered separately.)"""
     monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: None)
-    for job_id, status in (("st-q", "queued"), ("st-d", "done"), ("st-e", "error")):
+    for job_id, status in (("st-q", "queued"), ("st-d", "done")):
         _seed_job(job_id, status=status)
 
         resp = client.post(f"/api/v1/jobs/{job_id}/analyze")

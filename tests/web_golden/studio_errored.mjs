@@ -53,7 +53,10 @@ const dom = new JSDOM(html, {
   virtualConsole,
   url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
   beforeParse(window) {
-    window.apiClient = { listSessions: () => "/api/v1/sessions" };
+    window.apiClient = {
+      listSessions: () => "/api/v1/sessions",
+      analyzeHeldJob: (id) => "/api/v1/jobs/" + id + "/analyze",
+    };
     window.fetch = (...args) => fetchImpl(...args);
   },
 });
@@ -102,12 +105,19 @@ async function main() {
   const Lib = window.VocalAnalyzerStudioLibrary;
   assert.ok(Lib, "library module booted");
 
+  const retried = [];
+
   // Phase 1 — render: one saved session + two failed analyses.
   fetchImpl = async () => listResponse({
     items: [session("s1")],
     errored: [errored("e1", "Analysis failed: dispersion crash"), errored("e2", "boom")],
   });
-  Lib.init({ onSelect() {}, onDelete() {}, onCompare() {} });
+  Lib.init({
+    onSelect() {},
+    onDelete() {},
+    onCompare() {},
+    onRetry(id) { retried.push(id); },
+  });
   await drain();
 
   assert.deepStrictEqual(sessionRows(), ["s1"], "the saved session renders as an ordinary row");
@@ -128,6 +138,20 @@ async function main() {
     window.document.querySelector(".lib-errored-head"),
     "the failed-analysis group has its own heading",
   );
+
+  // Phase 2 — retry: the Retry control reports the id to app.js (onRetry) and
+  // app.js's removeErrored drops the row optimistically.
+  const retryBtn = window.document.querySelector(
+    '.lib-row-errored[data-errored-id="e1"] .lib-row-retry',
+  );
+  assert.ok(retryBtn, "the errored row has a Retry control");
+  retryBtn.dispatchEvent(new window.Event("click"));
+  await drain();
+  assert.deepStrictEqual(retried, ["e1"], "Retry reports the job id to app.js");
+
+  Lib.removeErrored("e1");
+  await drain(1);
+  assert.deepStrictEqual(erroredRows(), ["e2"], "removeErrored drops the retried row");
 
   // An errored-only library still surfaces the group (never "No recordings yet").
   fetchImpl = async () => listResponse({ items: [], errored: [errored("only", "boom")] });
