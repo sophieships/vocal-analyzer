@@ -721,6 +721,41 @@ def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
     assert _score_formant_track(high, times) < _score_formant_track(low, times)
 
 
+def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
+    """A #421-shaped spurious finite spike must lose to an honest NaN frame.
+
+    Candidate ``SPIKY`` has zero NaNs but fabricates one out-of-band F3
+    reading (14050.9 Hz — the observed #421 value — against a ~2.8 kHz
+    track); candidate ``HONEST`` reports NaN for that same frame and is
+    otherwise identical. With the NaN penalty rebalanced into the normalized
+    regime (4.0 ~ a transient spike to ~2.4x the median), the spike's ~32-unit
+    relative roughness must outweigh the single NaN penalty, so the honest
+    candidate wins — the guarantee the corridor relies on instead of reusing
+    ``is_formant_within_ceiling`` during scoring.
+    """
+
+    class _FrameFormant:
+        """Fake ``parselmouth.Formant`` replaying per-index value arrays by frame."""
+
+        def __init__(self, tracks: dict[int, list[float]]):
+            self._tracks = tracks
+            self._time_index: dict[float, int] = {}
+
+        def get_value_at_time(self, formant_index: int, time: float) -> float:
+            idx = self._time_index.setdefault(time, len(self._time_index) % 6)
+            return self._tracks[formant_index][idx]
+
+    f1 = [500.0] * 6
+    f2 = [1600.0] * 6
+    spiky = _FrameFormant({1: f1, 2: f2, 3: [2800.0, 2800.0, 14050.9, 2800.0, 2800.0, 2800.0]})
+    honest = _FrameFormant(
+        {1: f1, 2: f2, 3: [2800.0, 2800.0, float("nan"), 2800.0, 2800.0, 2800.0]}
+    )
+    times = np.linspace(0.1, 0.6, 6)
+
+    assert _score_formant_track(honest, times) < _score_formant_track(spiky, times)
+
+
 def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
     caplog: pytest.LogCaptureFixture,
 ):
