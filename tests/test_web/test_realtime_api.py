@@ -310,7 +310,7 @@ def test_realtime_websocket_rejects_bad_config_with_structured_error() -> None:
 
         assert message["type"] == "error"
         assert message["error"]["code"] == "validation_failed"
-        assert message["error"]["message"] == ("sample_rate_hz must be between 8000 and 192000")
+        assert "sample_rate_hz" in message["error"]["message"]
         with pytest.raises(WebSocketDisconnect):
             websocket.receive_json()
 

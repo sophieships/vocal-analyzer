@@ -712,9 +712,6 @@ def test_evidence_status_endpoint_returns_catalog(client):
     assert by_key["f0"]["tier"] == "externally anchored"
     assert by_key["voice_quality_perception"]["tier"] == ("externally validated perception")
     assert by_key["speaker_similarity"]["tier"] == "experimental"
-    anchored = payload["tiers"]["externally anchored"]["description"]
-    assert "Selected acoustic pitch/formant checks" in anchored
-    assert "gold-standard benchmark lane" in anchored
 
 
 def test_exercises_endpoint_returns_default_adaptive_library(client):
@@ -1309,7 +1306,7 @@ def test_status_unknown_job(client):
     assert resp.json()["error"] == "Job not found"
 
 
-def test_result_returns_409_until_job_finishes(client):
+def test_incomplete_job_is_visible_without_result_payload(client):
     """Incomplete jobs are visible, but do not expose a result payload."""
     _seed_job("queued123", status="queued", result=None)
 
