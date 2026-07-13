@@ -28,6 +28,11 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
+from vocal_analyzer.web.security import (
+    add_shared_secret_middleware,
+    load_shared_secret,
+    log_guard_posture,
+)
 from vocal_analyzer.web.sessions_api import sessions_router
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -98,9 +103,24 @@ async def _api_exception_handler(request: Request, exc: RaisedApiError) -> Respo
     return api_error_response(exc.error)
 
 
-def create_app() -> FastAPI:
-    """Create and configure the FastAPI application."""
+def create_app(shared_secret: str | None = None) -> FastAPI:
+    """Create and configure the FastAPI application.
+
+    ``shared_secret`` opts into remote-exposure hardening (see
+    ``web.security``); when omitted it is read from ``VOCAL_WEB_SECRET``.
+    Unset (the localhost default) leaves every route open and adds no
+    request-path work. The resolved secret is stashed on ``app.state`` so the
+    realtime WebSocket can gate its origin check on the same switch. The
+    explicit parameter keeps tests from having to mutate process env.
+    """
     app = FastAPI(title="Vocal Analyzer", version=__version__)
+    secret = shared_secret if shared_secret is not None else load_shared_secret()
+    app.state.shared_secret = secret
+    # Posture is logged unconditionally: a typo'd VOCAL_WEB_SECRET silently
+    # disabling the guard must be visible in the serve log, not inferred.
+    log_guard_posture(secret)
+    if secret is not None:
+        add_shared_secret_middleware(app, secret)
     app.add_exception_handler(
         RequestValidationError,
         # Starlette types the handler's exc param as the base ``Exception``;

@@ -678,11 +678,27 @@
     render();
   }
 
+  // Throwable Error carrying the HTTP status, so the catch can tell an auth
+  // refusal (fix the key in Settings) apart from a failure worth retrying.
+  function httpError(status) {
+    var e = new Error("HTTP " + status);
+    e.status = status;
+    return e;
+  }
+
+  // The shared auth-refusal message (points at Settings → Remote access), or
+  // null for non-auth failures so each catch keeps its own copy.
+  function authDeleteMessage(err) {
+    return window.vaAuthFetch
+      ? window.vaAuthFetch.authErrorMessage(err && err.status)
+      : null;
+  }
+
   function deleteSessionRow(sessionId, label) {
     if (!window.confirm('Delete "' + label + '"? This removes its analysis and audio.')) return;
     fetch(api.deleteSession(sessionId), { method: "DELETE" })
       .then(function (resp) {
-        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        if (!resp.ok && resp.status !== 404) throw httpError(resp.status);
         state.deleteError = null;
         // Coalesced refresh, not a bare loadSessions(): one repaint after the
         // lists settle. The raw reload repainted once per fetch — and the probe
@@ -695,7 +711,10 @@
         return refresh();
       })
       .catch(function (err) {
-        reportDeleteError("Couldn't delete the recording — try again.", err);
+        reportDeleteError(
+          authDeleteMessage(err) || "Couldn't delete the recording — try again.",
+          err
+        );
       });
   }
 
@@ -715,12 +734,12 @@
     var recordDeleted = false;
     fetch(api.deletePracticeRecord(rec.id), { method: "DELETE" })
       .then(function (resp) {
-        if (!resp.ok && resp.status !== 404) throw new Error("HTTP " + resp.status);
+        if (!resp.ok && resp.status !== 404) throw httpError(resp.status);
         recordDeleted = true;
         return !sessionId
           ? null
           : fetch(api.deleteSession(sessionId), { method: "DELETE" }).then(function (sresp) {
-              if (!sresp.ok && sresp.status !== 404) throw new Error("HTTP " + sresp.status);
+              if (!sresp.ok && sresp.status !== 404) throw httpError(sresp.status);
             });
       })
       .then(function () {
@@ -730,9 +749,10 @@
       })
       .catch(function (err) {
         reportDeleteError(
-          recordDeleted
-            ? "Removed the practice entry, but its full analysis couldn't be deleted — try again from its own row."
-            : "Couldn't delete the practice entry — try again.",
+          authDeleteMessage(err)
+            || (recordDeleted
+              ? "Removed the practice entry, but its full analysis couldn't be deleted — try again from its own row."
+              : "Couldn't delete the practice entry — try again."),
           err
         );
         // Refresh either way: after a partial failure the merged row is

@@ -26,8 +26,15 @@ CODE_CHECK_EXCLUSIONS = {"realtime_api.py"}
 WEB_MODULES = [path for path in ALL_WEB_MODULES if path.name not in CODE_CHECK_EXCLUSIONS]
 
 # These are the only modules allowed to render an ApiError. Route modules
-# raise RaisedApiError and let the application-level handler render it.
-ERROR_RENDERER_MODULES = {WEB_ROOT / "app.py", WEB_ROOT / "errors.py"}
+# raise RaisedApiError and let the application-level handler render it; the
+# shared-secret middleware in security.py renders its 401/403 directly (a
+# middleware runs before route dispatch, so it has no RaisedApiError handler
+# to defer to).
+ERROR_RENDERER_MODULES = {
+    WEB_ROOT / "app.py",
+    WEB_ROOT / "errors.py",
+    WEB_ROOT / "security.py",
+}
 
 # Every CODE_* name exported from web.errors is a known-good slug.
 KNOWN_CODE_NAMES = {name for name in dir(errors) if name.startswith("CODE_")}

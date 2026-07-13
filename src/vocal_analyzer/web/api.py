@@ -6,7 +6,7 @@ import asyncio
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
@@ -68,6 +68,36 @@ logger = logging.getLogger(__name__)
 @router.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@router.get("/auth")
+async def auth_status(request: Request) -> JSONResponse:
+    """Report whether this server requires the shared-secret access key.
+
+    The bundled UI reads this on boot to decide whether to prompt for (and
+    attach) the key on write requests. It deliberately reveals only *whether*
+    a key is required, never the key itself — the client supplies the secret
+    it was configured with. On a default localhost server this returns
+    ``{"required": false}`` and the UI attaches nothing.
+    """
+    secret = getattr(request.app.state, "shared_secret", None)
+    return JSONResponse({"required": secret is not None})
+
+
+@router.post("/auth/check")
+async def auth_check() -> JSONResponse:
+    """Authenticated no-op for verifying a stored access key.
+
+    A POST under ``/api/``, so the shared-secret middleware guards it exactly
+    like a real write: the Settings surface fires one request here after the
+    user pastes a key and reads the status — 200 means the key works, 401/403
+    means it does not. A dedicated no-op is used instead of an "idempotent"
+    write like ``PATCH /preferences {}`` because that still takes the
+    preferences file lock and rewrites the file; this route has zero side
+    effects by construction. With no secret configured it returns 200 for
+    anything, which is the honest answer ("this server accepts your writes").
+    """
+    return JSONResponse({"ok": True})
 
 
 # Intentionally untyped response maps in #398: docs-links, evidence-status,

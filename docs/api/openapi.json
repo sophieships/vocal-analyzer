@@ -1382,6 +1382,40 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/auth": {
+      "get": {
+        "description": "Report whether this server requires the shared-secret access key.\n\nThe bundled UI reads this on boot to decide whether to prompt for (and\nattach) the key on write requests. It deliberately reveals only *whether*\na key is required, never the key itself \u2014 the client supplies the secret\nit was configured with. On a default localhost server this returns\n``{\"required\": false}`` and the UI attaches nothing.",
+        "operationId": "auth_status_api_v1_auth_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Status"
+      }
+    },
+    "/api/v1/auth/check": {
+      "post": {
+        "description": "Authenticated no-op for verifying a stored access key.\n\nA POST under ``/api/``, so the shared-secret middleware guards it exactly\nlike a real write: the Settings surface fires one request here after the\nuser pastes a key and reads the status \u2014 200 means the key works, 401/403\nmeans it does not. A dedicated no-op is used instead of an \"idempotent\"\nwrite like ``PATCH /preferences {}`` because that still takes the\npreferences file lock and rewrites the file; this route has zero side\neffects by construction. With no secret configured it returns 200 for\nanything, which is the honest answer (\"this server accepts your writes\").",
+        "operationId": "auth_check_api_v1_auth_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Check"
+      }
+    },
     "/api/v1/benchmarks/compare": {
       "get": {
         "description": "Compare a metric across multiple runs for drill-down charts.",

@@ -43,6 +43,7 @@ from vocal_analyzer.web.realtime_sessions import (
     RealtimeSessionManager,
     decode_pcm_frame,
 )
+from vocal_analyzer.web.security import is_same_origin_websocket
 
 realtime_router = APIRouter()
 realtime_session_manager = RealtimeSessionManager()
@@ -162,6 +163,27 @@ class _RecorderWriter:
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
     """Stream browser PCM into the realtime analyzer and emit preview packets."""
+    # Remote-exposure hardening: when the shared secret is configured, browsers
+    # can only reach this endpoint from a same-origin page. A WebSocket
+    # handshake cannot carry the X-Vocal-Auth header the mutating REST routes
+    # require (browsers forbid custom headers on WS), so an origin allowlist is
+    # the equivalent guard against cross-site WebSocket hijacking. Non-browser
+    # clients (the CLI, tests) omit Origin and are unaffected; localhost with no
+    # secret keeps its zero-config behaviour.
+    if getattr(websocket.app.state, "shared_secret", None) is not None and (
+        not is_same_origin_websocket(
+            websocket.headers.get("origin"),
+            websocket.headers.get("host"),
+            websocket.headers.get("x-forwarded-host"),
+        )
+    ):
+        # Accept, then close with 1008: rejecting before accept surfaces to a
+        # browser as an opaque handshake failure (onclose code 1006), while an
+        # accepted-then-closed socket delivers the policy-violation code so the
+        # client can say "origin policy" instead of a generic connection error.
+        await websocket.accept()
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     connection: _RealtimeConnection | None = None
     sender_task: asyncio.Task[None] | None = None

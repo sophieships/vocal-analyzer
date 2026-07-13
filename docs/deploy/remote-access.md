@@ -77,12 +77,73 @@ installs standalone with its own icon — no App Store, no signing.
 
 ## Security model — read this once
 
-- The server has **no authentication of its own**; the tailnet boundary is
-  the access control. Anyone on your tailnet can read your sessions, so
-  keep the tailnet personal (or restrict access with Tailscale ACLs).
+- The server ships with **no authentication of its own**; the tailnet boundary
+  is the access control. Anyone on your tailnet can read your sessions, so
+  keep the tailnet personal (or restrict access with Tailscale ACLs). For a
+  cheap extra layer on write access, set a shared secret (below).
 - Never bind the server to `0.0.0.0` on a LAN. Keep it on loopback and let
   `tailscale serve` do the exposure.
 - Do **not** use `tailscale funnel` — that is public-internet exposure.
+
+## Optional: require a shared secret on writes
+
+Exposing the app at a *known* tailnet hostname widens one specific hole: a
+malicious web page you visit on any device can script a cross-site
+`POST`/`PUT`/`PATCH`/`DELETE` at `https://<machine>.<tailnet>.ts.net/api/...`
+(an upload is a CORS-*simple* request, so the browser sends it with no
+preflight). It cannot read the response, but it can still trigger writes —
+queue analyses, fill your disk, delete sessions.
+
+Set a shared secret to close that hole. It is **off by default** — localhost
+stays zero-config — and turns on when the `VOCAL_WEB_SECRET` environment
+variable is present:
+
+```bash
+# Generate a key and install the service with it (native launchd/systemd):
+VOCAL_WEB_SECRET="$(openssl rand -base64 24)" make service-install
+```
+
+Pass the same variable to `make up` for Docker, or export it before
+`vocal-analyzer serve`. Keep it out of shell history / committed files; it is a
+credential, which is why it lives in an env var rather than `config.toml`.
+
+With the secret set:
+
+- **Every mutating API route** (`POST`/`PUT`/`PATCH`/`DELETE` under `/api/`)
+  requires the key in the `X-Vocal-Auth` header, compared in constant time. A
+  missing key returns `401 auth_required`; a wrong one `403 auth_invalid`. All
+  read-only `GET`s stay open.
+- **The realtime practice WebSocket** accepts a handshake only from a
+  same-origin page. Browsers cannot attach a custom header to a WebSocket, so
+  an origin check is the closest available guard there. Note its limit
+  honestly: it stops cross-site *browser* pages, but a non-browser client on
+  your tailnet can still open the socket (it simply omits the `Origin`
+  header) — consistent with the tailnet-as-trust-boundary model above, where
+  devices you admit to the tailnet are trusted.
+
+### Tell each device its key
+
+The bundled UI reads the key from **Settings → Remote access → Access key** and
+stores it on that device (browser `localStorage`, never sent back to the
+server), then attaches it to every write automatically — uploads on Analyze,
+save/delete on Practice and Home, and preference changes. Set it once per
+device:
+
+1. On the phone, open the app (`https://<machine>.<tailnet>.ts.net`) and go to
+   **Settings**. The Remote access row shows *"This server requires a key."*
+2. Paste the same value you set as `VOCAL_WEB_SECRET` and tab out — it saves
+   immediately. Uploads and practice saves now work; without it they are
+   refused.
+
+A device that has not been given the key can still browse existing sessions
+(reads are open) but cannot upload, record-and-save, or delete.
+
+Non-browser callers (scripts, `curl`) send the key directly:
+
+```bash
+curl -H "X-Vocal-Auth: $VOCAL_WEB_SECRET" -X DELETE \
+  https://<machine>.<tailnet>.ts.net/api/v1/sessions/<id>
+```
 
 ## Privacy notes
 

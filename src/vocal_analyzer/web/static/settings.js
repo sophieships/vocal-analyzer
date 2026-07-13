@@ -227,6 +227,26 @@
         ui.whisperModelSelect),
     ] }));
 
+    // Remote access — the shared-secret access key for a tailscale-served
+    // server. Client-local (stored per device in localStorage via vaAuthFetch),
+    // so it saves on edit independently of the one-save form below.
+    ui.authKeyInput = el("input", { class: "sel", attrs: {
+      type: "password", autocomplete: "off", autocapitalize: "none",
+      spellcheck: "false", placeholder: "Paste your access key",
+      "aria-label": "Remote access key" },
+      on: { change: function (e) { onAuthKeyChange(e.target.value); } } });
+    ui.authStatus = el("div", { class: "set-help mt-1", text: "" });
+    main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+      el("p", { class: "kicker mb-2", text: "Remote access" }),
+      settingRow("Access key",
+        "Only needed when this server is exposed to your tailnet with a shared "
+        + "secret (VOCAL_WEB_SECRET). Paste the same key here so uploads, saves, "
+        + "and deletes are allowed from this device. Stored on this device only; "
+        + "leave blank on a localhost server.",
+        el("div", { class: "flex flex-col items-stretch gap-1 shrink-0", style: "min-width:16rem",
+          children: [ui.authKeyInput, ui.authStatus] })),
+    ] }));
+
     // Layout
     main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
       el("p", { class: "kicker mb-2", text: "Layout" }),
@@ -489,6 +509,60 @@
     syncControls();
   }
 
+  // ── remote access key (client-local, self-persisting) ───────────────────────
+  var authApi = window.vaAuthFetch;
+
+  function onAuthKeyChange(value) {
+    if (!authApi) return;
+    authApi.setKey(window, value);
+    if (!(value && value.trim())) {
+      setAuthStatus("Cleared on this device.");
+      return;
+    }
+    // Verify, don't just store: an unconditional "Saved." leaves a wrong key
+    // falsely green with no surface anywhere saying so. POST /auth/check is a
+    // server-side no-op that the write guard covers like any real write — the
+    // fetch wrapper attaches the just-stored key, so a 200 proves this key
+    // works and a 401/403 proves it doesn't. On a server with no guard it
+    // returns 200 for anything, which reads as "writes accepted" — still true.
+    setAuthStatus("Checking the key…");
+    fetch(api.authCheck(), { method: "POST" })
+      .then(function (r) {
+        if (r.ok) setAuthStatus("Key accepted — saved on this device.");
+        else if (r.status === 401 || r.status === 403) {
+          setAuthStatus("This server refused that key — check it and paste it again.");
+        } else {
+          setAuthStatus("Saved on this device — couldn't verify it (HTTP " + r.status + ").");
+        }
+      })
+      .catch(function () {
+        setAuthStatus("Saved on this device — couldn't reach the server to verify it.");
+      });
+  }
+
+  function setAuthStatus(msg) {
+    if (ui.authStatus) ui.authStatus.textContent = msg;
+  }
+
+  // Reflect the stored key and whether the server requires one. Failure to read
+  // /auth (offline, old server) is non-fatal — the field still works.
+  function loadAuthStatus() {
+    if (!authApi || !ui.authKeyInput) return;
+    ui.authKeyInput.value = authApi.getKey(window) || "";
+    fetch(api.authStatus())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (data && data.required) {
+          setAuthStatus(authApi.getKey(window)
+            ? "This server requires a key — set on this device."
+            : "This server requires a key — paste it to enable saving.");
+        } else if (data) {
+          setAuthStatus("This server doesn't require a key.");
+        }
+      });
+  }
+
   function resetLayouts() {
     prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
       setStatus("Layouts reset.");
@@ -583,7 +657,16 @@
           whisper_model: state.whisperModel,
           whisper_backend: state.whisperBackend,
         }),
-      }).then(function (r) { if (!r.ok) throw new Error("config save failed"); return r.json(); });
+      }).then(function (r) {
+        if (!r.ok) {
+          // Carry the status so the catch can attribute an auth refusal to
+          // the access key (its field is on this very page).
+          var e = new Error("config save failed (" + r.status + ")");
+          e.status = r.status;
+          throw e;
+        }
+        return r.json();
+      });
     }).then(function (cfg) {
       if (cfg) {
         state.whisperModel = cfg.whisper_model || state.whisperModel;
@@ -600,9 +683,14 @@
       if (prefsError) {
         // Config landed; the baseline stays put so the form remains dirty and
         // a retry re-sends only the preferences half (configChanged is false
-        // now that loaded* moved).
+        // now that loaded* moved). An auth refusal points at the key field on
+        // this page instead of suggesting a retry that will fail identically.
         console.warn("Settings save failed (preferences)", prefsError);
-        setStatus("Saved your profile and transcription, but not your targets/display — try Save again.");
+        var prefsAuthMsg = authApi
+          ? authApi.authErrorMessage(prefsError && prefsError.status)
+          : null;
+        setStatus(prefsAuthMsg
+          || "Saved your profile and transcription, but not your targets/display — try Save again.");
         syncSaveButton();
         return;
       }
@@ -611,9 +699,11 @@
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      setStatus(prefsSaved
-        ? "Saved your targets, but the profile/gender didn't — try Save again."
-        : "Couldn't save — try again.");
+      var authMsg = authApi ? authApi.authErrorMessage(err && err.status) : null;
+      setStatus(authMsg
+        || (prefsSaved
+          ? "Saved your targets, but the profile/gender didn't — try Save again."
+          : "Couldn't save — try again."));
       syncSaveButton();
     });
   }
@@ -687,6 +777,7 @@
       state.baseline = snapshot();
       renderBands();
       syncControls();
+      loadAuthStatus();
     }).catch(function (err) {
       // Leaving the pre-load state with a null baseline silently bricked the
       // form: Save stayed disabled (nothing is "dirty" against no baseline)
