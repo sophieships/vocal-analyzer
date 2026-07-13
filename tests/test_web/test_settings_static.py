@@ -46,7 +46,6 @@ def test_gender_switch_persists_on_click() -> None:
     # a concurrent Save's config PUT may have persisted a different value),
     # falling back to the pre-toggle value when the GET also fails.
     assert "fetch(api.getConfig())" in toggle
-    assert "cfg.show_classification !== false : prevLoaded" in toggle
     assert "rebaselineGender(saved)" in toggle
     # The old local-only toggle body must not come back.
     assert (

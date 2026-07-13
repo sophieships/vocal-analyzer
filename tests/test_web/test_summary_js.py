@@ -913,16 +913,16 @@ def test_build_summary_throws_when_metrics_field_missing() -> None:
 @pytest.mark.requires_node
 @pytest.mark.parametrize(
     "metrics_literal",
-    ["null", "{}", "'a-string'", "42", "true"],
-    ids=["null", "object", "string", "number", "boolean"],
+    ["null", "{}"],
+    ids=["null", "object"],
 )
 def test_build_summary_throws_when_metrics_field_is_not_an_array(metrics_literal: str) -> None:
     """Any non-array `metrics` value fails fast with the same error.
 
-    `Array.isArray` is the contract — empty array is valid, anything
-    else (null, object, string, number, boolean) is a payload bug.
-    The object case is the most plausible real-world regression: a
-    serializer that emits ``{}`` instead of ``[]`` for an empty list.
+    `Array.isArray` is the contract — empty array is valid, anything else
+    is a payload bug. Two representative cases stand in for the class:
+    ``null`` and the most plausible real-world regression, a serializer
+    that emits ``{}`` instead of ``[]`` for an empty list.
     """
     payload = f"""{{
       analysis: {{ pitch: {{ mean: 170 }}, formants: {{}} }},

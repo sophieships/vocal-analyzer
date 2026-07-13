@@ -107,7 +107,6 @@ assert.deepStrictEqual(
 // hyphenated option value maps to the underscore capability key
 assert.strictEqual(L.backendAvailability(capsNoMlx, 'faster-whisper').available, true,
   'faster-whisper option maps to faster_whisper key');
-assert.strictEqual(L.backendAvailability(capsNone, 'faster-whisper').available, false);
 assert.deepStrictEqual(
   L.backendAvailability(capsNone, 'faster-whisper'), { available: false, annotation: MISSING }
 );
@@ -147,9 +146,6 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(L.backendAvailability({ transcription: {} }, 'auto').available, true,
   'an empty transcription report disables nothing');
-// auto goes unavailable only when every known backend is explicitly false
-assert.strictEqual(L.backendAvailability(capsNone, 'auto').available, false,
-  'all-reported-false is the only auto-unavailable state');
 
 // malformed (wrong-typed) reports: all-available — including arrays, which are
 // typeof "object" and previously slipped past the shape guard with

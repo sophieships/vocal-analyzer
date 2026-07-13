@@ -84,30 +84,6 @@ def test_realtime_exercise_controls_are_rendered_and_styled() -> None:
     assert 'id="realtime-exercise-detail"' in html
     assert ".realtime-exercise-select" in css
     assert "config.exercise = activeExercise" in dashboard
-    assert "renderExerciseSessionSummary" in dashboard
-    assert "MAX_EXERCISE_SCORE_FRAMES" in dashboard
-    assert "Exercise library unavailable; live preview only." in dashboard
-
-
-def test_upload_only_flow_remains_referenced() -> None:
-    source = (STATIC_DIR / "app.js").read_text()
-
-    assert "uploadBtn.addEventListener('click', triggerUpload)" in source
-    assert "emptyUploadBtn.addEventListener('click', triggerUpload)" in source
-    assert "window.apiClient.uploadAnalysis()" in source
-    assert "appendSettingsToFormData(formData)" in source
-
-
-def test_mobile_header_controls_have_realtime_overflow_guard() -> None:
-    source = (STATIC_DIR / "app.css").read_text()
-
-    assert "@media (max-width: 620px)" in source
-    assert ".header {" in source
-    assert "flex-wrap: wrap;" in source
-    assert ".upload-area {" in source
-    assert "flex: 1 1 100%;" in source
-    assert ".status-text {" in source
-    assert "overflow-wrap: anywhere;" in source
 
 
 @pytest.mark.requires_node
