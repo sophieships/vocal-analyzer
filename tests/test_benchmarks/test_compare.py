@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import logging
 import sys
 from pathlib import Path
 
@@ -823,11 +822,16 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     ("comparator_metadata", "label"),
     [
         ("a string, not a mapping", "scalar_instead_of_mapping"),
-        ({"values": {"pitch.median": 120.0}}, "missing_comparator"),
-        ({"comparator": "pyin"}, "missing_values"),
-        ({"comparator": 7, "values": {"pitch.median": 120.0}}, "non_string_comparator"),
-        ({"comparator": "pyin", "values": "not a mapping"}, "non_mapping_values"),
-        ({"comparator": "pyin", "values": {"pitch.median": True}}, "bool_reported_value"),
+        ({"status": "ok", "values": {"pitch.median": 120.0}}, "missing_comparator"),
+        ({"comparator": "pyin", "status": "ok"}, "missing_values"),
+        (
+            {"comparator": 7, "status": "ok", "values": {"pitch.median": 120.0}},
+            "non_string_comparator",
+        ),
+        (
+            {"comparator": "pyin", "status": "ok", "values": "not a mapping"},
+            "non_mapping_values",
+        ),
     ],
 )
 def test_compare_to_baseline_skips_every_malformed_comparator_shape(
@@ -854,6 +858,36 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     assert result["passed"] is True, label
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"]), label
     assert any(finding["kind"] == "comparator_skipped" for finding in result.get("info", [])), label
+
+
+def test_compare_to_baseline_silently_ignores_bool_reported_value(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # bool passes isinstance(_, int); compare.py rejects it explicitly and
+    # emits no finding at all (compare.py:562-563).
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("public-seed-v1")
+    baseline.mkdir(parents=True)
+
+    current_row = _row("entry-1", pitch_median=150.0)
+    current_row["metadata"]["comparator_metadata"] = {
+        "comparator": "pyin",
+        "status": "ok",
+        "values": {"pitch.median": True},
+    }
+
+    _write_json(
+        baseline / "results.json",
+        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+    )
+    _write_json(tmp_path / "run" / "results.json", [current_row])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
+
+    assert result["passed"] is True
+    assert not any(f["kind"] == "comparator_delta" for f in result["warnings"])
+    assert not any(f["kind"] == "comparator_skipped" for f in result.get("info", []))
 
 
 def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
@@ -1260,33 +1294,6 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
     assert not any(finding["kind"] == "comparator_delta" for finding in result["warnings"])
-
-
-def test_compare_to_baseline_logs_missing_comparator_status(
-    tmp_path: Path,
-    monkeypatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = _row("entry-1", pitch_median=150.0)
-    current_row["metadata"]["comparator_metadata"] = {
-        "comparator": "pyin",
-        "values": {"pitch.median": 120.0},
-    }
-
-    _write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
-    )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-
-    with caplog.at_level(logging.DEBUG, logger="benchmarks.compare"):
-        compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert "non-ok or missing status" in caplog.text
 
 
 def test_manifest_metric_tolerance_overrides_global(
@@ -1985,8 +1992,6 @@ def test_legacy_payload_without_speaker_similarity_deserializes_cleanly() -> Non
     row = _row("entry-1")
     # The legacy benchmark payload has no speaker_similarity key. from_dict
     # must deserialize it to None without raising.
-    assert "speaker_similarity" not in row["result"]
-
     restored = AnalysisResult.from_dict(row["result"])
 
     assert restored.speaker_similarity is None

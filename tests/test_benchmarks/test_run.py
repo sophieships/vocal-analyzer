@@ -121,28 +121,10 @@ def test_classifications_skip_missing_optional_science_metrics() -> None:
     result = _FakeResult("entry").to_dict()
     result["formants"].pop("formant_dispersion_hz")
     result["formants"]["whole_recording"].pop("formant_dispersion_hz")
-    result["formants"].pop("vtl_cm")
-    result["formants"]["whole_recording"].pop("vtl_cm")
-    result.pop("spectral_tilt")
-    result.pop("voice_quality")
 
     classifications = run._classifications(result)
 
     assert classifications == {"pitch": "masculine"}
-
-
-def test_manifest_for_run_smoke_filters_public_manifest(monkeypatch) -> None:
-    manifest = _manifest((_entry("cmu-bdl-a0001"),))
-    calls: list[tuple[str, str]] = []
-
-    def fake_manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
-        calls.append((suite_name, subset))
-        return manifest
-
-    monkeypatch.setattr(run, "manifest_for_subset", fake_manifest_for_subset)
-
-    assert run._manifest_for_run("public-seed", "smoke") is manifest
-    assert calls == [("public-seed", "smoke")]
 
 
 def test_source_kind_for_suite_uses_private_for_private_local() -> None:

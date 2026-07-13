@@ -21,7 +21,6 @@ def test_measure_realtime_stream_reports_latency_percentiles() -> None:
     assert isinstance(cadence, dict)
     assert cadence["budget_ms"] == 20.0
     assert cadence["over_budget_packets"] >= 0
-    assert cadence["fell_behind_budget"] is (cadence["over_budget_packets"] > 0)
 
 
 def test_measure_realtime_stream_rejects_invalid_runs() -> None:

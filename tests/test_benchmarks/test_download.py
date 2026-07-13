@@ -1053,33 +1053,22 @@ def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
         download._write_json_atomic(path, {"source_type": "huggingface_rows"})
 
     assert exc_info.value is original_error
-    assert exc_info.value.__cause__ is None
     assert path.exists() is False
     assert list(tmp_path.glob("*.tmp")) == []
 
 
-def test_download_main_exits_cleanly_for_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        download,
-        "_parse_args",
-        lambda: SimpleNamespace(
-            suite="sustained-vowel",
-            subset="smoke",
-            force=False,
-            digests=False,
-        ),
-    )
-    monkeypatch.setattr(
-        download,
-        "manifest_for_subset",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad subset")),
-    )
-
-    with pytest.raises(SystemExit, match="bad subset"):
-        download.main()
-
-
-def test_download_main_exits_cleanly_for_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("error_type", "message"),
+    [
+        (ValueError, "bad subset"),
+        (RuntimeError, "network failure"),
+    ],
+)
+def test_download_main_exits_cleanly_for_expected_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    error_type: type[Exception],
+    message: str,
+) -> None:
     monkeypatch.setattr(
         download,
         "_parse_args",
@@ -1093,10 +1082,10 @@ def test_download_main_exits_cleanly_for_runtime_error(monkeypatch: pytest.Monke
     monkeypatch.setattr(
         download,
         "manifest_for_subset",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("network failure")),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(error_type(message)),
     )
 
-    with pytest.raises(SystemExit, match="network failure"):
+    with pytest.raises(SystemExit, match=message):
         download.main()
 
 

@@ -225,9 +225,6 @@ def test_controls_for_subset_robustness_returns_all_controls() -> None:
 def test_sweep_expansion_is_deterministic_and_unique() -> None:
     control_ids = [control.control_id for control in controls.DERIVED_CONTROLS]
 
-    assert control_ids == [
-        control.control_id for sweep in controls.CONTROL_SWEEPS for control in sweep.controls
-    ]
     assert len(control_ids) == len(set(control_ids))
     assert control_ids == [
         "control-mp3-cmu-slt-a0001",

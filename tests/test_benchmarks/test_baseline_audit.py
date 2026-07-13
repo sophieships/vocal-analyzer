@@ -301,10 +301,12 @@ def test_audit_registry_baselines_rejects_unsanitized_validation_report_artifact
     registry_path, baseline_root = _write_release_bundles(tmp_path)
     report_path = baseline_root / "public-seed-v1" / "validation-report.json"
     report = json.loads(report_path.read_text())
-    report["run_metadata"]["artifact_dir"] = "/Users/dev/repo/benchmarks/.artifacts/runs/x"
+    report["run_metadata"]["artifact_dir"] = "/opt/ci/runs/x"
     _write_json(report_path, report)
 
-    with pytest.raises(baseline_audit.BaselineAuditError, match="developer-local absolute path"):
+    with pytest.raises(
+        baseline_audit.BaselineAuditError, match=r"must sanitize run_metadata\.artifact_dir"
+    ):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,
