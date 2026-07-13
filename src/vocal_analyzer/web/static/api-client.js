@@ -22,6 +22,7 @@
     realtimeWebSocket: () => websocketUrl('/realtime/ws'),
     getConfig: () => url('/config'),
     authStatus: () => url('/auth'),
+    authCheck: () => url('/auth/check'),
     uiCatalog: () => url('/ui/catalog'),
     listProfiles: () => url('/profiles'),
     listReferences: () => url('/references'),

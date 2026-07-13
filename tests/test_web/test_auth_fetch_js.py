@@ -113,6 +113,17 @@ const wrapped = env.w.fetch;
 A.install(env.w);
 assert.strictEqual(env.w.fetch, wrapped, 'second install is a no-op');
 
+// ── authErrorMessage: one shared message, auth statuses only ────────────────
+const msg401 = A.authErrorMessage(401);
+const msg403 = A.authErrorMessage(403);
+assert.ok(msg401 && msg401.indexOf('Settings') !== -1, '401 points at Settings');
+assert.ok(msg401.indexOf('Remote access') !== -1, '401 names the Remote access section');
+assert.ok(msg403 && msg403.indexOf('Remote access') !== -1, '403 points at Remote access');
+assert.notStrictEqual(msg401, msg403, 'missing key vs refused key read differently');
+[400, 404, 422, 500, undefined, null].forEach((s) => {
+  assert.strictEqual(A.authErrorMessage(s), null, 'non-auth status ' + s + ' -> null');
+});
+
 console.log('OK');
 """
 

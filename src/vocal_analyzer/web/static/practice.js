@@ -1782,11 +1782,16 @@
     }).catch(function (err) {
       console.error("Practice save failed", err);
       ui.saveBtn.disabled = false;
-      // A rejected record (4xx) will fail identically forever — don't tell
-      // the user to retry a request the server has refused.
-      ui.saveError.textContent = err && err.status >= 400 && err.status < 500
-        ? "The server refused this session (HTTP " + err.status + ") — it can't be saved as-is."
-        : "Couldn't save — check the server and try again.";
+      // An auth refusal (401/403) is fixable — point at the key field instead
+      // of blaming the session content. Other 4xx will fail identically
+      // forever — don't tell the user to retry a request the server refused.
+      var authMsg = window.vaAuthFetch
+        ? window.vaAuthFetch.authErrorMessage(err && err.status)
+        : null;
+      ui.saveError.textContent = authMsg
+        || (err && err.status >= 400 && err.status < 500
+          ? "The server refused this session (HTTP " + err.status + ") — it can't be saved as-is."
+          : "Couldn't save — check the server and try again.");
       ui.saveError.style.display = "";
     });
   }

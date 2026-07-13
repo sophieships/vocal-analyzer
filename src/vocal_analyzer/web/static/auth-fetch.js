@@ -96,6 +96,23 @@
     }
   }
 
+  // The one shared user-facing message for an auth-refused write, so Practice,
+  // Home, and Settings surface the same fix (the key field lives in Settings →
+  // Remote access) instead of three drifting copies that blame the content or
+  // suggest a doomed retry. Returns null for non-auth statuses so callers keep
+  // their own error copy.
+  function authErrorMessage(status) {
+    if (status === 401) {
+      return "This server needs your access key on writes — set it in "
+        + "Settings → Remote access, then try again.";
+    }
+    if (status === 403) {
+      return "Your access key was refused — update it in "
+        + "Settings → Remote access, then try again.";
+    }
+    return null;
+  }
+
   // Wrap win.fetch once. Idempotent: a second install() is a no-op, so a
   // re-evaluated bundle can't double-wrap.
   function install(win) {
@@ -120,6 +137,7 @@
     withAuthHeader: withAuthHeader,
     getKey: getKey,
     setKey: setKey,
+    authErrorMessage: authErrorMessage,
     install: install,
   };
 

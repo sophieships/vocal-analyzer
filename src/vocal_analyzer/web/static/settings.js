@@ -523,9 +523,29 @@
   function onAuthKeyChange(value) {
     if (!authApi) return;
     authApi.setKey(window, value);
-    setAuthStatus(value && value.trim()
-      ? "Saved on this device."
-      : "Cleared on this device.");
+    if (!(value && value.trim())) {
+      setAuthStatus("Cleared on this device.");
+      return;
+    }
+    // Verify, don't just store: an unconditional "Saved." leaves a wrong key
+    // falsely green with no surface anywhere saying so. POST /auth/check is a
+    // server-side no-op that the write guard covers like any real write — the
+    // fetch wrapper attaches the just-stored key, so a 200 proves this key
+    // works and a 401/403 proves it doesn't. On a server with no guard it
+    // returns 200 for anything, which reads as "writes accepted" — still true.
+    setAuthStatus("Checking the key…");
+    fetch(api.authCheck(), { method: "POST" })
+      .then(function (r) {
+        if (r.ok) setAuthStatus("Key accepted — saved on this device.");
+        else if (r.status === 401 || r.status === 403) {
+          setAuthStatus("This server refused that key — check it and paste it again.");
+        } else {
+          setAuthStatus("Saved on this device — couldn't verify it (HTTP " + r.status + ").");
+        }
+      })
+      .catch(function () {
+        setAuthStatus("Saved on this device — couldn't reach the server to verify it.");
+      });
   }
 
   function setAuthStatus(msg) {
@@ -645,7 +665,16 @@
           whisper_model: state.whisperModel,
           whisper_backend: state.whisperBackend,
         }),
-      }).then(function (r) { if (!r.ok) throw new Error("config save failed"); return r.json(); });
+      }).then(function (r) {
+        if (!r.ok) {
+          // Carry the status so the catch can attribute an auth refusal to
+          // the access key (its field is on this very page).
+          var e = new Error("config save failed (" + r.status + ")");
+          e.status = r.status;
+          throw e;
+        }
+        return r.json();
+      });
     }).then(function (cfg) {
       if (cfg) {
         state.whisperModel = cfg.whisper_model || state.whisperModel;
@@ -662,9 +691,14 @@
       if (prefsError) {
         // Config landed; the baseline stays put so the form remains dirty and
         // a retry re-sends only the preferences half (configChanged is false
-        // now that loaded* moved).
+        // now that loaded* moved). An auth refusal points at the key field on
+        // this page instead of suggesting a retry that will fail identically.
         console.warn("Settings save failed (preferences)", prefsError);
-        setStatus("Saved your profile and transcription, but not your targets/display — try Save again.");
+        var prefsAuthMsg = authApi
+          ? authApi.authErrorMessage(prefsError && prefsError.status)
+          : null;
+        setStatus(prefsAuthMsg
+          || "Saved your profile and transcription, but not your targets/display — try Save again.");
         syncSaveButton();
         return;
       }
@@ -673,9 +707,11 @@
     }).catch(function (err) {
       console.warn("Settings save failed", err);
       state.saving = false;
-      setStatus(prefsSaved
-        ? "Saved your targets, but the profile/gender didn't — try Save again."
-        : "Couldn't save — try again.");
+      var authMsg = authApi ? authApi.authErrorMessage(err && err.status) : null;
+      setStatus(authMsg
+        || (prefsSaved
+          ? "Saved your targets, but the profile/gender didn't — try Save again."
+          : "Couldn't save — try again."));
       syncSaveButton();
     });
   }
