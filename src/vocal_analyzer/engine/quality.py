@@ -18,6 +18,14 @@ from vocal_analyzer.engine.voicing import is_near_voiced_time
 # start to lose discriminative power. Pitch and formants stay reliable
 # below this floor; the warning surfaces only the metrics that don't.
 SNR_WARNING_THRESHOLD_DB = 30.0
+# Empirically tuned, not cited: warn once ~0.1% of samples are at full scale.
+# Clipping is hard saturation, so even a small clipped fraction injects
+# broadband harmonic distortion that biases spectral/voice-quality estimates;
+# the threshold is deliberately sensitive rather than derived from a source.
+# The warn/no-warn boundary is pinned (by symbol, not literal) by
+# test_engine/test_analyzer.py::test_build_measurement_warnings_flags_clipping
+# and exercised on a clipped fixture by test_engine/test_quality.py. Listed in
+# docs/known-limits.md among the uncited-but-tested thresholds.
 CLIPPING_WARNING_FRACTION = 0.001
 
 # 25 ms frames at 50% hop are the same scale as Praat's intensity

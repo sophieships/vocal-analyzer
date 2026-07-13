@@ -22,6 +22,17 @@ constructed-stressor warning behavior, missing rates, confidence downgrades,
 and control-minus-clean drift. Claims beyond that boundary need separate
 corpus work, protocol design, and validation.
 
+## Uncited-but-tested thresholds
+
+Some detector thresholds are empirically tuned operating points, not values
+derived from a literature source. They are documented at their definition and
+pinned by boundary tests, but carry no external citation: the sibilant
+detector's high-band ratio, relative-dB, zero-crossing, segment-duration,
+segment-gap, and center-of-gravity floors (`engine/sibilants.py`); the
+realtime per-metric analysis windows and adaptive noise-floor gate constants
+(`realtime/analyzer.py`); and the clipping-warning fraction
+(`engine/quality.py`, `CLIPPING_WARNING_FRACTION`).
+
 ## Deferred to v1.1
 
 - Rated listener-study or partner-corpus work for perceived-gender perception.
