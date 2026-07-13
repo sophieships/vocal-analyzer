@@ -1201,7 +1201,12 @@
       link.classList.toggle('active', link.dataset.route === route);
     });
     if (headerCustomizeBtn) {
-      headerCustomizeBtn.classList.toggle('hidden', route === 'settings' || route === 'benchmarks');
+      // Customize drives layout editing on Home only — home.js is the sole
+      // surface that wires header-customize-btn; studio.js/practice.js never
+      // reference it, so on those routes the button did nothing. Show it only
+      // where it acts, matching the Home-only Customize the user docs describe
+      // (#438). Settings/benchmarks were already excluded by the old check.
+      headerCustomizeBtn.classList.toggle('hidden', route !== 'home');
     }
     if (route === 'analyze' && arg) {
       // Deep link: #analyze/<a>/vs/<b> opens A/B compare; #analyze/<id> loads a
