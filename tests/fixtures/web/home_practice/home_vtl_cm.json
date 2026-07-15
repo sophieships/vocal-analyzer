@@ -1,0 +1,37 @@
+{
+  "_comment": "Home with the resonance display unit set to vtl_cm. Two analysis sessions whose formant_dispersion RISES 1200 -> 1250 Hz (a +50 Hz session delta). Under vtl_cm the resonance standing-strip cell converts through vaSettingsLogic: the value reads 14.0 cm (17500/1250), the target band SWAPS (Hz 1175-1300 -> cm 13.5-14.9, low<=high), and the RISING Hz delta renders as a FALLING cm delta ('down' badge) because vtl_cm inverts the axis. The LED meter stays on the raw Hz scale: its band segments only appear if it received the raw Hz band 1175-1300 (inside the meter's 950-1350 span), never the cm band 13.5-14.9 (outside it). Drive: node tests/web_golden/home_render.mjs <this file>.",
+  "view": "home",
+  "settleRender": true,
+  "fetch": {
+    "preferences": {
+      "schema_version": 1,
+      "target_overrides": {},
+      "layout": {},
+      "display": { "resonance_unit": "vtl_cm", "default_timeline_zoom": "phrase" }
+    },
+    "sessions": {
+      "items": [
+        {
+          "id": "sess-2",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "later.wav",
+          "headlines": { "f0": 190, "formant_dispersion": 1250 }
+        },
+        {
+          "id": "sess-1",
+          "timestamp": "2026-01-05T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "earlier.wav",
+          "headlines": { "f0": 185, "formant_dispersion": 1200 }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": { "low": 165, "high": 255 },
+        "resonance": { "low": 1175, "high": 1300 }
+      }
+    },
+    "practiceRecords": { "items": [] }
+  }
+}

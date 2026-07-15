@@ -199,3 +199,129 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     assert out["after"] is not None
     assert out["after"]["checked"] == "false"
     assert "off" in out["after"]["text"]
+
+
+# Boots studio.js under jsdom with a mutable resonance-unit pref, renders a
+# dispersion headline, flips the unit and fires the vaPrefs subscriber, then
+# fires it again with the SAME unit — reporting the headline text at each step
+# and whether a guard-marker survived the same-unit notify (proving the
+# lastResonanceUnit guard short-circuits the re-render).
+_RESONANCE_UNIT_HARNESS = r"""
+const fs = require('fs');
+const { JSDOM } = require('jsdom');
+// paths: dom-helpers, descriptors, settings-logic, studio-logic, studio
+const paths = process.argv.slice(2);
+
+const dom = new JSDOM(
+  '<!doctype html><html><body>'
+    + '<div id="studio-top"></div><div id="studio-bays"></div>'
+    + '<div id="vowel-charts-grid"></div>'
+    + '</body></html>',
+  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+);
+const { window } = dom;
+
+// Mutable resonance-unit pref + a manual subscriber list (the shared prefs
+// store contract: get() returns the cached prefs, subscribe(fn) registers a
+// change listener). studio.js subscribes at load and re-renders on a unit flip.
+const prefState = { unit: 'vtl_cm' };
+const prefsSubs = [];
+window.vaPrefs = {
+  get: () => ({ display: { resonance_unit: prefState.unit } }),
+  subscribe: (fn) => { prefsSubs.push(fn); return () => {}; },
+};
+function firePrefs() { prefsSubs.slice().forEach((fn) => fn()); }
+
+// Gender coding holds ON and unchanging so it never triggers its own re-render.
+window.vaGenderPrefs = { effective: () => true, subscribe: () => () => {} };
+
+for (const p of paths) {
+  const s = window.document.createElement('script');
+  s.textContent = fs.readFileSync(p, 'utf8');
+  window.document.body.appendChild(s);
+}
+
+const metric = (key, label, value, unit) => ({
+  key, label, category: 'primary', value, unit,
+  formatted_value: value + ' ' + unit, classification: 'feminine',
+  tooltip: '', extras: {},
+});
+window.VocalAnalyzerStudio.render({
+  metrics: [
+    metric('f0', 'Median pitch', 200, 'Hz'),
+    metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
+  ],
+  ranges: {},
+  targets: {},
+});
+
+const top = window.document.getElementById('studio-top');
+const initial = top.textContent;
+
+// Flip the unit and fire the prefs subscriber -> the headline re-renders in Hz.
+prefState.unit = 'dispersion_hz';
+firePrefs();
+const afterFlip = top.textContent;
+
+// Mark the freshly-rendered subtree, then fire again with the SAME unit: the
+// lastResonanceUnit guard must short-circuit (no rebuild), so the marker
+// survives. A regression that dropped the guard would rebuild and wipe it (and
+// loop on every unrelated prefs notification).
+top.firstElementChild.setAttribute('data-guard-marker', 'kept');
+firePrefs();
+const markerSurvived = !!top.querySelector('[data-guard-marker="kept"]');
+
+console.log(JSON.stringify({ initial, afterFlip, markerSurvived }));
+"""
+
+
+def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
+    tmp_path: Path,
+) -> None:
+    """studio.js honors display.resonance_unit and guards its re-render.
+
+    keyNumber renders the formant-dispersion headline through vaSettingsLogic:
+    1200 Hz shows as 14.6 cm under vtl_cm. A live unit flip (a Settings display
+    change, delivered via the shared vaPrefs notification) re-renders the take
+    so the headline swaps to 1200 Hz — but the lastResonanceUnit guard must
+    stop the SAME shared notification (fired for unrelated prefs / gender flips)
+    from looping or double-rendering: a same-unit notify leaves the rendered
+    subtree untouched.
+    """
+    _require_dom_runtime()
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(_RESONANCE_UNIT_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    scripts = [
+        STATIC_DIR / "dom-helpers.js",
+        STATIC_DIR / "descriptors.js",
+        STATIC_DIR / "settings-logic.js",
+        STATIC_DIR / "studio-logic.js",
+        STATIC_DIR / "studio.js",
+    ]
+    result = subprocess.run(
+        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    out = json.loads(result.stdout.strip())
+
+    # vtl_cm: 1200 Hz -> 17500/1200 = 14.6 cm (the derived display unit).
+    assert "14.6" in out["initial"], "resonance headline did not render in cm under vtl_cm"
+    assert "cm" in out["initial"]
+
+    # The live flip re-rendered the headline back to the source-of-truth Hz.
+    assert "1200" in out["afterFlip"], "unit flip did not re-render the headline in Hz"
+    assert "14.6" not in out["afterFlip"], "the cm headline survived a flip to dispersion_hz"
+
+    # The same-unit notify was guarded: the marked subtree was not rebuilt.
+    assert out["markerSurvived"] is True, (
+        "a same-unit prefs notification rebuilt Studio — the lastResonanceUnit "
+        "guard is not short-circuiting the re-render"
+    )
+

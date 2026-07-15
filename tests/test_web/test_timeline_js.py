@@ -269,6 +269,35 @@ assert.strictEqual(renderCalls, 1, 'the frame repaints exactly once');
 resizeHandler();
 assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
 
+// A gender-coding flip repaints the canvas WITHOUT re-analyzing (#351): the
+// renderer subscribes to vaGenderPrefs at construction and calls render() on
+// notify (render() is cheap — no re-bucket). Capture that subscriber via a
+// window whose vaGenderPrefs.subscribe records the callback, then fire it.
+let genderCb = null;
+const prevWindowG = global.window;
+global.window = {
+  devicePixelRatio: 1,
+  TimelineRenderer: prevWindowG.TimelineRenderer,
+  addEventListener: noop,
+  vaGenderPrefs: { subscribe: (fn) => { genderCb = fn; } },
+};
+const trGender = new TimelineRenderer({
+  getContext: () => ctxStub,
+  getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+global.window = prevWindowG; // restore before anything else reads the global
+assert.strictEqual(typeof genderCb, 'function', 'renderer subscribes to gender-coding changes');
+let genderRenders = 0;
+trGender.render = () => { genderRenders += 1; };
+trGender.data = null;
+genderCb();
+assert.strictEqual(genderRenders, 0, 'a gender flip before any take loads does not paint');
+trGender.data = { duration: 1 };
+genderCb();
+assert.strictEqual(genderRenders, 1, 'a gender-coding flip repaints the loaded take');
+
 console.log('OK');
 """
 

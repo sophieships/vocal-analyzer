@@ -79,6 +79,23 @@ assert.strictEqual(
   L.resonanceBand({ low: 1000, high: null }, 'vtl_cm'), null, 'incomplete band -> null'
 );
 assert.strictEqual(L.resonanceBand(null, 'vtl_cm'), null, 'no band -> null');
+// Honesty: a band whose endpoint passes the isNum check but can't convert (a
+// non-positive dispersion -> vtlCm null) is rejected WHOLE, never rendered as a
+// half-null "12.5/null" cm band. Both a zero and a negative low are covered.
+assert.strictEqual(
+  L.resonanceBand({ low: 0, high: 1400 }, 'vtl_cm'), null,
+  'zero low: vtlCm(0)=null -> reject the whole cm band, not {low:12.5, high:null}'
+);
+assert.strictEqual(
+  L.resonanceBand({ low: -5, high: 1400 }, 'vtl_cm'), null,
+  'negative low: vtlCm(-5)=null -> reject the whole cm band'
+);
+// The SAME degenerate band in Hz passes through untouched — no conversion runs,
+// so there is nothing to reject (the Hz axis is not inverted).
+assert.deepStrictEqual(
+  L.resonanceBand({ low: 0, high: 1400 }, 'dispersion_hz'), { low: 0, high: 1400 },
+  'Hz unit does not convert, so a zero-low band is not rejected'
+);
 
 // bandsEqual
 assert.strictEqual(L.bandsEqual({ low: 1, high: 2 }, { low: 1, high: 2 }), true);
