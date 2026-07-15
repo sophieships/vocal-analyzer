@@ -478,12 +478,34 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
 def test_practice_resonance_readout_is_coarsely_rounded() -> None:
     """The resonance numeral rounds to 10 Hz (its live estimate's real spread is
     tens of Hz, so single-Hz digits would lie about precision); pitch keeps
-    nearest-1 via the default step. The recap median rounds the same way."""
+    nearest-1 via the default step. The recap median rounds the same way. The
+    per-gauge formatter (gaugeNumeralText) applies the step for the Hz unit and
+    swaps to derived VTL cm when display.resonance_unit is vtl_cm."""
     source = (STATIC_DIR / "practice.js").read_text()
 
     assert "round: 10," in source
-    assert "L.roundStep(o.numeral, def.round)" in source
+    assert "L.roundStep(value, def.round)" in source
+    assert "g.hz.textContent = gaugeNumeralText(def, o.numeral)" in source
     assert "L.roundStep(summary.medianDispersion, 10)" in source
+
+
+def test_practice_resonance_readout_honors_display_unit() -> None:
+    """The resonance gauge honors display.resonance_unit: dispersion Hz by
+    default, VTL cm (derived via vaSettingsLogic, one decimal) when picked. The
+    numeral, unit label, band-edge numerals and the spoken live readout all read
+    through the same unit-aware helpers so they can't drift apart."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # The derived cm value comes from the shared conversion, not a third copy.
+    assert "SL.vtlCm(value)" in source
+    assert 'state.resonanceUnit === "vtl_cm"' in source
+    # Numeral, unit label and band-edge numerals are unit-aware.
+    assert "gaugeUnitLabel(def)" in source
+    assert "gaugeEdgeText(def, value)" in source
+    # The spoken readout shares the visible numeral+unit.
+    assert "L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def)" in source
+    # A Settings flip re-applies the unit to the built DOM without a rebuild.
+    assert "applyResonanceUnit()" in source
 
 
 def test_practice_gauges_have_an_info_tooltip() -> None:
@@ -511,7 +533,10 @@ def test_practice_ring_labels_its_band_edges() -> None:
     assert "g.loLabel" in source and "g.hiLabel" in source
     assert "L.polar(CX, CY, R + 22, ang(value))" in source
     assert 'node.setAttribute("visibility", "hidden")' in source
-    assert "node.textContent = String(Math.round(value))" in source
+    # The edge numerals render through the unit-aware formatter (Hz rounds to
+    # the nearest integer; VTL cm is one decimal).
+    assert "node.textContent = gaugeEdgeText(def, value)" in source
+    assert "return String(Math.round(hz))" in source
 
 
 def test_practice_renders_guided_session_ladder() -> None:

@@ -179,37 +179,76 @@
     return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
   }
 
+  // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz is
+  // the canonical default and the source of truth; vtl_cm only reshapes the
+  // resonance channel's readout.
+  function resonanceUnit() {
+    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
+    return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
+  }
+
+  // The resonance channel's numbers in the chosen display unit. dispersion Hz
+  // passes through unchanged (every other channel always does); vtl_cm is a
+  // monotonic-decreasing transform (17500/hz) so the value, target band, and
+  // per-session delta convert together — the band's endpoints SWAP under the
+  // inversion (shared vaSettingsLogic.resonanceBand). Returns display-space
+  // {value, unit, digits, band, delta}; the LED meter keeps the raw Hz scale
+  // (it's positional, with no numerals, so "feminine = further right" reads the
+  // same as the pitch channel).
+  function channelDisplay(channel, value, band, deltaHz) {
+    var SL = window.vaSettingsLogic;
+    if (channel.key !== "formant_dispersion" || resonanceUnit() !== "vtl_cm" || !SL) {
+      return { value: value, unit: channel.unit, digits: channel.digits, band: band, delta: deltaHz };
+    }
+    var r = SL.resonanceReading(value, "vtl_cm");
+    var b = band ? SL.resonanceBand({ low: band[0], high: band[1] }, "vtl_cm") : null;
+    var delta = null;
+    if (deltaHz != null && value != null && r.value != null) {
+      var prior = SL.resonanceReading(value - deltaHz, "vtl_cm").value;
+      if (prior != null) delta = r.value - prior;
+    }
+    return {
+      value: r.value,
+      unit: r.unit,
+      digits: r.digits,
+      band: b ? [b.low, b.high] : null,
+      delta: delta,
+    };
+  }
+
   // One value tile: label, big number + unit, the LED band meter, and the target.
   // Shared by the standing strip (3 cells) and a standalone metric_channel block.
   function channelCell(channel, ctx) {
     var latest = ctx.state.sessions[0];
-    var value = latest && latest.headlines ? latest.headlines[channel.key] : null;
-    var band = channelBand(channel, ctx.state.targets);
-    var dist = targetDistance(value, band, channel.unit, channel.digits);
+    var rawValue = latest && latest.headlines ? latest.headlines[channel.key] : null;
+    var rawBand = channelBand(channel, ctx.state.targets);
+    var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
+    var dist = targetDistance(d.value, d.band, d.unit, d.digits);
     var children = [
       el("div", {
         class: "flex items-center justify-between",
         children: [
           el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: channel.label }),
-          deltaBadge(deltaFor(channel.key, ctx.state.sessions), channel.unit, channel.digits, value, band),
+          deltaBadge(d.delta, d.unit, d.digits, d.value, d.band),
         ],
       }),
       el("div", {
         class: "mt-2 flex items-baseline gap-2",
         children: [
-          el("span", { class: "mono text-[1.9rem] font-600", text: fmt(value, channel.digits) }),
-          el("span", { class: "text-sm text-fog2", text: channel.unit }),
+          el("span", { class: "mono text-[1.9rem] font-600", text: fmt(d.value, d.digits) }),
+          el("span", { class: "text-sm text-fog2", text: d.unit }),
         ],
       }),
-      ledMeter(channel.min, channel.max, value, band ? band[0] : null, band ? band[1] : null),
+      // Meter stays on the raw Hz scale (positional; no numerals shown).
+      ledMeter(channel.min, channel.max, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
     ];
-    if (band) {
+    if (d.band) {
       children.push(
         el("p", {
           class: "mt-2.5 text-xs text-fog2",
           children: [
             document.createTextNode("Target "),
-            el("span", { class: "mono text-fog", text: fmt(band[0], channel.digits) + "–" + fmt(band[1], channel.digits) + " " + channel.unit }),
+            el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
             document.createTextNode(" · "),
             el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }),
           ],

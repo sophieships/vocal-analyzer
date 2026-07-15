@@ -52,6 +52,37 @@
     return Math.round((17500 / dispersionHz) * 10) / 10;
   }
 
+  // The display label for a resonance unit. dispersion_hz is the canonical
+  // default (the source-of-truth metric); vtl_cm is a derived display unit.
+  function resonanceUnitLabel(unit) {
+    return unit === "vtl_cm" ? "cm" : "Hz";
+  }
+
+  // Present a formant-dispersion reading (the source-of-truth Hz value) in the
+  // user's chosen resonance display unit. vtl_cm is a monotonic-decreasing
+  // transform (VTL = 17500 / dispersion_hz), NEVER a 0–100 score; `digits`
+  // reflect the unit's useful precision. `value` is null when the input isn't a
+  // positive number. Every surface routes its resonance readout through this so
+  // the unit is honored identically and the Hz metric stays the source of truth.
+  function resonanceReading(dispersionHz, unit) {
+    if (unit === "vtl_cm") {
+      return { value: vtlCm(dispersionHz), unit: "cm", digits: 1 };
+    }
+    return { value: isNum(dispersionHz) ? dispersionHz : null, unit: "Hz", digits: 0 };
+  }
+
+  // A {low, high} target band (in dispersion Hz) presented in the chosen unit.
+  // Because vtl_cm inverts the axis (a higher dispersion = a shorter tract), the
+  // endpoints SWAP so low ≤ high still holds in display space. Null when the
+  // band is incomplete.
+  function resonanceBand(band, unit) {
+    if (!band || !isNum(band.low) || !isNum(band.high)) return null;
+    if (unit === "vtl_cm") {
+      return { low: vtlCm(band.high), high: vtlCm(band.low) };
+    }
+    return { low: band.low, high: band.high };
+  }
+
   function bandsEqual(a, b) {
     if (!a || !b) return a === b; // both null-ish counts as equal
     return a.low === b.low && a.high === b.high;
@@ -162,6 +193,9 @@
     clampBand: clampBand,
     validateBand: validateBand,
     vtlCm: vtlCm,
+    resonanceUnitLabel: resonanceUnitLabel,
+    resonanceReading: resonanceReading,
+    resonanceBand: resonanceBand,
     bandsEqual: bandsEqual,
     diffOverrides: diffOverrides,
     effectiveBand: effectiveBand,
