@@ -222,6 +222,17 @@ class TimelineRenderer {
 
   onSeek(fn) { this._onSeek = fn; }
 
+  // Effective gender coding for the Studio axis: the shared resolver
+  // (per-surface override → global config). Unknown (resolver absent or
+  // /config unanswered) stays ON so the reference-edge ticks — the legacy
+  // behavior — hold until we know otherwise. Drives whether the Hz axis shows
+  // the gender band edges or neutral round numbers (#351).
+  _codingOn() {
+    var G = (typeof window !== "undefined") && window.vaGenderPrefs;
+    var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
+    return resolved !== false;
+  }
+
   // Per-frame dispersion ≈ mean adjacent-formant spacing.
   _computeDispersion(tracks) {
     var out = [];
@@ -357,16 +368,15 @@ class TimelineRenderer {
       ctx.setLineDash([]);
     }
 
-    // Hz axis: gridlines at every band boundary, labels only where they fit —
-    // in the left margin (prototype), not floating over the contour. Band
-    // edges are passed first so they win a collision (e.g. "165" beats the
-    // crowding "155" the UX review flagged — V1).
-    var ticks = [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high];
-    var labels = layoutAxisLabels(
-      [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
-      scaleY,
-      11
-    );
+    // Hz axis: gridlines + labels only where they fit — in the left margin
+    // (prototype), not floating over the contour. With gender coding ON the
+    // ticks are the reference band edges (band edges passed first so they win a
+    // collision — "165" beats the crowding "155", UX review V1); with it OFF
+    // they're neutral round numbers so the axis stops leaking the
+    // masculine/androgynous/feminine bands (#351). Pure: vaTimelineMath.axisTicks.
+    var plan = window.vaTimelineMath.axisTicks(range, lo, hi, this._codingOn());
+    var ticks = plan.ticks;
+    var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
@@ -571,6 +581,12 @@ class TimelineRenderer {
       refreshPalette();
       if (this.data) this.render();
     });
+    // A gender-coding flip (here, Settings, or another surface) swaps the Hz
+    // axis between reference-edge ticks and neutral round numbers — repaint so
+    // it applies without re-analyzing (#351). render() is cheap (no re-bucket).
+    if (window.vaGenderPrefs && typeof window.vaGenderPrefs.subscribe === "function") {
+      window.vaGenderPrefs.subscribe(() => { if (this.data) this.render(); });
+    }
   }
 }
 

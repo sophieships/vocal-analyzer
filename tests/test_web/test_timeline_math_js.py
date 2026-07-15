@@ -110,6 +110,38 @@ assert.deepStrictEqual(M.peakEnvelope([], 4, 1).mins, []);
 assert.strictEqual(M.peakEnvelope([0.5], 0, 1).peak, 0);
 assert.strictEqual(M.peakEnvelope([0.5], 4, 0).peak, 0);
 
+// niceTicks: round-number ticks spanning [lo, hi] (~count of them). A padded
+// pitch range yields the prototype's 100/150/200/250.
+assert.deepStrictEqual(M.niceTicks(80, 275, 4), [100, 150, 200, 250], 'pitch scale');
+// A tick landing exactly on an endpoint is kept (float tolerance).
+assert.deepStrictEqual(M.niceTicks(100, 300, 4), [100, 150, 200, 250, 300], 'endpoints kept');
+// Degenerate inputs -> no ticks.
+assert.deepStrictEqual(M.niceTicks(100, 100, 4), [], 'zero span -> none');
+assert.deepStrictEqual(M.niceTicks(200, 100, 4), [], 'inverted -> none');
+assert.deepStrictEqual(M.niceTicks(null, 300, 4), [], 'null lo -> none');
+assert.deepStrictEqual(M.niceTicks(100, 300, 0), [], 'zero count -> none');
+
+// axisTicks: coding ON -> reference band edges (labels priority-ordered so a
+// band edge wins a collision); coding OFF -> neutral round numbers, same list
+// for gridlines and labels.
+const range = {
+  masculine: { low: 90 }, androgynous: { low: 140 },
+  feminine: { low: 165, high: 255 },
+};
+assert.deepStrictEqual(
+  M.axisTicks(range, 80, 275, true),
+  { ticks: [90, 140, 165, 255], labelOrder: [165, 255, 90, 140] },
+  'coding on: reference edges'
+);
+const off = M.axisTicks(range, 80, 275, false);
+assert.deepStrictEqual(off.ticks, [100, 150, 200, 250], 'coding off: neutral ticks');
+assert.deepStrictEqual(off.labelOrder, off.ticks, 'coding off: labels == gridlines');
+// A missing range (or coding off) always falls back to neutral ticks.
+assert.deepStrictEqual(
+  M.axisTicks(null, 80, 275, true).ticks, [100, 150, 200, 250],
+  'no range -> neutral even with coding on'
+);
+
 console.log('OK');
 """
 

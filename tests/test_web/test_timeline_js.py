@@ -174,6 +174,18 @@ canvas2.getBoundingClientRect = () => ({ width: 800, height: 0, left: 0, top: 0 
 tr2._resize();
 assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samples');
 
+// _codingOn: the axis follows the shared gender-coding resolver. Unknown
+// (resolver absent or /config unanswered) stays ON so the reference-edge ticks
+// hold; an explicit off flips to neutral round-number ticks (#351).
+assert.strictEqual(tr._codingOn(), true, 'no resolver -> on (legacy)');
+global.window.vaGenderPrefs = { effective: () => false };
+assert.strictEqual(tr._codingOn(), false, 'resolver off -> off');
+global.window.vaGenderPrefs = { effective: () => null };
+assert.strictEqual(tr._codingOn(), true, 'resolver unknown -> on');
+global.window.vaGenderPrefs = { effective: () => true };
+assert.strictEqual(tr._codingOn(), true, 'resolver on -> on');
+delete global.window.vaGenderPrefs;
+
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
 const hexToRgba = TimelineRenderer.hexToRgba;

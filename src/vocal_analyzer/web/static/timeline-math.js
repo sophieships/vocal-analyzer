@@ -139,10 +139,51 @@
     return { step: stepSeconds, mins: mins, maxs: maxs, peak: peak };
   }
 
+  // Round-number ("nice") axis ticks spanning [lo, hi], targeting ~count of
+  // them: picks a 1/2/5×10^n step, then every multiple of that step inside the
+  // range. Used for the neutral Hz axis when the gender reference overlay is
+  // off, so the ticks read as a plain scale (100/150/200/250…) instead of the
+  // masculine/androgynous/feminine band edges.
+  function niceTicks(lo, hi, count) {
+    if (lo == null || hi == null || !(hi > lo) || !(count > 0)) return [];
+    var raw = (hi - lo) / count;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var norm = raw / mag; // 1..10
+    var nice = norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10;
+    var step = nice * mag;
+    var ticks = [];
+    var first = Math.ceil(lo / step) * step;
+    // step*1e-9 tolerates float drift so a tick landing exactly on `hi` isn't
+    // dropped; round each value to kill the accumulation from repeated adds.
+    for (var v = first; v <= hi + step * 1e-9; v += step) {
+      ticks.push(Math.round(v * 1e6) / 1e6);
+    }
+    return ticks;
+  }
+
+  // The axis tick plan for one lane. With the gender reference overlay ON, ticks
+  // are the reference band edges (masc.low / andro.low / fem.low / fem.high) and
+  // `labelOrder` is priority-ordered so a band edge wins a label collision (e.g.
+  // 165 beats a crowding 155). With it OFF, both are neutral round numbers
+  // (niceTicks) so the Hz axis never leaks the gender bands. `lo`/`hi` are the
+  // lane's padded value range.
+  function axisTicks(range, lo, hi, codingOn) {
+    if (codingOn && range && range.masculine && range.androgynous && range.feminine) {
+      return {
+        ticks: [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high],
+        labelOrder: [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
+      };
+    }
+    var t = niceTicks(lo, hi, 4);
+    return { ticks: t, labelOrder: t.slice() };
+  }
+
   root.vaTimelineMath = {
     movingMedian: movingMedian,
     bridgeGaps: bridgeGaps,
     resampleToGrid: resampleToGrid,
     peakEnvelope: peakEnvelope,
+    niceTicks: niceTicks,
+    axisTicks: axisTicks,
   };
 })(typeof window !== "undefined" ? window : globalThis);
