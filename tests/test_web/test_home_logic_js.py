@@ -183,6 +183,27 @@ const rec = { id: 'r1' };
   assert.strictEqual(err8.status, 403, '403 rides on the rejection');
   assert.strictEqual(err8.message, AUTH_403, '403 uses the shared Settings-pointing copy');
 
+  // ── recordingsStatus: the Recordings list's polite live-region line ─────────
+  // Pluralizes the noun, floors the count, and stamps the refresh time as HH:MM.
+  // A local-component Date keeps getHours/getMinutes timezone-independent.
+  const noon = new Date(2026, 0, 1, 9, 5);   // 09:05 local
+  assert.strictEqual(
+    HL.recordingsStatus(6, noon), '6 recordings, updated 09:05', 'plural + zero-padded time'
+  );
+  assert.strictEqual(
+    HL.recordingsStatus(1, noon), '1 recording, updated 09:05', 'singular for exactly one'
+  );
+  assert.strictEqual(
+    HL.recordingsStatus(0, noon), '0 recordings, updated 09:05', 'empty list is plural'
+  );
+  const late = new Date(2026, 0, 1, 23, 40); // 23:40 local
+  assert.strictEqual(
+    HL.recordingsStatus(12, late), '12 recordings, updated 23:40', 'afternoon time not padded away'
+  );
+  assert.strictEqual(
+    HL.recordingsStatus(-3, noon), '0 recordings, updated 09:05', 'garbage count floors to 0'
+  );
+
   console.log('OK');
 })().catch(function (e) {
   console.error(e && e.stack ? e.stack : e);

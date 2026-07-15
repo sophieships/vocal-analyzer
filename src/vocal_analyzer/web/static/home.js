@@ -1077,6 +1077,11 @@
     });
     items.sort(function (a, b) { return b.at - a.at; });
     var total = items.length;
+    // Announce the refreshed list to the persistent polite live region: the
+    // rows on screen counting the in-flight uploads (inflight.size) plus every
+    // merged activity row (total), not just the capped slice — the honest count
+    // of what the surface is showing, uploads included.
+    updateRecordingsStatus(ctx.state.inflight.size + total);
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
     (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
       if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
@@ -1406,6 +1411,33 @@
       view.appendChild(main);
     }
     return main;
+  }
+
+  // A persistent, visually-hidden polite live region for the Recordings list.
+  // It's a sibling of <main> (renderLayout tears down and rebuilds the list's
+  // rows every refresh), so it survives the rebuild — a live region only
+  // announces when its OWN text mutates while it stays in the DOM. The list
+  // container itself carries no aria-live: row-by-row re-renders would flood a
+  // screen reader. updateRecordingsStatus() sets this element's text.
+  function ensureRecordingsStatus() {
+    var status = view.querySelector("#recordings-status");
+    if (!status) {
+      status = el("p", { class: "sr-only", attrs: {
+        id: "recordings-status",
+        role: "status",
+        "aria-live": "polite",
+      } });
+      view.appendChild(status);
+    }
+    return status;
+  }
+
+  // Announce the list's size + freshness after it re-renders. `count` is the
+  // full library size (in-flight uploads + merged activity items). Pure string
+  // shaping lives in vaHomeLogic.recordingsStatus (node-tested).
+  function updateRecordingsStatus(count) {
+    ensureRecordingsStatus().textContent =
+      window.vaHomeLogic.recordingsStatus(count, new Date());
   }
 
   // A toolbar (sibling of <main>, so renderLayout's clear doesn't wipe it) that

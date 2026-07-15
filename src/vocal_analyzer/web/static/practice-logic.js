@@ -262,6 +262,45 @@
     return { update: update, reset: reset };
   }
 
+  // Verdict words for the ring's spoken readout — the visible pill's STATE_LABEL
+  // lower-cased so it reads as a natural sentence clause.
+  var READOUT_VERDICT = { in: "in target", near: "near band", out: "out of band" };
+
+  // The spoken line for a practice ring's polite live region — a screen-reader
+  // mirror of the purely-visual gauge. It echoes the SAME held numeral + verdict
+  // the pill shows (the caller passes the already-paced, already-rounded
+  // numeral, so the readout is naturally throttled to the display's hold-window
+  // cadence, never per packet), or a resting word when the gauge is idle.
+  // `numeral` is null when the gauge shows "—"; `stateKey` is the in/near/out
+  // verdict (null for an untargeted metric); `label` overrides the verdict word
+  // (resonance's "Stabilizing…" stage). Pure: node-tested.
+  function ringReadout(title, numeral, unit, stateKey, label, running) {
+    if (numeral == null) {
+      return title + ", " + (running ? "listening" : "ready");
+    }
+    var verdict = label || READOUT_VERDICT[stateKey] || "live";
+    return title + " " + numeral + " " + unit + ", " + verdict;
+  }
+
+  // Throttle + dedupe gate for the ring's spoken readout — the load-bearing
+  // cadence control behind the polite live region. `prev` is the last announced
+  // {text, atMs}; returns { announce, text, atMs } where state advances ONLY
+  // when it announces, so a suppressed reading leaves the baseline intact (the
+  // next distinct reading still measures its gap from the last *spoken* one).
+  // Two gates, in order: dedupe wins — identical text is suppressed no matter
+  // how much time has passed (a screen reader shouldn't re-read a held reading);
+  // otherwise a changed reading is throttled to at most one per minGapMs so the
+  // ~7 Hz paced numeral doesn't flood. resetTransport clears prev to
+  // { text: "", atMs: 0 }, so the first reading of a fresh take is neither the
+  // previous take's final text (dedupe misses) nor within its window (a real
+  // nowMs is far past 0), and announces from scratch. Pure: node-tested.
+  function nextReadout(prev, text, nowMs, minGapMs) {
+    var last = prev || { text: "", atMs: 0 };
+    if (text === last.text) return { announce: false, text: last.text, atMs: last.atMs };
+    if (nowMs - last.atMs < minGapMs) return { announce: false, text: last.text, atMs: last.atMs };
+    return { announce: true, text: text, atMs: nowMs };
+  }
+
   // Fraction [0,1] of a pitch within [min,max] (clamped).
   function pitchFraction(pitch, min, max) {
     if (pitch == null || isNaN(pitch) || max === min) return 0;
@@ -472,6 +511,8 @@
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
     createRollingEstimate: createRollingEstimate,
+    ringReadout: ringReadout,
+    nextReadout: nextReadout,
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,

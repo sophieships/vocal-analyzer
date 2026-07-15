@@ -297,6 +297,7 @@ def test_shell_assets_exist_on_disk() -> None:
         "descriptors.js",
         "home-math.js",
         "home.js",
+        "scrub-logic.js",
         "studio-logic.js",
         "studio.js",
         "practice-logic.js",
@@ -305,7 +306,11 @@ def test_shell_assets_exist_on_disk() -> None:
         "settings.js",
     ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
-    assert '<script src="home.js"></script>' in (STATIC_DIR / "index.html").read_text()
+    index = (STATIC_DIR / "index.html").read_text()
+    assert '<script src="home.js"></script>' in index
+    # app.js calls window.vaScrubLogic.seekTimeFromKey unguarded on keydown, so a
+    # dropped tag would kill keyboard seeking (and throw) — pin the tag's presence.
+    assert '<script src="scrub-logic.js"></script>' in index
 
 
 # The above-the-fold weights the shell preloads (Archivo body/labels/headings +
