@@ -58,11 +58,25 @@
   // Home's standing-strip channels, mirroring the server's headline keys.
   var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS;
 
+  // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz
+  // stays the source of truth; vtl_cm only reshapes the readout's presentation.
+  function resonanceUnit() {
+    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
+    return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
+  }
+
   // Big mono value + small unit; Hz rounds to integers (registry decimals
   // carry no meaning at headline size). The classification caption is gone —
-  // the verdict sentence above already says where each lead sits.
-  function keyNumber(metric, label) {
+  // the verdict sentence above already says where each lead sits. The resonance
+  // headline honors display.resonance_unit: dispersion Hz by default, VTL cm
+  // (derived, via vaSettingsLogic) when the user picks it.
+  function keyNumber(metric, label, key) {
     var vu = L.splitValueUnit(metric);
+    var SL = window.vaSettingsLogic;
+    if (key === "formant_dispersion" && resonanceUnit() === "vtl_cm" && SL && metric && metric.value != null) {
+      var r = SL.resonanceReading(metric.value, "vtl_cm");
+      if (r.value != null) vu = { value: r.value.toFixed(r.digits), unit: r.unit };
+    }
     var valueRow = el("div", {
       class: "mt-1.5 mono text-xl font-600",
       text: vu && vu.value !== "" ? vu.value : "—",
@@ -161,7 +175,7 @@
     var metrics = (result.metrics || []).filter(Boolean);
     var ranges = result.ranges || {};
 
-    var keyCells = KEY_NUMBERS.map(function (k) { return keyNumber(L.byKey(metrics, k.key), k.label); });
+    var keyCells = KEY_NUMBERS.map(function (k) { return keyNumber(L.byKey(metrics, k.key), k.label, k.key); });
 
     // A real switch: clicking pins gender coding on/off for THIS page
     // (preferences.json surface_display.studio) — it used to be a link to
@@ -425,6 +439,7 @@
   // classifications restored, not just removed.
   var lastResult = null;
   var lastCodingOn = null;
+  var lastResonanceUnit = null;
 
   // Pin/flip this page's gender coding. The optimistic prefs write notifies
   // the subscription below, which re-renders (and reverts on failure).
@@ -444,9 +459,22 @@
     });
   }
 
+  // A resonance-unit flip (Settings display pref) re-renders this take live so
+  // the headline swaps between dispersion Hz and VTL cm without a reload. Guard
+  // on the unit changing so the shared vaPrefs notification (which also fires
+  // for unrelated prefs and gender-coding flips) can't loop or double-render.
+  if (window.vaPrefs && window.vaPrefs.subscribe) {
+    window.vaPrefs.subscribe(function () {
+      if (!lastResult) return;
+      if (resonanceUnit() === lastResonanceUnit) return;
+      renderStudio(lastResult);
+    });
+  }
+
   function renderStudio(result) {
     lastResult = result;
     lastCodingOn = codingOnFor(result.metrics || []);
+    lastResonanceUnit = resonanceUnit();
     // Resolve BEFORE rendering and strip the classification annotations when
     // coding is off — every block below then renders through its existing
     // "no classification = coding off" path (verdict copy, spectrum fold,
@@ -480,6 +508,7 @@
   function clearStudio() {
     lastResult = null;
     lastCodingOn = null;
+    lastResonanceUnit = null;
     var top = document.getElementById("studio-top");
     if (top) { clear(top); top.classList.add("hidden"); }
     clear(document.getElementById("studio-bays"));

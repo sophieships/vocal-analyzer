@@ -459,6 +459,50 @@ def test_home_progress_chart_overlays_a_practice_series(
     assert ">Practice<" in dom, "chart legend missing the Practice entry"
 
 
+def test_home_standing_strip_honors_vtl_cm_resonance_unit(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The resonance channel converts to VTL cm and inverts the delta sign.
+
+    home_vtl_cm.json seeds display.resonance_unit = vtl_cm and two sessions
+    whose formant_dispersion RISES 1200 -> 1250 Hz (a +50 Hz session delta).
+    channelDisplay routes the resonance cell through vaSettingsLogic, so the
+    rendered cell must show:
+      (a) the value in cm: 17500/1250 = 14.0 cm;
+      (b) the target band with endpoints SWAPPED so low <= high still holds
+          (Hz 1175-1300 -> cm 13.5-14.9);
+      (c) the RISING Hz delta as a FALLING cm delta — the down badge '▼ 0.6 cm'
+          (a rising raw value showing a down badge only happens under the
+          axis inversion, so this pins the delta-sign flip specifically);
+      (d) an LED meter still fed the RAW Hz value/band — its band segments only
+          exist if the meter got the Hz band 1175-1300 (inside its 950-1350
+          span), never the cm band 13.5-14.9 (outside it).
+    """
+    dom = _render(rendered_scenarios, "home_vtl_cm.json")
+    assert 'data-block="standing_strip"' in dom, "standing strip block missing"
+
+    # Scope every assertion to the resonance cell: from its label to the next
+    # channel's label (Expressiveness), so a stray "14.0"/"cm"/"seg band" from
+    # another channel can't satisfy the check.
+    start = dom.index("formant disp.")
+    end = dom.index("Expressiveness", start)
+    cell = dom[start:end]
+
+    # (a) value in cm.
+    assert ">14.0<" in cell, "resonance value did not render as 14.0 cm"
+    assert ">cm<" in cell, "resonance cell did not render the cm unit"
+    # (b) target band, endpoints swapped so low <= high. The rendered band text
+    # uses an en dash (U+2013) between the numbers, so the literal must too.
+    assert "13.5–14.9 cm" in cell, "band did not swap+convert to cm (13.5-14.9)"  # noqa: RUF001
+    # (c) rising Hz -> falling cm: the down badge.
+    assert "▼ 0.6 cm" in cell, "a +50 Hz delta did not render as a falling cm delta"
+    assert "▲" not in cell, "the resonance delta must fall (down badge), not rise, under vtl_cm"
+    # (d) the LED meter stays on the raw Hz scale — band segments prove it got
+    # the Hz band (the cm band 13.5-14.9 sits outside the meter's 950-1350 span,
+    # so a converted band would yield zero 'seg band' here).
+    assert "seg band" in cell, "the LED meter lost its band — it was fed cm, not raw Hz"
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 

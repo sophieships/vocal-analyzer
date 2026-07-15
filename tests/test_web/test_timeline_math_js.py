@@ -110,6 +110,49 @@ assert.deepStrictEqual(M.peakEnvelope([], 4, 1).mins, []);
 assert.strictEqual(M.peakEnvelope([0.5], 0, 1).peak, 0);
 assert.strictEqual(M.peakEnvelope([0.5], 4, 0).peak, 0);
 
+// niceTicks: round-number ticks spanning [lo, hi] (~count of them). A padded
+// pitch range yields the prototype's 100/150/200/250.
+assert.deepStrictEqual(M.niceTicks(80, 275, 4), [100, 150, 200, 250], 'pitch scale');
+// A tick landing exactly on an endpoint is kept (float tolerance).
+assert.deepStrictEqual(M.niceTicks(100, 300, 4), [100, 150, 200, 250, 300], 'endpoints kept');
+// The 1/2/5/10 step ladder: only the x5 branch is exercised above. Pin each of
+// the other rungs so a regression in the norm<1.5?1:norm<3?2:norm<7?5:10 pick
+// is caught (raw = span/count selects the rung).
+assert.deepStrictEqual(M.niceTicks(0, 4, 4), [0, 1, 2, 3, 4], 'raw 1 -> step 1');
+assert.deepStrictEqual(M.niceTicks(0, 8, 4), [0, 2, 4, 6, 8], 'raw 2 -> step 2');
+assert.deepStrictEqual(M.niceTicks(0, 32, 4), [0, 10, 20, 30], 'raw 8 (norm>=7) -> step 10');
+// A large-magnitude range representative of the dispersion lane keeps the x5
+// rung honest at mag=100 (raw 450 -> step 500).
+assert.deepStrictEqual(
+  M.niceTicks(800, 2600, 4), [1000, 1500, 2000, 2500], 'dispersion-lane scale'
+);
+// Degenerate inputs -> no ticks.
+assert.deepStrictEqual(M.niceTicks(100, 100, 4), [], 'zero span -> none');
+assert.deepStrictEqual(M.niceTicks(200, 100, 4), [], 'inverted -> none');
+assert.deepStrictEqual(M.niceTicks(null, 300, 4), [], 'null lo -> none');
+assert.deepStrictEqual(M.niceTicks(100, 300, 0), [], 'zero count -> none');
+
+// axisTicks: coding ON -> reference band edges (labels priority-ordered so a
+// band edge wins a collision); coding OFF -> neutral round numbers, same list
+// for gridlines and labels.
+const range = {
+  masculine: { low: 90 }, androgynous: { low: 140 },
+  feminine: { low: 165, high: 255 },
+};
+assert.deepStrictEqual(
+  M.axisTicks(range, 80, 275, true),
+  { ticks: [90, 140, 165, 255], labelOrder: [165, 255, 90, 140] },
+  'coding on: reference edges'
+);
+const off = M.axisTicks(range, 80, 275, false);
+assert.deepStrictEqual(off.ticks, [100, 150, 200, 250], 'coding off: neutral ticks');
+assert.deepStrictEqual(off.labelOrder, off.ticks, 'coding off: labels == gridlines');
+// A missing range (or coding off) always falls back to neutral ticks.
+assert.deepStrictEqual(
+  M.axisTicks(null, 80, 275, true).ticks, [100, 150, 200, 250],
+  'no range -> neutral even with coding on'
+);
+
 console.log('OK');
 """
 

@@ -45,8 +45,9 @@ var TL = {
   wordText: "#9AA1B1",
 };
 
-// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else (keeps the
-// fallback when a token is missing or not plain hex).
+// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else. A fast path for
+// resolveTokenRgba (the common case — the committed tokens are plain hex); any
+// other format falls through to the getComputedStyle normalization below.
 function hexToRgba(hex, alpha) {
   var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return null;
@@ -55,6 +56,69 @@ function hexToRgba(hex, alpha) {
   var n = parseInt(h, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
 }
+
+// Parse a computed CSS colour string ("rgb(r, g, b)" / "rgba(r, g, b, a)", also
+// the space/slash form "rgb(r g b / a)") into {r, g, b, a}; null when it isn't
+// an rgb()/rgba() string. getComputedStyle normalizes every colour format
+// (named, oklch(), color-mix()) to one of these, so this is all the parsing
+// resolveTokenRgba needs. Pure: node-tested.
+function parseRgb(str) {
+  var m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
+  if (!m) return null;
+  var parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
+  if (parts.length < 3) return null;
+  var r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
+  if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
+  var a = parts.length >= 4 ? parseFloat(parts[3]) : 1;
+  if (isNaN(a)) a = 1;
+  return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
+}
+
+// A colour no real design token ever resolves to. We prime the probe with it
+// before assigning the token value: a real browser silently REJECTS an invalid
+// `style.color = value` assignment (leaving the probe's inherited/prior colour),
+// so getComputedStyle would then hand back a valid rgb() of the WRONG colour and
+// we'd paint it. If the sentinel survives the assignment, the browser rejected
+// the value — the token is unresolvable, not "inherited-and-fine".
+var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
+
+// Resolve a token value (any CSS colour) to "rgba(r,g,b,a)" at the given alpha,
+// composing any alpha the token itself carries. The hex fast path covers the
+// committed tokens; anything else (oklch(), color-mix(), a named colour) is
+// normalized to rgb()/rgba() by getComputedStyle on a throwaway element. Null
+// when the value is empty or unresolvable — the caller warns and keeps the
+// fallback instead of silently painting the dark palette into a light theme.
+function resolveTokenRgba(value, alpha) {
+  if (value == null || value === "") return null;
+  var fast = hexToRgba(value, alpha);
+  if (fast) return fast;
+  if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+  var host = document.body || document.documentElement;
+  if (!host || typeof host.appendChild !== "function") return null;
+  var probe = document.createElement("span");
+  probe.style.color = TOKEN_PROBE_SENTINEL; // detect a rejected assignment (below)
+  probe.style.color = value;
+  host.appendChild(probe);
+  var computed = (window.getComputedStyle(probe).color || "");
+  host.removeChild(probe);
+  var c = parseRgb(computed);
+  if (!c) return null;
+  // The assignment was rejected — the probe still carries the sentinel, so
+  // `value` never took. Treat as unresolvable (the caller warns + keeps the
+  // fallback) rather than painting the sentinel or an inherited colour.
+  if (c.r === 1 && c.g === 2 && c.b === 3) return null;
+  // A paint colour that resolves to fully transparent (e.g. the token computes
+  // to `transparent` / rgba(0,0,0,0)) is a bug, not a success — an invisible
+  // lane band/edge. Treat it as unresolvable too so the visible fallback holds.
+  if (c.a === 0) return null;
+  return "rgba(" + c.r + "," + c.g + "," + c.b + "," + alpha * c.a + ")";
+}
+
+// One warn per broken token name across the process. refreshPalette re-runs on
+// every theme toggle AND every vaPrefs-driven repaint (Settings changes), so a
+// persistently unresolvable token would otherwise re-warn on each — dedupe it
+// to a single breadcrumb.
+var warnedTokens = (typeof Set === "function") ? new Set() : null;
 
 // Re-resolve the canvas palette from the live tokens (tokens.css). Solid
 // entries map 1:1 to a custom property; translucent ones derive from a token
@@ -89,8 +153,26 @@ function refreshPalette() {
     wordBorder: ["--amber-fill", 0.2],
   };
   Object.keys(translucent).forEach(function (key) {
-    var v = hexToRgba(token(translucent[key][0]), translucent[key][1]);
-    if (v) TL[key] = v;
+    var tokenName = translucent[key][0];
+    var raw = token(tokenName);
+    var v = resolveTokenRgba(raw, translucent[key][1]);
+    if (v) {
+      TL[key] = v;
+    } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {
+      // A token that IS present but doesn't resolve (an unparseable colour, or
+      // one that computes to fully transparent) used to silently keep the dark
+      // fallback, stranding a mixed-theme canvas with no signal — leave a
+      // breadcrumb instead (the fallback still holds, so the canvas draws), once
+      // per token so a Settings-driven refresh storm doesn't spam it. An ABSENT
+      // token (empty value — e.g. no stylesheet in a test context) stays silent;
+      // the drift test guards a genuinely dropped token, so a warn here would
+      // just be noise.
+      if (warnedTokens) warnedTokens.add(tokenName);
+      console.warn(
+        "timeline palette: token " + tokenName + ' ("' + raw + '") did not '
+        + "resolve to a colour; keeping the fallback " + TL[key]
+      );
+    }
   });
 }
 
@@ -221,6 +303,23 @@ class TimelineRenderer {
   }
 
   onSeek(fn) { this._onSeek = fn; }
+
+  // Effective gender coding for the Studio axis: the shared resolver
+  // (per-surface override → global config). Unknown (resolver absent or
+  // /config unanswered) stays ON so the reference-edge ticks — the legacy
+  // behavior — hold until we know otherwise. Drives whether the Hz axis shows
+  // the gender band edges or neutral round numbers (#351).
+  _codingOn() {
+    var G = (typeof window !== "undefined") && window.vaGenderPrefs;
+    try {
+      var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
+      return resolved !== false;
+    } catch (_e) {
+      // A throwing resolver must not kill the whole canvas paint — degrade to
+      // legacy-ON (reference-edge ticks), exactly as the "unknown" case does.
+      return true;
+    }
+  }
 
   // Per-frame dispersion ≈ mean adjacent-formant spacing.
   _computeDispersion(tracks) {
@@ -357,16 +456,15 @@ class TimelineRenderer {
       ctx.setLineDash([]);
     }
 
-    // Hz axis: gridlines at every band boundary, labels only where they fit —
-    // in the left margin (prototype), not floating over the contour. Band
-    // edges are passed first so they win a collision (e.g. "165" beats the
-    // crowding "155" the UX review flagged — V1).
-    var ticks = [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high];
-    var labels = layoutAxisLabels(
-      [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
-      scaleY,
-      11
-    );
+    // Hz axis: gridlines + labels only where they fit — in the left margin
+    // (prototype), not floating over the contour. With gender coding ON the
+    // ticks are the reference band edges (band edges passed first so they win a
+    // collision — "165" beats the crowding "155", UX review V1); with it OFF
+    // they're neutral round numbers so the axis stops leaking the
+    // masculine/androgynous/feminine bands (#351). Pure: vaTimelineMath.axisTicks.
+    var plan = window.vaTimelineMath.axisTicks(range, lo, hi, this._codingOn());
+    var ticks = plan.ticks;
+    var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
@@ -571,11 +669,19 @@ class TimelineRenderer {
       refreshPalette();
       if (this.data) this.render();
     });
+    // A gender-coding flip (here, Settings, or another surface) swaps the Hz
+    // axis between reference-edge ticks and neutral round numbers — repaint so
+    // it applies without re-analyzing (#351). render() is cheap (no re-bucket).
+    if (window.vaGenderPrefs && typeof window.vaGenderPrefs.subscribe === "function") {
+      window.vaGenderPrefs.subscribe(() => { if (this.data) this.render(); });
+    }
   }
 }
 
 TimelineRenderer.layoutAxisLabels = layoutAxisLabels;
 TimelineRenderer.refreshPalette = refreshPalette;
 TimelineRenderer.hexToRgba = hexToRgba;
+TimelineRenderer.parseRgb = parseRgb;
+TimelineRenderer.resolveTokenRgba = resolveTokenRgba;
 TimelineRenderer.TL = TL;
 window.TimelineRenderer = TimelineRenderer;

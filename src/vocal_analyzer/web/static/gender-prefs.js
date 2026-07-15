@@ -49,7 +49,16 @@
     var listeners = [];
 
     function notify() {
-      for (var i = 0; i < listeners.length; i++) listeners[i]();
+      // Isolate each subscriber: gender-coding flips now drive heavy DOM
+      // re-renders (Studio renderStudio, the timeline repaint), so one throwing
+      // listener must not freeze every later subscriber in the loop.
+      for (var i = 0; i < listeners.length; i++) {
+        try {
+          listeners[i]();
+        } catch (err) {
+          console.error("vaGenderPrefs subscriber threw; continuing", err);
+        }
+      }
     }
 
     function subscribe(fn) {

@@ -174,6 +174,18 @@ canvas2.getBoundingClientRect = () => ({ width: 800, height: 0, left: 0, top: 0 
 tr2._resize();
 assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samples');
 
+// _codingOn: the axis follows the shared gender-coding resolver. Unknown
+// (resolver absent or /config unanswered) stays ON so the reference-edge ticks
+// hold; an explicit off flips to neutral round-number ticks (#351).
+assert.strictEqual(tr._codingOn(), true, 'no resolver -> on (legacy)');
+global.window.vaGenderPrefs = { effective: () => false };
+assert.strictEqual(tr._codingOn(), false, 'resolver off -> off');
+global.window.vaGenderPrefs = { effective: () => null };
+assert.strictEqual(tr._codingOn(), true, 'resolver unknown -> on');
+global.window.vaGenderPrefs = { effective: () => true };
+assert.strictEqual(tr._codingOn(), true, 'resolver on -> on');
+delete global.window.vaGenderPrefs;
+
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
 const hexToRgba = TimelineRenderer.hexToRgba;
@@ -182,6 +194,26 @@ assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
 assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
 assert.strictEqual(hexToRgba('', 1), null);
 assert.strictEqual(hexToRgba(null, 1), null);
+
+// parseRgb: getComputedStyle normalizes any colour to rgb()/rgba(); this parses
+// that back to components (comma or space/slash form). Non-rgb strings -> null.
+const parseRgb = TimelineRenderer.parseRgb;
+assert.deepStrictEqual(parseRgb('rgb(63, 216, 164)'), { r: 63, g: 216, b: 164, a: 1 });
+assert.deepStrictEqual(parseRgb('rgba(10, 20, 30, 0.5)'), { r: 10, g: 20, b: 30, a: 0.5 });
+assert.deepStrictEqual(
+  parseRgb('rgb(63 216 164 / 0.4)'), { r: 63, g: 216, b: 164, a: 0.4 }, 'space/slash form'
+);
+assert.strictEqual(parseRgb('#3fd8a4'), null, 'hex is not an rgb() string');
+assert.strictEqual(parseRgb('oklch(0.7 0.1 200)'), null, 'unnormalized -> null');
+assert.strictEqual(parseRgb(''), null);
+
+// resolveTokenRgba: hex fast path composes the alpha; empty is null; a non-hex
+// token with no DOM to normalize against is null (the getComputedStyle wiring
+// only runs in a browser — here document is still undefined).
+const resolveTokenRgba = TimelineRenderer.resolveTokenRgba;
+assert.strictEqual(resolveTokenRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)', 'hex fast path');
+assert.strictEqual(resolveTokenRgba('', 0.4), null, 'empty -> null');
+assert.strictEqual(resolveTokenRgba('oklch(0.7 0.1 200)', 0.4), null, 'no DOM -> null');
 
 // refreshPalette: resolves solid entries from the live tokens; a derived
 // translucent entry whose token is unreadable keeps its dark fallback.
@@ -237,6 +269,35 @@ assert.strictEqual(renderCalls, 1, 'the frame repaints exactly once');
 resizeHandler();
 assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
 
+// A gender-coding flip repaints the canvas WITHOUT re-analyzing (#351): the
+// renderer subscribes to vaGenderPrefs at construction and calls render() on
+// notify (render() is cheap — no re-bucket). Capture that subscriber via a
+// window whose vaGenderPrefs.subscribe records the callback, then fire it.
+let genderCb = null;
+const prevWindowG = global.window;
+global.window = {
+  devicePixelRatio: 1,
+  TimelineRenderer: prevWindowG.TimelineRenderer,
+  addEventListener: noop,
+  vaGenderPrefs: { subscribe: (fn) => { genderCb = fn; } },
+};
+const trGender = new TimelineRenderer({
+  getContext: () => ctxStub,
+  getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+global.window = prevWindowG; // restore before anything else reads the global
+assert.strictEqual(typeof genderCb, 'function', 'renderer subscribes to gender-coding changes');
+let genderRenders = 0;
+trGender.render = () => { genderRenders += 1; };
+trGender.data = null;
+genderCb();
+assert.strictEqual(genderRenders, 0, 'a gender flip before any take loads does not paint');
+trGender.data = { duration: 1 };
+genderCb();
+assert.strictEqual(genderRenders, 1, 'a gender-coding flip repaints the loaded take');
+
 console.log('OK');
 """
 
@@ -256,11 +317,17 @@ def test_timeline_logic(tmp_path: Path) -> None:
 
 
 def test_timeline_palette_tokens_exist_in_both_themes() -> None:
-    """refreshPalette hardcodes design-token names; a rename or a move to a
-    non-hex format (oklch/color-mix) in tokens.css would silently leave a
-    mixed-theme canvas, because the fallback path keeps the dark value with
-    no console output. Every referenced token must exist in BOTH theme
-    blocks as plain hex — the only format hexToRgba understands."""
+    """refreshPalette hardcodes design-token names; a rename that drops a token
+    from a theme would silently leave a mixed-theme canvas (the fallback path
+    keeps the dark value). Every referenced token must still exist in BOTH theme
+    blocks.
+
+    The format is no longer constrained to plain hex: refreshPalette now
+    normalizes any CSS colour (oklch(), color-mix(), named) via getComputedStyle
+    (#352), so a token may legitimately move off hex. This guard is deliberately
+    kept — the valuable drift check is "the token exists in both themes", not
+    "it is hex" — and warns loudly (console.warn) at runtime if a token still
+    fails to resolve."""
     import re
 
     static_dir = TIMELINE_JS.parent
@@ -277,10 +344,8 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     dark_block, light_block = tokens_css.split('\n[data-theme="light"] {')
     for name in sorted(names):
         for block, label in ((dark_block, "dark"), (light_block, "light")):
-            declarations = re.findall(
-                re.escape(name) + r":\s*(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)\s*;", block
-            )
-            assert declarations, (
+            declarations = re.findall(re.escape(name) + r":\s*([^;]+);", block)
+            assert declarations and declarations[0].strip(), (
                 f"{name} (used by timeline.js refreshPalette) is missing from the "
-                f"{label} theme tokens or is no longer plain hex"
+                f"{label} theme tokens"
             )

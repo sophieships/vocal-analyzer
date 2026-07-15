@@ -81,6 +81,7 @@
     client: null,
     target: { low: 145, high: 175 },
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
+    resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
     exercise: "",
     exercisesById: {},
     exercisesLoaded: false,
@@ -195,6 +196,78 @@
       display: function () { return dispersionDisplay; },
     },
   };
+  // ── resonance display unit (display.resonance_unit) ──────────────────────────
+  // The resonance gauge reads out formant dispersion in Hz by default (the
+  // canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
+  // never a 0–100 score) when the user picks it in Settings. Only presentation
+  // changes — the ring geometry, band arc, and scoring all stay in Hz. The spoken
+  // live-region readout (ringReadout) shares these so it can't drift from the
+  // visible numeral+unit.
+  function resonanceUnit() {
+    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
+    return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
+  }
+  function isResCm(def) {
+    return def.key === "formant_dispersion" && state.resonanceUnit === "vtl_cm";
+  }
+  function gaugeUnitLabel(def) {
+    return isResCm(def) ? "cm" : def.unit;
+  }
+  // The gauge's big readout in its display unit: dispersion Hz rounded to the
+  // def's step, or VTL cm (derived via vaSettingsLogic, one decimal). "—" when
+  // there's no value.
+  function gaugeNumeralText(def, value) {
+    if (value == null) return "—";
+    var SL = window.vaSettingsLogic;
+    if (isResCm(def) && SL) {
+      var cm = SL.vtlCm(value);
+      return cm == null ? "—" : cm.toFixed(1);
+    }
+    return String(L.roundStep(value, def.round));
+  }
+  // One band edge (dispersion Hz) formatted in the gauge's display unit, for the
+  // ring's band-edge numerals.
+  function gaugeEdgeText(def, hz) {
+    var SL = window.vaSettingsLogic;
+    if (isResCm(def) && SL) {
+      var cm = SL.vtlCm(hz);
+      return cm == null ? "" : cm.toFixed(1);
+    }
+    return String(Math.round(hz));
+  }
+  // The resonance target band as a display string. vtl_cm inverts the axis, so
+  // the endpoints swap (shared vaSettingsLogic.resonanceBand) to keep low ≤ high.
+  function resBandText(band) {
+    var SL = window.vaSettingsLogic;
+    if (state.resonanceUnit === "vtl_cm" && SL) {
+      var b = SL.resonanceBand({ low: band.low, high: band.high }, "vtl_cm");
+      return b ? b.low.toFixed(1) + "–" + b.high.toFixed(1) + " cm" : "Not targeted";
+    }
+    return Math.round(band.low) + "–" + Math.round(band.high) + " Hz";
+  }
+  // The aside's resonance-target section label names the unit on show.
+  function updateResUnitLabels() {
+    if (!ui.resTargetLabel) return;
+    ui.resTargetLabel.textContent = state.resonanceUnit === "vtl_cm"
+      ? "Resonance target · vocal tract length"
+      : "Resonance target · formant dispersion";
+  }
+  // Re-apply the resonance unit to the already-built DOM after a Settings flip:
+  // the gauges' unit labels + band-edge numerals, the aside target line and its
+  // section label. The live numeral picks up the new unit on the next packet
+  // (idle gauges read "—"), so nothing here touches it.
+  function applyResonanceUnit() {
+    state.gauges.forEach(function (g) {
+      if (g.unitLabel) g.unitLabel.textContent = gaugeUnitLabel(g.def);
+    });
+    updateResUnitLabels();
+    if (ui.resTargetText) {
+      ui.resTargetText.textContent = state.resonanceTarget
+        ? resBandText(state.resonanceTarget) : "Not targeted";
+    }
+    updateBands(); // redraw band-edge numerals in the new unit
+  }
+
   // Canonical practice block list (catalog order) for layout PATCHes when the
   // user has no saved practice layout yet.
   var DEFAULT_PRACTICE_LAYOUT = [
@@ -275,7 +348,7 @@
         el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
           el("div", { class: "flex items-baseline gap-1", children: [
             g.hz,
-            el("span", { class: "text-fog2 text-sm", text: def.unit }),
+            g.unitLabel = el("span", { class: "text-fog2 text-sm", text: gaugeUnitLabel(def) }),
           ] }),
           g.pill,
         ] }),
@@ -298,7 +371,7 @@
         var pt = L.polar(CX, CY, R + 22, ang(value));
         node.setAttribute("x", pt.x.toFixed(1));
         node.setAttribute("y", (pt.y + 3).toFixed(1));
-        node.textContent = String(Math.round(value));
+        node.textContent = gaugeEdgeText(def, value);
         node.setAttribute("visibility", "visible");
       });
     };
@@ -332,7 +405,7 @@
       }
       var st = o.state;
       var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-      g.hz.textContent = o.numeral != null ? String(L.roundStep(o.numeral, def.round)) : "—";
+      g.hz.textContent = gaugeNumeralText(def, o.numeral);
       g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
       g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
       g.ind.setAttribute("fill", fill);
@@ -410,8 +483,10 @@
   // .ringReadout); this half owns the DOM write + the cadence throttle.
   function announceReadout(g, o, nowMs) {
     if (!g.live) return;
-    var numeral = o.numeral != null ? L.roundStep(o.numeral, g.def.round) : null;
-    var text = L.ringReadout(g.def.title, numeral, g.def.unit, o.state, o.label, state.running);
+    // Share the visible numeral+unit so the spoken line can't drift from what the
+    // ring shows (dispersion Hz or the derived VTL cm).
+    var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral) : null;
+    var text = L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def), o.state, o.label, state.running);
     // The ≥minGap + changed-text gate is pure (vaPracticeLogic.nextReadout);
     // this half owns the DOM write. State advances only when it announces.
     var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
@@ -813,7 +888,7 @@
           // Symmetrical with pitch: the target band (not a live readout — the
           // gauges carry live values) plus the same Settings affordance.
           el("div", { class: "rule mt-5 pt-5", children: [
-            el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
+            ui.resTargetLabel = el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
             el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
             el("p", { class: "text-xs text-fog2 mt-1.5", children: [
               ui.resProvenance,
@@ -1851,8 +1926,9 @@
         ? { low: rt.low, high: rt.high }
         : null;
       ui.resTargetText.textContent = state.resonanceTarget
-        ? Math.round(state.resonanceTarget.low) + "–" + Math.round(state.resonanceTarget.high) + " Hz"
+        ? resBandText(state.resonanceTarget)
         : "Not targeted";
+      updateResUnitLabels();
       updateBands();
     }).catch(function (err) {
       // Every verdict on this surface — gauge pills, trace colour, the saved
@@ -1999,6 +2075,13 @@
       // Follow the saved feedback mode (this surface's control, boot, or another tab).
       state.feedbackMode = savedFeedbackMode(prefs);
       applyFeedbackMode();
+      // Follow the resonance display unit (Settings display pref) live: reshape
+      // the built gauge/aside readouts without a rebuild when it flips.
+      var unit = resonanceUnit();
+      if (unit !== state.resonanceUnit) {
+        state.resonanceUnit = unit;
+        if (ui.gaugesRow) applyResonanceUnit();
+      }
       var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
       if (fields.join(",") === state.gaugeFields.join(",")) {
         syncGaugePicker();

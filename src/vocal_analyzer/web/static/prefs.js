@@ -30,7 +30,16 @@
     var listeners = [];
 
     function notify() {
-      for (var i = 0; i < listeners.length; i++) listeners[i](state);
+      // Isolate each subscriber: this store now drives heavy DOM re-renders
+      // (Studio's renderStudio, the timeline repaint), so one throwing listener
+      // must not freeze every later subscriber in the loop.
+      for (var i = 0; i < listeners.length; i++) {
+        try {
+          listeners[i](state);
+        } catch (err) {
+          console.error("vaPrefs subscriber threw; continuing", err);
+        }
+      }
     }
 
     function get() {
