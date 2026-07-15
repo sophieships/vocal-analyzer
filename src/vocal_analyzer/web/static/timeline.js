@@ -74,6 +74,14 @@ function parseRgb(str) {
   return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
 }
 
+// A colour no real design token ever resolves to. We prime the probe with it
+// before assigning the token value: a real browser silently REJECTS an invalid
+// `style.color = value` assignment (leaving the probe's inherited/prior colour),
+// so getComputedStyle would then hand back a valid rgb() of the WRONG colour and
+// we'd paint it. If the sentinel survives the assignment, the browser rejected
+// the value — the token is unresolvable, not "inherited-and-fine".
+var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
+
 // Resolve a token value (any CSS colour) to "rgba(r,g,b,a)" at the given alpha,
 // composing any alpha the token itself carries. The hex fast path covers the
 // committed tokens; anything else (oklch(), color-mix(), a named colour) is
@@ -88,14 +96,29 @@ function resolveTokenRgba(value, alpha) {
   var host = document.body || document.documentElement;
   if (!host || typeof host.appendChild !== "function") return null;
   var probe = document.createElement("span");
+  probe.style.color = TOKEN_PROBE_SENTINEL; // detect a rejected assignment (below)
   probe.style.color = value;
   host.appendChild(probe);
   var computed = (window.getComputedStyle(probe).color || "");
   host.removeChild(probe);
   var c = parseRgb(computed);
   if (!c) return null;
+  // The assignment was rejected — the probe still carries the sentinel, so
+  // `value` never took. Treat as unresolvable (the caller warns + keeps the
+  // fallback) rather than painting the sentinel or an inherited colour.
+  if (c.r === 1 && c.g === 2 && c.b === 3) return null;
+  // A paint colour that resolves to fully transparent (e.g. the token computes
+  // to `transparent` / rgba(0,0,0,0)) is a bug, not a success — an invisible
+  // lane band/edge. Treat it as unresolvable too so the visible fallback holds.
+  if (c.a === 0) return null;
   return "rgba(" + c.r + "," + c.g + "," + c.b + "," + alpha * c.a + ")";
 }
+
+// One warn per broken token name across the process. refreshPalette re-runs on
+// every theme toggle AND every vaPrefs-driven repaint (Settings changes), so a
+// persistently unresolvable token would otherwise re-warn on each — dedupe it
+// to a single breadcrumb.
+var warnedTokens = (typeof Set === "function") ? new Set() : null;
 
 // Re-resolve the canvas palette from the live tokens (tokens.css). Solid
 // entries map 1:1 to a custom property; translucent ones derive from a token
@@ -135,13 +158,16 @@ function refreshPalette() {
     var v = resolveTokenRgba(raw, translucent[key][1]);
     if (v) {
       TL[key] = v;
-    } else if (raw) {
-      // A token that IS present but doesn't resolve (an unparseable colour) used
-      // to silently keep the dark fallback, stranding a mixed-theme canvas with
-      // no signal — leave a breadcrumb instead (the fallback still holds, so the
-      // canvas draws). An ABSENT token (empty value — e.g. no stylesheet in a
-      // test context) stays silent; the drift test guards a genuinely dropped
-      // token, so a warn here would just be noise.
+    } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {
+      // A token that IS present but doesn't resolve (an unparseable colour, or
+      // one that computes to fully transparent) used to silently keep the dark
+      // fallback, stranding a mixed-theme canvas with no signal — leave a
+      // breadcrumb instead (the fallback still holds, so the canvas draws), once
+      // per token so a Settings-driven refresh storm doesn't spam it. An ABSENT
+      // token (empty value — e.g. no stylesheet in a test context) stays silent;
+      // the drift test guards a genuinely dropped token, so a warn here would
+      // just be noise.
+      if (warnedTokens) warnedTokens.add(tokenName);
       console.warn(
         "timeline palette: token " + tokenName + ' ("' + raw + '") did not '
         + "resolve to a colour; keeping the fallback " + TL[key]
@@ -285,8 +311,14 @@ class TimelineRenderer {
   // the gender band edges or neutral round numbers (#351).
   _codingOn() {
     var G = (typeof window !== "undefined") && window.vaGenderPrefs;
-    var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
-    return resolved !== false;
+    try {
+      var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
+      return resolved !== false;
+    } catch (_e) {
+      // A throwing resolver must not kill the whole canvas paint — degrade to
+      // legacy-ON (reference-edge ticks), exactly as the "unknown" case does.
+      return true;
+    }
   }
 
   // Per-frame dispersion ≈ mean adjacent-formant spacing.
