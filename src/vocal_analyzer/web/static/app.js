@@ -1181,6 +1181,21 @@
     const endScrub = () => { scrubbing = false; };
     scrubEl.addEventListener('pointerup', endScrub);
     scrubEl.addEventListener('pointercancel', endScrub);
+
+    // Keyboard operation of the same slider: arrows nudge ±1 s (±5 s with
+    // Shift), Home/End jump to the bounds. seekTo() runs updateScrub(), so
+    // aria-valuenow/valuetext stay in sync on a key seek just as they do on a
+    // pointer seek. The step/clamp math lives in vaScrubLogic (node-tested);
+    // a non-seek key returns null and the event is left alone (Tab still works).
+    scrubEl.addEventListener('keydown', (e) => {
+      if (!transportAudioAvailable || !audio.duration) return;
+      const next = window.vaScrubLogic.seekTimeFromKey(
+        e.key, e.shiftKey, audio.currentTime, audio.duration
+      );
+      if (next === null) return;
+      e.preventDefault();
+      seekTo(next);
+    });
   }
 
   // "Re-analyze" re-runs the loaded recording with the current sidebar
