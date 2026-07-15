@@ -262,6 +262,26 @@
     return { update: update, reset: reset };
   }
 
+  // Verdict words for the ring's spoken readout — the visible pill's STATE_LABEL
+  // lower-cased so it reads as a natural sentence clause.
+  var READOUT_VERDICT = { in: "in target", near: "near band", out: "out of band" };
+
+  // The spoken line for a practice ring's polite live region — a screen-reader
+  // mirror of the purely-visual gauge. It echoes the SAME held numeral + verdict
+  // the pill shows (the caller passes the already-paced, already-rounded
+  // numeral, so the readout is naturally throttled to the display's hold-window
+  // cadence, never per packet), or a resting word when the gauge is idle.
+  // `numeral` is null when the gauge shows "—"; `stateKey` is the in/near/out
+  // verdict (null for an untargeted metric); `label` overrides the verdict word
+  // (resonance's "Stabilizing…" stage). Pure: node-tested.
+  function ringReadout(title, numeral, unit, stateKey, label, running) {
+    if (numeral == null) {
+      return title + ", " + (running ? "listening" : "ready");
+    }
+    var verdict = label || READOUT_VERDICT[stateKey] || "live";
+    return title + " " + numeral + " " + unit + ", " + verdict;
+  }
+
   // Fraction [0,1] of a pitch within [min,max] (clamped).
   function pitchFraction(pitch, min, max) {
     if (pitch == null || isNaN(pitch) || max === min) return 0;
@@ -472,6 +492,7 @@
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,
     createRollingEstimate: createRollingEstimate,
+    ringReadout: ringReadout,
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,

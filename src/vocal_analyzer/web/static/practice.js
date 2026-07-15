@@ -152,6 +152,13 @@
   // verdict (dispersionState) is applied in the adapter, against the live band.
   var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
 
+  // Minimum wall-clock gap between spoken ring readouts (the polite live
+  // region). The visible numeral is paced to ~7 Hz and held across short gaps
+  // (createFeedbackDisplay, a3cb137); a screen reader wants a far calmer
+  // cadence, so an announcement fires at most once per hold window (600 ms) and
+  // only when the reading actually changed.
+  var READOUT_MIN_GAP_MS = 600;
+
   // The gauges the ring block can carry (catalog: ring.allowed_fields).
   var GAUGE_DEFS = {
     f0: {
@@ -250,6 +257,13 @@
       attrs: { type: "button", "aria-label": "About the " + def.title + " gauge", "aria-describedby": tipId },
       children: [infoIcon()],
     });
+    // The ring is otherwise purely visual: a visually-hidden polite live region
+    // gives a screen reader the same held numeral + verdict the sighted user
+    // reads. sr-only keeps it out of layout; announceReadout() throttles its
+    // text to the display's hold-window cadence so it never floods per packet.
+    g.live = el("p", { class: "sr-only", attrs: { "aria-live": "polite" } });
+    g._lastReadout = "";  // last text announced (dedupe identical readings)
+    g._lastReadoutMs = 0; // wall time of that announcement (cadence throttle)
     g.root = el("div", { class: "flex flex-col items-center w-full", children: [
       el("div", { class: "gauge-info-wrap flex items-center gap-1.5 mb-4", children: [
         el("p", { class: "kicker", text: def.title }),
@@ -266,6 +280,7 @@
           g.pill,
         ] }),
       ] }),
+      g.live,
     ] });
 
     g.updateBand = function () {
@@ -386,6 +401,22 @@
       band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
       label: view.stable ? null : "Stabilizing…",
     };
+  }
+
+  // Mirror the gauge's held numeral + verdict into its polite live region, but
+  // only a genuinely new reading and no more than once per hold window — the
+  // paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
+  // calm summary, not every refresh. The string shaping is pure (vaPracticeLogic
+  // .ringReadout); this half owns the DOM write + the cadence throttle.
+  function announceReadout(g, o, nowMs) {
+    if (!g.live) return;
+    var numeral = o.numeral != null ? L.roundStep(o.numeral, g.def.round) : null;
+    var text = L.ringReadout(g.def.title, numeral, g.def.unit, o.state, o.label, state.running);
+    if (text === g._lastReadout) return;
+    if (nowMs - g._lastReadoutMs < READOUT_MIN_GAP_MS) return;
+    g._lastReadout = text;
+    g._lastReadoutMs = nowMs;
+    g.live.textContent = text;
   }
 
   // The "this session" cells follow the active gauges: pitch is the continuity
@@ -1313,7 +1344,14 @@
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
-    state.gauges.forEach(function (g) { g.renderIdle("Ready"); });
+    state.gauges.forEach(function (g) {
+      g.renderIdle("Ready");
+      // Clear the spoken readout + its throttle so the next take announces from
+      // scratch rather than deduping against last take's final reading.
+      g._lastReadout = "";
+      g._lastReadoutMs = 0;
+      if (g.live) g.live.textContent = "";
+    });
     // The aside meter must not freeze at its last live fill through the recap.
     ui.levelBarText.textContent = "";
     ui.levelFill.style.width = "0%";
@@ -1416,8 +1454,11 @@
     ui.clipText.textContent = live.clipping > 0
       ? "clipping " + (live.clipping * 100).toFixed(1) + "%"
       : "no clipping";
+    var nowMs = Date.now();
     state.gauges.forEach(function (g) {
-      g.render(g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView));
+      var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
+      g.render(o);
+      announceReadout(g, o, nowMs);
     });
     renderSessionStats();
     // Contour paint from the per-packet tally (ingestExerciseScore); a no-op

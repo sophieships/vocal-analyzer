@@ -392,6 +392,40 @@ syncSched('x');
 syncSched('y');
 assert.deepStrictEqual(syncFlushed, ['x', 'y'], 'no rAF -> flush each call synchronously');
 
+// ── ringReadout: the practice ring's spoken (aria-live) readout ─────────────
+// A voiced reading: title + numeral + unit + the lower-cased verdict word.
+assert.strictEqual(
+  L.ringReadout('Live pitch', 180, 'Hz', 'in', null, true),
+  'Live pitch 180 Hz, in target', 'in-target reads title, value, verdict'
+);
+assert.strictEqual(
+  L.ringReadout('Live pitch', 210, 'Hz', 'near', null, true),
+  'Live pitch 210 Hz, near band', 'near verdict'
+);
+assert.strictEqual(
+  L.ringReadout('Live pitch', 120, 'Hz', 'out', null, true),
+  'Live pitch 120 Hz, out of band', 'out verdict'
+);
+// A label (resonance's "Stabilizing…" stage) overrides the verdict word.
+assert.strictEqual(
+  L.ringReadout('Resonance', 1400, 'Hz', null, 'Stabilizing…', true),
+  'Resonance 1400 Hz, Stabilizing…', 'label overrides the verdict'
+);
+// A value with no verdict and no label (an untargeted metric) falls back to "live".
+assert.strictEqual(
+  L.ringReadout('Resonance', 1400, 'Hz', null, null, true),
+  'Resonance 1400 Hz, live', 'no verdict/label -> live'
+);
+// Idle (numeral null): a resting word, and it tracks whether a take is running.
+assert.strictEqual(
+  L.ringReadout('Live pitch', null, 'Hz', null, null, true),
+  'Live pitch, listening', 'running + idle -> listening'
+);
+assert.strictEqual(
+  L.ringReadout('Live pitch', null, 'Hz', null, null, false),
+  'Live pitch, ready', 'stopped + idle -> ready'
+);
+
 console.log('OK');
 """
 
