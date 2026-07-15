@@ -426,6 +426,59 @@ assert.strictEqual(
   'Live pitch, ready', 'stopped + idle -> ready'
 );
 
+// nextReadout: the ≥minGap + changed-text gate behind the ring's spoken live
+// region. State advances ONLY when it announces; dedupe wins over the throttle.
+const GAP = 600;
+// (a) first reading always announces (fresh baseline: empty text, atMs 0; a real
+// nowMs is far past the window).
+const first = L.nextReadout({ text: '', atMs: 0 }, 'Live pitch 180 Hz, in target', 1000, GAP);
+assert.deepStrictEqual(
+  first,
+  { announce: true, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  'first reading announces and advances state'
+);
+// (b) identical text within the window -> suppressed, baseline unchanged.
+assert.deepStrictEqual(
+  L.nextReadout(first, 'Live pitch 180 Hz, in target', 1300, GAP),
+  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  'identical text within the window is suppressed'
+);
+// (c) identical text PAST the window -> still suppressed (dedupe wins over gap).
+assert.deepStrictEqual(
+  L.nextReadout(first, 'Live pitch 180 Hz, in target', 5000, GAP),
+  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  'identical text is deduped even past the window'
+);
+// (d) changed text within the window -> suppressed by the throttle.
+assert.deepStrictEqual(
+  L.nextReadout(first, 'Live pitch 185 Hz, near band', 1400, GAP),
+  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  'changed text within the window is throttled'
+);
+// (e) changed text past the window -> announced, timestamp advances to nowMs.
+assert.deepStrictEqual(
+  L.nextReadout(first, 'Live pitch 185 Hz, near band', 1700, GAP),
+  { announce: true, text: 'Live pitch 185 Hz, near band', atMs: 1700 },
+  'changed text past the window announces and advances'
+);
+// (e') a suppressed reading leaves the baseline intact: the next distinct
+// reading still measures its gap from the last *spoken* one (atMs 1000), so at
+// 1700 (>= 1000 + GAP) it announces even though a throttled call happened at 1400.
+assert.strictEqual(
+  L.nextReadout(first, 'Live pitch 185 Hz, near band', 1601, GAP).announce,
+  true,
+  'gap is measured from the last announcement, not the last call'
+);
+// (f) reset semantics: resetTransport clears prev to { text: '', atMs: 0 }, so
+// the next reading announces from scratch instead of deduping against the
+// previous take's final reading (same text, but a fresh empty baseline).
+const afterReset = L.nextReadout({ text: '', atMs: 0 }, 'Live pitch 185 Hz, near band', 9000, GAP);
+assert.deepStrictEqual(
+  afterReset,
+  { announce: true, text: 'Live pitch 185 Hz, near band', atMs: 9000 },
+  'after reset the first reading announces even if it equals last take\'s final text'
+);
+
 console.log('OK');
 """
 

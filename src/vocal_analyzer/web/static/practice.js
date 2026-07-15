@@ -412,11 +412,13 @@
     if (!g.live) return;
     var numeral = o.numeral != null ? L.roundStep(o.numeral, g.def.round) : null;
     var text = L.ringReadout(g.def.title, numeral, g.def.unit, o.state, o.label, state.running);
-    if (text === g._lastReadout) return;
-    if (nowMs - g._lastReadoutMs < READOUT_MIN_GAP_MS) return;
-    g._lastReadout = text;
-    g._lastReadoutMs = nowMs;
-    g.live.textContent = text;
+    // The ≥minGap + changed-text gate is pure (vaPracticeLogic.nextReadout);
+    // this half owns the DOM write. State advances only when it announces.
+    var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
+    if (!next.announce) return;
+    g._lastReadout = next.text;
+    g._lastReadoutMs = next.atMs;
+    g.live.textContent = next.text;
   }
 
   // The "this session" cells follow the active gauges: pitch is the continuity
