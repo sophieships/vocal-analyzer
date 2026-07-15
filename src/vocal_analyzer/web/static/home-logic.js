@@ -88,10 +88,26 @@
       });
   }
 
+  // Screen-reader status line for the Recordings list's polite live region:
+  // "N recordings, updated HH:MM". The list itself re-renders row-by-row on
+  // every refresh, so a live region on the container would flood; this compact,
+  // pluralized summary rides a separate status element and announces the size
+  // and freshness instead. `date` is the refresh moment (a Date, or anything
+  // Date accepts). Pure: node-tested.
+  function recordingsStatus(count, date) {
+    var n = count > 0 ? Math.floor(count) : 0;
+    var noun = n === 1 ? "recording" : "recordings";
+    var d = date instanceof Date ? date : new Date(date);
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mm = String(d.getMinutes()).padStart(2, "0");
+    return n + " " + noun + ", updated " + hh + ":" + mm;
+  }
+
   root.vaHomeLogic = {
     linkedSessionId: linkedSessionId,
     httpError: httpError,
     deleteErrorMessage: deleteErrorMessage,
     deletePracticeChain: deletePracticeChain,
+    recordingsStatus: recordingsStatus,
   };
 })(typeof window !== "undefined" ? window : globalThis);
