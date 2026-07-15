@@ -195,6 +195,26 @@ assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
 assert.strictEqual(hexToRgba('', 1), null);
 assert.strictEqual(hexToRgba(null, 1), null);
 
+// parseRgb: getComputedStyle normalizes any colour to rgb()/rgba(); this parses
+// that back to components (comma or space/slash form). Non-rgb strings -> null.
+const parseRgb = TimelineRenderer.parseRgb;
+assert.deepStrictEqual(parseRgb('rgb(63, 216, 164)'), { r: 63, g: 216, b: 164, a: 1 });
+assert.deepStrictEqual(parseRgb('rgba(10, 20, 30, 0.5)'), { r: 10, g: 20, b: 30, a: 0.5 });
+assert.deepStrictEqual(
+  parseRgb('rgb(63 216 164 / 0.4)'), { r: 63, g: 216, b: 164, a: 0.4 }, 'space/slash form'
+);
+assert.strictEqual(parseRgb('#3fd8a4'), null, 'hex is not an rgb() string');
+assert.strictEqual(parseRgb('oklch(0.7 0.1 200)'), null, 'unnormalized -> null');
+assert.strictEqual(parseRgb(''), null);
+
+// resolveTokenRgba: hex fast path composes the alpha; empty is null; a non-hex
+// token with no DOM to normalize against is null (the getComputedStyle wiring
+// only runs in a browser — here document is still undefined).
+const resolveTokenRgba = TimelineRenderer.resolveTokenRgba;
+assert.strictEqual(resolveTokenRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)', 'hex fast path');
+assert.strictEqual(resolveTokenRgba('', 0.4), null, 'empty -> null');
+assert.strictEqual(resolveTokenRgba('oklch(0.7 0.1 200)', 0.4), null, 'no DOM -> null');
+
 // refreshPalette: resolves solid entries from the live tokens; a derived
 // translucent entry whose token is unreadable keeps its dark fallback.
 const TL = TimelineRenderer.TL;
@@ -268,11 +288,17 @@ def test_timeline_logic(tmp_path: Path) -> None:
 
 
 def test_timeline_palette_tokens_exist_in_both_themes() -> None:
-    """refreshPalette hardcodes design-token names; a rename or a move to a
-    non-hex format (oklch/color-mix) in tokens.css would silently leave a
-    mixed-theme canvas, because the fallback path keeps the dark value with
-    no console output. Every referenced token must exist in BOTH theme
-    blocks as plain hex — the only format hexToRgba understands."""
+    """refreshPalette hardcodes design-token names; a rename that drops a token
+    from a theme would silently leave a mixed-theme canvas (the fallback path
+    keeps the dark value). Every referenced token must still exist in BOTH theme
+    blocks.
+
+    The format is no longer constrained to plain hex: refreshPalette now
+    normalizes any CSS colour (oklch(), color-mix(), named) via getComputedStyle
+    (#352), so a token may legitimately move off hex. This guard is deliberately
+    kept — the valuable drift check is "the token exists in both themes", not
+    "it is hex" — and warns loudly (console.warn) at runtime if a token still
+    fails to resolve."""
     import re
 
     static_dir = TIMELINE_JS.parent
@@ -289,10 +315,8 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     dark_block, light_block = tokens_css.split('\n[data-theme="light"] {')
     for name in sorted(names):
         for block, label in ((dark_block, "dark"), (light_block, "light")):
-            declarations = re.findall(
-                re.escape(name) + r":\s*(#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)\s*;", block
-            )
-            assert declarations, (
+            declarations = re.findall(re.escape(name) + r":\s*([^;]+);", block)
+            assert declarations and declarations[0].strip(), (
                 f"{name} (used by timeline.js refreshPalette) is missing from the "
-                f"{label} theme tokens or is no longer plain hex"
+                f"{label} theme tokens"
             )

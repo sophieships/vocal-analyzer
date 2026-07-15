@@ -45,8 +45,9 @@ var TL = {
   wordText: "#9AA1B1",
 };
 
-// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else (keeps the
-// fallback when a token is missing or not plain hex).
+// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else. A fast path for
+// resolveTokenRgba (the common case — the committed tokens are plain hex); any
+// other format falls through to the getComputedStyle normalization below.
 function hexToRgba(hex, alpha) {
   var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return null;
@@ -54,6 +55,46 @@ function hexToRgba(hex, alpha) {
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   var n = parseInt(h, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+}
+
+// Parse a computed CSS colour string ("rgb(r, g, b)" / "rgba(r, g, b, a)", also
+// the space/slash form "rgb(r g b / a)") into {r, g, b, a}; null when it isn't
+// an rgb()/rgba() string. getComputedStyle normalizes every colour format
+// (named, oklch(), color-mix()) to one of these, so this is all the parsing
+// resolveTokenRgba needs. Pure: node-tested.
+function parseRgb(str) {
+  var m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
+  if (!m) return null;
+  var parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
+  if (parts.length < 3) return null;
+  var r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
+  if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
+  var a = parts.length >= 4 ? parseFloat(parts[3]) : 1;
+  if (isNaN(a)) a = 1;
+  return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
+}
+
+// Resolve a token value (any CSS colour) to "rgba(r,g,b,a)" at the given alpha,
+// composing any alpha the token itself carries. The hex fast path covers the
+// committed tokens; anything else (oklch(), color-mix(), a named colour) is
+// normalized to rgb()/rgba() by getComputedStyle on a throwaway element. Null
+// when the value is empty or unresolvable — the caller warns and keeps the
+// fallback instead of silently painting the dark palette into a light theme.
+function resolveTokenRgba(value, alpha) {
+  if (value == null || value === "") return null;
+  var fast = hexToRgba(value, alpha);
+  if (fast) return fast;
+  if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+  var host = document.body || document.documentElement;
+  if (!host || typeof host.appendChild !== "function") return null;
+  var probe = document.createElement("span");
+  probe.style.color = value;
+  host.appendChild(probe);
+  var computed = (window.getComputedStyle(probe).color || "");
+  host.removeChild(probe);
+  var c = parseRgb(computed);
+  if (!c) return null;
+  return "rgba(" + c.r + "," + c.g + "," + c.b + "," + alpha * c.a + ")";
 }
 
 // Re-resolve the canvas palette from the live tokens (tokens.css). Solid
@@ -89,8 +130,23 @@ function refreshPalette() {
     wordBorder: ["--amber-fill", 0.2],
   };
   Object.keys(translucent).forEach(function (key) {
-    var v = hexToRgba(token(translucent[key][0]), translucent[key][1]);
-    if (v) TL[key] = v;
+    var tokenName = translucent[key][0];
+    var raw = token(tokenName);
+    var v = resolveTokenRgba(raw, translucent[key][1]);
+    if (v) {
+      TL[key] = v;
+    } else if (raw) {
+      // A token that IS present but doesn't resolve (an unparseable colour) used
+      // to silently keep the dark fallback, stranding a mixed-theme canvas with
+      // no signal — leave a breadcrumb instead (the fallback still holds, so the
+      // canvas draws). An ABSENT token (empty value — e.g. no stylesheet in a
+      // test context) stays silent; the drift test guards a genuinely dropped
+      // token, so a warn here would just be noise.
+      console.warn(
+        "timeline palette: token " + tokenName + ' ("' + raw + '") did not '
+        + "resolve to a colour; keeping the fallback " + TL[key]
+      );
+    }
   });
 }
 
@@ -593,5 +649,7 @@ class TimelineRenderer {
 TimelineRenderer.layoutAxisLabels = layoutAxisLabels;
 TimelineRenderer.refreshPalette = refreshPalette;
 TimelineRenderer.hexToRgba = hexToRgba;
+TimelineRenderer.parseRgb = parseRgb;
+TimelineRenderer.resolveTokenRgba = resolveTokenRgba;
 TimelineRenderer.TL = TL;
 window.TimelineRenderer = TimelineRenderer;
