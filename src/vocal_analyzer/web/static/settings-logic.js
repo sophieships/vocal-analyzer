@@ -74,11 +74,16 @@
   // A {low, high} target band (in dispersion Hz) presented in the chosen unit.
   // Because vtl_cm inverts the axis (a higher dispersion = a shorter tract), the
   // endpoints SWAP so low ≤ high still holds in display space. Null when the
-  // band is incomplete.
+  // band is incomplete OR when either endpoint can't be converted (e.g. a
+  // non-positive dispersion → vtlCm null): a half-null cm band would render as
+  // "12.5–null", so reject the whole band honestly instead.
   function resonanceBand(band, unit) {
     if (!band || !isNum(band.low) || !isNum(band.high)) return null;
     if (unit === "vtl_cm") {
-      return { low: vtlCm(band.high), high: vtlCm(band.low) };
+      var low = vtlCm(band.high);
+      var high = vtlCm(band.low);
+      if (low == null || high == null) return null;
+      return { low: low, high: high };
     }
     return { low: band.low, high: band.high };
   }
