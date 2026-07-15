@@ -1077,9 +1077,10 @@
     });
     items.sort(function (a, b) { return b.at - a.at; });
     var total = items.length;
-    // Announce the refreshed list to the persistent polite live region: every
-    // row on screen (in-flight uploads + merged activity), not just the capped
-    // slice, so the screen-reader count matches "Show all N recordings".
+    // Announce the refreshed list to the persistent polite live region: the
+    // rows on screen counting the in-flight uploads (inflight.size) plus every
+    // merged activity row (total), not just the capped slice — the honest count
+    // of what the surface is showing, uploads included.
     updateRecordingsStatus(ctx.state.inflight.size + total);
     var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
     (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {

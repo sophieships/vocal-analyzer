@@ -24,13 +24,19 @@ vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
 const S = globalThis.vaScrubLogic;
 const seek = S.seekTimeFromKey;
 
-// Arrow keys nudge ±1 s from the current time.
+// Arrow keys nudge ±1 s from the current time. Per the WAI-ARIA slider
+// pattern, ArrowUp mirrors ArrowRight (increment) and ArrowDown mirrors
+// ArrowLeft (decrement).
 assert.strictEqual(seek('ArrowRight', false, 10, 60), 11, 'ArrowRight +1 s');
 assert.strictEqual(seek('ArrowLeft', false, 10, 60), 9, 'ArrowLeft -1 s');
+assert.strictEqual(seek('ArrowUp', false, 10, 60), 11, 'ArrowUp +1 s (slider increment)');
+assert.strictEqual(seek('ArrowDown', false, 10, 60), 9, 'ArrowDown -1 s (slider decrement)');
 
 // Shift widens the step to ±5 s.
 assert.strictEqual(seek('ArrowRight', true, 10, 60), 15, 'Shift+ArrowRight +5 s');
 assert.strictEqual(seek('ArrowLeft', true, 10, 60), 5, 'Shift+ArrowLeft -5 s');
+assert.strictEqual(seek('ArrowUp', true, 10, 60), 15, 'Shift+ArrowUp +5 s');
+assert.strictEqual(seek('ArrowDown', true, 10, 60), 5, 'Shift+ArrowDown -5 s');
 
 // Home/End jump to the bounds regardless of Shift.
 assert.strictEqual(seek('Home', false, 10, 60), 0, 'Home -> 0');
@@ -50,8 +56,7 @@ assert.strictEqual(seek('ArrowRight', true, 58, 60), 60, 'Shift-right past end c
 // Non-seek keys return null so the caller leaves the event alone (Tab works).
 assert.strictEqual(seek('Tab', false, 10, 60), null, 'Tab is not a seek key');
 assert.strictEqual(seek('a', false, 10, 60), null, 'letters are not seek keys');
-assert.strictEqual(seek('ArrowUp', false, 10, 60), null, 'ArrowUp is not wired');
-assert.strictEqual(seek('ArrowDown', false, 10, 60), null, 'ArrowDown is not wired');
+assert.strictEqual(seek('PageUp', false, 10, 60), null, 'PageUp is not wired');
 
 // Absent / NaN current-time or duration read as 0 (no NaN leaks out).
 assert.strictEqual(seek('ArrowRight', false, NaN, 60), 1, 'NaN currentTime reads as 0');

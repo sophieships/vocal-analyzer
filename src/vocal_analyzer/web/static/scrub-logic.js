@@ -11,10 +11,13 @@
 
   // New playhead time (seconds) for a scrubber keydown, or null when `key`
   // isn't a seek key — the caller leaves the event alone so Tab and the like
-  // still work. ArrowLeft/ArrowRight nudge ±1 s (±5 s with Shift); Home/End
-  // jump to the bounds. The result is always clamped to [0, duration], so
-  // repeated presses at either end stay pinned instead of running negative or
-  // past the recording. NaN/absent current time or duration read as 0. Pure:
+  // still work. ArrowLeft/ArrowRight nudge ±1 s (±5 s with Shift); ArrowUp/
+  // ArrowDown increment/decrement the same way per the WAI-ARIA slider pattern
+  // (a role="slider" conventionally maps Up→increase, Down→decrease), which
+  // also stops the page scrolling while the focused scrubber swallows the key;
+  // Home/End jump to the bounds. The result is always clamped to [0, duration],
+  // so repeated presses at either end stay pinned instead of running negative
+  // or past the recording. NaN/absent current time or duration read as 0. Pure:
   // node-tested.
   function seekTimeFromKey(key, shiftKey, currentTime, duration) {
     var dur = duration > 0 ? duration : 0;
@@ -23,9 +26,11 @@
     var next;
     switch (key) {
       case "ArrowLeft":
+      case "ArrowDown":
         next = cur - step;
         break;
       case "ArrowRight":
+      case "ArrowUp":
         next = cur + step;
         break;
       case "Home":
