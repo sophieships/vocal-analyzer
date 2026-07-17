@@ -2190,7 +2190,19 @@
     setTimeout(reveal, 4000);
   }
   function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
-  window.addEventListener("hashchange", function () { if (isActive()) activate(); });
+  window.addEventListener("hashchange", function () {
+    if (isActive()) { activate(); return; }
+    // Navigating away mid-take used to leave the microphone hot with no
+    // visible transport anywhere (the sticky bar lives inside this view).
+    // Stop the take instead: the server finalizes the audio into a held job
+    // and the recap renders into the hidden view, waiting for the user's
+    // return — nothing is silently discarded. A startup-phase leave cancels
+    // via the same client stop (it resolves to an error → resetTransport).
+    if (state.client && (state.running || state.starting) && !state.finishing) {
+      if (state.running) stop();
+      else state.client.stop();
+    }
+  });
 
   // Follow the saved gauge choice (preferences.layout.practice ring fields)
   // wherever it changes — boot load, this surface's picker, or another tab.

@@ -777,3 +777,19 @@ def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
     # Save sends the band snapshotted at finish (nullable), never live state.
     assert "target_low: s.targetLow," in source
     assert "target_high: s.targetHigh," in source
+
+
+def test_practice_stops_the_take_when_navigating_away() -> None:
+    """Routing to another surface mid-take used to leave the microphone hot
+    with no visible transport (the sticky bar lives inside #practice-view).
+    Leaving now stops the take — the audio finalizes into a held job and the
+    recap waits in the hidden view — and a startup-phase leave cancels the
+    client the same way."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    handler = source[source.index('window.addEventListener("hashchange"') :]
+    handler = handler[: handler.index("});") + 3]
+    assert "if (isActive()) { activate(); return; }" in handler
+    assert "state.client && (state.running || state.starting) && !state.finishing" in handler
+    assert "if (state.running) stop();" in handler
+    assert "else state.client.stop();" in handler
