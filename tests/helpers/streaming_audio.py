@@ -42,6 +42,24 @@ def sine_wave(
     return AudioFixture(samples.astype(np.float32), sample_rate_hz)
 
 
+def harmonic_complex(
+    *,
+    frequency_hz: float = 170.0,
+    sample_rate_hz: int = 16_000,
+    duration_s: float = 0.080,
+    amplitudes: Sequence[float] = (0.5, 0.25),
+) -> AudioFixture:
+    """Return a deterministic harmonic stack: ``amplitudes[k]`` scales harmonic
+    ``k + 1`` of ``frequency_hz``. Lets a test weight a higher harmonic above
+    the fundamental (the spectral shape behind autocorrelation octave flips)."""
+    sample_count = round(sample_rate_hz * duration_s)
+    t = np.arange(sample_count, dtype=np.float64) / sample_rate_hz
+    samples = np.zeros(sample_count, dtype=np.float64)
+    for k, amplitude in enumerate(amplitudes, start=1):
+        samples += amplitude * np.sin(2.0 * np.pi * frequency_hz * k * t)
+    return AudioFixture(samples.astype(np.float32), sample_rate_hz)
+
+
 def silence(
     *,
     sample_rate_hz: int = 16_000,

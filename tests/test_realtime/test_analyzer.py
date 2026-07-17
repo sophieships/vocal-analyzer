@@ -7,7 +7,13 @@ from copy import deepcopy
 import numpy as np
 import pytest
 
-from tests.helpers.streaming_audio import awkward_chunks, sine_wave, timestamped_chunks
+from tests.helpers.streaming_audio import (
+    awkward_chunks,
+    harmonic_complex,
+    silence,
+    sine_wave,
+    timestamped_chunks,
+)
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
@@ -265,6 +271,55 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
     assert len(packets) == 5
     assert packets[-1].timestamp_s == pytest.approx(0.080)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
+
+
+def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
+    """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
+    to double the live F0 (a sustained spike on the gauge/trace). The analyzer
+    now feeds each frame the previous voiced estimate, so the continuity prior
+    keeps the reading at the true period through the flip."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    packets = analyzer.accept_samples(
+        strong.samples, sample_rate_hz=16_000, timestamp_s=0.0
+    ) + analyzer.accept_samples(
+        np.concatenate([flipped.samples, flipped.samples]),
+        sample_rate_hz=16_000,
+        timestamp_s=0.200,
+    )
+
+    voiced = [p.frame.f0_hz for p in packets if p.frame.voiced and p.frame.f0_hz is not None]
+    assert len(voiced) >= 10
+    # Every voiced frame — including all of the harmonic-flipped stretch —
+    # stays at the fundamental; none escapes to the octave above.
+    assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
+
+
+def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
+    """The continuity prior survives short within-phrase gaps but is dropped
+    once silence outlasts PITCH_PRIOR_MAX_SILENCE_S: an onset frame after a
+    long pause estimates in isolation (here, the flip frame doubles again),
+    proving a stale period cannot pull a whole new phrase."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    gap = silence(sample_rate_hz=16_000, duration_s=0.500)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    analyzer.accept_samples(gap.samples, sample_rate_hz=16_000, timestamp_s=0.200)
+    packets = analyzer.accept_samples(flipped.samples, sample_rate_hz=16_000, timestamp_s=0.700)
+
+    voiced = [p.frame.f0_hz for p in packets if p.frame.voiced and p.frame.f0_hz is not None]
+    assert voiced, "expected voiced frames after the pause"
+    # Without the (expired) prior the flipped spectrum reads an octave high —
+    # the isolated-estimate behaviour test_pitch.py pins directly.
+    assert voiced[0] == pytest.approx(340.0, abs=8.0)
 
 
 def test_streaming_analyzer_scores_configured_exercise_frames() -> None:

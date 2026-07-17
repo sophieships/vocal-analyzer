@@ -63,6 +63,13 @@ QUALITY_WINDOW_S = 0.120
 RESONANCE_WINDOW_S = 0.300
 SIBILANT_FRAME_S = 0.025
 
+# How long silence may run before the F0 continuity prior (pitch.py's
+# octave-flip guard) is dropped. Within-phrase pauses (plosive closures,
+# breaths mid-sentence) sit well under this, so the prior survives them; a
+# gap past ~300 ms reads as a phrase boundary, after which the next onset
+# should lock free rather than be pulled toward the previous phrase's period.
+PITCH_PRIOR_MAX_SILENCE_S = 0.300
+
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
 # headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
 # cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
@@ -137,6 +144,11 @@ class StreamingAnalyzer:
         self._rolling_pitch = RollingPitchStats(
             window_duration_s=self.config.rolling_window_s,
         )
+        # Continuity prior for the preview F0 estimator (see pitch.py): the last
+        # voiced estimate, cleared once silence outlasts a phrase boundary so a
+        # fresh utterance locks free instead of inheriting a stale period.
+        self._pitch_prior_f0: float | None = None
+        self._pitch_prior_silence_s: float = 0.0
         self._sibilants = StreamingSibilantAccumulator(
             sample_rate_hz=self.config.sample_rate_hz,
             window_duration_s=self.config.rolling_window_s,
@@ -237,13 +249,22 @@ class StreamingAnalyzer:
     def _estimate_pitch_if_enabled(self, end_sample: int) -> PitchEstimate | None:
         if not _metric_enabled(self.config, "pitch", "rolling_pitch"):
             return None
-        return estimate_f0(
+        estimate = estimate_f0(
             self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S),
             sample_rate_hz=self.config.sample_rate_hz,
             pitch_floor_hz=self.config.pitch_floor_hz,
             pitch_ceiling_hz=self.config.pitch_ceiling_hz,
             min_rms=self._voicing_min_rms(),
+            previous_f0_hz=self._pitch_prior_f0,
         )
+        if estimate.voiced and estimate.f0_hz is not None:
+            self._pitch_prior_f0 = estimate.f0_hz
+            self._pitch_prior_silence_s = 0.0
+        elif self._pitch_prior_f0 is not None:
+            self._pitch_prior_silence_s += self.config.packet_duration_s
+            if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
+                self._pitch_prior_f0 = None
+        return estimate
 
     def _frame_metrics(
         self,

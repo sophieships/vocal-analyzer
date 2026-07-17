@@ -5,7 +5,12 @@ import time
 import numpy as np
 import pytest
 
-from tests.helpers.streaming_audio import deterministic_noise, silence, sine_wave
+from tests.helpers.streaming_audio import (
+    deterministic_noise,
+    harmonic_complex,
+    silence,
+    sine_wave,
+)
 from vocal_analyzer.realtime.pitch import (
     PITCH_PREVIEW_SOURCE,
     _clamp_confidence,
@@ -99,6 +104,88 @@ def test_rejects_invalid_input() -> None:
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=np.nan)
     with pytest.raises(ValueError, match="min_rms"):
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, min_rms=-1.0)
+
+
+# A voice-like frame whose 2nd harmonic dwarfs the fundamental — the spectral
+# shape (voicing onsets, some vowel transitions) that makes the global
+# autocorrelation peak sit at HALF the true period, doubling the estimate.
+def _octave_flip_frame(frequency_hz: float = 170.0):
+    return harmonic_complex(frequency_hz=frequency_hz, amplitudes=(0.05, 0.8))
+
+
+def test_dominant_second_harmonic_doubles_without_a_prior() -> None:
+    """Pin the failure mode the continuity prior exists for: estimated in
+    isolation, this frame reads an octave HIGH. If a future estimator change
+    makes this pass at ~170 unaided, the prior (and this file's tests for it)
+    can be simplified away."""
+    fixture = _octave_flip_frame()
+
+    estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(340.0, abs=4.0)
+
+
+def test_continuity_prior_undoes_an_octave_flip() -> None:
+    """The same frame with the previous frame's period available locks back to
+    the true fundamental instead of spiking an octave for the frame."""
+    fixture = _octave_flip_frame()
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=168.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(170.0, abs=4.0)
+
+
+def test_continuity_prior_does_not_drag_a_genuine_pitch_change() -> None:
+    """A real jump to a new pitch has no near-tie peak at the old period: the
+    new period's peak dominates outright and wins despite the prior."""
+    fixture = sine_wave(frequency_hz=240.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=170.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(240.0, abs=4.0)
+
+
+def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:
+    """If the prior itself is a doubled reading, the next strong-fundamental
+    frame must break free (the prior neighbourhood's peak is weak there), not
+    lock the estimator into the wrong octave."""
+    fixture = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15))
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=340.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(170.0, abs=4.0)
+
+
+@pytest.mark.parametrize("previous_f0_hz", [float("nan"), float("inf"), 0.0, -50.0])
+def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
+    """A non-finite or non-positive prior estimates the frame in isolation
+    rather than raising or skewing the search."""
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=previous_f0_hz,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(180.0, abs=2.0)
 
 
 @pytest.mark.parametrize(
