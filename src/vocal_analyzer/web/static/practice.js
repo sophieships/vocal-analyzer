@@ -1652,6 +1652,7 @@
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
     ui.saveBtn.disabled = false;
+    ui.discardBtn.disabled = false;
     // The "moves you to the next stage" hint only applies inside a guided ladder.
     ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
     ui.saveError.style.display = "none";
@@ -1822,7 +1823,12 @@
   function saveSummary() {
     if (!state.lastSummary) return;
     var s = state.lastSummary;
+    // The recap holds ONE decision: while the save is in flight, both buttons
+    // lock. Discard used to stay clickable, and a click mid-save advanced the
+    // ladder twice (discard's advance plus the save's) and deleted the held
+    // job out from under the analysis the save had just submitted.
     ui.saveBtn.disabled = true; // one record per session — no double-submit
+    ui.discardBtn.disabled = true;
     ui.saveError.style.display = "none";
     // Save = run the full analysis on the held take (same pipeline as an
     // upload), then write the summary record linking to it. The submit
@@ -1905,7 +1911,9 @@
       ui.savedNote.style.display = "";
     }).catch(function (err) {
       console.error("Practice save failed", err);
+      // A failed save re-opens the whole decision — retry the save or discard.
       ui.saveBtn.disabled = false;
+      ui.discardBtn.disabled = false;
       // An auth refusal (401/403) is fixable — point at the key field instead
       // of blaming the session content. Other 4xx will fail identically
       // forever — don't tell the user to retry a request the server refused.

@@ -684,3 +684,23 @@ def test_practice_start_is_single_shot_through_the_startup_window() -> None:
     assert "state.running = true; state.starting = false;" in source
     reset = source.index("function resetTransport(")
     assert "state.starting = false;" in source[reset : source.index("function handlePacket(")]
+
+
+def test_practice_save_and_discard_lock_together_while_a_save_is_in_flight() -> None:
+    """A Discard click during an in-flight save advanced the ladder twice and
+    deleted the held job out from under the analysis the save had just
+    submitted. Both buttons lock on Save; a failed save re-opens both; a fresh
+    recap re-arms both."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    save = source[source.index("function saveSummary()") :]
+    lock = save.index("ui.saveBtn.disabled = true;")
+    assert save.index("ui.discardBtn.disabled = true;") > lock
+    # The catch (retryable failure) re-enables both.
+    fail = save.index('console.error("Practice save failed", err);')
+    assert save.index("ui.saveBtn.disabled = false;", fail) > fail
+    assert save.index("ui.discardBtn.disabled = false;", fail) > fail
+    # finishSession arms a fresh recap with both buttons live.
+    finish = source[source.index("function finishSession()") : source.index("function recapDeltaText(")]
+    assert "ui.saveBtn.disabled = false;" in finish
+    assert "ui.discardBtn.disabled = false;" in finish
