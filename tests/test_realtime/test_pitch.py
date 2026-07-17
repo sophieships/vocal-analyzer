@@ -142,8 +142,9 @@ def test_continuity_prior_undoes_an_octave_flip() -> None:
 
 
 def test_continuity_prior_does_not_drag_a_genuine_pitch_change() -> None:
-    """A real jump to a new pitch has no near-tie peak at the old period: the
-    new period's peak dominates outright and wins despite the prior."""
+    """A real jump to a new pitch leaves no local maximum inside the prior's
+    lag window (only the flanks of peaks outside it), so the prior stands
+    down and the new period's peak wins."""
     fixture = sine_wave(frequency_hz=240.0, sample_rate_hz=16_000, duration_s=0.080)
 
     estimate = estimate_f0(
@@ -154,6 +155,23 @@ def test_continuity_prior_does_not_drag_a_genuine_pitch_change() -> None:
 
     assert estimate.voiced is True
     assert estimate.f0_hz == pytest.approx(240.0, abs=4.0)
+
+
+def test_continuity_prior_never_reads_a_peak_flank_as_a_period() -> None:
+    """A genuine drop to a pitch just below the prior window puts the true
+    peak outside the window and only its rising flank inside. The flank must
+    not pass as a near-tie 'peak' — before the local-maximum constraint this
+    read ~123 Hz from a parabola extrapolated off the window edge."""
+    fixture = sine_wave(frequency_hz=130.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=170.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(130.0, abs=2.0)
 
 
 def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:

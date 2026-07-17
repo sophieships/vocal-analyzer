@@ -76,7 +76,18 @@ def _prefer_prior_lag(
     hi = min(max_lag, int(np.ceil(prior_lag * (1.0 + CONTINUITY_LAG_WINDOW))))
     if lo > hi or lo <= lag_index <= hi:
         return lag_index
-    prior_index = lo + int(np.argmax(normalized[lo : hi + 1]))
+    # Only a true local maximum may stand in for the prior period. The raw
+    # argmax of the window is often a *flank* of a peak just outside it (a
+    # nearby genuine pitch change leaves no peak inside the window at all),
+    # and a flank's height says nothing about a period — near-ties measured
+    # on flanks kept the prior in charge of frames it had no claim to.
+    segment = normalized[lo : hi + 1]
+    peaks = np.flatnonzero(
+        (segment >= normalized[lo - 1 : hi]) & (segment >= normalized[lo + 1 : hi + 2])
+    )
+    if len(peaks) == 0:
+        return lag_index
+    prior_index = lo + int(peaks[np.argmax(segment[peaks])])
     prior_value = float(normalized[prior_index])
     if prior_value < min_confidence:
         return lag_index
@@ -155,7 +166,14 @@ def estimate_f0(
         )
     confidence = _clamp_confidence(float(normalized[lag_index]))
     lag_estimate = float(lag_index)
-    if 1 <= lag_index < len(normalized) - 1:
+    # Parabolic refinement is only meaningful at a local maximum; at a search
+    # boundary the argmax can land on a flank, where the fitted parabola
+    # extrapolates an arbitrary off-window "peak" instead of interpolating.
+    if (
+        1 <= lag_index < len(normalized) - 1
+        and normalized[lag_index] >= normalized[lag_index - 1]
+        and normalized[lag_index] >= normalized[lag_index + 1]
+    ):
         denominator = (
             normalized[lag_index - 1] - (2.0 * normalized[lag_index]) + normalized[lag_index + 1]
         )
