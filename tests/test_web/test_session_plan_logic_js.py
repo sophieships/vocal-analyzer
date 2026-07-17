@@ -59,12 +59,19 @@ assert.strictEqual(SP.stageStatus(0, 1, { 0: true }), 'done', 'done set');
 assert.strictEqual(SP.stageStatus(1, 1, {}), 'active', 'active index');
 assert.strictEqual(SP.stageStatus(2, 1, {}), 'upcoming', 'later -> upcoming');
 
-// createSessionMachine: initial view
+// createSessionMachine: boots in FREE mode — the guided session is opt-in
+// (resume() steps into it), never the mode the user wakes up in.
 const m = SP.createSessionMachine(SP.normalizePlan(plan()));
 let v = m.view();
+assert.strictEqual(v.free, true, 'boots in free practice');
+assert.strictEqual(v.activeStage, null, 'no active stage before resume');
+assert.strictEqual(v.complete, false);
+
+// resume: enters the guided session on the first rung
+v = m.resume();
+assert.strictEqual(v.free, false, 'resume enters guided mode');
 assert.strictEqual(v.activeIndex, 0, 'starts on the first rung');
 assert.strictEqual(v.activeStage.exerciseId, 'sovte-warmup');
-assert.strictEqual(v.complete, false);
 assert.strictEqual(v.stages[0].status, 'active');
 assert.strictEqual(v.stages[1].status, 'upcoming');
 
@@ -82,6 +89,7 @@ assert.strictEqual(v.activeStage.stageKind, 'carryover');
 // completion needs every rung done — advancing all four in order completes it
 // and leaves the active index on the last rung.
 const seq = SP.createSessionMachine(SP.normalizePlan(plan()));
+seq.resume();
 seq.advance();
 seq.advance();
 seq.advance();
@@ -95,6 +103,7 @@ assert.strictEqual(v.complete, true, 'advance past complete stays complete');
 
 // advance skips over already-done rungs (never revisits earlier undone ones)
 const skip = SP.createSessionMachine(SP.normalizePlan(plan()));
+skip.resume();
 skip.advance(); // rung 0 done, active -> 1
 skip.advance(); // rung 1 done, active -> 2
 skip.select(0); // jump back to the (done) warmup
@@ -120,6 +129,31 @@ assert.strictEqual(v.activeIndex, 2);
 // out-of-range select is ignored
 v = m2.select(99);
 assert.strictEqual(v.activeIndex, 2, 'out-of-range select ignored');
+
+// resume picks up where the session left off: the current rung if undone,
+// else the first undone rung; with everything done it just leaves free mode.
+const r = SP.createSessionMachine(SP.normalizePlan(plan()));
+r.resume();
+r.advance(); // rung 0 done, active -> 1
+r.switchToFree();
+v = r.resume();
+assert.strictEqual(v.activeIndex, 1, 'resume keeps the in-progress rung');
+r.select(0); // revisit the done warmup...
+r.switchToFree();
+v = r.resume(); // ...but resume lands on work that still needs doing
+assert.strictEqual(v.activeIndex, 1, 'resume skips a done rung to the first undone');
+r.advance();
+r.advance();
+r.advance(); // all four done
+r.switchToFree();
+v = r.resume();
+assert.strictEqual(v.free, false, 'resume still leaves free mode when complete');
+assert.strictEqual(v.complete, true, 'a fully-done session resumes as complete');
+
+// resume on an inert (plan-less) machine is safe
+const inert = SP.createSessionMachine(null);
+v = inert.resume();
+assert.strictEqual(v.activeStage, null, 'no stage to resume without a plan');
 
 // resolveFeedbackMode / stageForcesBlind: carryover is ear-first, saved mode wins otherwise
 assert.strictEqual(SP.stageForcesBlind('carryover'), true, 'carryover forces blind');

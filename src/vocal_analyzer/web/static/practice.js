@@ -882,34 +882,65 @@
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
-    // Guided session ladder (prototype's left column, laid out here as a
-    // full-width stepper above the cockpit so it stays additive to the existing
-    // two-column hero). Hidden until a session_plan resolves (no plan = never
-    // shown); the free-practice escape hatch keeps the rail VISIBLE so a rung
-    // click can resume the guided session.
-    ui.sessionRailTitle = el("span", { class: "text-fog text-sm font-600", text: "" });
-    ui.sessionRailStages = el("div", { class: "session-ladder mt-4" });
-    ui.sessionRailRationale = el("p", { class: "text-fog2 text-xs leading-relaxed mt-4", text: "" });
-    ui.freePracticeLink = el("a", {
-      class: "edit-pencil text-xs font-600",
-      attrs: { href: "#", role: "button" },
-      text: "switch to free practice",
-      on: { click: function (e) { e.preventDefault(); switchToFreePractice(); } },
+    // Guided session controls, IN the transport bar (the old full-width card
+    // rail pushed the gauges below the fold on laptop viewports). Free mode
+    // shows the exercise select plus a "Today's session" entry pill; entering
+    // swaps the select for a compact stepper — prev/next through the plan's
+    // stages, progress pips, the active stage's name — in the same slot, so
+    // Start/Stop never move and the bar stays one row. Both stay hidden until
+    // a session_plan resolves (no plan = free practice only, as before).
+    ui.sessionEntryTitle = el("span", { class: "font-600", text: "" });
+    ui.sessionEntryBtn = el("button", {
+      class: "session-entry",
+      attrs: { type: "button" },
+      on: { click: enterGuidedSession },
+      children: [
+        el("span", { class: "text-fog2", text: "Today's session" }),
+        ui.sessionEntryTitle,
+      ],
     });
-    ui.sessionRail = el("section", { class: "reveal rule pt-5 pb-1", attrs: { "data-block": "session_plan" }, style: "display:none", children: [
-      el("div", { class: "flex items-center justify-between gap-4 flex-wrap", children: [
-        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
-          el("p", { class: "kicker", text: "Today's session" }),
-          ui.sessionRailTitle,
-        ] }),
+    ui.sessionEntryBtn.style.display = "none";
+    ui.stepPrev = el("button", {
+      class: "step-btn",
+      attrs: { type: "button", "aria-label": "Previous stage" },
+      text: "‹",
+      on: { click: function () { stepStage(-1); } },
+    });
+    ui.stepNext = el("button", {
+      class: "step-btn",
+      attrs: { type: "button", "aria-label": "Next stage" },
+      text: "›",
+      on: { click: function () { stepStage(1); } },
+    });
+    ui.stepPips = el("span", { class: "step-pips", attrs: { "aria-hidden": "true" } });
+    ui.stepLabel = el("span", { class: "text-sm font-600", text: "" });
+    ui.stepMeta = el("span", { class: "text-fog2 text-xs mono", text: "" });
+    ui.freePracticeLink = el("button", {
+      class: "edit-pencil text-xs font-600",
+      attrs: { type: "button" },
+      text: "exit to free practice",
+      on: { click: switchToFreePractice },
+    });
+    ui.stepper = el("span", {
+      class: "session-stepper",
+      attrs: { role: "group", "aria-label": "Today's session" },
+      children: [
+        ui.stepPrev,
+        ui.stepPips,
+        el("span", { class: "flex items-baseline gap-2 min-w-0", children: [ui.stepLabel, ui.stepMeta] }),
+        ui.stepNext,
         ui.freePracticeLink,
-      ] }),
-      ui.sessionRailStages,
-      ui.sessionRailRationale,
-    ] });
+      ],
+    });
+    ui.stepper.style.display = "none";
+    // One wrapper carries the catalog block id whichever face is showing.
+    ui.sessionControls = el("span", {
+      class: "contents",
+      attrs: { "data-block": "session_plan" },
+      children: [ui.sessionEntryBtn, ui.stepper],
+    });
 
     var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
-    main.appendChild(ui.sessionRail);
 
     // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
     // on the left; live status + Stop + amber mic Start on the right. The
@@ -919,6 +950,7 @@
       el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
         el("span", { class: "kicker shrink-0", text: "Live practice" }),
         ui.exerciseSelect,
+        ui.sessionControls,
         el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
           el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
             ui.liveDot,
@@ -946,6 +978,14 @@
           el("p", { class: "kicker mb-3", text: "Exercise" }),
           ui.exerciseTitle,
           ui.exerciseCopy,
+          // Guided-session context (the plan title, where this stage sits, and
+          // the server's rationale) — the bar's stepper stays compact, so the
+          // narrative lives here beside the exercise it applies to.
+          ui.sessionContext = el("p", {
+            class: "text-xs text-fog2 mt-3 leading-relaxed",
+            style: "display:none",
+            text: "",
+          }),
           el("div", { class: "rule mt-5 pt-5", children: [
             el("div", { class: "set-label", text: "Pitch target" }),
             el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
@@ -1090,46 +1130,53 @@
     return parts.join(" · ");
   }
 
-  // Render the ladder from the machine's view. Each rung is a button (keyboard
-  // reachable) that jumps to that stage; done/active states drive the styling.
-  // While the rail is locked (a take is running or a recap decision pends) the
-  // rungs and the free-practice link render disabled — the guards below would
-  // no-op anyway, but a silently dead control reads as broken.
+  var SESSION_COMPLETE_COPY =
+    "Session complete — every stage is done. Nice work. Revisit a stage with the arrows, "
+    + "or exit to free practice.";
+
+  // Render the guided controls from the machine's view. Free mode: the
+  // exercise select plus the entry pill (with the plan title and progress).
+  // Guided mode: the select swaps out for the stepper — prev/next, pips,
+  // "m/n · stage" — and the sidebar carries the plan's narrative. While the
+  // controls are locked (a take is running/starting or a recap decision
+  // pends) everything renders disabled — the guards below would no-op anyway,
+  // but a silently dead control reads as broken.
   function renderSessionPlan() {
-    if (!ui.sessionRail || !state.sessionMachine) return;
+    if (!ui.stepper || !state.sessionMachine) return;
     var v = state.sessionMachine.view();
     var locked = railLocked();
-    // The ladder's terminal state was silent: every rung read done but nothing
-    // said the session was finished. view().complete exists for exactly this.
-    var suffix = v.free ? " · free practice" : (v.complete ? " · complete" : "");
-    ui.sessionRailTitle.textContent = v.title ? v.title + suffix : "";
-    ui.sessionRailRationale.textContent = v.complete && !v.free
-      ? "Session complete — every stage is done. Nice work. Revisit any stage, or the rest is free practice."
-      : (v.rationale || "");
-    ui.freePracticeLink.setAttribute("aria-disabled", locked ? "true" : "false");
-    ui.freePracticeLink.style.pointerEvents = locked ? "none" : "";
-    ui.freePracticeLink.style.opacity = locked ? ".45" : "";
-    while (ui.sessionRailStages.firstChild) {
-      ui.sessionRailStages.removeChild(ui.sessionRailStages.firstChild);
+    var doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
+    ui.exerciseSelect.style.display = v.free ? "" : "none";
+    ui.sessionEntryBtn.style.display = v.free ? "" : "none";
+    ui.stepper.style.display = v.free ? "none" : "";
+    if (v.free) {
+      ui.sessionEntryBtn.disabled = locked;
+      var progress = doneCount >= v.stages.length
+        ? " · complete ✓"
+        : (doneCount > 0 ? " · " + doneCount + "/" + v.stages.length + " done" : "");
+      ui.sessionEntryTitle.textContent = (v.title || "") + progress;
+      ui.sessionContext.style.display = "none";
+      return;
     }
-    v.stages.forEach(function (stage, i) {
-      var badge = stage.status === "done" ? "✓" : String(i + 1);
-      var rung = el("button", {
-        class: "stage stage-" + stage.status,
-        attrs: { type: "button", "aria-current": stage.status === "active" ? "step" : "false" },
-        on: { click: function () { selectStage(i); } },
-        children: [
-          el("span", { class: "st-idx", attrs: { "aria-hidden": "true" }, text: badge }),
-          el("span", { class: "flex flex-col text-left", children: [
-            el("span", { class: "font-600 text-sm", text: stage.title }),
-            el("span", { class: "text-fog2 text-xs mt-0.5 mono", text: stageMeta(stage) }),
-          ] }),
-        ],
-      });
-      rung.disabled = locked;
-      ui.sessionRailStages.appendChild(rung);
+    var stage = v.activeStage;
+    ui.stepLabel.textContent = stage
+      ? (v.activeIndex + 1) + "/" + v.stages.length + " · " + stage.title
+      : "";
+    ui.stepMeta.textContent = stage ? stageMeta(stage) : "";
+    ui.stepPrev.disabled = locked || v.activeIndex <= 0;
+    ui.stepNext.disabled = locked || v.activeIndex >= v.stages.length - 1;
+    ui.freePracticeLink.disabled = locked;
+    while (ui.stepPips.firstChild) ui.stepPips.removeChild(ui.stepPips.firstChild);
+    v.stages.forEach(function (s) {
+      ui.stepPips.appendChild(el("span", { class: "step-pip step-pip-" + s.status }));
     });
-    ui.sessionRail.style.display = "";
+    // The plan's story (title, this stage's place, the server's rationale, and
+    // — once every rung is done — the terminal state, which used to be silent)
+    // reads in the sidebar next to the exercise copy.
+    ui.sessionContext.style.display = "";
+    ui.sessionContext.textContent = v.complete
+      ? SESSION_COMPLETE_COPY
+      : (v.title ? v.title + " — " : "") + (v.rationale || "");
   }
 
   // Point the exercise selection at the active stage's exercise (guided
@@ -1152,10 +1199,22 @@
     applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
   }
 
-  // Rail click: jump to a stage (also clears the free-practice escape).
-  function selectStage(index) {
+  // Stepper arrows: move to the adjacent stage (select also clears the
+  // free-practice escape, though the arrows only render in guided mode).
+  function stepStage(delta) {
     if (!state.sessionMachine || railLocked()) return;
-    state.sessionMachine.select(index);
+    var v = state.sessionMachine.view();
+    var next = v.activeIndex + delta;
+    if (next < 0 || next >= v.stages.length) return;
+    state.sessionMachine.select(next);
+    applyActiveStage();
+  }
+
+  // Enter (or re-enter) the guided session from the transport pill: the
+  // machine picks up at the first stage that still needs a take.
+  function enterGuidedSession() {
+    if (!state.sessionMachine || railLocked()) return;
+    state.sessionMachine.resume();
     applyActiveStage();
   }
 

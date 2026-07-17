@@ -352,9 +352,23 @@ function drivePracticePackets(window, seed) {
   const state = hooks.state;
   state.target = seed.target || { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
-  // Mark the take live so renderSessionStats renders values (not the idle "—").
-  state.running = true;
-  state.startMs = 1_000_000;
+  // Arm an exercise the way a user would — pick it in the (free-mode)
+  // transport select — BEFORE the take goes live: the change handler runs
+  // setupExerciseContour, and it refuses picks once a take is running.
+  if (seed.exercise) {
+    const select = window.document.querySelector("select.sel");
+    if (!select) throw new Error("practice exercise select not found for seed.exercise");
+    select.value = seed.exercise;
+    select.dispatchEvent(new window.Event("change", { bubbles: true }));
+  }
+  // Mark the take live so renderSessionStats renders values (not the idle
+  // "—") — but only when there are packets to drive: an EMPTY packets seed
+  // means "the idle surface", which interaction scenarios (post-paint clicks
+  // on the guided-session controls) need unlocked, not mid-take.
+  if ((seed.packets || []).length) {
+    state.running = true;
+    state.startMs = 1_000_000;
+  }
   (seed.packets || []).forEach((packet) => hooks.handlePacket(packet));
 }
 

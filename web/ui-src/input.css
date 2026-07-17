@@ -605,42 +605,40 @@
     background: color-mix(in srgb, var(--amber-fill) 5%, var(--raise));
   }
 
-  /* — guided session ladder (Practice) — */
-  .session-ladder {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-  @media (min-width: 640px) {
-    .session-ladder {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-  }
-  .stage {
-    display: flex;
+  /* — guided session, in the transport bar (Practice) — */
+  /* Free mode: an entry pill beside the exercise select. */
+  .session-entry {
+    display: inline-flex;
     align-items: center;
-    gap: 0.7rem;
-    padding: 0.7rem 0.8rem;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
     border: 1px solid var(--line);
-    border-radius: 0.75rem;
+    border-radius: 999px;
     background: transparent;
     cursor: pointer;
-    text-align: left;
+    font-size: 0.78rem;
+    color: var(--chalk);
+    white-space: nowrap;
     transition:
       background 0.2s,
       border-color 0.2s;
   }
-  .stage:hover {
-    background: color-mix(in srgb, var(--chalk) 3%, transparent);
-  }
-  .stage-active {
+  .session-entry:hover:not(:disabled) {
     background: var(--raise);
     border-color: var(--line-2);
   }
-  .stage-done {
-    border-color: color-mix(in srgb, var(--mint) 25%, var(--line));
+  .session-entry:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
-  .stage .st-idx {
+  /* Guided mode: the stepper that replaces the select in the same bar slot. */
+  .session-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .step-btn {
     width: 1.7rem;
     height: 1.7rem;
     flex: none;
@@ -648,19 +646,56 @@
     border: 1px solid var(--line-2);
     display: grid;
     place-items: center;
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--fog-2);
-    background: var(--ink);
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    color: var(--fog);
+    transition:
+      background 0.2s,
+      border-color 0.2s;
   }
-  .stage-done .st-idx {
+  .step-btn:hover:not(:disabled) {
+    background: var(--raise);
+    color: var(--chalk);
+  }
+  .step-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .step-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+  }
+  .step-pip {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+  }
+  .step-pip-done {
     border-color: var(--mint-deep);
-    color: var(--mint-ink);
+    background: var(--mint-deep);
   }
-  .stage-active .st-idx {
+  .step-pip-active {
     border-color: var(--amber-deep);
-    color: var(--amber-ink);
-    box-shadow: 0 0 9px var(--glow);
+    background: var(--amber-ink);
+    box-shadow: 0 0 7px var(--glow);
+  }
+  /* The exit control is a <button> wearing the link style — strip the UA
+     button chrome so it reads like the other pencil links. */
+  .session-stepper .edit-pencil {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    white-space: nowrap;
+  }
+  .session-stepper .edit-pencil:disabled {
+    opacity: 0.45;
+    pointer-events: none;
   }
 
   /* — fadeable feedback modes (Practice): guide / glance / blind — */

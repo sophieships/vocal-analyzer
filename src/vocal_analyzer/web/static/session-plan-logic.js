@@ -72,7 +72,10 @@
     var stages = (plan && plan.stages) || [];
     var activeIndex = stages.length ? 0 : -1;
     var done = {}; // index -> true once its take is saved/discarded
-    var free = false; // "switch to free practice" escape hatch engaged
+    // Free practice is the resting state: the guided session is something the
+    // user steps INTO (resume()/select()) and back out of (switchToFree()),
+    // never a mode they wake up in.
+    var free = true;
 
     function doneCount() {
       var n = 0;
@@ -131,11 +134,26 @@
       return view();
     }
 
+    // Enter (or re-enter) the guided session: picks up where it left off —
+    // the current rung if it still needs a take, else the first undone rung.
+    // With every rung done it just leaves free mode (view().complete tells
+    // the surface the session is finished).
+    function resume() {
+      free = false;
+      if (activeIndex >= 0 && done[activeIndex]) {
+        var next = 0;
+        while (next < stages.length && done[next]) next += 1;
+        if (next < stages.length) activeIndex = next;
+      }
+      return view();
+    }
+
     return {
       view: view,
       advance: advance,
       select: select,
       switchToFree: switchToFree,
+      resume: resume,
     };
   }
 

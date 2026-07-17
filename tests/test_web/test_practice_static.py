@@ -566,24 +566,38 @@ def test_practice_ring_labels_its_band_edges() -> None:
     assert "return String(Math.round(hz))" in source
 
 
-def test_practice_renders_guided_session_ladder() -> None:
-    """The guided session ladder is built from the server session_plan through
-    session-plan-logic.js, rendered as a data-block=session_plan rail, advances
-    on save/discard, and offers the free-practice escape hatch."""
+def test_practice_renders_guided_session_in_the_transport_bar() -> None:
+    """The guided session is built from the server session_plan through
+    session-plan-logic.js and lives IN the transport bar: free practice is the
+    default (exercise select + a "Today's session" entry pill), entering swaps
+    the select for a compact stepper in the same slot (the old full-width card
+    rail pushed the gauges below the fold), and the exit control returns to
+    free practice."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # The rail is driven by the pure stage machine, not ad-hoc state.
+    # The controls are driven by the pure stage machine, not ad-hoc state.
     assert "var SP = window.vaSessionPlan;" in source
     assert "SP.normalizePlan(data && data.session_plan)" in source
     assert "SP.createSessionMachine(plan)" in source
-    # A data-block section so saved layouts / DOM tests can find it.
+    # A data-block wrapper so saved layouts / DOM tests can find it.
     assert '"data-block": "session_plan"' in source
-    # The escape hatch and the advance-on-terminal wiring.
-    assert "switch to free practice" in source
+    # Entry is explicit (machine.resume via the pill); the select and the
+    # stepper swap in the same bar slot, so Start/Stop never move.
+    assert "function enterGuidedSession()" in source
+    assert "state.sessionMachine.resume();" in source
+    assert 'ui.exerciseSelect.style.display = v.free ? "" : "none";' in source
+    assert 'ui.stepper.style.display = v.free ? "none" : "";' in source
+    # Prev/next arrows, progress pips, and the exit control (all buttons —
+    # keyboard reachable), plus the advance-on-terminal wiring.
+    assert "function stepStage(delta)" in source
+    assert '"aria-label": "Previous stage"' in source
+    assert '"aria-label": "Next stage"' in source
+    assert 'class: "step-pip step-pip-" + s.status' in source
+    assert "exit to free practice" in source
     assert "function switchToFreePractice()" in source
     assert "advanceStage()" in source
-    # Stage rows are buttons (keyboard reachable), not bare divs.
-    assert 'class: "stage stage-"' in source
+    # The old full-width rung rail must not come back.
+    assert 'class: "stage stage-"' not in source
 
 
 def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
@@ -805,9 +819,13 @@ def test_practice_ladder_locks_and_manual_picks_switch_to_free() -> None:
         "return state.running || state.starting || state.finishing || !!state.lastSummary;"
         in source
     )
-    # Both rail entry points guard on the lock, and the rungs render disabled.
-    assert source.count("if (!state.sessionMachine || railLocked()) return;") == 2
-    assert "rung.disabled = locked;" in source
+    # Every machine entry point guards on the lock (stepper arrows, session
+    # entry, exit-to-free), and the controls render disabled while locked.
+    assert source.count("if (!state.sessionMachine || railLocked()) return;") == 3
+    assert "ui.sessionEntryBtn.disabled = locked;" in source
+    assert "ui.stepPrev.disabled = locked || v.activeIndex <= 0;" in source
+    assert "ui.stepNext.disabled = locked || v.activeIndex >= v.stages.length - 1;" in source
+    assert "ui.freePracticeLink.disabled = locked;" in source
     # The select's change handler switches the machine to free on a divergent
     # pick (outside a pending recap, whose advance must land on the practiced rung).
     change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
@@ -876,14 +894,15 @@ def test_practice_stops_the_take_when_navigating_away() -> None:
 
 
 def test_practice_ladder_announces_session_completion() -> None:
-    """view().complete existed but nothing consumed it — finishing every rung
-    read as a silently dead ladder. The rail's title and rationale line now
-    carry the terminal state."""
+    """view().complete existed but nothing consumed it — finishing every stage
+    read as a silently dead session. The sidebar context carries the terminal
+    copy in guided mode, and the entry pill wears the progress/complete tag in
+    free mode."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert '" · complete"' in source
     assert "Session complete — every stage is done." in source
-    assert "v.complete && !v.free" in source
+    assert "v.complete" in source
+    assert '" · complete ✓"' in source
 
 
 def test_practice_feedback_control_is_labeled() -> None:

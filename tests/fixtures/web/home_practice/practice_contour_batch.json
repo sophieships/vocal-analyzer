@@ -44,6 +44,7 @@
     }
   },
   "practice": {
+    "exercise": "pitch-glide",
     "target": {
       "low": 165,
       "high": 255
