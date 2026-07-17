@@ -1,8 +1,11 @@
 name: PVQD Pilot Baseline
 
 on:
-  schedule:
-    - cron: "24 9 * * *"
+  # Schedule disabled: the daily run was burning the CI-minutes budget
+  # (120-minute timeout, cold runs regularly used most of it). Re-enable by
+  # uncommenting once minutes are available again.
+  # schedule:
+  #   - cron: "24 9 * * *"
   workflow_dispatch:
 
 concurrency:
