@@ -106,16 +106,20 @@
   // of timeS (seconds) or pct (0-100, or null when its denominator is empty, so
   // the caller renders an honest "—"). Pitch scores in-band voiced time
   // (inTargetS / voicedS); resonance scores settled-voiced in-zone time
-  // (resInTargetS / resStableS). With no pitch band targeted (tallies.target
-  // null — a tracking-only profile) the pitch cells are null: the tallies never
-  // accrue, and 0% / 0:00 would falsely score a take that had nothing to score.
-  // Resonance gets the same for free (resStableS only accrues under a band).
-  // Pure: tallies is { inTargetS, voicedS, resInTargetS, resStableS, target }.
+  // (resInTargetS / resStableS). With no band targeted (tallies.target /
+  // tallies.resonanceTarget null — a tracking-only profile) that metric's
+  // cells are null: the tallies never accrue, and 0% / 0:00 would falsely
+  // score a take that had nothing to score. The resonance % gets this for
+  // free (resStableS only accrues under a band, so the denominator is empty)
+  // but its DWELL cell needs the explicit band check — 0 seconds renders as
+  // a plausible "0:00", not "—". Pure: tallies is { inTargetS, voicedS,
+  // resInTargetS, resStableS, target, resonanceTarget }.
   function sessionCells(gaugeFields, tallies) {
     var fields = gaugeFields || [];
     var hasPitch = fields.indexOf("f0") !== -1;
     var hasResonance = fields.indexOf("formant_dispersion") !== -1;
     var pitchBanded = tallies.target != null;
+    var resBanded = tallies.resonanceTarget != null;
     function pct(inS, denomS) {
       return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
     }
@@ -131,7 +135,7 @@
     var m = sessionMetric(fields);
     if (m.key === "resonance") {
       return [
-        { label: m.timeLabel, timeS: tallies.resInTargetS },
+        { label: m.timeLabel, timeS: resBanded ? tallies.resInTargetS : null },
         { label: m.pctLabel, pct: pct(tallies.resInTargetS, tallies.resStableS) },
       ];
     }

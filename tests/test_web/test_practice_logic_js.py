@@ -120,7 +120,7 @@ assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
 // sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
 const tallies = {
   inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12,
-  target: { low: 145, high: 175 },
+  target: { low: 145, high: 175 }, resonanceTarget: { low: 1050, high: 1300 },
 };
 let cells = L.sessionCells(['f0'], tallies);
 assert.strictEqual(cells.length, 2);
@@ -148,12 +148,29 @@ assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> nu
 assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, null, 'both: none');
 // no pitch band targeted (tracking-only profile) -> pitch cells null, never a
 // false 0% / 0:00 against a band that doesn't exist; resonance side untouched.
-const bandless = { inTargetS: 0, voicedS: 10, resInTargetS: 3, resStableS: 12, target: null };
+const bandless = {
+  inTargetS: 0, voicedS: 10, resInTargetS: 3, resStableS: 12,
+  target: null, resonanceTarget: { low: 1050, high: 1300 },
+};
 assert.strictEqual(L.sessionCells(['f0'], bandless)[0].timeS, null, 'no band -> no dwell clock');
 assert.strictEqual(L.sessionCells(['f0'], bandless)[1].pct, null, 'no band -> null %');
 assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], bandless)[0].pct, null);
 assert.strictEqual(
   L.sessionCells(['f0', 'formant_dispersion'], bandless)[1].pct, 25, 'resonance unaffected');
+// no resonance band targeted -> the resonance-only dwell cell is null too:
+// its tallies never accrue, and a plausible "0:00" would falsely score a
+// take that had nothing to score (the pct is already null via the empty
+// denominator).
+const resBandless = {
+  inTargetS: 6, voicedS: 10, resInTargetS: 0, resStableS: 0,
+  target: { low: 145, high: 175 }, resonanceTarget: null,
+};
+assert.strictEqual(
+  L.sessionCells(['formant_dispersion'], resBandless)[0].timeS, null,
+  'no resonance band -> no dwell clock');
+assert.strictEqual(
+  L.sessionCells(['formant_dispersion'], resBandless)[1].pct, null,
+  'no resonance band -> null %');
 
 // summarize with a null band: medians/count stand, % is null (nothing to score)
 const bandlessSummary = L.summarize([150, 160], [1200], null, null);
