@@ -70,6 +70,20 @@ SIBILANT_FRAME_S = 0.025
 # should lock free rather than be pulled toward the previous phrase's period.
 PITCH_PRIOR_MAX_SILENCE_S = 0.300
 
+# How long the prior may keep OVERRIDING the frame's own strongest period
+# before it is released. On any single frame the two cases are
+# indistinguishable — an octave-flip transient (the prior is right, hold) and
+# a genuine octave-up jump (the prior is wrong: the old period is twice the
+# new one, where every periodic signal has a real peak, so the near-tie keeps
+# passing) — so time decides. Flip transients at voicing onsets and vowel
+# transitions last a frame or two; a disagreement that persists past ~100 ms
+# (the shortest stretch that reads as a pitch event rather than a blip) means
+# the voice really moved. Being wrong for ≤100 ms is a flicker on the gauge;
+# holding indefinitely wedged the whole surface at the old octave until a
+# phrase boundary. On release the frame is re-estimated free, so at a 20 ms
+# cadence at most 5 frames read wrong before the estimate snaps to the voice.
+PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
+
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
 # headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
 # cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
@@ -149,6 +163,7 @@ class StreamingAnalyzer:
         # fresh utterance locks free instead of inheriting a stale period.
         self._pitch_prior_f0: float | None = None
         self._pitch_prior_silence_s: float = 0.0
+        self._pitch_prior_override_s: float = 0.0
         self._sibilants = StreamingSibilantAccumulator(
             sample_rate_hz=self.config.sample_rate_hz,
             window_duration_s=self.config.rolling_window_s,
@@ -249,14 +264,33 @@ class StreamingAnalyzer:
     def _estimate_pitch_if_enabled(self, end_sample: int) -> PitchEstimate | None:
         if not _metric_enabled(self.config, "pitch", "rolling_pitch"):
             return None
+        window = self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S)
+        min_rms = self._voicing_min_rms()
         estimate = estimate_f0(
-            self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S),
+            window,
             sample_rate_hz=self.config.sample_rate_hz,
             pitch_floor_hz=self.config.pitch_floor_hz,
             pitch_ceiling_hz=self.config.pitch_ceiling_hz,
-            min_rms=self._voicing_min_rms(),
+            min_rms=min_rms,
             previous_f0_hz=self._pitch_prior_f0,
         )
+        if estimate.prior_override:
+            self._pitch_prior_override_s += self.config.packet_duration_s
+            if self._pitch_prior_override_s > PITCH_PRIOR_MAX_OVERRIDE_S:
+                # The prior has out-voted the signal for longer than any flip
+                # transient lasts: the signal is right. Re-estimate this frame
+                # free so the release takes effect now, not a frame late.
+                self._pitch_prior_f0 = None
+                self._pitch_prior_override_s = 0.0
+                estimate = estimate_f0(
+                    window,
+                    sample_rate_hz=self.config.sample_rate_hz,
+                    pitch_floor_hz=self.config.pitch_floor_hz,
+                    pitch_ceiling_hz=self.config.pitch_ceiling_hz,
+                    min_rms=min_rms,
+                )
+        else:
+            self._pitch_prior_override_s = 0.0
         if estimate.voiced and estimate.f0_hz is not None:
             self._pitch_prior_f0 = estimate.f0_hz
             self._pitch_prior_silence_s = 0.0
@@ -264,6 +298,7 @@ class StreamingAnalyzer:
             self._pitch_prior_silence_s += self.config.packet_duration_s
             if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
                 self._pitch_prior_f0 = None
+                self._pitch_prior_override_s = 0.0
         return estimate
 
     def _frame_metrics(

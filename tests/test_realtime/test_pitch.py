@@ -190,6 +190,30 @@ def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:
     assert estimate.f0_hz == pytest.approx(170.0, abs=4.0)
 
 
+def test_prior_override_flag_reports_when_the_prior_displaced_the_signal() -> None:
+    """Streaming callers bound how long the prior may keep out-voting the
+    signal, so the estimate must say on which frames that happened: True
+    exactly when the prior displaced the frame's own strongest period."""
+    flip = _octave_flip_frame()
+    steady = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    overridden = estimate_f0(flip.samples, sample_rate_hz=flip.sample_rate_hz, previous_f0_hz=168.0)
+    free = estimate_f0(flip.samples, sample_rate_hz=flip.sample_rate_hz)
+    agreeing = estimate_f0(
+        steady.samples, sample_rate_hz=steady.sample_rate_hz, previous_f0_hz=168.0
+    )
+    stood_down = estimate_f0(
+        sine_wave(frequency_hz=240.0, sample_rate_hz=16_000, duration_s=0.080).samples,
+        sample_rate_hz=16_000,
+        previous_f0_hz=170.0,
+    )
+
+    assert overridden.prior_override is True
+    assert free.prior_override is False
+    assert agreeing.prior_override is False
+    assert stood_down.prior_override is False
+
+
 @pytest.mark.parametrize("previous_f0_hz", [float("nan"), float("inf"), 0.0, -50.0])
 def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
     """A non-finite or non-positive prior estimates the frame in isolation

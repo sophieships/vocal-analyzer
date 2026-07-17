@@ -276,10 +276,12 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
 def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
     to double the live F0 (a sustained spike on the gauge/trace). The analyzer
-    now feeds each frame the previous voiced estimate, so the continuity prior
-    keeps the reading at the true period through the flip."""
+    feeds each frame the previous voiced estimate, so the continuity prior
+    keeps the reading at the true period through a TRANSIENT flip (the
+    onset/vowel-transition case the prior exists for — under the
+    PITCH_PRIOR_MAX_OVERRIDE_S hold budget)."""
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
-    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.200)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.080)
     analyzer = StreamingAnalyzer(
         RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
     )
@@ -287,7 +289,7 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     packets = analyzer.accept_samples(
         strong.samples, sample_rate_hz=16_000, timestamp_s=0.0
     ) + analyzer.accept_samples(
-        np.concatenate([flipped.samples, flipped.samples]),
+        np.concatenate([flipped.samples, strong.samples]),
         sample_rate_hz=16_000,
         timestamp_s=0.200,
     )
@@ -297,6 +299,35 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     # Every voiced frame — including all of the harmonic-flipped stretch —
     # stays at the fundamental; none escapes to the octave above.
     assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
+
+
+def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
+    """A genuine jump UP an octave leaves a real autocorrelation peak at the
+    old period (twice the new one), so per-frame the near-tie would hold the
+    old reading forever — the wedge PITCH_PRIOR_MAX_OVERRIDE_S exists to
+    break. After the hold budget the prior is released and the estimate must
+    snap to the voice, not stay at the seeded octave until a phrase boundary."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(after.samples, sample_rate_hz=16_000, timestamp_s=0.200)
+
+    voiced = [
+        (p.frame.timestamp_s, p.frame.f0_hz)
+        for p in packets
+        if p.frame.voiced and p.frame.f0_hz is not None
+    ]
+    assert voiced, "expected voiced frames after the jump"
+    # Budget: ~80 ms for the analysis window to clear the old audio, then the
+    # 100 ms override hold. Everything past 200 ms into the new note must
+    # read the new octave — and stay there.
+    settled = [f0 for ts, f0 in voiced if ts >= 0.400]
+    assert settled, "expected frames past the release budget"
+    assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
 
 
 def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:

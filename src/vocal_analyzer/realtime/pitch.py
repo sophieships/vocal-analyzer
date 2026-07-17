@@ -18,9 +18,17 @@ PITCH_PREVIEW_SOURCE: RealtimeReasonCode = "live_preview"
 # frames — a sustained spike on every live consumer. Voice pitch is continuous
 # at a 20 ms cadence (even a deliberate octave glide moves ~7% per frame), so
 # when a peak near the PREVIOUS frame's period is nearly as strong as the
-# global maximum, the near-prior peak is the true period and wins. A genuine
-# register jump still gets through: its new-period peak dominates outright,
-# failing the near-tie test below.
+# global maximum, the near-prior peak is taken as the true period and wins.
+#
+# The near-tie cannot tell every genuine change apart on a single frame. A
+# jump to an unrelated pitch does get through at once: the prior window then
+# holds no local maximum at all (only flanks of peaks outside it) and the
+# prior stands down. But a genuine octave-UP jump leaves a real peak at the
+# old period — every periodic signal peaks at twice its period — so the
+# near-tie keeps passing forever. The caller must therefore bound how long
+# the prior may keep overriding the frame's own strongest period
+# (``PitchEstimate.prior_override`` reports each override; see
+# ``analyzer.PITCH_PRIOR_MAX_OVERRIDE_S`` for the release rule).
 CONTINUITY_LAG_WINDOW = 0.25  # search ± this fraction around the prior period
 CONTINUITY_PREFERENCE = 0.75  # prior peak must be at least this share of the max
 
@@ -34,6 +42,10 @@ class PitchEstimate:
     voiced: bool
     window_duration_s: float
     source: RealtimeReasonCode = PITCH_PREVIEW_SOURCE
+    # True when the continuity prior displaced the frame's own strongest
+    # period. Streaming callers count consecutive overrides to release a
+    # prior that keeps out-voting the signal (see CONTINUITY_* above).
+    prior_override: bool = False
 
 
 def _require_finite(name: str, value: float) -> float:
@@ -155,8 +167,9 @@ def estimate_f0(
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
     lag_index = min_lag + int(np.argmax(search))
+    prior_override = False
     if previous_f0_hz is not None and isfinite(previous_f0_hz) and previous_f0_hz > 0:
-        lag_index = _prefer_prior_lag(
+        preferred = _prefer_prior_lag(
             normalized,
             lag_index,
             prior_lag=sample_rate_hz / previous_f0_hz,
@@ -164,6 +177,8 @@ def estimate_f0(
             max_lag=max_lag,
             min_confidence=min_confidence,
         )
+        prior_override = preferred != lag_index
+        lag_index = preferred
     confidence = _clamp_confidence(float(normalized[lag_index]))
     lag_estimate = float(lag_index)
     # Parabolic refinement is only meaningful at a local maximum; at a search
@@ -183,9 +198,15 @@ def estimate_f0(
             )
 
     if confidence < min_confidence:
-        return PitchEstimate(None, confidence, False, window_duration_s)
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
 
     f0_hz = sample_rate_hz / lag_estimate
     if not pitch_floor_hz <= f0_hz <= pitch_ceiling_hz:
-        return PitchEstimate(None, confidence, False, window_duration_s)
-    return PitchEstimate(round(float(f0_hz), 2), confidence, True, window_duration_s)
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
+    return PitchEstimate(
+        round(float(f0_hz), 2), confidence, True, window_duration_s, prior_override=prior_override
+    )
