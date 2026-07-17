@@ -706,7 +706,8 @@ def test_practice_save_and_discard_lock_together_while_a_save_is_in_flight() -> 
     assert save.index("ui.saveBtn.disabled = false;", fail) > fail
     assert save.index("ui.discardBtn.disabled = false;", fail) > fail
     # finishSession arms a fresh recap with both buttons live.
-    finish = source[source.index("function finishSession()") : source.index("function recapDeltaText(")]
+    finish_start = source.index("function finishSession()")
+    finish = source[finish_start : source.index("function recapDeltaText(")]
     assert "ui.saveBtn.disabled = false;" in finish
     assert "ui.discardBtn.disabled = false;" in finish
 
@@ -745,6 +746,7 @@ def test_practice_manual_carryover_pick_still_practices_blind() -> None:
     assert "SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())" in source
     assert "SP.stageForcesBlind(effectiveStageKind())" in source
     # The record's stage_kind still comes from the machine snapshot alone.
-    finish = source[source.index("function finishSession()") : source.index("function recapDeltaText(")]
+    finish_start = source.index("function finishSession()")
+    finish = source[finish_start : source.index("function recapDeltaText(")]
     assert "var stageKind = activeStageKind();" in finish
     assert "stageKind: stageKind," in finish

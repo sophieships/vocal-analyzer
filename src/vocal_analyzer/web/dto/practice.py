@@ -12,7 +12,7 @@ class PracticeRecordView(BaseDTO):
     id: str
     timestamp: str
     duration_seconds: float
-    percent_in_target: float
+    percent_in_target: float | None
     exercise: str | None
     median_pitch_hz: float | None
     median_dispersion_hz: float | None
@@ -56,7 +56,10 @@ class PracticeRecordCreate(BaseDTO):
     """
 
     duration_seconds: float = Field(ge=0)
-    percent_in_target: float = Field(ge=0, le=100)
+    # None when the take was practiced with no pitch band targeted (a
+    # tracking-only profile has nothing to score against; a fabricated 0%
+    # would read as a terrible take on Home). Present on every banded take.
+    percent_in_target: float | None = Field(default=None, ge=0, le=100)
     # Client-minted, stable id for this recap so a retried Save (e.g. the POST
     # response was lost to a network blip) is idempotent: the store no-ops when
     # the id already exists instead of writing a duplicate row. Omitting it

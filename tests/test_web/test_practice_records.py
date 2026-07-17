@@ -654,3 +654,53 @@ def test_delete_warns_when_the_rewrite_drops_malformed_entries(tmp_path: Path, c
 
     assert "drops 1 malformed entry" in caplog.text
     assert load_practice_records(path) == []
+
+
+def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
+    """A take practiced with no pitch band targeted (tracking-only profile)
+    stores percent_in_target=None — an honest "nothing to score against",
+    never a fabricated 0%."""
+    path = tmp_path / "practice.json"
+    rec = append_practice_record(
+        duration_seconds=90.0,
+        percent_in_target=None,
+        exercise="free practice",
+        median_pitch_hz=170.0,
+        median_dispersion_hz=None,
+        timestamp="2026-07-17T10:00:00+00:00",
+        path=path,
+    )
+    loaded = load_practice_records(path)
+    assert len(loaded) == 1
+    assert loaded[0].id == rec.id
+    assert loaded[0].percent_in_target is None
+    assert loaded[0].median_pitch_hz == 170.0
+    assert loaded[0].target_low is None and loaded[0].target_high is None
+
+
+def test_legacy_record_missing_percent_loads_as_none(tmp_path: Path) -> None:
+    """percent_in_target used to be required; a record without it (or with a
+    corrupt value) now loads with the field nulled rather than the whole
+    record dropped."""
+    path = tmp_path / "practice.json"
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "nopct",
+                    "timestamp": "2026-07-17T10:00:00+00:00",
+                    "duration_seconds": 60.0,
+                },
+                {
+                    "id": "badpct",
+                    "timestamp": "2026-07-17T09:00:00+00:00",
+                    "duration_seconds": 45.0,
+                    "percent_in_target": "not-a-number",
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_practice_records(path)
+    assert [r.id for r in loaded] == ["nopct", "badpct"]
+    assert all(r.percent_in_target is None for r in loaded)
