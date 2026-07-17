@@ -735,6 +735,14 @@
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
     ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
     ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
+      // The select is disabled from the Start click to the take's end, so a
+      // change event during a take can only be programmatic (an extension,
+      // autofill) — refuse it and resync the control, or it would re-arm the
+      // exercise (and drop the ladder to free) under a live stream.
+      if (state.running || state.starting || state.finishing) {
+        e.target.value = state.exercise;
+        return;
+      }
       state.exercise = e.target.value;
       // A manual pick that diverges from the active rung drops the ladder to
       // free practice (the rail stays visible; a rung click resumes the plan).
@@ -1442,6 +1450,10 @@
     if (state.running || state.starting || !window.RealtimeClient) return;
     state.starting = true;
     ui.startBtn.disabled = true;
+    // Lock the exercise pick with the button: the startup window (mic
+    // permission + WS handshake) is seconds long, and a pick landing inside
+    // it would relabel a take the server armed for the old exercise.
+    ui.exerciseSelect.disabled = true;
     clearSessionPanel();
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();

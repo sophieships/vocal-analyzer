@@ -728,10 +728,18 @@ def test_practice_start_is_single_shot_through_the_startup_window() -> None:
     start = source.index("function start()")
     body = source[start : source.index("function stop()")]
     assert "if (state.running || state.starting || !window.RealtimeClient) return;" in body
-    # The flag and the button flip before any async work begins.
+    # The flag, the button, AND the exercise select flip before any async work
+    # begins — the select used to stay live through the multi-second startup
+    # window, so a pick there relabelled a take armed for the old exercise.
     guard = body.index("state.starting = true;")
     assert body.index("ui.startBtn.disabled = true;") > guard
+    assert body.index("ui.exerciseSelect.disabled = true;") > guard
     assert body.index("clearSessionPanel();") > guard
+    # Belt over braces: a programmatic change event during a take (the select
+    # is disabled, so no user can fire one) is refused and resynced.
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "if (state.running || state.starting || state.finishing)" in change
+    assert "e.target.value = state.exercise;" in change
     # showGauges (called later in start()) must not re-enable the button
     # mid-startup, and both terminal paths settle the flag.
     assert "ui.startBtn.disabled = state.running || state.starting;" in source
