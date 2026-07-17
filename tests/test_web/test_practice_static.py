@@ -155,7 +155,30 @@ def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
 
     assert 'throw new Error("targets fetch failed (" + r.status + ")")' in source
     assert "keeping the current band" in source
-    assert 'setStatus("Couldn\'t load your target band — feedback may use defaults.")' in source
+    # There are no default bands: with a band still loaded the status says the
+    # take scores against the LAST band; with none it says the take runs
+    # unscored. The old "may use defaults" copy must not come back.
+    assert "feedback may use defaults" not in source
+    assert "scoring against the last loaded band" in source
+    assert "this take won't score pitch against a band" in source
+
+
+def test_practice_tells_a_failed_target_load_apart_from_tracking_only() -> None:
+    """A failed targets fetch leaves state.target null just like a
+    tracking-only profile — but the two absences must never share copy: the
+    recap said "No pitch band is targeted" (a positive claim about the user's
+    own choice) behind what was actually a fetch error. The flag flips on the
+    catch, clears on success, and picks the honest recap branch; the aside
+    label says "Couldn't load" instead of the loading placeholder."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "targetLoadFailed: false," in source
+    assert "state.targetLoadFailed = true;" in source
+    assert "state.targetLoadFailed = false;" in source
+    assert 'ui.targetText.textContent = "Couldn\'t load"' in source
+    recap = source[source.index("ui.recapDelta.textContent") :]
+    assert recap.index("state.targetLoadFailed") < recap.index("No pitch band is targeted")
+    assert "wasn't scored against a band" in source
 
 
 def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:

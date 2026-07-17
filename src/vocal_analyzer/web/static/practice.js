@@ -88,6 +88,10 @@
     // percent on the saved record — never a fallback band the user didn't set
     // (the old hardcoded 145–175 default silently scored tracking-only takes).
     target: null,
+    // The last targets fetch failed. Tells the honest-absence story apart from
+    // the honest-failure story everywhere a null band gets narrated: a
+    // tracking-only profile CHOSE no band; a failed load just couldn't say.
+    targetLoadFailed: false,
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
     resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
     exercise: "",
@@ -770,11 +774,9 @@
     ui.resProvenance = el("span", { text: "from your goal profile" });
     ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
     ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
-    // Neutral "—" until loadTarget() resolves: rendering the hardcoded
-    // state.target default (145–175) here flashes a wrong band to anyone whose
-    // real profile differs, then snaps to the loaded value a beat later. The
-    // gauge math still uses that default silently (the ring reads "—" until you
-    // speak), but the aside must not assert a band it hasn't loaded yet.
+    // Neutral "—" until loadTarget() resolves: the aside must not assert a
+    // band it hasn't loaded yet (state.target starts null — there is no
+    // fallback band anywhere on this surface).
     ui.targetText = el("span", { class: "mono text-fog", text: "—" });
     ui.resTargetText = el("span", { class: "mono text-fog", text: "—" });
     ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
@@ -1775,13 +1777,17 @@
     // months of history), and a genuinely empty log.
     var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
     var delta = L.percentDelta(summary.percentInTarget, recentAvg);
-    // Four honest branches: a real comparison; a band-less take (no in-band
-    // score exists, so no delta could); a records-fetch failure (must NOT
-    // claim "your first" to someone with history); a genuinely empty log.
+    // Five honest branches: a real comparison; a band-less take because the
+    // TARGET LOAD FAILED (never claim "you target no band" behind a fetch
+    // error); a band-less take because the profile targets none; a
+    // records-fetch failure (must NOT claim "your first" to someone with
+    // history); a genuinely empty log.
     ui.recapDelta.textContent = delta
       ? recapDeltaText(delta)
       : (summary.percentInTarget == null
-        ? "No pitch band is targeted, so there's no in-band score — the medians tell the story."
+        ? (state.targetLoadFailed
+          ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."
+          : "No pitch band is targeted, so there's no in-band score — the medians tell the story.")
         : state.practiceRecordsFailed
           ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
           : "This one's your first for this exercise — future takes will compare against it.");
@@ -2077,6 +2083,7 @@
       if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (data) {
+      state.targetLoadFailed = false;
       var t = data && data.targets && data.targets.pitch;
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
@@ -2103,9 +2110,15 @@
       // Every verdict on this surface — gauge pills, trace colour, the saved
       // record's % in target — is computed against these bands, so a failed
       // refresh must keep the last good bands (not silently null resonance)
-      // and say so where the user can see it.
+      // and say so where the user can see it. The flag lets the recap tell
+      // "your target couldn't load" apart from "you target no band" — with no
+      // band at all there are NO defaults: the take simply runs unscored.
+      state.targetLoadFailed = true;
       console.warn("Practice target load failed; keeping the current band.", err);
-      setStatus("Couldn't load your target band — feedback may use defaults.");
+      if (!state.target) ui.targetText.textContent = "Couldn't load";
+      setStatus(state.target
+        ? "Couldn't refresh your target band — scoring against the last loaded band."
+        : "Couldn't load your target band — this take won't score pitch against a band.");
     });
   }
 
