@@ -4591,6 +4591,41 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert item["median_dispersion_hz"] is None
 
 
+def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, monkeypatch):
+    """A take practiced with no pitch band targeted (tracking-only profile)
+    POSTs with percent_in_target omitted — the wire contract the client's
+    band-less save path depends on. It must land as an honest null through the
+    full POST → store → GET path, never a fabricated 0%, and the band edges
+    stay null alongside it."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 90.0,
+            "exercise": "free practice",
+            "median_pitch_hz": 171.0,
+        },
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["percent_in_target"] is None
+    assert body["median_pitch_hz"] == 171.0
+
+    item = client.get("/api/v1/practice-records").json()["items"][0]
+    assert item["percent_in_target"] is None
+    assert item["target_low"] is None and item["target_high"] is None
+    # An explicit JSON null is the same contract as omission.
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 12.0, "percent_in_target": None},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["percent_in_target"] is None
+
+
 def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
     """The guided-session fields survive the full POST → store → GET path, so a
     refactor that drops a passthrough kwarg in the handler fails loudly."""
