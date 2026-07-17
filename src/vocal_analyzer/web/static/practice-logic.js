@@ -179,6 +179,28 @@
    * response is what makes scales feel good — so `raw` echoes the input.
    * Pure and time-injected: update(nowMs, value) -> view, no Date.now().
    */
+  /*
+   * Voicing-onset gate: a frame only counts as voiced once `onsetFrames`
+   * consecutive packets are voiced. The estimator's first frame after silence
+   * straddles the onset (its analysis window is mostly pre-voicing) and its
+   * F0 is routinely garbage — one flash of a wrong number on the gauge, one
+   * junk sample in every tally. At the 20 ms packet cadence the default of 2
+   * costs 40 ms to lock, far under the ~100 ms it takes a reading to register
+   * visually, so the gate is imperceptible while the junk frame never lands.
+   * Pure state machine: accept(voiced) -> counts-as-voiced, reset() on Start.
+   */
+  function createVoicingGate(onsetFrames) {
+    var need = onsetFrames != null ? onsetFrames : 2;
+    var run = 0;
+    return {
+      accept: function (voiced) {
+        run = voiced ? run + 1 : 0;
+        return run >= need;
+      },
+      reset: function () { run = 0; },
+    };
+  }
+
   function createFeedbackDisplay(opts) {
     opts = opts || {};
     var holdMs = opts.holdMs != null ? opts.holdMs : 600;
@@ -532,6 +554,7 @@
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,
+    createVoicingGate: createVoicingGate,
     recentPercentAverage: recentPercentAverage,
     percentDelta: percentDelta,
     tracePath: tracePath,

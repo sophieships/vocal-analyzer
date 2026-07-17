@@ -164,6 +164,10 @@
   // the window. minSamples gates the verdict behind a "stabilizing" state; the
   // verdict (dispersionState) is applied in the adapter, against the live band.
   var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
+  // Voicing-onset gate shared by every packet consumer (trace, tallies,
+  // displays, summary samples): the first voiced frame after silence is junk
+  // more often than signal. Reset with the other reducers per take.
+  var voicingGate = L.createVoicingGate(2);
 
   // Minimum wall-clock gap between spoken ring readouts (the polite live
   // region). The visible numeral is paced to ~7 Hz and held across short gaps
@@ -1422,6 +1426,7 @@
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
+    voicingGate.reset();
     renderTrace(null);
     ui.voicedText.textContent = "—";
     ui.durationText.textContent = "0:00";
@@ -1505,6 +1510,7 @@
     pitchDisplay.reset();
     pitchCenter.reset();
     dispersionDisplay.reset();
+    voicingGate.reset();
     state.gauges.forEach(function (g) {
       g.renderIdle("Ready");
       // Clear the spoken readout + its throttle so the next take announces from
@@ -1536,7 +1542,13 @@
     var frame = (packet && packet.frame) || {};
     var resonance = (packet && packet.resonance) || null;
     var nowMs = Date.now();
-    var voicedF0 = frame.voiced && frame.f0_hz != null ? frame.f0_hz : null;
+    // Onset-gated voicing: the first voiced packet after silence straddles
+    // the onset and its F0 is routinely garbage — every consumer below
+    // (trace, tallies, displays, summary samples) sees the gated verdict so
+    // the junk frame never lands anywhere. See createVoicingGate for the
+    // perceptual budget.
+    var voiced = voicingGate.accept(!!frame.voiced);
+    var voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
     // The realtime resonance estimate serializes as `formant_dispersion_hz`
     // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
     var disp = resonance ? resonance.formant_dispersion_hz : null;
@@ -1548,7 +1560,7 @@
     var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
     // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
     // No band targeted → no dwell tally (mirrors the resonance tally below).
-    if (frame.voiced) {
+    if (voiced) {
       state.voicedS += frameS;
       if (
         voicedF0 != null &&
@@ -1574,7 +1586,7 @@
     // is voiced time minus the stabilizing stretches (the initial warm-up and
     // any re-stabilization after a pause thins the window), a subset of pitch's.
     // The verdict is still the settled median, not a per-frame hit: a posture.
-    if (dispView.stable && frame.voiced && state.resonanceTarget) {
+    if (dispView.stable && voiced && state.resonanceTarget) {
       state.resStableS += frameS;
       if (L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
         state.resInTargetS += frameS;

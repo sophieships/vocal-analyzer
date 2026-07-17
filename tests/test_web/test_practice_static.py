@@ -450,7 +450,7 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
     # Resonance dwell: voiced time while the rolling estimate is settled & in
     # zone — gated on voicing and a targeted band so it shares pitch's basis.
-    assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
+    assert "if (dispView.stable && voiced && state.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
     # A new take starts every counter fresh.
@@ -666,6 +666,21 @@ def test_practice_surface_emits_all_guided_data_blocks() -> None:
         "summary",         # the ear-first recap
     ):
         assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"
+
+
+def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
+    """The first voiced frame after silence is junk more often than signal:
+    every consumer in handlePacket (trace slot, dwell tallies, displays,
+    summary samples) must read the gated verdict, not frame.voiced, and the
+    gate must re-arm with the other per-take reducers."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "var voicingGate = L.createVoicingGate(2);" in source
+    handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
+    assert "voicingGate.accept(!!frame.voiced)" in handle
+    # No consumer bypasses the gate: the raw flag is read once, by the gate.
+    assert handle.count("frame.voiced") == 1
+    assert source.count("voicingGate.reset();") == 2  # start() + resetTransport()
 
 
 def test_practice_start_is_single_shot_through_the_startup_window() -> None:

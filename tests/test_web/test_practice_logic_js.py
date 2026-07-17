@@ -161,6 +161,21 @@ assert.strictEqual(bandlessSummary.percentInTarget, null, 'no band -> null %');
 assert.strictEqual(bandlessSummary.medianPitch, 155);
 assert.strictEqual(bandlessSummary.sampleCount, 2);
 
+// createVoicingGate: the first voiced frame after silence never counts (its
+// analysis window straddles the onset), a sustained run does, and any unvoiced
+// frame re-arms the gate. reset() re-arms it for a fresh take.
+const gate = L.createVoicingGate(2);
+assert.strictEqual(gate.accept(true), false, 'onset frame is gated');
+assert.strictEqual(gate.accept(true), true, 'second consecutive voiced frame counts');
+assert.strictEqual(gate.accept(true), true, 'sustained voicing keeps counting');
+assert.strictEqual(gate.accept(false), false, 'unvoiced frame never counts');
+assert.strictEqual(gate.accept(true), false, 're-onset is gated again');
+gate.accept(true);
+gate.reset();
+assert.strictEqual(gate.accept(true), false, 'reset() re-arms the gate');
+const eagerGate = L.createVoicingGate(1);
+assert.strictEqual(eagerGate.accept(true), true, 'onsetFrames=1 passes immediately');
+
 // roundStep: coarse display rounding (resonance 10 Hz), null/NaN passthrough
 assert.strictEqual(L.roundStep(1243, 10), 1240, 'nearest 10');
 assert.strictEqual(L.roundStep(1245, 10), 1250, 'rounds up at the half step');
