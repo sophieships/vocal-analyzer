@@ -1537,8 +1537,23 @@
       // Stop finalizes the WAV into a held job (finalize: hold declared at
       // start) — Save submits its analysis, Discard deletes it. The recap
       // appears on either terminal so a legacy discard can't strand the UI.
-      onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); },
-      onDiscarded: function () { finishSession(); },
+      // EXCEPT before the started ack: `starting` still set means the stop is
+      // a cancelled startup (the hashchange leave fires client.stop()
+      // mid-handshake), not a take — nothing was practiced, and a recap would
+      // demand a Save/Discard decision about nothing while locking Start
+      // behind it. Drop whatever job the server minted and reset instead.
+      onStopped: function (jobId) {
+        if (state.starting) {
+          if (jobId) deleteHeldJob(jobId);
+          resetTransport("Practice take cancelled.");
+          return;
+        }
+        state.heldJobId = jobId || null; finishSession();
+      },
+      onDiscarded: function () {
+        if (state.starting) { resetTransport("Practice take cancelled."); return; }
+        finishSession();
+      },
       // A drop mid-take must not cost the session: the recap is computed
       // client-side from packets already streamed, so finish into the recap
       // (Save still offered) instead of throwing the take away.
@@ -1892,18 +1907,20 @@
     return "Right around your recent " + avg + "% average.";
   }
 
+  // Delete a held take's WAV/job. On failure the job lingers until the
+  // server watchdog reaps it — log loudly, never block the next take.
+  function deleteHeldJob(jobId) {
+    fetch(api.deleteSession(jobId), { method: "DELETE" }).then(function (r) {
+      if (!r.ok && r.status !== 404) throw new Error("discard delete failed (" + r.status + ")");
+    }).catch(function (err) {
+      console.error("Practice discard failed to delete the held take", err);
+    });
+  }
+
   function discardSummary() {
     var held = state.lastSummary && state.lastSummary.heldJobId;
     state.lastSummary = null;
-    if (held) {
-      // Delete the held take's WAV/job. On failure the job lingers until the
-      // server watchdog reaps it — log loudly, never block the next take.
-      fetch(api.deleteSession(held), { method: "DELETE" }).then(function (r) {
-        if (!r.ok && r.status !== 404) throw new Error("discard delete failed (" + r.status + ")");
-      }).catch(function (err) {
-        console.error("Practice discard failed to delete the held take", err);
-      });
-    }
+    if (held) deleteHeldJob(held);
     clearSessionPanel(); // a discarded take's numbers must not linger as "this session"
     showGauges();
     advanceStage(); // a discarded take still completes its rung — move onward
@@ -2334,7 +2351,10 @@
     // Stop the take instead: the server finalizes the audio into a held job
     // and the recap renders into the hidden view, waiting for the user's
     // return — nothing is silently discarded. A startup-phase leave cancels
-    // via the same client stop (it resolves to an error → resetTransport).
+    // via the same client stop: whichever terminal it reaches (an error →
+    // resetTransport, or a stop ack that onStopped/onDiscarded see with
+    // `starting` still set), the startup resets without minting a recap —
+    // nothing was practiced, so there is nothing to decide about.
     if (state.client && (state.running || state.starting) && !state.finishing) {
       if (state.running) stop();
       else state.client.stop();

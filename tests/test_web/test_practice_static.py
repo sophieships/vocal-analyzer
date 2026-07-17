@@ -267,8 +267,9 @@ def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
     assert '"Practice — " + exercise.title : "Practice — free practice"' in source
     assert "state.client.stop();" in source
     assert "state.client.discard();" not in source
-    on_stopped = "onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); }"
-    assert on_stopped in source
+    # The real-take terminal still holds the job and finishes into the recap
+    # (the guard above it covers only the cancelled-startup case).
+    assert "state.heldJobId = jobId || null; finishSession();" in source
     # The held job travels with its recap and clears for the next take.
     assert "heldJobId: state.heldJobId," in source
     assert "state.heldJobId = null;" in source
@@ -368,10 +369,15 @@ def test_practice_discard_deletes_the_held_take() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     discard = source[source.index("function discardSummary") : source.index("function saveSummary")]
-    assert 'fetch(api.deleteSession(held), { method: "DELETE" })' in discard
-    assert "r.status !== 404" in discard
-    assert "console.error" in discard
+    assert "if (held) deleteHeldJob(held);" in discard
     assert "showGauges();" in discard
+    # The shared delete helper (also the cancelled-startup path's) keeps the
+    # loud-log/watchdog contract.
+    helper_start = source.index("function deleteHeldJob")
+    helper = source[helper_start : source.index("function discardSummary")]
+    assert 'fetch(api.deleteSession(jobId), { method: "DELETE" })' in helper
+    assert "r.status !== 404" in helper
+    assert "console.error" in helper
 
 
 def test_practice_owns_its_status_while_running() -> None:
@@ -913,6 +919,26 @@ def test_practice_stops_the_take_when_navigating_away() -> None:
     assert "state.client && (state.running || state.starting) && !state.finishing" in handler
     assert "if (state.running) stop();" in handler
     assert "else state.client.stop();" in handler
+
+
+def test_practice_startup_leave_cancels_instead_of_minting_a_recap() -> None:
+    """A leave during the startup window (post-WS-open, pre-started-ack) used
+    to reach onStopped like a real take: a phantom '0:00 practiced' recap the
+    user had to Discard before Start unlocked. Both stop terminals now treat
+    `starting` still set as a cancelled startup — the minted job (if any) is
+    deleted and the transport resets; no recap, nothing to decide about."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+    stopped = start_body.index("onStopped: function (jobId) {")
+    cancel = start_body.index("if (state.starting) {", stopped)
+    assert start_body.index("if (jobId) deleteHeldJob(jobId);", cancel) > cancel
+    assert start_body.index('resetTransport("Practice take cancelled.");', cancel) > cancel
+    # finishSession only runs past the cancel guard, on both terminals.
+    discarded = start_body.index("onDiscarded: function () {")
+    assert "if (state.starting) { resetTransport(" in start_body[discarded:]
+    # The cancel path and Discard share one held-job delete (watchdog-backed).
+    assert "function deleteHeldJob(jobId)" in source
 
 
 def test_practice_ladder_announces_session_completion() -> None:
