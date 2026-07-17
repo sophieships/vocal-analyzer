@@ -597,11 +597,32 @@
     return SP && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
   }
 
-  // The active stage's kind (carryover forces blind), or null in free practice.
+  // The active stage's kind, or null in free practice. This is what a saved
+  // record carries as stage_kind — machine-only, so a free-practice take
+  // honestly records no stage.
   function activeStageKind() {
     if (!state.sessionMachine) return null;
     var v = state.sessionMachine.view();
     return v.activeStage ? v.activeStage.stageKind : null;
+  }
+
+  // The stage kind that drives feedback forcing: the guided rung's kind, or —
+  // in free practice — the picked exercise's OWN stage_kind. Ear-first is part
+  // of what a carryover exercise IS, so picking one manually (or landing in
+  // free mode with one selected) still forces blind; the recorded stage_kind
+  // above stays machine-only.
+  function effectiveStageKind() {
+    var kind = activeStageKind();
+    if (kind) return kind;
+    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    return exercise && exercise.stage_kind ? exercise.stage_kind : null;
+  }
+
+  // The ladder is read-only while the transport is busy or a recap decision is
+  // pending: a rung click mid-take would re-arm the exercise under a live
+  // stream, and one mid-recap made Save mark the never-practiced rung done.
+  function railLocked() {
+    return state.running || state.starting || state.finishing || !!state.lastSummary;
   }
 
   // Drive the fade from the effective mode: sets data-fb on the practice main
@@ -609,9 +630,9 @@
   // segmented control. Stats keep accruing — only the visuals change.
   function applyFeedbackMode() {
     if (!ui.main || !SP) return;
-    var effective = SP.resolveFeedbackMode(state.feedbackMode, activeStageKind());
+    var effective = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind());
     ui.main.setAttribute("data-fb", effective);
-    var forced = SP.stageForcesBlind(activeStageKind());
+    var forced = SP.stageForcesBlind(effectiveStageKind());
     FEEDBACK_CHOICES.forEach(function (choice) {
       var btn = ui.feedbackButtons[choice.key];
       if (!btn) return;
@@ -700,7 +721,27 @@
     ui.stopBtn.disabled = true;
     ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
     ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
-    ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) { state.exercise = e.target.value; updateExerciseInfo(); } },
+    ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
+      state.exercise = e.target.value;
+      // A manual pick that diverges from the active rung drops the ladder to
+      // free practice (the rail stays visible; a rung click resumes the plan).
+      // Without this the rail kept claiming the old stage active, and a saved
+      // take recorded that stage's stage_kind/plan_id against an exercise that
+      // was never the stage's. Mid-recap changes skip the switch: the recap's
+      // snapshot is already taken, and the pending advance must still land on
+      // the practiced rung (applyActiveStage re-syncs the select after it).
+      if (state.sessionMachine && !state.lastSummary) {
+        var v = state.sessionMachine.view();
+        if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
+          state.sessionMachine.switchToFree();
+          renderSessionPlan();
+        }
+      }
+      updateExerciseInfo();
+      // A manually picked carryover exercise forces blind (and leaving one
+      // restores the saved mode) — the fade must track the pick.
+      applyFeedbackMode();
+    } },
       children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
     ui.exerciseTitle = el("h2", { class: "text-xl font-700 leading-snug", text: "Free practice" });
     ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
@@ -1025,17 +1066,24 @@
 
   // Render the ladder from the machine's view. Each rung is a button (keyboard
   // reachable) that jumps to that stage; done/active states drive the styling.
+  // While the rail is locked (a take is running or a recap decision pends) the
+  // rungs and the free-practice link render disabled — the guards below would
+  // no-op anyway, but a silently dead control reads as broken.
   function renderSessionPlan() {
     if (!ui.sessionRail || !state.sessionMachine) return;
     var v = state.sessionMachine.view();
+    var locked = railLocked();
     ui.sessionRailTitle.textContent = v.title ? v.title + (v.free ? " · free practice" : "") : "";
     ui.sessionRailRationale.textContent = v.rationale || "";
+    ui.freePracticeLink.setAttribute("aria-disabled", locked ? "true" : "false");
+    ui.freePracticeLink.style.pointerEvents = locked ? "none" : "";
+    ui.freePracticeLink.style.opacity = locked ? ".45" : "";
     while (ui.sessionRailStages.firstChild) {
       ui.sessionRailStages.removeChild(ui.sessionRailStages.firstChild);
     }
     v.stages.forEach(function (stage, i) {
       var badge = stage.status === "done" ? "✓" : String(i + 1);
-      ui.sessionRailStages.appendChild(el("button", {
+      var rung = el("button", {
         class: "stage stage-" + stage.status,
         attrs: { type: "button", "aria-current": stage.status === "active" ? "step" : "false" },
         on: { click: function () { selectStage(i); } },
@@ -1046,7 +1094,9 @@
             el("span", { class: "text-fog2 text-xs mt-0.5 mono", text: stageMeta(stage) }),
           ] }),
         ],
-      }));
+      });
+      rung.disabled = locked;
+      ui.sessionRailStages.appendChild(rung);
     });
     ui.sessionRail.style.display = "";
   }
@@ -1073,7 +1123,7 @@
 
   // Rail click: jump to a stage (also clears the free-practice escape).
   function selectStage(index) {
-    if (!state.sessionMachine || state.running) return;
+    if (!state.sessionMachine || railLocked()) return;
     state.sessionMachine.select(index);
     applyActiveStage();
   }
@@ -1081,13 +1131,14 @@
   // The transport's "switch to free practice" escape hatch: drop guided
   // sequencing and fall back to today's free-practice behaviour exactly.
   function switchToFreePractice() {
-    if (!state.sessionMachine || state.running) return;
+    if (!state.sessionMachine || railLocked()) return;
     state.sessionMachine.switchToFree();
     state.exercise = "";
     if (ui.exerciseSelect) ui.exerciseSelect.value = "";
     updateExerciseInfo();
     renderSessionStats();
     renderSessionPlan();
+    applyFeedbackMode(); // leaving a carryover rung restores the saved mode
   }
 
   // Advance the ladder after a take is saved or discarded (plan progress is
@@ -1303,6 +1354,7 @@
     ui.gaugePanel.style.display = "none";
     ui.savedNote.style.display = "none";
     ui.recapPanel.style.display = "";
+    renderSessionPlan(); // the rail locks while the recap decision pends
     // The transport stays visible in the sticky bar, but the recap holds ONE
     // decision (Save / Discard): a Start mid-decision would silently abandon
     // the unsaved take and strand its held job.
@@ -1315,6 +1367,7 @@
     ui.gaugePanel.style.display = "";
     ui.startBtn.disabled = state.running || state.starting;
     ui.startBtn.title = "";
+    renderSessionPlan(); // re-render the rail with the current lock state
   }
 
   // ── readout updates ────────────────────────────────────────────────────────
@@ -1447,6 +1500,9 @@
     ui.levelBarText.textContent = "";
     ui.levelFill.style.width = "0%";
     ui.clipText.textContent = "no clipping";
+    // Failure paths (a startup error, a too-short take) end here without a
+    // recap; the rail must unlock again. Recap paths re-lock via showRecap.
+    renderSessionPlan();
     setStatus(msg || "Ready");
   }
 
@@ -1598,7 +1654,10 @@
       // Guided-session metadata. stage_kind/plan_id are null in free practice;
       // feedback_mode always records the effective mode (fading works in free
       // practice too, so a free take honestly carries "guide"/"glance"/"blind").
-      feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind) : state.feedbackMode,
+      // The mode resolves against the EFFECTIVE stage kind — a manually picked
+      // carryover exercise practices blind and must record blind — while the
+      // recorded stage_kind stays the machine's (null outside the plan).
+      feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind()) : state.feedbackMode,
       stageKind: stageKind,
       planId: state.plan ? state.plan.planId : null,
     };

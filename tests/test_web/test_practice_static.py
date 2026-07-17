@@ -413,7 +413,11 @@ def test_practice_rail_describes_the_selected_exercise() -> None:
 
     assert "function updateExerciseInfo()" in source
     assert "exercise.summary" in source
-    assert "state.exercise = e.target.value; updateExerciseInfo();" in source
+    # The change handler tracks the pick (and re-resolves the guided ladder +
+    # feedback fade — covered by the ladder-truthfulness tests below).
+    assert "state.exercise = e.target.value;" in source
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "updateExerciseInfo();" in change
     assert "no script, no scoring" in source
 
 
@@ -566,7 +570,7 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     as data-fb on the practice main so CSS fades/hides the gauge zone."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "SP.resolveFeedbackMode(state.feedbackMode, activeStageKind())" in source
+    assert "SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())" in source
     assert 'ui.main.setAttribute("data-fb", effective)' in source
     # Persisted through the shared prefs store (optimistic), like the gauge
     # choice — and per FIELD: the PATCH body names only feedback_mode, so it
@@ -577,10 +581,11 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     )
     # The old whole-object body (which reset gender_coding on a race) is gone.
     assert "gender_coding: (existing && existing.gender_coding)" not in source
-    # The saved record carries the EFFECTIVE mode (carryover-forced blind), not
+    # The saved record carries the EFFECTIVE mode (carryover-forced blind —
+    # whether the carryover came from the guided rung or a manual pick), not
     # the raw saved preference — the recap snapshot resolves it.
     assert (
-        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind)"
+        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())"
         in source
     )
     # The gauge zone / blind card the CSS toggles are present.
@@ -704,3 +709,42 @@ def test_practice_save_and_discard_lock_together_while_a_save_is_in_flight() -> 
     finish = source[source.index("function finishSession()") : source.index("function recapDeltaText(")]
     assert "ui.saveBtn.disabled = false;" in finish
     assert "ui.discardBtn.disabled = false;" in finish
+
+
+def test_practice_ladder_locks_and_manual_picks_switch_to_free() -> None:
+    """Two guided-ladder truthfulness guards. (1) The rail is read-only while a
+    take runs or a recap decision pends — a rung click mid-recap used to make
+    Save mark the never-practiced rung done. (2) A manual exercise pick that
+    diverges from the active rung drops to free practice, so a save can't
+    record another stage's stage_kind/plan_id against it."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function railLocked()" in source
+    assert (
+        "return state.running || state.starting || state.finishing || !!state.lastSummary;"
+        in source
+    )
+    # Both rail entry points guard on the lock, and the rungs render disabled.
+    assert source.count("if (!state.sessionMachine || railLocked()) return;") == 2
+    assert "rung.disabled = locked;" in source
+    # The select's change handler switches the machine to free on a divergent
+    # pick (outside a pending recap, whose advance must land on the practiced rung).
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "state.sessionMachine.switchToFree();" in change
+    assert "!state.lastSummary" in change
+
+
+def test_practice_manual_carryover_pick_still_practices_blind() -> None:
+    """Ear-first is part of what a carryover exercise IS: feedback forcing (and
+    the recorded feedback_mode) resolve against the machine rung's kind OR the
+    picked exercise's own stage_kind, while the recorded stage_kind stays
+    machine-only so free-practice takes carry stage_kind: null."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function effectiveStageKind()" in source
+    assert "SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())" in source
+    assert "SP.stageForcesBlind(effectiveStageKind())" in source
+    # The record's stage_kind still comes from the machine snapshot alone.
+    finish = source[source.index("function finishSession()") : source.index("function recapDeltaText(")]
+    assert "var stageKind = activeStageKind();" in finish
+    assert "stageKind: stageKind," in finish
