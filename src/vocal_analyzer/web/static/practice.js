@@ -1302,9 +1302,21 @@
   // drain has to count every frame's verdict and plot every observed point, or
   // the on-contour % undercounts), while the paint below is coalesced per
   // animation frame with the rest of the live render.
-  function ingestExerciseScore(score) {
+  function ingestExerciseScore(score, gatedVoiced) {
     var c = state.contour;
     if (!c.active || !score || score.exercise_id !== c.id) return;
+    // The server computes the verdict from the raw frame, upstream of the
+    // client's voicing-onset gate — so a pitch-metric score for a frame the
+    // gate refused carries onset-junk F0. Mirror the gate: no verdict
+    // tallied, a gap in the trace, exactly as if the frame were unvoiced
+    // (which, per the gate, it effectively still is). Dispersion-metric
+    // scores don't ride frame voicing (the rolling estimate spans windows),
+    // so they pass untouched.
+    if (score.metric === "pitch_hz" && !gatedVoiced) {
+      c.points.push(null);
+      if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
+      return;
+    }
     // Tally only frames with a real verdict: a malformed score frame (observed
     // value but no boolean within_target) must not silently count as a miss.
     if (score.observed_value != null && typeof score.within_target === "boolean") {
@@ -1689,7 +1701,7 @@
     // ExerciseFrameScore): every frame's verdict and observed point must be
     // counted, or a batched drain would undercount the on-contour %. The
     // contour PAINT rides the coalesced renderLive below.
-    if (packet && packet.exercise) ingestExerciseScore(packet.exercise);
+    if (packet && packet.exercise) ingestExerciseScore(packet.exercise, voiced);
 
     // Snapshot the per-packet render inputs; renderLive paints from this plus the
     // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs

@@ -644,11 +644,11 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     # M9 split: contour ACCUMULATION runs per packet inside handlePacket (a
     # batched drain must count every frame's verdict or the on-contour %
     # undercounts); only the PAINT is coalesced into renderLive.
-    assert "function ingestExerciseScore(score)" in source
+    assert "function ingestExerciseScore(score, gatedVoiced)" in source
     assert "function renderExerciseContour()" in source
     handle = source[source.index("function handlePacket") : source.index("function renderLive")]
-    assert "ingestExerciseScore(packet.exercise)" in handle, (
-        "contour tallying must stay per-packet in handlePacket"
+    assert "ingestExerciseScore(packet.exercise, voiced)" in handle, (
+        "contour tallying must stay per-packet in handlePacket, gated on voicing"
     )
     render_live_start = source.index("function renderLive")
     render_live = source[render_live_start : source.index("scheduleLiveRender = ")]
@@ -752,6 +752,12 @@ def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
     # No consumer bypasses the gate: the raw flag is read once, by the gate.
     assert handle.count("frame.voiced") == 1
     assert source.count("voicingGate.reset();") == 2  # start() + resetTransport()
+    # The exercise-contour tally is a consumer too: the server scores from the
+    # raw (ungated) frame, so the gate verdict travels into the ingest and a
+    # refused pitch-metric frame drops its verdict and plots a gap.
+    ingest_start = source.index("function ingestExerciseScore")
+    ingest = source[ingest_start : source.index("function renderExerciseContour")]
+    assert 'score.metric === "pitch_hz" && !gatedVoiced' in ingest
 
 
 def test_practice_start_is_single_shot_through_the_startup_window() -> None:

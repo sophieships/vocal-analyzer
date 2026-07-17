@@ -53,6 +53,14 @@
       {
         "frame": {
           "voiced": true,
+          "f0_hz": 184,
+          "duration_s": 0.5,
+          "rms_dbfs": -18
+        }
+      },
+      {
+        "frame": {
+          "voiced": true,
           "f0_hz": 186,
           "duration_s": 0.5,
           "rms_dbfs": -18
@@ -121,5 +129,5 @@
       }
     ]
   },
-  "_comment": "Contour BATCH regression (M9): three exercise-score packets driven in one synchronous tick (exactly how realtime-client fans out a packet_batch), the middle one out of tolerance. The per-packet tally must count all three verdicts -> on contour 67%; a paint-path tally that only sees the latest packet of the coalesced frame would read 100%."
+  "_comment": "Contour BATCH regression (M9): three exercise-score packets driven in one synchronous tick (exactly how realtime-client fans out a packet_batch), the middle one out of tolerance. A leading score-less voiced packet absorbs the voicing-onset gate (the contour tally reads the gated verdict, so the first voiced frame after silence never scores). The per-packet tally must count all three verdicts -> on contour 67%; a paint-path tally that only sees the latest packet of the coalesced frame would read 100%."
 }
