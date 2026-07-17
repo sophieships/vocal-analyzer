@@ -1528,7 +1528,11 @@
     // renderLive's guard then holds by invariant, not timing.
     state.live = null;
     ui.liveDot.classList.add("idle");
-    ui.startBtn.disabled = false;
+    // A recap holds ONE decision (Save / Discard): if a straggling client
+    // callback lands here while one pends, Start must stay locked — a Start
+    // mid-decision would silently abandon the unsaved take (showRecap's
+    // invariant, which this reset must not undo).
+    ui.startBtn.disabled = !!state.lastSummary;
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
     pitchDisplay.reset();
