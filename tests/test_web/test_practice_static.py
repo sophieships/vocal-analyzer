@@ -785,6 +785,22 @@ def test_practice_start_is_single_shot_through_the_startup_window() -> None:
     assert "state.starting = false;" in source[reset : source.index("function handlePacket(")]
 
 
+def test_practice_stop_is_single_shot_through_the_finishing_window() -> None:
+    """The stop round trip runs seconds, and a second impatient Stop click
+    used to re-run the body — un-freezing the stoppedAtMs snapshot (the recap
+    and the saved duration then inflate by the wait) and sending a duplicate
+    stop control frame. The guard covers the window; the button locks at the
+    click."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    stop_body = source[source.index("function stop()") : source.index("function resetTransport(")]
+    assert "if (!state.running || state.finishing || !state.client) return;" in stop_body
+    lock = stop_body.index("state.finishing = true;")
+    assert stop_body.index("ui.stopBtn.disabled = true;") > lock
+    # The freeze happens once, inside the guarded body.
+    assert stop_body.count("state.stoppedAtMs = Date.now();") == 1
+
+
 def test_practice_save_and_discard_lock_together_while_a_save_is_in_flight() -> None:
     """A Discard click during an in-flight save advanced the ladder twice and
     deleted the held job out from under the analysis the save had just

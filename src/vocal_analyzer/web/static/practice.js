@@ -1564,12 +1564,17 @@
   }
 
   function stop() {
-    if (!state.running || !state.client) return;
+    // The `finishing` guard makes Stop single-shot: the server round trip
+    // runs seconds, and a second impatient click used to re-run this body —
+    // un-freezing the stoppedAtMs snapshot (inflating the recap and the
+    // saved duration by the wait) and sending a duplicate stop control frame.
+    if (!state.running || state.finishing || !state.client) return;
     // Finish with `stop`: the server writes the durable WAV into a held job
     // (analysis deferred — finalize: hold was declared at start) so the Save
     // decision can run the same full analysis an upload gets. Discard deletes
     // the held job; nothing persists without an explicit Save.
     state.finishing = true;
+    ui.stopBtn.disabled = true;
     // Freeze the session length at the click, not after the server round
     // trip, so the recap doesn't inflate by the teardown latency.
     state.stoppedAtMs = Date.now();
