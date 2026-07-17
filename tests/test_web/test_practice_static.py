@@ -668,6 +668,40 @@ def test_practice_surface_emits_all_guided_data_blocks() -> None:
         assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"
 
 
+def test_practice_session_panel_clears_when_the_recap_resolves() -> None:
+    """The aside's THIS SESSION cells (and the trace) used to keep a resolved
+    take's numbers until the next Start — a discarded take kept narrating
+    "this session" indefinitely. The shared clearSessionPanel() wipe runs on
+    Start (fresh story), on Discard, and on a successful Save."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function clearSessionPanel()" in source
+    clear = source[
+        source.index("function clearSessionPanel()") : source.index("function start()")
+    ]
+    # The wipe covers the tallies, the summary samples, the trace, and the
+    # rendered cells (renderSessionStats reads startMs to pick "—").
+    for line in (
+        "state.startMs = 0;",
+        "state.voicedS = 0;",
+        "state.inTargetS = 0;",
+        "state.resStableS = 0;",
+        "state.pitchSamples = [];",
+        "state.trace = [];",
+        "renderTrace(null);",
+        "renderSessionStats();",
+    ):
+        assert line in clear, f"clearSessionPanel is missing: {line}"
+    # All three lifecycle sites run the wipe.
+    assert source.count("clearSessionPanel();") == 3
+    discard = source[
+        source.index("function discardSummary()") : source.index("var savedAnalysisWatcher")
+    ]
+    assert "clearSessionPanel();" in discard
+    save = source[source.index("function saveSummary()") :]
+    assert "clearSessionPanel();" in save
+
+
 def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
     """The first voiced frame after silence is junk more often than signal:
     every consumer in handlePacket (trace slot, dwell tallies, displays,
@@ -697,7 +731,7 @@ def test_practice_start_is_single_shot_through_the_startup_window() -> None:
     # The flag and the button flip before any async work begins.
     guard = body.index("state.starting = true;")
     assert body.index("ui.startBtn.disabled = true;") > guard
-    assert body.index("state.pitchSamples = [];") > guard
+    assert body.index("clearSessionPanel();") > guard
     # showGauges (called later in start()) must not re-enable the button
     # mid-startup, and both terminal paths settle the flag.
     assert "ui.startBtn.disabled = state.running || state.starting;" in source

@@ -1400,6 +1400,36 @@
   // ── transport ──────────────────────────────────────────────────────────────
   function setStatus(msg) { ui.status.textContent = msg; }
 
+  // Wipe one take's story off the session panel: tallies, samples, trace, and
+  // the aside's cells all back to their idle "—" state. Runs when a take
+  // starts (a fresh story) AND when the recap resolves — a discarded take's
+  // numbers must not keep narrating "this session", and a saved take's live
+  // in the practice log and the saved note, not on the panel.
+  function clearSessionPanel() {
+    state.pitchSamples = [];
+    state.dispersionSamples = [];
+    state.trace = [];
+    state.heldJobId = null;
+    state.startMs = 0;
+    state.stoppedAtMs = 0;
+    state.voicedS = 0;
+    state.inTargetS = 0;
+    state.resStableS = 0;
+    state.resInTargetS = 0;
+    state.selfRating = null;
+    state.live = null;
+    pitchDisplay.reset();
+    pitchCenter.reset();
+    dispersionDisplay.reset();
+    voicingGate.reset();
+    renderTrace(null);
+    ui.voicedText.textContent = "—";
+    ui.durationText.textContent = "0:00";
+    ui.levelFill.style.width = "0%";
+    ui.clipText.textContent = "no clipping";
+    renderSessionStats(); // reset the cells to "—" and label them per metric
+  }
+
   function start() {
     // Guard on `starting` too, not just `running`: running only flips true on
     // the server's started ack, so during the multi-second startup window
@@ -1412,27 +1442,7 @@
     if (state.running || state.starting || !window.RealtimeClient) return;
     state.starting = true;
     ui.startBtn.disabled = true;
-    state.pitchSamples = [];
-    state.dispersionSamples = [];
-    state.trace = [];
-    state.heldJobId = null;
-    state.startMs = 0;
-    state.stoppedAtMs = 0;
-    state.voicedS = 0;
-    state.inTargetS = 0;
-    state.resStableS = 0;
-    state.resInTargetS = 0;
-    state.selfRating = null;
-    pitchDisplay.reset();
-    pitchCenter.reset();
-    dispersionDisplay.reset();
-    voicingGate.reset();
-    renderTrace(null);
-    ui.voicedText.textContent = "—";
-    ui.durationText.textContent = "0:00";
-    ui.levelFill.style.width = "0%";
-    ui.clipText.textContent = "no clipping";
-    renderSessionStats(); // reset the cells to "—" and label them per metric
+    clearSessionPanel();
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
@@ -1796,6 +1806,7 @@
         console.error("Practice discard failed to delete the held take", err);
       });
     }
+    clearSessionPanel(); // a discarded take's numbers must not linger as "this session"
     showGauges();
     advanceStage(); // a discarded take still completes its rung — move onward
   }
@@ -2024,6 +2035,7 @@
           : "Saved to your practice log. ");
       if (outcome.linked) watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
+      clearSessionPanel(); // the take lives in the log/saved note now, not the panel
       showGauges();
       advanceStage(); // move the ladder to the next rung after a saved take
       loadPracticeRecords(); // keep the recap delta fresh for the next take
