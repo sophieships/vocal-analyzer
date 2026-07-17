@@ -697,15 +697,20 @@
 
   /* — ear-first recap: rating gate + self-rating dots (Practice) — */
   /* The objective numbers stay blurred until the take is rated (or the user
-     explicitly asks to see them) — the ear leads, never forced. */
+     explicitly asks to see them) — the ear leads, never forced. The transition
+     lives on the container (.recap-numbers), not on .blurred: a transition
+     declared only on the removed class vanishes with it, so the un-blur
+     snapped instead of easing. */
+  .recap-numbers {
+    transition:
+      filter 0.5s ease,
+      opacity 0.5s ease;
+  }
   .blurred {
     filter: blur(9px);
     opacity: 0.55;
     pointer-events: none;
     user-select: none;
-    transition:
-      filter 0.5s ease,
-      opacity 0.5s ease;
   }
   .rate-dot {
     width: 2.4rem;

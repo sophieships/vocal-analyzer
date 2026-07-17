@@ -849,6 +849,9 @@
         el("p", { class: "kicker", text: "Live gauges" }),
         el("div", { class: "flex items-center gap-3 flex-wrap", children: [
           ui.gaugePicker,
+          // The two segmented controls sat unlabeled side by side — nothing
+          // said which one fades the gauges (prototype labels it "Feedback").
+          el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
           ui.feedbackControl,
         ] }),
       ] }),
@@ -1082,8 +1085,13 @@
     if (!ui.sessionRail || !state.sessionMachine) return;
     var v = state.sessionMachine.view();
     var locked = railLocked();
-    ui.sessionRailTitle.textContent = v.title ? v.title + (v.free ? " · free practice" : "") : "";
-    ui.sessionRailRationale.textContent = v.rationale || "";
+    // The ladder's terminal state was silent: every rung read done but nothing
+    // said the session was finished. view().complete exists for exactly this.
+    var suffix = v.free ? " · free practice" : (v.complete ? " · complete" : "");
+    ui.sessionRailTitle.textContent = v.title ? v.title + suffix : "";
+    ui.sessionRailRationale.textContent = v.complete && !v.free
+      ? "Session complete — every stage is done. Nice work. Revisit any stage, or the rest is free practice."
+      : (v.rationale || "");
     ui.freePracticeLink.setAttribute("aria-disabled", locked ? "true" : "false");
     ui.freePracticeLink.style.pointerEvents = locked ? "none" : "";
     ui.freePracticeLink.style.opacity = locked ? ".45" : "";

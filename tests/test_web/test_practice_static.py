@@ -793,3 +793,22 @@ def test_practice_stops_the_take_when_navigating_away() -> None:
     assert "state.client && (state.running || state.starting) && !state.finishing" in handler
     assert "if (state.running) stop();" in handler
     assert "else state.client.stop();" in handler
+
+
+def test_practice_ladder_announces_session_completion() -> None:
+    """view().complete existed but nothing consumed it — finishing every rung
+    read as a silently dead ladder. The rail's title and rationale line now
+    carry the terminal state."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert '" · complete"' in source
+    assert "Session complete — every stage is done." in source
+    assert "v.complete && !v.free" in source
+
+
+def test_practice_feedback_control_is_labeled() -> None:
+    """Two unlabeled segmented controls sat side by side; nothing said which
+    one fades the gauges (the prototype labels it "Feedback")."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'text: "Feedback" }' in source
