@@ -705,10 +705,17 @@
             "title": "Median Pitch Hz"
           },
           "percent_in_target": {
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Percent In Target",
-            "type": "number"
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent In Target"
           },
           "plan_id": {
             "anyOf": [
@@ -795,8 +802,7 @@
           }
         },
         "required": [
-          "duration_seconds",
-          "percent_in_target"
+          "duration_seconds"
         ],
         "title": "PracticeRecordCreate",
         "type": "object"
@@ -874,8 +880,15 @@
             "title": "Median Pitch Hz"
           },
           "percent_in_target": {
-            "title": "Percent In Target",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent In Target"
           },
           "plan_id": {
             "anyOf": [
