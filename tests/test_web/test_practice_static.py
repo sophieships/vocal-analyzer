@@ -661,3 +661,26 @@ def test_practice_surface_emits_all_guided_data_blocks() -> None:
         "summary",         # the ear-first recap
     ):
         assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"
+
+
+def test_practice_start_is_single_shot_through_the_startup_window() -> None:
+    """`running` only flips true on the server's started ack, so a second Start
+    click during the async startup window (mic permission + WS handshake) used
+    to create a second RealtimeClient — two mic streams feeding the same
+    reducers. The guard must cover the window with a `starting` flag, disable
+    the button at click time, and settle the flag on every terminal path."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start = source.index("function start()")
+    body = source[start : source.index("function stop()")]
+    assert "if (state.running || state.starting || !window.RealtimeClient) return;" in body
+    # The flag and the button flip before any async work begins.
+    guard = body.index("state.starting = true;")
+    assert body.index("ui.startBtn.disabled = true;") > guard
+    assert body.index("state.pitchSamples = [];") > guard
+    # showGauges (called later in start()) must not re-enable the button
+    # mid-startup, and both terminal paths settle the flag.
+    assert "ui.startBtn.disabled = state.running || state.starting;" in source
+    assert "state.running = true; state.starting = false;" in source
+    reset = source.index("function resetTransport(")
+    assert "state.starting = false;" in source[reset : source.index("function handlePacket(")]

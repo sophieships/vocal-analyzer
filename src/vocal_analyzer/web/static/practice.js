@@ -77,6 +77,9 @@
     // targets flashing to the loaded ones a beat later.
     ready: false,
     running: false,
+    // True from the Start click until the server's started ack (or a startup
+    // failure): the async window where a second Start must be a no-op.
+    starting: false,
     finishing: false,
     client: null,
     target: { low: 145, high: 175 },
@@ -1310,7 +1313,7 @@
   function showGauges() {
     ui.recapPanel.style.display = "none";
     ui.gaugePanel.style.display = "";
-    ui.startBtn.disabled = state.running;
+    ui.startBtn.disabled = state.running || state.starting;
     ui.startBtn.title = "";
   }
 
@@ -1324,7 +1327,17 @@
   function setStatus(msg) { ui.status.textContent = msg; }
 
   function start() {
-    if (state.running || !window.RealtimeClient) return;
+    // Guard on `starting` too, not just `running`: running only flips true on
+    // the server's started ack, so during the multi-second startup window
+    // (mic permission prompt + WS handshake) a second click used to sail past
+    // the guard and create a SECOND RealtimeClient — two mic streams feeding
+    // the same reducers (double-counted tallies) with the first client leaked.
+    // The flag also keeps showGauges() below from re-enabling the Start
+    // button mid-startup; every terminal path (onStarted, or a failure
+    // reaching resetTransport) settles both the flag and the button.
+    if (state.running || state.starting || !window.RealtimeClient) return;
+    state.starting = true;
+    ui.startBtn.disabled = true;
     state.pitchSamples = [];
     state.dispersionSamples = [];
     state.trace = [];
@@ -1350,7 +1363,7 @@
     ui.savedNote.style.display = "none";
     state.client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
+      onStarted: function () { state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
       // Stop finalizes the WAV into a held job (finalize: hold declared at
       // start) — Save submits its analysis, Discard deletes it. The recap
       // appears on either terminal so a legacy discard can't strand the UI.
@@ -1408,6 +1421,7 @@
 
   function resetTransport(msg) {
     state.running = false;
+    state.starting = false;
     state.finishing = false;
     state.client = null;
     // Drop the live render snapshot so a rAF frame queued before Stop (or a
