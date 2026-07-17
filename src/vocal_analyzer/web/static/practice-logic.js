@@ -106,39 +106,55 @@
   // of timeS (seconds) or pct (0-100, or null when its denominator is empty, so
   // the caller renders an honest "—"). Pitch scores in-band voiced time
   // (inTargetS / voicedS); resonance scores settled-voiced in-zone time
-  // (resInTargetS / resStableS). Pure: tallies is
-  // { inTargetS, voicedS, resInTargetS, resStableS }.
+  // (resInTargetS / resStableS). With no pitch band targeted (tallies.target
+  // null — a tracking-only profile) the pitch cells are null: the tallies never
+  // accrue, and 0% / 0:00 would falsely score a take that had nothing to score.
+  // Resonance gets the same for free (resStableS only accrues under a band).
+  // Pure: tallies is { inTargetS, voicedS, resInTargetS, resStableS, target }.
   function sessionCells(gaugeFields, tallies) {
     var fields = gaugeFields || [];
     var hasPitch = fields.indexOf("f0") !== -1;
     var hasResonance = fields.indexOf("formant_dispersion") !== -1;
+    var pitchBanded = tallies.target != null;
     function pct(inS, denomS) {
       return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
     }
+    function pitchPct() {
+      return pitchBanded ? pct(tallies.inTargetS, tallies.voicedS) : null;
+    }
     if (hasPitch && hasResonance) {
       return [
-        { label: "pitch in band", pct: pct(tallies.inTargetS, tallies.voicedS) },
+        { label: "pitch in band", pct: pitchPct() },
         { label: "resonance in zone", pct: pct(tallies.resInTargetS, tallies.resStableS) },
       ];
     }
     var m = sessionMetric(fields);
-    var resonance = m.key === "resonance";
-    var inS = resonance ? tallies.resInTargetS : tallies.inTargetS;
-    var denomS = resonance ? tallies.resStableS : tallies.voicedS;
+    if (m.key === "resonance") {
+      return [
+        { label: m.timeLabel, timeS: tallies.resInTargetS },
+        { label: m.pctLabel, pct: pct(tallies.resInTargetS, tallies.resStableS) },
+      ];
+    }
     return [
-      { label: m.timeLabel, timeS: inS },
-      { label: m.pctLabel, pct: pct(inS, denomS) },
+      { label: m.timeLabel, timeS: pitchBanded ? tallies.inTargetS : null },
+      { label: m.pctLabel, pct: pitchPct() },
     ];
   }
 
-  // Summary over the voiced pitch samples collected during a session.
+  // Summary over the voiced pitch samples collected during a session. A null
+  // band (low/high — a tracking-only profile targets no pitch band) yields
+  // percentInTarget null: there is nothing to score against, and a fabricated
+  // 0% would read as a terrible take. The medians and count stand regardless.
   function summarize(pitchSamples, dispersionSamples, low, high) {
+    var banded = low != null && high != null;
     var inTarget = 0;
     for (var i = 0; i < pitchSamples.length; i++) {
-      if (pitchSamples[i] >= low && pitchSamples[i] <= high) inTarget += 1;
+      if (banded && pitchSamples[i] >= low && pitchSamples[i] <= high) inTarget += 1;
     }
     return {
-      percentInTarget: pitchSamples.length ? (inTarget / pitchSamples.length) * 100 : 0,
+      percentInTarget: !banded
+        ? null
+        : pitchSamples.length ? (inTarget / pitchSamples.length) * 100 : 0,
       medianPitch: median(pitchSamples),
       medianDispersion: median(dispersionSamples),
       sampleCount: pitchSamples.length,

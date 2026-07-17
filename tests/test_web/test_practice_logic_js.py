@@ -118,7 +118,10 @@ assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in r
 assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
 
 // sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
-const tallies = { inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12 };
+const tallies = {
+  inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12,
+  target: { low: 145, high: 175 },
+};
 let cells = L.sessionCells(['f0'], tallies);
 assert.strictEqual(cells.length, 2);
 assert.strictEqual(cells[0].label, 'time in pitch band');
@@ -137,9 +140,26 @@ assert.strictEqual(cells[0].timeS, undefined, 'both mode drops the dwell clock')
 assert.strictEqual(cells[1].label, 'resonance in zone');
 assert.strictEqual(cells[1].pct, 25);
 // empty denominator -> null pct (honest "—"), never a 0/0 NaN
-const noData = { inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0 };
+const noData = {
+  inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0,
+  target: { low: 145, high: 175 },
+};
 assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> null');
 assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, null, 'both: none');
+// no pitch band targeted (tracking-only profile) -> pitch cells null, never a
+// false 0% / 0:00 against a band that doesn't exist; resonance side untouched.
+const bandless = { inTargetS: 0, voicedS: 10, resInTargetS: 3, resStableS: 12, target: null };
+assert.strictEqual(L.sessionCells(['f0'], bandless)[0].timeS, null, 'no band -> no dwell clock');
+assert.strictEqual(L.sessionCells(['f0'], bandless)[1].pct, null, 'no band -> null %');
+assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], bandless)[0].pct, null);
+assert.strictEqual(
+  L.sessionCells(['f0', 'formant_dispersion'], bandless)[1].pct, 25, 'resonance unaffected');
+
+// summarize with a null band: medians/count stand, % is null (nothing to score)
+const bandlessSummary = L.summarize([150, 160], [1200], null, null);
+assert.strictEqual(bandlessSummary.percentInTarget, null, 'no band -> null %');
+assert.strictEqual(bandlessSummary.medianPitch, 155);
+assert.strictEqual(bandlessSummary.sampleCount, 2);
 
 // roundStep: coarse display rounding (resonance 10 Hz), null/NaN passthrough
 assert.strictEqual(L.roundStep(1243, 10), 1240, 'nearest 10');

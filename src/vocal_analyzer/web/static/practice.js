@@ -82,7 +82,12 @@
     starting: false,
     finishing: false,
     client: null,
-    target: { low: 145, high: 175 },
+    // {low, high} pitch band, or null — either still loading, or the profile
+    // targets no pitch band (tracking-only). Like resonanceTarget below, a
+    // null band means NO band arc, no verdicts, no dwell tallies, and no
+    // percent on the saved record — never a fallback band the user didn't set
+    // (the old hardcoded 145–175 default silently scored tracking-only takes).
+    target: null,
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
     resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
     exercise: "",
@@ -137,7 +142,11 @@
   var pitchDisplay = L.createFeedbackDisplay({
     holdMs: 600,
     refreshMs: 150,
-    stateFor: function (v) { return L.pitchState(v, state.target.low, state.target.high); },
+    // No band targeted → no verdict (the gauge shows the live value with a
+    // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
+    stateFor: function (v) {
+      return state.target ? L.pitchState(v, state.target.low, state.target.high) : null;
+    },
   });
   // A faint "centre" marker alongside the live pitch needle: the running median
   // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
@@ -1530,9 +1539,14 @@
     if (state.trace.length > TRACE_LEN) state.trace.shift();
     var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
     // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
+    // No band targeted → no dwell tally (mirrors the resonance tally below).
     if (frame.voiced) {
       state.voicedS += frameS;
-      if (voicedF0 != null && L.pitchState(voicedF0, state.target.low, state.target.high) === "in") {
+      if (
+        voicedF0 != null &&
+        state.target &&
+        L.pitchState(voicedF0, state.target.low, state.target.high) === "in"
+      ) {
         state.inTargetS += frameS;
       }
     }
@@ -1627,7 +1641,14 @@
   function finishSession() {
     var endMs = state.stoppedAtMs || Date.now();
     var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
-    var summary = L.summarize(state.pitchSamples, state.dispersionSamples, state.target.low, state.target.high);
+    // A null band (tracking-only profile) flows through: percentInTarget comes
+    // back null and every banded readout below degrades to the medians.
+    var summary = L.summarize(
+      state.pitchSamples,
+      state.dispersionSamples,
+      state.target ? state.target.low : null,
+      state.target ? state.target.high : null
+    );
     // Snapshot the exercise label now — resetTransport re-enables the select
     // while the recap is up, and a save must record what was practiced, not
     // whatever the dropdown says by the time Save is clicked. The record's
@@ -1651,6 +1672,11 @@
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
       heldJobId: state.heldJobId,
+      // Snapshot the band the take was actually scored against (or null for a
+      // band-less take): a Settings edit landing between Stop and Save must
+      // not relabel the record with a band the take never saw.
+      targetLow: state.target ? state.target.low : null,
+      targetHigh: state.target ? state.target.high : null,
       // Guided-session metadata. stage_kind/plan_id are null in free practice;
       // feedback_mode always records the effective mode (fading works in free
       // practice too, so a free take honestly carries "guide"/"glance"/"blind").
@@ -1678,14 +1704,19 @@
       ui.recapPlayer.style.display = "none";
     }
 
-    ui.summaryHeadline.textContent =
-      clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
+    ui.summaryHeadline.textContent = summary.percentInTarget == null
+      ? clock(durationS) + " practiced"
+      : clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
-    // Per-metric stats: pitch in-band % (the baseline) always; resonance
-    // in-zone dwell only when a band was targeted and the estimate settled.
-    var stats = [["median pitch", medP], ["formant disp.", medD], ["pitch in band", Math.round(summary.percentInTarget) + "%"]];
+    // Per-metric stats: pitch in-band % (the baseline) when a band was
+    // targeted; resonance in-zone dwell only when its band was targeted and
+    // the estimate settled. A band-less take keeps the medians only.
+    var stats = [["median pitch", medP], ["formant disp.", medD]];
+    if (summary.percentInTarget != null) {
+      stats.push(["pitch in band", Math.round(summary.percentInTarget) + "%"]);
+    }
     if (state.resonanceTarget && state.resStableS > 0) {
       stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
     }
@@ -1702,11 +1733,16 @@
     // months of history), and a genuinely empty log.
     var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
     var delta = L.percentDelta(summary.percentInTarget, recentAvg);
+    // Four honest branches: a real comparison; a band-less take (no in-band
+    // score exists, so no delta could); a records-fetch failure (must NOT
+    // claim "your first" to someone with history); a genuinely empty log.
     ui.recapDelta.textContent = delta
       ? recapDeltaText(delta)
-      : (state.practiceRecordsFailed
-        ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
-        : "This one's your first for this exercise — future takes will compare against it.");
+      : (summary.percentInTarget == null
+        ? "No pitch band is targeted, so there's no in-band score — the medians tell the story."
+        : state.practiceRecordsFailed
+          ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
+          : "This one's your first for this exercise — future takes will compare against it.");
     // A session with no voiced audio is nothing worth logging — show the recap
     // but hide Save so an empty/aborted take can't enter the practice log.
     ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
@@ -1926,12 +1962,16 @@
           // no-ops the duplicate instead of writing a second row (#341).
           record_id: s.recordId,
           duration_seconds: s.duration,
+          // Null for a band-less take (no band to score against — the server
+          // accepts and stores the absence rather than a fabricated 0%).
           percent_in_target: s.summary.percentInTarget,
           exercise: s.exerciseTitle,
           median_pitch_hz: s.summary.medianPitch,
           median_dispersion_hz: s.summary.medianDispersion,
-          target_low: state.target.low,
-          target_high: state.target.high,
+          // The band snapshotted when the take FINISHED (null when none was
+          // targeted) — not whatever Settings says by Save time.
+          target_low: s.targetLow,
+          target_high: s.targetHigh,
           // Guided-session metadata (stage_kind/plan_id null in free practice;
           // feedback_mode always set — see finishSession's snapshot). The
           // self-rating is read now — the user set it in the recap before Save.
@@ -1999,7 +2039,11 @@
         ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
       } else {
         // A tracking-only profile targets no pitch band: say so, the same way
-        // resonance does, so the initial "—" reads as "loading", not "none".
+        // resonance does, AND clear the band itself so no arc, verdict, tally,
+        // or saved record can score against a band the user never set. (Also
+        // the profile-switch path: a band loaded last visit must not survive a
+        // switch to tracking-only.)
+        state.target = null;
         ui.targetText.textContent = "Not targeted";
       }
       var rt = data && data.targets ? data.targets.resonance : null;

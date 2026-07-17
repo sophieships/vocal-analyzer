@@ -750,3 +750,30 @@ def test_practice_manual_carryover_pick_still_practices_blind() -> None:
     finish = source[finish_start : source.index("function recapDeltaText(")]
     assert "var stageKind = activeStageKind();" in finish
     assert "stageKind: stageKind," in finish
+
+
+def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
+    """A tracking-only profile returns targets.pitch = null, but the surface
+    used to keep a hardcoded 145-175 default: the ring drew a band the user
+    never set, verdicts/tallies scored against it, and Save recorded its edges
+    plus a fabricated percentage. A null band must flow through every consumer,
+    exactly like the resonance target already does."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # No hardcoded fallback band anywhere.
+    assert "low: 145" not in source
+    assert "target: null," in source
+    # The tracking-only branch clears the band, not just the label.
+    assert "state.target = null;" in source
+    # Verdicts and dwell tallies gate on a real band.
+    verdict = "return state.target ? L.pitchState(v, state.target.low, state.target.high) : null;"
+    assert verdict in source
+    handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
+    assert "state.target &&" in handle
+    # The summary passes the nullable band through, and the recap copy has an
+    # explicit band-less branch instead of a 0% headline.
+    assert "state.target ? state.target.low : null," in source
+    assert "No pitch band is targeted" in source
+    # Save sends the band snapshotted at finish (nullable), never live state.
+    assert "target_low: s.targetLow," in source
+    assert "target_high: s.targetHigh," in source
