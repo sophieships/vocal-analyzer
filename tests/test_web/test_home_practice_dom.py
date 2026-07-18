@@ -673,6 +673,30 @@ def test_practice_contour_tally_counts_every_packet_in_a_batch(
     assert "-18.0 dBFS" in dom, "the coalesced renderLive did not paint the level readout"
 
 
+def test_practice_take_scores_against_the_bands_it_started_with(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A targets refresh landing mid-take must not move the scoring band.
+
+    The scenario starts a take under 165-255, switches the live band to
+    300-400 after packet 3 (exactly what a resolving loadTarget() does —
+    activate() fires one on every revisit), and keeps singing ~200 Hz. All
+    scoring reads the frozen pair: the recap headline says 100% pitch in
+    band. A regression back to live-band scoring reads the post-switch
+    frames out of band (aside 40%) and summarizes against 300-400
+    (headline 0%).
+    """
+    dom = _render(rendered_scenarios, "practice_band_freeze.json")
+    assert "100% pitch in band" in dom, (
+        "the recap must score against the band the take started with, "
+        "not the band a mid-take refresh moved to"
+    )
+    assert "40%" not in dom, (
+        "the dwell tally switched scoring bands mid-take (packets after the "
+        "refresh were scored against the new live band)"
+    )
+
+
 def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     rendered_scenarios: dict[str, str],
 ) -> None:

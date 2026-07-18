@@ -368,8 +368,29 @@ function drivePracticePackets(window, seed) {
   if ((seed.packets || []).length) {
     state.running = true;
     state.startMs = 1_000_000;
+    // Freeze the scoring bands exactly as start() does: every consumer reads
+    // the take's frozen pair through takeBands(), and scenarios that mutate
+    // the live bands mid-stream (see midStream below) pin that the frozen
+    // pair keeps governing the scoring.
+    state.take = { target: state.target, resonanceTarget: state.resonanceTarget };
   }
-  (seed.packets || []).forEach((packet) => hooks.handlePacket(packet));
+  (seed.packets || []).forEach((packet, index) => {
+    // Optional mid-stream band refresh: after `afterPackets` packets, mutate
+    // the LIVE bands exactly as loadTarget's resolution does (activate()
+    // fires one on every revisit, so this can land inside any take).
+    if (seed.midStream && index === seed.midStream.afterPackets) {
+      if ("target" in seed.midStream) state.target = seed.midStream.target;
+      if ("resonanceTarget" in seed.midStream) state.resonanceTarget = seed.midStream.resonanceTarget;
+    }
+    hooks.handlePacket(packet);
+  });
+  // Optional: finish the take so the recap renders from the live-driven
+  // tallies (renderPracticeSummary seeds state directly instead; this path
+  // is for scenarios where the drive itself is the subject).
+  if (seed.finish) {
+    state.stoppedAtMs = state.startMs + (seed.durationSeconds || 0) * 1000;
+    hooks.finishSession();
+  }
 }
 
 // Render one scenario in its own fresh JSDOM and return the normalized

@@ -25,6 +25,24 @@ def test_practice_sends_full_exercise_definition_not_id() -> None:
     assert "config.exercise = state.exercise;" not in source
 
 
+def test_practice_start_freezes_bands_after_the_panel_clear() -> None:
+    """start() freezes the scoring bands into state.take — AFTER
+    clearSessionPanel, which thaws (a freeze before the clear would be
+    silently undone and every take would score against the live bands
+    again). The behavioural half lives in test_home_practice_dom.py
+    (practice_band_freeze.json); this pins the ordering the jsdom harness
+    bypasses by seeding state directly."""
+    source = (STATIC_DIR / "practice.js").read_text()
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+
+    freeze = start_body.index("state.take = { target: state.target")
+    clear = start_body.index("clearSessionPanel();")
+    assert clear < freeze, "start() must freeze the bands AFTER clearSessionPanel thaws"
+    # And the thaw sites the freeze depends on: resolution of the take's story
+    # (clearSessionPanel) and recap-less failure paths (resetTransport).
+    assert source.count("state.take = null;") == 2
+
+
 def test_practice_locks_exercise_selector_while_running() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
@@ -474,12 +492,17 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     time (which would punish pauses), and renderSessionStats picks the metric."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # Pitch dwell: per voiced frame in band.
+    # Pitch dwell: per voiced frame in band — against the take's frozen bands
+    # (takeBands), never the live profile pair a mid-take refresh can move.
     assert "state.inTargetS += frameS" in source
-    assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
+    assert "var scoringBands = takeBands();" in source
+    assert (
+        'L.pitchState(voicedF0, scoringBands.target.low, scoringBands.target.high) === "in"'
+        in source
+    )
     # Resonance dwell: voiced time while the rolling estimate is settled & in
     # zone — gated on voicing and a targeted band so it shares pitch's basis.
-    assert "if (dispView.stable && voiced && state.resonanceTarget)" in source
+    assert "if (dispView.stable && voiced && scoringBands.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
     # A new take starts every counter fresh.
@@ -495,8 +518,11 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     # Labels + values are driven by the per-metric cells helper, and "both" mode
-    # shows pitch% + resonance% side by side (node-tested in sessionCells).
-    assert "L.sessionCells(state.gaugeFields, state)" in source
+    # shows pitch% + resonance% side by side (node-tested in sessionCells). The
+    # cells' band gates read the take's frozen pair, not live profile state.
+    assert "var cells = L.sessionCells(state.gaugeFields, {" in source
+    assert "target: bands.target," in source
+    assert "resonanceTarget: bands.resonanceTarget," in source
     assert "slots[i][1].textContent = cell.label" in source
     assert '"in target"' not in source  # the unattributed legacy label is gone
     # Switching gauges refreshes the labels immediately.
@@ -504,7 +530,7 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     # The recap headline and cells are pitch-attributed; resonance is additive.
     assert '"% pitch in band"' in source
     assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
-    assert "if (state.resonanceTarget && state.resStableS > 0) {" in source
+    assert "if (takeBands().resonanceTarget && state.resStableS > 0) {" in source
     assert '"resonance in zone"' in source
 
 
@@ -891,14 +917,15 @@ def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
     assert "target: null," in source
     # The tracking-only branch clears the band, not just the label.
     assert "state.target = null;" in source
-    # Verdicts and dwell tallies gate on a real band.
-    verdict = "return state.target ? L.pitchState(v, state.target.low, state.target.high) : null;"
+    # Verdicts and dwell tallies gate on a real band (the take's frozen pair —
+    # takeBands falls back to the live profile pair between takes).
+    verdict = "return band ? L.pitchState(v, band.low, band.high) : null;"
     assert verdict in source
     handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
-    assert "state.target &&" in handle
+    assert "scoringBands.target &&" in handle
     # The summary passes the nullable band through, and the recap copy has an
     # explicit band-less branch instead of a 0% headline.
-    assert "state.target ? state.target.low : null," in source
+    assert "takeTarget ? takeTarget.low : null," in source
     assert "No pitch band is targeted" in source
     # Save sends the band snapshotted at finish (nullable), never live state.
     assert "target_low: s.targetLow," in source

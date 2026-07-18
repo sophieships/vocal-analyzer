@@ -93,6 +93,14 @@
     // tracking-only profile CHOSE no band; a failed load just couldn't say.
     targetLoadFailed: false,
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
+    // The bands the CURRENT take is scored against, frozen at Start (null when
+    // no take is live or deciding). target/resonanceTarget above follow the
+    // profile — a Settings edit or a targets refresh can move them mid-take —
+    // but a take's verdicts, tallies, recap, and saved record must all read
+    // one immutable pair or early packets score against one band and the
+    // summary against another. Every scoring consumer goes through
+    // takeBands(); the aside's profile text intentionally stays live.
+    take: null,
     resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
     exercise: "",
     exercisesById: {},
@@ -137,19 +145,29 @@
   // DOM handles created in build()
   var ui = {};
 
+  // The scoring bands in effect right now: the take's frozen pair while a take
+  // is live or its recap pends, the live profile bands otherwise. state.take
+  // is cleared only when the take's story fully resolves (clearSessionPanel),
+  // so a recap still narrates the bands its samples were scored against.
+  function takeBands() {
+    return state.take || { target: state.target, resonanceTarget: state.resonanceTarget };
+  }
+
   // Steadied readouts (practice-logic.js): hold across the unvoiced gaps
   // inside normal speech, pace the numeral/state so it stays readable, but
   // keep per-frame `raw` for the ring position so scales keep their instant
-  // feel. stateFor reads the targets at call time, so band edits apply
-  // without rebuilding the reducers. Both reducers always run — the trace
-  // colour and the summary stay correct even when a gauge is hidden.
+  // feel. stateFor reads the bands at call time through takeBands(), so band
+  // edits apply between takes without rebuilding the reducers while a live
+  // take keeps its frozen pair. Both reducers always run — the trace colour
+  // and the summary stay correct even when a gauge is hidden.
   var pitchDisplay = L.createFeedbackDisplay({
     holdMs: 600,
     refreshMs: 150,
     // No band targeted → no verdict (the gauge shows the live value with a
     // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
     stateFor: function (v) {
-      return state.target ? L.pitchState(v, state.target.low, state.target.high) : null;
+      var band = takeBands().target;
+      return band ? L.pitchState(v, band.low, band.high) : null;
     },
   });
   // A faint "centre" marker alongside the live pitch needle: the running median
@@ -194,7 +212,7 @@
         + "amber — raising pitch is the goal, so it isn't penalised.",
       min: PITCH_MIN,
       max: PITCH_MAX,
-      band: function () { return state.target; },
+      band: function () { return takeBands().target; },
       display: function () { return pitchDisplay; },
     },
     formant_dispersion: {
@@ -212,7 +230,7 @@
         + "Green / amber / blue mark in / near / outside your target band.",
       min: RES_MIN,
       max: RES_MAX,
-      band: function () { return state.resonanceTarget; },
+      band: function () { return takeBands().resonanceTarget; },
       display: function () { return dispersionDisplay; },
     },
   };
@@ -483,8 +501,9 @@
   // one noisy frame). No band targeted → a value with no verdict.
   function rollingOpts(view) {
     if (view.phase === "idle") return { phase: "idle" };
-    var st = view.stable && state.resonanceTarget
-      ? L.dispersionState(view.value, state.resonanceTarget.low, state.resonanceTarget.high)
+    var resBand = takeBands().resonanceTarget;
+    var st = view.stable && resBand
+      ? L.dispersionState(view.value, resBand.low, resBand.high)
       : null;
     return {
       phase: view.phase,
@@ -523,7 +542,15 @@
   // target". Values stay neutral ("—") until a take has run.
   function renderSessionStats() {
     if (!ui.timeInTargetLabel) return;
-    var cells = L.sessionCells(state.gaugeFields, state);
+    var bands = takeBands();
+    var cells = L.sessionCells(state.gaugeFields, {
+      inTargetS: state.inTargetS,
+      voicedS: state.voicedS,
+      resInTargetS: state.resInTargetS,
+      resStableS: state.resStableS,
+      target: bands.target,
+      resonanceTarget: bands.resonanceTarget,
+    });
     var slots = [[ui.timeInTargetText, ui.timeInTargetLabel], [ui.inTargetPctText, ui.inTargetLabel]];
     // Before a take, labels follow the gauge choice but the values stay "—"
     // (no data yet); once running (or after a take) they render the tallies.
@@ -1503,6 +1530,11 @@
     pitchCenter.reset();
     dispersionDisplay.reset();
     voicingGate.reset();
+    // The take's story is over: thaw the scoring bands and redraw the arcs
+    // from the live profile pair (they may have moved while the take held
+    // its frozen ones). start() re-freezes right after this runs.
+    state.take = null;
+    updateBands();
     renderTrace(null);
     ui.voicedText.textContent = "—";
     ui.durationText.textContent = "0:00";
@@ -1528,6 +1560,11 @@
     // it would relabel a take the server armed for the old exercise.
     ui.exerciseSelect.disabled = true;
     clearSessionPanel();
+    // Freeze the scoring bands for the whole take (AFTER clearSessionPanel,
+    // which thaws; see takeBands): a targets refresh resolving mid-take —
+    // activate() fires one on every revisit — must not switch the band under
+    // samples already scored against another.
+    state.take = { target: state.target, resonanceTarget: state.resonanceTarget };
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
@@ -1624,6 +1661,14 @@
     // mid-decision would silently abandon the unsaved take (showRecap's
     // invariant, which this reset must not undo).
     ui.startBtn.disabled = !!state.lastSummary;
+    // Failure paths end here without a recap: thaw the frozen bands so the
+    // idle gauges follow the profile again. While a recap pends the freeze
+    // stays — its cells still narrate the bands the take was scored against
+    // — and clearSessionPanel thaws when the decision resolves.
+    if (!state.lastSummary) {
+      state.take = null;
+      updateBands();
+    }
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
     pitchDisplay.reset();
@@ -1679,12 +1724,15 @@
     var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
     // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
     // No band targeted → no dwell tally (mirrors the resonance tally below).
+    // Both tallies score against the take's frozen bands (takeBands), never
+    // the live profile pair a mid-take refresh may have moved.
+    var scoringBands = takeBands();
     if (voiced) {
       state.voicedS += frameS;
       if (
         voicedF0 != null &&
-        state.target &&
-        L.pitchState(voicedF0, state.target.low, state.target.high) === "in"
+        scoringBands.target &&
+        L.pitchState(voicedF0, scoringBands.target.low, scoringBands.target.high) === "in"
       ) {
         state.inTargetS += frameS;
       }
@@ -1705,9 +1753,15 @@
     // is voiced time minus the stabilizing stretches (the initial warm-up and
     // any re-stabilization after a pause thins the window), a subset of pitch's.
     // The verdict is still the settled median, not a per-frame hit: a posture.
-    if (dispView.stable && voiced && state.resonanceTarget) {
+    if (dispView.stable && voiced && scoringBands.resonanceTarget) {
       state.resStableS += frameS;
-      if (L.dispersionState(dispView.value, state.resonanceTarget.low, state.resonanceTarget.high) === "in") {
+      if (
+        L.dispersionState(
+          dispView.value,
+          scoringBands.resonanceTarget.low,
+          scoringBands.resonanceTarget.high
+        ) === "in"
+      ) {
         state.resInTargetS += frameS;
       }
     }
@@ -1781,12 +1835,15 @@
     var endMs = state.stoppedAtMs || Date.now();
     var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
     // A null band (tracking-only profile) flows through: percentInTarget comes
-    // back null and every banded readout below degrades to the medians.
+    // back null and every banded readout below degrades to the medians. The
+    // band is the take's frozen pair (takeBands) — the same one every packet
+    // was tallied against — not whatever the profile says by Stop time.
+    var takeTarget = takeBands().target;
     var summary = L.summarize(
       state.pitchSamples,
       state.dispersionSamples,
-      state.target ? state.target.low : null,
-      state.target ? state.target.high : null
+      takeTarget ? takeTarget.low : null,
+      takeTarget ? takeTarget.high : null
     );
     // Snapshot the exercise label now — resetTransport re-enables the select
     // while the recap is up, and a save must record what was practiced, not
@@ -1811,11 +1868,12 @@
       // drop (no stop round-trip) leaves it null and Save degrades honestly
       // to a summary-only record.
       heldJobId: state.heldJobId,
-      // Snapshot the band the take was actually scored against (or null for a
-      // band-less take): a Settings edit landing between Stop and Save must
-      // not relabel the record with a band the take never saw.
-      targetLow: state.target ? state.target.low : null,
-      targetHigh: state.target ? state.target.high : null,
+      // The band the take was actually scored against (or null for a
+      // band-less take) — the frozen pair from Start, so neither a mid-take
+      // refresh nor a Settings edit between Stop and Save can relabel the
+      // record with a band the samples never saw.
+      targetLow: takeTarget ? takeTarget.low : null,
+      targetHigh: takeTarget ? takeTarget.high : null,
       // Guided-session metadata. stage_kind/plan_id are null in free practice;
       // feedback_mode always records the effective mode (fading works in free
       // practice too, so a free take honestly carries "guide"/"glance"/"blind").
@@ -1856,7 +1914,7 @@
     if (summary.percentInTarget != null) {
       stats.push(["pitch in band", Math.round(summary.percentInTarget) + "%"]);
     }
-    if (state.resonanceTarget && state.resStableS > 0) {
+    if (takeBands().resonanceTarget && state.resStableS > 0) {
       stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
     }
     stats.push(["voiced time", clock(state.voicedS)]);
