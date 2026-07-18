@@ -717,6 +717,14 @@
   .va-practice[data-fb="blind"] .gauge-zone {
     display: none;
   }
+  /* Blind means BLIND: the live pitch trace and the session score cells are
+     pitch feedback too — leaving them painting undercut the ear-first stage
+     (the tallies still accrue; the recap shows them after). Duration, voiced
+     share, and input level stay: performance-neutral, not pitch readouts. */
+  .va-practice[data-fb="blind"] section[data-block="trace"],
+  .va-practice[data-fb="blind"] .session-cells {
+    display: none;
+  }
   .blind-card {
     display: none;
   }

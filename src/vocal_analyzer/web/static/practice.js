@@ -687,7 +687,12 @@
     FEEDBACK_CHOICES.forEach(function (choice) {
       var btn = ui.feedbackButtons[choice.key];
       if (!btn) return;
-      var on = choice.key === state.feedbackMode;
+      // The selected pill mirrors the EFFECTIVE mode: a forced-blind stage
+      // shows Blind selected (the truth the surface is enacting), not the
+      // saved mode it will return to — a disabled Guide reading as pressed
+      // told the user (and aria-pressed told their screen reader) the
+      // opposite of what the gauges were doing.
+      var on = choice.key === effective;
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       // A carryover stage locks the control to blind (ear-first by design).
@@ -1044,7 +1049,8 @@
           // the band and the in-band share — derived from the streaming packets.
           // The labels name the metric (renderSessionStats), so the numbers
           // follow whichever gauges are active rather than always meaning pitch.
-          el("div", { class: "rule mt-5 pt-5", children: [
+          // .session-cells lets blind mode veil these live scores (input.css).
+          el("div", { class: "session-cells rule mt-5 pt-5", children: [
             el("p", { class: "kicker mb-4", text: "This session" }),
             el("div", { class: "grid grid-cols-2", children: [
               el("div", { class: "score-cell pr-4", children: [

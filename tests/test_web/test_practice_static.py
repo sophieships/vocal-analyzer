@@ -660,6 +660,16 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     # The gauge zone / blind card the CSS toggles are present.
     assert 'class: "gauge-zone w-full"' in source
     assert 'class: "blind-card' in source
+    # The selected pill mirrors the EFFECTIVE mode (a forced-blind stage
+    # shows Blind pressed), never the saved mode it will return to.
+    assert "var on = choice.key === effective;" in source
+    # Blind veils every live pitch readout, not just the gauge zone: the
+    # trace section and the session score cells hide with it (the tallies
+    # keep accruing; the recap shows them after).
+    css = Path("web/ui-src/input.css").read_text()
+    assert '.va-practice[data-fb="blind"] section[data-block="trace"]' in css
+    assert '.va-practice[data-fb="blind"] .session-cells' in css
+    assert 'class: "session-cells rule mt-5 pt-5"' in source
     # handlePacket must stay mode-agnostic so tallies accrue in every mode: the
     # feedback mode never gates the sample accumulation.
     handle = source[source.index("function handlePacket") : source.index("function finishSession")]

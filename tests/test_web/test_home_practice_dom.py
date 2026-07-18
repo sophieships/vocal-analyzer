@@ -763,6 +763,14 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
     # The control is locked: every mode button disabled with the ear-first hint.
     assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+    # The selected pill tells the truth: Blind is enacted, so Blind reads
+    # pressed — a disabled Guide showing aria-pressed="true" told the user
+    # (and their screen reader) the opposite of what the gauges were doing.
+    guide_btn = re.search(r"<button[^>]*>Guide</button>", dom)
+    blind_btn = re.search(r"<button[^>]*>Blind</button>", dom)
+    assert guide_btn and blind_btn, "feedback mode buttons missing"
+    assert 'aria-pressed="true"' in blind_btn.group(0), "forced blind must select Blind"
+    assert 'aria-pressed="false"' in guide_btn.group(0), "saved Guide must not read pressed"
 
 
 def test_practice_recap_first_take_copy_when_no_records_exist(
