@@ -115,7 +115,17 @@ PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
 # recall; the ~1.5 s of borderline breathy frames this demotes render as
 # honest gaps instead of unreliable numbers.
 PITCH_STANDALONE_CONFIDENCE = 0.75
-PITCH_CONTEXT_MARGIN = 1.4  # ratio to the last accepted pitch a moderate frame must stay within
+PITCH_CONTEXT_MARGIN = 1.4  # ratio to the trusted context a moderate frame must stay within
+# The context a moderate frame is checked against is the MEDIAN of the last
+# few STANDALONE-confidence pitches — and moderate acceptances never steer
+# it. Anchoring both ways matters: with the last accepted frame as context,
+# a run of moderate junk chained its own corroboration (each breath frame
+# within the margin of the previous junk frame, ratcheting 250→350→500 over
+# half a second on a real take), and one standalone-confidence junk frame at
+# a breath transient could anchor a whole chain. A median over three trusted
+# frames makes a lone junk anchor harmless (the other two out-vote it) while
+# following any genuine move that holds standalone confidence for two frames.
+PITCH_CONTEXT_ANCHORS = 3
 
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
 # headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
@@ -197,6 +207,10 @@ class StreamingAnalyzer:
         self._pitch_prior_f0: float | None = None
         self._pitch_prior_silence_s: float = 0.0
         self._pitch_prior_override_s: float = 0.0
+        # Trusted context for the two-tier voicing acceptance: the last few
+        # standalone-confidence pitches (median = the anchor a moderate frame
+        # must corroborate). Shares the prior's silence lifecycle.
+        self._pitch_trusted_f0s: deque[float] = deque(maxlen=PITCH_CONTEXT_ANCHORS)
         self._sibilants = StreamingSibilantAccumulator(
             sample_rate_hz=self.config.sample_rate_hz,
             window_duration_s=self.config.rolling_window_s,
@@ -327,20 +341,19 @@ class StreamingAnalyzer:
         if estimate.voiced and estimate.f0_hz is not None:
             # Two-tier voicing acceptance (see PITCH_STANDALONE_CONFIDENCE):
             # a moderate-confidence frame is only accepted when it agrees with
-            # the recent accepted pitch; off-context it is demoted to unvoiced
-            # — an honest gap instead of a breath/sibilant frame spiking the
-            # gauge at 300-600 Hz. Checked against the PRE-refresh prior: the
-            # frame must corroborate history, not itself. A prior-overridden
-            # frame sits inside the prior's own lag window, so overrides are
-            # always on-context and never demoted here.
-            ratio = (
-                estimate.f0_hz / self._pitch_prior_f0
-                if self._pitch_prior_f0 is not None
-                else None
-            )
-            accepted = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE or (
+            # the trusted context — the median of recent standalone-confidence
+            # pitches — and is otherwise demoted to unvoiced: an honest gap
+            # instead of a breath/sibilant frame spiking the gauge at
+            # 300-600 Hz. Standalone frames refresh the context; moderate
+            # frames never do (hearsay must not compound into a chain).
+            standalone = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE
+            anchor = float(np.median(self._pitch_trusted_f0s)) if self._pitch_trusted_f0s else None
+            ratio = estimate.f0_hz / anchor if anchor is not None else None
+            accepted = standalone or (
                 ratio is not None and 1.0 / PITCH_CONTEXT_MARGIN <= ratio <= PITCH_CONTEXT_MARGIN
             )
+            if accepted and standalone:
+                self._pitch_trusted_f0s.append(estimate.f0_hz)
             if not accepted:
                 estimate = PitchEstimate(
                     None,
@@ -357,6 +370,7 @@ class StreamingAnalyzer:
             if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
                 self._pitch_prior_f0 = None
                 self._pitch_prior_override_s = 0.0
+                self._pitch_trusted_f0s.clear()
         return estimate
 
     def _frame_metrics(

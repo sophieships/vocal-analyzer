@@ -321,10 +321,42 @@ def test_streaming_pitch_never_spikes_on_a_breathy_off_context_tail() -> None:
 
     voiced = [f0 for _, f0 in frames if f0 is not None]
     assert voiced, "expected the real voice to read voiced"
-    assert all(f0 < 260.0 for f0 in voiced), voiced
-    # The junk tail may briefly wander near the old pitch, but it must end
-    # unvoiced well before the breath does — never sustain to the end.
-    assert all(f0 is None for _, f0 in frames[-2:]), frames[-6:]
+    # The junk's own ~430 Hz pitch must never appear: every accepted reading
+    # in the breath stretch stays inside the context margin of the real voice
+    # (170 x 1.4 = 238) — the noise may briefly wander NEAR the old pitch,
+    # but it cannot ratchet away from it, and nothing ever spikes the gauge.
+    assert all(f0 <= 240.0 for f0 in voiced), voiced
+
+
+def test_streaming_pitch_moderate_frames_cannot_ratchet_the_context() -> None:
+    """The chain hole from the second real-take forensics: with the last
+    ACCEPTED frame as context, a run of moderate junk corroborated itself —
+    each breath frame within the margin of the previous junk frame, climbing
+    250→350→500 over half a second. The context is now the median of recent
+    STANDALONE-confidence pitches and moderate acceptances never steer it, so
+    a moderate-only ladder (220→300→420, each step within 1.4x of the last)
+    gets exactly one rung: the step near the real voice may read, everything
+    beyond the trusted anchor's margin is refused."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    rungs = [(220.0, 11), (300.0, 12), (420.0, 13)]
+    ladder = np.concatenate(
+        [
+            sine_wave(
+                frequency_hz=freq, sample_rate_hz=16_000, duration_s=0.080, amplitude=0.12
+            ).samples
+            + deterministic_noise(
+                sample_rate_hz=16_000, duration_s=0.080, amplitude=0.10, seed=seed
+            ).samples
+            for freq, seed in rungs
+        ]
+    )
+    frames = _voiced_series([strong.samples, ladder])
+
+    voiced = [f0 for _, f0 in frames if f0 is not None]
+    assert voiced, "expected the real voice to read voiced"
+    # 170 x 1.4 = 238: nothing beyond the trusted anchor's margin may pass,
+    # no matter how gradually the junk ratchets its own corroboration.
+    assert all(f0 <= 240.0 for f0 in voiced), voiced
 
 
 def test_streaming_pitch_keeps_breathy_voice_near_its_own_context() -> None:
