@@ -53,9 +53,24 @@
       {
         "frame": {
           "voiced": true,
-          "f0_hz": 184,
+          "f0_hz": 368,
           "duration_s": 0.5,
           "rms_dbfs": -18
+        },
+        "exercise": {
+          "schema_version": "exercise-score-v1",
+          "exercise_id": "pitch-glide",
+          "timestamp_s": 3.5,
+          "metric": "pitch_hz",
+          "target_value": 184,
+          "observed_value": 368,
+          "error": 184,
+          "within_target": false,
+          "score": 0.05,
+          "reasons": [
+            "live_preview",
+            "target_missed"
+          ]
         }
       },
       {
@@ -129,5 +144,5 @@
       }
     ]
   },
-  "_comment": "Contour BATCH regression (M9): three exercise-score packets driven in one synchronous tick (exactly how realtime-client fans out a packet_batch), the middle one out of tolerance. A leading score-less voiced packet absorbs the voicing-onset gate (the contour tally reads the gated verdict, so the first voiced frame after silence never scores). The per-packet tally must count all three verdicts -> on contour 67%; a paint-path tally that only sees the latest packet of the coalesced frame would read 100%."
+  "_comment": "Contour BATCH regression (M9) + onset-gate exclusion: four packets driven in one synchronous tick (exactly how realtime-client fans out a packet_batch). The FIRST voiced packet carries a junk octave-doubled score (368 vs target 184, within_target false) — the exact onset-frame garbage the voicing gate exists for — and the gate must exclude it from the tally: it counts only the three later verdicts (hit/miss/hit) -> on contour 67%. A regression that ingests the gated frame reads 2/4 -> 50%; a paint-path tally that only sees the latest packet of the coalesced frame reads 100%."
 }

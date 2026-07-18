@@ -652,20 +652,24 @@ def test_home_inflight_progress_patches_the_row_in_place(
 def test_practice_contour_tally_counts_every_packet_in_a_batch(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """The on-contour tally must count EVERY packet's verdict, even when the
-    packets arrive as one synchronous batch that coalesces into a single paint.
+    """The on-contour tally must count EVERY gate-accepted packet's verdict —
+    and ONLY those — even when the packets arrive as one synchronous batch
+    that coalesces into a single paint.
 
-    The scenario drives three score frames in one tick (exactly how
-    realtime-client fans out a packet_batch) with the middle one out of
-    tolerance: the correct tally is 2/3 -> 67%. A regression that tallies in
-    the coalesced paint path (only the latest packet of the frame) would read
-    100% — the M9 undercount this test pins.
+    The scenario drives four score frames in one tick (exactly how
+    realtime-client fans out a packet_batch). The first voiced frame carries
+    a junk octave-doubled miss — the onset garbage the voicing gate refuses —
+    so the tally counts the three later verdicts (hit/miss/hit) -> 67%. A
+    regression that ingests the gated frame reads 2/4 -> 50%; one that
+    tallies in the coalesced paint path (only the latest packet of the
+    frame) reads 100% — the M9 undercount.
     """
     dom = _render(rendered_scenarios, "practice_contour_batch.json")
     assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
     assert "on contour 67%" in dom, (
-        "the contour tally must aggregate all packets in a coalesced batch, "
-        "not just the frame's latest packet"
+        "the contour tally must count every gate-accepted packet in a "
+        "coalesced batch (50% means the gated onset miss was ingested; "
+        "100% means only the frame's latest packet was tallied)"
     )
     # A DOM write that moved from per-packet into the coalesced renderLive
     # (M9) must still paint: the aside level readout shows the last packet's
