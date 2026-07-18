@@ -211,8 +211,12 @@
               if (pendingStartReject === rejectStart) pendingStartReject = null;
               // Consumers (practice.js) key their transport state off this
               // event — resolving the start() promise alone is not observable
-              // from a callbacks-only caller.
-              emit('onStarted', message.config || null);
+              // from a callbacks-only caller. EXCEPT when a stop() raced the
+              // ack (the server answers start before it reads the stop):
+              // the consumer already tore its transport intent down, and
+              // arming it now would flip it live on a session that is
+              // already stopping — the stop's own terminal drives from here.
+              if (!stopRequested) emit('onStarted', message.config || null);
               resolve(ws);
             }
           } else if (message.type === 'stopped') {
@@ -315,6 +319,12 @@
 
         await openSocket(config, (options && options.finalize) || null);
         if (token !== lifecycleToken) throw new Error('Realtime capture was cancelled.');
+        // A stop() that raced the started ack owns the session now: stay in
+        // 'stopping' (its give-up timers are armed and its terminal will
+        // cleanup) instead of wiring the mic and clobbering the state back
+        // to 'running' — which silenced the stop timeout and briefly armed
+        // a session the consumer had already cancelled.
+        if (stopRequested) return;
         sourceNode = audioContext.createMediaStreamSource(stream);
         workletNode = new AudioWorkletNode(
           audioContext,

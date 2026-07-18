@@ -936,36 +936,73 @@ def test_practice_stops_the_take_when_navigating_away() -> None:
     """Routing to another surface mid-take used to leave the microphone hot
     with no visible transport (the sticky bar lives inside #practice-view).
     Leaving now stops the take — the audio finalizes into a held job and the
-    recap waits in the hidden view — and a startup-phase leave cancels the
-    client the same way."""
+    recap waits in the hidden view — while a startup-phase leave records the
+    cancel intent BEFORE the client stop, so no terminal can mistake it."""
     source = (STATIC_DIR / "practice.js").read_text()
 
     handler = source[source.index('window.addEventListener("hashchange"') :]
     handler = handler[: handler.index("});") + 3]
     assert "if (isActive()) { activate(); return; }" in handler
     assert "state.client && (state.running || state.starting) && !state.finishing" in handler
-    assert "if (state.running) stop();" in handler
-    assert "else state.client.stop();" in handler
+    assert "stop();" in handler
+    # The token precedes the stop: a started ack racing the stop clears
+    # `starting`, so the intent must live somewhere the ack cannot erase.
+    token = handler.index("state.cancelStartup = true;")
+    assert handler.index("state.client.stop();") > token
 
 
 def test_practice_startup_leave_cancels_instead_of_minting_a_recap() -> None:
-    """A leave during the startup window (post-WS-open, pre-started-ack) used
-    to reach onStopped like a real take: a phantom '0:00 practiced' recap the
-    user had to Discard before Start unlocked. Both stop terminals now treat
-    `starting` still set as a cancelled startup — the minted job (if any) is
-    deleted and the transport resets; no recap, nothing to decide about."""
+    """A leave during the startup window used to reach onStopped like a real
+    take: a phantom '0:00 practiced' recap the user had to Discard before
+    Start unlocked. Every terminal now treats `starting` still set OR the
+    cancelStartup token as a cancelled startup — the minted job (if any) is
+    deleted and the transport resets; no recap, nothing to decide about. The
+    token also covers the ack-crossing window where the server answers start
+    before reading the stop: onStarted refuses to arm a cancelled startup,
+    and the too-short error frame a zero-audio stop provokes resets with the
+    cancel copy instead of blaming a recording that never existed."""
     source = (STATIC_DIR / "practice.js").read_text()
 
     start_body = source[source.index("function start()") : source.index("function stop()")]
+    started = start_body.index("onStarted: function () {")
+    assert "state.cancelStartup) return;" in start_body[started:]
     stopped = start_body.index("onStopped: function (jobId) {")
-    cancel = start_body.index("if (state.starting) {", stopped)
+    cancel = start_body.index("if (state.starting || state.cancelStartup) {", stopped)
     assert start_body.index("if (jobId) deleteHeldJob(jobId);", cancel) > cancel
     assert start_body.index('resetTransport("Practice take cancelled.");', cancel) > cancel
-    # finishSession only runs past the cancel guard, on both terminals.
+    # finishSession only runs past the cancel guard, on the other terminals too.
     discarded = start_body.index("onDiscarded: function () {")
-    assert "if (state.starting) { resetTransport(" in start_body[discarded:]
+    assert "if (state.starting || state.cancelStartup) { resetTransport(" in start_body[discarded:]
+    error = start_body.index("onError: function (msg) {")
+    assert "if (state.cancelStartup) { resetTransport(" in start_body[error:]
     # The cancel path and Discard share one held-job delete (watchdog-backed).
     assert "function deleteHeldJob(jobId)" in source
+    # The token is single-take: resetTransport retires it, start() refuses to
+    # inherit one (onStarted would refuse to arm the fresh take).
+    assert "state.cancelStartup = false;" in source
+
+
+def test_practice_client_terminals_are_identity_guarded() -> None:
+    """A superseded client's terminals can land arbitrarily late — the
+    canonical case is a startup abandoned during the mic-permission prompt,
+    whose getUserMedia rejection fires whenever the prompt resolves, possibly
+    after a NEWER take started. Unguarded, that stale rejection reset the new
+    take's transport under it: running=true with state.client null — a hot
+    mic whose Stop (and leave-stop) were both dead. Every callback and the
+    start-promise catch act only while THIS client is still state.client."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+    # One identity check per callback and the start-promise catch: onStarted
+    # folds its token check into the same guard; stopped/discarded/error/
+    # status/catch carry the bare identity form.
+    assert "if (state.client !== client || state.cancelStartup) return;" in start_body
+    assert start_body.count("if (state.client !== client) return;") == 5
+    # The client is captured in the closure and only then published.
+    assert "var client = null;" in start_body
+    assert "client = window.RealtimeClient.create({" in start_body
+    assert "state.client = client;" in start_body
+    assert "Promise.resolve(client.start(" in start_body
 
 
 def test_practice_ladder_announces_session_completion() -> None:

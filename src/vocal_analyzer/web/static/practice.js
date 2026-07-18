@@ -80,6 +80,13 @@
     // True from the Start click until the server's started ack (or a startup
     // failure): the async window where a second Start must be a no-op.
     starting: false,
+    // Set by the leave path when it cancels a startup, BEFORE the stop is
+    // sent: the started ack can race the stop (the server answers start
+    // first), clearing `starting` before the terminals read it — this token
+    // records the cancel intent itself, so every terminal (stopped /
+    // discarded / error / start-promise rejection) still resets with the
+    // cancel story instead of arming, recapping, or blaming the recording.
+    cancelStartup: false,
     finishing: false,
     client: null,
     // {low, high} pitch band, or null — either still loading, or the profile
@@ -1554,6 +1561,9 @@
     // reaching resetTransport) settles both the flag and the button.
     if (state.running || state.starting || !window.RealtimeClient) return;
     state.starting = true;
+    // A cancel token can only belong to the startup it cancelled; a fresh
+    // take must never inherit one (onStarted would refuse to arm it).
+    state.cancelStartup = false;
     ui.startBtn.disabled = true;
     // Lock the exercise pick with the button: the startup window (mic
     // permission + WS handshake) is seconds long, and a pick landing inside
@@ -1568,19 +1578,38 @@
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
-    state.client = window.RealtimeClient.create({
+    // Every callback below is identity-guarded: it acts only while THIS
+    // client is still state.client. A superseded client's terminals can land
+    // arbitrarily late — the canonical case is a startup abandoned during
+    // the mic-permission prompt, whose getUserMedia rejection fires whenever
+    // the prompt finally resolves, possibly after a NEWER take has started.
+    // Unguarded, that stale rejection reset the newer take's transport out
+    // from under it: a hot mic with running=true but state.client null — no
+    // Stop, no leave-stop, only a reload. Identity makes staleness
+    // structural instead of a timing accident.
+    var client = null;
+    client = window.RealtimeClient.create({
       onPacket: handlePacket,
-      onStarted: function () { state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…"); },
+      // Refuse to arm a startup the surface already cancelled (the leave
+      // path below sets cancelStartup before its stop(), and the client
+      // also suppresses onStarted once a stop was requested — this guard
+      // covers both, so `starting` survives for the terminals to read).
+      onStarted: function () {
+        if (state.client !== client || state.cancelStartup) return;
+        state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
+      },
       // Stop finalizes the WAV into a held job (finalize: hold declared at
       // start) — Save submits its analysis, Discard deletes it. The recap
       // appears on either terminal so a legacy discard can't strand the UI.
-      // EXCEPT before the started ack: `starting` still set means the stop is
-      // a cancelled startup (the hashchange leave fires client.stop()
-      // mid-handshake), not a take — nothing was practiced, and a recap would
-      // demand a Save/Discard decision about nothing while locking Start
-      // behind it. Drop whatever job the server minted and reset instead.
+      // EXCEPT for a cancelled startup (`starting` still set: the server
+      // never acked a real start; or cancelStartup: the leave path asked for
+      // cancellation before any ack could race the stop) — nothing was
+      // practiced, and a recap would demand a Save/Discard decision about
+      // nothing while locking Start behind it. Drop whatever job the server
+      // minted and reset instead.
       onStopped: function (jobId) {
-        if (state.starting) {
+        if (state.client !== client) return;
+        if (state.starting || state.cancelStartup) {
           if (jobId) deleteHeldJob(jobId);
           resetTransport("Practice take cancelled.");
           return;
@@ -1588,13 +1617,19 @@
         state.heldJobId = jobId || null; finishSession();
       },
       onDiscarded: function () {
-        if (state.starting) { resetTransport("Practice take cancelled."); return; }
+        if (state.client !== client) return;
+        if (state.starting || state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
         finishSession();
       },
       // A drop mid-take must not cost the session: the recap is computed
       // client-side from packets already streamed, so finish into the recap
-      // (Save still offered) instead of throwing the take away.
+      // (Save still offered) instead of throwing the take away. A cancelled
+      // startup that terminates via an error frame (a zero-audio stop makes
+      // the server refuse finalization as too short) is still a cancel — the
+      // user asked to leave, not a recording that failed.
       onError: function (msg) {
+        if (state.client !== client) return;
+        if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
         if (state.running && state.pitchSamples.length) {
           finishSession();
           setStatus((msg || "Connection lost.") + " The take was kept — save or discard it.");
@@ -1606,8 +1641,12 @@
       // preview…") describe the Studio preview panel, not a practice take —
       // once the surface is running or finishing it owns its label
       // ("Listening…", "Finishing…"), so only pre-start hints pass through.
-      onStatus: function (msg) { if (!state.running && !state.finishing) setStatus(msg); },
+      onStatus: function (msg) {
+        if (state.client !== client) return;
+        if (!state.running && !state.finishing) setStatus(msg);
+      },
     });
+    state.client = client;
     var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
       ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
     // The server wants the full exercise definition object (RealtimeConfig
@@ -1622,7 +1661,11 @@
       label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
     };
     setStatus("Requesting microphone…");
-    Promise.resolve(state.client.start({ config: config, finalize: finalize })).catch(function (err) {
+    Promise.resolve(client.start({ config: config, finalize: finalize })).catch(function (err) {
+      // Same identity guard as the callbacks: a superseded startup's late
+      // rejection (see the closure comment above) is not ours to act on.
+      if (state.client !== client) return;
+      if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
       resetTransport((err && err.message) || "Could not start the microphone.");
     });
   }
@@ -1650,6 +1693,7 @@
     state.running = false;
     state.starting = false;
     state.finishing = false;
+    state.cancelStartup = false;
     state.client = null;
     // Drop the live render snapshot so a rAF frame queued before Stop (or a
     // stale one surviving into the next take) can never repaint old data —
@@ -2408,14 +2452,21 @@
     // visible transport anywhere (the sticky bar lives inside this view).
     // Stop the take instead: the server finalizes the audio into a held job
     // and the recap renders into the hidden view, waiting for the user's
-    // return — nothing is silently discarded. A startup-phase leave cancels
-    // via the same client stop: whichever terminal it reaches (an error →
-    // resetTransport, or a stop ack that onStopped/onDiscarded see with
-    // `starting` still set), the startup resets without minting a recap —
-    // nothing was practiced, so there is nothing to decide about.
+    // return — nothing is silently discarded. A startup-phase leave CANCELS:
+    // the cancelStartup token is set before the stop so every terminal the
+    // teardown can reach — a stop/discard ack, the too-short error frame a
+    // zero-audio stop provokes, or the start-promise rejection — resets the
+    // startup with the cancel story instead of minting a recap or blaming a
+    // recording that never existed (nothing was practiced, so there is
+    // nothing to decide about; a started ack racing the stop is refused by
+    // onStarted's own token check).
     if (state.client && (state.running || state.starting) && !state.finishing) {
-      if (state.running) stop();
-      else state.client.stop();
+      if (state.running) {
+        stop();
+      } else {
+        state.cancelStartup = true;
+        state.client.stop();
+      }
     }
   });
 
