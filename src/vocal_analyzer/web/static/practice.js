@@ -1133,7 +1133,9 @@
     applyFeedbackMode(); // seed data-fb from the default before prefs resolve
   }
 
-  var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no scoring.";
+  // Free practice HAS scoring (the in-band tallies run on every take) — what
+  // it lacks is a script and an exercise contour to chase.
+  var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
 
   // Where each band actually comes from: a saved Settings override ("your
   // custom band") or the goal profile's reference band, named. Honest

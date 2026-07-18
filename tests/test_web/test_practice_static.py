@@ -474,7 +474,10 @@ def test_practice_rail_describes_the_selected_exercise() -> None:
     assert "state.exercise = e.target.value;" in source
     change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
     assert "updateExerciseInfo();" in change
-    assert "no script, no scoring" in source
+    # Free practice HAS scoring (the in-band tallies run on every take) —
+    # the copy must not deny it; what free practice lacks is a set exercise.
+    assert "no script, no set exercise" in source
+    assert "no script, no scoring" not in source
 
 
 def test_practice_targets_say_where_the_band_comes_from() -> None:

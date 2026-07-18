@@ -4638,6 +4638,8 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
         json={
             "duration_seconds": 42.0,
             "percent_in_target": 71.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
             "self_rating": 4,
             "feedback_mode": "glance",
             "stage_kind": "drill",
@@ -4697,6 +4699,27 @@ def test_practice_record_rejects_unpaired_band(client, tmp_path, monkeypatch):
     assert resp.status_code == 422
 
 
+def test_practice_record_rejects_uncoupled_percent_and_band(client, tmp_path, monkeypatch):
+    """percent_in_target exists exactly when a band does (the DTO's documented
+    contract): a percentage with no band to score against, or a band whose
+    take mysteriously has no score, are both malformed writes — 422, not a
+    silently stored contradiction."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    percent_without_band = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 10.0, "percent_in_target": 50.0},
+    )
+    assert percent_without_band.status_code == 422
+    band_without_percent = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 10.0, "target_low": 145.0, "target_high": 175.0},
+    )
+    assert band_without_percent.status_code == 422
+
+
 def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
@@ -4723,7 +4746,12 @@ def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
     )
     created = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 30.0, "percent_in_target": 50.0},
+        json={
+            "duration_seconds": 30.0,
+            "percent_in_target": 50.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
+        },
     ).json()
 
     resp = client.delete(f"/api/v1/practice-records/{created['id']}")
@@ -4915,6 +4943,8 @@ def test_practice_record_post_accepts_and_returns_session_id(client):
         json={
             "duration_seconds": 42.0,
             "percent_in_target": 61.5,
+            "target_low": 145.0,
+            "target_high": 175.0,
             "exercise": "Pitch glide",
             "session_id": "abc12345",
         },
@@ -4936,6 +4966,8 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
     body = {
         "duration_seconds": 42.0,
         "percent_in_target": 61.5,
+        "target_low": 145.0,
+        "target_high": 175.0,
         "exercise": "Pitch glide",
         "session_id": "abc12345",
         "record_id": "recap-fixed-id",
@@ -4962,7 +4994,12 @@ def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, mo
         "vocal_analyzer.web.practice_records.get_practice_path",
         lambda: tmp_path / "practice.json",
     )
-    base = {"duration_seconds": 10.0, "percent_in_target": 50.0}
+    base = {
+        "duration_seconds": 10.0,
+        "percent_in_target": 50.0,
+        "target_low": 145.0,
+        "target_high": 175.0,
+    }
 
     at_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 64})
     assert at_cap.status_code == 201

@@ -90,10 +90,16 @@ class PracticeRecordCreate(BaseDTO):
 
     @model_validator(mode="after")
     def _check_target_band(self) -> PracticeRecordCreate:
-        """The target band is an ordered, all-or-nothing pair (cf. AnalysisSettings)."""
+        """The target band is an ordered, all-or-nothing pair (cf. AnalysisSettings),
+        and the in-band percentage exists exactly when a band does: a band-less
+        take has nothing to score against, and a banded take always carries its
+        score (an empty banded take reads 0, never null). Uncoupled writes were
+        accepted before, contradicting the field's documented contract."""
         low, high = self.target_low, self.target_high
         if (low is None) != (high is None):
             raise ValueError("target_low and target_high must be provided together")
         if low is not None and high is not None and high <= low:
             raise ValueError("target_high must be greater than target_low")
+        if (self.percent_in_target is None) != (low is None):
+            raise ValueError("percent_in_target and the target band must be provided together")
         return self
