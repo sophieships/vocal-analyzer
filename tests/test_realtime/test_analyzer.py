@@ -330,6 +330,67 @@ def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
 
 
+def test_streaming_pitch_prior_survives_a_within_phrase_pause() -> None:
+    """The survival side of PITCH_PRIOR_MAX_SILENCE_S (the expiry side is
+    pinned below): a plosive-scale pause — long enough to yield genuinely
+    unvoiced packets, far under the 300 ms phrase boundary — must NOT drop
+    the prior, or the very onset flips the prior exists for (onsets follow
+    pauses) read an octave high again. A regression that clears the prior on
+    the first unvoiced packet reads ~341 on the first voiced frame here."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    pause = silence(sample_rate_hz=16_000, duration_s=0.090)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    frames: list[tuple[bool, float | None]] = []
+    timestamp = 0.0
+    for fixture in (strong, pause, flipped):
+        for packet in analyzer.accept_samples(
+            fixture.samples, sample_rate_hz=16_000, timestamp_s=timestamp
+        ):
+            frames.append((packet.frame.voiced, packet.frame.f0_hz))
+        timestamp += fixture.duration_s
+
+    unvoiced_indices = [i for i, (voiced, _) in enumerate(frames) if not voiced]
+    # The pause must actually register as unvoiced packets, or this test would
+    # silently stop exercising survival (the 80 ms window smears short gaps).
+    assert unvoiced_indices, "expected the pause to yield unvoiced packets"
+    after_pause = [f0 for voiced, f0 in frames[unvoiced_indices[-1] + 1 :] if voiced and f0]
+    assert len(after_pause) >= 3
+    # The onset flip frames right after the pause hold the fundamental. (The
+    # stretch may legitimately release to the octave later — the 160 ms flip
+    # outlasts the override budget — so only the onset is pinned.)
+    assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in after_pause[:3]), after_pause
+
+
+def test_streaming_pitch_override_streak_resets_between_transients() -> None:
+    """The override budget counts CONSECUTIVE disagreement, not lifetime
+    disagreement: a clean frame resets the streak. Without the reset, two
+    separate flip transients pool their override time, the second crosses the
+    budget mid-transient, and the gauge spikes an octave — intermittently,
+    worst in long sessions (the regression reads ~6 octave frames here)."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    voiced: list[float] = []
+    timestamp = 0.0
+    for fixture in (strong, flipped, strong, flipped, strong):
+        for packet in analyzer.accept_samples(
+            fixture.samples, sample_rate_hz=16_000, timestamp_s=timestamp
+        ):
+            if packet.frame.voiced and packet.frame.f0_hz is not None:
+                voiced.append(packet.frame.f0_hz)
+        timestamp += fixture.duration_s
+
+    assert len(voiced) >= 40
+    assert all(f0 == pytest.approx(170.0, abs=8.0) for f0 in voiced), voiced
+
+
 def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
     """The continuity prior survives short within-phrase gaps but is dropped
     once silence outlasts PITCH_PRIOR_MAX_SILENCE_S: an onset frame after a

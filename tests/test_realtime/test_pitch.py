@@ -15,6 +15,7 @@ from tests.helpers.streaming_audio import (
 from vocal_analyzer.realtime.pitch import (
     PITCH_PREVIEW_SOURCE,
     _clamp_confidence,
+    _prefer_prior_lag,
     estimate_f0,
 )
 
@@ -270,6 +271,28 @@ def test_prior_override_flag_reports_when_the_prior_displaced_the_signal() -> No
     assert free.prior_override is False
     assert agreeing.prior_override is False
     assert stood_down.prior_override is False
+
+
+def test_prior_window_peak_below_the_confidence_floor_stands_down() -> None:
+    """A sub-threshold ripple near the prior period must not displace the
+    signal's own winner: the prior candidate has to clear min_confidence like
+    any voiced estimate would. Here the prior-window peak (0.28) passes the
+    75% near-tie against a weak global max (0.35) — only the confidence floor
+    stands between it and a bogus override, and a companion call with the
+    floor lowered proves the near-tie alone WOULD have overridden."""
+    normalized = np.full(200, 0.05)
+    normalized[39:42] = (0.30, 0.35, 0.30)  # global winner: a weak real peak
+    normalized[79:82] = (0.20, 0.28, 0.20)  # prior-window ripple under the floor
+
+    gated = _prefer_prior_lag(
+        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.30
+    )
+    permissive = _prefer_prior_lag(
+        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.20
+    )
+
+    assert gated == 40  # the floor stands the prior down
+    assert permissive == 80  # ...and is the ONLY thing that did
 
 
 @pytest.mark.parametrize("previous_f0_hz", [float("nan"), float("inf"), 0.0, -50.0])
