@@ -82,6 +82,16 @@ PITCH_PRIOR_MAX_SILENCE_S = 0.300
 # holding indefinitely wedged the whole surface at the old octave until a
 # phrase boundary. On release the frame is re-estimated free, so at a 20 ms
 # cadence at most 5 frames read wrong before the estimate snaps to the voice.
+#
+# This budget also covers source-time discontinuities (backpressure sheds
+# whole queued chunks upstream, splicing the audio while the sample-derived
+# timestamps jump), so no separate gap detection is needed: the ring buffer
+# splices pre-gap audio into every post-gap analysis window for one window
+# length regardless, and those spliced windows either legitimately re-derive
+# the old period (re-seeding the prior with the same value a gap reset would
+# have cleared) or dilute it until the prior stands down on its own — probed
+# empirically: frame-for-frame identical output with and without an explicit
+# timestamp-gap reset, in both the voiced-splice and quiet-tail cases.
 PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
 
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
