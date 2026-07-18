@@ -699,6 +699,29 @@ def test_practice_take_scores_against_the_bands_it_started_with(
         "the dwell tally switched scoring bands mid-take (packets after the "
         "refresh were scored against the new live band)"
     )
+    # The aside narrates the FROZEN pair too: the refresh's re-render lands
+    # mid-take, and a sidebar asserting the new 300-400 band while samples
+    # score against 165-255 reads as a scoring bug.
+    assert ">165\u2013255 Hz<" in dom, "the aside must keep showing the take's frozen band"
+    assert "300\u2013400" not in dom, "the aside leaked the mid-take refreshed band"
+
+
+def test_practice_bandless_recap_narrates_the_takes_own_provenance(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A tracking-only take (explicit target: null) whose targets REFRESH
+    fails mid-take: the recap must tell the take's own frozen story — the
+    profile targets no band — not the failure that happened after the
+    samples were already scored band-less. The headline carries no %, and
+    the aside reads 'Not targeted', never 'Couldn't load'."""
+    dom = _render(rendered_scenarios, "practice_bandless_recap_provenance.json")
+    assert "No pitch band is targeted" in dom, "band-less recap copy missing"
+    assert "couldn't be loaded" not in dom, (
+        "the recap blamed a load failure that postdates the take's scoring"
+    )
+    assert "% pitch in band" not in dom, "a band-less take must not carry an in-band %"
+    assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
+    assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
 
 def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(

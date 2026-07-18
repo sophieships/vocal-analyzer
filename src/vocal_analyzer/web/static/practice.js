@@ -99,6 +99,9 @@
     // the honest-failure story everywhere a null band gets narrated: a
     // tracking-only profile CHOSE no band; a failed load just couldn't say.
     targetLoadFailed: false,
+    // At least one targets fetch has resolved: before this, the aside keeps
+    // its boot "—" instead of asserting "Not targeted" about an unknown.
+    targetLoaded: false,
     resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
     // The bands the CURRENT take is scored against, frozen at Start (null when
     // no take is live or deciding). target/resonanceTarget above follow the
@@ -158,6 +161,33 @@
   // so a recap still narrates the bands its samples were scored against.
   function takeBands() {
     return state.take || { target: state.target, resonanceTarget: state.resonanceTarget };
+  }
+
+  // The load-failure provenance for the same scope: while a take is live or
+  // deciding, the recap must narrate the take's OWN story ("your target
+  // couldn't load" vs "you target no band"), not whatever the latest refresh
+  // did after the samples were already scored.
+  function takeLoadFailed() {
+    return state.take ? state.take.targetLoadFailed : state.targetLoadFailed;
+  }
+
+  // Render the aside's target text from the bands governing scoring right now
+  // (takeBands): while a take is live or its recap pends this is the FROZEN
+  // pair — a refresh landing mid-take may move the live profile bands, and a
+  // sidebar asserting a band the samples are not scored against reads as a
+  // scoring bug. Between takes it follows the profile; before the first load
+  // resolves it stays quiet (the boot "—" must not become an assertion).
+  function renderTargetAside() {
+    if (!ui.targetText) return;
+    if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;
+    var bands = takeBands();
+    ui.targetText.textContent = bands.target
+      ? Math.round(bands.target.low) + "–" + Math.round(bands.target.high) + " Hz"
+      : takeLoadFailed() ? "Couldn't load" : "Not targeted";
+    ui.resTargetText.textContent = bands.resonanceTarget
+      ? resBandText(bands.resonanceTarget)
+      : "Not targeted";
+    updateResUnitLabels();
   }
 
   // Steadied readouts (practice-logic.js): hold across the unvoiced gaps
@@ -1544,10 +1574,11 @@
     dispersionDisplay.reset();
     voicingGate.reset();
     // The take's story is over: thaw the scoring bands and redraw the arcs
-    // from the live profile pair (they may have moved while the take held
-    // its frozen ones). start() re-freezes right after this runs.
+    // and aside from the live profile pair (they may have moved while the
+    // take held its frozen ones). start() re-freezes right after this runs.
     state.take = null;
     updateBands();
+    renderTargetAside();
     renderTrace(null);
     ui.voicedText.textContent = "—";
     ui.durationText.textContent = "0:00";
@@ -1576,11 +1607,16 @@
     // it would relabel a take the server armed for the old exercise.
     ui.exerciseSelect.disabled = true;
     clearSessionPanel();
-    // Freeze the scoring bands for the whole take (AFTER clearSessionPanel,
-    // which thaws; see takeBands): a targets refresh resolving mid-take —
-    // activate() fires one on every revisit — must not switch the band under
-    // samples already scored against another.
-    state.take = { target: state.target, resonanceTarget: state.resonanceTarget };
+    // Freeze the scoring bands AND their provenance for the whole take
+    // (AFTER clearSessionPanel, which thaws; see takeBands): a targets
+    // refresh resolving mid-take — activate() fires one on every revisit —
+    // must not switch the band under samples already scored against
+    // another, and the recap must narrate the take's own load story.
+    state.take = {
+      target: state.target,
+      resonanceTarget: state.resonanceTarget,
+      targetLoadFailed: state.targetLoadFailed,
+    };
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
@@ -1718,6 +1754,7 @@
     if (!state.lastSummary) {
       state.take = null;
       updateBands();
+      renderTargetAside();
     }
     ui.stopBtn.disabled = true;
     ui.exerciseSelect.disabled = false;
@@ -1992,7 +2029,7 @@
     ui.recapDelta.textContent = delta
       ? recapDeltaText(delta)
       : (summary.percentInTarget == null
-        ? (state.targetLoadFailed
+        ? (takeLoadFailed()
           ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."
           : "No pitch band is targeted, so there's no in-band score — the medians tell the story.")
         : state.practiceRecordsFailed
@@ -2299,10 +2336,10 @@
       return r.json();
     }).then(function (data) {
       state.targetLoadFailed = false;
+      state.targetLoaded = true;
       var t = data && data.targets && data.targets.pitch;
       if (t && t.low != null && t.high != null) {
         state.target = { low: t.low, high: t.high };
-        ui.targetText.textContent = Math.round(t.low) + "–" + Math.round(t.high) + " Hz";
       } else {
         // A tracking-only profile targets no pitch band: say so, the same way
         // resonance does, AND clear the band itself so no arc, verdict, tally,
@@ -2310,16 +2347,15 @@
         // the profile-switch path: a band loaded last visit must not survive a
         // switch to tracking-only.)
         state.target = null;
-        ui.targetText.textContent = "Not targeted";
       }
       var rt = data && data.targets ? data.targets.resonance : null;
       state.resonanceTarget = rt && rt.low != null && rt.high != null
         ? { low: rt.low, high: rt.high }
         : null;
-      ui.resTargetText.textContent = state.resonanceTarget
-        ? resBandText(state.resonanceTarget)
-        : "Not targeted";
-      updateResUnitLabels();
+      // The aside and arcs render through the take-scoped view: mid-take
+      // this refresh updates the PROFILE state above but the display keeps
+      // narrating the frozen pair the samples are scored against.
+      renderTargetAside();
       updateBands();
     }).catch(function (err) {
       // Every verdict on this surface — gauge pills, trace colour, the saved
@@ -2330,7 +2366,7 @@
       // band at all there are NO defaults: the take simply runs unscored.
       state.targetLoadFailed = true;
       console.warn("Practice target load failed; keeping the current band.", err);
-      if (!state.target) ui.targetText.textContent = "Couldn't load";
+      renderTargetAside();
       setStatus(state.target
         ? "Couldn't refresh your target band — scoring against the last loaded band."
         : "Couldn't load your target band — this take won't score pitch against a band.");
@@ -2525,6 +2561,7 @@
     handlePacket: handlePacket,
     applyFeedbackMode: applyFeedbackMode,
     watchSavedAnalysis: watchSavedAnalysis,
+    renderTargetAside: renderTargetAside,
     state: state,
     ui: ui,
   };

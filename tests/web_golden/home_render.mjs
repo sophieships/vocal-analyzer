@@ -281,8 +281,10 @@ function renderPracticeSummary(window, seed) {
   // The take's samples and tallies that finishSession + L.summarize read.
   state.pitchSamples = seed.pitchSamples || [];
   state.dispersionSamples = seed.dispersionSamples || [];
-  state.target = seed.target || { low: 165, high: 255 };
+  // "target" present-but-null = explicit band-less (tracking-only) profile.
+  state.target = "target" in seed ? seed.target : { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
+  state.targetLoaded = true;
   // finishSession derives duration from startMs/stoppedAtMs (and reports
   // 0:00 when startMs is falsy — the drop-before-start branch). Use a fixed
   // non-zero base so a seeded durationSeconds maps to a real clock value.
@@ -350,8 +352,11 @@ function drivePracticePackets(window, seed) {
     );
   }
   const state = hooks.state;
-  state.target = seed.target || { low: 165, high: 255 };
+  // "target" present-but-null means an explicit band-less (tracking-only)
+  // profile — distinct from absent, which seeds the default band.
+  state.target = "target" in seed ? seed.target : { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
+  state.targetLoaded = true;
   // Arm an exercise the way a user would — pick it in the (free-mode)
   // transport select — BEFORE the take goes live: the change handler runs
   // setupExerciseContour, and it refuses picks once a take is running.
@@ -368,19 +373,27 @@ function drivePracticePackets(window, seed) {
   if ((seed.packets || []).length) {
     state.running = true;
     state.startMs = 1_000_000;
-    // Freeze the scoring bands exactly as start() does: every consumer reads
-    // the take's frozen pair through takeBands(), and scenarios that mutate
-    // the live bands mid-stream (see midStream below) pin that the frozen
-    // pair keeps governing the scoring.
-    state.take = { target: state.target, resonanceTarget: state.resonanceTarget };
+    // Freeze the scoring bands and their provenance exactly as start() does:
+    // every consumer reads the take's frozen pair through takeBands(), and
+    // scenarios that mutate the live bands mid-stream (see midStream below)
+    // pin that the frozen pair keeps governing scoring AND display.
+    state.take = {
+      target: state.target,
+      resonanceTarget: state.resonanceTarget,
+      targetLoadFailed: state.targetLoadFailed,
+    };
   }
   (seed.packets || []).forEach((packet, index) => {
-    // Optional mid-stream band refresh: after `afterPackets` packets, mutate
-    // the LIVE bands exactly as loadTarget's resolution does (activate()
-    // fires one on every revisit, so this can land inside any take).
+    // Optional mid-stream target refresh: after `afterPackets` packets,
+    // mutate the LIVE state exactly as loadTarget's resolution does
+    // (activate() fires one on every revisit, so this can land inside any
+    // take) — including its aside re-render, so scenarios can pin that the
+    // frozen provenance keeps governing what the user sees.
     if (seed.midStream && index === seed.midStream.afterPackets) {
       if ("target" in seed.midStream) state.target = seed.midStream.target;
       if ("resonanceTarget" in seed.midStream) state.resonanceTarget = seed.midStream.resonanceTarget;
+      if ("targetLoadFailed" in seed.midStream) state.targetLoadFailed = seed.midStream.targetLoadFailed;
+      if (typeof hooks.renderTargetAside === "function") hooks.renderTargetAside();
     }
     hooks.handlePacket(packet);
   });

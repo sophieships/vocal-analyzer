@@ -35,9 +35,13 @@ def test_practice_start_freezes_bands_after_the_panel_clear() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
     start_body = source[source.index("function start()") : source.index("function stop()")]
 
-    freeze = start_body.index("state.take = { target: state.target")
+    freeze = start_body.index("state.take = {")
     clear = start_body.index("clearSessionPanel();")
     assert clear < freeze, "start() must freeze the bands AFTER clearSessionPanel thaws"
+    # The freeze carries the bands AND their load provenance: the recap's
+    # band-less reason must be the take's own, not the latest refresh's.
+    assert "targetLoadFailed: state.targetLoadFailed," in start_body
+    assert "takeLoadFailed()" in source
     # And the thaw sites the freeze depends on: resolution of the take's story
     # (clearSessionPanel) and recap-less failure paths (resetTransport).
     assert source.count("state.take = null;") == 2
@@ -158,10 +162,12 @@ def test_practice_band_text_starts_neutral_until_targets_load() -> None:
     assert 'ui.resTargetText = el("span"' in source
     assert source.count('text: "—"') >= 2
 
-    # loadTarget fills the pitch readout: the real band, or "Not targeted" for
-    # a tracking-only profile (the else branch keeps the loading "—" unambiguous).
-    assert "ui.targetText.textContent = Math.round(t.low)" in source
-    assert 'ui.targetText.textContent = "Not targeted"' in source
+    # The aside renders through renderTargetAside — from the TAKE-SCOPED band
+    # view (takeBands) — and stays quiet until the first load resolves, so
+    # the boot "—" never becomes an assertion about an unknown profile.
+    assert "if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;" in source
+    assert "Math.round(bands.target.low)" in source
+    assert ': "Not targeted";' in source
 
 
 def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
@@ -193,9 +199,12 @@ def test_practice_tells_a_failed_target_load_apart_from_tracking_only() -> None:
     assert "targetLoadFailed: false," in source
     assert "state.targetLoadFailed = true;" in source
     assert "state.targetLoadFailed = false;" in source
-    assert 'ui.targetText.textContent = "Couldn\'t load"' in source
+    # The aside's failure label renders through the take-scoped provenance
+    # (takeLoadFailed), as does the recap's band-less reason — a refresh
+    # outcome that postdates the take must not rewrite the take's story.
+    assert 'takeLoadFailed() ? "Couldn\'t load" : "Not targeted"' in source
     recap = source[source.index("ui.recapDelta.textContent") :]
-    assert recap.index("state.targetLoadFailed") < recap.index("No pitch band is targeted")
+    assert recap.index("takeLoadFailed()") < recap.index("No pitch band is targeted")
     assert "wasn't scored against a band" in source
 
 
