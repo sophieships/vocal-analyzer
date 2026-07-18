@@ -9,6 +9,7 @@ import pytest
 
 from tests.helpers.streaming_audio import (
     awkward_chunks,
+    deterministic_noise,
     harmonic_complex,
     silence,
     sine_wave,
@@ -249,7 +250,12 @@ def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
     )
 
     assert packets
-    assert all(packet.frame.voiced for packet in packets)
+    # The very first frame's analysis window is mostly buffer fill (20 ms of
+    # tone in an 80 ms window): its confidence sits under the standalone
+    # voicing bar with no accepted context yet, so it demotes to an honest
+    # gap (PITCH_STANDALONE_CONFIDENCE). The gate under test concerns the
+    # steady state — every frame after the first must stay voiced.
+    assert all(packet.frame.voiced for packet in packets[1:])
 
 
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
@@ -271,6 +277,78 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
     assert len(packets) == 5
     assert packets[-1].timestamp_s == pytest.approx(0.080)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
+
+
+def _breathy_mix(frequency_hz: float, duration_s: float) -> np.ndarray:
+    """A weak tone buried in noise: voiced in isolation, but only at moderate
+    (~0.5) confidence — the breath/sibilant/aspiration zone the two-tier
+    voicing acceptance triages (PITCH_STANDALONE_CONFIDENCE)."""
+    tone = sine_wave(
+        frequency_hz=frequency_hz, sample_rate_hz=16_000, duration_s=duration_s, amplitude=0.12
+    )
+    noise = deterministic_noise(
+        sample_rate_hz=16_000, duration_s=duration_s, amplitude=0.10, seed=99
+    )
+    return tone.samples + noise.samples
+
+
+def _voiced_series(chunks: list[np.ndarray]) -> list[tuple[float, float | None]]:
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    out: list[tuple[float, float | None]] = []
+    timestamp = 0.0
+    for chunk in chunks:
+        for packet in analyzer.accept_samples(chunk, sample_rate_hz=16_000, timestamp_s=timestamp):
+            out.append(
+                (packet.frame.timestamp_s, packet.frame.f0_hz if packet.frame.voiced else None)
+            )
+        timestamp += len(chunk) / 16_000
+    return out
+
+
+def test_streaming_pitch_never_spikes_on_a_breathy_off_context_tail() -> None:
+    """The spike class from the real-take forensics: a breath/sibilant stretch
+    after real voice reads voiced at moderate confidence with a wild F0
+    (praat: unvoiced). The two-tier acceptance must keep every reading it
+    does emit near the voice's context (the prior may briefly ride the noise
+    near the old pitch — bounded and in-range) and NEVER let the off-context
+    ~430 Hz junk through; once the noise stops corroborating, the tail ends
+    as an honest gap. Pre-rule, the junk read ~430 Hz voiced — the 300-600 Hz
+    towers on the live trace."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    frames = _voiced_series([strong.samples, _breathy_mix(430.0, 0.400)])
+
+    voiced = [f0 for _, f0 in frames if f0 is not None]
+    assert voiced, "expected the real voice to read voiced"
+    assert all(f0 < 260.0 for f0 in voiced), voiced
+    # The junk tail may briefly wander near the old pitch, but it must end
+    # unvoiced well before the breath does — never sustain to the end.
+    assert all(f0 is None for _, f0 in frames[-2:]), frames[-6:]
+
+
+def test_streaming_pitch_keeps_breathy_voice_near_its_own_context() -> None:
+    """The counterpart the flat-threshold alternative would have destroyed:
+    genuinely breathy voice (moderate confidence) that AGREES with the recent
+    accepted pitch stays voiced — context corroborates what confidence alone
+    cannot."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    frames = _voiced_series([strong.samples, _breathy_mix(178.0, 0.160)])
+
+    breathy = [f0 for t, f0 in frames if t >= 0.220]
+    assert breathy, "expected frames in the breathy stretch"
+    assert all(f0 is not None and 150.0 <= f0 <= 200.0 for f0 in breathy), breathy
+
+
+def test_streaming_pitch_off_context_junk_cannot_seed_after_a_pause() -> None:
+    """After a phrase boundary there is no context, so a moderate-confidence
+    frame must clear the standalone bar alone: breathy 430 Hz junk right
+    after silence never reads voiced (and so can never seed the continuity
+    prior with a junk period)."""
+    gap = silence(sample_rate_hz=16_000, duration_s=0.400)
+    frames = _voiced_series([gap.samples, _breathy_mix(430.0, 0.160)])
+
+    assert all(f0 is None for _, f0 in frames), frames
 
 
 def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:

@@ -94,6 +94,29 @@ PITCH_PRIOR_MAX_SILENCE_S = 0.300
 # timestamp-gap reset, in both the voiced-splice and quiet-tail cases.
 PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
 
+# Voicing acceptance for the preview F0. The batch engine runs a ~0.45 praat
+# voicing threshold plus octave-cost Viterbi over the whole recording; the
+# realtime path has neither, and its permissive 0.30 confidence floor let
+# structured noise — breath tails, sibilants, plosive aspiration — read as
+# voiced at 300-600 Hz for a few frames: the pitch-spike class verified
+# against a real practice take, where praat called 18 of the 20 live spike
+# clusters entirely unvoiced. Measured on that take, praat-agreed voiced
+# frames sit at confidence 0.76-0.98 (p10-p90) while the junk sits at
+# 0.32-0.61 — nearly separable, but a flat threshold in the gap still costs
+# breathy real speech. Acceptance is therefore two-tier: a confidence at or
+# above the standalone bar is trusted on its own; below it, the frame must
+# agree with the recent accepted pitch (within the context margin of the
+# continuity prior, which already carries exactly the right memory —
+# PITCH_PRIOR_MAX_SILENCE_S). Junk is both moderate AND off-context; breathy
+# real speech is moderate but on-context; an onset after a phrase boundary
+# has no context and must clear the bar alone (real vowel onsets do).
+# Replayed on the reference take: 38 spike clusters -> 3 (the survivors are
+# fry-vs-modal register disagreements, not spikes) at ~97% praat-voiced
+# recall; the ~1.5 s of borderline breathy frames this demotes render as
+# honest gaps instead of unreliable numbers.
+PITCH_STANDALONE_CONFIDENCE = 0.75
+PITCH_CONTEXT_MARGIN = 1.4  # ratio to the last accepted pitch a moderate frame must stay within
+
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
 # headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
 # cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
@@ -301,6 +324,31 @@ class StreamingAnalyzer:
                 )
         else:
             self._pitch_prior_override_s = 0.0
+        if estimate.voiced and estimate.f0_hz is not None:
+            # Two-tier voicing acceptance (see PITCH_STANDALONE_CONFIDENCE):
+            # a moderate-confidence frame is only accepted when it agrees with
+            # the recent accepted pitch; off-context it is demoted to unvoiced
+            # — an honest gap instead of a breath/sibilant frame spiking the
+            # gauge at 300-600 Hz. Checked against the PRE-refresh prior: the
+            # frame must corroborate history, not itself. A prior-overridden
+            # frame sits inside the prior's own lag window, so overrides are
+            # always on-context and never demoted here.
+            ratio = (
+                estimate.f0_hz / self._pitch_prior_f0
+                if self._pitch_prior_f0 is not None
+                else None
+            )
+            accepted = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE or (
+                ratio is not None and 1.0 / PITCH_CONTEXT_MARGIN <= ratio <= PITCH_CONTEXT_MARGIN
+            )
+            if not accepted:
+                estimate = PitchEstimate(
+                    None,
+                    estimate.confidence,
+                    False,
+                    estimate.window_duration_s,
+                    prior_override=estimate.prior_override,
+                )
         if estimate.voiced and estimate.f0_hz is not None:
             self._pitch_prior_f0 = estimate.f0_hz
             self._pitch_prior_silence_s = 0.0
