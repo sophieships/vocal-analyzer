@@ -1926,7 +1926,11 @@
       // recorded stage_kind stays the machine's (null outside the plan).
       feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind()) : state.feedbackMode,
       stageKind: stageKind,
-      planId: state.plan ? state.plan.planId : null,
+      // Plan attribution rides the stage: a free-practice take is not part of
+      // the plan just because a plan exists today (the machine boots free, so
+      // most takes are free) — recording plan_id with stage_kind null broke
+      // the contract both fields document.
+      planId: stageKind && state.plan ? state.plan.planId : null,
     };
     state.heldJobId = null;
     resetTransport("Stopped.");

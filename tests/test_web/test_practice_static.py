@@ -712,6 +712,10 @@ def test_practice_recap_is_ear_first_and_wires_new_record_fields() -> None:
     for field in ("self_rating: state.selfRating", "feedback_mode: s.feedbackMode",
                   "stage_kind: s.stageKind", "plan_id: s.planId"):
         assert field in source, f"Save payload missing {field}"
+    # Plan attribution rides the stage: a free-practice take (stage_kind null)
+    # must not carry plan_id just because a plan exists today — the machine
+    # boots free, so most takes are free.
+    assert "planId: stageKind && state.plan ? state.plan.planId : null," in source
     # The delta compares against the user's loaded recent records (not internet numbers).
     assert "L.recentPercentAverage(state.practiceRecords" in source
     assert "L.percentDelta(summary.percentInTarget, recentAvg)" in source
