@@ -130,6 +130,29 @@ assert.strictEqual(v.activeIndex, 2);
 v = m2.select(99);
 assert.strictEqual(v.activeIndex, 2, 'out-of-range select ignored');
 
+// done rungs STAY done in free mode — free masks only the active highlight.
+// The entry pill's progress ("x/n done", "complete ✓") reads these statuses
+// from free mode, so masking done there made finished work vanish the moment
+// the user stepped out and left the pill's progress branches unreachable.
+const fp = SP.createSessionMachine(SP.normalizePlan(plan()));
+fp.resume();
+fp.advance(); // rung 0 done
+v = fp.switchToFree();
+assert.strictEqual(v.stages[0].status, 'done', 'free mode keeps done rungs done');
+assert.strictEqual(v.stages[1].status, 'upcoming', 'free mode masks the active highlight');
+assert.strictEqual(
+  v.stages.filter((s) => s.status === 'done').length, 1,
+  'progress is countable from free mode');
+fp.resume();
+fp.advance();
+fp.advance();
+fp.advance(); // all four done
+v = fp.switchToFree();
+assert.ok(
+  v.stages.every((s) => s.status === 'done'),
+  'a finished session reads all-done from free mode');
+assert.strictEqual(v.complete, true, 'completion survives stepping out to free');
+
 // resume picks up where the session left off: the current rung if undone,
 // else the first undone rung; with everything done it just leaves free mode.
 const r = SP.createSessionMachine(SP.normalizePlan(plan()));

@@ -101,7 +101,11 @@
             stageKind: s.stageKind,
             title: s.title,
             durationS: s.durationS,
-            status: free ? STAGE_STATUS.UPCOMING : stageStatus(i, activeIndex, done),
+            // Free mode masks only the ACTIVE highlight (no rung is "where
+            // you are" outside the plan) — done stays done, or the entry
+            // pill's progress ("x/n done", "complete ✓") could never render
+            // and finished work vanished the moment the user stepped out.
+            status: stageStatus(i, free ? -1 : activeIndex, done),
           };
         }),
       };
