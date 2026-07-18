@@ -383,6 +383,63 @@ def test_streaming_pitch_off_context_junk_cannot_seed_after_a_pause() -> None:
     assert all(f0 is None for _, f0 in frames), frames
 
 
+def test_streaming_pitch_trusted_anchors_expire_even_without_a_prior() -> None:
+    """A prior release can null _pitch_prior_f0 while trusted anchors live
+    (the released frame's free re-estimate demotes or reads unvoiced). The
+    silence expiry used to be gated on the prior being non-null, so from that
+    state the counter froze and the anchors survived ANY silence — a
+    moderate-confidence phrase minutes later was accepted against stale
+    context. The state is seeded directly: reaching it through audio needs a
+    flip transient collapsing into silence at exactly the release frame,
+    which synthetic fixtures hit only by accident."""
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    for f0 in (170.0, 170.0, 170.0):
+        analyzer._pitch_trusted_f0s.append(f0)
+    analyzer._pitch_prior_f0 = None  # the release-then-demotion terminal state
+
+    gap = silence(sample_rate_hz=16_000, duration_s=0.400)
+    analyzer.accept_samples(gap.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    assert not analyzer._pitch_trusted_f0s, "anchors must expire with the silence"
+
+    frames = [
+        p.frame
+        for p in analyzer.accept_samples(
+            _breathy_mix(175.0, 0.160), sample_rate_hz=16_000, timestamp_s=0.400
+        )
+    ]
+    assert all(not f.voiced for f in frames), (
+        "a moderate post-silence phrase must not be accepted against anchors "
+        "the silence should have retired"
+    )
+
+
+def test_streaming_pitch_partial_context_is_not_a_quorum() -> None:
+    """The median of a split partial deque lands BETWEEN registers — (170,
+    500) reads 335 — and accepted moderate junk that agreed with neither
+    anchor. Until all three anchors have spoken, moderate frames must stand
+    on confidence alone. Seeded directly: a split pair arises in the first
+    two standalone frames of a context lifetime (e.g. one real anchor plus
+    one borderline-standalone breath seed, both observed in real takes)."""
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    analyzer._pitch_trusted_f0s.append(170.0)
+    analyzer._pitch_trusted_f0s.append(500.0)
+    analyzer._pitch_prior_f0 = None
+
+    frames = [
+        p.frame
+        for p in analyzer.accept_samples(
+            _breathy_mix(430.0, 0.200), sample_rate_hz=16_000, timestamp_s=0.0
+        )
+    ]
+    assert all(not f.voiced for f in frames), (
+        "moderate junk between two split anchors must not ride their median"
+    )
+
+
 def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
     to double the live F0 (a sustained spike on the gauge/trace). The analyzer

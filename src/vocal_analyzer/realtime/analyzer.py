@@ -347,7 +347,15 @@ class StreamingAnalyzer:
             # 300-600 Hz. Standalone frames refresh the context; moderate
             # frames never do (hearsay must not compound into a chain).
             standalone = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE
-            anchor = float(np.median(self._pitch_trusted_f0s)) if self._pitch_trusted_f0s else None
+            # A partial deque is not a quorum: the median of a split pair
+            # (say 170 and a junk 500) lands BETWEEN registers (335) and
+            # accepts junk that agrees with neither anchor. Until all three
+            # anchors have spoken, moderate frames stand on confidence alone.
+            anchor = (
+                float(np.median(self._pitch_trusted_f0s))
+                if len(self._pitch_trusted_f0s) == PITCH_CONTEXT_ANCHORS
+                else None
+            )
             ratio = estimate.f0_hz / anchor if anchor is not None else None
             accepted = standalone or (
                 ratio is not None and 1.0 / PITCH_CONTEXT_MARGIN <= ratio <= PITCH_CONTEXT_MARGIN
@@ -365,7 +373,13 @@ class StreamingAnalyzer:
         if estimate.voiced and estimate.f0_hz is not None:
             self._pitch_prior_f0 = estimate.f0_hz
             self._pitch_prior_silence_s = 0.0
-        elif self._pitch_prior_f0 is not None:
+        else:
+            # Silence accounting must not be gated on the prior still being
+            # set: a release can null the prior while trusted anchors live
+            # (the released frame's free re-estimate demotes or reads
+            # unvoiced), and a gated counter then froze — the anchors
+            # survived ANY silence and accepted moderate frames across
+            # phrase boundaries against minutes-old context.
             self._pitch_prior_silence_s += self.config.packet_duration_s
             if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
                 self._pitch_prior_f0 = None
