@@ -5,10 +5,17 @@ import time
 import numpy as np
 import pytest
 
-from tests.helpers.streaming_audio import deterministic_noise, silence, sine_wave
+from tests.helpers.streaming_audio import (
+    deterministic_noise,
+    harmonic_complex,
+    silence,
+    sine_wave,
+    vowel_like_harmonic,
+)
 from vocal_analyzer.realtime.pitch import (
     PITCH_PREVIEW_SOURCE,
     _clamp_confidence,
+    _prefer_prior_lag,
     estimate_f0,
 )
 
@@ -88,6 +95,63 @@ def test_pitch_bounds_are_honored() -> None:
     assert estimate.f0_hz is None
 
 
+def test_true_pitch_just_below_the_floor_is_unvoiced_not_clamped_to_it() -> None:
+    """A voice just under the floor leaves its period peak outside the search
+    range and only the peak's rising flank at the range edge inside. The flank
+    is tall (the peak is near) but it is not a period: reporting it reads the
+    voice exactly AT the floor, at high confidence, for as long as the voice
+    holds. main rejected these frames by accident (the parabola extrapolated
+    the edge lag out of range); the edge flank must be rejected on purpose."""
+    fixture = sine_wave(frequency_hz=95.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=100.0,
+        pitch_ceiling_hz=300.0,
+    )
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_true_pitch_just_above_the_ceiling_is_unvoiced_not_clamped_to_it() -> None:
+    """The mirror edge: a voice just over the ceiling reads exactly AT the
+    ceiling (16000/250 divides evenly, so the edge lag IS 250.0 and the range
+    check cannot save it). Custom bounds come from user settings, so this
+    clamp contaminated gauges, tallies, and saved summaries."""
+    fixture = vowel_like_harmonic(f0_hz=260.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=150.0,
+        pitch_ceiling_hz=250.0,
+    )
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_pitch_just_inside_a_bound_stays_voiced() -> None:
+    """A voice near — but inside — the ceiling keeps its period peak in range:
+    the edge rejection must only swallow flanks, never a real near-bound
+    voice. (A voice at EXACTLY the bound is not pinned here: sub-lag parabolic
+    refinement legitimately flickers it across the inclusive range check by
+    fractions of a Hz, on main exactly as on this branch.)"""
+    fixture = sine_wave(frequency_hz=245.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=150.0,
+        pitch_ceiling_hz=250.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(245.0, abs=2.0)
+
+
 def test_rejects_invalid_input() -> None:
     with pytest.raises(ValueError, match="pitch_floor"):
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=600, pitch_ceiling_hz=75)
@@ -99,6 +163,152 @@ def test_rejects_invalid_input() -> None:
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, pitch_floor_hz=np.nan)
     with pytest.raises(ValueError, match="min_rms"):
         estimate_f0(np.zeros(100), sample_rate_hz=16_000, min_rms=-1.0)
+
+
+# A voice-like frame whose 2nd harmonic dwarfs the fundamental — the spectral
+# shape (voicing onsets, some vowel transitions) that makes the global
+# autocorrelation peak sit at HALF the true period, doubling the estimate.
+def _octave_flip_frame(frequency_hz: float = 170.0):
+    return harmonic_complex(frequency_hz=frequency_hz, amplitudes=(0.05, 0.8))
+
+
+def test_dominant_second_harmonic_doubles_without_a_prior() -> None:
+    """Pin the failure mode the continuity prior exists for: estimated in
+    isolation, this frame reads an octave HIGH. If a future estimator change
+    makes this pass at ~170 unaided, the prior (and this file's tests for it)
+    can be simplified away."""
+    fixture = _octave_flip_frame()
+
+    estimate = estimate_f0(fixture.samples, sample_rate_hz=fixture.sample_rate_hz)
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(340.0, abs=4.0)
+
+
+def test_continuity_prior_undoes_an_octave_flip() -> None:
+    """The same frame with the previous frame's period available locks back to
+    the true fundamental instead of spiking an octave for the frame."""
+    fixture = _octave_flip_frame()
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=168.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(170.0, abs=4.0)
+
+
+def test_continuity_prior_does_not_drag_a_genuine_pitch_change() -> None:
+    """A real jump to a new pitch leaves no local maximum inside the prior's
+    lag window (only the flanks of peaks outside it), so the prior stands
+    down and the new period's peak wins."""
+    fixture = sine_wave(frequency_hz=240.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=170.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(240.0, abs=4.0)
+
+
+def test_continuity_prior_never_reads_a_peak_flank_as_a_period() -> None:
+    """A genuine drop to a pitch just below the prior window puts the true
+    peak outside the window and only its rising flank inside. The flank must
+    not pass as a near-tie 'peak' — before the local-maximum constraint this
+    read ~123 Hz from a parabola extrapolated off the window edge."""
+    fixture = sine_wave(frequency_hz=130.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=170.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(130.0, abs=2.0)
+
+
+def test_a_stale_doubled_prior_escapes_on_a_strong_fundamental() -> None:
+    """If the prior itself is a doubled reading, the next strong-fundamental
+    frame must break free (the prior neighbourhood's peak is weak there), not
+    lock the estimator into the wrong octave."""
+    fixture = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15))
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=340.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(170.0, abs=4.0)
+
+
+def test_prior_override_flag_reports_when_the_prior_displaced_the_signal() -> None:
+    """Streaming callers bound how long the prior may keep out-voting the
+    signal, so the estimate must say on which frames that happened: True
+    exactly when the prior displaced the frame's own strongest period."""
+    flip = _octave_flip_frame()
+    steady = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    overridden = estimate_f0(flip.samples, sample_rate_hz=flip.sample_rate_hz, previous_f0_hz=168.0)
+    free = estimate_f0(flip.samples, sample_rate_hz=flip.sample_rate_hz)
+    agreeing = estimate_f0(
+        steady.samples, sample_rate_hz=steady.sample_rate_hz, previous_f0_hz=168.0
+    )
+    stood_down = estimate_f0(
+        sine_wave(frequency_hz=240.0, sample_rate_hz=16_000, duration_s=0.080).samples,
+        sample_rate_hz=16_000,
+        previous_f0_hz=170.0,
+    )
+
+    assert overridden.prior_override is True
+    assert free.prior_override is False
+    assert agreeing.prior_override is False
+    assert stood_down.prior_override is False
+
+
+def test_prior_window_peak_below_the_confidence_floor_stands_down() -> None:
+    """A sub-threshold ripple near the prior period must not displace the
+    signal's own winner: the prior candidate has to clear min_confidence like
+    any voiced estimate would. Here the prior-window peak (0.28) passes the
+    75% near-tie against a weak global max (0.35) — only the confidence floor
+    stands between it and a bogus override, and a companion call with the
+    floor lowered proves the near-tie alone WOULD have overridden."""
+    normalized = np.full(200, 0.05)
+    normalized[39:42] = (0.30, 0.35, 0.30)  # global winner: a weak real peak
+    normalized[79:82] = (0.20, 0.28, 0.20)  # prior-window ripple under the floor
+
+    gated = _prefer_prior_lag(
+        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.30
+    )
+    permissive = _prefer_prior_lag(
+        normalized, 40, prior_lag=80.0, min_lag=20, max_lag=180, min_confidence=0.20
+    )
+
+    assert gated == 40  # the floor stands the prior down
+    assert permissive == 80  # ...and is the ONLY thing that did
+
+
+@pytest.mark.parametrize("previous_f0_hz", [float("nan"), float("inf"), 0.0, -50.0])
+def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
+    """A non-finite or non-positive prior estimates the frame in isolation
+    rather than raising or skewing the search."""
+    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        previous_f0_hz=previous_f0_hz,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(180.0, abs=2.0)
 
 
 @pytest.mark.parametrize(

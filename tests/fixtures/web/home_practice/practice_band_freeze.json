@@ -1,0 +1,27 @@
+{
+  "view": "practice",
+  "practice": {
+    "target": {
+      "low": 165,
+      "high": 255
+    },
+    "durationSeconds": 3,
+    "finish": true,
+    "midStream": {
+      "afterPackets": 3,
+      "target": {
+        "low": 300,
+        "high": 400
+      }
+    },
+    "packets": [
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 201, "duration_s": 0.5, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 199, "duration_s": 0.5, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -18 } }
+    ]
+  },
+  "_comment": "Band-freeze regression: a targets refresh lands mid-take (after packet 3 the live band moves 165-255 -> 300-400) while every voiced frame sings ~200 Hz. The take was started under 165-255, so the frozen pair keeps governing: all scored frames read in-band and the recap says 100% pitch in band. A regression that scores against the live band reads the post-switch frames out (aside 40%) and summarizes against 300-400 (headline 0%)."
+}

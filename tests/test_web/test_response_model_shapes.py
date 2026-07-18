@@ -206,7 +206,12 @@ def test_practice_get_and_post_exact_response_shapes(
     assert client.get("/api/v1/practice-records").json() == {"items": [PRACTICE_BODY]}
     response = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 12.5, "percent_in_target": 72.0},
+        json={
+            "duration_seconds": 12.5,
+            "percent_in_target": 72.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
+        },
     )
     assert response.status_code == 201
     assert response.json() == PRACTICE_BODY

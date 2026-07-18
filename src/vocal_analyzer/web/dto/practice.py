@@ -12,7 +12,7 @@ class PracticeRecordView(BaseDTO):
     id: str
     timestamp: str
     duration_seconds: float
-    percent_in_target: float
+    percent_in_target: float | None
     exercise: str | None
     median_pitch_hz: float | None
     median_dispersion_hz: float | None
@@ -56,7 +56,10 @@ class PracticeRecordCreate(BaseDTO):
     """
 
     duration_seconds: float = Field(ge=0)
-    percent_in_target: float = Field(ge=0, le=100)
+    # None when the take was practiced with no pitch band targeted (a
+    # tracking-only profile has nothing to score against; a fabricated 0%
+    # would read as a terrible take on Home). Present on every banded take.
+    percent_in_target: float | None = Field(default=None, ge=0, le=100)
     # Client-minted, stable id for this recap so a retried Save (e.g. the POST
     # response was lost to a network blip) is idempotent: the store no-ops when
     # the id already exists instead of writing a duplicate row. Omitting it
@@ -87,10 +90,16 @@ class PracticeRecordCreate(BaseDTO):
 
     @model_validator(mode="after")
     def _check_target_band(self) -> PracticeRecordCreate:
-        """The target band is an ordered, all-or-nothing pair (cf. AnalysisSettings)."""
+        """The target band is an ordered, all-or-nothing pair (cf. AnalysisSettings),
+        and the in-band percentage exists exactly when a band does: a band-less
+        take has nothing to score against, and a banded take always carries its
+        score (an empty banded take reads 0, never null). Uncoupled writes were
+        accepted before, contradicting the field's documented contract."""
         low, high = self.target_low, self.target_high
         if (low is None) != (high is None):
             raise ValueError("target_low and target_high must be provided together")
         if low is not None and high is not None and high <= low:
             raise ValueError("target_high must be greater than target_low")
+        if (self.percent_in_target is None) != (low is None):
+            raise ValueError("percent_in_target and the target band must be provided together")
         return self

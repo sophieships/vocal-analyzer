@@ -41,7 +41,10 @@ class PracticeRecord:
     id: str
     timestamp: str
     duration_seconds: float
-    percent_in_target: float
+    # None for a take practiced with no pitch band targeted (tracking-only
+    # profile): there is no band to score against, so an honest record carries
+    # no percentage rather than a fabricated one. Legacy records always have it.
+    percent_in_target: float | None
     exercise: str | None = None
     median_pitch_hz: float | None = None
     median_dispersion_hz: float | None = None
@@ -104,7 +107,7 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             id=str(record["id"]),
             timestamp=str(record["timestamp"]),
             duration_seconds=_req_float(record["duration_seconds"]),
-            percent_in_target=_req_float(record["percent_in_target"]),
+            percent_in_target=_opt_float(record.get("percent_in_target")),
             exercise=(None if record.get("exercise") is None else str(record["exercise"])),
             median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
@@ -280,7 +283,7 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
 def append_practice_record(
     *,
     duration_seconds: float,
-    percent_in_target: float,
+    percent_in_target: float | None,
     exercise: str | None = None,
     median_pitch_hz: float | None = None,
     median_dispersion_hz: float | None = None,
@@ -318,7 +321,7 @@ def append_practice_record(
         id=record_id or uuid.uuid4().hex[:12],
         timestamp=timestamp,
         duration_seconds=float(duration_seconds),
-        percent_in_target=float(percent_in_target),
+        percent_in_target=None if percent_in_target is None else float(percent_in_target),
         exercise=exercise,
         median_pitch_hz=median_pitch_hz,
         median_dispersion_hz=median_dispersion_hz,

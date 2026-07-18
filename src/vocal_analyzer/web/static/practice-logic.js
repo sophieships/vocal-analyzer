@@ -106,39 +106,59 @@
   // of timeS (seconds) or pct (0-100, or null when its denominator is empty, so
   // the caller renders an honest "—"). Pitch scores in-band voiced time
   // (inTargetS / voicedS); resonance scores settled-voiced in-zone time
-  // (resInTargetS / resStableS). Pure: tallies is
-  // { inTargetS, voicedS, resInTargetS, resStableS }.
+  // (resInTargetS / resStableS). With no band targeted (tallies.target /
+  // tallies.resonanceTarget null — a tracking-only profile) that metric's
+  // cells are null: the tallies never accrue, and 0% / 0:00 would falsely
+  // score a take that had nothing to score. The resonance % gets this for
+  // free (resStableS only accrues under a band, so the denominator is empty)
+  // but its DWELL cell needs the explicit band check — 0 seconds renders as
+  // a plausible "0:00", not "—". Pure: tallies is { inTargetS, voicedS,
+  // resInTargetS, resStableS, target, resonanceTarget }.
   function sessionCells(gaugeFields, tallies) {
     var fields = gaugeFields || [];
     var hasPitch = fields.indexOf("f0") !== -1;
     var hasResonance = fields.indexOf("formant_dispersion") !== -1;
+    var pitchBanded = tallies.target != null;
+    var resBanded = tallies.resonanceTarget != null;
     function pct(inS, denomS) {
       return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
     }
+    function pitchPct() {
+      return pitchBanded ? pct(tallies.inTargetS, tallies.voicedS) : null;
+    }
     if (hasPitch && hasResonance) {
       return [
-        { label: "pitch in band", pct: pct(tallies.inTargetS, tallies.voicedS) },
+        { label: "pitch in band", pct: pitchPct() },
         { label: "resonance in zone", pct: pct(tallies.resInTargetS, tallies.resStableS) },
       ];
     }
     var m = sessionMetric(fields);
-    var resonance = m.key === "resonance";
-    var inS = resonance ? tallies.resInTargetS : tallies.inTargetS;
-    var denomS = resonance ? tallies.resStableS : tallies.voicedS;
+    if (m.key === "resonance") {
+      return [
+        { label: m.timeLabel, timeS: resBanded ? tallies.resInTargetS : null },
+        { label: m.pctLabel, pct: pct(tallies.resInTargetS, tallies.resStableS) },
+      ];
+    }
     return [
-      { label: m.timeLabel, timeS: inS },
-      { label: m.pctLabel, pct: pct(inS, denomS) },
+      { label: m.timeLabel, timeS: pitchBanded ? tallies.inTargetS : null },
+      { label: m.pctLabel, pct: pitchPct() },
     ];
   }
 
-  // Summary over the voiced pitch samples collected during a session.
+  // Summary over the voiced pitch samples collected during a session. A null
+  // band (low/high — a tracking-only profile targets no pitch band) yields
+  // percentInTarget null: there is nothing to score against, and a fabricated
+  // 0% would read as a terrible take. The medians and count stand regardless.
   function summarize(pitchSamples, dispersionSamples, low, high) {
+    var banded = low != null && high != null;
     var inTarget = 0;
     for (var i = 0; i < pitchSamples.length; i++) {
-      if (pitchSamples[i] >= low && pitchSamples[i] <= high) inTarget += 1;
+      if (banded && pitchSamples[i] >= low && pitchSamples[i] <= high) inTarget += 1;
     }
     return {
-      percentInTarget: pitchSamples.length ? (inTarget / pitchSamples.length) * 100 : 0,
+      percentInTarget: !banded
+        ? null
+        : pitchSamples.length ? (inTarget / pitchSamples.length) * 100 : 0,
       medianPitch: median(pitchSamples),
       medianDispersion: median(dispersionSamples),
       sampleCount: pitchSamples.length,
@@ -163,6 +183,28 @@
    * response is what makes scales feel good — so `raw` echoes the input.
    * Pure and time-injected: update(nowMs, value) -> view, no Date.now().
    */
+  /*
+   * Voicing-onset gate: a frame only counts as voiced once `onsetFrames`
+   * consecutive packets are voiced. The estimator's first frame after silence
+   * straddles the onset (its analysis window is mostly pre-voicing) and its
+   * F0 is routinely garbage — one flash of a wrong number on the gauge, one
+   * junk sample in every tally. At the 20 ms packet cadence the default of 2
+   * costs 40 ms to lock, far under the ~100 ms it takes a reading to register
+   * visually, so the gate is imperceptible while the junk frame never lands.
+   * Pure state machine: accept(voiced) -> counts-as-voiced, reset() on Start.
+   */
+  function createVoicingGate(onsetFrames) {
+    var need = onsetFrames != null ? onsetFrames : 2;
+    var run = 0;
+    return {
+      accept: function (voiced) {
+        run = voiced ? run + 1 : 0;
+        return run >= need;
+      },
+      reset: function () { run = 0; },
+    };
+  }
+
   function createFeedbackDisplay(opts) {
     opts = opts || {};
     var holdMs = opts.holdMs != null ? opts.holdMs : 600;
@@ -516,6 +558,7 @@
     levelLabel: levelLabel,
     levelFraction: levelFraction,
     voicedPercent: voicedPercent,
+    createVoicingGate: createVoicingGate,
     recentPercentAverage: recentPercentAverage,
     percentDelta: percentDelta,
     tracePath: tracePath,

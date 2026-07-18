@@ -63,6 +63,70 @@ QUALITY_WINDOW_S = 0.120
 RESONANCE_WINDOW_S = 0.300
 SIBILANT_FRAME_S = 0.025
 
+# How long silence may run before the F0 continuity prior (pitch.py's
+# octave-flip guard) is dropped. Within-phrase pauses (plosive closures,
+# breaths mid-sentence) sit well under this, so the prior survives them; a
+# gap past ~300 ms reads as a phrase boundary, after which the next onset
+# should lock free rather than be pulled toward the previous phrase's period.
+PITCH_PRIOR_MAX_SILENCE_S = 0.300
+
+# How long the prior may keep OVERRIDING the frame's own strongest period
+# before it is released. On any single frame the two cases are
+# indistinguishable — an octave-flip transient (the prior is right, hold) and
+# a genuine octave-up jump (the prior is wrong: the old period is twice the
+# new one, where every periodic signal has a real peak, so the near-tie keeps
+# passing) — so time decides. Flip transients at voicing onsets and vowel
+# transitions last a frame or two; a disagreement that persists past ~100 ms
+# (the shortest stretch that reads as a pitch event rather than a blip) means
+# the voice really moved. Being wrong for ≤100 ms is a flicker on the gauge;
+# holding indefinitely wedged the whole surface at the old octave until a
+# phrase boundary. On release the frame is re-estimated free, so at a 20 ms
+# cadence at most 5 frames read wrong before the estimate snaps to the voice.
+#
+# This budget also covers source-time discontinuities (backpressure sheds
+# whole queued chunks upstream, splicing the audio while the sample-derived
+# timestamps jump), so no separate gap detection is needed: the ring buffer
+# splices pre-gap audio into every post-gap analysis window for one window
+# length regardless, and those spliced windows either legitimately re-derive
+# the old period (re-seeding the prior with the same value a gap reset would
+# have cleared) or dilute it until the prior stands down on its own — probed
+# empirically: frame-for-frame identical output with and without an explicit
+# timestamp-gap reset, in both the voiced-splice and quiet-tail cases.
+PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
+
+# Voicing acceptance for the preview F0. The batch engine runs a ~0.45 praat
+# voicing threshold plus octave-cost Viterbi over the whole recording; the
+# realtime path has neither, and its permissive 0.30 confidence floor let
+# structured noise — breath tails, sibilants, plosive aspiration — read as
+# voiced at 300-600 Hz for a few frames: the pitch-spike class verified
+# against a real practice take, where praat called 18 of the 20 live spike
+# clusters entirely unvoiced. Measured on that take, praat-agreed voiced
+# frames sit at confidence 0.76-0.98 (p10-p90) while the junk sits at
+# 0.32-0.61 — nearly separable, but a flat threshold in the gap still costs
+# breathy real speech. Acceptance is therefore two-tier: a confidence at or
+# above the standalone bar is trusted on its own; below it, the frame must
+# agree with the recent accepted pitch (within the context margin of the
+# continuity prior, which already carries exactly the right memory —
+# PITCH_PRIOR_MAX_SILENCE_S). Junk is both moderate AND off-context; breathy
+# real speech is moderate but on-context; an onset after a phrase boundary
+# has no context and must clear the bar alone (real vowel onsets do).
+# Replayed on the reference take: 38 spike clusters -> 3 (the survivors are
+# fry-vs-modal register disagreements, not spikes) at ~97% praat-voiced
+# recall; the ~1.5 s of borderline breathy frames this demotes render as
+# honest gaps instead of unreliable numbers.
+PITCH_STANDALONE_CONFIDENCE = 0.75
+PITCH_CONTEXT_MARGIN = 1.4  # ratio to the trusted context a moderate frame must stay within
+# The context a moderate frame is checked against is the MEDIAN of the last
+# few STANDALONE-confidence pitches — and moderate acceptances never steer
+# it. Anchoring both ways matters: with the last accepted frame as context,
+# a run of moderate junk chained its own corroboration (each breath frame
+# within the margin of the previous junk frame, ratcheting 250→350→500 over
+# half a second on a real take), and one standalone-confidence junk frame at
+# a breath transient could anchor a whole chain. A median over three trusted
+# frames makes a lone junk anchor harmless (the other two out-vote it) while
+# following any genuine move that holds standalone confidence for two frames.
+PITCH_CONTEXT_ANCHORS = 3
+
 # Adaptive voicing gate (commit 82be8b9, "adaptive noise floor — voicing needs
 # headroom over the room"). The absolute floor (RealtimeConfig.min_level_dbfs)
 # cannot know any one room: a filtered room at -46 dBFS sails over a -50 gate
@@ -137,6 +201,16 @@ class StreamingAnalyzer:
         self._rolling_pitch = RollingPitchStats(
             window_duration_s=self.config.rolling_window_s,
         )
+        # Continuity prior for the preview F0 estimator (see pitch.py): the last
+        # voiced estimate, cleared once silence outlasts a phrase boundary so a
+        # fresh utterance locks free instead of inheriting a stale period.
+        self._pitch_prior_f0: float | None = None
+        self._pitch_prior_silence_s: float = 0.0
+        self._pitch_prior_override_s: float = 0.0
+        # Trusted context for the two-tier voicing acceptance: the last few
+        # standalone-confidence pitches (median = the anchor a moderate frame
+        # must corroborate). Shares the prior's silence lifecycle.
+        self._pitch_trusted_f0s: deque[float] = deque(maxlen=PITCH_CONTEXT_ANCHORS)
         self._sibilants = StreamingSibilantAccumulator(
             sample_rate_hz=self.config.sample_rate_hz,
             window_duration_s=self.config.rolling_window_s,
@@ -237,13 +311,81 @@ class StreamingAnalyzer:
     def _estimate_pitch_if_enabled(self, end_sample: int) -> PitchEstimate | None:
         if not _metric_enabled(self.config, "pitch", "rolling_pitch"):
             return None
-        return estimate_f0(
-            self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S),
+        window = self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S)
+        min_rms = self._voicing_min_rms()
+        estimate = estimate_f0(
+            window,
             sample_rate_hz=self.config.sample_rate_hz,
             pitch_floor_hz=self.config.pitch_floor_hz,
             pitch_ceiling_hz=self.config.pitch_ceiling_hz,
-            min_rms=self._voicing_min_rms(),
+            min_rms=min_rms,
+            previous_f0_hz=self._pitch_prior_f0,
         )
+        if estimate.prior_override:
+            self._pitch_prior_override_s += self.config.packet_duration_s
+            if self._pitch_prior_override_s > PITCH_PRIOR_MAX_OVERRIDE_S:
+                # The prior has out-voted the signal for longer than any flip
+                # transient lasts: the signal is right. Re-estimate this frame
+                # free so the release takes effect now, not a frame late.
+                self._pitch_prior_f0 = None
+                self._pitch_prior_override_s = 0.0
+                estimate = estimate_f0(
+                    window,
+                    sample_rate_hz=self.config.sample_rate_hz,
+                    pitch_floor_hz=self.config.pitch_floor_hz,
+                    pitch_ceiling_hz=self.config.pitch_ceiling_hz,
+                    min_rms=min_rms,
+                )
+        else:
+            self._pitch_prior_override_s = 0.0
+        if estimate.voiced and estimate.f0_hz is not None:
+            # Two-tier voicing acceptance (see PITCH_STANDALONE_CONFIDENCE):
+            # a moderate-confidence frame is only accepted when it agrees with
+            # the trusted context — the median of recent standalone-confidence
+            # pitches — and is otherwise demoted to unvoiced: an honest gap
+            # instead of a breath/sibilant frame spiking the gauge at
+            # 300-600 Hz. Standalone frames refresh the context; moderate
+            # frames never do (hearsay must not compound into a chain).
+            standalone = estimate.confidence >= PITCH_STANDALONE_CONFIDENCE
+            # A partial deque is not a quorum: the median of a split pair
+            # (say 170 and a junk 500) lands BETWEEN registers (335) and
+            # accepts junk that agrees with neither anchor. Until all three
+            # anchors have spoken, moderate frames stand on confidence alone.
+            anchor = (
+                float(np.median(self._pitch_trusted_f0s))
+                if len(self._pitch_trusted_f0s) == PITCH_CONTEXT_ANCHORS
+                else None
+            )
+            ratio = estimate.f0_hz / anchor if anchor is not None else None
+            accepted = standalone or (
+                ratio is not None and 1.0 / PITCH_CONTEXT_MARGIN <= ratio <= PITCH_CONTEXT_MARGIN
+            )
+            if accepted and standalone:
+                self._pitch_trusted_f0s.append(estimate.f0_hz)
+            if not accepted:
+                estimate = PitchEstimate(
+                    None,
+                    estimate.confidence,
+                    False,
+                    estimate.window_duration_s,
+                    prior_override=estimate.prior_override,
+                )
+        if estimate.voiced and estimate.f0_hz is not None:
+            self._pitch_prior_f0 = estimate.f0_hz
+            self._pitch_prior_silence_s = 0.0
+        else:
+            # Silence accounting must not be gated on the prior still being
+            # set: a release can null the prior while trusted anchors live
+            # (the released frame's free re-estimate demotes or reads
+            # unvoiced), and a gated counter then froze — the anchors
+            # survived ANY silence and accepted moderate frames across
+            # phrase boundaries against minutes-old context.
+            self._pitch_prior_silence_s += self.config.packet_duration_s
+            if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
+                self._pitch_prior_f0 = None
+                self._pitch_prior_override_s = 0.0
+                self._pitch_trusted_f0s.clear()
+        return estimate
 
     def _frame_metrics(
         self,

@@ -25,6 +25,28 @@ def test_practice_sends_full_exercise_definition_not_id() -> None:
     assert "config.exercise = state.exercise;" not in source
 
 
+def test_practice_start_freezes_bands_after_the_panel_clear() -> None:
+    """start() freezes the scoring bands into state.take — AFTER
+    clearSessionPanel, which thaws (a freeze before the clear would be
+    silently undone and every take would score against the live bands
+    again). The behavioural half lives in test_home_practice_dom.py
+    (practice_band_freeze.json); this pins the ordering the jsdom harness
+    bypasses by seeding state directly."""
+    source = (STATIC_DIR / "practice.js").read_text()
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+
+    freeze = start_body.index("state.take = {")
+    clear = start_body.index("clearSessionPanel();")
+    assert clear < freeze, "start() must freeze the bands AFTER clearSessionPanel thaws"
+    # The freeze carries the bands AND their load provenance: the recap's
+    # band-less reason must be the take's own, not the latest refresh's.
+    assert "targetLoadFailed: state.targetLoadFailed," in start_body
+    assert "takeLoadFailed()" in source
+    # And the thaw sites the freeze depends on: resolution of the take's story
+    # (clearSessionPanel) and recap-less failure paths (resetTransport).
+    assert source.count("state.take = null;") == 2
+
+
 def test_practice_locks_exercise_selector_while_running() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
@@ -140,10 +162,12 @@ def test_practice_band_text_starts_neutral_until_targets_load() -> None:
     assert 'ui.resTargetText = el("span"' in source
     assert source.count('text: "—"') >= 2
 
-    # loadTarget fills the pitch readout: the real band, or "Not targeted" for
-    # a tracking-only profile (the else branch keeps the loading "—" unambiguous).
-    assert "ui.targetText.textContent = Math.round(t.low)" in source
-    assert 'ui.targetText.textContent = "Not targeted"' in source
+    # The aside renders through renderTargetAside — from the TAKE-SCOPED band
+    # view (takeBands) — and stays quiet until the first load resolves, so
+    # the boot "—" never becomes an assertion about an unknown profile.
+    assert "if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;" in source
+    assert "Math.round(bands.target.low)" in source
+    assert ': "Not targeted";' in source
 
 
 def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
@@ -155,7 +179,33 @@ def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
 
     assert 'throw new Error("targets fetch failed (" + r.status + ")")' in source
     assert "keeping the current band" in source
-    assert 'setStatus("Couldn\'t load your target band — feedback may use defaults.")' in source
+    # There are no default bands: with a band still loaded the status says the
+    # take scores against the LAST band; with none it says the take runs
+    # unscored. The old "may use defaults" copy must not come back.
+    assert "feedback may use defaults" not in source
+    assert "scoring against the last loaded band" in source
+    assert "this take won't score pitch against a band" in source
+
+
+def test_practice_tells_a_failed_target_load_apart_from_tracking_only() -> None:
+    """A failed targets fetch leaves state.target null just like a
+    tracking-only profile — but the two absences must never share copy: the
+    recap said "No pitch band is targeted" (a positive claim about the user's
+    own choice) behind what was actually a fetch error. The flag flips on the
+    catch, clears on success, and picks the honest recap branch; the aside
+    label says "Couldn't load" instead of the loading placeholder."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "targetLoadFailed: false," in source
+    assert "state.targetLoadFailed = true;" in source
+    assert "state.targetLoadFailed = false;" in source
+    # The aside's failure label renders through the take-scoped provenance
+    # (takeLoadFailed), as does the recap's band-less reason — a refresh
+    # outcome that postdates the take must not rewrite the take's story.
+    assert 'takeLoadFailed() ? "Couldn\'t load" : "Not targeted"' in source
+    recap = source[source.index("ui.recapDelta.textContent") :]
+    assert recap.index("takeLoadFailed()") < recap.index("No pitch band is targeted")
+    assert "wasn't scored against a band" in source
 
 
 def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
@@ -244,8 +294,9 @@ def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
     assert '"Practice — " + exercise.title : "Practice — free practice"' in source
     assert "state.client.stop();" in source
     assert "state.client.discard();" not in source
-    on_stopped = "onStopped: function (jobId) { state.heldJobId = jobId || null; finishSession(); }"
-    assert on_stopped in source
+    # The real-take terminal still holds the job and finishes into the recap
+    # (the guard above it covers only the cancelled-startup case).
+    assert "state.heldJobId = jobId || null; finishSession();" in source
     # The held job travels with its recap and clears for the next take.
     assert "heldJobId: state.heldJobId," in source
     assert "state.heldJobId = null;" in source
@@ -345,10 +396,15 @@ def test_practice_discard_deletes_the_held_take() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     discard = source[source.index("function discardSummary") : source.index("function saveSummary")]
-    assert 'fetch(api.deleteSession(held), { method: "DELETE" })' in discard
-    assert "r.status !== 404" in discard
-    assert "console.error" in discard
+    assert "if (held) deleteHeldJob(held);" in discard
     assert "showGauges();" in discard
+    # The shared delete helper (also the cancelled-startup path's) keeps the
+    # loud-log/watchdog contract.
+    helper_start = source.index("function deleteHeldJob")
+    helper = source[helper_start : source.index("function discardSummary")]
+    assert 'fetch(api.deleteSession(jobId), { method: "DELETE" })' in helper
+    assert "r.status !== 404" in helper
+    assert "console.error" in helper
 
 
 def test_practice_owns_its_status_while_running() -> None:
@@ -413,8 +469,15 @@ def test_practice_rail_describes_the_selected_exercise() -> None:
 
     assert "function updateExerciseInfo()" in source
     assert "exercise.summary" in source
-    assert "state.exercise = e.target.value; updateExerciseInfo();" in source
-    assert "no script, no scoring" in source
+    # The change handler tracks the pick (and re-resolves the guided ladder +
+    # feedback fade — covered by the ladder-truthfulness tests below).
+    assert "state.exercise = e.target.value;" in source
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "updateExerciseInfo();" in change
+    # Free practice HAS scoring (the in-band tallies run on every take) —
+    # the copy must not deny it; what free practice lacks is a set exercise.
+    assert "no script, no set exercise" in source
+    assert "no script, no scoring" not in source
 
 
 def test_practice_targets_say_where_the_band_comes_from() -> None:
@@ -441,12 +504,17 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     time (which would punish pauses), and renderSessionStats picks the metric."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # Pitch dwell: per voiced frame in band.
+    # Pitch dwell: per voiced frame in band — against the take's frozen bands
+    # (takeBands), never the live profile pair a mid-take refresh can move.
     assert "state.inTargetS += frameS" in source
-    assert 'L.pitchState(voicedF0, state.target.low, state.target.high) === "in"' in source
+    assert "var scoringBands = takeBands();" in source
+    assert (
+        'L.pitchState(voicedF0, scoringBands.target.low, scoringBands.target.high) === "in"'
+        in source
+    )
     # Resonance dwell: voiced time while the rolling estimate is settled & in
     # zone — gated on voicing and a targeted band so it shares pitch's basis.
-    assert "if (dispView.stable && frame.voiced && state.resonanceTarget)" in source
+    assert "if (dispView.stable && voiced && scoringBands.resonanceTarget)" in source
     assert "state.resStableS += frameS" in source
     assert "state.resInTargetS += frameS" in source
     # A new take starts every counter fresh.
@@ -462,8 +530,11 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     # Labels + values are driven by the per-metric cells helper, and "both" mode
-    # shows pitch% + resonance% side by side (node-tested in sessionCells).
-    assert "L.sessionCells(state.gaugeFields, state)" in source
+    # shows pitch% + resonance% side by side (node-tested in sessionCells). The
+    # cells' band gates read the take's frozen pair, not live profile state.
+    assert "var cells = L.sessionCells(state.gaugeFields, {" in source
+    assert "target: bands.target," in source
+    assert "resonanceTarget: bands.resonanceTarget," in source
     assert "slots[i][1].textContent = cell.label" in source
     assert '"in target"' not in source  # the unattributed legacy label is gone
     # Switching gauges refreshes the labels immediately.
@@ -471,7 +542,7 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     # The recap headline and cells are pitch-attributed; resonance is additive.
     assert '"% pitch in band"' in source
     assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
-    assert "if (state.resonanceTarget && state.resStableS > 0) {" in source
+    assert "if (takeBands().resonanceTarget && state.resStableS > 0) {" in source
     assert '"resonance in zone"' in source
 
 
@@ -539,24 +610,38 @@ def test_practice_ring_labels_its_band_edges() -> None:
     assert "return String(Math.round(hz))" in source
 
 
-def test_practice_renders_guided_session_ladder() -> None:
-    """The guided session ladder is built from the server session_plan through
-    session-plan-logic.js, rendered as a data-block=session_plan rail, advances
-    on save/discard, and offers the free-practice escape hatch."""
+def test_practice_renders_guided_session_in_the_transport_bar() -> None:
+    """The guided session is built from the server session_plan through
+    session-plan-logic.js and lives IN the transport bar: free practice is the
+    default (exercise select + a "Today's session" entry pill), entering swaps
+    the select for a compact stepper in the same slot (the old full-width card
+    rail pushed the gauges below the fold), and the exit control returns to
+    free practice."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # The rail is driven by the pure stage machine, not ad-hoc state.
+    # The controls are driven by the pure stage machine, not ad-hoc state.
     assert "var SP = window.vaSessionPlan;" in source
     assert "SP.normalizePlan(data && data.session_plan)" in source
     assert "SP.createSessionMachine(plan)" in source
-    # A data-block section so saved layouts / DOM tests can find it.
+    # A data-block wrapper so saved layouts / DOM tests can find it.
     assert '"data-block": "session_plan"' in source
-    # The escape hatch and the advance-on-terminal wiring.
-    assert "switch to free practice" in source
+    # Entry is explicit (machine.resume via the pill); the select and the
+    # stepper swap in the same bar slot, so Start/Stop never move.
+    assert "function enterGuidedSession()" in source
+    assert "state.sessionMachine.resume();" in source
+    assert 'ui.exerciseSelect.style.display = v.free ? "" : "none";' in source
+    assert 'ui.stepper.style.display = v.free ? "none" : "";' in source
+    # Prev/next arrows, progress pips, and the exit control (all buttons —
+    # keyboard reachable), plus the advance-on-terminal wiring.
+    assert "function stepStage(delta)" in source
+    assert '"aria-label": "Previous stage"' in source
+    assert '"aria-label": "Next stage"' in source
+    assert 'class: "step-pip step-pip-" + s.status' in source
+    assert "exit to free practice" in source
     assert "function switchToFreePractice()" in source
     assert "advanceStage()" in source
-    # Stage rows are buttons (keyboard reachable), not bare divs.
-    assert 'class: "stage stage-"' in source
+    # The old full-width rung rail must not come back.
+    assert 'class: "stage stage-"' not in source
 
 
 def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
@@ -566,7 +651,7 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     as data-fb on the practice main so CSS fades/hides the gauge zone."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    assert "SP.resolveFeedbackMode(state.feedbackMode, activeStageKind())" in source
+    assert "SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())" in source
     assert 'ui.main.setAttribute("data-fb", effective)' in source
     # Persisted through the shared prefs store (optimistic), like the gauge
     # choice — and per FIELD: the PATCH body names only feedback_mode, so it
@@ -577,15 +662,26 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
     )
     # The old whole-object body (which reset gender_coding on a race) is gone.
     assert "gender_coding: (existing && existing.gender_coding)" not in source
-    # The saved record carries the EFFECTIVE mode (carryover-forced blind), not
+    # The saved record carries the EFFECTIVE mode (carryover-forced blind —
+    # whether the carryover came from the guided rung or a manual pick), not
     # the raw saved preference — the recap snapshot resolves it.
     assert (
-        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, stageKind)"
+        "feedbackMode: SP ? SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())"
         in source
     )
     # The gauge zone / blind card the CSS toggles are present.
     assert 'class: "gauge-zone w-full"' in source
     assert 'class: "blind-card' in source
+    # The selected pill mirrors the EFFECTIVE mode (a forced-blind stage
+    # shows Blind pressed), never the saved mode it will return to.
+    assert "var on = choice.key === effective;" in source
+    # Blind veils every live pitch readout, not just the gauge zone: the
+    # trace section and the session score cells hide with it (the tallies
+    # keep accruing; the recap shows them after).
+    css = Path("web/ui-src/input.css").read_text()
+    assert '.va-practice[data-fb="blind"] section[data-block="trace"]' in css
+    assert '.va-practice[data-fb="blind"] .session-cells' in css
+    assert 'class: "session-cells rule mt-5 pt-5"' in source
     # handlePacket must stay mode-agnostic so tallies accrue in every mode: the
     # feedback mode never gates the sample accumulation.
     handle = source[source.index("function handlePacket") : source.index("function finishSession")]
@@ -602,11 +698,11 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     # M9 split: contour ACCUMULATION runs per packet inside handlePacket (a
     # batched drain must count every frame's verdict or the on-contour %
     # undercounts); only the PAINT is coalesced into renderLive.
-    assert "function ingestExerciseScore(score)" in source
+    assert "function ingestExerciseScore(score, gatedVoiced)" in source
     assert "function renderExerciseContour()" in source
     handle = source[source.index("function handlePacket") : source.index("function renderLive")]
-    assert "ingestExerciseScore(packet.exercise)" in handle, (
-        "contour tallying must stay per-packet in handlePacket"
+    assert "ingestExerciseScore(packet.exercise, voiced)" in handle, (
+        "contour tallying must stay per-packet in handlePacket, gated on voicing"
     )
     render_live_start = source.index("function renderLive")
     render_live = source[render_live_start : source.index("scheduleLiveRender = ")]
@@ -638,6 +734,10 @@ def test_practice_recap_is_ear_first_and_wires_new_record_fields() -> None:
     for field in ("self_rating: state.selfRating", "feedback_mode: s.feedbackMode",
                   "stage_kind: s.stageKind", "plan_id: s.planId"):
         assert field in source, f"Save payload missing {field}"
+    # Plan attribution rides the stage: a free-practice take (stage_kind null)
+    # must not carry plan_id just because a plan exists today — the machine
+    # boots free, so most takes are free.
+    assert "planId: stageKind && state.plan ? state.plan.planId : null," in source
     # The delta compares against the user's loaded recent records (not internet numbers).
     assert "L.recentPercentAverage(state.practiceRecords" in source
     assert "L.percentDelta(summary.percentInTarget, recentAvg)" in source
@@ -661,3 +761,308 @@ def test_practice_surface_emits_all_guided_data_blocks() -> None:
         "summary",         # the ear-first recap
     ):
         assert f'"data-block": "{block}"' in source, f"missing data-block: {block}"
+
+
+def test_practice_session_panel_clears_when_the_recap_resolves() -> None:
+    """The aside's THIS SESSION cells (and the trace) used to keep a resolved
+    take's numbers until the next Start — a discarded take kept narrating
+    "this session" indefinitely. The shared clearSessionPanel() wipe runs on
+    Start (fresh story), on Discard, and on a successful Save."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function clearSessionPanel()" in source
+    clear = source[
+        source.index("function clearSessionPanel()") : source.index("function start()")
+    ]
+    # The wipe covers the tallies, the summary samples, the trace, and the
+    # rendered cells (renderSessionStats reads startMs to pick "—").
+    for line in (
+        "state.startMs = 0;",
+        "state.voicedS = 0;",
+        "state.inTargetS = 0;",
+        "state.resStableS = 0;",
+        "state.pitchSamples = [];",
+        "state.trace = [];",
+        "renderTrace(null);",
+        "renderSessionStats();",
+    ):
+        assert line in clear, f"clearSessionPanel is missing: {line}"
+    # All three lifecycle sites run the wipe.
+    assert source.count("clearSessionPanel();") == 3
+    discard = source[
+        source.index("function discardSummary()") : source.index("var savedAnalysisWatcher")
+    ]
+    assert "clearSessionPanel();" in discard
+    save = source[source.index("function saveSummary()") :]
+    assert "clearSessionPanel();" in save
+
+
+def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
+    """The first voiced frame after silence is junk more often than signal:
+    every consumer in handlePacket (trace slot, dwell tallies, displays,
+    summary samples) must read the gated verdict, not frame.voiced, and the
+    gate must re-arm with the other per-take reducers."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "var voicingGate = L.createVoicingGate(2);" in source
+    handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
+    assert "voicingGate.accept(!!frame.voiced)" in handle
+    # No consumer bypasses the gate: the raw flag is read once, by the gate.
+    assert handle.count("frame.voiced") == 1
+    assert source.count("voicingGate.reset();") == 2  # start() + resetTransport()
+    # The exercise-contour tally is a consumer too: the server scores from the
+    # raw (ungated) frame, so the gate verdict travels into the ingest and a
+    # refused pitch-metric frame drops its verdict and plots a gap.
+    ingest_start = source.index("function ingestExerciseScore")
+    ingest = source[ingest_start : source.index("function renderExerciseContour")]
+    assert 'score.metric === "pitch_hz" && !gatedVoiced' in ingest
+
+
+def test_practice_start_is_single_shot_through_the_startup_window() -> None:
+    """`running` only flips true on the server's started ack, so a second Start
+    click during the async startup window (mic permission + WS handshake) used
+    to create a second RealtimeClient — two mic streams feeding the same
+    reducers. The guard must cover the window with a `starting` flag, disable
+    the button at click time, and settle the flag on every terminal path."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start = source.index("function start()")
+    body = source[start : source.index("function stop()")]
+    assert "if (state.running || state.starting || !window.RealtimeClient) return;" in body
+    # The flag, the button, AND the exercise select flip before any async work
+    # begins — the select used to stay live through the multi-second startup
+    # window, so a pick there relabelled a take armed for the old exercise.
+    guard = body.index("state.starting = true;")
+    assert body.index("ui.startBtn.disabled = true;") > guard
+    assert body.index("ui.exerciseSelect.disabled = true;") > guard
+    assert body.index("clearSessionPanel();") > guard
+    # Belt over braces: a programmatic change event during a take (the select
+    # is disabled, so no user can fire one) is refused and resynced.
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "if (state.running || state.starting || state.finishing)" in change
+    assert "e.target.value = state.exercise;" in change
+    # showGauges (called later in start()) must not re-enable the button
+    # mid-startup, and both terminal paths settle the flag.
+    assert "ui.startBtn.disabled = state.running || state.starting;" in source
+    assert "state.running = true; state.starting = false;" in source
+    reset = source.index("function resetTransport(")
+    assert "state.starting = false;" in source[reset : source.index("function handlePacket(")]
+
+
+def test_practice_stop_is_single_shot_through_the_finishing_window() -> None:
+    """The stop round trip runs seconds, and a second impatient Stop click
+    used to re-run the body — un-freezing the stoppedAtMs snapshot (the recap
+    and the saved duration then inflate by the wait) and sending a duplicate
+    stop control frame. The guard covers the window; the button locks at the
+    click."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    stop_body = source[source.index("function stop()") : source.index("function resetTransport(")]
+    assert "if (!state.running || state.finishing || !state.client) return;" in stop_body
+    lock = stop_body.index("state.finishing = true;")
+    assert stop_body.index("ui.stopBtn.disabled = true;") > lock
+    # The freeze happens once, inside the guarded body.
+    assert stop_body.count("state.stoppedAtMs = Date.now();") == 1
+
+
+def test_practice_save_and_discard_lock_together_while_a_save_is_in_flight() -> None:
+    """A Discard click during an in-flight save advanced the ladder twice and
+    deleted the held job out from under the analysis the save had just
+    submitted. Both buttons lock on Save; a failed save re-opens both; a fresh
+    recap re-arms both."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    save = source[source.index("function saveSummary()") :]
+    lock = save.index("ui.saveBtn.disabled = true;")
+    assert save.index("ui.discardBtn.disabled = true;") > lock
+    # The catch (retryable failure) re-enables both.
+    fail = save.index('console.error("Practice save failed", err);')
+    assert save.index("ui.saveBtn.disabled = false;", fail) > fail
+    assert save.index("ui.discardBtn.disabled = false;", fail) > fail
+    # finishSession arms a fresh recap with both buttons live.
+    finish_start = source.index("function finishSession()")
+    finish = source[finish_start : source.index("function recapDeltaText(")]
+    assert "ui.saveBtn.disabled = false;" in finish
+    assert "ui.discardBtn.disabled = false;" in finish
+
+
+def test_practice_ladder_locks_and_manual_picks_switch_to_free() -> None:
+    """Two guided-ladder truthfulness guards. (1) The rail is read-only while a
+    take runs or a recap decision pends — a rung click mid-recap used to make
+    Save mark the never-practiced rung done. (2) A manual exercise pick that
+    diverges from the active rung drops to free practice, so a save can't
+    record another stage's stage_kind/plan_id against it."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function railLocked()" in source
+    assert (
+        "return state.running || state.starting || state.finishing || !!state.lastSummary;"
+        in source
+    )
+    # Every machine entry point guards on the lock (stepper arrows, session
+    # entry, exit-to-free), and the controls render disabled while locked.
+    assert source.count("if (!state.sessionMachine || railLocked()) return;") == 3
+    assert "ui.sessionEntryBtn.disabled = locked;" in source
+    assert "ui.stepPrev.disabled = locked || v.activeIndex <= 0;" in source
+    assert "ui.stepNext.disabled = locked || v.activeIndex >= v.stages.length - 1;" in source
+    assert "ui.freePracticeLink.disabled = locked;" in source
+    # The select's change handler switches the machine to free on a divergent
+    # pick (outside a pending recap, whose advance must land on the practiced rung).
+    change = source[source.index("ui.exerciseSelect = el(") : source.index("ui.exerciseTitle")]
+    assert "state.sessionMachine.switchToFree();" in change
+    assert "!state.lastSummary" in change
+
+
+def test_practice_manual_carryover_pick_still_practices_blind() -> None:
+    """Ear-first is part of what a carryover exercise IS: feedback forcing (and
+    the recorded feedback_mode) resolve against the machine rung's kind OR the
+    picked exercise's own stage_kind, while the recorded stage_kind stays
+    machine-only so free-practice takes carry stage_kind: null."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "function effectiveStageKind()" in source
+    assert "SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind())" in source
+    assert "SP.stageForcesBlind(effectiveStageKind())" in source
+    # The record's stage_kind still comes from the machine snapshot alone.
+    finish_start = source.index("function finishSession()")
+    finish = source[finish_start : source.index("function recapDeltaText(")]
+    assert "var stageKind = activeStageKind();" in finish
+    assert "stageKind: stageKind," in finish
+
+
+def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
+    """A tracking-only profile returns targets.pitch = null, but the surface
+    used to keep a hardcoded 145-175 default: the ring drew a band the user
+    never set, verdicts/tallies scored against it, and Save recorded its edges
+    plus a fabricated percentage. A null band must flow through every consumer,
+    exactly like the resonance target already does."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    # No hardcoded fallback band anywhere.
+    assert "low: 145" not in source
+    assert "target: null," in source
+    # The tracking-only branch clears the band, not just the label.
+    assert "state.target = null;" in source
+    # Verdicts and dwell tallies gate on a real band (the take's frozen pair —
+    # takeBands falls back to the live profile pair between takes).
+    verdict = "return band ? L.pitchState(v, band.low, band.high) : null;"
+    assert verdict in source
+    handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
+    assert "scoringBands.target &&" in handle
+    # The summary passes the nullable band through, and the recap copy has an
+    # explicit band-less branch instead of a 0% headline.
+    assert "takeTarget ? takeTarget.low : null," in source
+    assert "No pitch band is targeted" in source
+    # Save sends the band snapshotted at finish (nullable), never live state.
+    assert "target_low: s.targetLow," in source
+    assert "target_high: s.targetHigh," in source
+
+
+def test_practice_stops_the_take_when_navigating_away() -> None:
+    """Routing to another surface mid-take used to leave the microphone hot
+    with no visible transport (the sticky bar lives inside #practice-view).
+    Leaving now stops the take — the audio finalizes into a held job and the
+    recap waits in the hidden view — while a startup-phase leave records the
+    cancel intent BEFORE the client stop, so no terminal can mistake it."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    handler = source[source.index('window.addEventListener("hashchange"') :]
+    handler = handler[: handler.index("});") + 3]
+    assert "if (isActive()) { activate(); return; }" in handler
+    assert "state.client && (state.running || state.starting) && !state.finishing" in handler
+    assert "stop();" in handler
+    # The token precedes the stop: a started ack racing the stop clears
+    # `starting`, so the intent must live somewhere the ack cannot erase.
+    token = handler.index("state.cancelStartup = true;")
+    assert handler.index("state.client.stop();") > token
+
+
+def test_practice_startup_leave_cancels_instead_of_minting_a_recap() -> None:
+    """A leave during the startup window used to reach onStopped like a real
+    take: a phantom '0:00 practiced' recap the user had to Discard before
+    Start unlocked. Every terminal now treats `starting` still set OR the
+    cancelStartup token as a cancelled startup — the minted job (if any) is
+    deleted and the transport resets; no recap, nothing to decide about. The
+    token also covers the ack-crossing window where the server answers start
+    before reading the stop: onStarted refuses to arm a cancelled startup,
+    and the too-short error frame a zero-audio stop provokes resets with the
+    cancel copy instead of blaming a recording that never existed."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+    started = start_body.index("onStarted: function () {")
+    assert "state.cancelStartup) return;" in start_body[started:]
+    stopped = start_body.index("onStopped: function (jobId) {")
+    cancel = start_body.index("if (state.starting || state.cancelStartup) {", stopped)
+    assert start_body.index("if (jobId) deleteHeldJob(jobId);", cancel) > cancel
+    assert start_body.index('resetTransport("Practice take cancelled.");', cancel) > cancel
+    # finishSession only runs past the cancel guard, on the other terminals too.
+    discarded = start_body.index("onDiscarded: function () {")
+    assert "if (state.starting || state.cancelStartup) { resetTransport(" in start_body[discarded:]
+    error = start_body.index("onError: function (msg) {")
+    assert "if (state.cancelStartup) { resetTransport(" in start_body[error:]
+    # The cancel path and Discard share one held-job delete (watchdog-backed).
+    assert "function deleteHeldJob(jobId)" in source
+    # The token is single-take: resetTransport retires it, start() refuses to
+    # inherit one (onStarted would refuse to arm the fresh take).
+    assert "state.cancelStartup = false;" in source
+
+
+def test_practice_client_terminals_are_identity_guarded() -> None:
+    """A superseded client's terminals can land arbitrarily late — the
+    canonical case is a startup abandoned during the mic-permission prompt,
+    whose getUserMedia rejection fires whenever the prompt resolves, possibly
+    after a NEWER take started. Unguarded, that stale rejection reset the new
+    take's transport under it: running=true with state.client null — a hot
+    mic whose Stop (and leave-stop) were both dead. Every callback and the
+    start-promise catch act only while THIS client is still state.client."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    start_body = source[source.index("function start()") : source.index("function stop()")]
+    # One identity check per callback and the start-promise catch: onStarted
+    # folds its token check into the same guard; stopped/discarded/error/
+    # status/catch carry the bare identity form.
+    assert "if (state.client !== client || state.cancelStartup) return;" in start_body
+    assert start_body.count("if (state.client !== client) return;") == 5
+    # The client is captured in the closure and only then published.
+    assert "var client = null;" in start_body
+    assert "client = window.RealtimeClient.create({" in start_body
+    assert "state.client = client;" in start_body
+    assert "Promise.resolve(client.start(" in start_body
+
+
+def test_practice_empty_take_discard_does_not_complete_a_rung() -> None:
+    """Save hides for an empty take (no voiced audio), leaving Discard as the
+    recap's only exit — and Discard advanced the ladder unconditionally, so
+    an accidental Start/Stop marked a guided rung done that was never sung.
+    A discarded REAL take still advances (practiced, not kept); an empty one
+    only dismisses."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    discard = source[source.index("function discardSummary()") :]
+    discard = discard[: discard.index("\n  }") + 4]
+    # The practiced check reads sampleCount BEFORE lastSummary is nulled.
+    practiced = discard.index("state.lastSummary.summary.sampleCount > 0")
+    assert discard.index("state.lastSummary = null;") > practiced
+    assert "if (practiced) advanceStage();" in discard
+    assert "advanceStage(); //" not in discard  # the unconditional form is gone
+
+
+def test_practice_ladder_announces_session_completion() -> None:
+    """view().complete existed but nothing consumed it — finishing every stage
+    read as a silently dead session. The sidebar context carries the terminal
+    copy in guided mode, and the entry pill wears the progress/complete tag in
+    free mode."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert "Session complete — every stage is done." in source
+    assert "v.complete" in source
+    assert '" · complete ✓"' in source
+
+
+def test_practice_feedback_control_is_labeled() -> None:
+    """Two unlabeled segmented controls sat side by side; nothing said which
+    one fades the gauges (the prototype labels it "Feedback")."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    assert 'text: "Feedback" }' in source

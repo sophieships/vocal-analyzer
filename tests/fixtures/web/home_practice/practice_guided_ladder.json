@@ -23,5 +23,6 @@
       }
     }
   },
-  "practice": { "packets": [] }
+  "practice": { "packets": [] },
+  "clicks": [".session-entry"]
 }

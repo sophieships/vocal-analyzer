@@ -652,25 +652,76 @@ def test_home_inflight_progress_patches_the_row_in_place(
 def test_practice_contour_tally_counts_every_packet_in_a_batch(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """The on-contour tally must count EVERY packet's verdict, even when the
-    packets arrive as one synchronous batch that coalesces into a single paint.
+    """The on-contour tally must count EVERY gate-accepted packet's verdict —
+    and ONLY those — even when the packets arrive as one synchronous batch
+    that coalesces into a single paint.
 
-    The scenario drives three score frames in one tick (exactly how
-    realtime-client fans out a packet_batch) with the middle one out of
-    tolerance: the correct tally is 2/3 -> 67%. A regression that tallies in
-    the coalesced paint path (only the latest packet of the frame) would read
-    100% — the M9 undercount this test pins.
+    The scenario drives four score frames in one tick (exactly how
+    realtime-client fans out a packet_batch). The first voiced frame carries
+    a junk octave-doubled miss — the onset garbage the voicing gate refuses —
+    so the tally counts the three later verdicts (hit/miss/hit) -> 67%. A
+    regression that ingests the gated frame reads 2/4 -> 50%; one that
+    tallies in the coalesced paint path (only the latest packet of the
+    frame) reads 100% — the M9 undercount.
     """
     dom = _render(rendered_scenarios, "practice_contour_batch.json")
     assert 'data-block="exercise_contour"' in dom, "exercise contour strip missing"
     assert "on contour 67%" in dom, (
-        "the contour tally must aggregate all packets in a coalesced batch, "
-        "not just the frame's latest packet"
+        "the contour tally must count every gate-accepted packet in a "
+        "coalesced batch (50% means the gated onset miss was ingested; "
+        "100% means only the frame's latest packet was tallied)"
     )
     # A DOM write that moved from per-packet into the coalesced renderLive
     # (M9) must still paint: the aside level readout shows the last packet's
     # rms_dbfs (-18 dBFS in this scenario).
     assert "-18.0 dBFS" in dom, "the coalesced renderLive did not paint the level readout"
+
+
+def test_practice_take_scores_against_the_bands_it_started_with(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A targets refresh landing mid-take must not move the scoring band.
+
+    The scenario starts a take under 165-255, switches the live band to
+    300-400 after packet 3 (exactly what a resolving loadTarget() does —
+    activate() fires one on every revisit), and keeps singing ~200 Hz. All
+    scoring reads the frozen pair: the recap headline says 100% pitch in
+    band. A regression back to live-band scoring reads the post-switch
+    frames out of band (aside 40%) and summarizes against 300-400
+    (headline 0%).
+    """
+    dom = _render(rendered_scenarios, "practice_band_freeze.json")
+    assert "100% pitch in band" in dom, (
+        "the recap must score against the band the take started with, "
+        "not the band a mid-take refresh moved to"
+    )
+    assert "40%" not in dom, (
+        "the dwell tally switched scoring bands mid-take (packets after the "
+        "refresh were scored against the new live band)"
+    )
+    # The aside narrates the FROZEN pair too: the refresh's re-render lands
+    # mid-take, and a sidebar asserting the new 300-400 band while samples
+    # score against 165-255 reads as a scoring bug.
+    assert ">165\u2013255 Hz<" in dom, "the aside must keep showing the take's frozen band"
+    assert "300\u2013400" not in dom, "the aside leaked the mid-take refreshed band"
+
+
+def test_practice_bandless_recap_narrates_the_takes_own_provenance(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A tracking-only take (explicit target: null) whose targets REFRESH
+    fails mid-take: the recap must tell the take's own frozen story — the
+    profile targets no band — not the failure that happened after the
+    samples were already scored band-less. The headline carries no %, and
+    the aside reads 'Not targeted', never 'Couldn't load'."""
+    dom = _render(rendered_scenarios, "practice_bandless_recap_provenance.json")
+    assert "No pitch band is targeted" in dom, "band-less recap copy missing"
+    assert "couldn't be loaded" not in dom, (
+        "the recap blamed a load failure that postdates the take's scoring"
+    )
+    assert "% pitch in band" not in dom, "a band-less take must not carry an in-band %"
+    assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
+    assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
 
 def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
@@ -700,27 +751,31 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
 
 
-def test_practice_guided_ladder_renders_from_session_plan(
+def test_practice_guided_session_enters_from_the_transport_pill(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """A server session_plan renders the guided ladder: four ordered stage
-    rungs (warmup active, the rest upcoming), the plan title/rationale, and the
-    'switch to free practice' escape hatch. The active rung also arms its
-    exercise, so the carryover rung's 'no gauges' meta is visible.
+    """A server session_plan renders the 'Today's session' entry pill in the
+    transport bar; the scenario clicks it, which swaps the exercise select for
+    the compact stepper: stage 1/4 (the warmup) active, four progress pips,
+    the plan narrative in the sidebar, and the exit-to-free control. Entering
+    also arms the active stage's exercise.
     """
     dom = _render(rendered_scenarios, "practice_guided_ladder.json")
-    assert 'data-block="session_plan"' in dom, "session ladder block missing"
-    assert "Today's session" in dom, "ladder kicker missing"
+    assert 'data-block="session_plan"' in dom, "session controls block missing"
+    assert "Today's session" in dom, "entry pill label missing"
+    # The click entered guided mode: the stepper shows the active stage.
+    assert "1/4 · Warmup — straw hum" in dom, "stepper label missing the active stage"
+    assert dom.count('class="step-pip step-pip-') == 4, "expected four progress pips"
+    assert 'class="step-pip step-pip-active"' in dom, "the first pip should be active"
+    assert dom.count('class="step-pip step-pip-upcoming"') == 3, "remaining pips upcoming"
+    assert 'aria-label="Previous stage"' in dom and 'aria-label="Next stage"' in dom
+    # The plan narrative (title + rationale) lands in the sidebar context.
     assert "Bright &amp; steady" in dom or "Bright & steady" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
-    # Four stage rungs: the first (warmup) active, the others upcoming.
-    assert dom.count('class="stage stage-') == 4, "expected four ladder rungs"
-    assert 'class="stage stage-active"' in dom, "the first rung should be active"
-    assert dom.count('class="stage stage-upcoming"') == 3, "remaining rungs should be upcoming"
-    # The carryover rung declares it is ear-first (no gauges).
-    assert "no gauges" in dom, "carryover rung should note it has no gauges"
+    # The warmup stage's meta rides the stepper.
+    assert "warmup · 2 min" in dom, "active stage meta missing"
     # The escape hatch is present.
-    assert "switch to free practice" in dom, "free-practice escape hatch missing"
+    assert "exit to free practice" in dom, "exit-to-free control missing"
 
 
 def test_practice_carryover_stage_forces_blind_over_saved_guide(
@@ -735,6 +790,14 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
     # The control is locked: every mode button disabled with the ear-first hint.
     assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
+    # The selected pill tells the truth: Blind is enacted, so Blind reads
+    # pressed — a disabled Guide showing aria-pressed="true" told the user
+    # (and their screen reader) the opposite of what the gauges were doing.
+    guide_btn = re.search(r"<button[^>]*>Guide</button>", dom)
+    blind_btn = re.search(r"<button[^>]*>Blind</button>", dom)
+    assert guide_btn and blind_btn, "feedback mode buttons missing"
+    assert 'aria-pressed="true"' in blind_btn.group(0), "forced blind must select Blind"
+    assert 'aria-pressed="false"' in guide_btn.group(0), "saved Guide must not read pressed"
 
 
 def test_practice_recap_first_take_copy_when_no_records_exist(

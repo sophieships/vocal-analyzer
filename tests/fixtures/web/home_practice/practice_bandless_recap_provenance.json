@@ -1,0 +1,20 @@
+{
+  "view": "practice",
+  "practice": {
+    "target": null,
+    "durationSeconds": 2,
+    "finish": true,
+    "midStream": {
+      "afterPackets": 3,
+      "targetLoadFailed": true
+    },
+    "packets": [
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.4, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.4, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 201, "duration_s": 0.4, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 199, "duration_s": 0.4, "rms_dbfs": -18 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.4, "rms_dbfs": -18 } }
+    ]
+  },
+  "_comment": "Band-less provenance regression: an explicitly tracking-only profile (target: null — present-but-null, exercising the harness's band-less seeding) records a take, and a targets refresh FAILS mid-take (targetLoadFailed flips true after packet 3). The recap must narrate the take's own frozen story — 'No pitch band is targeted' with no % headline — never the failure that happened after the samples were already scored band-less; the aside reads 'Not targeted', not 'Couldn't load'."
+}

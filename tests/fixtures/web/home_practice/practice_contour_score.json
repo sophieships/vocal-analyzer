@@ -30,6 +30,7 @@
     }
   },
   "practice": {
+    "exercise": "pitch-glide",
     "target": { "low": 165, "high": 255 },
     "packets": [
       { "frame": { "voiced": true, "f0_hz": 186, "duration_s": 0.5, "rms_dbfs": -18 }, "exercise": { "schema_version": "exercise-score-v1", "exercise_id": "pitch-glide", "timestamp_s": 4.0, "metric": "pitch_hz", "target_value": 185, "observed_value": 186, "error": 1, "within_target": true, "score": 0.95, "reasons": ["live_preview", "target_met"] } },

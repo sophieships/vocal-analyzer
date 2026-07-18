@@ -7,7 +7,14 @@ from copy import deepcopy
 import numpy as np
 import pytest
 
-from tests.helpers.streaming_audio import awkward_chunks, sine_wave, timestamped_chunks
+from tests.helpers.streaming_audio import (
+    awkward_chunks,
+    deterministic_noise,
+    harmonic_complex,
+    silence,
+    sine_wave,
+    timestamped_chunks,
+)
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
@@ -243,7 +250,12 @@ def test_streaming_analyzer_loud_continuous_input_never_gates_itself() -> None:
     )
 
     assert packets
-    assert all(packet.frame.voiced for packet in packets)
+    # The very first frame's analysis window is mostly buffer fill (20 ms of
+    # tone in an 80 ms window): its confidence sits under the standalone
+    # voicing bar with no accepted context yet, so it demotes to an honest
+    # gap (PITCH_STANDALONE_CONFIDENCE). The gate under test concerns the
+    # steady state — every frame after the first must stay voiced.
+    assert all(packet.frame.voiced for packet in packets[1:])
 
 
 @pytest.mark.parametrize("sample_rate_hz", [16_000, 48_000])
@@ -265,6 +277,308 @@ def test_streaming_analyzer_handles_common_sample_rates(sample_rate_hz: int) -> 
     assert len(packets) == 5
     assert packets[-1].timestamp_s == pytest.approx(0.080)
     assert packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
+
+
+def _breathy_mix(frequency_hz: float, duration_s: float) -> np.ndarray:
+    """A weak tone buried in noise: voiced in isolation, but only at moderate
+    (~0.5) confidence — the breath/sibilant/aspiration zone the two-tier
+    voicing acceptance triages (PITCH_STANDALONE_CONFIDENCE)."""
+    tone = sine_wave(
+        frequency_hz=frequency_hz, sample_rate_hz=16_000, duration_s=duration_s, amplitude=0.12
+    )
+    noise = deterministic_noise(
+        sample_rate_hz=16_000, duration_s=duration_s, amplitude=0.10, seed=99
+    )
+    return tone.samples + noise.samples
+
+
+def _voiced_series(chunks: list[np.ndarray]) -> list[tuple[float, float | None]]:
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    out: list[tuple[float, float | None]] = []
+    timestamp = 0.0
+    for chunk in chunks:
+        for packet in analyzer.accept_samples(chunk, sample_rate_hz=16_000, timestamp_s=timestamp):
+            out.append(
+                (packet.frame.timestamp_s, packet.frame.f0_hz if packet.frame.voiced else None)
+            )
+        timestamp += len(chunk) / 16_000
+    return out
+
+
+def test_streaming_pitch_never_spikes_on_a_breathy_off_context_tail() -> None:
+    """The spike class from the real-take forensics: a breath/sibilant stretch
+    after real voice reads voiced at moderate confidence with a wild F0
+    (praat: unvoiced). The two-tier acceptance must keep every reading it
+    does emit near the voice's context (the prior may briefly ride the noise
+    near the old pitch — bounded and in-range) and NEVER let the off-context
+    ~430 Hz junk through; once the noise stops corroborating, the tail ends
+    as an honest gap. Pre-rule, the junk read ~430 Hz voiced — the 300-600 Hz
+    towers on the live trace."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    frames = _voiced_series([strong.samples, _breathy_mix(430.0, 0.400)])
+
+    voiced = [f0 for _, f0 in frames if f0 is not None]
+    assert voiced, "expected the real voice to read voiced"
+    # The junk's own ~430 Hz pitch must never appear: every accepted reading
+    # in the breath stretch stays inside the context margin of the real voice
+    # (170 x 1.4 = 238) — the noise may briefly wander NEAR the old pitch,
+    # but it cannot ratchet away from it, and nothing ever spikes the gauge.
+    assert all(f0 <= 240.0 for f0 in voiced), voiced
+
+
+def test_streaming_pitch_moderate_frames_cannot_ratchet_the_context() -> None:
+    """The chain hole from the second real-take forensics: with the last
+    ACCEPTED frame as context, a run of moderate junk corroborated itself —
+    each breath frame within the margin of the previous junk frame, climbing
+    250→350→500 over half a second. The context is now the median of recent
+    STANDALONE-confidence pitches and moderate acceptances never steer it, so
+    a moderate-only ladder (220→300→420, each step within 1.4x of the last)
+    gets exactly one rung: the step near the real voice may read, everything
+    beyond the trusted anchor's margin is refused."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    rungs = [(220.0, 11), (300.0, 12), (420.0, 13)]
+    ladder = np.concatenate(
+        [
+            sine_wave(
+                frequency_hz=freq, sample_rate_hz=16_000, duration_s=0.080, amplitude=0.12
+            ).samples
+            + deterministic_noise(
+                sample_rate_hz=16_000, duration_s=0.080, amplitude=0.10, seed=seed
+            ).samples
+            for freq, seed in rungs
+        ]
+    )
+    frames = _voiced_series([strong.samples, ladder])
+
+    voiced = [f0 for _, f0 in frames if f0 is not None]
+    assert voiced, "expected the real voice to read voiced"
+    # 170 x 1.4 = 238: nothing beyond the trusted anchor's margin may pass,
+    # no matter how gradually the junk ratchets its own corroboration.
+    assert all(f0 <= 240.0 for f0 in voiced), voiced
+
+
+def test_streaming_pitch_keeps_breathy_voice_near_its_own_context() -> None:
+    """The counterpart the flat-threshold alternative would have destroyed:
+    genuinely breathy voice (moderate confidence) that AGREES with the recent
+    accepted pitch stays voiced — context corroborates what confidence alone
+    cannot."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    frames = _voiced_series([strong.samples, _breathy_mix(178.0, 0.160)])
+
+    breathy = [f0 for t, f0 in frames if t >= 0.220]
+    assert breathy, "expected frames in the breathy stretch"
+    assert all(f0 is not None and 150.0 <= f0 <= 200.0 for f0 in breathy), breathy
+
+
+def test_streaming_pitch_off_context_junk_cannot_seed_after_a_pause() -> None:
+    """After a phrase boundary there is no context, so a moderate-confidence
+    frame must clear the standalone bar alone: breathy 430 Hz junk right
+    after silence never reads voiced (and so can never seed the continuity
+    prior with a junk period)."""
+    gap = silence(sample_rate_hz=16_000, duration_s=0.400)
+    frames = _voiced_series([gap.samples, _breathy_mix(430.0, 0.160)])
+
+    assert all(f0 is None for _, f0 in frames), frames
+
+
+def test_streaming_pitch_trusted_anchors_expire_even_without_a_prior() -> None:
+    """A prior release can null _pitch_prior_f0 while trusted anchors live
+    (the released frame's free re-estimate demotes or reads unvoiced). The
+    silence expiry used to be gated on the prior being non-null, so from that
+    state the counter froze and the anchors survived ANY silence — a
+    moderate-confidence phrase minutes later was accepted against stale
+    context. The state is seeded directly: reaching it through audio needs a
+    flip transient collapsing into silence at exactly the release frame,
+    which synthetic fixtures hit only by accident."""
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    for f0 in (170.0, 170.0, 170.0):
+        analyzer._pitch_trusted_f0s.append(f0)
+    analyzer._pitch_prior_f0 = None  # the release-then-demotion terminal state
+
+    gap = silence(sample_rate_hz=16_000, duration_s=0.400)
+    analyzer.accept_samples(gap.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    assert not analyzer._pitch_trusted_f0s, "anchors must expire with the silence"
+
+    frames = [
+        p.frame
+        for p in analyzer.accept_samples(
+            _breathy_mix(175.0, 0.160), sample_rate_hz=16_000, timestamp_s=0.400
+        )
+    ]
+    assert all(not f.voiced for f in frames), (
+        "a moderate post-silence phrase must not be accepted against anchors "
+        "the silence should have retired"
+    )
+
+
+def test_streaming_pitch_partial_context_is_not_a_quorum() -> None:
+    """The median of a split partial deque lands BETWEEN registers — (170,
+    500) reads 335 — and accepted moderate junk that agreed with neither
+    anchor. Until all three anchors have spoken, moderate frames must stand
+    on confidence alone. Seeded directly: a split pair arises in the first
+    two standalone frames of a context lifetime (e.g. one real anchor plus
+    one borderline-standalone breath seed, both observed in real takes)."""
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+    analyzer._pitch_trusted_f0s.append(170.0)
+    analyzer._pitch_trusted_f0s.append(500.0)
+    analyzer._pitch_prior_f0 = None
+
+    frames = [
+        p.frame
+        for p in analyzer.accept_samples(
+            _breathy_mix(430.0, 0.200), sample_rate_hz=16_000, timestamp_s=0.0
+        )
+    ]
+    assert all(not f.voiced for f in frames), (
+        "moderate junk between two split anchors must not ride their median"
+    )
+
+
+def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
+    """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
+    to double the live F0 (a sustained spike on the gauge/trace). The analyzer
+    feeds each frame the previous voiced estimate, so the continuity prior
+    keeps the reading at the true period through a TRANSIENT flip (the
+    onset/vowel-transition case the prior exists for — under the
+    PITCH_PRIOR_MAX_OVERRIDE_S hold budget)."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.080)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    packets = analyzer.accept_samples(
+        strong.samples, sample_rate_hz=16_000, timestamp_s=0.0
+    ) + analyzer.accept_samples(
+        np.concatenate([flipped.samples, strong.samples]),
+        sample_rate_hz=16_000,
+        timestamp_s=0.200,
+    )
+
+    voiced = [p.frame.f0_hz for p in packets if p.frame.voiced and p.frame.f0_hz is not None]
+    assert len(voiced) >= 10
+    # Every voiced frame — including all of the harmonic-flipped stretch —
+    # stays at the fundamental; none escapes to the octave above.
+    assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
+
+
+def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
+    """A genuine jump UP an octave leaves a real autocorrelation peak at the
+    old period (twice the new one), so per-frame the near-tie would hold the
+    old reading forever — the wedge PITCH_PRIOR_MAX_OVERRIDE_S exists to
+    break. After the hold budget the prior is released and the estimate must
+    snap to the voice, not stay at the seeded octave until a phrase boundary."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(after.samples, sample_rate_hz=16_000, timestamp_s=0.200)
+
+    voiced = [
+        (p.frame.timestamp_s, p.frame.f0_hz)
+        for p in packets
+        if p.frame.voiced and p.frame.f0_hz is not None
+    ]
+    assert voiced, "expected voiced frames after the jump"
+    # Budget: ~80 ms for the analysis window to clear the old audio, then the
+    # 100 ms override hold. Everything past 200 ms into the new note must
+    # read the new octave — and stay there.
+    settled = [f0 for ts, f0 in voiced if ts >= 0.400]
+    assert settled, "expected frames past the release budget"
+    assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
+
+
+def test_streaming_pitch_prior_survives_a_within_phrase_pause() -> None:
+    """The survival side of PITCH_PRIOR_MAX_SILENCE_S (the expiry side is
+    pinned below): a plosive-scale pause — long enough to yield genuinely
+    unvoiced packets, far under the 300 ms phrase boundary — must NOT drop
+    the prior, or the very onset flips the prior exists for (onsets follow
+    pauses) read an octave high again. A regression that clears the prior on
+    the first unvoiced packet reads ~341 on the first voiced frame here."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    pause = silence(sample_rate_hz=16_000, duration_s=0.090)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    frames: list[tuple[bool, float | None]] = []
+    timestamp = 0.0
+    for fixture in (strong, pause, flipped):
+        for packet in analyzer.accept_samples(
+            fixture.samples, sample_rate_hz=16_000, timestamp_s=timestamp
+        ):
+            frames.append((packet.frame.voiced, packet.frame.f0_hz))
+        timestamp += fixture.duration_s
+
+    unvoiced_indices = [i for i, (voiced, _) in enumerate(frames) if not voiced]
+    # The pause must actually register as unvoiced packets, or this test would
+    # silently stop exercising survival (the 80 ms window smears short gaps).
+    assert unvoiced_indices, "expected the pause to yield unvoiced packets"
+    after_pause = [f0 for voiced, f0 in frames[unvoiced_indices[-1] + 1 :] if voiced and f0]
+    assert len(after_pause) >= 3
+    # The onset flip frames right after the pause hold the fundamental. (The
+    # stretch may legitimately release to the octave later — the 160 ms flip
+    # outlasts the override budget — so only the onset is pinned.)
+    assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in after_pause[:3]), after_pause
+
+
+def test_streaming_pitch_override_streak_resets_between_transients() -> None:
+    """The override budget counts CONSECUTIVE disagreement, not lifetime
+    disagreement: a clean frame resets the streak. Without the reset, two
+    separate flip transients pool their override time, the second crosses the
+    budget mid-transient, and the gauge spikes an octave — intermittently,
+    worst in long sessions (the regression reads ~6 octave frames here)."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.160)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    voiced: list[float] = []
+    timestamp = 0.0
+    for fixture in (strong, flipped, strong, flipped, strong):
+        for packet in analyzer.accept_samples(
+            fixture.samples, sample_rate_hz=16_000, timestamp_s=timestamp
+        ):
+            if packet.frame.voiced and packet.frame.f0_hz is not None:
+                voiced.append(packet.frame.f0_hz)
+        timestamp += fixture.duration_s
+
+    assert len(voiced) >= 40
+    assert all(f0 == pytest.approx(170.0, abs=8.0) for f0 in voiced), voiced
+
+
+def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
+    """The continuity prior survives short within-phrase gaps but is dropped
+    once silence outlasts PITCH_PRIOR_MAX_SILENCE_S: an onset frame after a
+    long pause estimates in isolation (here, the flip frame doubles again),
+    proving a stale period cannot pull a whole new phrase."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    gap = silence(sample_rate_hz=16_000, duration_s=0.500)
+    flipped = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    analyzer.accept_samples(gap.samples, sample_rate_hz=16_000, timestamp_s=0.200)
+    packets = analyzer.accept_samples(flipped.samples, sample_rate_hz=16_000, timestamp_s=0.700)
+
+    voiced = [p.frame.f0_hz for p in packets if p.frame.voiced and p.frame.f0_hz is not None]
+    assert voiced, "expected voiced frames after the pause"
+    # Without the (expired) prior the flipped spectrum reads an octave high —
+    # the isolated-estimate behaviour test_pitch.py pins directly.
+    assert voiced[0] == pytest.approx(340.0, abs=8.0)
 
 
 def test_streaming_analyzer_scores_configured_exercise_frames() -> None:

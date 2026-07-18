@@ -11,6 +11,27 @@ from vocal_analyzer.realtime.models import RealtimeReasonCode
 
 PITCH_PREVIEW_SOURCE: RealtimeReasonCode = "live_preview"
 
+# Continuity prior against octave flips. On frames where a higher harmonic
+# momentarily dominates the fundamental (voicing onsets, some vowel
+# transitions), the global autocorrelation maximum sits at a FRACTION of the
+# true period and the estimate jumps an octave (or more) for a stretch of
+# frames — a sustained spike on every live consumer. Voice pitch is continuous
+# at a 20 ms cadence (even a deliberate octave glide moves ~7% per frame), so
+# when a peak near the PREVIOUS frame's period is nearly as strong as the
+# global maximum, the near-prior peak is taken as the true period and wins.
+#
+# The near-tie cannot tell every genuine change apart on a single frame. A
+# jump to an unrelated pitch does get through at once: the prior window then
+# holds no local maximum at all (only flanks of peaks outside it) and the
+# prior stands down. But a genuine octave-UP jump leaves a real peak at the
+# old period — every periodic signal peaks at twice its period — so the
+# near-tie keeps passing forever. The caller must therefore bound how long
+# the prior may keep overriding the frame's own strongest period
+# (``PitchEstimate.prior_override`` reports each override; see
+# ``analyzer.PITCH_PRIOR_MAX_OVERRIDE_S`` for the release rule).
+CONTINUITY_LAG_WINDOW = 0.25  # search ± this fraction around the prior period
+CONTINUITY_PREFERENCE = 0.75  # prior peak must be at least this share of the max
+
 
 @dataclass(frozen=True)
 class PitchEstimate:
@@ -21,6 +42,10 @@ class PitchEstimate:
     voiced: bool
     window_duration_s: float
     source: RealtimeReasonCode = PITCH_PREVIEW_SOURCE
+    # True when the continuity prior displaced the frame's own strongest
+    # period. Streaming callers count consecutive overrides to release a
+    # prior that keeps out-voting the signal (see CONTINUITY_* above).
+    prior_override: bool = False
 
 
 def _require_finite(name: str, value: float) -> float:
@@ -43,6 +68,46 @@ def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
     return np.fft.irfft(power, n=fft_size)[: len(samples)]
 
 
+def _prefer_prior_lag(
+    normalized: np.ndarray,
+    lag_index: int,
+    *,
+    prior_lag: float,
+    min_lag: int,
+    max_lag: int,
+    min_confidence: float,
+) -> int:
+    """De-octave a candidate lag using the previous frame's period.
+
+    Returns the strongest lag near ``prior_lag`` when it is a near-tie with the
+    global maximum (see CONTINUITY_* above); otherwise the global ``lag_index``
+    stands. A stale/wrong prior escapes on the same rule: the true peak then
+    dominates the prior neighbourhood's, failing the near-tie test.
+    """
+    lo = max(min_lag, int(np.floor(prior_lag * (1.0 - CONTINUITY_LAG_WINDOW))))
+    hi = min(max_lag, int(np.ceil(prior_lag * (1.0 + CONTINUITY_LAG_WINDOW))))
+    if lo > hi or lo <= lag_index <= hi:
+        return lag_index
+    # Only a true local maximum may stand in for the prior period. The raw
+    # argmax of the window is often a *flank* of a peak just outside it (a
+    # nearby genuine pitch change leaves no peak inside the window at all),
+    # and a flank's height says nothing about a period — near-ties measured
+    # on flanks kept the prior in charge of frames it had no claim to.
+    segment = normalized[lo : hi + 1]
+    peaks = np.flatnonzero(
+        (segment >= normalized[lo - 1 : hi]) & (segment >= normalized[lo + 1 : hi + 2])
+    )
+    if len(peaks) == 0:
+        return lag_index
+    prior_index = lo + int(peaks[np.argmax(segment[peaks])])
+    prior_value = float(normalized[prior_index])
+    if prior_value < min_confidence:
+        return lag_index
+    if prior_value >= CONTINUITY_PREFERENCE * float(normalized[lag_index]):
+        return prior_index
+    return lag_index
+
+
 def estimate_f0(
     samples: np.ndarray,
     *,
@@ -51,8 +116,14 @@ def estimate_f0(
     pitch_ceiling_hz: float = 600.0,
     min_confidence: float = 0.30,
     min_rms: float = 1e-4,
+    previous_f0_hz: float | None = None,
 ) -> PitchEstimate:
-    """Estimate preview F0 with FFT-based normalized autocorrelation."""
+    """Estimate preview F0 with FFT-based normalized autocorrelation.
+
+    ``previous_f0_hz`` (the last voiced estimate, when the caller streams
+    frames) engages the octave-flip continuity prior; ``None`` estimates the
+    frame in isolation, exactly as before.
+    """
     if sample_rate_hz <= 0:
         raise ValueError("sample_rate_hz must be positive")
     pitch_floor_hz = _require_finite("pitch_floor_hz", pitch_floor_hz)
@@ -96,7 +167,35 @@ def estimate_f0(
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
     lag_index = min_lag + int(np.argmax(search))
+    prior_override = False
+    if previous_f0_hz is not None and isfinite(previous_f0_hz) and previous_f0_hz > 0:
+        preferred = _prefer_prior_lag(
+            normalized,
+            lag_index,
+            prior_lag=sample_rate_hz / previous_f0_hz,
+            min_lag=min_lag,
+            max_lag=max_lag,
+            min_confidence=min_confidence,
+        )
+        prior_override = preferred != lag_index
+        lag_index = preferred
     confidence = _clamp_confidence(float(normalized[lag_index]))
+    # The winner must be a true local maximum. A non-peak winner can only
+    # happen at a search-range edge (an interior argmax beats both neighbours
+    # by construction): the argmax rode the flank of a period peak OUTSIDE
+    # [min_lag, max_lag], i.e. the voice itself is out of bounds. Reporting
+    # the edge lag would clamp that voice exactly TO the bound — at high
+    # confidence, for as long as it holds (sr/bound divides evenly at common
+    # rates, so the range check below cannot catch it). main rejected these
+    # frames by accident: its unconditional parabola extrapolated the edge
+    # lag out of range. Reject the flank on purpose instead.
+    if not (
+        normalized[lag_index] >= normalized[lag_index - 1]
+        and normalized[lag_index] >= normalized[lag_index + 1]
+    ):
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
     lag_estimate = float(lag_index)
     if 1 <= lag_index < len(normalized) - 1:
         denominator = (
@@ -108,9 +207,15 @@ def estimate_f0(
             )
 
     if confidence < min_confidence:
-        return PitchEstimate(None, confidence, False, window_duration_s)
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
 
     f0_hz = sample_rate_hz / lag_estimate
     if not pitch_floor_hz <= f0_hz <= pitch_ceiling_hz:
-        return PitchEstimate(None, confidence, False, window_duration_s)
-    return PitchEstimate(round(float(f0_hz), 2), confidence, True, window_duration_s)
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
+    return PitchEstimate(
+        round(float(f0_hz), 2), confidence, True, window_duration_s, prior_override=prior_override
+    )

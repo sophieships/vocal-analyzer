@@ -705,6 +705,23 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
 
 
 @pytest.mark.requires_node
+def test_realtime_client_never_arms_a_session_the_consumer_already_stopped() -> None:
+    """A stop() can race the server's started ack (the server answers start
+    before it reads the stop). Two guards keep the crossing harmless: the
+    'started' frame does not emit onStarted once a stop was requested (the
+    consumer already tore its transport intent down — arming it flips a
+    hidden surface live on a session that is stopping), and start()'s
+    continuation stands down instead of wiring the mic and clobbering the
+    'stopping' state back to 'running' (which silenced the stop's give-up
+    timeout: it only fires while state is still 'stopping')."""
+    source = (STATIC_DIR / "realtime-client.js").read_text()
+
+    assert "if (!stopRequested) emit('onStarted', message.config || null);" in source
+    start_body = source[source.index("async function start(") : source.index("function stop()")]
+    open_socket = start_body.index("await openSocket(")
+    assert start_body.index("if (stopRequested) return;", open_socket) > open_socket
+
+
 def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
     """The 30s "still running" hint must survive arming the 120s control timeout.
 
