@@ -180,15 +180,24 @@ def estimate_f0(
         prior_override = preferred != lag_index
         lag_index = preferred
     confidence = _clamp_confidence(float(normalized[lag_index]))
-    lag_estimate = float(lag_index)
-    # Parabolic refinement is only meaningful at a local maximum; at a search
-    # boundary the argmax can land on a flank, where the fitted parabola
-    # extrapolates an arbitrary off-window "peak" instead of interpolating.
-    if (
-        1 <= lag_index < len(normalized) - 1
-        and normalized[lag_index] >= normalized[lag_index - 1]
+    # The winner must be a true local maximum. A non-peak winner can only
+    # happen at a search-range edge (an interior argmax beats both neighbours
+    # by construction): the argmax rode the flank of a period peak OUTSIDE
+    # [min_lag, max_lag], i.e. the voice itself is out of bounds. Reporting
+    # the edge lag would clamp that voice exactly TO the bound — at high
+    # confidence, for as long as it holds (sr/bound divides evenly at common
+    # rates, so the range check below cannot catch it). main rejected these
+    # frames by accident: its unconditional parabola extrapolated the edge
+    # lag out of range. Reject the flank on purpose instead.
+    if not (
+        normalized[lag_index] >= normalized[lag_index - 1]
         and normalized[lag_index] >= normalized[lag_index + 1]
     ):
+        return PitchEstimate(
+            None, confidence, False, window_duration_s, prior_override=prior_override
+        )
+    lag_estimate = float(lag_index)
+    if 1 <= lag_index < len(normalized) - 1:
         denominator = (
             normalized[lag_index - 1] - (2.0 * normalized[lag_index]) + normalized[lag_index + 1]
         )

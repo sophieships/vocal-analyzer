@@ -10,6 +10,7 @@ from tests.helpers.streaming_audio import (
     harmonic_complex,
     silence,
     sine_wave,
+    vowel_like_harmonic,
 )
 from vocal_analyzer.realtime.pitch import (
     PITCH_PREVIEW_SOURCE,
@@ -91,6 +92,63 @@ def test_pitch_bounds_are_honored() -> None:
 
     assert estimate.voiced is False
     assert estimate.f0_hz is None
+
+
+def test_true_pitch_just_below_the_floor_is_unvoiced_not_clamped_to_it() -> None:
+    """A voice just under the floor leaves its period peak outside the search
+    range and only the peak's rising flank at the range edge inside. The flank
+    is tall (the peak is near) but it is not a period: reporting it reads the
+    voice exactly AT the floor, at high confidence, for as long as the voice
+    holds. main rejected these frames by accident (the parabola extrapolated
+    the edge lag out of range); the edge flank must be rejected on purpose."""
+    fixture = sine_wave(frequency_hz=95.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=100.0,
+        pitch_ceiling_hz=300.0,
+    )
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_true_pitch_just_above_the_ceiling_is_unvoiced_not_clamped_to_it() -> None:
+    """The mirror edge: a voice just over the ceiling reads exactly AT the
+    ceiling (16000/250 divides evenly, so the edge lag IS 250.0 and the range
+    check cannot save it). Custom bounds come from user settings, so this
+    clamp contaminated gauges, tallies, and saved summaries."""
+    fixture = vowel_like_harmonic(f0_hz=260.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=150.0,
+        pitch_ceiling_hz=250.0,
+    )
+
+    assert estimate.voiced is False
+    assert estimate.f0_hz is None
+
+
+def test_pitch_just_inside_a_bound_stays_voiced() -> None:
+    """A voice near — but inside — the ceiling keeps its period peak in range:
+    the edge rejection must only swallow flanks, never a real near-bound
+    voice. (A voice at EXACTLY the bound is not pinned here: sub-lag parabolic
+    refinement legitimately flickers it across the inclusive range check by
+    fractions of a Hz, on main exactly as on this branch.)"""
+    fixture = sine_wave(frequency_hz=245.0, sample_rate_hz=16_000, duration_s=0.080)
+
+    estimate = estimate_f0(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        pitch_floor_hz=150.0,
+        pitch_ceiling_hz=250.0,
+    )
+
+    assert estimate.voiced is True
+    assert estimate.f0_hz == pytest.approx(245.0, abs=2.0)
 
 
 def test_rejects_invalid_input() -> None:
