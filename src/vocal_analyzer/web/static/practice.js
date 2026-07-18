@@ -2025,11 +2025,17 @@
 
   function discardSummary() {
     var held = state.lastSummary && state.lastSummary.heldJobId;
+    // A discarded REAL take still completes its rung — the user practiced it
+    // and chose not to keep the numbers. An EMPTY take (no voiced audio; Save
+    // is hidden, so Discard is the only exit) practiced nothing: dismissing
+    // it must not consume the rung, or an accidental Start/Stop marked a
+    // stage done that was never sung.
+    var practiced = !!(state.lastSummary && state.lastSummary.summary.sampleCount > 0);
     state.lastSummary = null;
     if (held) deleteHeldJob(held);
     clearSessionPanel(); // a discarded take's numbers must not linger as "this session"
     showGauges();
-    advanceStage(); // a discarded take still completes its rung — move onward
+    if (practiced) advanceStage();
   }
 
   // Saved-analysis watcher lifecycle. Only one take's analysis is followed at

@@ -1009,6 +1009,23 @@ def test_practice_client_terminals_are_identity_guarded() -> None:
     assert "Promise.resolve(client.start(" in start_body
 
 
+def test_practice_empty_take_discard_does_not_complete_a_rung() -> None:
+    """Save hides for an empty take (no voiced audio), leaving Discard as the
+    recap's only exit — and Discard advanced the ladder unconditionally, so
+    an accidental Start/Stop marked a guided rung done that was never sung.
+    A discarded REAL take still advances (practiced, not kept); an empty one
+    only dismisses."""
+    source = (STATIC_DIR / "practice.js").read_text()
+
+    discard = source[source.index("function discardSummary()") :]
+    discard = discard[: discard.index("\n  }") + 4]
+    # The practiced check reads sampleCount BEFORE lastSummary is nulled.
+    practiced = discard.index("state.lastSummary.summary.sampleCount > 0")
+    assert discard.index("state.lastSummary = null;") > practiced
+    assert "if (practiced) advanceStage();" in discard
+    assert "advanceStage(); //" not in discard  # the unconditional form is gone
+
+
 def test_practice_ladder_announces_session_completion() -> None:
     """view().complete existed but nothing consumed it — finishing every stage
     read as a silently dead session. The sidebar context carries the terminal
