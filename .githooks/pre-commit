@@ -1,25 +1,10 @@
 #!/bin/bash
-# Git pre-commit hook: AGENTS.md sync + user-docs build freshness.
+# Git pre-commit hook: user-docs build freshness, OpenAPI drift, and Ruff.
 set -euo pipefail
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
-SCRIPT_DIR="$PROJECT_ROOT/scripts"
 
 changed_paths=$(git diff --cached --name-only || true)
-
-claude_files_changed=$(echo "$changed_paths" | grep -E "^(CLAUDE|AGENTS)\.md$" || true)
-
-if [ -n "$claude_files_changed" ]; then
-    echo "CLAUDE/AGENTS changes detected — syncing AGENTS.md from CLAUDE.md..."
-    if output=$("$SCRIPT_DIR/sync_agents.sh" 2>&1); then
-        echo "AGENTS.md synced"
-    else
-        echo "Failed to sync AGENTS.md"
-        echo "Error details:"
-        echo "$output"
-        exit 1
-    fi
-fi
 
 # Rebuild the docs site whenever the content, layout, nav, or build
 # script changes. The build output lives under docs/user/build/ (which

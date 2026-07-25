@@ -27,7 +27,7 @@ installs the `web`, `transcribe`, and `neural` extras together.
 | User docs source | `make docs` and docs tests under `tests/test_web/` | `make verify` |
 | Benchmark runner, manifests, tolerances, or baselines | Targeted `tests/test_benchmarks/*`; see `BENCHMARKS.md` | `make verify`, plus benchmark compare workflow when metrics drift |
 | Transcription, neural, perception, or realtime optional paths | Matching engine/web/CLI/API tests; install relevant extras through `make sync` when exercising live paths | `make verify` |
-| Packaging, Makefile, CI, or hooks | `make help` and `bash -n .githooks/pre-commit scripts/sync_agents.sh` (syntax-only smoke) | `make verify` |
+| Packaging, Makefile, CI, or hooks | `make help` and `bash -n .githooks/pre-commit` (syntax-only smoke) | `make verify` |
 
 Full benchmark suites are not part of the default gate. Use `make bench-smoke`
 for the hosted-style public smoke check, and use the full commands in
@@ -86,7 +86,9 @@ exist and can make broad `find` output noisy.
   `test(...)`, `docs(...)`, and `feat(...)`.
 - Keep user-facing language descriptive, never clinical or prescriptive. See
   `docs/user/STYLE.md` for user-doc wording rules.
-- Enable hooks once per clone with `make hooks`; the hook keeps `AGENTS.md` in
-  sync with `CLAUDE.md`, validates changed user docs, and runs Ruff when
+- Agent guidance lives in `AGENTS.md`; `CLAUDE.md` is a one-line
+  `@AGENTS.md` import, so edit only `AGENTS.md`.
+- Enable hooks once per clone with `make hooks`; the hook validates changed
+  user docs, checks the OpenAPI artifact, and runs Ruff when
   staged paths under `src/`, `tests/`, `benchmarks/`, `scripts/`,
   `.github/workflows/`, `pyproject.toml`, or `Makefile` change.
