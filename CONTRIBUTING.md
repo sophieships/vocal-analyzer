@@ -150,9 +150,10 @@ uv run pytest tests/test_web/test_home_practice_dom.py
 - Use `uv run`, Makefile targets, or the `uv run ...` form wrapped by the
   Makefile. Do not use bare `python` or `pytest`.
 - Canonical verification is `make verify`, which warns if repo hooks are not
-  enabled and then runs Ruff and the pytest suite.
-- Ruff is the only static checker today. There is no mypy or Pyright gate, so
-  focused tests are important for dataclass plumbing and typed dictionaries.
+  enabled and then runs Ruff, mypy, and the pytest suite.
+- Static checking is Ruff plus mypy (`make typecheck` → `uv run mypy
+  src/vocal_analyzer`), gated locally by `make verify` and in CI on every
+  Python matrix leg. Config lives in `[tool.mypy]` in `pyproject.toml`.
 - Keep commits small and scoped. Existing commit prefixes include `fix(...)`,
   `test(...)`, `docs(...)`, and `feat(...)`.
 - Keep user-facing language descriptive, never clinical or prescriptive. See

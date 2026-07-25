@@ -1,5 +1,10 @@
 # Metric Model V2
 
+> **Historical (2026-04):** superseded by Metric Model V3. This document is
+> kept as the record of the V2 positions and their compatibility reasoning;
+> it no longer describes pending work. See `metric-model-v3.md` for the
+> current design and `v3-roadmap.md` for how it was implemented.
+
 ## Summary
 
 This document captures the post-compatibility direction for `vocal-analyzer`'s

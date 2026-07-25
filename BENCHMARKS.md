@@ -58,9 +58,9 @@ Local-only private baselines:
 - `gold-standard`: acoustic reference rows with manifest-level expected
   values; v0.5 includes PTDB-TUG pitch, SpAA-LAB formant, synthetic
   KlattGrid formant, and synthetic voice-quality seeded-noise smoke checks
-- `pvqd-pilot`: three PVQD v4 connected-speech rows downloaded on demand from
-  Mendeley Data, verified by file-level SHA256/size metadata, and pinned as
-  `pvqd-pilot-v0.1`. This is natural-speech acoustic coverage for
+- `pvqd-pilot`: the full 296-file PVQD v4 human-rated connected-speech cohort
+  downloaded on demand from Mendeley Data, verified by file-level SHA256/size
+  metadata, and pinned as `pvqd-rated-v0.1`. This is natural-speech acoustic coverage for
   voice-quality/timbre behavior, not perceptual, listener, diagnostic,
   pathology, clinical, or outcome validation
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`
@@ -419,7 +419,7 @@ These generated rows are acoustic pipeline checks only. They do not replace
 natural-speech validation and do not claim perceptual, listener,
 gender-classification, diagnostic, pathology, or clinical validity.
 
-PVQD now provides the registry-pinned `pvqd-pilot-v0.1` natural-speech
+PVQD now provides the registry-pinned `pvqd-rated-v0.1` natural-speech
 voice-quality/timbre baseline outside the v0.5 gold-standard suite. The Zenodo
 Saarbruecken Voice Database mirror remains a CC-BY-4.0 candidate for future
 default or extended voice-quality anchors. Stable Vowel Corpus and Hillenbrand
@@ -453,9 +453,9 @@ gender-classification, or clinical validation claims.
 - `gold-standard-v0.5-clean-provenance` is the active registry-pinned blessed
   baseline for selected acoustic pitch, formant, and synthetic voice-quality
   acoustic checks with clean git provenance and complete review artifacts.
-- `pvqd-pilot-v0.1` is the active registry-pinned natural-speech
-  voice-quality/timbre baseline with clean git provenance and complete review
-  artifacts.
+- `pvqd-rated-v0.1` (296 human-rated files, suite `pvqd-pilot`) is the active
+  registry-pinned natural-speech voice-quality/timbre baseline with clean git
+  provenance and complete review artifacts.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for

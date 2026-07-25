@@ -5,7 +5,7 @@ vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `CLAUDE.md` and specced in `prototypes/INTEGRATION-PLAN.md`.
+summarised in `CLAUDE.md` and specced in `canonical-default-metrics.md`.
 
 ## Surfaces & rendering
 
@@ -103,8 +103,8 @@ CI fails when the committed `dist/app.css` is stale, so contributors can run
 ## Visual-parity decisions (vs the prototypes)
 
 The four prototypes in `prototypes/` are the design reference, not a spec to
-copy verbatim. The 2026-06 parity pass (`prototypes/VISUAL-PARITY-PLAN.md`,
-PRs #349/#353/#354 + the settings/theme polish PR) brought the shipped
+copy verbatim. The 2026-06 parity pass (PRs #349/#353/#354 + the settings/theme polish PR)
+brought the shipped
 surfaces to parity and locked in these deliberate divergences:
 
 - **Studio master–detail library** stays (user decision): the prototype's
