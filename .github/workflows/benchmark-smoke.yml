@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "src/**"
+      # The web layer sits on top of the engine and is never exercised by
+      # the benchmark suites, so web-only PRs skip this workflow.
+      - "!src/vocal_analyzer/web/**"
       - "benchmarks/**"
       - "tests/test_benchmarks/**"
       - "pyproject.toml"
@@ -15,6 +18,7 @@ on:
       - main
     paths:
       - "src/**"
+      - "!src/vocal_analyzer/web/**"
       - "benchmarks/**"
       - "tests/test_benchmarks/**"
       - "pyproject.toml"
