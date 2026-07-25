@@ -67,83 +67,11 @@ Prefer `rg --files` or `git ls-files` for clean navigation. Local ignored
 caches such as `__pycache__/`, `.pytest_cache/`, and benchmark artifacts may
 exist and can make broad `find` output noisy.
 
-## Metric Change Checklist
+## Procedures (extracted to skills)
 
-Metric changes are rarely isolated. Before calling one done, check whether the
-change needs updates in these places:
-
-- extraction or orchestration in `src/vocal_analyzer/engine/`
-- dataclasses, `to_dict`, and `from_dict` compatibility in
-  `src/vocal_analyzer/models/results.py`
-- range/profile policy in `src/vocal_analyzer/models/ranges.py` or
-  `profiles.py`
-- metric display in `src/vocal_analyzer/summaries/metric_registry.py`
-- interpretation text in `src/vocal_analyzer/summaries/interpreter.py`
-- CLI, JSON, Markdown, HTML, and web API output expectations
-- docs registry pointers in `src/vocal_analyzer/web/docs_registry.py`
-- user docs under `docs/user/en/` and regenerated output via `make docs`
-- focused tests plus benchmark normalization/comparison behavior
-
-Whole-recording formants stay the continuity baseline for history, comparisons,
-and benchmarks. Per-vowel analysis is additive.
-
-## DOM Golden Test for the Analyzer Dashboard
-
-`tests/test_web/test_dom_golden.py` pins the rendered structure of the analyzer
-success path. It loads `src/vocal_analyzer/web/static/index.html` into jsdom,
-drives `window._renderResultPayload` with `tests/fixtures/web/analyzer_result.json`,
-and diffs the normalized DOM against `tests/fixtures/web/analyzer_golden.html`.
-
-The test catches structural regressions in the success-path render — missing
-cards, dropped tiles, changed class names, altered visible text, wrong hidden
-flags — and wiring regressions in `renderResultPayload` itself. It does not
-cover canvas-rendered timeline pixels or pixel-level visual changes.
-
-Setup once per clone:
-
-```bash
-make web-golden-install   # installs jsdom under tests/web_golden/node_modules
-```
-
-When the analyzer's rendered structure changes intentionally:
-
-```bash
-make web-golden-update    # regenerates tests/fixtures/web/analyzer_golden.html
-```
-
-Always review the golden diff before committing it. If the test fails without
-an intentional UI change, treat the diff as a regression to fix in the
-rendering code, not a snapshot to re-bless.
-
-## DOM Render Tests for Home and Practice
-
-`tests/test_web/test_home_practice_dom.py` covers the pure-DOM-from-data
-renderers the analyzer golden never exercises: `home.js`'s recordings list
-(the cap, the empty early-out, and the `percent_in_target` practice-row meta
-branch), the other Home blocks rendered via `D.renderLayout`, and `practice.js`'s
-post-Stop session summary (`finishSession`). Live-mic streaming is out of scope —
-only the post-stop DOM is driven, via the `window._practiceTestHooks` hook.
-
-The harness (`tests/web_golden/home_render.mjs`) is a scenario-driven sibling of
-the analyzer golden: it boots the same shell into jsdom, seeds the boot-time
-fetch bodies from a JSON scenario under `tests/fixtures/web/home_practice/`, and
-serializes the chosen surface (`#home-view` or `#practice-view`). Unlike the
-analyzer golden, the assertions are targeted structural checks (counted rows,
-present/absent markers) rather than a committed snapshot, so the tests stay
-pinned to each branch outcome without a re-bless on every incidental class tweak.
-
-These tests use the same jsdom install as the analyzer golden:
-
-```bash
-make web-golden-install   # installs jsdom under tests/web_golden/node_modules
-```
-
-They then run as part of the normal pytest suite (`make test` / `make verify`);
-there is no separate snapshot to regenerate. To run only them:
-
-```bash
-uv run pytest tests/test_web/test_home_practice_dom.py
-```
+- Changing a metric? Follow `.claude/skills/metric-change/SKILL.md`.
+- Touching web UI/render code? Follow `.claude/skills/web-dom-tests/SKILL.md` (DOM
+  goldens, jsdom harnesses, and the SSE watcher harness).
 
 ## Conventions
 

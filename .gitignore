@@ -21,8 +21,10 @@ env/
 *.swo
 *~
 
-# Agent / CLI workspaces (Claude Code runtime state, local settings)
-.claude/
+# Agent / CLI workspaces (Claude Code runtime state, local settings).
+# `.claude/skills/` is the exception: those are committed repo procedure.
+.claude/*
+!.claude/skills/
 
 # OS
 .DS_Store
