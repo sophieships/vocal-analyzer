@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections import deque
+from dataclasses import replace
 
 import numpy as np
 
@@ -24,8 +25,10 @@ from vocal_analyzer.realtime.models import (
     RealtimeStatus,
 )
 from vocal_analyzer.realtime.pitch import (
+    FRAME_PERIODICITY_VOICED_THRESHOLD,
     PitchEstimate,
     estimate_f0,
+    frame_periodicity_at,
     has_lower_octave_spectral_support,
 )
 from vocal_analyzer.realtime.quality import estimate_live_quality
@@ -100,6 +103,18 @@ PITCH_PRIOR_MAX_SILENCE_S = 0.300
 PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
 PITCH_OCTAVE_RATIO_MIN = 1.8
 PITCH_OCTAVE_RATIO_MAX = 2.2
+
+# Bound on how long a spectral conflict may keep marking frames ambiguous.
+# Ambiguous frames are unscored and excluded from rolling pitch, so an
+# unbounded conflict is a scoring outage that freezes the practice gauge's
+# median at a stale value — worse than briefly scoring a genuinely disputed
+# note. One second comfortably covers real dominant-H2 stretches (which
+# resolve in well under a second) while keeping the worst case shorter than a
+# sustained-note exercise. The odd-harmonic gate that ENTERS this state
+# cannot be made stricter instead: any fundamental strong enough to clear a
+# higher threshold also prevents the octave flip that creates the conflict,
+# so a low entry gate plus this bound is the shape of the protection.
+PITCH_SPECTRAL_CONFLICT_MAX_S = 1.0
 
 # Voicing acceptance for the preview F0. The batch engine runs a ~0.45 praat
 # voicing threshold plus octave-cost Viterbi over the whole recording; the
@@ -218,6 +233,7 @@ class StreamingAnalyzer:
         # old-octave display hold expires. While it persists, free estimates
         # are shown but remain ambiguous/unscoreable.
         self._pitch_spectral_conflict_f0: float | None = None
+        self._pitch_spectral_conflict_s = 0.0
         # Trusted context for the two-tier voicing acceptance: the last few
         # standalone-confidence pitches (median = the anchor a moderate frame
         # must corroborate). Shares the prior's silence lifecycle.
@@ -324,10 +340,9 @@ class StreamingAnalyzer:
             return None
         window = self._buffer.window_ending_at(end_sample, PITCH_WINDOW_S)
         min_rms = self._voicing_min_rms()
-        spectral_conflict_active = self._pitch_spectral_conflict_f0 is not None
-        if spectral_conflict_active:
-            assert self._pitch_spectral_conflict_f0 is not None
-            conflict_f0_hz = self._pitch_spectral_conflict_f0
+        conflict_f0_hz = self._pitch_spectral_conflict_f0
+        spectral_conflict_active = conflict_f0_hz is not None
+        if conflict_f0_hz is not None:
             released = estimate_f0(
                 window,
                 sample_rate_hz=self.config.sample_rate_hz,
@@ -344,25 +359,36 @@ class StreamingAnalyzer:
                 released_ratio is not None
                 and 1.0 / PITCH_CONTEXT_MARGIN <= released_ratio <= PITCH_CONTEXT_MARGIN
             )
-            lower_supported = has_lower_octave_spectral_support(
-                window,
-                sample_rate_hz=self.config.sample_rate_hz,
-                lower_f0_hz=conflict_f0_hz,
+            # Staying in conflict requires the same octave relationship that
+            # entering it did: once the voice moves somewhere unrelated (or
+            # goes unvoiced), the H1-vs-H2 ambiguity this state models no
+            # longer describes the signal, and marking those frames would
+            # freeze scoring and the rolling median indefinitely. The time
+            # budget bounds even a persistent octave-shaped conflict — the
+            # protection against sustained dominant H2 is uncertainty for a
+            # bounded moment, not an unbounded scoring outage.
+            still_octave_related = (
+                released_ratio is not None
+                and PITCH_OCTAVE_RATIO_MIN <= released_ratio <= PITCH_OCTAVE_RATIO_MAX
             )
-            if free_agrees_with_lower or not lower_supported:
+            self._pitch_spectral_conflict_s += self.config.packet_duration_s
+            if (
+                free_agrees_with_lower
+                or not still_octave_related
+                or self._pitch_spectral_conflict_s > PITCH_SPECTRAL_CONFLICT_MAX_S
+                or not has_lower_octave_spectral_support(
+                    window,
+                    sample_rate_hz=self.config.sample_rate_hz,
+                    lower_f0_hz=conflict_f0_hz,
+                )
+            ):
                 self._pitch_spectral_conflict_f0 = None
                 spectral_conflict_active = False
                 estimate = released
             else:
                 # The old display hold has ended. Show the free reading, but
                 # retain explicit uncertainty until lower evidence clears.
-                estimate = PitchEstimate(
-                    released.f0_hz,
-                    released.confidence,
-                    released.voiced,
-                    released.window_duration_s,
-                    prior_override=True,
-                )
+                estimate = replace(released, prior_override=True)
         else:
             estimate = estimate_f0(
                 window,
@@ -390,40 +416,28 @@ class StreamingAnalyzer:
                     pitch_ceiling_hz=self.config.pitch_ceiling_hz,
                     min_rms=min_rms,
                 )
-                octave_ratio = (
-                    released.f0_hz / held_f0_hz
-                    if released.voiced
-                    and released.f0_hz is not None
-                    and held.voiced
-                    and held_f0_hz is not None
-                    else None
-                )
+                estimate = released
                 if (
-                    octave_ratio is not None
-                    and PITCH_OCTAVE_RATIO_MIN <= octave_ratio <= PITCH_OCTAVE_RATIO_MAX
+                    held.voiced
+                    and held_f0_hz is not None
+                    and released.voiced
+                    and released.f0_hz is not None
                 ):
-                    assert held_f0_hz is not None
-                    lower_supported = has_lower_octave_spectral_support(
-                        window,
-                        sample_rate_hz=self.config.sample_rate_hz,
-                        lower_f0_hz=held_f0_hz,
-                    )
-                else:
-                    lower_supported = False
-                if lower_supported:
-                    self._pitch_spectral_conflict_f0 = held_f0_hz
-                    # The old display hold ends absolutely here. The free value
-                    # is visible but remains ambiguous while spectral evidence
-                    # still supports the lower candidate.
-                    estimate = PitchEstimate(
-                        released.f0_hz,
-                        released.confidence,
-                        released.voiced,
-                        released.window_duration_s,
-                        prior_override=True,
-                    )
-                else:
-                    estimate = released
+                    octave_ratio = released.f0_hz / held_f0_hz
+                    if (
+                        PITCH_OCTAVE_RATIO_MIN <= octave_ratio <= PITCH_OCTAVE_RATIO_MAX
+                        and has_lower_octave_spectral_support(
+                            window,
+                            sample_rate_hz=self.config.sample_rate_hz,
+                            lower_f0_hz=held_f0_hz,
+                        )
+                    ):
+                        self._pitch_spectral_conflict_f0 = held_f0_hz
+                        self._pitch_spectral_conflict_s = 0.0
+                        # The old display hold ends absolutely here. The free
+                        # value is visible but remains ambiguous while spectral
+                        # evidence still supports the lower candidate.
+                        estimate = replace(released, prior_override=True)
         elif not estimate.prior_override:
             self._pitch_prior_override_s = 0.0
         if estimate.voiced and estimate.f0_hz is not None:
@@ -454,15 +468,14 @@ class StreamingAnalyzer:
             if accepted and standalone and not estimate.prior_override:
                 self._pitch_trusted_f0s.append(estimate.f0_hz)
             if not accepted:
-                estimate = PitchEstimate(
-                    None,
-                    estimate.confidence,
-                    # An ambiguous estimate still proves acoustic voicing.
-                    # Hide its uncorroborated F0 (so it cannot spike the gauge),
-                    # but preserve voiced=True for rolling `% voiced`.
-                    estimate.prior_override,
-                    estimate.window_duration_s,
-                    prior_override=estimate.prior_override,
+                # An ambiguous estimate still proves acoustic voicing. Hide
+                # its uncorroborated F0 (so it cannot spike the gauge) but
+                # keep voiced=True for rolling `% voiced`; a plain rejected
+                # frame is demoted to unvoiced outright.
+                estimate = replace(
+                    estimate,
+                    f0_hz=None,
+                    voiced=estimate.prior_override,
                 )
         if estimate.voiced:
             if estimate.f0_hz is not None:
@@ -501,10 +514,12 @@ class StreamingAnalyzer:
                 clipping_fraction=levels.clipping_fraction,
             )
         reasons: list[RealtimeReasonCode] = ["live_preview"]
-        if pitch.prior_override:
+        if pitch.prior_override and pitch.voiced:
             # The display may receive either the temporarily held contextual
             # F0 or the free release value, but the unresolved continuity /
-            # spectral conflict keeps both out of observed-pitch tallies.
+            # spectral conflict keeps both out of observed-pitch tallies. An
+            # unvoiced frame is not a pitch disagreement — it reports
+            # insufficient_signal below, never pitch_ambiguous.
             reasons.append("pitch_ambiguous")
         if levels.clipping_fraction > 0:
             reasons.append("clipping_detected")
@@ -544,17 +559,24 @@ class StreamingAnalyzer:
         frame = self._buffer.window_ending_at(end_sample, SIBILANT_FRAME_S)
         start_sample = max(0, end_sample - len(frame))
         start_time_s = start_sample / self.config.sample_rate_hz
-        frame_center_s = start_time_s + (len(frame) / self.config.sample_rate_hz / 2.0)
-        voiced_times = (
-            np.array([frame_center_s], dtype=np.float64)
-            if pitch is not None and pitch.voiced
-            else np.array([], dtype=np.float64)
+        # The voicing veto must come from the 25 ms this frame actually
+        # covers: the 80 ms pitch window still reads voiced for tens of ms
+        # after a vowel ends, which silently deleted the onset of every
+        # post-vowel /s/ (and dropped short word-final ones entirely). The
+        # pitch estimate supplies the candidate period; the frame itself must
+        # corroborate it before the veto applies.
+        is_voiced = (
+            pitch is not None
+            and pitch.voiced
+            and pitch.f0_hz is not None
+            and frame_periodicity_at(
+                frame,
+                sample_rate_hz=self.config.sample_rate_hz,
+                f0_hz=pitch.f0_hz,
+            )
+            >= FRAME_PERIODICITY_VOICED_THRESHOLD
         )
-        self._sibilants.add_samples(
-            frame,
-            start_time_s=start_time_s,
-            voiced_times=voiced_times,
-        )
+        self._sibilants.add_samples(frame, start_time_s=start_time_s, is_voiced=is_voiced)
         return self._sibilants.metrics()
 
     def _quality_if_enabled(self, end_sample: int) -> RealtimeQualityEstimate | None:

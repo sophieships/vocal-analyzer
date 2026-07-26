@@ -63,16 +63,28 @@ def atomic_write_text(
     except FileNotFoundError:
         # Match normal text-file creation: let the process umask narrow 0666.
         existing_mode = None
+    # An explicit ``file_mode`` must win at creation time, not only after the
+    # write: a sensitive payload must never hit disk at a more permissive
+    # mode, even transiently. ``os.open`` applies its mode only when it
+    # CREATES the file, so a stale temp left by an interrupted earlier write
+    # would keep its old (possibly permissive) mode through the O_TRUNC —
+    # remove it first so the open always creates.
+    with contextlib.suppress(OSError):
+        tmp.unlink(missing_ok=True)
+    create_mode = (
+        file_mode
+        if file_mode is not None
+        else (existing_mode if existing_mode is not None else 0o666)
+    )
     try:
         # Open with a real fd so the data is fsync'd before the rename.
-        fd = os.open(
-            tmp,
-            os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-            existing_mode
-            if existing_mode is not None
-            else (file_mode if file_mode is not None else 0o666),
-        )
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, create_mode)
         try:
+            if file_mode is not None and hasattr(os, "fchmod"):
+                # Belt for the unlink above failing (e.g. no directory write
+                # permission): if the open reused a stale permissive inode,
+                # narrow it before a single sensitive byte is written.
+                os.fchmod(fd, file_mode)
             # fdopen takes ownership of fd; the ``with`` then closes it exactly
             # once. If fdopen itself raises, ownership never transfers, so close
             # the raw fd here to avoid a leak.

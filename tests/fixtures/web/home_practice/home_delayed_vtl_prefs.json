@@ -22,7 +22,7 @@
           "headlines": {
             "f0": 205,
             "formant_dispersion": 1250,
-            "expressiveness": 4.2
+            "pitch_expressiveness": 4.2
           }
         }
       ],

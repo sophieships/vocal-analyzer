@@ -45,6 +45,8 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
     assert loaded.source_path == "/recordings/target.wav"
     assert loaded.source_sha256 == "abc123"
     assert loaded.created_at  # non-empty ISO 8601 string
+    # Enrollments carry raw speaker embeddings — private like session sidecars.
+    assert (tmp_path / "my_target.json").stat().st_mode & 0o077 == 0
 
 
 def test_save_enrollment_sanitises_name(tmp_path: Path) -> None:

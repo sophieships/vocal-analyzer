@@ -7,16 +7,19 @@ import pytest
 
 from tests.helpers.streaming_audio import (
     deterministic_noise,
+    fricative_like_noise,
     harmonic_complex,
     silence,
     sine_wave,
     vowel_like_harmonic,
 )
 from vocal_analyzer.realtime.pitch import (
+    FRAME_PERIODICITY_VOICED_THRESHOLD,
     PITCH_PREVIEW_SOURCE,
     _clamp_confidence,
     _prefer_prior_lag,
     estimate_f0,
+    frame_periodicity_at,
     has_lower_octave_spectral_support,
 )
 
@@ -430,3 +433,34 @@ def test_pitch_runtime_stays_bounded_for_browser_sample_rates() -> None:
     # the tail is scheduler noise (this bound flaked at 51.8 ms under load) while
     # min stays ~0.13 ms. A real regression still trips the 5 ms cadence budget.
     assert min(timings) < 5.0
+
+
+@pytest.mark.parametrize("f0_hz", [85.0, 180.0, 340.0])
+def test_frame_periodicity_separates_voiced_from_frication(f0_hz: float) -> None:
+    """The targeted single-lag check must stay decisive on a 25 ms frame even
+    at 85 Hz, whose period fits only ~2 times — the case where a blind voicing
+    detector (and estimate_f0 itself) reads unvoiced."""
+    sample_rate_hz = 44_100
+    duration_s = 0.025
+    voiced = vowel_like_harmonic(
+        f0_hz=f0_hz, sample_rate_hz=sample_rate_hz, duration_s=duration_s
+    ).samples
+    frication = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz, duration_s=duration_s, amplitude=0.4
+    ).samples
+
+    voiced_r = frame_periodicity_at(voiced, sample_rate_hz=sample_rate_hz, f0_hz=f0_hz)
+    frication_r = frame_periodicity_at(
+        frication, sample_rate_hz=sample_rate_hz, f0_hz=f0_hz
+    )
+
+    assert voiced_r >= FRAME_PERIODICITY_VOICED_THRESHOLD
+    assert frication_r < FRAME_PERIODICITY_VOICED_THRESHOLD
+
+
+def test_frame_periodicity_is_zero_when_the_frame_cannot_hold_one_period() -> None:
+    short = vowel_like_harmonic(
+        f0_hz=180.0, sample_rate_hz=44_100, duration_s=0.004
+    ).samples
+    assert frame_periodicity_at(short, sample_rate_hz=44_100, f0_hz=60.0) == 0.0
+    assert frame_periodicity_at(short, sample_rate_hz=44_100, f0_hz=float("inf")) == 0.0

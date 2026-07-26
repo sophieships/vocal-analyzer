@@ -94,36 +94,30 @@
     return rows;
   }
 
-  // Prepare the width-independent contours once per take. Smoothing and
-  // dispersion derivation are deliberately separated from sampling so theme
-  // and resize repaints never redo full-recording work on the main thread.
-  function prepareOverlay(session, timelineMath) {
+  // Prepare the width-independent contours once per take. Smoothing (the two
+  // moving-median passes over the full recording) is separated from sampling
+  // so theme and resize repaints skip it. vaTimelineMath is a hard load-order
+  // dependency (index.html loads it first; node tests set it on globalThis).
+  function prepareOverlay(session) {
     var side = session || {};
     var data = side.timeline || {};
-    var M = timelineMath || root.vaTimelineMath;
     var duration = Number(data.duration || side.durationSeconds || 0);
-    if (!M || typeof M.smoothContours !== "function" || !(duration > 0)) return null;
-    var contours = M.smoothContours(data);
+    if (!(duration > 0)) return null;
+    var contours = root.vaTimelineMath.smoothContours(data);
     return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
   }
 
   // Resample prepared contours for the current plot width. The normalized
   // duration remains attached so each take maps to the same 0–100% x-axis.
-  function sampleOverlay(prepared, plotWidth, timelineMath) {
+  function sampleOverlay(prepared, plotWidth) {
     if (!prepared) return null;
-    var M = timelineMath || root.vaTimelineMath;
-    if (!M || typeof M.resampleToGrid !== "function") return null;
-    var buckets = Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / 3.5));
+    var M = root.vaTimelineMath;
+    var buckets = M.bucketCount(plotWidth);
     return {
       duration: prepared.duration,
       pitch: M.resampleToGrid(prepared.pitch, prepared.duration / buckets),
       dispersion: M.resampleToGrid(prepared.dispersion, prepared.duration / buckets),
     };
-  }
-
-  // Convenience composition retained for pure callers and compatibility.
-  function overlaySeries(session, plotWidth, timelineMath) {
-    return sampleOverlay(prepareOverlay(session, timelineMath), plotWidth, timelineMath);
   }
 
   function parseTimestamp(session) {
@@ -192,7 +186,6 @@
     headlineDeltas: headlineDeltas,
     prepareOverlay: prepareOverlay,
     sampleOverlay: sampleOverlay,
-    overlaySeries: overlaySeries,
     deltaDirection: deltaDirection,
     suggestPair: suggestPair,
     parseCompareArg: parseCompareArg,

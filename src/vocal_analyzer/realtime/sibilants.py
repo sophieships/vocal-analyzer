@@ -38,7 +38,6 @@ class StreamingSibilantAccumulator:
         # without rescanning the whole window.
         self._peak_high_powers: deque[tuple[float, float]] = deque()
         self._last_start_time_s: float | None = None
-        self._cached_metrics: RealtimeSibilantEstimate | None = None
 
     @property
     def frame_count(self) -> int:
@@ -65,15 +64,11 @@ class StreamingSibilantAccumulator:
         )
         self._last_start_time_s = start_time_s
 
-        was_warming_up = not self._frame_windows
-        candidates_changed = candidate is not None
         if candidate is not None:
             _validate_candidate_matches_frame(candidate, start_time_s, end_time_s)
             self._candidate_frames.append(candidate)
         self._frame_windows.append((start_time_s, end_time_s))
-        candidates_changed = self._trim_expired(end_time_s) or candidates_changed
-        if was_warming_up or candidates_changed:
-            self._cached_metrics = None
+        self._trim_expired(end_time_s)
 
     def add_candidate(self, candidate: SibilantCandidateFrame) -> None:
         """Add a candidate frame using its embedded timing."""
@@ -88,13 +83,15 @@ class StreamingSibilantAccumulator:
         frame: np.ndarray,
         *,
         start_time_s: float,
-        voiced_times: np.ndarray | None = None,
+        is_voiced: bool = False,
     ) -> SibilantCandidateFrame | None:
         """Classify and atomically add one raw frame to the trailing window.
 
         Timing is validated before rolling peak state changes, so a rejected
-        out-of-order frame cannot influence later decisions. ``voiced_times``
-        is optional for callers that do not own live voicing context.
+        out-of-order frame cannot influence later decisions. ``is_voiced``
+        vetoes the candidate (a voiced frame is not frication) while still
+        tracking its high-band power, matching batch analysis, which includes
+        voiced frames in the peak.
         """
         validated_start = _validate_time("start_time_s", start_time_s)
         samples = np.asarray(frame, dtype=np.float64)
@@ -113,11 +110,12 @@ class StreamingSibilantAccumulator:
             )
             if view is not None:
                 self._track_high_power(view.end_time, view.high_power)
-                candidate = decide_sibilant_candidate_frame(
-                    view,
-                    peak_high_power=self._peak_high_powers[0][1],
-                    voiced_times=np.array([]) if voiced_times is None else voiced_times,
-                )
+                if not is_voiced:
+                    candidate = decide_sibilant_candidate_frame(
+                        view,
+                        peak_high_power=self._peak_high_powers[0][1],
+                        voiced_times=np.array([]),
+                    )
         self.add_decision(
             start_time_s=validated_start,
             end_time_s=end_time_s,
@@ -126,50 +124,47 @@ class StreamingSibilantAccumulator:
         return candidate
 
     def metrics(self) -> RealtimeSibilantEstimate:
-        """Return the current rolling sibilant estimate."""
-        if self._cached_metrics is not None:
-            return self._cached_metrics
-        if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
-            metrics = _unavailable("insufficient_signal")
-        elif not self._frame_windows:
-            metrics = _unavailable("warming_up")
-        else:
-            segments = form_sibilant_segments(list(self._candidate_frames))
-            result = aggregate_sibilant_segments(segments, method="energy")
-            if result is None:
-                metrics = _unavailable("insufficient_signal")
-            else:
-                # One or two sibilant segments in the trailing window are
-                # anecdotal — a single /s/ or a transient noise burst — so the
-                # rolling preview stays "low". Three or more corroborating
-                # segments make a stable spectral aggregate, which is the point
-                # this heuristic preview earns "moderate". This only labels
-                # confidence; it never gates a segment out.
-                metrics = RealtimeSibilantEstimate(
-                    confidence="moderate" if result.segment_count >= 3 else "low",
-                    reasons=("trailing_window",),
-                    center_of_gravity_hz=result.center_of_gravity_hz,
-                    spread_hz=result.spread_hz,
-                    skewness=result.skewness,
-                    kurtosis=result.kurtosis,
-                    segment_count=result.segment_count,
-                    total_duration_s=result.total_duration_s,
-                )
-        self._cached_metrics = metrics
-        return metrics
+        """Return the current rolling sibilant estimate.
 
-    def _trim_expired(self, latest_end_time_s: float) -> bool:
-        """Trim trailing state and report whether aggregate inputs changed."""
+        Recomputed per call: the aggregate over a saturated 1 s window
+        measures ~0.2 ms against the 20 ms packet budget, and the common
+        silent case (no candidates) is already free.
+        """
+        if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+            return _unavailable("insufficient_signal")
+        if not self._frame_windows:
+            return _unavailable("warming_up")
+        segments = form_sibilant_segments(list(self._candidate_frames))
+        result = aggregate_sibilant_segments(segments, method="energy")
+        if result is None:
+            return _unavailable("insufficient_signal")
+        # One or two sibilant segments in the trailing window are
+        # anecdotal — a single /s/ or a transient noise burst — so the
+        # rolling preview stays "low". Three or more corroborating
+        # segments make a stable spectral aggregate, which is the point
+        # this heuristic preview earns "moderate". This only labels
+        # confidence; it never gates a segment out.
+        return RealtimeSibilantEstimate(
+            confidence="moderate" if result.segment_count >= 3 else "low",
+            reasons=("trailing_window",),
+            center_of_gravity_hz=result.center_of_gravity_hz,
+            spread_hz=result.spread_hz,
+            skewness=result.skewness,
+            kurtosis=result.kurtosis,
+            segment_count=result.segment_count,
+            total_duration_s=result.total_duration_s,
+        )
+
+    def _trim_expired(self, latest_end_time_s: float) -> None:
+        # The peak deque is not trimmed here: its single reader
+        # (add_samples) trims with the identical cutoff in _track_high_power
+        # immediately before the read, so staleness left by add_decision can
+        # never be observed.
         cutoff_s = latest_end_time_s - self.window_duration_s
         while self._frame_windows and self._frame_windows[0][1] < cutoff_s:
             self._frame_windows.popleft()
-        candidates_changed = False
         while self._candidate_frames and self._candidate_frames[0].end_time < cutoff_s:
             self._candidate_frames.popleft()
-            candidates_changed = True
-        while self._peak_high_powers and self._peak_high_powers[0][0] < cutoff_s:
-            self._peak_high_powers.popleft()
-        return candidates_changed
 
     def _track_high_power(self, end_time_s: float, high_power: float) -> None:
         cutoff_s = end_time_s - self.window_duration_s
@@ -178,31 +173,6 @@ class StreamingSibilantAccumulator:
         while self._peak_high_powers and self._peak_high_powers[-1][1] <= high_power:
             self._peak_high_powers.pop()
         self._peak_high_powers.append((end_time_s, high_power))
-
-
-def sibilant_candidate_from_samples(
-    frame: np.ndarray,
-    *,
-    sample_rate_hz: int,
-    start_time_s: float,
-    peak_high_power: float | None = None,
-    voiced_times: np.ndarray | None = None,
-) -> SibilantCandidateFrame | None:
-    """Classify one raw frame into a reusable sibilant candidate decision."""
-    if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
-        return None
-    view = build_sibilant_frame_view(
-        np.asarray(frame, dtype=np.float64),
-        float(sample_rate_hz),
-        start_time_s=start_time_s,
-    )
-    if view is None:
-        return None
-    return decide_sibilant_candidate_frame(
-        view,
-        peak_high_power=view.high_power if peak_high_power is None else peak_high_power,
-        voiced_times=np.array([]) if voiced_times is None else voiced_times,
-    )
 
 
 def _unavailable(reason: RealtimeReasonCode) -> RealtimeSibilantEstimate:

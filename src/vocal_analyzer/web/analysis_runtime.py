@@ -513,11 +513,11 @@ def _watchdog_check(now: float | None = None) -> None:
                         WATCHDOG_TIMEOUT_SECONDS,
                     )
             except (OSError, sqlite3.Error):
-                # A transient failure (locked file mid-rmtree, locked DB) on one
-                # held delete must not abort the sweep or bubble a 500 out of
-                # the calling route. delete_if_status reclaims the directory
-                # BEFORE the row, so on failure the held row is still indexed
-                # and the next sweep retries the whole delete.
+                # A transient failure (a locked DB) on one held delete must not
+                # abort the sweep or bubble a 500 out of the calling route. A
+                # failure before the row commit leaves the held row indexed for
+                # the next sweep; a failed rmtree after it leaves an orphan
+                # directory that sweep_orphan_job_dirs reclaims.
                 logger.exception(
                     "Watchdog: failed to delete stale held job %s; "
                     "its row remains held and the next sweep will retry.",
@@ -601,10 +601,10 @@ def reconcile_abandoned_jobs() -> None:
                         row.id,
                     )
             except (OSError, sqlite3.Error):
-                # Isolate the sweep: one held delete failing (e.g. a locked DB
-                # or a locked file mid-rmtree) must not abort reconciling the
-                # remaining abandoned jobs. delete_if_status is dir-first, so
-                # the row survives and the next startup/watchdog sweep retries.
+                # Isolate the sweep: one held delete failing (e.g. a locked DB)
+                # must not abort reconciling the remaining abandoned jobs. A
+                # failure before the row commit leaves the row held for a later
+                # sweep; leftover directories go to sweep_orphan_job_dirs.
                 logger.exception(
                     "Reconcile: failed to delete held job %s; "
                     "its row remains held and a later sweep will retry.",
@@ -646,9 +646,9 @@ def prune_errored_jobs(
     """
     try:
         store = _get_job_store()
-        store.cleanup_delete_tombstones()
+        store.sweep_orphan_job_dirs()
     except (OSError, sqlite3.Error):
-        logger.exception("Retention sweep could not retry deferred job cleanup.")
+        logger.exception("Retention sweep could not reclaim orphaned job directories.")
         return
     if retention_days is None:
         retention_days = load_config().errored_job_retention_days
@@ -688,10 +688,10 @@ def prune_errored_jobs(
                     retention_days,
                 )
         except (OSError, sqlite3.Error):
-            # Isolate the sweep: one failed delete (a locked DB, or a locked
-            # file mid-rmtree) must not abort reclaiming the remaining errored
-            # jobs. delete_if_status leaves the error row indexed on failure,
-            # so the next sweep retries the whole delete.
+            # Isolate the sweep: one failed delete (a locked DB) must not abort
+            # reclaiming the remaining errored jobs. A failure before the row
+            # commit leaves the error row indexed for the next sweep; leftover
+            # directories go to sweep_orphan_job_dirs.
             logger.exception(
                 "Retention sweep: failed to reclaim errored job %s; "
                 "its row remains errored and the next sweep will retry.",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -12,7 +13,13 @@ import typer
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
-from vocal_analyzer.storage.jobs import Job, JobStore, UnsupportedSchemaVersionError
+from vocal_analyzer.storage.jobs import (
+    _DELETE_INTENT_FILENAME,
+    _TRASH_SUFFIX_RE,
+    Job,
+    JobStore,
+    UnsupportedSchemaVersionError,
+)
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 WEB_SCHEMA_VERSION = "2"
@@ -270,13 +277,31 @@ def migrate_storage(
 
                 for job_path in sorted((root / "jobs").glob("*/job.json")):
                     job_id = job_path.parent.name
+                    if _TRASH_SUFFIX_RE.search(job_id):
+                        # Deferred-deletion trash awaiting its rmtree: its blob
+                        # describes a job the user already deleted, and
+                        # re-indexing it would resurrect an unplayable session
+                        # (the next sweep removes the trash but not the row).
+                        # The exact suffix shape, so an unlucky legitimate id
+                        # merely containing '.deleting-' still gets rebuilt.
+                        continue
                     if job_id in indexed_ids:
                         continue
                     try:
-                        stored_job = store.get(job_id)
+                        # get() is row-gated and the rebuild database starts
+                        # empty, so read the blob directly.
+                        stored_job = store.read_job_blob(job_id)
                         if stored_job is None:
                             continue
                         store.create(stored_job)
+                        # A rebuilt job is live again by definition: clear any
+                        # stale delete-intent marker (a delete aborted by the
+                        # crash that cost the index) so it cannot re-arm the
+                        # sweep against a second index loss.
+                        with contextlib.suppress(OSError):
+                            (job_path.parent / _DELETE_INTENT_FILENAME).unlink(
+                                missing_ok=True
+                            )
                         indexed_ids.add(job_id)
                         jobs_indexed += 1
                     except _INDEXING_ERRORS as exc:

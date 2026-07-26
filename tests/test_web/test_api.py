@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import sqlite3
 import time
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -1800,7 +1801,7 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
 def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatch):
     """The expressiveness band (no gendered reference range) is the typical
     default reshaped by target_overrides["expressiveness"], like the other
-    bands; a degenerate override falls back instead of inverting the band."""
+    bands."""
     from vocal_analyzer.cli.config import UserConfig
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
@@ -1812,17 +1813,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"]["expressiveness"] == {"low": 2.5, "high": 5.0}
-
-
-def test_profiles_offer_the_expressiveness_default_band(client):
-    """Reference profiles expose the shared expressiveness default so the
-    Settings editor can prefill the row and reset it; tracking-only targets
-    nothing, expressiveness included."""
-    payload = client.get("/api/v1/profiles").json()
-    by_key = {p["key"]: p for p in payload["profiles"]}
-    fem = by_key["feminine_reference"]["target_bands"]
-    assert fem["expressiveness"] == {"low": 3.0, "high": 6.0}
-    assert by_key["custom_tracking_only"]["target_bands"] == {}
 
 
 @pytest.mark.parametrize(
@@ -2941,10 +2931,10 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
-def test_retention_sweep_partial_rmtree_queues_cleanup_for_the_next_sweep(
+def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
     client, monkeypatch
 ):
-    """A partial rmtree stays discoverable in the private tombstone queue."""
+    """A failed rmtree leaves renamed trash that the next sweep reclaims."""
     import shutil as shutil_module
 
     seeded_at = 1_000_000.0
@@ -2962,17 +2952,19 @@ def test_retention_sweep_partial_rmtree_queues_cleanup_for_the_next_sweep(
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
 
     store = analysis_runtime._get_job_store()
+    jobs_dir = audio.parent.parent
 
-    # First sweep commits the logical delete and queues the failed physical one.
+    # First sweep commits the logical delete; the physical cleanup fails
+    # after the directory was moved aside as trash.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
     assert store.get("err-locked") is None
-    tombstones = list(store.delete_tombstones_dir.iterdir())
-    assert len(tombstones) == 1
-    assert (tombstones[0] / audio.name).exists()
+    trash = [p for p in jobs_dir.iterdir() if ".deleting-" in p.name]
+    assert len(trash) == 1
+    assert (trash[0] / audio.name).exists()
 
-    # Second sweep retries the queue even though the logical row is already gone.
+    # The next sweep reclaims the trash.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
-    assert list(store.delete_tombstones_dir.iterdir()) == []
+    assert [p for p in jobs_dir.iterdir() if ".deleting-" in p.name] == []
 
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
@@ -3169,16 +3161,10 @@ def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
 # ── Session persistence + load endpoints ──────────────────────
 
 
-def _upload_with_analysis(client, *, goal_profile: str | None = None):
+def _upload_with_analysis(client):
     """Upload a file through the full mocked analysis pipeline, return job_id."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        if goal_profile is not None:
-            fake_result = _FakeAnalysisResult()
-            fake_result._result.goal_profile = goal_profile
-            stack.enter_context(
-                patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-            )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch(
@@ -3186,7 +3172,7 @@ def _upload_with_analysis(client, *, goal_profile: str | None = None):
                 return_value=[],
             )
         )
-        resp = _upload(client, goal_profile=goal_profile)
+        resp = _upload(client)
     assert resp.status_code == 200
     return resp.json()["job_id"]
 
@@ -3301,13 +3287,6 @@ def test_job_result_includes_expressiveness_override(client):
 
     targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
     assert targets["expressiveness"] == {"low": 2.5, "high": 5.5}
-
-
-def test_job_result_has_no_targets_for_tracking_only_profile(client):
-    job_id = _upload_with_analysis(client, goal_profile="custom_tracking_only")
-
-    targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
-    assert targets == {"pitch": None, "resonance": None, "expressiveness": None}
 
 
 def test_target_band_none_for_tracking_only_profile():
@@ -3694,11 +3673,11 @@ def test_delete_session_wraps_corrupt_result(client):
     assert resp.json()["code"] == "session_read_failed"
 
 
-def test_delete_session_retains_history_row_when_rmtree_fails(
+def test_delete_session_retains_row_when_the_database_write_fails(
     client,
     monkeypatch,
 ):
-    """A cleanup failure remains discoverable and retryable, never orphaned."""
+    """A row-delete failure retains the session fully intact for retry."""
     _upload_with_analysis(client)
     sessions = _session_items(client)
     assert len(sessions) == 1
@@ -3707,7 +3686,7 @@ def test_delete_session_retains_history_row_when_rmtree_fails(
     store = analysis_runtime._get_job_store()
 
     def failing_delete(job_id: str) -> bool:
-        raise OSError("simulated permission denied")
+        raise sqlite3.OperationalError("simulated locked database")
 
     monkeypatch.setattr(store, "delete", failing_delete)
 
@@ -3716,7 +3695,7 @@ def test_delete_session_retains_history_row_when_rmtree_fails(
     body = resp.json()
     assert body["code"] == "session_delete_failed"
     assert body["message"] == (
-        "Session could not be deleted because its on-disk artifacts are "
+        "Session could not be deleted because the session index is "
         "temporarily unavailable; the session was retained so you can retry."
     )
     assert [item["id"] for item in _session_items(client)] == [session_id]

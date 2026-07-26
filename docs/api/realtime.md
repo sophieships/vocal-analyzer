@@ -141,11 +141,17 @@ unavailable. Preview packets are transient and are not saved as analysis
 history.
 
 `frame.reasons` includes `pitch_ambiguous` while the F0 continuity prior and the
-frame's strongest period disagree. The contextual period may hold the gauge for
-at most 100 ms; if lower spectral evidence persists after that, the free value
-is displayed but remains ambiguous until the conflict clears. Clients must
-exclude every ambiguous pitch from dwell percentages, pitch summaries, and
-exercise scores. Rolling pitch statistics already exclude it server-side.
+frame's strongest period disagree on a *voiced* frame (silence is only ever
+`insufficient_signal`). The contextual period may hold the gauge for at most
+100 ms; if lower spectral evidence persists after that, the free value is
+displayed but remains ambiguous until the conflict clears — at the latest after
+its 1 s budget, or immediately once the reading stops being octave-related to
+the disputed candidate. An ambiguous frame may also arrive as `voiced: true`
+with `f0_hz: null` when its uncorroborated value is withheld from display.
+Clients must exclude every ambiguous pitch from dwell percentages, pitch
+summaries, and exercise scores. Server-side, rolling pitch distributions and
+the rolling-confidence denominator already exclude them, while the rolling
+`% voiced` still counts ambiguous voiced frames as acoustically voiced.
 
 `status.queue_depth`, `status.dropped_packets`, `status.dropped_samples`, and
 `status.reasons` expose server-side backpressure. When stale audio is dropped,

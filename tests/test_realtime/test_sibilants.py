@@ -1,31 +1,14 @@
 """Tests for realtime streaming sibilant accumulation."""
 
-import numpy as np
-import parselmouth
 import pytest
 
 from tests.helpers.streaming_audio import fricative_like_noise
-from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
     FRAME_DURATION_S,
     HOP_DURATION_S,
     SibilantCandidateFrame,
-    build_sibilant_frame_view,
-    decide_sibilant_candidate_frame,
-    extract_sibilant_moments,
 )
-from vocal_analyzer.realtime.sibilants import (
-    StreamingSibilantAccumulator,
-    sibilant_candidate_from_samples,
-)
-
-
-def _voiced_info() -> VoicedFrameInfo:
-    return VoicedFrameInfo(
-        voiced_times=np.array([]),
-        voiced_mask=np.array([], dtype=bool),
-        total_frames=0,
-    )
+from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 
 def _candidate(start: float, *, end: float | None = None) -> SibilantCandidateFrame:
@@ -63,61 +46,6 @@ def _accumulator_with_segments(segment_count: int) -> StreamingSibilantAccumulat
             start = round(start + HOP_DURATION_S, 6)
         start = round(start + 0.05, 6)  # break the segment with a wide gap
     return accumulator
-
-
-def _stream_fricative_metrics():
-    fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.3, amplitude=0.4)
-    sample_rate_hz = fixture.sample_rate_hz
-    frame_size = round(FRAME_DURATION_S * sample_rate_hz)
-    hop_size = round(HOP_DURATION_S * sample_rate_hz)
-    views = []
-    for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
-        frame = fixture.samples[start : start + frame_size]
-        view = build_sibilant_frame_view(
-            frame.astype(np.float64),
-            float(sample_rate_hz),
-            start_time_s=start / sample_rate_hz,
-        )
-        if view is not None:
-            views.append(view)
-    peak_high_power = max(view.high_power for view in views)
-
-    accumulator = StreamingSibilantAccumulator(
-        sample_rate_hz=sample_rate_hz,
-        window_duration_s=1.0,
-    )
-    for view in views:
-        candidate = decide_sibilant_candidate_frame(
-            view,
-            peak_high_power=peak_high_power,
-            voiced_times=np.array([]),
-        )
-        accumulator.add_decision(
-            start_time_s=view.start_time,
-            end_time_s=view.end_time,
-            candidate=candidate,
-        )
-
-    sound = parselmouth.Sound(
-        fixture.samples.astype(float),
-        sampling_frequency=sample_rate_hz,
-    )
-    batch = extract_sibilant_moments(sound, _voiced_info())
-    assert batch is not None
-    return accumulator.metrics(), batch
-
-
-def test_streaming_aggregate_is_close_to_batch_on_fricative_fixture() -> None:
-    metrics, batch = _stream_fricative_metrics()
-
-    assert metrics.confidence == "low"
-    assert metrics.reasons == ("trailing_window",)
-    assert metrics.segment_count == batch.segment_count
-    assert metrics.total_duration_s == pytest.approx(batch.total_duration_s, abs=0.001)
-    assert metrics.center_of_gravity_hz == pytest.approx(batch.center_of_gravity_hz, abs=0.1)
-    assert metrics.spread_hz == pytest.approx(batch.spread_hz, abs=0.1)
-    assert metrics.skewness == pytest.approx(batch.skewness, abs=0.001)
-    assert metrics.kurtosis == pytest.approx(batch.kurtosis, abs=0.001)
 
 
 def test_segment_boundaries_are_stable_across_packet_splits() -> None:
@@ -176,47 +104,18 @@ def test_no_candidate_window_returns_unavailable_reason() -> None:
     assert metrics.total_duration_s == 0.0
 
 
-def test_metrics_reuses_cached_segment_aggregate_until_candidates_change(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import vocal_analyzer.realtime.sibilants as sibilants_module
-
+def test_metrics_expire_once_the_window_advances_past_all_candidates() -> None:
     accumulator = _accumulator_with_segments(1)
-    calls = 0
-    original = sibilants_module.form_sibilant_segments
+    assert accumulator.metrics().segment_count >= 1
 
-    def count_segment_rebuilds(*args, **kwargs):
-        nonlocal calls
-        calls += 1
-        return original(*args, **kwargs)
-
-    monkeypatch.setattr(sibilants_module, "form_sibilant_segments", count_segment_rebuilds)
-
-    first = accumulator.metrics()
-    assert accumulator.metrics() is first
-    assert calls == 1
-
-    # A non-candidate frame advances time without changing aggregate inputs.
-    next_start = 1.0
-    accumulator.add_decision(
-        start_time_s=next_start,
-        end_time_s=next_start + FRAME_DURATION_S,
-        candidate=None,
-    )
-    assert accumulator.metrics() is first
-    assert calls == 1
-
-    # Once advancing time expires the cached candidates, the aggregate must be
-    # rebuilt and report that the window no longer contains enough signal.
     expired_start = 11.0
     accumulator.add_decision(
         start_time_s=expired_start,
         end_time_s=expired_start + FRAME_DURATION_S,
         candidate=None,
     )
-    expired = accumulator.metrics()
-    assert calls == 2
-    assert expired.confidence == "unavailable"
+
+    assert accumulator.metrics().confidence == "unavailable"
 
 
 def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
@@ -227,31 +126,6 @@ def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
     metrics = accumulator.metrics()
     assert metrics.confidence == "unavailable"
     assert metrics.reasons == ("insufficient_signal",)
-
-
-def test_raw_frame_candidate_helper_rejects_low_rate_and_accepts_frication() -> None:
-    sample_rate_hz = 44_100
-    fixture = fricative_like_noise(
-        sample_rate_hz=sample_rate_hz,
-        duration_s=FRAME_DURATION_S,
-        amplitude=0.4,
-    )
-
-    assert (
-        sibilant_candidate_from_samples(
-            fixture.samples,
-            sample_rate_hz=12_000,
-            start_time_s=0.0,
-        )
-        is None
-    )
-    candidate = sibilant_candidate_from_samples(
-        fixture.samples,
-        sample_rate_hz=sample_rate_hz,
-        start_time_s=0.0,
-    )
-    assert candidate is not None
-    assert candidate.center_of_gravity_hz > 4_500.0
 
 
 def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
@@ -269,17 +143,14 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     loud = accumulator.add_samples(fixture.samples, start_time_s=0.0)
     assert loud is not None
 
-    # Isolated classification self-peaks and accepts this spectral shape, but
-    # the streaming path must compare it with the loud frame still in-window.
+    # A fresh accumulator self-peaks and accepts this spectral shape, but the
+    # streaming path must compare it with the loud frame still in-window.
     quiet_samples = fixture.samples * 0.001
-    assert (
-        sibilant_candidate_from_samples(
-            quiet_samples,
-            sample_rate_hz=sample_rate_hz,
-            start_time_s=loud.end_time,
-        )
-        is not None
+    fresh = StreamingSibilantAccumulator(
+        sample_rate_hz=sample_rate_hz,
+        window_duration_s=1.0,
     )
+    assert fresh.add_samples(quiet_samples, start_time_s=loud.end_time) is not None
     assert (
         accumulator.add_samples(
             quiet_samples,
@@ -289,7 +160,7 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     )
 
 
-def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
+def test_streaming_classifier_vetoes_a_voiced_frame() -> None:
     sample_rate_hz = 44_100
     fixture = fricative_like_noise(
         sample_rate_hz=sample_rate_hz,
@@ -297,12 +168,11 @@ def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
         amplitude=0.4,
     )
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
-    frame_center_s = len(fixture.samples) / sample_rate_hz / 2.0
 
     candidate = accumulator.add_samples(
         fixture.samples,
         start_time_s=0.0,
-        voiced_times=np.array([frame_center_s]),
+        is_voiced=True,
     )
 
     assert candidate is None

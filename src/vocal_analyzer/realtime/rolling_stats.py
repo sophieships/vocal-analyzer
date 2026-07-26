@@ -83,16 +83,15 @@ class RollingPitchStats:
             raise ValueError("window_duration_s must be finite and positive")
         voiced = bool(estimate.voiced)
         f0_hz = estimate.f0_hz
-        if voiced:
-            if f0_hz is None:
-                if not estimate.prior_override:
-                    raise ValueError("voiced estimates must include f0_hz")
-            else:
-                f0_hz = float(f0_hz)
-                if not isfinite(f0_hz) or f0_hz <= 0:
-                    raise ValueError("f0_hz must be finite and positive")
-        else:
+        # A voiced frame may legitimately carry no F0 (an ambiguous or demoted
+        # estimate hides its uncorroborated value); the only hard invariant is
+        # that a present F0 is finite and positive.
+        if not voiced:
             f0_hz = None
+        elif f0_hz is not None:
+            f0_hz = float(f0_hz)
+            if not isfinite(f0_hz) or f0_hz <= 0:
+                raise ValueError("f0_hz must be finite and positive")
         return PitchFrame(
             timestamp_s=float(timestamp_s),
             f0_hz=f0_hz,
@@ -120,50 +119,20 @@ def _summarize_frames(
     # frames from pitch distributions instead of silently treating the
     # contextual guess as observed pitch. Acoustic voicing remains observable,
     # so ambiguous voiced frames still belong in percentage_voiced.
-    eligible = [frame for frame in frames if not frame.ambiguous]
-    voiced_f0 = [
-        frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
-    ]
-    confidences = [frame.confidence for frame in eligible]
-    percentage_voiced = (
-        round(sum(frame.voiced for frame in frames) / len(frames), 3) if frames else None
-    )
-    eligible_voiced_fraction = round(len(voiced_f0) / len(frames), 3) if frames else None
-    return _summarize_values(
-        voiced_f0,
-        total_frames=len(frames),
-        percentage_voiced=percentage_voiced,
-        confidence_voiced_fraction=eligible_voiced_fraction,
-        confidences=confidences,
-        window_duration_s=window_duration_s,
-        min_voiced_frames=min_voiced_frames,
-        success_reasons=success_reasons,
-    )
-
-
-def _summarize_values(
-    voiced_f0_hz: list[float],
-    *,
-    total_frames: int,
-    percentage_voiced: float | None,
-    confidence_voiced_fraction: float | None,
-    confidences: list[float],
-    window_duration_s: float,
-    min_voiced_frames: int,
-    success_reasons: tuple[RealtimeReasonCode, ...],
-) -> RealtimeRollingMetrics:
-    if total_frames == 0:
+    if not frames:
         return RealtimeRollingMetrics(
             window_duration_s=window_duration_s,
             confidence="unavailable",
             reasons=("warming_up",),
         )
-
-    if percentage_voiced is None:
-        percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
-    if confidence_voiced_fraction is None:
-        confidence_voiced_fraction = round(len(voiced_f0_hz) / total_frames, 3)
-    if len(voiced_f0_hz) < min_voiced_frames:
+    eligible = [frame for frame in frames if not frame.ambiguous]
+    voiced_f0 = [
+        frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
+    ]
+    confidences = [frame.confidence for frame in eligible]
+    percentage_voiced = round(sum(frame.voiced for frame in frames) / len(frames), 3)
+    eligible_voiced_fraction = round(len(voiced_f0) / len(frames), 3)
+    if len(voiced_f0) < min_voiced_frames:
         return RealtimeRollingMetrics(
             window_duration_s=window_duration_s,
             confidence="unavailable",
@@ -171,7 +140,7 @@ def _summarize_values(
             percentage_voiced=percentage_voiced,
         )
 
-    values = np.asarray(voiced_f0_hz, dtype=np.float64)
+    values = np.asarray(voiced_f0, dtype=np.float64)
     p5, p25, median, p75, p95 = (float(v) for v in np.percentile(values, [5, 25, 50, 75, 95]))
     pitch_mean = float(np.mean(values))
     pitch_std = float(np.std(values))
@@ -179,7 +148,7 @@ def _summarize_values(
 
     return RealtimeRollingMetrics(
         window_duration_s=window_duration_s,
-        confidence=_confidence_label(confidence_voiced_fraction, confidences),
+        confidence=_confidence_label(eligible_voiced_fraction, confidences),
         reasons=success_reasons,
         median_f0_hz=round(median, 1),
         p5_f0_hz=round(p5, 1),

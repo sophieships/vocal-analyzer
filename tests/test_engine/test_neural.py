@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import builtins
-import importlib
+import subprocess
 import sys
 
 import pytest
@@ -11,14 +11,28 @@ import pytest
 from vocal_analyzer.engine import neural
 
 
-def test_module_imports_without_onnxruntime(monkeypatch):
+def test_module_imports_without_onnxruntime():
     # Even if onnxruntime is missing, importing the package must succeed:
     # analyzer/import paths depend on this being side-effect-free.
-    monkeypatch.setitem(sys.modules, "onnxruntime", None)
-    importlib.reload(neural)
-
-    assert hasattr(neural, "is_available")
-    assert hasattr(neural, "OnnxRuntimeNotAvailableError")
+    #
+    # Runs in a subprocess: an in-process importlib.reload(neural) permanently
+    # forks the module's class identities within the worker (anything imported
+    # before the reload holds the old OnnxRuntimeNotAvailableError, anything
+    # after holds the new one), which made except-clauses in OTHER tests
+    # order-dependently miss the exception under pytest-xdist.
+    code = (
+        "import sys; sys.modules['onnxruntime'] = None; "
+        "from vocal_analyzer.engine import neural; "
+        "assert hasattr(neural, 'is_available'); "
+        "assert hasattr(neural, 'OnnxRuntimeNotAvailableError')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_is_available_returns_false_when_missing(monkeypatch):

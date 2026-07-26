@@ -104,10 +104,16 @@ async def _stop_periodic_errored_job_prune(app: FastAPI) -> None:
     worker_stop = getattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, None)
     if worker_stop is not None:
         worker_stop.set()
-    await task
-    setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
-    setattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, None)
-    setattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, None)
+    try:
+        # The supervisor (uvicorn's shutdown grace timeout) may cancel this
+        # handler; the state must still be cleared so a restart can schedule a
+        # fresh task instead of finding a stale cancelled one.
+        with suppress(asyncio.CancelledError):
+            await task
+    finally:
+        setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
+        setattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, None)
+        setattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, None)
 
 
 class RevalidatingStaticFiles(StaticFiles):
@@ -212,14 +218,19 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
 
-    app.router.on_startup.append(reconcile_abandoned_jobs)
-    # Reclaim errored-job directories older than the retention window on boot
-    # (#342). Runs after reconcile so any jobs it just flipped to ``error`` are
-    # freshly stamped and safe from this pass; only genuinely old errors go.
-    app.router.on_startup.append(prune_errored_jobs)
+    async def run_boot_sweeps() -> None:
+        # Off the event loop like the periodic path: both sweeps do storage
+        # scans and rmtrees, and a sync on_startup handler runs inline on the
+        # loop. Reconcile runs first so any jobs it just flipped to ``error``
+        # are freshly stamped and safe from the retention pass (#342); only
+        # genuinely old errors go.
+        await asyncio.to_thread(reconcile_abandoned_jobs)
+        await asyncio.to_thread(prune_errored_jobs)
+
+    app.router.on_startup.append(run_boot_sweeps)
     # Long-lived PWA/tailnet deployments may not restart for weeks. Keep the
-    # boot sweep above, then schedule the same idempotent sweep once per day
-    # when retention is enabled. One task serializes runs; shutdown joins it.
+    # boot sweep above, then schedule the same idempotent sweep once per day.
+    # One task serializes runs; shutdown joins it.
     app.router.on_startup.append(lambda: _start_periodic_errored_job_prune(app))
 
     async def stop_periodic_errored_job_prune() -> None:

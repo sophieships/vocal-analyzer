@@ -143,7 +143,11 @@ in-progress jobs.
 The server runs the sweep at startup and, while it remains running, once every
 24 hours. Periodic runs are single-flight and stop with the server, so a
 long-lived tailnet/PWA deployment still honors the retention window without a
-restart. A zero-day setting disables both startup reclamation and scheduling.
+restart. Each run re-reads the configured window, so with a zero-day setting
+the retention pass reclaims nothing — and changing the value takes effect on
+the next run without a restart. (Deferred cleanup of deletions you initiated
+yourself still completes on the same schedule regardless of the retention
+setting; that is finishing your own deletes, not retention policy.)
 
 This is a persisted CLI scalar, alongside `goal_profile` in
 `config.toml`:

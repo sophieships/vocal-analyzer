@@ -39,15 +39,6 @@ const canvas = {
 };
 const tr = new TimelineRenderer(canvas);
 
-// _computeDispersion: (F3-F1)/2 when F3 present, else (F2-F1), else null.
-const disp = tr._computeDispersion([
-  [0.0, 400, 1500, 2400], // (2400-400)/2 = 1000
-  [0.1, 400, 1500, null], // 1500-400 = 1100
-  [0.2, null, 1500, 2400], // f1 missing -> null
-  [0.3, null, null, null], // null
-]);
-assert.deepStrictEqual(disp, [[0.0, 1000], [0.1, 1100], [0.2, null], [0.3, null]]);
-
 // _visibleBuckets: the visible slice of a fixed grid, padded one bucket each
 // side (strokes run off the clipped plot edge), clamped to the grid bounds.
 tr.viewStart = 1.0;

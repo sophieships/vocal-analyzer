@@ -496,8 +496,13 @@ When the F0 continuity prior overrides a frame's strongest period, the live
 frame adds the stable `pitch_ambiguous` reason. The contextual `f0_hz` may hold
 the gauge for at most 100 ms. A bounded odd-harmonic check then detects a
 persisting lower-octave conflict; while it lasts the free estimate is displayed
-but remains ambiguous. Rolling pitch and every scoring/saved-preview consumer
-omit all such frames; the final batch job remains independent and canonical.
+but remains ambiguous. The conflict itself is bounded: it clears the moment the
+reading stops being octave-related to the disputed candidate (or goes
+unvoiced), and never outlives its 1 s budget. Ambiguous frames are excluded
+from pitch distributions, the rolling-confidence denominator, and every
+scoring/saved-preview consumer — but acoustic `% voiced` still counts them
+(uncertainty about *which* octave is not uncertainty about voicing). The final
+batch job remains independent and canonical.
 
 The web glue lives in `web/realtime_api.py` (WebSocket at
 `/api/v1/realtime/ws`) and `web/realtime_sessions.py`. `RealtimeSession` runs the

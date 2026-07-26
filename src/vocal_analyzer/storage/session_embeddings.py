@@ -7,7 +7,9 @@ job directory; deleting the job therefore removes the embedding automatically.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import stat
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
@@ -32,6 +34,14 @@ class SessionEmbedding:
             raise ValueError("session embedding must be non-empty")
         if not all(isfinite(float(value)) for value in self.embedding):
             raise ValueError("session embedding must contain finite floats only")
+        if not sum(value * value for value in self.embedding) > 0.0:
+            # Embeddings are L2-normalised at creation, so a vector with no
+            # representable norm is malformed input; rejecting it here lets
+            # trajectory math treat every loaded embedding as cosine-usable.
+            # Sum of squares, not any(): components like 1e-300 are truthy
+            # but their squares underflow to exactly the zero norm that
+            # cosine_similarity rejects.
+            raise ValueError("session embedding must have non-zero norm")
         if not self.model_name:
             raise ValueError("session embedding model_name must be non-empty")
         if not self.model_version:
@@ -77,11 +87,15 @@ def load_session_embedding(path: Path) -> SessionEmbedding:
     ``FileNotFoundError`` remains distinct so trajectory callers can count an
     ordinary legacy/missing embedding without treating it as malformed state.
     """
-    # PR #467 originally used the process umask, commonly leaving sidecars
-    # 0644. Narrow them lazily as history is read so upgrades do not retain
-    # world-readable raw voice embeddings indefinitely.
-    path.chmod(0o600)
-    return SessionEmbedding.from_dict(json.loads(path.read_text()))
+    data = json.loads(path.read_text())
+    # Early sidecars were written with the process umask, commonly 0644.
+    # Narrow them lazily as history is read — but only best-effort and only
+    # after the read: a chmod failure (read-only mount, foreign-owned file)
+    # must never turn a perfectly readable embedding into a hard error.
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+    return SessionEmbedding.from_dict(data)
 
 
 __all__ = [

@@ -80,6 +80,41 @@ def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
     return np.fft.irfft(power, n=fft_size)[: len(samples)]
 
 
+# A sibilant frame whose normalized autocorrelation at the known pitch period
+# reaches this value is treated as voiced. Measured bands (16/44.1/48 kHz,
+# 85/180/340 Hz): pure vowels ~1.0; pure frication |r| <= 0.17 (sigma ~0.06,
+# so 0.25 sits >= 4 sigma above the noise floor); VOICED frication (/z/-like
+# mixes where the 80 ms window stays confidently voiced) spans ~0.29-0.97
+# depending on the voice/frication power ratio. 0.5 split that last band and
+# let heavy voiced frication through as sibilant candidates; 0.25 vetoes it
+# while leaving fully-fricative transition frames (r ~ 0) admitted.
+FRAME_PERIODICITY_VOICED_THRESHOLD = 0.25
+
+
+def frame_periodicity_at(
+    frame: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    f0_hz: float,
+) -> float:
+    """Normalized autocorrelation of ``frame`` at the period of ``f0_hz``.
+
+    A targeted single-lag check, not a pitch detector: given a candidate F0
+    from a longer analysis window, it reports how periodic this short frame
+    itself is at that period (~1 for voiced speech, ~0 for frication/noise).
+    Returns 0.0 when the frame is shorter than one period.
+    """
+    samples = np.asarray(frame, dtype=np.float64)
+    lag = round(sample_rate_hz / f0_hz)
+    if lag <= 0 or lag >= len(samples):
+        return 0.0
+    head, tail = samples[:-lag], samples[lag:]
+    denominator = float(np.sqrt(np.dot(head, head) * np.dot(tail, tail)))
+    if denominator <= 0.0:
+        return 0.0
+    return float(np.dot(head, tail) / denominator)
+
+
 def has_lower_octave_spectral_support(
     samples: np.ndarray,
     *,
@@ -96,22 +131,16 @@ def has_lower_octave_spectral_support(
     budget expires. A streaming caller may then recheck only subsequent frames
     in that sustained disputed run; ordinary packets pay no extra FFT cost.
     """
-    if sample_rate_hz <= 0:
-        raise ValueError("sample_rate_hz must be positive")
-    lower_f0_hz = _require_finite("lower_f0_hz", lower_f0_hz)
-    if lower_f0_hz <= 0:
-        raise ValueError("lower_f0_hz must be positive")
+    # Inputs come from the analyzer's own pitch pipeline (the same buffer just
+    # passed through estimate_f0, an estimate it produced), so this helper
+    # asserts no input contracts of its own.
     mono = np.asarray(samples, dtype=np.float64)
-    if mono.ndim != 1:
-        raise ValueError("samples must be a mono 1-D array")
-    if not np.all(np.isfinite(mono)):
-        raise ValueError("samples must be finite")
     if len(mono) < 3:
         return False
 
     centered = mono - float(np.mean(mono))
     power = np.square(np.abs(np.fft.rfft(centered * np.hanning(len(centered)))))
-    if len(power) <= 1 or not np.any(power[1:] > 0):
+    if not np.any(power[1:] > 0):
         return False
     frequencies = np.fft.rfftfreq(len(centered), d=1.0 / sample_rate_hz)
     bin_width_hz = sample_rate_hz / len(centered)
@@ -119,22 +148,21 @@ def has_lower_octave_spectral_support(
     noise_power = float(np.median(power[1:]))
 
     harmonic_power: list[float] = []
-    harmonic_bins: list[int] = []
     for harmonic in range(1, LOWER_OCTAVE_MAX_HARMONIC + 1):
-        frequency_hz = harmonic * lower_f0_hz
-        band = np.abs(frequencies - frequency_hz) <= band_half_width_hz
-        harmonic_bins.append(int(np.count_nonzero(band)))
+        band = np.abs(frequencies - harmonic * lower_f0_hz) <= band_half_width_hz
         harmonic_power.append(float(np.sum(power[band])))
 
     total_power = sum(harmonic_power)
     if total_power <= 0:
         return False
-    odd_indices = range(0, LOWER_OCTAVE_MAX_HARMONIC, 2)
-    odd_power = sum(harmonic_power[index] for index in odd_indices)
+    odd_power = sum(harmonic_power[index] for index in range(0, LOWER_OCTAVE_MAX_HARMONIC, 2))
     odd_fraction = odd_power / total_power
+    fundamental_bins = int(
+        np.count_nonzero(np.abs(frequencies - lower_f0_hz) <= band_half_width_hz)
+    )
     fundamental_prominence = harmonic_power[0] / max(
         np.finfo(np.float64).tiny,
-        noise_power * harmonic_bins[0],
+        noise_power * fundamental_bins,
     )
     return (
         odd_fraction >= LOWER_OCTAVE_MIN_ODD_POWER_FRACTION

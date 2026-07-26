@@ -191,6 +191,54 @@ def test_rebuild_index_preserves_existing_job_blobs(tmp_path: Path) -> None:
     assert JobStore(tmp_path).get("post-migration") is not None
 
 
+def test_rebuild_index_skips_deferred_deletion_trash(tmp_path: Path) -> None:
+    """A '<id>.deleting-<nonce>' directory is a delete awaiting its rmtree;
+    re-indexing its blob would resurrect an unplayable session row that the
+    next sweep then strands (it removes the trash but not the row)."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="keeper01", input={}))
+    trash = tmp_path / "jobs" / "dead0001.deleting-cafef00d"
+    trash.mkdir()
+    (trash / "job.json").write_text(
+        (tmp_path / "jobs" / "keeper01" / "job.json").read_text().replace("keeper01", "dead0001")
+    )
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    rebuilt = JobStore(tmp_path)
+    assert rebuilt.get("keeper01") is not None
+    assert rebuilt.get("dead0001") is None
+
+
+def test_rebuild_index_keeps_ids_that_merely_contain_the_trash_infix(
+    tmp_path: Path,
+) -> None:
+    """Only the exact '<id>.deleting-<8 hex>' shape is deletion trash; a
+    legitimate preserved id that happens to contain '.deleting-' must still
+    be rebuilt, not silently dropped."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legit.deleting-user", input={}))
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert summary.jobs_indexed == 1
+    assert JobStore(tmp_path).get("legit.deleting-user") is not None
+
+
 def test_rebuild_index_restores_db_when_store_init_fails(
     tmp_path: Path,
     monkeypatch,
@@ -457,3 +505,27 @@ def test_migrate_command_is_registered() -> None:
     result = runner.invoke(app, ["migrate", "--help"])
 
     assert result.exit_code == 0
+
+
+def test_rebuild_index_clears_stale_delete_intent_markers(tmp_path: Path) -> None:
+    """A rebuilt job is live again by definition: a marker left by a delete
+    the index-losing crash aborted must not survive the recovery and re-arm
+    the sweep against a second index loss."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="revive01", input={}))
+    marker = tmp_path / "jobs" / "revive01" / ".delete-intent"
+    marker.touch()
+    del store
+    (tmp_path / "jobs.db").unlink()
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert JobStore(tmp_path).get("revive01") is not None
+    assert not marker.exists()

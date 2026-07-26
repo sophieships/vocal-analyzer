@@ -507,6 +507,10 @@
     }
   );
 
+  // The status line last painted for a completed load, so cancelling an
+  // in-flight load can restore truthful text instead of a stale "Loading…".
+  let lastLoadedStatus = '';
+
   async function loadSession(sessionId) {
     await loadJob(sessionId, { session: true });
   }
@@ -544,7 +548,9 @@
     currentSessionId = options && options.session ? jobId : null;
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(currentSessionId);
     eventGeneration += 1;
-    setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    lastLoadedStatus = (data.filename || 'Result')
+      + (options && options.session ? ' - loaded from history' : ' - loaded');
+    setStatus(lastLoadedStatus);
     if (typeof transportTitle !== 'undefined' && transportTitle) {
       transportTitle.textContent = data.filename || data.label || 'Current recording';
     }
@@ -1322,7 +1328,18 @@
         openCompare(cmp.aId, cmp.bId);
       } else {
         exitCompare();
-        if (arg !== currentSessionId) loadSession(arg);
+        if (arg !== currentSessionId) {
+          loadSession(arg);
+        } else {
+          // Re-asserting the already-open session (rail A -> B -> A before
+          // B's fetch resolves, or Back) must cancel any in-flight load:
+          // without this bump the pane would keep B's late paint under A's
+          // hash, and the skip above means nothing re-loads A. The status
+          // line gets A's completed-load text back (the cancelled load's
+          // "Loading session…" would otherwise linger).
+          window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+          if (lastLoadedStatus) setStatus(lastLoadedStatus);
+        }
       }
     } else {
       // Any bare/other route (including bare #analyze) leaves compare mode.
@@ -1425,11 +1442,17 @@
   // Tear down an open compare view. Returns true when something was actually
   // torn down, so callers can restore the Studio's library default only then.
   function exitCompare() {
-    // A route change/close must invalidate a compare fetch even when no compare
-    // DOM has rendered yet. Otherwise the late response can repaint after exit.
-    window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
     const wasActive = !!compareState
       || !!(window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive());
+    // Only a real compare teardown invalidates the shared generation:
+    // compareState is set synchronously before openCompare's first await, so
+    // an in-flight compare fetch always implies wasActive. Bumping
+    // unconditionally would also cancel an unrelated in-flight single-session
+    // or job load on every bare route change, stranding the pane on
+    // "Loading…" with nothing left to paint it.
+    if (wasActive) {
+      window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+    }
     compareState = null;
     if (window.VocalAnalyzerStudioCompare) window.VocalAnalyzerStudioCompare.clear();
     return wasActive;
@@ -1442,10 +1465,11 @@
       && window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive()) {
       return;
     }
-    // Clear and invalidate any prior compare/single load before this request
-    // claims the current generation.
+    // Clear any prior compare, then claim a fresh generation so this request
+    // supersedes any in-flight single-session/job load as well.
     exitCompare();
-    const loadToken = window.__studioLoadGeneration;
+    const loadToken = (window.__studioLoadGeneration || 0) + 1;
+    window.__studioLoadGeneration = loadToken;
     currentJobId = null;
     currentSessionId = null;
     audio.pause();

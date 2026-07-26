@@ -191,13 +191,6 @@
     return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
   }
 
-  // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz is
-  // the canonical default and the source of truth; vtl_cm only reshapes the
-  // resonance channel's readout.
-  function resonanceUnit() {
-    return state.resonanceUnit;
-  }
-
   // The resonance channel's numbers in the chosen display unit. dispersion Hz
   // passes through unchanged (every other channel always does); vtl_cm is a
   // monotonic-decreasing transform (17500/hz) so the value, target band, and
@@ -208,7 +201,7 @@
   // same as the pitch channel).
   function channelDisplay(channel, value, band, deltaHz) {
     var SL = window.vaSettingsLogic;
-    if (channel.key !== "formant_dispersion" || resonanceUnit() !== "vtl_cm" || !SL) {
+    if (channel.key !== "formant_dispersion" || state.resonanceUnit !== "vtl_cm" || !SL) {
       return { value: value, unit: channel.unit, digits: channel.digits, band: band, delta: deltaHz };
     }
     var r = SL.resonanceReading(value, "vtl_cm");
@@ -233,10 +226,18 @@
     var latest = ctx.state.sessions[0];
     var rawValue = latest && latest.headlines ? latest.headlines[channel.key] : null;
     var rawBand = channelBand(channel, ctx.state.targets);
+    // The meter scale expands on BOTH sides: an edited band (or a reading)
+    // outside the channel's display span must stay visible, not clip against
+    // either edge (the target editor's clamp domain is wider than the span).
     var meterMax = Math.max(
       channel.max,
       rawValue == null ? channel.max : rawValue,
       rawBand ? rawBand[1] : channel.max
+    );
+    var meterMin = Math.min(
+      channel.min,
+      rawValue == null ? channel.min : rawValue,
+      rawBand ? rawBand[0] : channel.min
     );
     var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
     var dist = targetDistance(d.value, d.band, d.unit, d.digits);
@@ -256,7 +257,7 @@
         ],
       }),
       // Meter stays on the raw Hz scale (positional; no numerals shown).
-      ledMeter(channel.min, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
+      ledMeter(meterMin, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
     ];
     if (d.band) {
       children.push(
@@ -1363,6 +1364,11 @@
     { id: "month", type: "this_month" },
   ];
 
+  // Shown by the loader when the preferences read fails or times out; the
+  // recovery UI ("Reload and try again") keys off prefsError being set.
+  var PREFS_UNAVAILABLE_COPY = "Your saved layout and units could not be loaded. "
+    + "Reload to retry without showing incorrect defaults.";
+
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     // First-paint gate: stays false until prefs + the boot fetches settle, so
@@ -1414,9 +1420,10 @@
     var resolved = prefsState && prefsState.display
       ? prefsState.display.resonance_unit : null;
     if (resolved !== "vtl_cm") resolved = "dispersion_hz";
-    if (state.resonanceUnit === resolved) return false;
+    // No change signal needed: any unit change is observable as
+    // state.paintedResonanceUnit !== state.resonanceUnit until the next
+    // content paint records it.
     state.resonanceUnit = resolved;
-    return true;
   }
 
   function cloneLayout(blocks) {
@@ -1954,8 +1961,14 @@
     // never make the session library's first paint or refresh wait for it.
     getJson(api.similarityTrajectory()).then(function (trajectory) {
       if (requestEpoch !== state.sessionLoadEpoch) return;
+      var M = window.vaHomeMath;
+      // Repaint only when the chart's input actually changed: the common case
+      // (similarity extra not installed -> an empty payload replacing an
+      // empty payload) would otherwise rebuild the whole Home layout on
+      // every cold visit for nothing.
+      var hadSeries = M.similaritySeries(state.similarityTrajectory).length >= 2;
       state.similarityTrajectory = trajectory;
-      render();
+      if (hadSeries || M.similaritySeries(trajectory).length >= 2) render();
     }).catch(function (err) {
       console.warn("Home: failed to load similarity trajectory", err);
     });
@@ -2040,7 +2053,7 @@
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
     var P = window.vaPrefs;
-    var prefsChanged = syncHomePrefs(P && P.get ? P.get() : null);
+    syncHomePrefs(P && P.get ? P.get() : null);
     // Capture whether either per-visit reset actually clears something the DOM
     // is still showing: the warm path below skips the per-fetch repaint, so a
     // reset that changed the view (but not the fetched data) must force one — or
@@ -2056,7 +2069,7 @@
       // cleared something visible), then refresh quietly and repaint once — and
       // only if the data actually changed. This is what stops the
       // return-to-Home flicker.
-      if (!homeHasContent() || resetChanged || prefsChanged
+      if (!homeHasContent() || resetChanged
           || state.paintedResonanceUnit !== state.resonanceUnit) render();
       refresh();
       return;
@@ -2066,6 +2079,7 @@
     // requests share a safety timeout. Preferences remain a hard gate: a
     // failed/wedged read shows a recoverable error rather than guessing the
     // saved unit/layout and flashing different content later.
+    state.prefsError = null; // a fresh activation is a fresh retry, not a dead end
     render(); // loader
     var coldEpoch = ++state.coldLoadEpoch;
     var revealed = false;
@@ -2091,22 +2105,27 @@
     ]);
     var prefsTimer = setTimeout(function () {
       if (coldEpoch !== state.coldLoadEpoch || state.ready) return;
-      state.prefsError = "Your saved layout and units could not be loaded. "
-        + "Reload to retry without showing incorrect defaults.";
+      state.prefsError = PREFS_UNAVAILABLE_COPY;
       if (isHomeActive()) render();
     }, 10000);
-    prefs.then(function () {
-      if (coldEpoch !== state.coldLoadEpoch) return;
-      clearTimeout(prefsTimer);
-      state.prefsError = null;
-      return bootReady.then(reveal);
-    }).catch(function () {
-      if (coldEpoch !== state.coldLoadEpoch) return;
-      clearTimeout(prefsTimer);
-      state.prefsError = "Your saved layout and units could not be loaded. "
-        + "Reload to retry without showing incorrect defaults.";
-      if (isHomeActive()) render();
-    });
+    // Two-arm then: the rejection arm handles ONLY the prefs read failing. A
+    // trailing .catch also swallowed throws from reveal()/render() and
+    // re-rendered them as a prefs error — hiding the real failure behind a
+    // second doomed paint.
+    prefs.then(
+      function () {
+        if (coldEpoch !== state.coldLoadEpoch) return;
+        clearTimeout(prefsTimer);
+        state.prefsError = null;
+        return bootReady.then(reveal);
+      },
+      function () {
+        if (coldEpoch !== state.coldLoadEpoch) return;
+        clearTimeout(prefsTimer);
+        state.prefsError = PREFS_UNAVAILABLE_COPY;
+        if (isHomeActive()) render();
+      }
+    );
   }
 
   function isHomeActive() {
