@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
+from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 
@@ -13,6 +16,7 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.web.analysis_runtime import (
     prune_errored_jobs,
     reconcile_abandoned_jobs,
@@ -39,6 +43,57 @@ from vocal_analyzer.web.security import (
 from vocal_analyzer.web.sessions_api import sessions_router
 
 STATIC_DIR = Path(__file__).parent / "static"
+logger = logging.getLogger(__name__)
+ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
+_ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
+
+
+async def _run_periodic_errored_job_prune(
+    interval_seconds: float = ERRORED_JOB_SWEEP_INTERVAL_SECONDS,
+) -> None:
+    """Re-run the status-guarded retention sweep without overlapping runs."""
+    while True:
+        await asyncio.sleep(interval_seconds)
+        # The loop awaits each interval before invoking the synchronous sweep,
+        # and cannot begin another interval until that call returns. This one
+        # task is therefore the single-flight guard as well as the scheduler.
+        try:
+            prune_errored_jobs()
+        except Exception:
+            # A periodic maintenance failure must not silently disable all
+            # future retention runs for the lifetime of the server. Individual
+            # row/storage failures are already isolated by the sweep; this is
+            # the last-resort task boundary for an unexpected defect.
+            logger.exception(
+                "Periodic errored-job retention sweep failed; the next "
+                "scheduled run will retry."
+            )
+
+
+def _start_periodic_errored_job_prune(
+    app: FastAPI,
+    *,
+    interval_seconds: float = ERRORED_JOB_SWEEP_INTERVAL_SECONDS,
+) -> None:
+    """Start one per-app retention task when the persisted window is enabled."""
+    if load_config().errored_job_retention_days == 0:
+        return
+    existing = getattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
+    if existing is not None and not existing.done():
+        return
+    task = asyncio.create_task(_run_periodic_errored_job_prune(interval_seconds))
+    setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, task)
+
+
+async def _stop_periodic_errored_job_prune(app: FastAPI) -> None:
+    """Cancel and join the per-app retention scheduler during shutdown."""
+    task = getattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
+    if task is None:
+        return
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+    setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
 
 
 class RevalidatingStaticFiles(StaticFiles):
@@ -148,6 +203,15 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     # (#342). Runs after reconcile so any jobs it just flipped to ``error`` are
     # freshly stamped and safe from this pass; only genuinely old errors go.
     app.router.on_startup.append(prune_errored_jobs)
+    # Long-lived PWA/tailnet deployments may not restart for weeks. Keep the
+    # boot sweep above, then schedule the same idempotent sweep once per day
+    # when retention is enabled. One task serializes runs; shutdown joins it.
+    app.router.on_startup.append(lambda: _start_periodic_errored_job_prune(app))
+
+    async def stop_periodic_errored_job_prune() -> None:
+        await _stop_periodic_errored_job_prune(app)
+
+    app.router.on_shutdown.append(stop_periodic_errored_job_prune)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

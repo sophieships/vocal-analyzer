@@ -1052,3 +1052,12 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["integerKhz"] == "48 kHz"
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
+
+
+def test_legacy_docs_prefetch_is_gated_on_legacy_metric_container() -> None:
+    """Studio removed summary.js' target ids, so its best-effort docs request
+    must stay dormant until the deferred #323 cleanup can remove that path."""
+    source = APP_JS_PATH.read_text()
+
+    assert "document.getElementById('secondary-metrics')" in source
+    assert "legacyMetricTiles && typeof window._fetchDocsLinks" in source
