@@ -41,7 +41,11 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.storage.session_embeddings import load_session_embedding
+from vocal_analyzer.storage.session_embeddings import (
+    SessionEmbedding,
+    load_session_embedding,
+    save_session_embedding,
+)
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -1474,6 +1478,136 @@ def test_sessions_endpoint(client):
     ]
     # The current target bands accompany the list for Home's strip/chart.
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
+
+
+def test_similarity_trajectory_uses_earliest_compatible_private_embedding(client):
+    store = analysis_runtime._get_job_store()
+    timestamps = [
+        datetime(2026, 4, day, 10, tzinfo=UTC).timestamp() for day in range(1, 5)
+    ]
+    for index, timestamp in enumerate(timestamps, start=1):
+        _seed_job(
+            f"trajectory-{index}",
+            status="done",
+            filename=f"take-{index}.wav",
+            result={"analysis": {}},
+            last_heartbeat=timestamp,
+        )
+    save_session_embedding(
+        store.session_embedding_path("trajectory-1"),
+        SessionEmbedding((1.0, 0.0), "wespeaker", "v1"),
+    )
+    # trajectory-2 intentionally has no sidecar (legacy/optional-extra case).
+    save_session_embedding(
+        store.session_embedding_path("trajectory-3"),
+        SessionEmbedding((1.0, 0.0), "wespeaker", "v2"),
+    )
+    save_session_embedding(
+        store.session_embedding_path("trajectory-4"),
+        SessionEmbedding((0.8, 0.6), "wespeaker", "v1"),
+    )
+
+    response = client.get("/api/v1/sessions/similarity-trajectory")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["reference"] == {
+        "kind": "earliest_session",
+        "id": "trajectory-1",
+        "label": "take-1.wav",
+        "created_at": "2026-04-01T10:00:00+00:00",
+        "embedding_model_name": "wespeaker",
+        "embedding_model_version": "v1",
+    }
+    assert payload["points"] == [
+        {
+            "session_id": "trajectory-1",
+            "label": "take-1.wav",
+            "timestamp": "2026-04-01T10:00:00+00:00",
+            "similarity": 1.0,
+        },
+        {
+            "session_id": "trajectory-4",
+            "label": "take-4.wav",
+            "timestamp": "2026-04-04T10:00:00+00:00",
+            "similarity": 0.8,
+        },
+    ]
+    assert payload["unavailable_session_count"] == 2
+    assert '"embedding":' not in response.text
+
+
+def test_similarity_trajectory_can_use_named_speaker_reference(client, monkeypatch):
+    _seed_job(
+        "named-trajectory",
+        status="done",
+        filename="take.wav",
+        result={"analysis": {}},
+        last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
+    )
+    save_session_embedding(
+        analysis_runtime._get_job_store().session_embedding_path("named-trajectory"),
+        SessionEmbedding((0.8, 0.6), "wespeaker", "v1"),
+    )
+    monkeypatch.setattr(
+        sessions_api,
+        "load_enrollment",
+        lambda _name: SimpleNamespace(
+            name="target",
+            embedding=(0.0, 1.0),
+            embedding_model_name="wespeaker",
+            embedding_model_version="v1",
+            created_at="2026-03-01T10:00:00+00:00",
+        ),
+    )
+
+    payload = client.get(
+        "/api/v1/sessions/similarity-trajectory?reference=target"
+    ).json()
+
+    assert payload["reference"]["kind"] == "speaker_reference"
+    assert payload["reference"]["id"] == "target"
+    assert payload["points"][0]["similarity"] == 0.6
+
+
+def test_similarity_trajectory_gracefully_reports_missing_embeddings(client):
+    _seed_job(
+        "legacy-session",
+        status="done",
+        result={"analysis": {}},
+    )
+
+    response = client.get("/api/v1/sessions/similarity-trajectory")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "reference": None,
+        "points": [],
+        "unavailable_session_count": 1,
+    }
+
+
+def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(
+    client, monkeypatch
+):
+    invalid = client.get(
+        "/api/v1/sessions/similarity-trajectory?reference=Bad%20Name!"
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "invalid_name"
+
+    monkeypatch.setattr(
+        sessions_api,
+        "load_enrollment",
+        lambda _name: (_ for _ in ()).throw(
+            sessions_api.EnrollmentNotFoundError("missing")
+        ),
+    )
+    missing = client.get(
+        "/api/v1/sessions/similarity-trajectory?reference=missing"
+    )
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "reference_not_found"
 
 
 def test_sessions_endpoint_surfaces_errored_jobs_separately(client):

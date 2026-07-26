@@ -11,20 +11,35 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Final
 
+import numpy as np
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
+from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
-from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job
+from vocal_analyzer.storage.enrollments import (
+    EnrollmentNotFoundError,
+    load_enrollment,
+    sanitize_name,
+)
+from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job, SessionHeadline
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
 from vocal_analyzer.web import analysis_runtime, jobs_api, results_view
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.similarity_trajectory import (
+    SimilarityTrajectoryPointView,
+    SimilarityTrajectoryReferenceView,
+    SimilarityTrajectoryView,
+)
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
+    CODE_INVALID_NAME,
+    CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_READ_FAILED,
@@ -158,6 +173,197 @@ def _errored_items(cursor: str | None, limit: int) -> list[dict]:
         }
         for job in jobs
     ]
+
+
+@sessions_router.get(
+    "/sessions/similarity-trajectory",
+    response_model=SimilarityTrajectoryView,
+)
+async def get_similarity_trajectory(
+    reference: str = "earliest",
+) -> SimilarityTrajectoryView:
+    """Compare saved-session embeddings with a self-selected reference.
+
+    ``reference=earliest`` uses the oldest saved session that has a compatible
+    private embedding. Any other value selects a user-enrolled speaker
+    reference by name. Only cosine scores and descriptive metadata leave the
+    server; raw embeddings remain in their private storage sidecars.
+    """
+    return await asyncio.to_thread(_similarity_trajectory_sync, reference)
+
+
+def _load_trajectory_sessions() -> list[SessionHeadline]:
+    """Load saved-session headlines in chronological order."""
+    sessions: list[SessionHeadline] = []
+    cursor: str | None = None
+    try:
+        while True:
+            page, next_cursor = analysis_runtime._get_job_store().list_session_headlines(
+                kind="analyze",
+                status="done",
+                label_set=True,
+                limit=500,
+                cursor=cursor,
+                skip_read_errors=True,
+            )
+            sessions.extend(page)
+            if next_cursor is None:
+                break
+            cursor = next_cursor
+    except (JobSchemaError, ValueError, OSError) as exc:
+        logger.exception("Failed to list sessions for similarity trajectory.")
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_SESSION_READ_FAILED,
+                message="Failed to load the similarity trajectory.",
+                status=500,
+            ),
+        ) from exc
+    return list(reversed(sessions))
+
+
+def _read_session_embeddings(
+    sessions: list[SessionHeadline],
+) -> tuple[list[tuple[SessionHeadline, SessionEmbedding]], int]:
+    """Read valid private sidecars, counting absent or malformed entries."""
+    store = analysis_runtime._get_job_store()
+    available: list[tuple[SessionHeadline, SessionEmbedding]] = []
+    unavailable = 0
+    for session in sessions:
+        try:
+            embedding = load_session_embedding(store.session_embedding_path(session.id))
+        except FileNotFoundError:
+            unavailable += 1
+            continue
+        except (OSError, TypeError, ValueError):
+            unavailable += 1
+            logger.warning(
+                "Skipping unreadable session embedding for %s.",
+                session.id,
+                exc_info=True,
+            )
+            continue
+        available.append((session, embedding))
+    return available, unavailable
+
+
+def _named_trajectory_reference(
+    name: str,
+) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView]:
+    try:
+        normalized_name = sanitize_name(name)
+    except ValueError as exc:
+        raise RaisedApiError(
+            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
+        ) from exc
+    try:
+        enrollment = load_enrollment(normalized_name)
+    except EnrollmentNotFoundError as exc:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_REFERENCE_NOT_FOUND,
+                message="Reference not found",
+                status=404,
+            ),
+        ) from exc
+    except (OSError, TypeError, ValueError, KeyError) as exc:
+        logger.exception("Failed to load speaker reference %s.", normalized_name)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_SESSION_READ_FAILED,
+                message="Failed to load the similarity trajectory.",
+                status=500,
+            ),
+        ) from exc
+    return (
+        np.asarray(enrollment.embedding, dtype=np.float64),
+        SimilarityTrajectoryReferenceView(
+            kind="speaker_reference",
+            id=enrollment.name,
+            label=enrollment.name,
+            created_at=enrollment.created_at,
+            embedding_model_name=enrollment.embedding_model_name,
+            embedding_model_version=enrollment.embedding_model_version,
+        ),
+    )
+
+
+def _earliest_trajectory_reference(
+    available: list[tuple[SessionHeadline, SessionEmbedding]],
+) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView] | None:
+    """Choose the first usable session vector, skipping zero-vector sidecars."""
+    for session, embedding in available:
+        vector = np.asarray(embedding.embedding, dtype=np.float64)
+        try:
+            cosine_similarity(vector, vector)
+        except ValueError:
+            continue
+        return (
+            vector,
+            SimilarityTrajectoryReferenceView(
+                kind="earliest_session",
+                id=session.id,
+                label=session.label or session.filename or "Earliest session",
+                created_at=session.created_at,
+                embedding_model_name=embedding.model_name,
+                embedding_model_version=embedding.model_version,
+            ),
+        )
+    return None
+
+
+def _similarity_trajectory_sync(reference: str) -> SimilarityTrajectoryView:
+    sessions = _load_trajectory_sessions()
+    available, unavailable = _read_session_embeddings(sessions)
+
+    selected = (
+        _earliest_trajectory_reference(available)
+        if reference == "earliest"
+        else _named_trajectory_reference(reference)
+    )
+    if selected is None:
+        return SimilarityTrajectoryView(
+            reference=None,
+            points=(),
+            unavailable_session_count=unavailable + len(available),
+        )
+    reference_vector, reference_view = selected
+
+    points: list[SimilarityTrajectoryPointView] = []
+    for session, embedding in available:
+        if (
+            embedding.model_name != reference_view.embedding_model_name
+            or embedding.model_version != reference_view.embedding_model_version
+        ):
+            unavailable += 1
+            continue
+        try:
+            score = cosine_similarity(
+                reference_vector,
+                np.asarray(embedding.embedding, dtype=np.float64),
+            )
+        except ValueError:
+            unavailable += 1
+            logger.warning(
+                "Skipping incompatible session embedding for %s.",
+                session.id,
+                exc_info=True,
+            )
+            continue
+        points.append(
+            SimilarityTrajectoryPointView(
+                session_id=session.id,
+                label=session.label or session.filename or "Saved session",
+                timestamp=session.created_at,
+                similarity=score,
+            )
+        )
+
+    return SimilarityTrajectoryView(
+        reference=reference_view,
+        points=tuple(points),
+        unavailable_session_count=unavailable,
+    )
 
 
 @sessions_router.get("/sessions/{session_id}")
