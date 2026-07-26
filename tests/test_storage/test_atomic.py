@@ -79,14 +79,30 @@ def test_atomic_write_text_accepts_a_private_new_file_mode(tmp_path: Path) -> No
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
-def test_atomic_write_text_private_mode_narrows_a_stale_temp(tmp_path: Path) -> None:
+def test_atomic_write_text_private_mode_survives_a_permissive_stale_temp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """os.open applies its mode only on CREATE: a permissive temp left by an
+    interrupted earlier write must not carry its old mode through the trunc
+    while the sensitive payload is written. The stale temp is removed first,
+    so the write-time mode is private, not just the final mode."""
     target = tmp_path / "private.json"
     stale = tmp_path / "private.json.tmp"
     stale.write_text("old")
     stale.chmod(0o666)
+    observed: list[int] = []
+    real_fsync = os.fsync
+
+    def spy_fsync(fd: int) -> None:
+        observed.append(stat.S_IMODE(stale.stat().st_mode))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", spy_fsync)
 
     atomic_write_text(target, "{}\n", file_mode=0o600)
 
+    assert observed == [0o600]
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 

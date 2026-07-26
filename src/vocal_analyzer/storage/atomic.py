@@ -64,8 +64,13 @@ def atomic_write_text(
         # Match normal text-file creation: let the process umask narrow 0666.
         existing_mode = None
     # An explicit ``file_mode`` must win at creation time, not only after the
-    # write: a sensitive payload must never hit disk at a legacy target's more
-    # permissive mode, even transiently.
+    # write: a sensitive payload must never hit disk at a more permissive
+    # mode, even transiently. ``os.open`` applies its mode only when it
+    # CREATES the file, so a stale temp left by an interrupted earlier write
+    # would keep its old (possibly permissive) mode through the O_TRUNC —
+    # remove it first so the open always creates.
+    with contextlib.suppress(OSError):
+        tmp.unlink(missing_ok=True)
     create_mode = (
         file_mode
         if file_mode is not None
