@@ -29,6 +29,9 @@ Validation depth (in decreasing order):
 - Spectral-tilt ranges remain defined for backward compatibility with
   legacy displays, but the current app treats voice quality descriptively
   instead of overlaying these cutoffs.
+- Pitch expressiveness uses one shared 3-6 ST continuity target for every
+  reference profile. It is editable and useful for goal tracking, but it is
+  deliberately not a gender-classification range.
 
 Future direction: today's bands act as one named reference overlay. A
 goal-profile layer (see docs/design/metric-model-v3.md and issue #100)
@@ -169,6 +172,21 @@ SPECTRAL_TILT_RANGES = MetricRanges(
     masculine=Range("Masculine", -6, 1),
     androgynous=Range("Androgynous", 1, 4),
     feminine=Range("Feminine", 4, 10),
+)
+
+# --- Pitch expressiveness (F0 standard deviation in semitones) ---
+# Conversational speech varies substantially with language, task, affect, and
+# speaking style. The app therefore uses a deliberately broad 3-6 ST target as
+# a CONTINUITY-ORIENTED HEURISTIC, not a normative or gender-perceptual cutoff.
+# All three named fields carry the same band so the existing profile model can
+# target it consistently while ``classify_metrics`` keeps expressiveness out of
+# masculine/androgynous/feminine classification.
+EXPRESSIVENESS_RANGES = MetricRanges(
+    metric_name="Pitch Expressiveness",
+    unit="ST",
+    masculine=Range("Continuity target", 3.0, 6.0),
+    androgynous=Range("Continuity target", 3.0, 6.0),
+    feminine=Range("Continuity target", 3.0, 6.0),
 )
 
 # Ordered list of all classified metrics for iteration

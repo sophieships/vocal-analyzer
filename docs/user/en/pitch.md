@@ -59,6 +59,12 @@ perceptual step whether you are speaking at 100 Hz or 250 Hz
 2–4 ST; sustained vowels are usually under 1 ST; highly animated
 speech can exceed 5–6 ST.
 
+The editable expressiveness overlay defaults to **3–6 ST**. This is a
+deliberately broad continuity target for tracking practice over time, not a
+gendered or clinical reference range: language, task, affect, and speaking
+style can all move pitch variation substantially. All reference profiles use
+the same default, and Settings can reshape it for an individual goal.
+
 ### Pitch range
 
 Lowest and highest detected voiced F0 in the recording. Reported as

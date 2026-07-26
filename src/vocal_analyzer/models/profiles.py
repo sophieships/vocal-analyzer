@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
+    EXPRESSIVENESS_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
@@ -35,6 +36,7 @@ from vocal_analyzer.models.ranges import (
 PITCH_METRIC = "pitch"
 RESONANCE_METRIC = "resonance"
 SPECTRAL_TILT_METRIC = "spectral_tilt"
+EXPRESSIVENESS_METRIC = "expressiveness"
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,7 @@ _BANDS: Mapping[str, MetricRanges] = MappingProxyType(
         PITCH_METRIC: PITCH_RANGES,
         RESONANCE_METRIC: FORMANT_DISPERSION_RANGES,
         SPECTRAL_TILT_METRIC: SPECTRAL_TILT_RANGES,
+        EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES,
     }
 )
 
@@ -119,6 +122,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
         {
             PITCH_METRIC: "feminine",
             RESONANCE_METRIC: "feminine",
+            EXPRESSIVENESS_METRIC: "feminine",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
@@ -133,6 +137,7 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
         {
             PITCH_METRIC: "masculine",
             RESONANCE_METRIC: "masculine",
+            EXPRESSIVENESS_METRIC: "masculine",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
@@ -147,6 +152,7 @@ ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
         {
             PITCH_METRIC: "androgynous",
             RESONANCE_METRIC: "androgynous",
+            EXPRESSIVENESS_METRIC: "androgynous",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
