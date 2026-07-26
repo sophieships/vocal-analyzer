@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
@@ -621,7 +621,12 @@ def reconcile_abandoned_jobs() -> None:
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
 
 
-def prune_errored_jobs(retention_days: int | None = None, now: float | None = None) -> None:
+def prune_errored_jobs(
+    retention_days: int | None = None,
+    now: float | None = None,
+    *,
+    should_stop: Callable[[], bool] | None = None,
+) -> None:
     """Delete errored analyze jobs (and their audio) older than the retention window.
 
     Errored analyses — failed runs, watchdog-flipped stalls, reconcile-flipped
@@ -653,6 +658,9 @@ def prune_errored_jobs(retention_days: int | None = None, now: float | None = No
         logger.exception("Retention sweep skipped after a storage read failure.")
         return
     for row in errored:
+        if should_stop is not None and should_stop():
+            logger.info("Retention sweep stopped before processing job %s.", row.id)
+            return
         try:
             updated_at = datetime.fromisoformat(row.updated_at)
         except ValueError:
