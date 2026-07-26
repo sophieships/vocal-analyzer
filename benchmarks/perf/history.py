@@ -216,19 +216,28 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     exercise_b = _mapping_field(run_b, "realtime_exercise", context=dir_b.name)
     exercise_before = float(exercise_a.get("p95_ms", 0))
     exercise_after = float(exercise_b.get("p95_ms", 0))
-    if exercise_before > 0 and exercise_after > 0:
-        change = _fraction_change(exercise_before, exercise_after)
-        severity = "ok"
-        if change > FAIL_THRESHOLD:
+    if exercise_before > 0:
+        if exercise_after > 0:
+            change = _fraction_change(exercise_before, exercise_after)
+            severity = "ok"
+            if change > FAIL_THRESHOLD:
+                severity = "fail"
+            elif change > WARN_THRESHOLD:
+                severity = "warn"
+            change_pct = round(change * 100, 1)
+        else:
+            # Once a baseline run records this lane, losing its result is a
+            # regression rather than backward-compatible absence. A 100%
+            # sentinel keeps the finding renderable by the shared table while
+            # ``after=0`` makes the missing/empty result explicit.
             severity = "fail"
-        elif change > WARN_THRESHOLD:
-            severity = "warn"
+            change_pct = 100.0
         findings.append(
             {
                 "metric": "realtime_exercise_p95_ms",
                 "before": exercise_before,
                 "after": exercise_after,
-                "change_pct": round(change * 100, 1),
+                "change_pct": change_pct,
                 "severity": severity,
             }
         )
