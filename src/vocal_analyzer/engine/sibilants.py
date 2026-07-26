@@ -221,11 +221,15 @@ def build_sibilant_frame_view(
     if view is None:
         return None
     freqs, power = view
+    # `not (x > 0)` also rejects NaN, which `x <= 0` lets through. A NaN
+    # high_power would poison the streaming accumulator's monotonic peak
+    # deque (`NaN <= x` is False for every x, so it could never be evicted)
+    # and hold the relative-attenuation gate open until it aged out.
     high_power = _band_power(freqs, power, HIGH_BAND_LOW_HZ, high_band_high_hz)
-    if high_power <= 0:
+    if not high_power > 0:
         return None
     total_power = _band_power(freqs, power, 0.0, nyquist_hz)
-    if total_power <= 0:
+    if not total_power > 0:
         return None
 
     duration_s = len(frame) / sample_rate_hz
