@@ -16,6 +16,11 @@ class ProfileView(BaseDTO):
     key: str
     display_name: str
     description: str
+    # A label SELECTS which band of the metric's ranges this profile targets;
+    # it asserts a gender reference only for metrics also present in
+    # classify_metrics. Expressiveness carries a label (it needs one to select
+    # its band) but is deliberately not gender-classified — all three profiles
+    # share one identical continuity band for it.
     target_labels: dict[str, str]
     classify_metrics: tuple[str, ...]
     target_bands: dict[str, TargetBandView | None]

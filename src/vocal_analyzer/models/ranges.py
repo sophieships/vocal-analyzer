@@ -181,12 +181,17 @@ SPECTRAL_TILT_RANGES = MetricRanges(
 # All three named fields carry the same band so the existing profile model can
 # target it consistently while ``classify_metrics`` keeps expressiveness out of
 # masculine/androgynous/feminine classification.
+# One shared instance, not three equal literals: the identity makes it
+# structurally impossible for the profiles to drift apart on a metric that is
+# deliberately not gender-coded.
+_EXPRESSIVENESS_CONTINUITY = Range("Continuity target", 3.0, 6.0)
+
 EXPRESSIVENESS_RANGES = MetricRanges(
     metric_name="Pitch Expressiveness",
     unit="ST",
-    masculine=Range("Continuity target", 3.0, 6.0),
-    androgynous=Range("Continuity target", 3.0, 6.0),
-    feminine=Range("Continuity target", 3.0, 6.0),
+    masculine=_EXPRESSIVENESS_CONTINUITY,
+    androgynous=_EXPRESSIVENESS_CONTINUITY,
+    feminine=_EXPRESSIVENESS_CONTINUITY,
 )
 
 # Ordered list of all classified metrics for iteration
