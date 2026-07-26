@@ -85,10 +85,12 @@ class RollingPitchStats:
         f0_hz = estimate.f0_hz
         if voiced:
             if f0_hz is None:
-                raise ValueError("voiced estimates must include f0_hz")
-            f0_hz = float(f0_hz)
-            if not isfinite(f0_hz) or f0_hz <= 0:
-                raise ValueError("f0_hz must be finite and positive")
+                if not estimate.prior_override:
+                    raise ValueError("voiced estimates must include f0_hz")
+            else:
+                f0_hz = float(f0_hz)
+                if not isfinite(f0_hz) or f0_hz <= 0:
+                    raise ValueError("f0_hz must be finite and positive")
         else:
             f0_hz = None
         return PitchFrame(

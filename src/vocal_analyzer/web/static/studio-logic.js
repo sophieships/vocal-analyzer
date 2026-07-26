@@ -156,6 +156,11 @@
   // 3-6 ST default as a display-only fallback. Current payloads always win.
   var EXPRESSIVENESS_FALLBACK = { low: 3, high: 6 };
 
+  function targetOrLegacyFallback(targets, key, fallback) {
+    targets = targets || {};
+    return Object.prototype.hasOwnProperty.call(targets, key) ? targets[key] : fallback;
+  }
+
   // One-line cell captions for metrics without a target band — descriptive
   // context only (what the number is), never an invented threshold.
   var CELL_CAPTIONS = {
@@ -203,7 +208,9 @@
       return { caption: "primary resonance metric · " + describeDelta(rs) };
     }
     if (metric.key === "pitch_expressiveness") {
-      var expressivenessBand = targets.expressiveness || EXPRESSIVENESS_FALLBACK;
+      var expressivenessBand = targetOrLegacyFallback(
+        targets, "expressiveness", EXPRESSIVENESS_FALLBACK
+      );
       var es = bandState(metric.value, expressivenessBand);
       if (!es) return null;
       if (es.state === "in") return { caption: "within your expressiveness target" };
@@ -312,7 +319,8 @@
         },
       };
     } else if (metric.key === "pitch_expressiveness") {
-      var target = targets.expressiveness || EXPRESSIVENESS_FALLBACK;
+      var target = targetOrLegacyFallback(targets, "expressiveness", EXPRESSIVENESS_FALLBACK);
+      if (!target) return null;
       spec = {
         band: target,
         span: { low: 0, high: Math.max(6, target.high, metric.value) },

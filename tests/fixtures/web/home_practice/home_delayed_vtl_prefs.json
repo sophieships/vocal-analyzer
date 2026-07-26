@@ -1,5 +1,5 @@
 {
-  "_comment": "Home simulates its 4s safety timer firing while persisted vtl_cm preferences are still pending. The harness asserts that only the loader is visible at that boundary, then resolves preferences and requires the first content paint to use cm.",
+  "_comment": "Home simulates its 4s data timer and 10s preference diagnostic firing while persisted vtl_cm preferences remain pending. The harness requires a recoverable error with no default content, then resolves preferences and requires the first content paint to use cm.",
   "view": "home",
   "delayPreferencesPastSafety": true,
   "fetch": {

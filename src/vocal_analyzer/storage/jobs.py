@@ -31,6 +31,7 @@ SCHEMA_VERSION = "2"
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
+_DELETE_TOMBSTONE_LOCK = threading.RLock()
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
@@ -253,10 +254,15 @@ class JobStore:
     def __init__(self, root: Path | None = None) -> None:
         self.root = root or DEFAULT_ROOT
         self.jobs_dir = self.root / "jobs"
+        self.delete_tombstones_dir = self.jobs_dir / ".delete-tombstones"
         self.db_path = self.root / "jobs.db"
         self._local = threading.local()
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
+        self.delete_tombstones_dir.mkdir(mode=0o700, exist_ok=True)
+        # Existing installs may have created this with a permissive umask.
+        self.delete_tombstones_dir.chmod(0o700)
         self._ensure_schema()
+        self.cleanup_delete_tombstones()
 
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
@@ -264,8 +270,8 @@ class JobStore:
             self.root.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA foreign_keys = ON")
             self._local.conn = conn
         return conn
@@ -313,13 +319,21 @@ class JobStore:
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
         try:
-            conn.execute("BEGIN")
+            # IMMEDIATE takes SQLite's cross-process writer reservation before
+            # any filesystem staging. Tombstone reconciliation and status
+            # transitions use this same context, so a separate CLI/web process
+            # cannot observe and "recover" an active delete phase.
+            conn.execute("BEGIN IMMEDIATE")
             yield conn
         except Exception:
             conn.rollback()
             raise
         else:
-            conn.commit()
+            try:
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
 
     def _job_dir(self, job_id: str) -> Path:
         return self.jobs_dir / job_id
@@ -436,7 +450,11 @@ class JobStore:
         clicks both submitting a held job's analysis). Returns the updated
         job, or None when the job is missing or not in ``from_status``.
         """
-        with self._transaction() as conn:
+        # Save/retry transitions and status-guarded retention staging must be
+        # one in-process critical section. Otherwise a transition can recreate
+        # metadata after retention moves the directory while the tombstone
+        # still owns the only copy of the audio.
+        with _DELETE_TOMBSTONE_LOCK, self._transaction() as conn:
             row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if row is None or row["status"] != from_status:
                 return None
@@ -457,38 +475,36 @@ class JobStore:
         queued analysis — hence the status pre-check and the status-guarded row
         DELETE.
 
-        The directory is reclaimed BEFORE the index row, deliberately: with the
-        old row-first order, a partial ``rmtree`` failure (locked file, EBUSY)
-        orphaned the directory FOREVER — the next sweep re-queries the index,
-        the row is gone, and nothing ever retries the cleanup. Dir-first is
-        self-healing instead: a failed ``rmtree`` raises, the row survives in
-        ``status``, and the next sweep retries the whole delete.
-
-        Narrow race this order opens — a concurrent submit landing between the
-        pre-check and the row DELETE:
-
-        - Submit lands after the ``rmtree``: the analyze endpoint's audio check
-          (``_require_job_audio``) runs BEFORE its status transition, so the
-          missing directory 404s the submit, the job never leaves ``status``,
-          and the guarded row DELETE below wins cleanly.
-        - Submit wins the transition before the pre-check/rmtree completes: the
-          guarded DELETE rowcounts 0 (we return False), and if the rmtree
-          already removed the audio the worker fails loudly on the missing
-          file — an errored job, not silent corruption.
+        The same private-tombstone handoff as :meth:`delete` keeps a database
+        failure reversible and lets physical cleanup lag a successful guarded
+        row delete without orphaning artifacts.
         """
-        conn = self._connect()
-        row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
-        if row is None or row["status"] != status:
-            return False
-        job_dir = self._job_dir(job_id)
-        if job_dir.exists():
-            shutil.rmtree(job_dir)
-        with self._transaction() as conn:
-            deleted = conn.execute(
-                "DELETE FROM jobs WHERE id = ? AND status = ?",
-                (job_id, status),
-            ).rowcount
-        return deleted > 0
+        with _DELETE_TOMBSTONE_LOCK:
+            self.cleanup_delete_tombstones()
+            job_dir = self._job_dir(job_id)
+            tombstone: Path | None = None
+            try:
+                with self._transaction() as conn:
+                    row = conn.execute(
+                        "SELECT status FROM jobs WHERE id = ?", (job_id,)
+                    ).fetchone()
+                    if row is None or row["status"] != status:
+                        return False
+                    if job_dir.exists():
+                        tombstone = self._new_delete_tombstone(job_id)
+                        job_dir.rename(tombstone)
+                    deleted = conn.execute(
+                        "DELETE FROM jobs WHERE id = ? AND status = ?",
+                        (job_id, status),
+                    ).rowcount
+            except Exception:
+                self._restore_delete_tombstone(tombstone, job_dir)
+                raise
+            if deleted == 0:
+                self._restore_delete_tombstone(tombstone, job_dir)
+            elif tombstone is not None:
+                self._remove_delete_tombstone(tombstone)
+            return deleted > 0
 
     def get(self, job_id: str) -> Job | None:
         path = self._job_path(job_id)
@@ -748,15 +764,95 @@ class JobStore:
         return items, next_cursor
 
     def delete(self, job_id: str) -> bool:
-        with self._transaction() as conn:
-            deleted = conn.execute(
-                "DELETE FROM jobs WHERE id = ?",
-                (job_id,),
-            ).rowcount
-        job_dir = self._job_dir(job_id)
-        if job_dir.exists():
-            shutil.rmtree(job_dir)
-        return deleted > 0
+        """Logically delete a job with a reversible filesystem handoff.
+
+        The job directory is first renamed into a private tombstone queue. A
+        database failure restores that rename, so the indexed job remains
+        readable and retryable. Once the row commit succeeds, best-effort
+        physical cleanup can safely lag: startup, later deletes, and periodic
+        maintenance all retry the discoverable tombstone queue.
+        """
+        with _DELETE_TOMBSTONE_LOCK:
+            self.cleanup_delete_tombstones()
+            job_dir = self._job_dir(job_id)
+            tombstone: Path | None = None
+            try:
+                with self._transaction() as conn:
+                    if job_dir.exists():
+                        tombstone = self._new_delete_tombstone(job_id)
+                        job_dir.rename(tombstone)
+                    deleted = conn.execute(
+                        "DELETE FROM jobs WHERE id = ?",
+                        (job_id,),
+                    ).rowcount
+            except Exception:
+                self._restore_delete_tombstone(tombstone, job_dir)
+                raise
+            if tombstone is not None:
+                self._remove_delete_tombstone(tombstone)
+            return deleted > 0
+
+    def _new_delete_tombstone(self, job_id: str) -> Path:
+        encoded_id = urlsafe_b64encode(job_id.encode("utf-8")).decode("ascii").rstrip("=")
+        return self.delete_tombstones_dir / f"v1-{uuid.uuid4().hex}-{encoded_id}"
+
+    def _delete_tombstone_job_id(self, path: Path) -> str | None:
+        try:
+            version, token, encoded_id = path.name.split("-", 2)
+            if version != "v1" or len(token) != 32 or not encoded_id:
+                return None
+            padding = "=" * (-len(encoded_id) % 4)
+            return urlsafe_b64decode(encoded_id + padding).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+
+    def _remove_delete_tombstone(self, path: Path) -> None:
+        try:
+            shutil.rmtree(path)
+        except OSError:
+            logger.warning(
+                "Deferred cleanup of deleted job artifacts at %s; a later "
+                "maintenance pass will retry.",
+                path,
+                exc_info=True,
+            )
+
+    def _restore_delete_tombstone(self, tombstone: Path | None, job_dir: Path) -> None:
+        if tombstone is None or not tombstone.exists():
+            return
+        if not job_dir.exists():
+            tombstone.rename(job_dir)
+            return
+        # A concurrent transition may already have recreated the live job
+        # directory. Never overwrite it with the older staged snapshot.
+        self._remove_delete_tombstone(tombstone)
+
+    def cleanup_delete_tombstones(self) -> None:
+        """Reconcile staged/deferred deletes against the committed SQLite row."""
+        with _DELETE_TOMBSTONE_LOCK, self._transaction() as conn:
+            try:
+                tombstones = tuple(self.delete_tombstones_dir.iterdir())
+            except OSError:
+                logger.warning("Could not inspect the job deletion queue.", exc_info=True)
+                return
+            for path in tombstones:
+                job_id = self._delete_tombstone_job_id(path)
+                if job_id is None:
+                    logger.warning("Skipping unrecognized job deletion tombstone %s.", path)
+                    continue
+                row = conn.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                job_dir = self._job_dir(job_id)
+                if row is not None and not job_dir.exists():
+                    path.rename(job_dir)
+                    logger.warning(
+                        "Restored job %s after an interrupted deletion before database commit.",
+                        job_id,
+                    )
+                else:
+                    # No row means the logical delete committed. If a live dir
+                    # also exists, a concurrent transition already recovered
+                    # the indexed job and this is the obsolete staged snapshot.
+                    self._remove_delete_tombstone(path)
 
     def audio_path(self, job_id: str) -> Path | None:
         job = self.get(job_id)

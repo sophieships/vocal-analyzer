@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import threading
 from contextlib import suppress
 from os import PathLike
 from pathlib import Path
@@ -16,7 +17,6 @@ from starlette.responses import Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
-from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.web.analysis_runtime import (
     prune_errored_jobs,
     reconcile_abandoned_jobs,
@@ -46,19 +46,23 @@ STATIC_DIR = Path(__file__).parent / "static"
 logger = logging.getLogger(__name__)
 ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
+_ERRORED_JOB_SWEEP_STOP_STATE = "errored_job_sweep_stop"
+_ERRORED_JOB_SWEEP_WORKER_STOP_STATE = "errored_job_sweep_worker_stop"
 
 
 async def _run_periodic_errored_job_prune(
+    stop: asyncio.Event,
+    worker_stop: threading.Event,
     interval_seconds: float = ERRORED_JOB_SWEEP_INTERVAL_SECONDS,
 ) -> None:
-    """Re-run the status-guarded retention sweep without overlapping runs."""
-    while True:
-        await asyncio.sleep(interval_seconds)
-        # The loop awaits each interval before invoking the synchronous sweep,
-        # and cannot begin another interval until that call returns. This one
-        # task is therefore the single-flight guard as well as the scheduler.
+    """Re-run retention off-loop, single-flight, until shutdown asks it to stop."""
+    while not stop.is_set():
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=interval_seconds)
+        if stop.is_set():
+            return
         try:
-            prune_errored_jobs()
+            await asyncio.to_thread(prune_errored_jobs, should_stop=worker_stop.is_set)
         except Exception:
             # A periodic maintenance failure must not silently disable all
             # future retention runs for the lifetime of the server. Individual
@@ -75,25 +79,35 @@ def _start_periodic_errored_job_prune(
     *,
     interval_seconds: float = ERRORED_JOB_SWEEP_INTERVAL_SECONDS,
 ) -> None:
-    """Start one per-app retention task when the persisted window is enabled."""
-    if load_config().errored_job_retention_days == 0:
-        return
+    """Start one per-app scheduler; each run reads the current retention config."""
     existing = getattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
     if existing is not None and not existing.done():
         return
-    task = asyncio.create_task(_run_periodic_errored_job_prune(interval_seconds))
+    stop = asyncio.Event()
+    worker_stop = threading.Event()
+    task = asyncio.create_task(
+        _run_periodic_errored_job_prune(stop, worker_stop, interval_seconds)
+    )
+    setattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, stop)
+    setattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, worker_stop)
     setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, task)
 
 
 async def _stop_periodic_errored_job_prune(app: FastAPI) -> None:
-    """Cancel and join the per-app retention scheduler during shutdown."""
+    """Cooperatively stop and join the scheduler and any active worker sweep."""
     task = getattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
     if task is None:
         return
-    task.cancel()
-    with suppress(asyncio.CancelledError):
-        await task
+    stop = getattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, None)
+    if stop is not None:
+        stop.set()
+    worker_stop = getattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, None)
+    if worker_stop is not None:
+        worker_stop.set()
+    await task
     setattr(app.state, _ERRORED_JOB_SWEEP_TASK_STATE, None)
+    setattr(app.state, _ERRORED_JOB_SWEEP_STOP_STATE, None)
+    setattr(app.state, _ERRORED_JOB_SWEEP_WORKER_STOP_STATE, None)
 
 
 class RevalidatingStaticFiles(StaticFiles):

@@ -1425,6 +1425,9 @@
   // Tear down an open compare view. Returns true when something was actually
   // torn down, so callers can restore the Studio's library default only then.
   function exitCompare() {
+    // A route change/close must invalidate a compare fetch even when no compare
+    // DOM has rendered yet. Otherwise the late response can repaint after exit.
+    window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
     const wasActive = !!compareState
       || !!(window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive());
     compareState = null;
@@ -1439,15 +1442,14 @@
       && window.VocalAnalyzerStudioCompare && window.VocalAnalyzerStudioCompare.isActive()) {
       return;
     }
-    // Invalidate any in-flight single-session load so it can't paint underneath.
-    const loadToken = (window.__studioLoadGeneration || 0) + 1;
-    window.__studioLoadGeneration = loadToken;
-    compareState = { aId, bId };
+    // Clear and invalidate any prior compare/single load before this request
+    // claims the current generation.
+    exitCompare();
+    const loadToken = window.__studioLoadGeneration;
     currentJobId = null;
     currentSessionId = null;
     audio.pause();
     hideResults();
-    exitCompare();
     compareState = { aId, bId };
     emptyState.style.display = 'none';
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(null);

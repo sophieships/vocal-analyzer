@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import multiprocessing
 import shutil
 import sqlite3
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -25,6 +28,23 @@ _HEADLINE_RESULT = {
     ],
 }
 _EXPECTED_HEADLINES = {"f0": 187.5, "formant_dispersion": 1180.0, "pitch_expressiveness": 4.25}
+
+
+def _hold_staged_delete_in_process(root: str, job_id: str, staged, release) -> None:
+    store = JobStore(Path(root))
+    job_dir = store._job_dir(job_id)
+    tombstone = store._new_delete_tombstone(job_id)
+    with store._transaction() as conn:
+        job_dir.rename(tombstone)
+        staged.set()
+        if not release.wait(10):
+            raise RuntimeError("timed out waiting to commit staged delete")
+        conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
+def _open_store_and_reconcile_in_process(root: str, finished) -> None:
+    JobStore(Path(root))
+    finished.set()
 
 
 def _done_session(
@@ -452,12 +472,10 @@ def test_list_by_status_returns_only_matching_rows_without_blob_reads(tmp_path: 
     assert all(isinstance(row.updated_at, str) for row in errored)
 
 
-def test_delete_if_status_reclaims_the_directory_before_the_row(
+def test_delete_if_status_defers_failed_physical_cleanup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed rmtree must leave the index row intact (self-healing: the next
-    sweep retries), and a later call must finish the job. The old row-first
-    ordering orphaned the directory forever on a partial rmtree."""
+    """A failed rmtree remains discoverable in the private cleanup queue."""
     import shutil as shutil_module
 
     store = JobStore(tmp_path)
@@ -472,18 +490,16 @@ def test_delete_if_status_reclaims_the_directory_before_the_row(
         raise OSError("simulated EBUSY")
 
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
-    with pytest.raises(OSError, match="EBUSY"):
-        store.delete_if_status("err1", "error")
-
-    # The row survived the failed cleanup — the job is still discoverable.
-    assert {row.id for row in store.list_by_status("error")} == {"err1"}
-    assert job_dir.exists()
-
-    # Retry with a working rmtree reclaims directory + row.
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
     assert store.delete_if_status("err1", "error") is True
+
     assert store.list_by_status("error") == []
     assert not job_dir.exists()
+    assert len(list(store.delete_tombstones_dir.iterdir())) == 1
+
+    # A later maintenance pass finishes the physical deletion.
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
+    store.cleanup_delete_tombstones()
+    assert list(store.delete_tombstones_dir.iterdir()) == []
 
 
 def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
@@ -500,6 +516,227 @@ def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
     assert store.delete_if_status("q1", "error") is False
     assert (tmp_path / "jobs" / "q1").exists()
+
+
+def test_delete_defers_artifact_cleanup_after_logical_delete(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="saved1", input={}))
+    real_rmtree = shutil.rmtree
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise OSError("simulated EBUSY")
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+
+    assert store.delete("saved1") is True
+
+    assert store.get("saved1") is None
+    assert not (tmp_path / "jobs" / "saved1").exists()
+    tombstones = list(store.delete_tombstones_dir.iterdir())
+    assert len(tombstones) == 1
+    assert store.delete_tombstones_dir.stat().st_mode & 0o077 == 0
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
+    store.cleanup_delete_tombstones()
+    assert list(store.delete_tombstones_dir.iterdir()) == []
+
+
+def test_delete_restores_artifacts_when_database_commit_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="saved-db-failure", input={}))
+    real_transaction = store._transaction
+
+    @contextmanager
+    def failing_transaction():
+        with real_transaction() as conn:
+            yield conn
+            raise sqlite3.OperationalError("simulated commit failure")
+
+    monkeypatch.setattr(store, "_transaction", failing_transaction)
+
+    with pytest.raises(sqlite3.OperationalError, match="commit failure"):
+        store.delete("saved-db-failure")
+
+    assert store.get("saved-db-failure") is not None
+    assert (tmp_path / "jobs" / "saved-db-failure" / "job.json").exists()
+    assert list(store.delete_tombstones_dir.iterdir()) == []
+
+
+def test_startup_restores_a_tombstone_when_delete_never_committed(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="interrupted-before-commit", input={}))
+    job_dir = store._job_dir("interrupted-before-commit")
+    tombstone = store._new_delete_tombstone("interrupted-before-commit")
+    job_dir.rename(tombstone)
+
+    reopened = JobStore(tmp_path)
+
+    assert reopened.get("interrupted-before-commit") is not None
+    assert job_dir.exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+
+
+def test_startup_removes_a_tombstone_when_delete_committed(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="interrupted-after-commit", input={}))
+    job_dir = store._job_dir("interrupted-after-commit")
+    tombstone = store._new_delete_tombstone("interrupted-after-commit")
+    job_dir.rename(tombstone)
+    with store._transaction() as conn:
+        conn.execute("DELETE FROM jobs WHERE id = ?", ("interrupted-after-commit",))
+
+    reopened = JobStore(tmp_path)
+
+    assert reopened.get("interrupted-after-commit") is None
+    assert not job_dir.exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+
+
+def test_concurrent_cleanup_cannot_consume_an_active_delete_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="concurrent-delete", input={}))
+    real_transaction = store._transaction
+    staged = threading.Event()
+    release = threading.Event()
+    cleanup_finished = threading.Event()
+    errors: list[BaseException] = []
+
+    @contextmanager
+    def paused_transaction():
+        with real_transaction() as conn:
+            staged.set()
+            if not release.wait(2):
+                raise AssertionError("test did not release the staged delete")
+            yield conn
+
+    monkeypatch.setattr(store, "_transaction", paused_transaction)
+
+    def run_delete() -> None:
+        try:
+            store.delete("concurrent-delete")
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+
+    def run_cleanup() -> None:
+        try:
+            store.cleanup_delete_tombstones()
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+        finally:
+            cleanup_finished.set()
+
+    delete_thread = threading.Thread(target=run_delete)
+    delete_thread.start()
+    assert staged.wait(1)
+    cleanup_thread = threading.Thread(target=run_cleanup)
+    cleanup_thread.start()
+
+    assert not cleanup_finished.wait(0.1)
+    release.set()
+    delete_thread.join(timeout=2)
+    cleanup_thread.join(timeout=2)
+
+    assert not delete_thread.is_alive()
+    assert not cleanup_thread.is_alive()
+    assert errors == []
+    assert store.get("concurrent-delete") is None
+    assert list(store.delete_tombstones_dir.iterdir()) == []
+
+
+def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    audio = store.artifact_path("retry-race", "voice.wav")
+    store.create(
+        Job.new(id="retry-race", input={}, audio_path=str(audio)).with_updates(
+            status="error", phase="error"
+        )
+    )
+    audio.write_bytes(b"RIFF")
+    real_transaction = store._transaction
+    transition_started = threading.Event()
+    release_transition = threading.Event()
+    delete_finished = threading.Event()
+    transitioned: list[Job | None] = []
+    deleted: list[bool] = []
+
+    @contextmanager
+    def paused_transaction():
+        with real_transaction() as conn:
+            transition_started.set()
+            if not release_transition.wait(2):
+                raise AssertionError("test did not release the retry transition")
+            yield conn
+
+    monkeypatch.setattr(store, "_transaction", paused_transaction)
+
+    def run_transition() -> None:
+        transitioned.append(
+            store.transition(
+                "retry-race", from_status="error", status="queued", phase="queued"
+            )
+        )
+
+    def run_delete() -> None:
+        deleted.append(store.delete_if_status("retry-race", "error"))
+        delete_finished.set()
+
+    transition_thread = threading.Thread(target=run_transition)
+    transition_thread.start()
+    assert transition_started.wait(1)
+    delete_thread = threading.Thread(target=run_delete)
+    delete_thread.start()
+
+    assert not delete_finished.wait(0.1)
+    release_transition.set()
+    transition_thread.join(timeout=2)
+    delete_thread.join(timeout=2)
+
+    assert transitioned and transitioned[0] is not None
+    assert transitioned[0].status == "queued"
+    assert deleted == [False]
+    assert audio.read_bytes() == b"RIFF"
+    assert store.get("retry-race").status == "queued"
+
+
+def test_separate_process_cannot_reconcile_an_active_delete_stage(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="cross-process-delete", input={}))
+    context = multiprocessing.get_context("spawn")
+    staged = context.Event()
+    release = context.Event()
+    cleanup_finished = context.Event()
+    deleting = context.Process(
+        target=_hold_staged_delete_in_process,
+        args=(str(tmp_path), "cross-process-delete", staged, release),
+    )
+    deleting.start()
+    assert staged.wait(10)
+    reconciling = context.Process(
+        target=_open_store_and_reconcile_in_process,
+        args=(str(tmp_path), cleanup_finished),
+    )
+    reconciling.start()
+
+    assert not cleanup_finished.wait(0.2)
+    release.set()
+    deleting.join(timeout=10)
+    reconciling.join(timeout=10)
+
+    assert deleting.exitcode == 0
+    assert reconciling.exitcode == 0
+    assert cleanup_finished.is_set()
+    reopened = JobStore(tmp_path)
+    assert reopened.get("cross-process-delete") is None
+    assert not reopened._job_dir("cross-process-delete").exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
 
 
 def test_write_blob_leaves_no_tmp_when_replace_fails(
