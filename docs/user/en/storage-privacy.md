@@ -82,8 +82,11 @@ not the transient live display.
 In the dashboard, deleting a saved session calls
 `DELETE /api/v1/sessions/{session_id}`. That removes the job record and
 its per-job artifacts, including the uploaded audio sidecar, result JSON, and
-any private session-embedding sidecar. If artifact cleanup fails, the API
-returns a structured error so you know manual cleanup may be needed.
+any private session-embedding sidecar. The session-index entry is removed
+first, so a deleted session disappears immediately; if reclaiming the files
+themselves transiently fails (for example, a file locked by another program),
+a background sweep finishes the cleanup at the next server start or daily
+maintenance run.
 
 Speaker enrollments can be removed with the web/API reference delete
 endpoint or by deleting the enrollment JSON from the local data
