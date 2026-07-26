@@ -117,7 +117,7 @@ recording will be perceived a certain way.
 Each cell shows a short label, its evidence dot, an **ⓘ** toggle that
 expands a plain-language explanation, the formatted value with unit, an
 optional mini target meter, and a status caption ("19 Hz below target",
-"within the typical 2–4 ST range", "derived from dispersion"). Jitter and
+"within your expressiveness target", "derived from dispersion"). Jitter and
 shimmer fold into one cell; distribution and coverage metrics render as
 compact multi-part values.
 

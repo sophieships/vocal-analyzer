@@ -183,8 +183,7 @@
   // the canonical default and the source of truth; vtl_cm only reshapes the
   // resonance channel's readout.
   function resonanceUnit() {
-    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
-    return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
+    return state.resonanceUnit;
   }
 
   // The resonance channel's numbers in the chosen display unit. dispersion Hz
@@ -1303,6 +1302,12 @@
     // "—"-filled pass that re-renders a beat later).
     ready: false,
     loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    // Snapshot the loaded display preference instead of consulting the store
+    // during DOM construction. Activation synchronizes this before every real
+    // paint, so a cold or warm Home visit cannot render the default Hz unit one
+    // tick before persisted preferences settle.
+    resonanceUnit: "dispersion_hz",
+    paintedResonanceUnit: null,
     // Gender-coding display setting (config.toml show_classification); null
     // until the config loads so the pill doesn't claim a state it can't know.
     genderCoding: null,
@@ -1324,6 +1329,15 @@
     // Customize edit mode (PR 9)
     editing: false, draftLayout: null, catalog: null,
   };
+
+  function syncHomePrefs(prefsState) {
+    var resolved = prefsState && prefsState.display
+      ? prefsState.display.resonance_unit : null;
+    if (resolved !== "vtl_cm") resolved = "dispersion_hz";
+    if (state.resonanceUnit === resolved) return false;
+    state.resonanceUnit = resolved;
+    return true;
+  }
 
   function cloneLayout(blocks) {
     return (blocks || []).map(function (b) {
@@ -1536,6 +1550,7 @@
     // Hold the loader until the first load settles (state.ready), then content.
     if (!state.ready) { renderLoader(main); return; }
     D.renderLayout(main, currentLayout(), ctx());
+    state.paintedResonanceUnit = state.resonanceUnit;
     // The entrance animation (.reveal rise, LED sweep) belongs to the FIRST
     // content paint only — the stylesheet suppresses it once the view is
     // marked settled, so later repaints swap the DOM in place instead of
@@ -1919,6 +1934,8 @@
 
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
+    var P = window.vaPrefs;
+    var prefsChanged = syncHomePrefs(P && P.get ? P.get() : null);
     // Capture whether either per-visit reset actually clears something the DOM
     // is still showing: the warm path below skips the per-fetch repaint, so a
     // reset that changed the view (but not the fetched data) must force one — or
@@ -1934,14 +1951,16 @@
       // cleared something visible), then refresh quietly and repaint once — and
       // only if the data actually changed. This is what stops the
       // return-to-Home flicker.
-      if (!homeHasContent() || resetChanged) render();
+      if (!homeHasContent() || resetChanged || prefsChanged
+          || state.paintedResonanceUnit !== state.resonanceUnit) render();
       refresh();
       return;
     }
-    // First visit: hold the loader until prefs (the saved layout) AND every boot
-    // fetch settle, then paint the real content exactly once. allSettled (not
-    // all) means one failed fetch still reveals the page; the safety timer
-    // guarantees we never strand the user on the loader if a request hangs.
+    // First visit: hold the loader until prefs (the saved layout + display
+    // unit) settle, then paint the real content exactly once. Other boot
+    // requests share a safety timeout so one of them cannot strand the page,
+    // but preferences remain a hard first-paint gate: revealing while that
+    // request is merely slow can flash the default Hz before persisted cm.
     render(); // loader
     var revealed = false;
     function reveal() {
@@ -1951,10 +1970,21 @@
       if (isHomeActive()) render();
       probePendingAnalyses();
     }
-    var prefs = window.vaPrefs && window.vaPrefs.load
-      ? window.vaPrefs.load() : Promise.resolve();
-    Promise.allSettled([prefs, loadSessions(), loadPractice(), loadDisplayConfig()]).then(reveal);
-    setTimeout(reveal, 4000);
+    var prefs = P && P.load
+      ? P.load().then(function (loaded) {
+          var changed = syncHomePrefs(loaded);
+          if (changed && state.ready && isHomeActive()
+              && state.paintedResonanceUnit !== state.resonanceUnit) render();
+        })
+      : Promise.resolve();
+    var bootFetches = Promise.allSettled([
+      loadSessions(), loadPractice(), loadDisplayConfig(),
+    ]);
+    var bootReady = Promise.race([
+      bootFetches,
+      new Promise(function (resolve) { setTimeout(resolve, 4000); }),
+    ]);
+    Promise.allSettled([prefs, bootReady]).then(reveal);
   }
 
   function isHomeActive() {
@@ -1973,6 +2003,8 @@
   // flips (here, in Settings, or on another surface). vaGenderPrefs.subscribe
   // piggybacks on vaPrefs notifications and adds global-config changes.
   function onPrefsChange() {
+    var P = window.vaPrefs;
+    syncHomePrefs(P && P.get ? P.get() : null);
     if (window.vaGenderPrefs) state.genderCoding = window.vaGenderPrefs.effective("home");
     if (isHomeActive()) render();
   }

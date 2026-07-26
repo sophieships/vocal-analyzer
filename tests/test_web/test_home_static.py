@@ -212,9 +212,10 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     (or a content-shaped skeleton, which read as a finished page that then
     "reloaded"), render() holds a single loader until state.ready, then paints
     the real content once. The gate keys on state.ready, which activate() flips
-    only after prefs + every boot fetch SETTLE (allSettled, so a failure still
-    reveals the page), with a setTimeout safety so a hung request can't strand
-    the user on the loader. A warm revisit paints immediately, no gate."""
+    only after prefs settle plus every other boot fetch settles (allSettled, so
+    a failure still reveals the page). A setTimeout safety applies to those
+    other fetches only: preferences remain a hard gate so persisted cm can
+    never first-paint as Hz. A warm revisit paints immediately, no gate."""
     source = (STATIC_DIR / "home.js").read_text()
 
     render_body = source[
@@ -226,11 +227,18 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "if (state.suppressRender) return;" in render_body
 
     activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # First visit: gate on prefs + all boot fetches, settle-not-succeed, reveal
-    # once, with a safety timer.
-    assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
-    assert "loadDisplayConfig()]).then(reveal)" in activate
-    assert "window.vaPrefs.load()" in activate
+    # First visit: gate on settled prefs + a settle-or-timeout group for every
+    # other boot fetch. The safety timer must not call reveal directly because
+    # that would flash default Hz while persisted cm preferences remain slow.
+    assert "var bootFetches = Promise.allSettled([" in activate
+    assert "loadSessions(), loadPractice(), loadDisplayConfig()," in activate
+    assert "var bootReady = Promise.race([" in activate
+    assert "new Promise(function (resolve) { setTimeout(resolve, 4000); })" in activate
+    assert "Promise.allSettled([prefs, bootReady]).then(reveal)" in activate
+    assert "setTimeout(reveal" not in activate
+    assert "P.load()" in activate
+    assert "syncHomePrefs(loaded)" in activate
+    assert "state.paintedResonanceUnit !== state.resonanceUnit" in activate
     assert "state.ready = true" in activate
 
     # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
@@ -239,7 +247,7 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # repaint, since the quiet refresh only repaints on changed *data* and
     # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "if (!homeHasContent() || resetChanged) render();" in activate
+    assert "!homeHasContent() || resetChanged || prefsChanged" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
     assert "state.suppressRender = true;" in refresh
@@ -249,6 +257,15 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "function renderLoader(" in source
     assert "function renderSkeleton(" not in source
     assert '"aria-label": "Loading your progress"' in source
+
+
+def test_home_resonance_transform_loads_before_first_paint() -> None:
+    """The VTL converter must exist before Home can reveal persisted cm prefs."""
+    index = (STATIC_DIR / "index.html").read_text()
+
+    assert index.index('<script src="settings-logic.js">') < index.index(
+        '<script src="home.js">'
+    )
 
 
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:

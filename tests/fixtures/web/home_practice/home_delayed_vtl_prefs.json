@@ -1,0 +1,37 @@
+{
+  "_comment": "Home simulates its 4s safety timer firing while persisted vtl_cm preferences are still pending. The harness asserts that only the loader is visible at that boundary, then resolves preferences and requires the first content paint to use cm.",
+  "view": "home",
+  "delayPreferencesPastSafety": true,
+  "fetch": {
+    "preferences": {
+      "schema_version": 1,
+      "target_overrides": {},
+      "layout": {},
+      "display": {
+        "resonance_unit": "vtl_cm",
+        "default_timeline_zoom": "phrase"
+      }
+    },
+    "sessions": {
+      "items": [
+        {
+          "id": "delayed-vtl-session",
+          "label": "delayed-vtl.wav",
+          "timestamp": "2026-01-14T09:30:00Z",
+          "duration_seconds": 20,
+          "headlines": {
+            "f0": 205,
+            "formant_dispersion": 1250,
+            "expressiveness": 4.2
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": { "low": 165, "high": 255 },
+        "resonance": { "low": 1175, "high": 1300 },
+        "expressiveness": { "low": 3, "high": 6 }
+      }
+    }
+  }
+}

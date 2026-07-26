@@ -21,6 +21,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
+    EXPRESSIVENESS_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
@@ -35,6 +36,7 @@ from vocal_analyzer.models.ranges import (
 PITCH_METRIC = "pitch"
 RESONANCE_METRIC = "resonance"
 SPECTRAL_TILT_METRIC = "spectral_tilt"
+EXPRESSIVENESS_METRIC = "expressiveness"
 
 
 @dataclass(frozen=True)
@@ -101,6 +103,7 @@ _BANDS: Mapping[str, MetricRanges] = MappingProxyType(
         PITCH_METRIC: PITCH_RANGES,
         RESONANCE_METRIC: FORMANT_DISPERSION_RANGES,
         SPECTRAL_TILT_METRIC: SPECTRAL_TILT_RANGES,
+        EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES,
     }
 )
 
@@ -111,7 +114,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
     key="feminine_reference",
     display_name="Feminine reference",
     description=(
-        "Overlay the feminine reference band on pitch and resonance. "
+        "Overlay targets for pitch, resonance, and expressiveness. "
         "Default profile; preserves the historical interpretation."
     ),
     metric_targets=_BANDS,
@@ -119,6 +122,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
         {
             PITCH_METRIC: "feminine",
             RESONANCE_METRIC: "feminine",
+            EXPRESSIVENESS_METRIC: "feminine",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
@@ -127,12 +131,13 @@ FEMININE_REFERENCE = VoiceGoalProfile(
 MASCULINE_REFERENCE = VoiceGoalProfile(
     key="masculine_reference",
     display_name="Masculine reference",
-    description=("Overlay the masculine reference band on pitch and resonance."),
+    description=("Overlay targets for pitch, resonance, and expressiveness."),
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
             PITCH_METRIC: "masculine",
             RESONANCE_METRIC: "masculine",
+            EXPRESSIVENESS_METRIC: "masculine",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
@@ -141,12 +146,13 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",
-    description=("Overlay the androgynous reference band on pitch and resonance."),
+    description=("Overlay targets for pitch, resonance, and expressiveness."),
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
             PITCH_METRIC: "androgynous",
             RESONANCE_METRIC: "androgynous",
+            EXPRESSIVENESS_METRIC: "androgynous",
         }
     ),
     classify_metrics=_REFERENCE_METRICS,

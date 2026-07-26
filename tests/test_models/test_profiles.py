@@ -9,6 +9,7 @@ from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     CUSTOM_TRACKING_ONLY,
     DEFAULT_PROFILE_KEY,
+    EXPRESSIVENESS_METRIC,
     FEMININE_REFERENCE,
     MASCULINE_REFERENCE,
     PITCH_METRIC,
@@ -20,6 +21,7 @@ from vocal_analyzer.models.profiles import (
     resolve_effective_profile,
 )
 from vocal_analyzer.models.ranges import (
+    EXPRESSIVENESS_RANGES,
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
@@ -64,10 +66,23 @@ def test_feminine_reference_matches_legacy_classification() -> None:
 def test_reference_profiles_target_their_named_band() -> None:
     assert FEMININE_REFERENCE.target_labels[PITCH_METRIC] == "feminine"
     assert FEMININE_REFERENCE.target_labels[RESONANCE_METRIC] == "feminine"
+    assert FEMININE_REFERENCE.target_labels[EXPRESSIVENESS_METRIC] == "feminine"
     assert MASCULINE_REFERENCE.target_labels[PITCH_METRIC] == "masculine"
     assert MASCULINE_REFERENCE.target_labels[RESONANCE_METRIC] == "masculine"
+    assert MASCULINE_REFERENCE.target_labels[EXPRESSIVENESS_METRIC] == "masculine"
     assert ANDROGYNOUS_REFERENCE.target_labels[PITCH_METRIC] == "androgynous"
     assert ANDROGYNOUS_REFERENCE.target_labels[RESONANCE_METRIC] == "androgynous"
+    assert ANDROGYNOUS_REFERENCE.target_labels[EXPRESSIVENESS_METRIC] == "androgynous"
+
+
+def test_reference_profiles_share_nonclassified_expressiveness_target() -> None:
+    for profile in (FEMININE_REFERENCE, MASCULINE_REFERENCE, ANDROGYNOUS_REFERENCE):
+        label = profile.target_labels[EXPRESSIVENESS_METRIC]
+        band = getattr(profile.metric_targets[EXPRESSIVENESS_METRIC], label)
+        assert band.low == 3.0
+        assert band.high == 6.0
+        assert profile.metric_targets[EXPRESSIVENESS_METRIC] is EXPRESSIVENESS_RANGES
+        assert EXPRESSIVENESS_METRIC not in profile.classify_metrics
 
 
 def test_reference_profiles_classify_pitch_and_resonance() -> None:
@@ -202,6 +217,18 @@ def test_resolve_override_reshapes_target_band() -> None:
     assert feminine_band.high == 1400.0
     # The base profile is untouched (pure function).
     assert FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low == 1175
+
+
+def test_resolve_override_reshapes_expressiveness_target_band() -> None:
+    resolved = resolve_effective_profile(
+        FEMININE_REFERENCE,
+        {EXPRESSIVENESS_METRIC: BandOverride(low=2.5, high=5.0)},
+    )
+
+    target = resolved.metric_targets[EXPRESSIVENESS_METRIC].feminine
+    assert target.low == 2.5
+    assert target.high == 5.0
+    assert FEMININE_REFERENCE.metric_targets[EXPRESSIVENESS_METRIC] is EXPRESSIVENESS_RANGES
 
 
 def test_resolve_partial_override_keeps_base_edge() -> None:

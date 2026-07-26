@@ -103,11 +103,24 @@ assert.strictEqual(L.bandsEqual({ low: 1, high: 2 }, { low: 1, high: 3 }), false
 assert.strictEqual(L.bandsEqual(null, null), true);
 
 // diffOverrides: default-matching clears (null), edited sets, untargeted skipped
-const defaults = { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } };
-const edited = { pitch: { low: 170, high: 260 }, resonance: { low: 1175, high: 1300 } };
+const defaults = {
+  pitch: { low: 165, high: 255 },
+  resonance: { low: 1175, high: 1300 },
+  expressiveness: { low: 3, high: 6 },
+};
+const edited = {
+  pitch: { low: 170, high: 260 },
+  resonance: { low: 1175, high: 1300 },
+  expressiveness: { low: 2.5, high: 5 },
+};
 const patch = L.diffOverrides(defaults, edited);
 assert.deepStrictEqual(patch.pitch, { low: 170, high: 260 }, 'edited pitch is set');
 assert.strictEqual(patch.resonance, null, 'unchanged resonance clears its override');
+assert.deepStrictEqual(
+  patch.expressiveness,
+  { low: 2.5, high: 5 },
+  'edited expressiveness is set',
+);
 assert.ok(!('spectral_tilt' in patch), 'untargeted metric not present');
 
 // diffOverrides edge cases: empty edited, incomplete band, no profile default

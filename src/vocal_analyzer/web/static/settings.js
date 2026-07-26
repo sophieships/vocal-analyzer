@@ -4,8 +4,9 @@
  * Renders into #settings-view:
  *   - Targets: a base-profile select (goal_profile) + editable target bands
  *     written as target_overrides on the chosen profile (decision #9). Only the
- *     metrics the effective profile actually composes are editable (pitch +
- *     formant dispersion); a tracking-only profile targets nothing.
+ *     metrics the effective profile actually composes are editable (pitch,
+ *     formant dispersion, expressiveness); a tracking-only profile targets
+ *     nothing.
  *   - Display: gender coding (show_classification), resonance unit, default zoom.
  *   - Transcription: persisted Whisper model/backend defaults. "Auto" resolves
  *     server-side to the fastest available backend for the current platform.
@@ -37,8 +38,8 @@
   var WHISPER_MODEL_FALLBACK = "small";
   var WHISPER_BACKEND_FALLBACK = "auto";
 
-  // Presentation copy for the two editable, composable target metrics. The keys
-  // match the effective-profile / target_overrides keys ("pitch", "resonance").
+  // Presentation copy for the editable, composable target metrics. The keys
+  // match the effective-profile / target_overrides keys.
   var METRICS = [
     {
       key: "pitch",
@@ -57,8 +58,8 @@
       key: "expressiveness",
       label: "Expressiveness (pitch variation)",
       help: "Pitch standard deviation in semitones — how much your pitch moves while "
-        + "speaking. No gendered reference range; the default is a typical "
-        + "conversational span.",
+        + "speaking. No gendered reference range; the default is a broad continuity "
+        + "target that you can reshape for your own goal.",
       vtl: false,
     },
   ];

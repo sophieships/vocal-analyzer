@@ -346,6 +346,7 @@ def _upload(
     alignment_backend: str | None = None,
     alignment_language: str | None = None,
     backend: str | None = None,
+    goal_profile: str | None = None,
 ):
     data: dict[str, str] = {}
     if sibilant_method is not None:
@@ -356,6 +357,8 @@ def _upload(
         data["alignment_language"] = alignment_language
     if backend is not None:
         data["backend"] = backend
+    if goal_profile is not None:
+        data["goal_profile"] = goal_profile
     return client.post(
         "/api/v1/jobs",
         files={"file": (filename, BytesIO(content), content_type)},
@@ -2930,10 +2933,16 @@ def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
 # ── Session persistence + load endpoints ──────────────────────
 
 
-def _upload_with_analysis(client):
+def _upload_with_analysis(client, *, goal_profile: str | None = None):
     """Upload a file through the full mocked analysis pipeline, return job_id."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
+        if goal_profile is not None:
+            fake_result = _FakeAnalysisResult()
+            fake_result._result.goal_profile = goal_profile
+            stack.enter_context(
+                patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
+            )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch(
@@ -2941,7 +2950,7 @@ def _upload_with_analysis(client):
                 return_value=[],
             )
         )
-        resp = _upload(client)
+        resp = _upload(client, goal_profile=goal_profile)
     assert resp.status_code == 200
     return resp.json()["job_id"]
 
@@ -3040,8 +3049,29 @@ def test_job_result_includes_resolved_targets(client):
     resp = client.get(f"/api/v1/jobs/{job_id}")
     assert resp.status_code == 200
     targets = resp.json()["result"]["targets"]
-    assert set(targets) == {"pitch", "resonance"}
+    assert set(targets) == {"pitch", "resonance", "expressiveness"}
     assert targets["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
+    assert targets["expressiveness"] == {"low": 3.0, "high": 6.0}
+
+
+def test_job_result_includes_expressiveness_override(client):
+    resp = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"expressiveness": {"low": 2.5, "high": 5.5}}},
+    )
+    assert resp.status_code == 200
+
+    job_id = _upload_with_analysis(client)
+
+    targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
+    assert targets["expressiveness"] == {"low": 2.5, "high": 5.5}
+
+
+def test_job_result_has_no_targets_for_tracking_only_profile(client):
+    job_id = _upload_with_analysis(client, goal_profile="custom_tracking_only")
+
+    targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
+    assert targets == {"pitch": None, "resonance": None, "expressiveness": None}
 
 
 def test_target_band_none_for_tracking_only_profile():
@@ -3544,7 +3574,11 @@ def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):
     by_key = {p["key"]: p for p in payload["profiles"]}
 
     feminine = by_key["feminine_reference"]
-    assert feminine["target_labels"] == {"pitch": "feminine", "resonance": "feminine"}
+    assert feminine["target_labels"] == {
+        "pitch": "feminine",
+        "resonance": "feminine",
+        "expressiveness": "feminine",
+    }
     assert set(feminine["classify_metrics"]) == {"pitch", "resonance"}
 
     tracking = by_key["custom_tracking_only"]
@@ -3556,21 +3590,24 @@ def test_profiles_endpoint_surfaces_target_bands(client):
     resp = client.get("/api/v1/profiles")
     by_key = {p["key"]: p for p in resp.json()["profiles"]}
 
-    # Feminine targets the feminine band of pitch + resonance (Settings prefills
-    # and resets from these, so they must be the {low, high} pairs).
+    # Feminine targets pitch + resonance plus the shared expressiveness band
+    # (Settings prefills and resets from these {low, high} pairs).
     feminine = by_key["feminine_reference"]["target_bands"]
     assert feminine["pitch"] == {"low": 165.0, "high": 255.0}
     assert feminine["resonance"] == {"low": 1175.0, "high": 1300.0}
+    assert feminine["expressiveness"] == {"low": 3.0, "high": 6.0}
 
     # Masculine targets the masculine band of the same metrics.
     masculine = by_key["masculine_reference"]["target_bands"]
     assert masculine["pitch"] == {"low": 90.0, "high": 155.0}
     assert masculine["resonance"] == {"low": 990.0, "high": 1100.0}
+    assert masculine["expressiveness"] == {"low": 3.0, "high": 6.0}
 
     # Androgynous targets the (narrow) androgynous band — its own label lookup.
     androgynous = by_key["androgynous_reference"]["target_bands"]
     assert androgynous["pitch"] == {"low": 155.0, "high": 165.0}
     assert androgynous["resonance"] == {"low": 1100.0, "high": 1175.0}
+    assert androgynous["expressiveness"] == {"low": 3.0, "high": 6.0}
 
     # A tracking-only profile targets nothing → no editable bands.
     assert by_key["custom_tracking_only"]["target_bands"] == {}
