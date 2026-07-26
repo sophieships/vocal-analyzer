@@ -478,7 +478,7 @@ setters). Styling is Tailwind v4 compiled to the committed
 `vocal_analyzer.realtime` is a self-contained streaming engine with no batch or
 cloud dependencies. `realtime/analyzer.py:StreamingAnalyzer` accepts PCM frames
 and, on a fixed hop, emits frozen `RealtimePacket`s (`realtime/models.py`,
-schema `realtime-packet-v1`) built from per-concern modules: `levels`
+schema `realtime-packet-v2`) built from per-concern modules: `levels`
 (RMS/peak/clipping), `pitch` (FFT autocorrelation preview F0), `rolling_stats`
 (trailing-window F0 percentiles, IQR, % voiced), and the experimental
 `sibilants`, `quality`, and `resonance` proxies. `ring_buffer.py` provides the

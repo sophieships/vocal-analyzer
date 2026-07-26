@@ -1838,7 +1838,7 @@
     // Both displays advance on every packet (trace colour + summary stay
     // correct even when a gauge is hidden); visible gauges render from them.
     var pitchView = pitchDisplay.update(nowMs, voicedF0);
-    var centerView = pitchCenter.update(nowMs, voicedF0);
+    var centerView = pitchCenter.update(nowMs, scoredPitchF0);
     var dispView = dispersionDisplay.update(nowMs, disp);
     // Resonance dwell: voiced time the settled estimate held its zone. Gated on
     // voicing (the median lingers up to maxAgeMs into silence, but a posture is

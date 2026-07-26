@@ -831,6 +831,7 @@ def test_practice_keeps_ambiguous_pitch_on_gauge_but_out_of_scoring() -> None:
     assert "pitchDisplay.update(nowMs, voicedF0)" in handle
     # Every scoring/saved consumer receives the eligible reading instead.
     assert "state.trace.push(scoredPitchF0);" in handle
+    assert "pitchCenter.update(nowMs, scoredPitchF0)" in handle
     assert "state.pitchScoredS += frameS;" in handle
     assert "state.pitchSamples.push(scoredPitchF0);" in handle
     assert "ingestExerciseScore(packet.exercise, scoredPitchF0 != null)" in handle

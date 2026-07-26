@@ -115,16 +115,21 @@ def _summarize_frames(
 ) -> RealtimeRollingMetrics:
     # A continuity-prior override is deliberately kept as a smooth live gauge
     # reading, but it is not an independent acoustic decision.  Remove those
-    # frames from both sides of every distribution/voicing ratio instead of
-    # silently treating the contextual guess as observed pitch or as silence.
+    # frames from pitch distributions instead of silently treating the
+    # contextual guess as observed pitch. Acoustic voicing remains observable,
+    # so ambiguous voiced frames still belong in percentage_voiced.
     eligible = [frame for frame in frames if not frame.ambiguous]
     voiced_f0 = [
         frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
     ]
-    confidences = [frame.confidence for frame in eligible]
+    confidences = [frame.confidence for frame in frames]
+    percentage_voiced = (
+        round(sum(frame.voiced for frame in frames) / len(frames), 3) if frames else None
+    )
     return _summarize_values(
         voiced_f0,
-        total_frames=len(eligible),
+        total_frames=len(frames),
+        percentage_voiced=percentage_voiced,
         confidences=confidences,
         window_duration_s=window_duration_s,
         min_voiced_frames=min_voiced_frames,
@@ -136,6 +141,7 @@ def _summarize_values(
     voiced_f0_hz: list[float],
     *,
     total_frames: int,
+    percentage_voiced: float | None,
     confidences: list[float],
     window_duration_s: float,
     min_voiced_frames: int,
@@ -148,7 +154,8 @@ def _summarize_values(
             reasons=("warming_up",),
         )
 
-    percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
+    if percentage_voiced is None:
+        percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
     if len(voiced_f0_hz) < min_voiced_frames:
         return RealtimeRollingMetrics(
             window_duration_s=window_duration_s,

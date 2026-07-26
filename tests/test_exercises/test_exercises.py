@@ -9,7 +9,11 @@ from vocal_analyzer.exercises.library import (
     build_exercise_library,
     build_session_plan,
 )
-from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameScore
+from vocal_analyzer.exercises.models import (
+    EXERCISE_SCORE_SCHEMA_VERSION,
+    ExerciseDefinition,
+    ExerciseFrameScore,
+)
 from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
     summarize_exercise_scores,
@@ -153,6 +157,7 @@ def test_score_exercise_frame_interpolates_targets_and_scores_adherence() -> Non
     assert score.score > 0.95
     assert "target_met" in score.reasons
     assert ExerciseFrameScore.from_dict(score.to_dict()) == score
+    assert score.schema_version == EXERCISE_SCORE_SCHEMA_VERSION == "exercise-score-v2"
 
 
 def test_score_exercise_frame_reports_directional_pitch_misses() -> None:

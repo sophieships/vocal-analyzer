@@ -32,7 +32,7 @@ variants.
 ## Data Boundary
 
 Realtime payloads use schemas whose names start with `realtime-`, such as
-`realtime-config-v1` and `realtime-packet-v1`. They are separate from the
+`realtime-config-v1` and `realtime-packet-v2`. They are separate from the
 durable `AnalysisResult` schema. The Python DTOs are frozen
 dataclasses with explicit `to_dict()` and `from_dict()` methods, not Pydantic
 models.

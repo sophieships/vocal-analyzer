@@ -23,7 +23,11 @@ from vocal_analyzer.realtime.models import (
     RealtimeSibilantEstimate,
     RealtimeStatus,
 )
-from vocal_analyzer.realtime.pitch import PitchEstimate, estimate_f0
+from vocal_analyzer.realtime.pitch import (
+    PitchEstimate,
+    estimate_f0,
+    has_lower_octave_spectral_support,
+)
 from vocal_analyzer.realtime.quality import estimate_live_quality
 from vocal_analyzer.realtime.resampling import StreamingDecimator
 from vocal_analyzer.realtime.resonance import StreamingResonanceAccumulator
@@ -91,6 +95,8 @@ PITCH_PRIOR_MAX_SILENCE_S = 0.300
 # empirically: frame-for-frame identical output with and without an explicit
 # timestamp-gap reset, in both the voiced-splice and quiet-tail cases.
 PITCH_PRIOR_MAX_OVERRIDE_S = 0.100
+PITCH_OCTAVE_RATIO_MIN = 1.8
+PITCH_OCTAVE_RATIO_MAX = 2.2
 
 # Voicing acceptance for the preview F0. The batch engine runs a ~0.45 praat
 # voicing threshold plus octave-cost Viterbi over the whole recording; the
@@ -205,6 +211,10 @@ class StreamingAnalyzer:
         self._pitch_prior_f0: float | None = None
         self._pitch_prior_silence_s: float = 0.0
         self._pitch_prior_override_s: float = 0.0
+        # Lower candidate independently confirmed by odd-harmonic energy after
+        # an override-budget release. It survives only while each subsequent
+        # disputed frame repeats that spectral evidence.
+        self._pitch_spectral_f0: float | None = None
         # Trusted context for the two-tier voicing acceptance: the last few
         # standalone-confidence pitches (median = the anchor a moderate frame
         # must corroborate). Shares the prior's silence lifecycle.
@@ -319,23 +329,84 @@ class StreamingAnalyzer:
             min_rms=min_rms,
             previous_f0_hz=self._pitch_prior_f0,
         )
+        spectrally_confirmed = False
+        if (
+            estimate.prior_override
+            and estimate.f0_hz is not None
+            and self._pitch_spectral_f0 is not None
+            and 1.0 / PITCH_CONTEXT_MARGIN
+            <= estimate.f0_hz / self._pitch_spectral_f0
+            <= PITCH_CONTEXT_MARGIN
+        ):
+            if has_lower_octave_spectral_support(
+                window,
+                sample_rate_hz=self.config.sample_rate_hz,
+                lower_f0_hz=estimate.f0_hz,
+            ):
+                estimate = PitchEstimate(
+                    estimate.f0_hz,
+                    estimate.confidence,
+                    estimate.voiced,
+                    estimate.window_duration_s,
+                )
+                spectrally_confirmed = True
+            else:
+                self._pitch_spectral_f0 = None
         if estimate.prior_override:
             self._pitch_prior_override_s += self.config.packet_duration_s
             if self._pitch_prior_override_s > PITCH_PRIOR_MAX_OVERRIDE_S:
-                # The prior has out-voted the signal for longer than any flip
-                # transient lasts: the signal is right. Re-estimate this frame
-                # free so the release takes effect now, not a frame late.
+                # Re-estimate free when the bounded hold expires.  An apparent
+                # octave-up can still be a sustained dominant H2, so use odd
+                # lower-harmonic energy to decide that one narrow ambiguity;
+                # unrelated changes and genuine upper notes release normally.
+                held = estimate
+                held_f0_hz = held.f0_hz
                 self._pitch_prior_f0 = None
                 self._pitch_prior_override_s = 0.0
-                estimate = estimate_f0(
+                released = estimate_f0(
                     window,
                     sample_rate_hz=self.config.sample_rate_hz,
                     pitch_floor_hz=self.config.pitch_floor_hz,
                     pitch_ceiling_hz=self.config.pitch_ceiling_hz,
                     min_rms=min_rms,
                 )
+                octave_ratio = (
+                    released.f0_hz / held_f0_hz
+                    if released.voiced
+                    and released.f0_hz is not None
+                    and held.voiced
+                    and held_f0_hz is not None
+                    else None
+                )
+                if (
+                    octave_ratio is not None
+                    and PITCH_OCTAVE_RATIO_MIN <= octave_ratio <= PITCH_OCTAVE_RATIO_MAX
+                ):
+                    assert held_f0_hz is not None
+                    lower_supported = has_lower_octave_spectral_support(
+                        window,
+                        sample_rate_hz=self.config.sample_rate_hz,
+                        lower_f0_hz=held_f0_hz,
+                    )
+                else:
+                    lower_supported = False
+                if lower_supported:
+                    # Spectral evidence, rather than continuity alone, now
+                    # supports the lower candidate; it is safe to score.
+                    estimate = PitchEstimate(
+                        held_f0_hz,
+                        held.confidence,
+                        held.voiced,
+                        held.window_duration_s,
+                    )
+                    self._pitch_spectral_f0 = held_f0_hz
+                    spectrally_confirmed = True
+                else:
+                    estimate = released
         else:
             self._pitch_prior_override_s = 0.0
+            if not spectrally_confirmed:
+                self._pitch_spectral_f0 = None
         if estimate.voiced and estimate.f0_hz is not None:
             # Two-tier voicing acceptance (see PITCH_STANDALONE_CONFIDENCE):
             # a moderate-confidence frame is only accepted when it agrees with
@@ -382,6 +453,7 @@ class StreamingAnalyzer:
             if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
                 self._pitch_prior_f0 = None
                 self._pitch_prior_override_s = 0.0
+                self._pitch_spectral_f0 = None
                 self._pitch_trusted_f0s.clear()
         return estimate
 

@@ -10,7 +10,7 @@ from typing import Any, Final, Literal, TypeAlias
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseFrameScore
 
 REALTIME_CONFIG_SCHEMA: Final[str] = "realtime-config-v1"
-REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v1"
+REALTIME_PACKET_SCHEMA: Final[str] = "realtime-packet-v2"
 # Wire ``type`` for the frame that coalesces one drain's packets into a single
 # WebSocket send (see ``web.realtime_api._send_session_packets``). The payload
 # is ``{"type": REALTIME_PACKET_BATCH_TYPE, "packets": [packet.to_dict(), ...]}``;

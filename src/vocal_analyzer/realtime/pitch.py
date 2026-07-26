@@ -32,6 +32,17 @@ PITCH_PREVIEW_SOURCE: RealtimeReasonCode = "live_preview"
 CONTINUITY_LAG_WINDOW = 0.25  # search ± this fraction around the prior period
 CONTINUITY_PREFERENCE = 0.75  # prior peak must be at least this share of the max
 
+# When a bounded continuity hold expires at an apparent octave-up jump, odd
+# harmonics of the lower candidate provide independent evidence that the
+# upper candidate is only a dominant H2.  A power fraction alone mistakes
+# broadband noise for a weak fundamental; requiring one odd band to rise
+# above the spectrum's median noise floor keeps a noisy genuine upper note
+# free to release.  These conservative gates separate the synthetic H2 and
+# genuine-octave fixtures by more than an order of magnitude.
+LOWER_OCTAVE_MIN_ODD_POWER_FRACTION = 1e-4
+LOWER_OCTAVE_MIN_ODD_PROMINENCE = 6.0
+LOWER_OCTAVE_MAX_HARMONIC = 8
+
 
 @dataclass(frozen=True)
 class PitchEstimate:
@@ -66,6 +77,70 @@ def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
     spectrum = np.fft.rfft(samples, n=fft_size)
     power = spectrum * np.conjugate(spectrum)
     return np.fft.irfft(power, n=fft_size)[: len(samples)]
+
+
+def has_lower_octave_spectral_support(
+    samples: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    lower_f0_hz: float,
+) -> bool:
+    """Return whether odd-harmonic energy supports a lower F0 candidate.
+
+    This is deliberately narrower than a second pitch estimator.  It answers
+    only the ambiguity presented by an autocorrelation candidate and its
+    octave: a true lower fundamental contributes energy at odd multiples of
+    ``lower_f0_hz``; a genuine upper-octave note contributes at the even
+    multiples instead.  The caller invokes it only after the continuity hold
+    budget expires. A streaming caller may then recheck only subsequent frames
+    in that sustained disputed run; ordinary packets pay no extra FFT cost.
+    """
+    if sample_rate_hz <= 0:
+        raise ValueError("sample_rate_hz must be positive")
+    lower_f0_hz = _require_finite("lower_f0_hz", lower_f0_hz)
+    if lower_f0_hz <= 0:
+        raise ValueError("lower_f0_hz must be positive")
+    mono = np.asarray(samples, dtype=np.float64)
+    if mono.ndim != 1:
+        raise ValueError("samples must be a mono 1-D array")
+    if not np.all(np.isfinite(mono)):
+        raise ValueError("samples must be finite")
+    if len(mono) < 3:
+        return False
+
+    centered = mono - float(np.mean(mono))
+    power = np.square(np.abs(np.fft.rfft(centered * np.hanning(len(centered)))))
+    if len(power) <= 1 or not np.any(power[1:] > 0):
+        return False
+    frequencies = np.fft.rfftfreq(len(centered), d=1.0 / sample_rate_hz)
+    bin_width_hz = sample_rate_hz / len(centered)
+    band_half_width_hz = max(1.5 * bin_width_hz, 0.04 * lower_f0_hz)
+    noise_power = float(np.median(power[1:]))
+
+    harmonic_power: list[float] = []
+    harmonic_bins: list[int] = []
+    for harmonic in range(1, LOWER_OCTAVE_MAX_HARMONIC + 1):
+        frequency_hz = harmonic * lower_f0_hz
+        band = np.abs(frequencies - frequency_hz) <= band_half_width_hz
+        harmonic_bins.append(int(np.count_nonzero(band)))
+        harmonic_power.append(float(np.sum(power[band])))
+
+    total_power = sum(harmonic_power)
+    if total_power <= 0:
+        return False
+    odd_indices = range(0, LOWER_OCTAVE_MAX_HARMONIC, 2)
+    odd_power = sum(harmonic_power[index] for index in odd_indices)
+    odd_fraction = odd_power / total_power
+    odd_prominence = max(
+        harmonic_power[index]
+        / max(np.finfo(np.float64).tiny, noise_power * harmonic_bins[index])
+        for index in odd_indices
+        if harmonic_bins[index] > 0
+    )
+    return (
+        odd_fraction >= LOWER_OCTAVE_MIN_ODD_POWER_FRACTION
+        and odd_prominence >= LOWER_OCTAVE_MIN_ODD_PROMINENCE
+    )
 
 
 def _prefer_prior_lag(

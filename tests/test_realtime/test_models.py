@@ -158,7 +158,7 @@ def test_config_resonance_exercise_requires_resonance_metric_enabled() -> None:
 
 def test_schema_literals_are_stable_wire_contracts() -> None:
     assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
-    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
+    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v2"
 
 
 def test_package_reexports_literal_aliases() -> None:

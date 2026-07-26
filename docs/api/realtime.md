@@ -89,11 +89,17 @@ existing job status and SSE routes used by regular uploads.
 
 ### `packet`
 
+Packets use `realtime-packet-v2`. The v2 envelope adds the
+`pitch_ambiguous` reason code; nested exercise scores that carry that code use
+`exercise-score-v2`. Consumers that only understand the earlier closed reason
+sets should reject these explicit schema versions rather than interpreting
+them as v1 payloads.
+
 ```json
 {
   "type": "packet",
   "packet": {
-    "schema_version": "realtime-packet-v1",
+    "schema_version": "realtime-packet-v2",
     "packet_index": 0,
     "timestamp_s": 0.0,
     "input": {

@@ -17,6 +17,7 @@ from vocal_analyzer.realtime.pitch import (
     _clamp_confidence,
     _prefer_prior_lag,
     estimate_f0,
+    has_lower_octave_spectral_support,
 )
 
 
@@ -271,6 +272,59 @@ def test_prior_override_flag_reports_when_the_prior_displaced_the_signal() -> No
     assert free.prior_override is False
     assert agreeing.prior_override is False
     assert stood_down.prior_override is False
+
+
+def test_odd_harmonic_evidence_separates_dominant_h2_from_a_noisy_upper_note() -> None:
+    """The release-time spectral check must recognize a weak true
+    fundamental without turning into a general lower-octave bias."""
+    dominant_h2 = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.080,
+    )
+    upper = sine_wave(
+        frequency_hz=340.0,
+        sample_rate_hz=16_000,
+        duration_s=0.080,
+        amplitude=0.8,
+    )
+    noise = deterministic_noise(
+        sample_rate_hz=16_000,
+        duration_s=0.080,
+        amplitude=0.1,
+    )
+
+    assert has_lower_octave_spectral_support(
+        dominant_h2.samples,
+        sample_rate_hz=dominant_h2.sample_rate_hz,
+        lower_f0_hz=170.0,
+    )
+    assert not has_lower_octave_spectral_support(
+        upper.samples + noise.samples,
+        sample_rate_hz=upper.sample_rate_hz,
+        lower_f0_hz=170.0,
+    )
+
+
+def test_lower_octave_spectral_check_stays_within_packet_budget() -> None:
+    fixture = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.080,
+    )
+    timings = []
+    for _ in range(50):
+        start = time.perf_counter()
+        has_lower_octave_spectral_support(
+            fixture.samples,
+            sample_rate_hz=fixture.sample_rate_hz,
+            lower_f0_hz=170.0,
+        )
+        timings.append((time.perf_counter() - start) * 1000)
+
+    # Same uncontended-cost guard as the estimator timing tests below. The
+    # disputed path must remain well inside the 20 ms packet cadence.
+    assert min(timings) < 5.0
 
 
 def test_prior_window_peak_below_the_confidence_floor_stands_down() -> None:

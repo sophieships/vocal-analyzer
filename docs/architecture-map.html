@@ -1197,7 +1197,7 @@
             <strong>Realtime live preview — <code>realtime/</code> + <code>web/realtime_sessions.py</code></strong>
             <p>
               <code>StreamingAnalyzer</code> emits transient
-              <code>RealtimePacket</code>s (schema <code>realtime-packet-v1</code>)
+              <code>RealtimePacket</code>s (schema <code>realtime-packet-v2</code>)
               over a worker thread with bounded, backpressure-aware queues
               (session cap 2; 30&nbsp;s idle / 10&nbsp;min wall timeouts). On
               <strong>Stop</strong> it writes a WAV and submits a

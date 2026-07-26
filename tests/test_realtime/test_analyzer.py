@@ -469,6 +469,40 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
 
 
+def test_streaming_pitch_disambiguates_a_sustained_dominant_h2() -> None:
+    """A dominant second harmonic can persist beyond the continuity budget.
+
+    On release, odd-harmonic evidence must keep the true lower fundamental;
+    the analyzer must not turn the remaining sustained vowel into certain,
+    scoreable 340 Hz frames.
+    """
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.280,
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        dominant_h2.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s,
+    )
+
+    settled = [packet for packet in packets if packet.frame.timestamp_s >= 0.400]
+    assert settled
+    assert all(
+        packet.frame.voiced
+        and packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
+        and "pitch_ambiguous" not in packet.frame.reasons
+        for packet in settled
+    ), [(packet.frame.f0_hz, packet.frame.reasons) for packet in packets]
+
+
 def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     """A genuine jump UP an octave leaves a real autocorrelation peak at the
     old period (twice the new one), so per-frame the near-tie would hold the
@@ -496,6 +530,24 @@ def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     settled = [f0 for ts, f0 in voiced if ts >= 0.400]
     assert settled, "expected frames past the release budget"
     assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
+
+
+def test_streaming_pitch_follows_a_smooth_octave_glide_without_lower_bias() -> None:
+    sample_rate_hz = 16_000
+    duration_s = 0.800
+    times = np.arange(round(sample_rate_hz * duration_s)) / sample_rate_hz
+    frequencies = 144.0 + (288.0 - 144.0) * times / duration_s
+    phase = 2.0 * np.pi * np.cumsum(frequencies) / sample_rate_hz
+    samples = 0.5 * np.sin(phase)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=("levels", "pitch"))
+    )
+
+    packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
+
+    assert not any("pitch_ambiguous" in packet.frame.reasons for packet in packets)
+    final_f0 = packets[-1].frame.f0_hz
+    assert final_f0 == pytest.approx(281.0, abs=8.0)
 
 
 def test_streaming_pitch_characterizes_ambiguous_octave_jump_frames(
