@@ -176,6 +176,36 @@ def test_no_candidate_window_returns_unavailable_reason() -> None:
     assert metrics.total_duration_s == 0.0
 
 
+def test_metrics_reuses_cached_segment_aggregate_until_next_decision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import vocal_analyzer.realtime.sibilants as sibilants_module
+
+    accumulator = _accumulator_with_segments(1)
+    calls = 0
+    original = sibilants_module.form_sibilant_segments
+
+    def count_segment_rebuilds(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(sibilants_module, "form_sibilant_segments", count_segment_rebuilds)
+
+    first = accumulator.metrics()
+    assert accumulator.metrics() is first
+    assert calls == 1
+
+    next_start = 1.0
+    accumulator.add_decision(
+        start_time_s=next_start,
+        end_time_s=next_start + FRAME_DURATION_S,
+        candidate=None,
+    )
+    accumulator.metrics()
+    assert calls == 2
+
+
 def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=12_000)
 

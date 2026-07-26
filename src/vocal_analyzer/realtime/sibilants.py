@@ -38,6 +38,7 @@ class StreamingSibilantAccumulator:
         # without rescanning the whole window.
         self._peak_high_powers: deque[tuple[float, float]] = deque()
         self._last_start_time_s: float | None = None
+        self._cached_metrics: RealtimeSibilantEstimate | None = None
 
     @property
     def frame_count(self) -> int:
@@ -68,6 +69,7 @@ class StreamingSibilantAccumulator:
             self._candidate_frames.append(candidate)
         self._frame_windows.append((start_time_s, end_time_s))
         self._trim_expired(end_time_s)
+        self._cached_metrics = None
 
     def add_candidate(self, candidate: SibilantCandidateFrame) -> None:
         """Add a candidate frame using its embedded timing."""
@@ -108,30 +110,36 @@ class StreamingSibilantAccumulator:
 
     def metrics(self) -> RealtimeSibilantEstimate:
         """Return the current rolling sibilant estimate."""
+        if self._cached_metrics is not None:
+            return self._cached_metrics
         if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
-            return _unavailable("insufficient_signal")
-        if not self._frame_windows:
-            return _unavailable("warming_up")
-
-        segments = form_sibilant_segments(list(self._candidate_frames))
-        result = aggregate_sibilant_segments(segments, method="energy")
-        if result is None:
-            return _unavailable("insufficient_signal")
-        # One or two sibilant segments in the trailing window are anecdotal —
-        # a single /s/ or a transient noise burst — so the rolling preview stays
-        # "low". Three or more corroborating segments make a stable spectral
-        # aggregate, which is the point this heuristic preview earns "moderate".
-        # This only labels confidence; it never gates a segment out.
-        return RealtimeSibilantEstimate(
-            confidence="moderate" if result.segment_count >= 3 else "low",
-            reasons=("trailing_window",),
-            center_of_gravity_hz=result.center_of_gravity_hz,
-            spread_hz=result.spread_hz,
-            skewness=result.skewness,
-            kurtosis=result.kurtosis,
-            segment_count=result.segment_count,
-            total_duration_s=result.total_duration_s,
-        )
+            metrics = _unavailable("insufficient_signal")
+        elif not self._frame_windows:
+            metrics = _unavailable("warming_up")
+        else:
+            segments = form_sibilant_segments(list(self._candidate_frames))
+            result = aggregate_sibilant_segments(segments, method="energy")
+            if result is None:
+                metrics = _unavailable("insufficient_signal")
+            else:
+                # One or two sibilant segments in the trailing window are
+                # anecdotal — a single /s/ or a transient noise burst — so the
+                # rolling preview stays "low". Three or more corroborating
+                # segments make a stable spectral aggregate, which is the point
+                # this heuristic preview earns "moderate". This only labels
+                # confidence; it never gates a segment out.
+                metrics = RealtimeSibilantEstimate(
+                    confidence="moderate" if result.segment_count >= 3 else "low",
+                    reasons=("trailing_window",),
+                    center_of_gravity_hz=result.center_of_gravity_hz,
+                    spread_hz=result.spread_hz,
+                    skewness=result.skewness,
+                    kurtosis=result.kurtosis,
+                    segment_count=result.segment_count,
+                    total_duration_s=result.total_duration_s,
+                )
+        self._cached_metrics = metrics
+        return metrics
 
     def _trim_expired(self, latest_end_time_s: float) -> None:
         cutoff_s = latest_end_time_s - self.window_duration_s
