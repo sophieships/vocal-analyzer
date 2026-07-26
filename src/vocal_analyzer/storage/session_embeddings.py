@@ -34,6 +34,11 @@ class SessionEmbedding:
             raise ValueError("session embedding must be non-empty")
         if not all(isfinite(float(value)) for value in self.embedding):
             raise ValueError("session embedding must contain finite floats only")
+        if not any(self.embedding):
+            # Embeddings are L2-normalised at creation, so an all-zeros vector
+            # is malformed input; rejecting it here lets trajectory math treat
+            # every loaded embedding as cosine-usable.
+            raise ValueError("session embedding must have non-zero norm")
         if not self.model_name:
             raise ValueError("session embedding model_name must be non-empty")
         if not self.model_version:

@@ -49,9 +49,6 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 
-router = APIRouter()
-logger = logging.getLogger(__name__)
-
 sessions_router = APIRouter()
 logger = logging.getLogger(__name__)
 
@@ -295,32 +292,21 @@ def _earliest_current_model_reference(
     """Choose the earliest usable vector in the newest usable model cohort.
 
     A pinned model upgrade must not let one obsolete historical sidecar hide a
-    long, mutually compatible run of newer sessions. The newest usable sidecar
-    defines the active model cohort; the cohort's earliest usable session is
-    the self-reference anchor.
+    long, mutually compatible run of newer sessions. The newest sidecar
+    defines the active model cohort; the cohort's earliest session is the
+    self-reference anchor. Every entry in ``available`` is usable by
+    construction: SessionEmbedding validates finite, non-zero-norm vectors,
+    and malformed sidecars were already counted unavailable at read time.
     """
-    active_model: tuple[str, str] | None = None
-    for _session, embedding in reversed(available):
-        vector = np.asarray(embedding.embedding, dtype=np.float64)
-        try:
-            cosine_similarity(vector, vector)
-        except ValueError:
-            continue
-        active_model = (embedding.model_name, embedding.model_version)
-        break
-    if active_model is None:
+    if not available:
         return None
-
+    active_model_embedding = available[-1][1]
+    active_model = (active_model_embedding.model_name, active_model_embedding.model_version)
     for session, embedding in available:
         if (embedding.model_name, embedding.model_version) != active_model:
             continue
-        vector = np.asarray(embedding.embedding, dtype=np.float64)
-        try:
-            cosine_similarity(vector, vector)
-        except ValueError:
-            continue
         return (
-            vector,
+            np.asarray(embedding.embedding, dtype=np.float64),
             SimilarityTrajectoryReferenceView(
                 kind="earliest_session",
                 id=session.id,
