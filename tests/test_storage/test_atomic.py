@@ -90,13 +90,28 @@ def test_atomic_write_text_private_mode_narrows_a_stale_temp(tmp_path: Path) -> 
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
-def test_atomic_write_text_private_mode_narrows_an_existing_target(tmp_path: Path) -> None:
+def test_atomic_write_text_private_mode_is_private_during_the_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An explicit file_mode wins at creation: replacing a permissive legacy
+    target must never expose the new payload at the old mode, even mid-write."""
     target = tmp_path / "private.json"
     target.write_text("old")
     target.chmod(0o644)
+    tmp = tmp_path / "private.json.tmp"
+    observed: list[int] = []
+    real_fsync = os.fsync
+
+    def spy_fsync(fd: int) -> None:
+        observed.append(stat.S_IMODE(tmp.stat().st_mode))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", spy_fsync)
 
     atomic_write_text(target, "{}\n", file_mode=0o600)
 
+    assert observed == [0o600]
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 

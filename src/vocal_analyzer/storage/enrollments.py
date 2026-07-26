@@ -178,7 +178,9 @@ def save_enrollment(
     # atomic_write_text does tmp + fsync + os.replace with tmp cleanup on
     # failure; the bare write_text + os.replace here could land the rename
     # before the data on power loss, leaving a truncated enrollment file.
-    atomic_write_text(path, json.dumps(enrollment.to_dict(), indent=2))
+    # 0600: an enrollment carries the same raw speaker embedding the session
+    # sidecars keep private.
+    atomic_write_text(path, json.dumps(enrollment.to_dict(), indent=2), file_mode=0o600)
     return path
 
 

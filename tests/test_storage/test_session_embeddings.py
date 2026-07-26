@@ -45,21 +45,6 @@ def test_session_embedding_does_not_resurrect_a_deleted_job(tmp_path: Path) -> N
     assert not path.parent.exists()
 
 
-def test_session_embedding_save_hardens_a_legacy_permissive_sidecar(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="legacy-session", input={}))
-    path = store.session_embedding_path("legacy-session")
-    path.write_text("{}")
-    path.chmod(0o644)
-
-    save_session_embedding(
-        path,
-        SessionEmbedding(embedding=(1.0,), model_name="model", model_version="version"),
-    )
-
-    assert path.stat().st_mode & 0o077 == 0
-
-
 def test_session_embedding_load_hardens_a_legacy_permissive_sidecar(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     store.create(Job.new(id="legacy-load", input={}))
@@ -73,6 +58,29 @@ def test_session_embedding_load_hardens_a_legacy_permissive_sidecar(tmp_path: Pa
     assert load_session_embedding(path) == embedding
 
     assert path.stat().st_mode & 0o077 == 0
+
+
+def test_session_embedding_load_survives_an_unhardenable_sidecar(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Hardening is best-effort: a chmod failure (read-only mount, foreign-owned
+    file) must never turn a readable embedding into a dropped one."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="frozen-load", input={}))
+    path = store.session_embedding_path("frozen-load")
+    embedding = SessionEmbedding(
+        embedding=(1.0,), model_name="model", model_version="version"
+    )
+    path.write_text(json.dumps(embedding.to_dict()))
+    path.chmod(0o644)
+
+    def frozen_chmod(self: Path, mode: int) -> None:
+        raise PermissionError("simulated read-only mount")
+
+    monkeypatch.setattr(Path, "chmod", frozen_chmod)
+
+    assert load_session_embedding(path) == embedding
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,9 @@ job directory; deleting the job therefore removes the embedding automatically.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import stat
 from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
@@ -77,11 +79,15 @@ def load_session_embedding(path: Path) -> SessionEmbedding:
     ``FileNotFoundError`` remains distinct so trajectory callers can count an
     ordinary legacy/missing embedding without treating it as malformed state.
     """
-    # PR #467 originally used the process umask, commonly leaving sidecars
-    # 0644. Narrow them lazily as history is read so upgrades do not retain
-    # world-readable raw voice embeddings indefinitely.
-    path.chmod(0o600)
-    return SessionEmbedding.from_dict(json.loads(path.read_text()))
+    data = json.loads(path.read_text())
+    # Early sidecars were written with the process umask, commonly 0644.
+    # Narrow them lazily as history is read — but only best-effort and only
+    # after the read: a chmod failure (read-only mount, foreign-owned file)
+    # must never turn a perfectly readable embedding into a hard error.
+    if stat.S_IMODE(path.stat().st_mode) & 0o077:
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+    return SessionEmbedding.from_dict(data)
 
 
 __all__ = [
