@@ -33,7 +33,7 @@ from benchmarks.perf.paths import (
     ensure_perf_layout,
     resolve_default_fixture,
 )
-from benchmarks.perf.realtime import measure_realtime_stream
+from benchmarks.perf.realtime import measure_exercise_scoring_latency, measure_realtime_stream
 from benchmarks.perf.realtime_websocket import measure_realtime_websocket_loopback
 from benchmarks.reporting import (
     environment_metadata,
@@ -70,6 +70,7 @@ def _build_history_record(
     scaling_linear: bool,
     artifact_dir: str,
     realtime: dict[str, object] | None = None,
+    realtime_exercise: dict[str, object] | None = None,
     realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
@@ -95,6 +96,9 @@ def _build_history_record(
     if realtime:
         record["realtime_p95_ms"] = realtime.get("p95_ms")
         record["realtime_packet_count"] = realtime.get("packet_count")
+    if realtime_exercise:
+        record["realtime_exercise_p95_ms"] = realtime_exercise.get("p95_ms")
+        record["realtime_exercise_packet_count"] = realtime_exercise.get("packet_count")
     if realtime_websocket:
         record["realtime_ws_p95_ms"] = realtime_websocket.get("p95_ms")
         record["realtime_ws_packet_count"] = realtime_websocket.get("packet_count")
@@ -134,6 +138,7 @@ def _render_summary_md(
     scaling: list[dict[str, object]],
     scaling_linear: bool,
     realtime: dict[str, object] | None = None,
+    realtime_exercise: dict[str, object] | None = None,
     realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
@@ -206,6 +211,23 @@ def _render_summary_md(
                 f"- p50/p95/p99: {realtime.get('p50_ms')}ms / "
                 f"{realtime.get('p95_ms')}ms / {realtime.get('p99_ms')}ms",
                 f"- Packets: {realtime.get('packet_count')}",
+                f"- Over-budget packets: {over_budget}",
+                "",
+            ]
+        )
+    if realtime_exercise:
+        cadence = realtime_exercise.get("cadence", {})
+        over_budget = cadence.get("over_budget_packets") if isinstance(cadence, dict) else None
+        lines.extend(
+            [
+                "## Realtime Exercise Scoring",
+                "",
+                f"- Status: {realtime_exercise.get('status')}",
+                f"- Exercise: {realtime_exercise.get('exercise_id')}",
+                f"- p50/p95/p99: {realtime_exercise.get('p50_ms')}ms / "
+                f"{realtime_exercise.get('p95_ms')}ms / "
+                f"{realtime_exercise.get('p99_ms')}ms",
+                f"- Packets: {realtime_exercise.get('packet_count')}",
                 f"- Over-budget packets: {over_budget}",
                 "",
             ]
@@ -294,6 +316,7 @@ def _print_summary(
     scaling_linear: bool,
     run_dir: Path,
     realtime: dict[str, object] | None = None,
+    realtime_exercise: dict[str, object] | None = None,
     realtime_websocket: dict[str, object] | None = None,
     cli: dict[str, object] | None = None,
     web_pipeline: dict[str, object] | None = None,
@@ -345,6 +368,14 @@ def _print_summary(
             f"p50 {realtime.get('p50_ms')}ms, "
             f"p95 {realtime.get('p95_ms')}ms, "
             f"p99 {realtime.get('p99_ms')}ms"
+        )
+    if realtime_exercise:
+        print()
+        print(
+            "Realtime exercise scoring: "
+            f"p50 {realtime_exercise.get('p50_ms')}ms, "
+            f"p95 {realtime_exercise.get('p95_ms')}ms, "
+            f"p99 {realtime_exercise.get('p99_ms')}ms"
         )
     if realtime_websocket:
         cadence = realtime_websocket.get("cadence", {})
@@ -582,6 +613,15 @@ def main() -> None:
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
+    print("Measuring realtime exercise scoring...")
+    try:
+        realtime_exercise = _measure_step(
+            "realtime exercise scoring",
+            lambda: measure_exercise_scoring_latency(runs=args.runs),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
     print("Measuring realtime WebSocket loopback...")
     try:
         realtime_websocket = _measure_step(
@@ -649,6 +689,7 @@ def main() -> None:
         scaling_linear=scaling_linear,
         run_dir=run_dir,
         realtime=realtime,
+        realtime_exercise=realtime_exercise,
         realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,
@@ -666,6 +707,7 @@ def main() -> None:
         "scaling": scaling,
         "scaling_linear": scaling_linear,
         "realtime": realtime,
+        "realtime_exercise": realtime_exercise,
         "realtime_websocket": realtime_websocket,
         "web_pipeline": web_pipeline,
         "cli": cli,
@@ -682,6 +724,7 @@ def main() -> None:
         scaling=scaling,
         scaling_linear=scaling_linear,
         realtime=realtime,
+        realtime_exercise=realtime_exercise,
         realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,
@@ -698,6 +741,7 @@ def main() -> None:
         scaling_linear=scaling_linear,
         artifact_dir=str(run_dir),
         realtime=realtime,
+        realtime_exercise=realtime_exercise,
         realtime_websocket=realtime_websocket,
         cli=cli,
         web_pipeline=web_pipeline,

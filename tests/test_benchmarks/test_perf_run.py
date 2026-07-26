@@ -275,6 +275,16 @@ class TestMainValidation:
         )
         monkeypatch.setattr(
             perf_run,
+            "measure_exercise_scoring_latency",
+            lambda runs: {
+                "status": "ok",
+                "p95_ms": 1.5,
+                "packet_count": runs,
+                "exercise_id": "constant-pitch",
+            },
+        )
+        monkeypatch.setattr(
+            perf_run,
             "measure_realtime_websocket_loopback",
             lambda runs: {
                 "status": "ok",

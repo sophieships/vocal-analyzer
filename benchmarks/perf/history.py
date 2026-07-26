@@ -208,6 +208,31 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
             }
         )
 
+    # Exercise scoring is a distinct realtime lane: comparing its packet p95
+    # keeps scoring regressions visible even when the unscored engine lane is
+    # unchanged. Older artifacts simply omit the lane and remain comparable on
+    # the metrics they share.
+    exercise_a = _mapping_field(run_a, "realtime_exercise", context=dir_a.name)
+    exercise_b = _mapping_field(run_b, "realtime_exercise", context=dir_b.name)
+    exercise_before = float(exercise_a.get("p95_ms", 0))
+    exercise_after = float(exercise_b.get("p95_ms", 0))
+    if exercise_before > 0 and exercise_after > 0:
+        change = _fraction_change(exercise_before, exercise_after)
+        severity = "ok"
+        if change > FAIL_THRESHOLD:
+            severity = "fail"
+        elif change > WARN_THRESHOLD:
+            severity = "warn"
+        findings.append(
+            {
+                "metric": "realtime_exercise_p95_ms",
+                "before": exercise_before,
+                "after": exercise_after,
+                "change_pct": round(change * 100, 1),
+                "severity": severity,
+            }
+        )
+
     if not findings:
         raise ValueError(f"No comparable metrics found between {dir_a.name} and {dir_b.name}.")
 

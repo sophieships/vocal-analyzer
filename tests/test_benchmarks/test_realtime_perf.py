@@ -55,7 +55,10 @@ def test_perf_history_record_includes_realtime_summary() -> None:
         scaling_linear=True,
         artifact_dir="/tmp/run",
         realtime={"p95_ms": 3.5, "packet_count": 50},
+        realtime_exercise={"p95_ms": 4.5, "packet_count": 50},
     )
 
     assert record["realtime_p95_ms"] == 3.5
     assert record["realtime_packet_count"] == 50
+    assert record["realtime_exercise_p95_ms"] == 4.5
+    assert record["realtime_exercise_packet_count"] == 50

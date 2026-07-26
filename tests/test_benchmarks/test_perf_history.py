@@ -236,6 +236,25 @@ class TestCompareRuns:
         assert both_finding["severity"] == "warn"
         assert both_finding["change_pct"] == 20.0
 
+    def test_detects_exercise_scoring_latency_regression(self, two_runs):
+        dir_a, dir_b, base = two_runs
+        before = json.loads(json.dumps(base))
+        before["realtime_exercise"] = {"p95_ms": 5.0}
+        after = json.loads(json.dumps(before))
+        after["realtime_exercise"]["p95_ms"] = 7.0
+        (dir_a / "results.json").write_text(json.dumps(before))
+        (dir_b / "results.json").write_text(json.dumps(after))
+
+        result = compare_runs("20260401T100000Z", "20260401T120000Z")
+
+        finding = next(
+            item
+            for item in result["findings"]
+            if item["metric"] == "realtime_exercise_p95_ms"
+        )
+        assert finding["change_pct"] == 40.0
+        assert finding["severity"] == "fail"
+
     def test_errors_when_no_metrics_are_comparable(self, two_runs):
         dir_a, dir_b, _base = two_runs
         empty_a = {"analysis": {"modes": {}}, "memory": {"peak_rss_mb": 0}}
