@@ -58,8 +58,8 @@
       key: "expressiveness",
       label: "Expressiveness (pitch variation)",
       help: "Pitch standard deviation in semitones — how much your pitch moves while "
-        + "speaking. No gendered reference range; the default is a typical "
-        + "conversational span.",
+        + "speaking. No gendered reference range; the default is a broad continuity "
+        + "target that you can reshape for your own goal.",
       vtl: false,
     },
   ];

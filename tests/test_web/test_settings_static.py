@@ -108,6 +108,14 @@ def test_gender_switch_success_preserves_pending_edits_status() -> None:
     assert "Gender coding applies immediately." in source
 
 
+def test_expressiveness_copy_describes_an_editable_continuity_target() -> None:
+    source = (STATIC_DIR / "settings.js").read_text()
+
+    assert "broad continuity " in source
+    assert "target that you can reshape for your own goal" in source
+    assert "default is a typical" not in source
+
+
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
 
 # Boots settings-logic.js + settings.js in a jsdom window with stubbed

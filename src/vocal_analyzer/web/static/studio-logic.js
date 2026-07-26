@@ -189,8 +189,8 @@
   }
 
   // Status caption for one bay cell -> {caption, tone?} or null (no caption).
-  // Target-band deltas for the leads; the typical-range note for
-  // expressiveness; descriptive context for the rest.
+  // Target-band deltas for the leads, including the editable expressiveness
+  // continuity target; descriptive context for the rest.
   function cellStatus(metric, targets) {
     targets = targets || {};
     if (metric.key === "f0") {
