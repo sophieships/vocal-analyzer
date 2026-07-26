@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import multiprocessing
 import shutil
 import sqlite3
 import threading
@@ -27,6 +28,23 @@ _HEADLINE_RESULT = {
     ],
 }
 _EXPECTED_HEADLINES = {"f0": 187.5, "formant_dispersion": 1180.0, "pitch_expressiveness": 4.25}
+
+
+def _hold_staged_delete_in_process(root: str, job_id: str, staged, release) -> None:
+    store = JobStore(Path(root))
+    job_dir = store._job_dir(job_id)
+    tombstone = store._new_delete_tombstone(job_id)
+    with store._transaction() as conn:
+        job_dir.rename(tombstone)
+        staged.set()
+        if not release.wait(10):
+            raise RuntimeError("timed out waiting to commit staged delete")
+        conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
+def _open_store_and_reconcile_in_process(root: str, finished) -> None:
+    JobStore(Path(root))
+    finished.set()
 
 
 def _done_session(
@@ -686,6 +704,39 @@ def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
     assert deleted == [False]
     assert audio.read_bytes() == b"RIFF"
     assert store.get("retry-race").status == "queued"
+
+
+def test_separate_process_cannot_reconcile_an_active_delete_stage(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="cross-process-delete", input={}))
+    context = multiprocessing.get_context("spawn")
+    staged = context.Event()
+    release = context.Event()
+    cleanup_finished = context.Event()
+    deleting = context.Process(
+        target=_hold_staged_delete_in_process,
+        args=(str(tmp_path), "cross-process-delete", staged, release),
+    )
+    deleting.start()
+    assert staged.wait(10)
+    reconciling = context.Process(
+        target=_open_store_and_reconcile_in_process,
+        args=(str(tmp_path), cleanup_finished),
+    )
+    reconciling.start()
+
+    assert not cleanup_finished.wait(0.2)
+    release.set()
+    deleting.join(timeout=10)
+    reconciling.join(timeout=10)
+
+    assert deleting.exitcode == 0
+    assert reconciling.exitcode == 0
+    assert cleanup_finished.is_set()
+    reopened = JobStore(tmp_path)
+    assert reopened.get("cross-process-delete") is None
+    assert not reopened._job_dir("cross-process-delete").exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
 
 
 def test_write_blob_leaves_no_tmp_when_replace_fails(

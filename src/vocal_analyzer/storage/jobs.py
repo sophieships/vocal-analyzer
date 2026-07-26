@@ -270,8 +270,8 @@ class JobStore:
             self.root.mkdir(parents=True, exist_ok=True)
             conn = sqlite3.connect(self.db_path)
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA foreign_keys = ON")
             self._local.conn = conn
         return conn
@@ -319,7 +319,11 @@ class JobStore:
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
         try:
-            conn.execute("BEGIN")
+            # IMMEDIATE takes SQLite's cross-process writer reservation before
+            # any filesystem staging. Tombstone reconciliation and status
+            # transitions use this same context, so a separate CLI/web process
+            # cannot observe and "recover" an active delete phase.
+            conn.execute("BEGIN IMMEDIATE")
             yield conn
         except Exception:
             conn.rollback()
@@ -477,17 +481,18 @@ class JobStore:
         """
         with _DELETE_TOMBSTONE_LOCK:
             self.cleanup_delete_tombstones()
-            conn = self._connect()
-            row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            if row is None or row["status"] != status:
-                return False
             job_dir = self._job_dir(job_id)
             tombstone: Path | None = None
-            if job_dir.exists():
-                tombstone = self._new_delete_tombstone(job_id)
-                job_dir.rename(tombstone)
             try:
                 with self._transaction() as conn:
+                    row = conn.execute(
+                        "SELECT status FROM jobs WHERE id = ?", (job_id,)
+                    ).fetchone()
+                    if row is None or row["status"] != status:
+                        return False
+                    if job_dir.exists():
+                        tombstone = self._new_delete_tombstone(job_id)
+                        job_dir.rename(tombstone)
                     deleted = conn.execute(
                         "DELETE FROM jobs WHERE id = ? AND status = ?",
                         (job_id, status),
@@ -771,11 +776,11 @@ class JobStore:
             self.cleanup_delete_tombstones()
             job_dir = self._job_dir(job_id)
             tombstone: Path | None = None
-            if job_dir.exists():
-                tombstone = self._new_delete_tombstone(job_id)
-                job_dir.rename(tombstone)
             try:
                 with self._transaction() as conn:
+                    if job_dir.exists():
+                        tombstone = self._new_delete_tombstone(job_id)
+                        job_dir.rename(tombstone)
                     deleted = conn.execute(
                         "DELETE FROM jobs WHERE id = ?",
                         (job_id,),
@@ -824,13 +829,12 @@ class JobStore:
 
     def cleanup_delete_tombstones(self) -> None:
         """Reconcile staged/deferred deletes against the committed SQLite row."""
-        with _DELETE_TOMBSTONE_LOCK:
+        with _DELETE_TOMBSTONE_LOCK, self._transaction() as conn:
             try:
                 tombstones = tuple(self.delete_tombstones_dir.iterdir())
             except OSError:
                 logger.warning("Could not inspect the job deletion queue.", exc_info=True)
                 return
-            conn = self._connect()
             for path in tombstones:
                 job_id = self._delete_tombstone_job_id(path)
                 if job_id is None:
