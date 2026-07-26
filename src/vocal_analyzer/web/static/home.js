@@ -1956,10 +1956,11 @@
       refresh();
       return;
     }
-    // First visit: hold the loader until prefs (the saved layout) AND every boot
-    // fetch settle, then paint the real content exactly once. allSettled (not
-    // all) means one failed fetch still reveals the page; the safety timer
-    // guarantees we never strand the user on the loader if a request hangs.
+    // First visit: hold the loader until prefs (the saved layout + display
+    // unit) settle, then paint the real content exactly once. Other boot
+    // requests share a safety timeout so one of them cannot strand the page,
+    // but preferences remain a hard first-paint gate: revealing while that
+    // request is merely slow can flash the default Hz before persisted cm.
     render(); // loader
     var revealed = false;
     function reveal() {
@@ -1976,8 +1977,14 @@
               && state.paintedResonanceUnit !== state.resonanceUnit) render();
         })
       : Promise.resolve();
-    Promise.allSettled([prefs, loadSessions(), loadPractice(), loadDisplayConfig()]).then(reveal);
-    setTimeout(reveal, 4000);
+    var bootFetches = Promise.allSettled([
+      loadSessions(), loadPractice(), loadDisplayConfig(),
+    ]);
+    var bootReady = Promise.race([
+      bootFetches,
+      new Promise(function (resolve) { setTimeout(resolve, 4000); }),
+    ]);
+    Promise.allSettled([prefs, bootReady]).then(reveal);
   }
 
   function isHomeActive() {

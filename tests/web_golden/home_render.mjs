@@ -113,7 +113,7 @@ function defaultFetchBodies() {
   };
 }
 
-function makeFetchStub(bodies) {
+function makeFetchStub(bodies, controls) {
   // Order matters: /docs-links must be checked before the looser /docs
   // patterns, and /practice-records before /sessions etc. Each entry is a
   // [regex, bodyKey] — the body is taken from `bodies[key]` so a scenario's
@@ -148,6 +148,16 @@ function makeFetchStub(bodies) {
     }
     for (const [pattern, key] of routes) {
       if (pattern.test(url)) {
+        if (key === "preferences" && controls.delayPreferencesPastSafety) {
+          return new Promise((resolvePreferences) => {
+            controls.resolvePreferences = () => resolvePreferences(
+              new Response(JSON.stringify(bodies[key]), {
+                status: 200,
+                headers: { "Content-Type": "application/json" },
+              }),
+            );
+          });
+        }
         return new Response(JSON.stringify(bodies[key]), {
           status: 200,
           headers: { "Content-Type": "application/json" },
@@ -162,7 +172,11 @@ function makeFetchStub(bodies) {
   };
 }
 
-async function buildJsdom(bodies) {
+async function buildJsdom(bodies, options = {}) {
+  const controls = {
+    delayPreferencesPastSafety: Boolean(options.delayPreferencesPastSafety),
+    resolvePreferences: null,
+  };
   const html = readFileSync(INDEX_HTML_PATH, "utf8");
   const virtualConsole = new VirtualConsole();
   // Any error-class signal from the page fails the run (the pytest wrapper
@@ -228,7 +242,22 @@ async function buildJsdom(bodies) {
       };
       window.cancelAnimationFrame = () => {};
 
-      window.fetch = makeFetchStub(bodies);
+      window.fetch = makeFetchStub(bodies, controls);
+
+      // The delayed-preferences scenario advances only Home's 4s boot safety
+      // timer immediately. Its preferences response stays pending so the
+      // harness can inspect the safety-boundary DOM without adding four real
+      // seconds to every golden run.
+      if (controls.delayPreferencesPastSafety) {
+        const realSetTimeout = window.setTimeout.bind(window);
+        window.setTimeout = (callback, delay, ...args) => {
+          if (delay === 4000) {
+            window.queueMicrotask(() => callback(...args));
+            return 1;
+          }
+          return realSetTimeout(callback, delay, ...args);
+        };
+      }
 
       // Practice's start() guards on window.RealtimeClient; the harness
       // never starts a live take, but keep a no-op so the surface boots.
@@ -251,6 +280,25 @@ async function buildJsdom(bodies) {
   // Drain microtasks queued by the startup fetches so the first-visit
   // reveal (state.ready -> render) has run before we serialize.
   await drainMicrotasks(8);
+
+  if (controls.delayPreferencesPastSafety) {
+    const home = dom.window.document.getElementById("home-view");
+    if (!home || !home.textContent.includes("Loading")) {
+      throw new Error(
+        "Home revealed content at the boot safety timer before preferences settled",
+      );
+    }
+    if (home.textContent.includes("Resonance") || home.textContent.includes("formant disp.")) {
+      throw new Error(
+        "Home painted default resonance content before persisted preferences settled",
+      );
+    }
+    if (typeof controls.resolvePreferences !== "function") {
+      throw new Error("delayed preferences request was not captured by the harness");
+    }
+    controls.resolvePreferences();
+    await drainMicrotasks(8);
+  }
 
   return dom;
 }
@@ -417,7 +465,9 @@ async function renderScenario(scenarioPath) {
   const bodies = defaultFetchBodies();
   Object.assign(bodies, scenario.fetch || {});
 
-  const dom = await buildJsdom(bodies);
+  const dom = await buildJsdom(bodies, {
+    delayPreferencesPastSafety: scenario.delayPreferencesPastSafety,
+  });
   const { window } = dom;
 
   if (view === "practice") {
