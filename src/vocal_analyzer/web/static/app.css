@@ -1006,7 +1006,7 @@ body {
 
 .loading-bar {
   height: 3px;
-  background: var(--card-alt);
+  background: var(--line);
   position: relative;
   overflow: hidden;
 }
@@ -1020,7 +1020,7 @@ body {
   left: -40%;
   width: 40%;
   height: 100%;
-  background: var(--accent);
+  background: var(--amber-fill);
   animation: loading 1.5s ease-in-out infinite;
 }
 
