@@ -116,6 +116,14 @@ def _fraction_change(before: float, after: float) -> float:
     return (after - before) / before
 
 
+def _severity(change: float) -> str:
+    if change > FAIL_THRESHOLD:
+        return "fail"
+    if change > WARN_THRESHOLD:
+        return "warn"
+    return "ok"
+
+
 def _mapping_field(
     payload: dict[str, object],
     field: str,
@@ -171,18 +179,13 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
         if before == 0:
             continue
         change = _fraction_change(before, after)
-        severity = "ok"
-        if change > FAIL_THRESHOLD:
-            severity = "fail"
-        elif change > WARN_THRESHOLD:
-            severity = "warn"
         findings.append(
             {
                 "metric": f"{mode}_median_ms",
                 "before": before,
                 "after": after,
                 "change_pct": round(change * 100, 1),
-                "severity": severity,
+                "severity": _severity(change),
             }
         )
 
@@ -193,18 +196,13 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     rss_after = float(mem_b.get("peak_rss_mb", 0))
     if rss_before > 0:
         change = _fraction_change(rss_before, rss_after)
-        severity = "ok"
-        if change > FAIL_THRESHOLD:
-            severity = "fail"
-        elif change > WARN_THRESHOLD:
-            severity = "warn"
         findings.append(
             {
                 "metric": "peak_rss_mb",
                 "before": rss_before,
                 "after": rss_after,
                 "change_pct": round(change * 100, 1),
-                "severity": severity,
+                "severity": _severity(change),
             }
         )
 
@@ -219,11 +217,7 @@ def compare_runs(prefix_a: str, prefix_b: str) -> dict[str, object]:
     if exercise_before > 0:
         if exercise_after > 0:
             change = _fraction_change(exercise_before, exercise_after)
-            severity = "ok"
-            if change > FAIL_THRESHOLD:
-                severity = "fail"
-            elif change > WARN_THRESHOLD:
-                severity = "warn"
+            severity = _severity(change)
             change_pct = round(change * 100, 1)
         else:
             # Once a baseline run records this lane, losing its result is a

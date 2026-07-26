@@ -468,15 +468,14 @@ class StreamingAnalyzer:
             if accepted and standalone and not estimate.prior_override:
                 self._pitch_trusted_f0s.append(estimate.f0_hz)
             if not accepted:
-                estimate = PitchEstimate(
-                    None,
-                    estimate.confidence,
-                    # An ambiguous estimate still proves acoustic voicing.
-                    # Hide its uncorroborated F0 (so it cannot spike the gauge),
-                    # but preserve voiced=True for rolling `% voiced`.
-                    estimate.prior_override,
-                    estimate.window_duration_s,
-                    prior_override=estimate.prior_override,
+                # An ambiguous estimate still proves acoustic voicing. Hide
+                # its uncorroborated F0 (so it cannot spike the gauge) but
+                # keep voiced=True for rolling `% voiced`; a plain rejected
+                # frame is demoted to unvoiced outright.
+                estimate = replace(
+                    estimate,
+                    f0_hz=None,
+                    voiced=estimate.prior_override,
                 )
         if estimate.voiced:
             if estimate.f0_hz is not None:

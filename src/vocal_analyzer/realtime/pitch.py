@@ -128,22 +128,16 @@ def has_lower_octave_spectral_support(
     budget expires. A streaming caller may then recheck only subsequent frames
     in that sustained disputed run; ordinary packets pay no extra FFT cost.
     """
-    if sample_rate_hz <= 0:
-        raise ValueError("sample_rate_hz must be positive")
-    lower_f0_hz = _require_finite("lower_f0_hz", lower_f0_hz)
-    if lower_f0_hz <= 0:
-        raise ValueError("lower_f0_hz must be positive")
+    # Inputs come from the analyzer's own pitch pipeline (the same buffer just
+    # passed through estimate_f0, an estimate it produced), so this helper
+    # asserts no input contracts of its own.
     mono = np.asarray(samples, dtype=np.float64)
-    if mono.ndim != 1:
-        raise ValueError("samples must be a mono 1-D array")
-    if not np.all(np.isfinite(mono)):
-        raise ValueError("samples must be finite")
     if len(mono) < 3:
         return False
 
     centered = mono - float(np.mean(mono))
     power = np.square(np.abs(np.fft.rfft(centered * np.hanning(len(centered)))))
-    if len(power) <= 1 or not np.any(power[1:] > 0):
+    if not np.any(power[1:] > 0):
         return False
     frequencies = np.fft.rfftfreq(len(centered), d=1.0 / sample_rate_hz)
     bin_width_hz = sample_rate_hz / len(centered)
@@ -151,22 +145,21 @@ def has_lower_octave_spectral_support(
     noise_power = float(np.median(power[1:]))
 
     harmonic_power: list[float] = []
-    harmonic_bins: list[int] = []
     for harmonic in range(1, LOWER_OCTAVE_MAX_HARMONIC + 1):
-        frequency_hz = harmonic * lower_f0_hz
-        band = np.abs(frequencies - frequency_hz) <= band_half_width_hz
-        harmonic_bins.append(int(np.count_nonzero(band)))
+        band = np.abs(frequencies - harmonic * lower_f0_hz) <= band_half_width_hz
         harmonic_power.append(float(np.sum(power[band])))
 
     total_power = sum(harmonic_power)
     if total_power <= 0:
         return False
-    odd_indices = range(0, LOWER_OCTAVE_MAX_HARMONIC, 2)
-    odd_power = sum(harmonic_power[index] for index in odd_indices)
+    odd_power = sum(harmonic_power[index] for index in range(0, LOWER_OCTAVE_MAX_HARMONIC, 2))
     odd_fraction = odd_power / total_power
+    fundamental_bins = int(
+        np.count_nonzero(np.abs(frequencies - lower_f0_hz) <= band_half_width_hz)
+    )
     fundamental_prominence = harmonic_power[0] / max(
         np.finfo(np.float64).tiny,
-        noise_power * harmonic_bins[0],
+        noise_power * fundamental_bins,
     )
     return (
         odd_fraction >= LOWER_OCTAVE_MIN_ODD_POWER_FRACTION

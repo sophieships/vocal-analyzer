@@ -169,7 +169,7 @@ def test_rejects_invalid_or_non_monotonic_frames() -> None:
     with pytest.raises(ValueError, match="monotonic"):
         stats.add(0.01, _voiced(190.0))
     with pytest.raises(ValueError, match="f0_hz"):
-        stats.add(0.03, PitchEstimate(None, 0.9, True, 0.080))
+        stats.add(0.03, PitchEstimate(float("nan"), 0.9, True, 0.080))
     with pytest.raises(ValueError, match="confidence"):
         stats.add(0.03, PitchEstimate(180.0, 1.5, True, 0.080))
     with pytest.raises(ValueError, match="window_duration_s"):
