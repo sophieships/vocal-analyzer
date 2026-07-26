@@ -31,7 +31,9 @@ from vocal_analyzer.engine.alignment import (
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     AnalysisWorkspace,
+    SpeakerEmbeddingData,
     prepare_analysis_workspace,
+    try_compute_speaker_embedding,
 )
 from vocal_analyzer.engine.analyzer import (
     analyze_workspace as _analyze_workspace,
@@ -60,6 +62,10 @@ from vocal_analyzer.models.timeline import (
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.session_embeddings import (
+    SessionEmbedding,
+    save_session_embedding,
+)
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,
@@ -179,12 +185,14 @@ def run_workspace_analysis(
     *,
     config: AnalysisConfig,
     transcript_segments: list[TranscriptSegment] | None = None,
+    speaker_embedding: SpeakerEmbeddingData | None = None,
 ) -> AnalysisResult:
     """Analyze an already-prepared acoustic workspace."""
     return _analyze_workspace(
         workspace,
         config=config,
         transcript_segments=transcript_segments,
+        speaker_embedding=speaker_embedding,
     )
 
 
@@ -979,11 +987,25 @@ def _run_analysis(
             sound,
             config=config,
         )
-        result = run_workspace_analysis(
-            workspace,
-            config=config,
-            transcript_segments=(transcript.segments if transcript is not None else None),
+        session_embedding, embedding_reason = try_compute_speaker_embedding(
+            workspace.sound,
+            workspace.audio_info.sample_rate,
         )
+        if session_embedding is None:
+            logger.info(
+                "Session embedding unavailable for job %s (%s).",
+                job_id,
+                embedding_reason or "unknown",
+            )
+        analysis_kwargs: dict[str, Any] = {
+            "config": config,
+            "transcript_segments": transcript.segments if transcript is not None else None,
+        }
+        if session_embedding is not None:
+            # Avoid a second WeSpeaker inference when this analysis also has a
+            # named speaker-similarity reference enabled.
+            analysis_kwargs["speaker_embedding"] = session_embedding
+        result = run_workspace_analysis(workspace, **analysis_kwargs)
         analysis_payload = result.to_dict()
         selected_formant_ceiling = result.formants.formant_ceiling_hz
         pitch_median = result.pitch.median
@@ -1106,6 +1128,22 @@ def _run_analysis(
             "vowel_space_svg": vowel_space_svg,
             "vowel_bars_svg": vowel_bars_svg,
         }
+
+        if session_embedding is not None:
+            vector, model_name, model_version = session_embedding
+            try:
+                save_session_embedding(
+                    _get_job_store().session_embedding_path(job_id),
+                    SessionEmbedding(
+                        embedding=tuple(float(value) for value in vector),
+                        model_name=model_name,
+                        model_version=model_version,
+                    ),
+                )
+            except (OSError, TypeError, ValueError):
+                # The optional trajectory must never turn an otherwise valid
+                # acoustic analysis into an errored job.
+                logger.exception("Failed to persist session embedding for job %s.", job_id)
 
         if not _update_job(job_id, result=web_result_blob, progress="Complete"):
             return

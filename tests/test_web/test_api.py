@@ -41,6 +41,7 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -312,12 +313,18 @@ def client(tmp_path, monkeypatch):
     )
     workspace = SimpleNamespace(
         sound=object(),
+        audio_info=SimpleNamespace(sample_rate=44_100),
         formant_analysis=SimpleNamespace(formant=object()),
     )
     monkeypatch.setattr(
         analysis_runtime,
         "prepare_analysis_workspace",
         lambda *_args, **_kwargs: workspace,
+    )
+    monkeypatch.setattr(
+        analysis_runtime,
+        "try_compute_speaker_embedding",
+        lambda *_args, **_kwargs: (None, "model_not_downloaded"),
     )
 
     def _run_inline_strict(fn, *args, **kwargs):
@@ -402,6 +409,7 @@ def _analysis_patches(
     timeline = _FakeTimeline()
     workspace = SimpleNamespace(
         sound=object(),
+        audio_info=SimpleNamespace(sample_rate=44_100),
         formant_analysis=SimpleNamespace(formant=object()),
     )
     patches = [
@@ -412,6 +420,10 @@ def _analysis_patches(
         ),
         patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=_FakeAnalysisResult()),
         patch(WEB_EXTRACT_TIMELINE, return_value=timeline),
+        patch(
+            f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+            return_value=(None, "model_not_downloaded"),
+        ),
         patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."),
     ]
     if include_transcript:
@@ -503,6 +515,12 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(
+            patch(
+                f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+                return_value=(None, "model_not_downloaded"),
+            )
+        )
         stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
@@ -547,6 +565,59 @@ def test_upload_persists_job_record_on_creation(client):
     assert stored.status == "done"
     assert stored.audio_path is not None
     assert stored.result is not None
+
+
+def test_upload_persists_private_session_embedding(client):
+    vector = np.array([0.6, 0.8], dtype=np.float32)
+    captured: dict[str, object] = {}
+
+    def fake_analysis(workspace, *, config, transcript_segments=None, speaker_embedding=None):
+        captured["speaker_embedding"] = speaker_embedding
+        return _FakeAnalysisResult()
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analysis))
+        stack.enter_context(
+            patch(
+                f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+                return_value=((vector, "wespeaker_voxceleb_resnet34", "LM"), None),
+            )
+        )
+        resp = _upload(client)
+
+    job_id = resp.json()["job_id"]
+    sidecar = analysis_runtime._get_job_store().session_embedding_path(job_id)
+    stored = load_session_embedding(sidecar)
+
+    assert resp.status_code == 200
+    assert stored.embedding == pytest.approx((0.6, 0.8))
+    assert stored.model_name == "wespeaker_voxceleb_resnet34"
+    assert captured["speaker_embedding"] is not None
+    # Sensitive vectors stay out of both public payloads.
+    assert "speaker_embedding" not in client.get(f"/api/v1/jobs/{job_id}").text
+    assert "speaker_embedding" not in client.get(f"/api/v1/sessions/{job_id}").text
+
+
+def test_session_embedding_write_failure_does_not_fail_analysis(client):
+    vector = np.array([0.6, 0.8], dtype=np.float32)
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+                return_value=((vector, "wespeaker_voxceleb_resnet34", "LM"), None),
+            )
+        )
+        stack.enter_context(
+            patch(f"{WEB_RUNTIME}.save_session_embedding", side_effect=OSError("disk full"))
+        )
+        resp = _upload(client)
+
+    job = analysis_runtime._get_job_store().get(resp.json()["job_id"])
+    assert resp.status_code == 200
+    assert job is not None
+    assert job.status == "done"
 
 
 def test_upload_forwards_explicit_model_to_transcription(client):
@@ -4027,6 +4098,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
     formant_obj = object()
     workspace = SimpleNamespace(
         sound=object(),
+        audio_info=SimpleNamespace(sample_rate=44_100),
         formant_analysis=SimpleNamespace(formant=formant_obj),
     )
     transcript = SimpleNamespace(
