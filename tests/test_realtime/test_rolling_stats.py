@@ -126,6 +126,20 @@ def test_prior_override_voicing_still_counts_as_acoustic_voicing() -> None:
     assert metrics.percentage_voiced == 0.5
 
 
+def test_prior_override_frames_do_not_inflate_pitch_confidence() -> None:
+    stats = RollingPitchStats(window_duration_s=1.0, min_voiced_frames=3)
+    for index, f0_hz in enumerate((170.0, 175.0, 180.0)):
+        stats.add(index * 0.02, _voiced(f0_hz, confidence=0.6))
+    for index in range(3, 13):
+        stats.add(index * 0.02, _voiced(340.0, confidence=1.0, prior_override=True))
+
+    metrics = stats.rolling_metrics()
+
+    assert metrics.median_f0_hz == 175.0
+    assert metrics.percentage_voiced == 1.0
+    assert metrics.confidence == "low"
+
+
 def test_rejects_invalid_tracker_configuration() -> None:
     with pytest.raises(ValueError, match="window_duration_s"):
         RollingPitchStats(window_duration_s=0.0)

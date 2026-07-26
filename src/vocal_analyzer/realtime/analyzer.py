@@ -211,10 +211,6 @@ class StreamingAnalyzer:
         self._pitch_prior_f0: float | None = None
         self._pitch_prior_silence_s: float = 0.0
         self._pitch_prior_override_s: float = 0.0
-        # Lower candidate independently confirmed by odd-harmonic energy after
-        # an override-budget release. It survives only while each subsequent
-        # disputed frame repeats that spectral evidence.
-        self._pitch_spectral_f0: float | None = None
         # Trusted context for the two-tier voicing acceptance: the last few
         # standalone-confidence pitches (median = the anchor a moderate frame
         # must corroborate). Shares the prior's silence lifecycle.
@@ -329,29 +325,6 @@ class StreamingAnalyzer:
             min_rms=min_rms,
             previous_f0_hz=self._pitch_prior_f0,
         )
-        spectrally_confirmed = False
-        if (
-            estimate.prior_override
-            and estimate.f0_hz is not None
-            and self._pitch_spectral_f0 is not None
-            and 1.0 / PITCH_CONTEXT_MARGIN
-            <= estimate.f0_hz / self._pitch_spectral_f0
-            <= PITCH_CONTEXT_MARGIN
-        ):
-            if has_lower_octave_spectral_support(
-                window,
-                sample_rate_hz=self.config.sample_rate_hz,
-                lower_f0_hz=estimate.f0_hz,
-            ):
-                estimate = PitchEstimate(
-                    estimate.f0_hz,
-                    estimate.confidence,
-                    estimate.voiced,
-                    estimate.window_duration_s,
-                )
-                spectrally_confirmed = True
-            else:
-                self._pitch_spectral_f0 = None
         if estimate.prior_override:
             self._pitch_prior_override_s += self.config.packet_duration_s
             if self._pitch_prior_override_s > PITCH_PRIOR_MAX_OVERRIDE_S:
@@ -390,23 +363,13 @@ class StreamingAnalyzer:
                     )
                 else:
                     lower_supported = False
-                if lower_supported:
-                    # Spectral evidence, rather than continuity alone, now
-                    # supports the lower candidate; it is safe to score.
-                    estimate = PitchEstimate(
-                        held_f0_hz,
-                        held.confidence,
-                        held.voiced,
-                        held.window_duration_s,
-                    )
-                    self._pitch_spectral_f0 = held_f0_hz
-                    spectrally_confirmed = True
-                else:
-                    estimate = released
+                # Keep a spectrally supported lower reading on the live gauge,
+                # but preserve prior_override: a noisy upper note can imitate
+                # weak lower energy, so this contextual hold remains explicitly
+                # ambiguous and never enters scores.
+                estimate = held if lower_supported else released
         else:
             self._pitch_prior_override_s = 0.0
-            if not spectrally_confirmed:
-                self._pitch_spectral_f0 = None
         if estimate.voiced and estimate.f0_hz is not None:
             # Two-tier voicing acceptance (see PITCH_STANDALONE_CONFIDENCE):
             # a moderate-confidence frame is only accepted when it agrees with
@@ -453,7 +416,6 @@ class StreamingAnalyzer:
             if self._pitch_prior_silence_s > PITCH_PRIOR_MAX_SILENCE_S:
                 self._pitch_prior_f0 = None
                 self._pitch_prior_override_s = 0.0
-                self._pitch_spectral_f0 = None
                 self._pitch_trusted_f0s.clear()
         return estimate
 

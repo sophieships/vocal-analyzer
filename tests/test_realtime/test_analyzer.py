@@ -473,8 +473,8 @@ def test_streaming_pitch_disambiguates_a_sustained_dominant_h2() -> None:
     """A dominant second harmonic can persist beyond the continuity budget.
 
     On release, odd-harmonic evidence must keep the true lower fundamental;
-    the analyzer must not turn the remaining sustained vowel into certain,
-    scoreable 340 Hz frames.
+    because that evidence is not infallible, the contextual reading remains
+    explicitly ambiguous and unscoreable.
     """
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     dominant_h2 = harmonic_complex(
@@ -498,7 +498,7 @@ def test_streaming_pitch_disambiguates_a_sustained_dominant_h2() -> None:
     assert all(
         packet.frame.voiced
         and packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
-        and "pitch_ambiguous" not in packet.frame.reasons
+        and "pitch_ambiguous" in packet.frame.reasons
         for packet in settled
     ), [(packet.frame.f0_hz, packet.frame.reasons) for packet in packets]
 
@@ -530,6 +530,50 @@ def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     settled = [f0 for ts, f0 in voiced if ts >= 0.400]
     assert settled, "expected frames past the release budget"
     assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
+
+
+@pytest.mark.parametrize("seed", [0, 17, 113, 616, 999])
+def test_noisy_genuine_octave_jump_never_scores_an_old_octave(seed: int) -> None:
+    """Broadband energy may imitate a weak lower fundamental, but any
+    continuity-held old-octave reading must remain explicitly unscoreable."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    upper = sine_wave(
+        frequency_hz=340.0,
+        sample_rate_hz=16_000,
+        duration_s=0.400,
+        amplitude=0.5,
+    )
+    noise = np.random.default_rng(seed).normal(0.0, 0.03, len(upper.samples))
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        upper.samples + noise,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    old_octave = [
+        packet
+        for packet in packets
+        if packet.frame.timestamp_s >= 0.300
+        and packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+    ]
+    assert all(
+        "pitch_ambiguous" in packet.frame.reasons
+        and packet.exercise is not None
+        and packet.exercise.observed_value is None
+        and "pitch_ambiguous" in packet.exercise.reasons
+        for packet in old_octave
+    )
+    assert packets[-1].frame.f0_hz == pytest.approx(340.0, abs=8.0)
 
 
 def test_streaming_pitch_follows_a_smooth_octave_glide_without_lower_bias() -> None:

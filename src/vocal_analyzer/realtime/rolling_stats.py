@@ -122,14 +122,16 @@ def _summarize_frames(
     voiced_f0 = [
         frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
     ]
-    confidences = [frame.confidence for frame in frames]
+    confidences = [frame.confidence for frame in eligible]
     percentage_voiced = (
         round(sum(frame.voiced for frame in frames) / len(frames), 3) if frames else None
     )
+    eligible_voiced_fraction = round(len(voiced_f0) / len(frames), 3) if frames else None
     return _summarize_values(
         voiced_f0,
         total_frames=len(frames),
         percentage_voiced=percentage_voiced,
+        confidence_voiced_fraction=eligible_voiced_fraction,
         confidences=confidences,
         window_duration_s=window_duration_s,
         min_voiced_frames=min_voiced_frames,
@@ -142,6 +144,7 @@ def _summarize_values(
     *,
     total_frames: int,
     percentage_voiced: float | None,
+    confidence_voiced_fraction: float | None,
     confidences: list[float],
     window_duration_s: float,
     min_voiced_frames: int,
@@ -156,6 +159,8 @@ def _summarize_values(
 
     if percentage_voiced is None:
         percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
+    if confidence_voiced_fraction is None:
+        confidence_voiced_fraction = round(len(voiced_f0_hz) / total_frames, 3)
     if len(voiced_f0_hz) < min_voiced_frames:
         return RealtimeRollingMetrics(
             window_duration_s=window_duration_s,
@@ -172,7 +177,7 @@ def _summarize_values(
 
     return RealtimeRollingMetrics(
         window_duration_s=window_duration_s,
-        confidence=_confidence_label(percentage_voiced, confidences),
+        confidence=_confidence_label(confidence_voiced_fraction, confidences),
         reasons=success_reasons,
         median_f0_hz=round(median, 1),
         p5_f0_hz=round(p5, 1),

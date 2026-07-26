@@ -35,12 +35,12 @@ CONTINUITY_PREFERENCE = 0.75  # prior peak must be at least this share of the ma
 # When a bounded continuity hold expires at an apparent octave-up jump, odd
 # harmonics of the lower candidate provide independent evidence that the
 # upper candidate is only a dominant H2.  A power fraction alone mistakes
-# broadband noise for a weak fundamental; requiring one odd band to rise
-# above the spectrum's median noise floor keeps a noisy genuine upper note
-# free to release.  These conservative gates separate the synthetic H2 and
-# genuine-octave fixtures by more than an order of magnitude.
-LOWER_OCTAVE_MIN_ODD_POWER_FRACTION = 1e-4
-LOWER_OCTAVE_MIN_ODD_PROMINENCE = 6.0
+# broadband noise for a weak fundamental; requiring both a material combined
+# odd share and a prominent band at the lower fundamental keeps a noisy
+# genuine upper note free to release. These conservative gates separate the
+# synthetic H2 and genuine-octave fixtures by more than an order of magnitude.
+LOWER_OCTAVE_MIN_ODD_POWER_FRACTION = 1e-3
+LOWER_OCTAVE_MIN_FUNDAMENTAL_PROMINENCE = 20.0
 LOWER_OCTAVE_MAX_HARMONIC = 8
 
 
@@ -131,15 +131,13 @@ def has_lower_octave_spectral_support(
     odd_indices = range(0, LOWER_OCTAVE_MAX_HARMONIC, 2)
     odd_power = sum(harmonic_power[index] for index in odd_indices)
     odd_fraction = odd_power / total_power
-    odd_prominence = max(
-        harmonic_power[index]
-        / max(np.finfo(np.float64).tiny, noise_power * harmonic_bins[index])
-        for index in odd_indices
-        if harmonic_bins[index] > 0
+    fundamental_prominence = harmonic_power[0] / max(
+        np.finfo(np.float64).tiny,
+        noise_power * harmonic_bins[0],
     )
     return (
         odd_fraction >= LOWER_OCTAVE_MIN_ODD_POWER_FRACTION
-        and odd_prominence >= LOWER_OCTAVE_MIN_ODD_PROMINENCE
+        and fundamental_prominence >= LOWER_OCTAVE_MIN_FUNDAMENTAL_PROMINENCE
     )
 
 
