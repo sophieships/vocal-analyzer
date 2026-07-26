@@ -31,6 +31,7 @@ SCHEMA_VERSION = "2"
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
+_DELETE_TOMBSTONE_LOCK = threading.RLock()
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
@@ -470,30 +471,31 @@ class JobStore:
         failure reversible and lets physical cleanup lag a successful guarded
         row delete without orphaning artifacts.
         """
-        self.cleanup_delete_tombstones()
-        conn = self._connect()
-        row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
-        if row is None or row["status"] != status:
-            return False
-        job_dir = self._job_dir(job_id)
-        tombstone: Path | None = None
-        if job_dir.exists():
-            tombstone = self.delete_tombstones_dir / f"{job_id}-{uuid.uuid4().hex}"
-            job_dir.rename(tombstone)
-        try:
-            with self._transaction() as conn:
-                deleted = conn.execute(
-                    "DELETE FROM jobs WHERE id = ? AND status = ?",
-                    (job_id, status),
-                ).rowcount
-        except Exception:
-            self._restore_delete_tombstone(tombstone, job_dir)
-            raise
-        if deleted == 0:
-            self._restore_delete_tombstone(tombstone, job_dir)
-        elif tombstone is not None:
-            self._remove_delete_tombstone(tombstone)
-        return deleted > 0
+        with _DELETE_TOMBSTONE_LOCK:
+            self.cleanup_delete_tombstones()
+            conn = self._connect()
+            row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None or row["status"] != status:
+                return False
+            job_dir = self._job_dir(job_id)
+            tombstone: Path | None = None
+            if job_dir.exists():
+                tombstone = self._new_delete_tombstone(job_id)
+                job_dir.rename(tombstone)
+            try:
+                with self._transaction() as conn:
+                    deleted = conn.execute(
+                        "DELETE FROM jobs WHERE id = ? AND status = ?",
+                        (job_id, status),
+                    ).rowcount
+            except Exception:
+                self._restore_delete_tombstone(tombstone, job_dir)
+                raise
+            if deleted == 0:
+                self._restore_delete_tombstone(tombstone, job_dir)
+            elif tombstone is not None:
+                self._remove_delete_tombstone(tombstone)
+            return deleted > 0
 
     def get(self, job_id: str) -> Job | None:
         path = self._job_path(job_id)
@@ -761,24 +763,39 @@ class JobStore:
         physical cleanup can safely lag: startup, later deletes, and periodic
         maintenance all retry the discoverable tombstone queue.
         """
-        self.cleanup_delete_tombstones()
-        job_dir = self._job_dir(job_id)
-        tombstone: Path | None = None
-        if job_dir.exists():
-            tombstone = self.delete_tombstones_dir / f"{job_id}-{uuid.uuid4().hex}"
-            job_dir.rename(tombstone)
+        with _DELETE_TOMBSTONE_LOCK:
+            self.cleanup_delete_tombstones()
+            job_dir = self._job_dir(job_id)
+            tombstone: Path | None = None
+            if job_dir.exists():
+                tombstone = self._new_delete_tombstone(job_id)
+                job_dir.rename(tombstone)
+            try:
+                with self._transaction() as conn:
+                    deleted = conn.execute(
+                        "DELETE FROM jobs WHERE id = ?",
+                        (job_id,),
+                    ).rowcount
+            except Exception:
+                self._restore_delete_tombstone(tombstone, job_dir)
+                raise
+            if tombstone is not None:
+                self._remove_delete_tombstone(tombstone)
+            return deleted > 0
+
+    def _new_delete_tombstone(self, job_id: str) -> Path:
+        encoded_id = urlsafe_b64encode(job_id.encode("utf-8")).decode("ascii").rstrip("=")
+        return self.delete_tombstones_dir / f"v1-{uuid.uuid4().hex}-{encoded_id}"
+
+    def _delete_tombstone_job_id(self, path: Path) -> str | None:
         try:
-            with self._transaction() as conn:
-                deleted = conn.execute(
-                    "DELETE FROM jobs WHERE id = ?",
-                    (job_id,),
-                ).rowcount
-        except Exception:
-            self._restore_delete_tombstone(tombstone, job_dir)
-            raise
-        if tombstone is not None:
-            self._remove_delete_tombstone(tombstone)
-        return deleted > 0
+            version, token, encoded_id = path.name.split("-", 2)
+            if version != "v1" or len(token) != 32 or not encoded_id:
+                return None
+            padding = "=" * (-len(encoded_id) % 4)
+            return urlsafe_b64decode(encoded_id + padding).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
 
     def _remove_delete_tombstone(self, path: Path) -> None:
         try:
@@ -802,14 +819,32 @@ class JobStore:
         self._remove_delete_tombstone(tombstone)
 
     def cleanup_delete_tombstones(self) -> None:
-        """Retry physical cleanup left after a successful logical delete."""
-        try:
-            tombstones = tuple(self.delete_tombstones_dir.iterdir())
-        except OSError:
-            logger.warning("Could not inspect the job deletion queue.", exc_info=True)
-            return
-        for path in tombstones:
-            self._remove_delete_tombstone(path)
+        """Reconcile staged/deferred deletes against the committed SQLite row."""
+        with _DELETE_TOMBSTONE_LOCK:
+            try:
+                tombstones = tuple(self.delete_tombstones_dir.iterdir())
+            except OSError:
+                logger.warning("Could not inspect the job deletion queue.", exc_info=True)
+                return
+            conn = self._connect()
+            for path in tombstones:
+                job_id = self._delete_tombstone_job_id(path)
+                if job_id is None:
+                    logger.warning("Skipping unrecognized job deletion tombstone %s.", path)
+                    continue
+                row = conn.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                job_dir = self._job_dir(job_id)
+                if row is not None and not job_dir.exists():
+                    path.rename(job_dir)
+                    logger.warning(
+                        "Restored job %s after an interrupted deletion before database commit.",
+                        job_id,
+                    )
+                else:
+                    # No row means the logical delete committed. If a live dir
+                    # also exists, a concurrent transition already recovered
+                    # the indexed job and this is the obsolete staged snapshot.
+                    self._remove_delete_tombstone(path)
 
     def audio_path(self, job_id: str) -> Path | None:
         job = self.get(job_id)

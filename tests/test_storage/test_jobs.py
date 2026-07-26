@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -544,6 +545,89 @@ def test_delete_restores_artifacts_when_database_commit_fails(
 
     assert store.get("saved-db-failure") is not None
     assert (tmp_path / "jobs" / "saved-db-failure" / "job.json").exists()
+    assert list(store.delete_tombstones_dir.iterdir()) == []
+
+
+def test_startup_restores_a_tombstone_when_delete_never_committed(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="interrupted-before-commit", input={}))
+    job_dir = store._job_dir("interrupted-before-commit")
+    tombstone = store._new_delete_tombstone("interrupted-before-commit")
+    job_dir.rename(tombstone)
+
+    reopened = JobStore(tmp_path)
+
+    assert reopened.get("interrupted-before-commit") is not None
+    assert job_dir.exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+
+
+def test_startup_removes_a_tombstone_when_delete_committed(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="interrupted-after-commit", input={}))
+    job_dir = store._job_dir("interrupted-after-commit")
+    tombstone = store._new_delete_tombstone("interrupted-after-commit")
+    job_dir.rename(tombstone)
+    with store._transaction() as conn:
+        conn.execute("DELETE FROM jobs WHERE id = ?", ("interrupted-after-commit",))
+
+    reopened = JobStore(tmp_path)
+
+    assert reopened.get("interrupted-after-commit") is None
+    assert not job_dir.exists()
+    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+
+
+def test_concurrent_cleanup_cannot_consume_an_active_delete_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="concurrent-delete", input={}))
+    real_transaction = store._transaction
+    staged = threading.Event()
+    release = threading.Event()
+    cleanup_finished = threading.Event()
+    errors: list[BaseException] = []
+
+    @contextmanager
+    def paused_transaction():
+        with real_transaction() as conn:
+            staged.set()
+            if not release.wait(2):
+                raise AssertionError("test did not release the staged delete")
+            yield conn
+
+    monkeypatch.setattr(store, "_transaction", paused_transaction)
+
+    def run_delete() -> None:
+        try:
+            store.delete("concurrent-delete")
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+
+    def run_cleanup() -> None:
+        try:
+            store.cleanup_delete_tombstones()
+        except BaseException as exc:  # pragma: no cover - asserted below
+            errors.append(exc)
+        finally:
+            cleanup_finished.set()
+
+    delete_thread = threading.Thread(target=run_delete)
+    delete_thread.start()
+    assert staged.wait(1)
+    cleanup_thread = threading.Thread(target=run_cleanup)
+    cleanup_thread.start()
+
+    assert not cleanup_finished.wait(0.1)
+    release.set()
+    delete_thread.join(timeout=2)
+    cleanup_thread.join(timeout=2)
+
+    assert not delete_thread.is_alive()
+    assert not cleanup_thread.is_alive()
+    assert errors == []
+    assert store.get("concurrent-delete") is None
     assert list(store.delete_tombstones_dir.iterdir()) == []
 
 
