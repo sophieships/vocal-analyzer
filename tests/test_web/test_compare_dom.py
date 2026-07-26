@@ -13,6 +13,8 @@ What it pins:
     - the headline delta table renders one row per shared metric with a
       band-relative direction colour (mint toward / amber away);
     - the A/B switcher toggles aria-pressed on click;
+    - the overlay toggle is accessible, lazy, theme-aware, and delegates its
+      smoothing to ``vaTimelineMath`` while labeling current targets;
     - involves()/clear() answer the delete-half + teardown bookkeeping.
 """
 

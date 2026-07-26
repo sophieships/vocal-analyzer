@@ -966,6 +966,46 @@
     padding: 0.75rem 0.9rem;
     background: color-mix(in srgb, var(--raise) 40%, transparent);
   }
+  .cmp-overlay-panel {
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    padding: 0.9rem;
+    background: color-mix(in srgb, var(--ink) 38%, transparent);
+  }
+  .cmp-overlay-canvas {
+    display: block;
+    min-height: 252px;
+    border: 1px solid var(--line-2);
+    border-radius: 0.55rem;
+    background: var(--ink);
+  }
+  .cmp-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--fog);
+  }
+  .cmp-legend-item i {
+    width: 1rem;
+    height: 2px;
+    border-radius: 999px;
+  }
+  .cmp-legend-item i.take-a {
+    background: var(--amber-ink);
+  }
+  .cmp-legend-item i.take-b {
+    background: var(--azure);
+  }
+  .cmp-target-note::before {
+    content: "";
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.35rem;
+    border: 1px dashed color-mix(in srgb, var(--mint) 45%, transparent);
+    background: color-mix(in srgb, var(--mint) 10%, transparent);
+    vertical-align: -0.08rem;
+  }
   .cmp-table {
     border-collapse: collapse;
     font-size: 0.86rem;
@@ -990,6 +1030,18 @@
   }
   .cmp-table .cmp-metric {
     font-weight: 500;
+  }
+  @media (max-width: 639px) {
+    .studio-compare {
+      padding-inline: 1rem;
+    }
+    .cmp-overlay > .flex {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+    .cmp-overlay-panel {
+      padding: 0.55rem;
+    }
   }
 
   /* — phrase-consistency chips over the transcript (phrase-consistency.js) — */

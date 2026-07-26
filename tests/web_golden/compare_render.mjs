@@ -40,6 +40,12 @@ const dom = new JSDOM(
 );
 const { window } = dom;
 window.requestAnimationFrame = (cb) => { cb(0); return 0; };
+window.HTMLCanvasElement.prototype.getContext = function () {
+  return new Proxy({}, { get() { return () => undefined; } });
+};
+window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
+  return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
+};
 // jsdom leaves HTMLMediaElement play/pause/load unimplemented (they log a
 // noisy "Not implemented" jsdomError). Stub them so the switcher's pause/play
 // calls are deterministic no-ops and don't trip the error guard.
@@ -56,6 +62,8 @@ function loadModule(name) {
   window.document.body.appendChild(script);
 }
 loadModule("dom-helpers.js");
+loadModule("timeline-math.js");
+loadModule("timeline.js");
 loadModule("compare-logic.js");
 loadModule("studio-logic.js");
 loadModule("compare.js");
@@ -75,11 +83,29 @@ const model = {
     id: "sess-a", title: "Tuesday glide", dateLabel: "Jun 24", durationSeconds: 30,
     headlines: { f0: 140, formant_dispersion: 1100, pitch_expressiveness: 2.5 },
     metrics: metrics("masculine", "androgynous"), hasAudio: true, audioUrl: "/api/v1/sessions/sess-a/audio",
+    timeline: {
+      duration: 30,
+      pitch_contour: [[0, 140], [10, 150], [20, null], [30, 160]],
+      formant_tracks: [[0, 500, 1500, 2700], [15, 520, 1520, 2720], [30, 540, 1540, 2740]],
+    },
+    ranges: {
+      pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
+      formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
+    },
   },
   b: {
     id: "sess-b", title: "Today glide", dateLabel: "Jul 4", durationSeconds: 31,
     headlines: { f0: 160, formant_dispersion: 1090, pitch_expressiveness: 3.5 },
     metrics: metrics("androgynous", "androgynous"), hasAudio: true, audioUrl: "/api/v1/sessions/sess-b/audio",
+    timeline: {
+      duration: 31,
+      pitch_contour: [[0, 150], [10, 170], [20, 180], [31, 165]],
+      formant_tracks: [[0, 500, 1500, 2800], [15, 520, 1520, 2820], [31, 540, 1540, 2840]],
+    },
+    ranges: {
+      pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
+      formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
+    },
   },
   targets: {
     pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1600 }, expressiveness: { low: 3, high: 6 },
@@ -118,6 +144,32 @@ assert.ok(rows[1].querySelector("td:last-child").classList.contains("text-amber"
 const takes = section.querySelectorAll(".cmp-take");
 assert.strictEqual(takes.length, 2, "two take cards");
 assert.ok(/pitch/i.test(takes[0].textContent), "take A carries a verdict line");
+
+// Timeline overlay is lazy, accessible, and uses the shared math + palette.
+const overlayButton = section.querySelector('[aria-controls="cmp-overlay-panel"]');
+const overlayPanel = section.querySelector("#cmp-overlay-panel");
+const overlayCanvas = section.querySelector("#cmp-overlay-canvas");
+assert.ok(overlayButton && overlayPanel && overlayCanvas, "overlay control, panel, and canvas render");
+assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "false", "overlay starts collapsed");
+assert.strictEqual(overlayPanel.hidden, true, "collapsed panel is hidden");
+let smoothCalls = 0;
+let paletteCalls = 0;
+const originalSmooth = window.vaTimelineMath.smoothContours;
+const originalPalette = window.TimelineRenderer.refreshPalette;
+window.vaTimelineMath.smoothContours = function (...args) { smoothCalls += 1; return originalSmooth(...args); };
+window.TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
+overlayButton.click();
+assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
+assert.strictEqual(overlayButton.getAttribute("aria-pressed"), "true", "toggle pressed state follows expansion");
+assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
+assert.strictEqual(smoothCalls, 2, "both takes use shared timeline smoothing");
+assert.ok(paletteCalls >= 1, "canvas refreshes the live timeline palette");
+assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
+assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
+window.dispatchEvent(new window.Event("va-theme-change"));
+assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
+overlayButton.click();
+assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 
 // A/B switcher: B active on open; clicking Take A flips aria-pressed without
 // erroring (fraction preservation is verified in a real browser).
