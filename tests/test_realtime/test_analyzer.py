@@ -893,6 +893,101 @@ def test_streaming_pitch_prior_expires_across_a_phrase_boundary() -> None:
     assert voiced[0] == pytest.approx(340.0, abs=8.0)
 
 
+def test_spectral_conflict_releases_when_the_voice_moves_somewhere_unrelated() -> None:
+    """Staying in conflict requires the octave relationship that entering it
+    did. Once the voice moves to a pitch unrelated to the disputed candidate
+    (450 vs 170: ratio 2.65), continuing to mark frames ambiguous would freeze
+    scoring and the rolling median for as long as the note holds."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.280)
+    unrelated = sine_wave(frequency_hz=450.0, sample_rate_hz=16_000, duration_s=0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    conflict = analyzer.accept_samples(
+        dominant_h2.samples, sample_rate_hz=16_000, timestamp_s=0.200
+    )
+    assert any("pitch_ambiguous" in p.frame.reasons for p in conflict)
+
+    moved = analyzer.accept_samples(unrelated.samples, sample_rate_hz=16_000, timestamp_s=0.480)
+    settled = [p.frame for p in moved if p.frame.timestamp_s >= 0.580]
+    assert settled
+    assert all(
+        frame.voiced
+        and frame.f0_hz == pytest.approx(450.0, abs=8.0)
+        and "pitch_ambiguous" not in frame.reasons
+        for frame in settled
+    ), [(frame.timestamp_s, frame.f0_hz, frame.reasons) for frame in moved]
+
+
+def test_spectral_conflict_cannot_outlive_its_time_budget() -> None:
+    """A persistent octave-shaped dispute (sustained dominant H2) stops
+    marking frames ambiguous after PITCH_SPECTRAL_CONFLICT_MAX_S: bounded
+    uncertainty, not an unbounded scoring outage."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=1.500)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        dominant_h2.samples, sample_rate_hz=16_000, timestamp_s=0.200
+    )
+
+    ambiguous = [p.frame.timestamp_s for p in packets if "pitch_ambiguous" in p.frame.reasons]
+    assert ambiguous, "expected the sustained conflict to mark frames first"
+    # Conflict entry follows the 100 ms display hold; the budget bounds the
+    # ambiguous stretch, and everything after it scores the free reading.
+    released = [p.frame for p in packets if p.frame.timestamp_s >= 1.450]
+    assert released
+    assert all(
+        frame.voiced
+        and frame.f0_hz == pytest.approx(340.0, abs=8.0)
+        and "pitch_ambiguous" not in frame.reasons
+        for frame in released
+    ), [(frame.timestamp_s, frame.f0_hz, frame.reasons) for frame in packets]
+
+
+def test_unvoiced_frames_are_never_marked_pitch_ambiguous() -> None:
+    """Silence during an unresolved conflict reports insufficient_signal, not
+    pitch_ambiguous: ambiguity is a statement about a voiced frame's F0."""
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(frequency_hz=170.0, amplitudes=(0.05, 0.8), duration_s=0.280)
+    pause = silence(sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    frames = []
+    scores = []
+    timestamp = 0.0
+    for fixture in (strong, dominant_h2, pause):
+        for packet in analyzer.accept_samples(
+            fixture.samples, sample_rate_hz=16_000, timestamp_s=timestamp
+        ):
+            frames.append(packet.frame)
+            if packet.exercise is not None:
+                scores.append(packet.exercise)
+        timestamp += fixture.duration_s
+
+    assert any("pitch_ambiguous" in frame.reasons for frame in frames)
+    assert any(not frame.voiced for frame in frames)
+    for frame in frames:
+        if not frame.voiced:
+            assert "pitch_ambiguous" not in frame.reasons, frame
+    # The exercise wire contract mirrors it: silence scores as "unvoiced".
+    for score in scores:
+        if "unvoiced" in score.reasons:
+            assert "pitch_ambiguous" not in score.reasons, score
+
+
 def test_streaming_analyzer_scores_configured_exercise_frames() -> None:
     fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.100)
     analyzer = StreamingAnalyzer(
