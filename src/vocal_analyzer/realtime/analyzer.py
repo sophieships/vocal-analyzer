@@ -448,7 +448,10 @@ class StreamingAnalyzer:
             accepted = standalone or (
                 ratio is not None and 1.0 / PITCH_CONTEXT_MARGIN <= ratio <= PITCH_CONTEXT_MARGIN
             )
-            if accepted and standalone:
+            # Ambiguous free-release values can be high-confidence, but they
+            # are explicitly not trusted acoustic decisions and must never
+            # replace the anchors that corroborate later breathy speech.
+            if accepted and standalone and not estimate.prior_override:
                 self._pitch_trusted_f0s.append(estimate.f0_hz)
             if not accepted:
                 estimate = PitchEstimate(

@@ -503,6 +503,44 @@ def test_streaming_pitch_keeps_a_sustained_dominant_h2_ambiguous() -> None:
     ), [(packet.frame.f0_hz, packet.frame.reasons) for packet in packets]
 
 
+def test_ambiguous_h2_release_cannot_poison_later_breathy_voice_context() -> None:
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.280,
+    )
+    breathy = _breathy_mix(178.0, 0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    conflict = analyzer.accept_samples(
+        dominant_h2.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s,
+    )
+    assert any(
+        packet.frame.f0_hz is not None
+        and packet.frame.f0_hz >= 300.0
+        and "pitch_ambiguous" in packet.frame.reasons
+        for packet in conflict
+    )
+
+    recovered = analyzer.accept_samples(
+        breathy,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s + dominant_h2.duration_s,
+    )
+    settled = [packet.frame for packet in recovered if packet.frame.timestamp_s >= 0.560]
+    assert settled
+    assert all(
+        frame.voiced and frame.f0_hz is not None and 150.0 <= frame.f0_hz <= 200.0
+        for frame in settled
+    ), [(frame.timestamp_s, frame.f0_hz, frame.reasons) for frame in recovered]
+
+
 @pytest.mark.parametrize(("decay_s", "latest_upper_s"), [(0.2, 0.46), (0.4, 0.56)])
 def test_reverberant_lower_tail_cannot_extend_the_old_octave_display_hold(
     decay_s: float,
