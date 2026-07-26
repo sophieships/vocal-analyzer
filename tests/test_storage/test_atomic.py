@@ -74,7 +74,7 @@ def test_atomic_write_text_can_refuse_to_recreate_a_missing_owner(tmp_path: Path
 def test_atomic_write_text_accepts_a_private_new_file_mode(tmp_path: Path) -> None:
     target = tmp_path / "private.json"
 
-    atomic_write_text(target, "{}\n", new_file_mode=0o600)
+    atomic_write_text(target, "{}\n", file_mode=0o600)
 
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
@@ -85,7 +85,17 @@ def test_atomic_write_text_private_mode_narrows_a_stale_temp(tmp_path: Path) -> 
     stale.write_text("old")
     stale.chmod(0o666)
 
-    atomic_write_text(target, "{}\n", new_file_mode=0o600)
+    atomic_write_text(target, "{}\n", file_mode=0o600)
+
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
+def test_atomic_write_text_private_mode_narrows_an_existing_target(tmp_path: Path) -> None:
+    target = tmp_path / "private.json"
+    target.write_text("old")
+    target.chmod(0o644)
+
+    atomic_write_text(target, "{}\n", file_mode=0o600)
 
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 

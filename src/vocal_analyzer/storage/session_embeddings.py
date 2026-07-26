@@ -67,16 +67,20 @@ def save_session_embedding(path: Path, embedding: SessionEmbedding) -> None:
         path,
         json.dumps(embedding.to_dict(), indent=2, sort_keys=True),
         create_parent=False,
-        new_file_mode=0o600,
+        file_mode=0o600,
     )
 
 
 def load_session_embedding(path: Path) -> SessionEmbedding:
-    """Load and validate an embedding sidecar.
+    """Load and validate an embedding sidecar, hardening legacy permissions.
 
     ``FileNotFoundError`` remains distinct so trajectory callers can count an
     ordinary legacy/missing embedding without treating it as malformed state.
     """
+    # PR #467 originally used the process umask, commonly leaving sidecars
+    # 0644. Narrow them lazily as history is read so upgrades do not retain
+    # world-readable raw voice embeddings indefinitely.
+    path.chmod(0o600)
     return SessionEmbedding.from_dict(json.loads(path.read_text()))
 
 

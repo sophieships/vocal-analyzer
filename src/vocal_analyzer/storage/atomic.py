@@ -37,7 +37,7 @@ def atomic_write_text(
     *,
     encoding: str = "utf-8",
     create_parent: bool = True,
-    new_file_mode: int | None = None,
+    file_mode: int | None = None,
 ) -> None:
     """Write ``body`` to ``path`` atomically.
 
@@ -49,9 +49,9 @@ def atomic_write_text(
     The temp file lives beside the target (``<name>.tmp``) rather than in a
     system temp dir precisely so the final rename stays on one filesystem.
     ``create_parent=False`` makes ownership deletion authoritative (the write
-    fails instead of recreating a removed directory). ``new_file_mode`` pins a
-    newly created sensitive file's permissions; omitted callers retain normal
-    ``0666``-through-umask creation.
+    fails instead of recreating a removed directory). ``file_mode`` pins a
+    sensitive file's permissions on both creation and replacement; omitted
+    callers preserve an existing target's mode or use normal umask creation.
     """
     if create_parent:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ def atomic_write_text(
             os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
             existing_mode
             if existing_mode is not None
-            else (new_file_mode if new_file_mode is not None else 0o666),
+            else (file_mode if file_mode is not None else 0o666),
         )
         try:
             # fdopen takes ownership of fd; the ``with`` then closes it exactly
@@ -84,14 +84,14 @@ def atomic_write_text(
             handle.write(body)
             handle.flush()
             os.fsync(handle.fileno())
-        if existing_mode is not None:
+        if file_mode is not None:
+            # An explicit desired mode is authoritative even when replacing a
+            # legacy target or a permissive stale sibling temp.
+            tmp.chmod(file_mode)
+        elif existing_mode is not None:
             # Preserve the existing target's permissions across replacement.
             # Path chmod is cross-platform unlike fchmod.
             tmp.chmod(existing_mode)
-        elif new_file_mode is not None:
-            # Explicit private-mode callers must not inherit a permissive mode
-            # from a stale sibling temp whose os.open mode would be ignored.
-            tmp.chmod(new_file_mode)
         os.replace(tmp, path)
     except BaseException:
         # A truncated temp file (or a failed replace) must not linger as a stale

@@ -45,6 +45,36 @@ def test_session_embedding_does_not_resurrect_a_deleted_job(tmp_path: Path) -> N
     assert not path.parent.exists()
 
 
+def test_session_embedding_save_hardens_a_legacy_permissive_sidecar(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legacy-session", input={}))
+    path = store.session_embedding_path("legacy-session")
+    path.write_text("{}")
+    path.chmod(0o644)
+
+    save_session_embedding(
+        path,
+        SessionEmbedding(embedding=(1.0,), model_name="model", model_version="version"),
+    )
+
+    assert path.stat().st_mode & 0o077 == 0
+
+
+def test_session_embedding_load_hardens_a_legacy_permissive_sidecar(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legacy-load", input={}))
+    path = store.session_embedding_path("legacy-load")
+    embedding = SessionEmbedding(
+        embedding=(1.0,), model_name="model", model_version="version"
+    )
+    path.write_text(json.dumps(embedding.to_dict()))
+    path.chmod(0o644)
+
+    assert load_session_embedding(path) == embedding
+
+    assert path.stat().st_mode & 0o077 == 0
+
+
 @pytest.mark.parametrize(
     "payload, message",
     [
