@@ -443,15 +443,6 @@ async function renderScenario(scenarioPath) {
       driveHomeInflight(window, scenario.homeInflight);
       await drainMicrotasks(3);
     }
-    // Optional: force one repaint from the FULLY-settled state. The boot
-    // reveal can race the async prefs load (the standing strip paints a tick
-    // before vaPrefs' `state` is assigned) and the warm-path re-activate does
-    // not repaint, so a scenario that asserts a prefs-driven display (e.g. the
-    // vtl_cm resonance unit) opts into a deterministic settled paint here.
-    if (scenario.settleRender && window._homeTestHooks) {
-      window._homeTestHooks.render();
-      await drainMicrotasks(2);
-    }
   }
 
   // Optional post-paint clicks: each selector must match (a selector that
@@ -473,7 +464,6 @@ async function renderScenario(scenarioPath) {
   if (!root) {
     throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
   }
-
   return serialize(root);
 }
 

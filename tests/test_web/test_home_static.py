@@ -230,7 +230,9 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # once, with a safety timer.
     assert "Promise.allSettled([prefs, loadSessions(), loadPractice()," in activate
     assert "loadDisplayConfig()]).then(reveal)" in activate
-    assert "window.vaPrefs.load()" in activate
+    assert "P.load()" in activate
+    assert "syncHomePrefs(loaded)" in activate
+    assert "state.paintedResonanceUnit !== state.resonanceUnit" in activate
     assert "state.ready = true" in activate
 
     # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
@@ -239,7 +241,7 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # repaint, since the quiet refresh only repaints on changed *data* and
     # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "if (!homeHasContent() || resetChanged) render();" in activate
+    assert "!homeHasContent() || resetChanged || prefsChanged" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
     assert "state.suppressRender = true;" in refresh
@@ -249,6 +251,15 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "function renderLoader(" in source
     assert "function renderSkeleton(" not in source
     assert '"aria-label": "Loading your progress"' in source
+
+
+def test_home_resonance_transform_loads_before_first_paint() -> None:
+    """The VTL converter must exist before Home can reveal persisted cm prefs."""
+    index = (STATIC_DIR / "index.html").read_text()
+
+    assert index.index('<script src="settings-logic.js">') < index.index(
+        '<script src="home.js">'
+    )
 
 
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:

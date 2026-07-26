@@ -517,6 +517,9 @@
   <script src="descriptors.js"></script>
   <script src="home-logic.js"></script>
   <script src="home-math.js"></script>
+  <!-- Home and Practice reuse its resonance-unit transforms; load the pure
+       module before either surface can perform a preference-driven paint. -->
+  <script src="settings-logic.js"></script>
   <script src="home.js"></script>
   <script src="bench-charts.js"></script>
   <script src="benchmarks.js"></script>
@@ -540,7 +543,6 @@
   <script src="practice-logic.js"></script>
   <script src="session-plan-logic.js"></script>
   <script src="practice.js"></script>
-  <script src="settings-logic.js"></script>
   <script src="settings.js"></script>
   <script src="app.js"></script>
 </body>
