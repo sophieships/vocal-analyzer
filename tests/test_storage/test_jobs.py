@@ -807,3 +807,15 @@ def test_write_blob_leaves_no_tmp_when_replace_fails(
     job_dir = tmp_path / "jobs" / "job1"
     leftovers = sorted(p.name for p in job_dir.iterdir() if p.name.endswith(".tmp"))
     assert leftovers == [], f"unexpected tmp files left after failed write: {leftovers}"
+
+
+def test_sweep_quietly_removes_an_empty_legacy_queue(tmp_path: Path) -> None:
+    """Every upgrader from main has an empty .delete-tombstones dir (its
+    __init__ created one unconditionally); removing it needs no restore
+    decisions and must not log lost-index errors forever on empty stores."""
+    store = JobStore(tmp_path)
+    (tmp_path / "jobs" / ".delete-tombstones").mkdir()
+
+    store.sweep_orphan_job_dirs()
+
+    assert not (tmp_path / "jobs" / ".delete-tombstones").exists()

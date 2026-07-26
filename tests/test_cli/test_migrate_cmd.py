@@ -505,3 +505,27 @@ def test_migrate_command_is_registered() -> None:
     result = runner.invoke(app, ["migrate", "--help"])
 
     assert result.exit_code == 0
+
+
+def test_rebuild_index_clears_stale_delete_intent_markers(tmp_path: Path) -> None:
+    """A rebuilt job is live again by definition: a marker left by a delete
+    the index-losing crash aborted must not survive the recovery and re-arm
+    the sweep against a second index loss."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="revive01", input={}))
+    marker = tmp_path / "jobs" / "revive01" / ".delete-intent"
+    marker.touch()
+    del store
+    (tmp_path / "jobs.db").unlink()
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert JobStore(tmp_path).get("revive01") is not None
+    assert not marker.exists()

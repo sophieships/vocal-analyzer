@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -13,6 +14,7 @@ import typer
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage.jobs import (
+    _DELETE_INTENT_FILENAME,
     _TRASH_SUFFIX_RE,
     Job,
     JobStore,
@@ -292,6 +294,14 @@ def migrate_storage(
                         if stored_job is None:
                             continue
                         store.create(stored_job)
+                        # A rebuilt job is live again by definition: clear any
+                        # stale delete-intent marker (a delete aborted by the
+                        # crash that cost the index) so it cannot re-arm the
+                        # sweep against a second index loss.
+                        with contextlib.suppress(OSError):
+                            (job_path.parent / _DELETE_INTENT_FILENAME).unlink(
+                                missing_ok=True
+                            )
                         indexed_ids.add(job_id)
                         jobs_indexed += 1
                     except _INDEXING_ERRORS as exc:

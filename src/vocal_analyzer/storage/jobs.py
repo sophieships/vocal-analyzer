@@ -958,7 +958,16 @@ class JobStore:
         for path in trash:
             self._remove_trash(path)
         if legacy_queue.is_dir():
-            if index_rows == 0:
+            try:
+                queue_has_entries = any(legacy_queue.iterdir())
+            except OSError:
+                queue_has_entries = False
+            if not queue_has_entries:
+                # main created this dir unconditionally, so every upgrader
+                # has an empty one; removing it needs no restore decisions.
+                with contextlib.suppress(OSError):
+                    legacy_queue.rmdir()
+            elif index_rows == 0:
                 logger.error(
                     "Deferring legacy deletion-queue reclaim: the index has "
                     "no rows to base restore decisions on. If jobs.db was "
