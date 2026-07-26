@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Final
+from typing import Any
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.models.profiles import (
+    EXPRESSIVENESS_METRIC,
     PITCH_METRIC,
     RESONANCE_METRIC,
     BandOverride,
@@ -34,24 +35,9 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
-EXPRESSIVENESS_METRIC: Final = "expressiveness"
-_EXPRESSIVENESS_DEFAULT_BAND: Final[dict[str, float]] = {"low": 3.0, "high": 6.0}
-
-
 def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
-    """Return the expressiveness band surfaces should draw."""
-    if not profile.target_labels:
-        return None
-    override = load_preferences().target_overrides.get(EXPRESSIVENESS_METRIC)
-    low = override.low if override and override.low is not None else None
-    high = override.high if override and override.high is not None else None
-    if low is None:
-        low = _EXPRESSIVENESS_DEFAULT_BAND["low"]
-    if high is None:
-        high = _EXPRESSIVENESS_DEFAULT_BAND["high"]
-    if not low < high:
-        return dict(_EXPRESSIVENESS_DEFAULT_BAND)
-    return {"low": low, "high": high}
+    """Return the effective profile's expressiveness target band."""
+    return _target_band(profile, EXPRESSIVENESS_METRIC)
 
 
 def _preference_overrides() -> dict[str, BandOverride]:

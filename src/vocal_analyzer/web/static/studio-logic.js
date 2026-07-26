@@ -152,10 +152,9 @@
 
   // ── bay-cell status captions + mini target meters ──────────────────────────
 
-  // The 2–4 ST "typical for conversational speech" band the expressiveness
-  // tooltip already states; the meter draws it on a 0–6 ST display span.
-  var EXPRESSIVENESS_TYPICAL = { low: 2, high: 4 };
-  var EXPRESSIVENESS_SPAN = { low: 0, high: 6 };
+  // Legacy payloads predate served expressiveness targets; keep the profile's
+  // 3-6 ST default as a display-only fallback. Current payloads always win.
+  var EXPRESSIVENESS_FALLBACK = { low: 3, high: 6 };
 
   // One-line cell captions for metrics without a target band — descriptive
   // context only (what the number is), never an invented threshold.
@@ -204,10 +203,11 @@
       return { caption: "primary resonance metric · " + describeDelta(rs) };
     }
     if (metric.key === "pitch_expressiveness") {
-      var es = bandState(metric.value, EXPRESSIVENESS_TYPICAL);
+      var expressivenessBand = targets.expressiveness || EXPRESSIVENESS_FALLBACK;
+      var es = bandState(metric.value, expressivenessBand);
       if (!es) return null;
-      if (es.state === "in") return { caption: "within the typical 2–4 ST range" };
-      return { caption: es.state + " the typical 2–4 ST range" };
+      if (es.state === "in") return { caption: "within your expressiveness target" };
+      return { caption: es.state + " your expressiveness target" };
     }
     if (FORMANT_TONES[metric.key]) {
       return { caption: metric.key.slice(0, 2).toUpperCase(), tone: FORMANT_TONES[metric.key] };
@@ -312,7 +312,11 @@
         },
       };
     } else if (metric.key === "pitch_expressiveness") {
-      spec = { band: EXPRESSIVENESS_TYPICAL, span: EXPRESSIVENESS_SPAN };
+      var target = targets.expressiveness || EXPRESSIVENESS_FALLBACK;
+      spec = {
+        band: target,
+        span: { low: 0, high: Math.max(6, target.high, metric.value) },
+      };
     }
     if (!spec) return null;
     var span = spec.span.high - spec.span.low;

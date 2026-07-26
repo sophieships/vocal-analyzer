@@ -126,9 +126,13 @@ PROFILES_BODY = {
         {
             "key": "feminine_reference",
             "display_name": "Feminine reference",
-            "description": "Overlay the feminine reference band on pitch and resonance. "
+            "description": "Overlay targets for pitch, resonance, and expressiveness. "
             "Default profile; preserves the historical interpretation.",
-            "target_labels": {"pitch": "feminine", "resonance": "feminine"},
+            "target_labels": {
+                "pitch": "feminine",
+                "resonance": "feminine",
+                "expressiveness": "feminine",
+            },
             "classify_metrics": ["pitch", "resonance"],
             "target_bands": {
                 "pitch": {"low": 165, "high": 255},
@@ -139,8 +143,12 @@ PROFILES_BODY = {
         {
             "key": "masculine_reference",
             "display_name": "Masculine reference",
-            "description": "Overlay the masculine reference band on pitch and resonance.",
-            "target_labels": {"pitch": "masculine", "resonance": "masculine"},
+            "description": "Overlay targets for pitch, resonance, and expressiveness.",
+            "target_labels": {
+                "pitch": "masculine",
+                "resonance": "masculine",
+                "expressiveness": "masculine",
+            },
             "classify_metrics": ["pitch", "resonance"],
             "target_bands": {
                 "pitch": {"low": 90, "high": 155},
@@ -151,8 +159,12 @@ PROFILES_BODY = {
         {
             "key": "androgynous_reference",
             "display_name": "Androgynous reference",
-            "description": "Overlay the androgynous reference band on pitch and resonance.",
-            "target_labels": {"pitch": "androgynous", "resonance": "androgynous"},
+            "description": "Overlay targets for pitch, resonance, and expressiveness.",
+            "target_labels": {
+                "pitch": "androgynous",
+                "resonance": "androgynous",
+                "expressiveness": "androgynous",
+            },
             "classify_metrics": ["pitch", "resonance"],
             "target_bands": {
                 "pitch": {"low": 155, "high": 165},

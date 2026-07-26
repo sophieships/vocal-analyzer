@@ -124,7 +124,11 @@ const profilesDoc = {
   profiles: [{
     key: 'feminine_reference',
     display_name: 'Feminine reference',
-    target_bands: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } },
+    target_bands: {
+      pitch: { low: 165, high: 255 },
+      resonance: { low: 1175, high: 1300 },
+      expressiveness: { low: 3, high: 6 },
+    },
   }],
   default_profile: 'feminine_reference',
 };
@@ -186,6 +190,8 @@ async function render(scenario) {
     value: select.value,
     status: statusEl ? statusEl.textContent : null,
     saveDisabled: saveBtn.disabled,
+    bandLabels: Array.from(window.document.querySelectorAll('.set-label'))
+      .map((node) => node.textContent),
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
     })),
@@ -315,6 +321,14 @@ def test_unavailable_backend_option_is_disabled_and_annotated(
         assert "not installed" not in opt["text"], f"{value} must not be annotated"
     # The saved backend (auto) is available here, so no warning is surfaced.
     assert rendered["status"] == "No unsaved changes."
+
+
+def test_settings_renders_profile_backed_expressiveness_editor(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["old_server_no_capabilities"]
+
+    assert "Expressiveness (pitch variation)" in rendered["bandLabels"]
 
 
 def test_auto_disabled_only_when_no_backend_installed(

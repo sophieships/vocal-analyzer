@@ -114,7 +114,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
     key="feminine_reference",
     display_name="Feminine reference",
     description=(
-        "Overlay the feminine reference band on pitch and resonance. "
+        "Overlay targets for pitch, resonance, and expressiveness. "
         "Default profile; preserves the historical interpretation."
     ),
     metric_targets=_BANDS,
@@ -131,7 +131,7 @@ FEMININE_REFERENCE = VoiceGoalProfile(
 MASCULINE_REFERENCE = VoiceGoalProfile(
     key="masculine_reference",
     display_name="Masculine reference",
-    description=("Overlay the masculine reference band on pitch and resonance."),
+    description=("Overlay targets for pitch, resonance, and expressiveness."),
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {
@@ -146,7 +146,7 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",
-    description=("Overlay the androgynous reference band on pitch and resonance."),
+    description=("Overlay targets for pitch, resonance, and expressiveness."),
     metric_targets=_BANDS,
     target_labels=MappingProxyType(
         {

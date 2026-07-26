@@ -102,7 +102,11 @@ function leads(pitchHz, dispHz) {
     { key: 'formant_dispersion', value: dispHz },
   ];
 }
-var T = { pitch: { low: 145, high: 175 }, resonance: { low: 1175, high: 1600 } };
+var T = {
+  pitch: { low: 145, high: 175 },
+  resonance: { low: 1175, high: 1600 },
+  expressiveness: { low: 3, high: 6 },
+};
 function flat(parts) {
   return parts
     .map(function (p) { return p.edit ? '✎' : (p.mono != null ? p.mono : p.text); })
@@ -226,7 +230,7 @@ assert.deepStrictEqual(
   { value: '85-320', unit: 'Hz' }
 );
 
-// cellStatus: lead deltas, expressiveness typical range, descriptive captions
+// cellStatus: lead deltas, resolved expressiveness target, descriptive captions
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 126 }, T),
   { caption: '19 Hz below target' }
@@ -246,12 +250,20 @@ assert.deepStrictEqual(
   'dispersion keeps its role note without a target'
 );
 assert.deepStrictEqual(
-  L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T),
-  { caption: 'within the typical 2\u20134 ST range' }
+  L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, T),
+  { caption: 'within your expressiveness target' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
-  { caption: 'below the typical 2\u20134 ST range' }
+  { caption: 'below your expressiveness target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus(
+    { key: 'pitch_expressiveness', value: 2.9 },
+    { expressiveness: { low: 2.5, high: 5 } },
+  ),
+  { caption: 'within your expressiveness target' },
+  'saved expressiveness override governs the Studio caption',
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'hnr_db', value: 14.1 }, T), { caption: 'voice clarity' }
@@ -277,6 +289,13 @@ assert.ok(Math.abs(meter.bandRight - ((175 - 90) / 165) * 100) < 1e-9, 'band hig
 assert.ok(L.cellMeter({ key: 'formant_dispersion', value: 1100 }, T, RANGES), 'dispersion meter');
 var em = L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, {}, {});
 assert.strictEqual(em.val, 50, 'expressiveness meter on the fixed 0-6 ST span');
+var customEm = L.cellMeter(
+  { key: 'pitch_expressiveness', value: 4 },
+  { expressiveness: { low: 2.5, high: 5 } },
+  {},
+);
+assert.strictEqual(customEm.bandLeft, (2.5 / 6) * 100, 'custom expressiveness band low');
+assert.strictEqual(customEm.bandRight, (5 / 6) * 100, 'custom expressiveness band high');
 assert.strictEqual(L.cellMeter({ key: 'f0', value: 126 }, {}, RANGES), null, 'no target');
 assert.strictEqual(L.cellMeter({ key: 'f0', value: null }, T, RANGES), null, 'no value');
 assert.strictEqual(L.cellMeter({ key: 'hnr_db', value: 14 }, T, RANGES), null, 'no band');

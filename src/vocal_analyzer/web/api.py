@@ -447,11 +447,6 @@ async def get_profiles() -> ProfilesView:
             target_bands[metric] = (
                 None if band is None else TargetBandView(low=band["low"], high=band["high"])
             )
-        if profile.target_labels:
-            target_bands[results_view.EXPRESSIVENESS_METRIC] = TargetBandView(
-                low=results_view._EXPRESSIVENESS_DEFAULT_BAND["low"],
-                high=results_view._EXPRESSIVENESS_DEFAULT_BAND["high"],
-            )
         profiles.append(
             ProfileView(
                 key=profile.key,
