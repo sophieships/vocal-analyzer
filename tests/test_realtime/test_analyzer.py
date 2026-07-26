@@ -655,7 +655,11 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
         raise AssertionError("disabled preview module should not run")
 
     monkeypatch.setattr(analyzer_module, "estimate_f0", fail)
-    monkeypatch.setattr(analyzer_module, "sibilant_candidate_from_samples", fail)
+    monkeypatch.setattr(
+        analyzer_module.StreamingSibilantAccumulator,
+        "classify_samples",
+        fail,
+    )
     monkeypatch.setattr(analyzer_module, "estimate_live_quality", fail)
     # Resonance now runs through a decimator + accumulator constructed only when
     # the metric is enabled; a levels-only analyzer must construct neither.

@@ -29,10 +29,7 @@ from vocal_analyzer.realtime.resampling import StreamingDecimator
 from vocal_analyzer.realtime.resonance import StreamingResonanceAccumulator
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
 from vocal_analyzer.realtime.rolling_stats import RollingPitchStats
-from vocal_analyzer.realtime.sibilants import (
-    StreamingSibilantAccumulator,
-    sibilant_candidate_from_samples,
-)
+from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 # Per-metric analysis windows. Each trades update cadence against estimator
 # variance: the scheduler fires every packet, but each estimator reads a
@@ -439,9 +436,8 @@ class StreamingAnalyzer:
         frame = self._buffer.window_ending_at(end_sample, SIBILANT_FRAME_S)
         start_sample = max(0, end_sample - len(frame))
         start_time_s = start_sample / self.config.sample_rate_hz
-        candidate = sibilant_candidate_from_samples(
+        candidate = self._sibilants.classify_samples(
             frame,
-            sample_rate_hz=self.config.sample_rate_hz,
             start_time_s=start_time_s,
         )
         self._sibilants.add_decision(

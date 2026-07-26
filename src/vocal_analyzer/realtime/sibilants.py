@@ -32,6 +32,11 @@ class StreamingSibilantAccumulator:
         self.window_duration_s = float(window_duration_s)
         self._frame_windows: deque[tuple[float, float]] = deque()
         self._candidate_frames: deque[SibilantCandidateFrame] = deque()
+        # Monotonic queue of (frame end, high-band power). Its head is the
+        # loudest spectral frame still inside the trailing window, so each new
+        # decision gets the relative-dB attenuation gate used by batch analysis
+        # without rescanning the whole window.
+        self._peak_high_powers: deque[tuple[float, float]] = deque()
         self._last_start_time_s: float | None = None
 
     @property
@@ -72,6 +77,35 @@ class StreamingSibilantAccumulator:
             candidate=candidate,
         )
 
+    def classify_samples(
+        self,
+        frame: np.ndarray,
+        *,
+        start_time_s: float,
+        voiced_times: np.ndarray | None = None,
+    ) -> SibilantCandidateFrame | None:
+        """Classify a frame against the trailing window's peak high-band power.
+
+        The caller must pass the returned decision to :meth:`add_decision` so
+        timing and aggregation advance together. ``voiced_times`` is optional
+        for callers that do not own live voicing context.
+        """
+        if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
+            return None
+        view = build_sibilant_frame_view(
+            np.asarray(frame, dtype=np.float64),
+            float(self.sample_rate_hz),
+            start_time_s=start_time_s,
+        )
+        if view is None:
+            return None
+        self._track_high_power(view.end_time, view.high_power)
+        return decide_sibilant_candidate_frame(
+            view,
+            peak_high_power=self._peak_high_powers[0][1],
+            voiced_times=np.array([]) if voiced_times is None else voiced_times,
+        )
+
     def metrics(self) -> RealtimeSibilantEstimate:
         """Return the current rolling sibilant estimate."""
         if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
@@ -105,6 +139,16 @@ class StreamingSibilantAccumulator:
             self._frame_windows.popleft()
         while self._candidate_frames and self._candidate_frames[0].end_time < cutoff_s:
             self._candidate_frames.popleft()
+        while self._peak_high_powers and self._peak_high_powers[0][0] < cutoff_s:
+            self._peak_high_powers.popleft()
+
+    def _track_high_power(self, end_time_s: float, high_power: float) -> None:
+        cutoff_s = end_time_s - self.window_duration_s
+        while self._peak_high_powers and self._peak_high_powers[0][0] < cutoff_s:
+            self._peak_high_powers.popleft()
+        while self._peak_high_powers and self._peak_high_powers[-1][1] <= high_power:
+            self._peak_high_powers.pop()
+        self._peak_high_powers.append((end_time_s, high_power))
 
 
 def sibilant_candidate_from_samples(
