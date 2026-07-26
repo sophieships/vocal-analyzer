@@ -533,19 +533,44 @@ def test_delete_never_removes_artifacts_for_a_missing_row(tmp_path: Path) -> Non
     assert (orphan / "audio.wav").exists()
 
 
-def test_sweep_reclaims_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:
+def test_sweep_reclaims_marked_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:
+    """The .delete-intent marker (touched by delete() before its row commit)
+    is the orphan evidence: a marked rowless dir is the crash window between
+    commit and rename, and gets reclaimed."""
     store = JobStore(tmp_path)
     store.create(Job.new(id="live1", input={}))
     orphan = tmp_path / "jobs" / "orphan1"
     orphan.mkdir()
     (orphan / "job.json").write_text("{}")
     (orphan / "audio.wav").write_bytes(b"RIFF")
+    (orphan / ".delete-intent").touch()
 
     store.sweep_orphan_job_dirs()
 
     assert not orphan.exists()
     assert (tmp_path / "jobs" / "live1" / "job.json").exists()
     assert store.get("live1") is not None
+
+
+def test_sweep_never_touches_unmarked_rowless_dirs(tmp_path: Path) -> None:
+    """No marker, no reclaim — regardless of how directory and row counts
+    compare. This is what makes a lost jobs.db safe: N old blobs vs N (or
+    more) new rows survives every sweep until migrate --rebuild-index."""
+    store = JobStore(tmp_path)
+    for job_id in ("old0", "old1"):
+        store.create(Job.new(id=job_id, input={}))
+    del store
+    (tmp_path / "jobs.db").unlink()
+
+    reopened = JobStore(tmp_path)
+    # Recreate exactly as many rows as there are stranded blobs — the
+    # equality boundary that defeated count-based refusal heuristics.
+    for job_id in ("fresh0", "fresh1"):
+        reopened.create(Job.new(id=job_id, input={}))
+    reopened.sweep_orphan_job_dirs()
+
+    for job_id in ("old0", "old1"):
+        assert (tmp_path / "jobs" / job_id / "job.json").exists(), job_id
 
 
 def test_sweep_ignores_an_in_flight_upload_directory(tmp_path: Path) -> None:
@@ -563,65 +588,38 @@ def test_sweep_ignores_an_in_flight_upload_directory(tmp_path: Path) -> None:
     assert (in_flight / "audio.wav").exists()
 
 
-def test_sweep_refuses_to_run_against_an_empty_index(tmp_path: Path) -> None:
-    """A jobs.db lost or deleted out from under existing blob directories
-    must not turn the boot sweep into total data loss: with zero rows and
-    blobbed directories present, the sweep stands down so
-    'migrate --rebuild-index' can restore the index."""
-    store = JobStore(tmp_path)
-    for job_id in ("sess0", "sess1"):
-        store.create(Job.new(id=job_id, input={}))
-    del store
-    (tmp_path / "jobs.db").unlink()
-
-    reopened = JobStore(tmp_path)
-    reopened.sweep_orphan_job_dirs()
-
-    assert (tmp_path / "jobs" / "sess0" / "job.json").exists()
-    assert (tmp_path / "jobs" / "sess1" / "job.json").exists()
-
-
-def test_sweep_stays_refused_after_a_few_new_recordings(tmp_path: Path) -> None:
-    """The lost-index guard must not re-arm the moment one new job exists:
-    refusal is proportional (more rowless blobbed dirs than indexed jobs),
-    so recovering users don't lose everything to the next daily sweep."""
-    store = JobStore(tmp_path)
-    for job_id in ("old0", "old1", "old2"):
-        store.create(Job.new(id=job_id, input={}))
-    del store
-    (tmp_path / "jobs.db").unlink()
-
-    reopened = JobStore(tmp_path)
-    reopened.create(Job.new(id="fresh1", input={}))
-    reopened.sweep_orphan_job_dirs()
-
-    for job_id in ("old0", "old1", "old2"):
-        assert (tmp_path / "jobs" / job_id / "job.json").exists(), job_id
-
-
-def test_sweep_defers_legacy_queue_reclaim_when_the_index_looks_lost(
+def test_sweep_defers_legacy_queue_reclaim_on_an_empty_index(
     tmp_path: Path,
 ) -> None:
-    """Legacy-tombstone restore decisions need the rows a lost index would
-    have held; with the index looking lost, the queue is left untouched."""
+    """Legacy-tombstone restore decisions need index rows; with none (a lost
+    jobs.db, even when the queue holds the ONLY artifacts), the queue is
+    left untouched rather than treated as committed deletes."""
     from base64 import urlsafe_b64encode
 
     store = JobStore(tmp_path)
-    for job_id in ("sess0", "sess1"):
-        store.create(Job.new(id=job_id, input={}))
     legacy = tmp_path / "jobs" / ".delete-tombstones"
     legacy.mkdir()
     encoded = urlsafe_b64encode(b"interrupted1").decode("ascii").rstrip("=")
     entry = legacy / f"v1-{'0' * 32}-{encoded}"
     entry.mkdir()
     (entry / "job.json").write_text("{}")
-    del store
-    (tmp_path / "jobs.db").unlink()
 
-    reopened = JobStore(tmp_path)
-    reopened.sweep_orphan_job_dirs()
+    store.sweep_orphan_job_dirs()
 
     assert (entry / "job.json").exists()
+
+
+def test_failed_or_mismatched_deletes_leave_no_intent_marker(tmp_path: Path) -> None:
+    """An aborted delete must not pre-doom a live job: the marker written
+    before the row transaction is cleared on the no-row and status-mismatch
+    paths, so a later index loss cannot make the sweep eat the survivor."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="held1", input={}))  # queued
+
+    assert store.delete_if_status("held1", "error") is False
+    assert not (tmp_path / "jobs" / "held1" / ".delete-intent").exists()
+
+    assert store.delete("no-such-job") is False
 
 
 def test_sweep_never_mistakes_a_live_job_for_trash(tmp_path: Path) -> None:

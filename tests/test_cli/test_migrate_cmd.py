@@ -217,6 +217,28 @@ def test_rebuild_index_skips_deferred_deletion_trash(tmp_path: Path) -> None:
     assert rebuilt.get("dead0001") is None
 
 
+def test_rebuild_index_keeps_ids_that_merely_contain_the_trash_infix(
+    tmp_path: Path,
+) -> None:
+    """Only the exact '<id>.deleting-<8 hex>' shape is deletion trash; a
+    legitimate preserved id that happens to contain '.deleting-' must still
+    be rebuilt, not silently dropped."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legit.deleting-user", input={}))
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert summary.jobs_indexed == 1
+    assert JobStore(tmp_path).get("legit.deleting-user") is not None
+
+
 def test_rebuild_index_restores_db_when_store_init_fails(
     tmp_path: Path,
     monkeypatch,

@@ -507,6 +507,10 @@
     }
   );
 
+  // The status line last painted for a completed load, so cancelling an
+  // in-flight load can restore truthful text instead of a stale "Loading…".
+  let lastLoadedStatus = '';
+
   async function loadSession(sessionId) {
     await loadJob(sessionId, { session: true });
   }
@@ -544,7 +548,9 @@
     currentSessionId = options && options.session ? jobId : null;
     if (window.VocalAnalyzerStudioLibrary) window.VocalAnalyzerStudioLibrary.setActive(currentSessionId);
     eventGeneration += 1;
-    setStatus((data.filename || 'Result') + (options && options.session ? ' - loaded from history' : ' - loaded'));
+    lastLoadedStatus = (data.filename || 'Result')
+      + (options && options.session ? ' - loaded from history' : ' - loaded');
+    setStatus(lastLoadedStatus);
     if (typeof transportTitle !== 'undefined' && transportTitle) {
       transportTitle.textContent = data.filename || data.label || 'Current recording';
     }
@@ -1328,8 +1334,11 @@
           // Re-asserting the already-open session (rail A -> B -> A before
           // B's fetch resolves, or Back) must cancel any in-flight load:
           // without this bump the pane would keep B's late paint under A's
-          // hash, and the skip above means nothing re-loads A.
+          // hash, and the skip above means nothing re-loads A. The status
+          // line gets A's completed-load text back (the cancelled load's
+          // "Loading session…" would otherwise linger).
           window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+          if (lastLoadedStatus) setStatus(lastLoadedStatus);
         }
       }
     } else {

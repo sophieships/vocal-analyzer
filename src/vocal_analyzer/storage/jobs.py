@@ -11,6 +11,7 @@ import builtins
 import contextlib
 import json
 import logging
+import re
 import shutil
 import sqlite3
 import threading
@@ -34,10 +35,16 @@ DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
 
 # Deferred-cleanup naming. A directory being removed is first renamed to
-# ``<id>.deleting-<nonce>`` (dots never appear in job ids, so trash cannot
-# shadow a live job); ``.delete-tombstones`` is the staging queue retired by
-# the row-first delete redesign, reclaimed restore-aware on upgrade.
+# ``<id>.deleting-<nonce>`` — the exact suffix shape below, so trash detection
+# never misreads an unlucky caller-provided id; ``.delete-intent`` is touched
+# inside a job directory by delete() before its row commit, so a rowless
+# directory is reclaimed only with positive evidence that a delete produced
+# it (a lost index has no markers and is therefore never swept);
+# ``.delete-tombstones`` is the staging queue retired by the row-first delete
+# redesign, reclaimed restore-aware on upgrade.
 _TRASH_INFIX = ".deleting-"
+_TRASH_SUFFIX_RE = re.compile(r"\.deleting-[0-9a-f]{8}$")
+_DELETE_INTENT_FILENAME = ".delete-intent"
 _LEGACY_TOMBSTONE_DIRNAME = ".delete-tombstones"
 
 
@@ -497,14 +504,21 @@ class JobStore:
         happens before any filesystem work (see :meth:`delete`), so the
         directory is only touched for a job this call actually deleted.
         """
-        with self._transaction() as conn:
-            deleted = conn.execute(
-                "DELETE FROM jobs WHERE id = ? AND status = ?",
-                (job_id, status),
-            ).rowcount
+        job_dir = self._job_dir(job_id)
+        self._mark_delete_intent(job_dir)
+        try:
+            with self._transaction() as conn:
+                deleted = conn.execute(
+                    "DELETE FROM jobs WHERE id = ? AND status = ?",
+                    (job_id, status),
+                ).rowcount
+        except BaseException:
+            self._clear_delete_intent(job_dir)
+            raise
         if deleted == 0:
+            self._clear_delete_intent(job_dir)
             return False
-        self._remove_job_dir(self._job_dir(job_id))
+        self._remove_job_dir(job_dir)
         return True
 
     def get(self, job_id: str) -> Job | None:
@@ -791,15 +805,37 @@ class JobStore:
         reclaimed by :meth:`sweep_orphan_job_dirs`. A database failure leaves
         the job fully intact.
         """
-        with self._transaction() as conn:
-            deleted = conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,)).rowcount
+        job_dir = self._job_dir(job_id)
+        self._mark_delete_intent(job_dir)
+        try:
+            with self._transaction() as conn:
+                deleted = conn.execute(
+                    "DELETE FROM jobs WHERE id = ?", (job_id,)
+                ).rowcount
+        except BaseException:
+            self._clear_delete_intent(job_dir)
+            raise
         if deleted == 0:
             # No row: nothing was deleted. A leftover orphan directory (crash
             # residue) is the sweep's job — never destroy artifacts for a job
             # this call did not delete.
+            self._clear_delete_intent(job_dir)
             return False
-        self._remove_job_dir(self._job_dir(job_id))
+        self._remove_job_dir(job_dir)
         return True
+
+    def _mark_delete_intent(self, job_dir: Path) -> None:
+        # Positive evidence for the sweep: only a directory a delete actually
+        # touched may ever be reclaimed rowless. Written before the row
+        # commit so the crash window between commit and rename still leaves
+        # the marker; cleared again on every failure path so an aborted
+        # delete cannot pre-doom a live job.
+        with contextlib.suppress(OSError):
+            (job_dir / _DELETE_INTENT_FILENAME).touch()
+
+    def _clear_delete_intent(self, job_dir: Path) -> None:
+        with contextlib.suppress(OSError):
+            (job_dir / _DELETE_INTENT_FILENAME).unlink(missing_ok=True)
 
     def _remove_job_dir(self, job_dir: Path) -> None:
         """Move a reclaimed directory aside, re-check the row, then remove it.
@@ -833,11 +869,13 @@ class JobStore:
             ).fetchone()
         if row is not None:
             # The id was re-created between the row delete and the rename.
-            # Hand the directory back; if the new job already recreated its
-            # own directory the rename fails and the moved copy is stale
-            # trash for the sweep.
+            # Hand the directory back (and clear the intent marker so an
+            # aborted delete cannot pre-doom the recreated job); if the new
+            # job already recreated its own directory the rename fails and
+            # the moved copy is stale trash for the sweep.
             try:
                 trash.rename(job_dir)
+                self._clear_delete_intent(job_dir)
             except OSError:
                 logger.warning(
                     "Job %s was recreated mid-cleanup; leaving the stale copy "
@@ -863,28 +901,29 @@ class JobStore:
     def sweep_orphan_job_dirs(self) -> None:
         """Reclaim job artifacts that positively cannot belong to a live job.
 
-        Three kinds of entry are reclaimed:
+        Three kinds of entry are reclaimed, each on its own evidence:
 
-        - ``<id>.deleting-*`` trash: a delete moved it aside and crashed
-          before finishing its ``rmtree`` — always removable.
+        - ``<id>.deleting-<nonce>`` trash (the exact suffix shape, and only
+          when no row exists under the full name): a delete moved it aside
+          and crashed before finishing its ``rmtree``.
+        - a rowless directory carrying the ``.delete-intent`` marker that
+          ``delete()``/``delete_if_status()`` touch before their row commit:
+          the crash window between commit and rename. The marker is the
+          entire orphan test — a lost/deleted ``jobs.db`` leaves unmarked
+          directories, which are categorically never swept (recoverable via
+          ``migrate --rebuild-index``), no matter how the counts compare.
+          In-flight uploads are likewise unmarked and untouched. Residue a
+          delete never touched (a ``create`` that crashed before its row
+          commit) stays on disk, invisible behind the row-gated readers.
         - the retired ``.delete-tombstones`` staging queue from installs that
           predate row-first deletion (restore-aware; see
-          :meth:`_reclaim_legacy_tombstones`).
-        - a directory *containing* ``job.json`` whose index row is gone:
-          residue of a row-first delete, or of a ``create`` whose row commit
-          never happened. The ``job.json`` requirement is load-bearing:
-          upload/rerun/realtime callers create the directory and stream audio
-          into it BEFORE ``create()`` commits blob+row, so a rowless
-          directory without a blob is an in-flight upload, never residue.
+          :meth:`_reclaim_legacy_tombstones`) — deferred entirely while the
+          index has no rows, since its restore decisions need those rows.
 
-        The whole pass is refused when the index has no rows but blobbed
-        directories exist: that is a lost/deleted ``jobs.db`` (recoverable
-        via ``migrate --rebuild-index``), not delete residue, and sweeping
-        would destroy every recoverable session. The scan runs inside one
-        IMMEDIATE transaction so it cannot interleave with an in-flight
-        write transaction; removals happen after it, each re-checking the
-        row (:meth:`_remove_job_dir`) so a same-id recreation is handed its
-        directory back.
+        The scan runs inside one IMMEDIATE transaction so it cannot
+        interleave with an in-flight write transaction; removals happen after
+        it, each re-checking the row (:meth:`_remove_job_dir`) so a same-id
+        recreation is handed its directory back.
         """
         legacy_queue = self.jobs_dir / _LEGACY_TOMBSTONE_DIRNAME
         with self._transaction() as conn:
@@ -897,11 +936,7 @@ class JobStore:
                 path
                 for path in entries
                 if path.is_dir()
-                and _TRASH_INFIX in path.name
-                # A row under the exact directory name means this is a live
-                # job that happens to contain the infix (only possible via a
-                # caller-provided id), never our trash: our nonce suffix is
-                # appended to an id that had no row left.
+                and _TRASH_SUFFIX_RE.search(path.name)
                 and conn.execute(
                     "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
                 ).fetchone()
@@ -911,39 +946,23 @@ class JobStore:
                 path
                 for path in entries
                 if path.is_dir()
-                and _TRASH_INFIX not in path.name
+                and not _TRASH_SUFFIX_RE.search(path.name)
                 and path.name != _LEGACY_TOMBSTONE_DIRNAME
-                and (path / "job.json").exists()
+                and (path / _DELETE_INTENT_FILENAME).exists()
                 and conn.execute(
                     "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
                 ).fetchone()
                 is None
             ]
             index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
-        index_looks_lost = len(orphans) > index_rows
-        if orphans and index_looks_lost:
-            # More rowless blobbed directories than indexed jobs is the shape
-            # of a lost/deleted jobs.db (normal delete residue is a handful of
-            # directories under a larger index), and it stays refused even
-            # after a few new recordings re-populate the index.
-            logger.error(
-                "Refusing to reclaim %d job directories against an index of "
-                "%d rows: this looks like a lost jobs.db rather than delete "
-                "residue. Run 'vocal-analyzer migrate --rebuild-index' to "
-                "restore the index first.",
-                len(orphans),
-                index_rows,
-            )
-            orphans = []
         for path in trash:
             self._remove_trash(path)
         if legacy_queue.is_dir():
-            # The same lost-index caution applies to the retired queue: its
-            # restore decision needs the rows the lost index would have held.
-            if index_looks_lost:
+            if index_rows == 0:
                 logger.error(
-                    "Deferring legacy deletion-queue reclaim until the index "
-                    "is restored."
+                    "Deferring legacy deletion-queue reclaim: the index has "
+                    "no rows to base restore decisions on. If jobs.db was "
+                    "lost, run 'vocal-analyzer migrate --rebuild-index'."
                 )
             else:
                 self._reclaim_legacy_tombstones(legacy_queue)
