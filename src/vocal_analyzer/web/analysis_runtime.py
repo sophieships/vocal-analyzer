@@ -46,6 +46,7 @@ from vocal_analyzer.engine.timeline import (
     extract_timeline_from_workspace as _extract_timeline_from_workspace,
 )
 from vocal_analyzer.models.profiles import (
+    EXPRESSIVENESS_METRIC,
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
@@ -1098,6 +1099,9 @@ def _run_analysis(
             "targets": {
                 "pitch": results_view._target_band(effective_profile, PITCH_METRIC),
                 "resonance": results_view._target_band(effective_profile, RESONANCE_METRIC),
+                "expressiveness": results_view._target_band(
+                    effective_profile, EXPRESSIVENESS_METRIC
+                ),
             },
             "vowel_space_svg": vowel_space_svg,
             "vowel_bars_svg": vowel_bars_svg,
