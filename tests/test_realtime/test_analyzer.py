@@ -469,12 +469,12 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
 
 
-def test_streaming_pitch_disambiguates_a_sustained_dominant_h2() -> None:
+def test_streaming_pitch_keeps_a_sustained_dominant_h2_ambiguous() -> None:
     """A dominant second harmonic can persist beyond the continuity budget.
 
-    On release, odd-harmonic evidence must keep the true lower fundamental;
-    because that evidence is not infallible, the contextual reading remains
-    explicitly ambiguous and unscoreable.
+    After the absolute lower-display hold, the free H2 reading may be shown,
+    but it remains explicitly ambiguous and unscoreable while lower spectral
+    evidence persists.
     """
     strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
     dominant_h2 = harmonic_complex(
@@ -497,10 +497,58 @@ def test_streaming_pitch_disambiguates_a_sustained_dominant_h2() -> None:
     assert settled
     assert all(
         packet.frame.voiced
-        and packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
+        and packet.frame.f0_hz == pytest.approx(340.0, abs=8.0)
         and "pitch_ambiguous" in packet.frame.reasons
         for packet in settled
     ), [(packet.frame.f0_hz, packet.frame.reasons) for packet in packets]
+
+
+@pytest.mark.parametrize(("decay_s", "latest_upper_s"), [(0.2, 0.46), (0.4, 0.56)])
+def test_reverberant_lower_tail_cannot_extend_the_old_octave_display_hold(
+    decay_s: float,
+    latest_upper_s: float,
+) -> None:
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    duration_s = 0.800
+    times = np.arange(round(16_000 * duration_s)) / 16_000
+    upper = 0.5 * np.sin(2.0 * np.pi * 340.0 * times)
+    lower_tail = 0.1 * np.exp(-times / decay_s) * np.sin(2.0 * np.pi * 170.0 * times)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        upper + lower_tail,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    upper_readings = [
+        packet
+        for packet in packets
+        if packet.frame.f0_hz is not None and packet.frame.f0_hz >= 250.0
+    ]
+    assert upper_readings
+    # The free estimator may itself prefer the audible lower tail before the
+    # continuity disagreement begins. Once it does begin, no more than five
+    # old-octave override frames may display before the free upper reading;
+    # spectral conflict cannot restart that budget.
+    ambiguous_old = [
+        packet
+        for packet in packets
+        if packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+        and "pitch_ambiguous" in packet.frame.reasons
+    ]
+    assert len(ambiguous_old) <= 5
+    assert upper_readings[0].frame.timestamp_s <= latest_upper_s
+    assert not any(
+        packet.frame.timestamp_s > upper_readings[0].frame.timestamp_s
+        and packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+        for packet in packets
+    )
 
 
 def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:

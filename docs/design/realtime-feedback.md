@@ -64,23 +64,27 @@ that transient from a genuine octave-up jump on one frame: both contain a real
 peak at the previous period. When the prior displaces the frame's strongest
 period, the packet therefore carries `pitch_ambiguous`.
 
-The contextual `f0_hz` remains available to hold the live gauge steady. It is
+The contextual `f0_hz` may hold the live gauge steady for at most 100 ms. It is
 not treated as measured pitch: rolling distributions, pitch exercise scores,
 Practice dwell percentages, trace points, and recap samples exclude the frame.
-The Practice trace renders a gap and labels uncertain pitch gaps. This
-changes scoring semantics only; it adds no spectral transform to the 20 ms hot
-loop. The existing isolated estimator guard remains under its 5 ms compute
-budget at both 16 kHz and 48 kHz.
+The Practice trace renders a gap and labels uncertain pitch gaps. At the
+absolute hold limit, a bounded odd-harmonic FFT checks whether a dominant H2
+still supports the lower candidate. If it does, the free estimate is displayed
+but remains `pitch_ambiguous` until that spectral conflict clears; the old
+octave is never held longer than the time budget. The spectral helper's
+uncontended runtime is guarded below 5 ms at the 80 ms analysis window, within
+the 20 ms packet cadence, and it runs only on release/conflict frames.
 
-This is ambiguity marking, not spectral disambiguation. It does not choose the
-lower octave, so genuine high-pitch stretches and smooth 144→288 Hz glides stay
-under the existing estimator rules. The private issue #460 replay corpus used
+This is conservative spectral conflict detection plus ambiguity marking, not a
+general lower-octave preference. Genuine high-pitch stretches release to their
+free reading after the absolute display hold, and smooth 144→288 Hz glides stay
+under the existing continuity rules. The private issue #460 replay corpus used
 wide fixed-range Praat AC∩CC agreement (60–600 Hz), excluding AC/CC-disputed
 frames rather than adaptive-bound contours. Its pre-change two-tier voicing
 recall was approximately 88.5–95.1% across two low-ambiguity takes and the hard
 `b164ecde` take. Those private recordings are diagnostic evidence, not a
-committed public benchmark or a general accuracy claim; future spectral work
-still needs a reviewable labeled corpus.
+committed public benchmark or a general accuracy claim; broader spectral
+disambiguation still needs a reviewable labeled corpus.
 
 ## Transport And Runtime Boundaries
 

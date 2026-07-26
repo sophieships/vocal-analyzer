@@ -53,9 +53,10 @@ class PitchEstimate:
     voiced: bool
     window_duration_s: float
     source: RealtimeReasonCode = PITCH_PREVIEW_SOURCE
-    # True when the continuity prior displaced the frame's own strongest
-    # period. Streaming callers count consecutive overrides to release a
-    # prior that keeps out-voting the signal (see CONTINUITY_* above).
+    # True when continuity/spectral conflict makes this F0 unsafe to score.
+    # The estimator sets it when the prior displaced the strongest period;
+    # streaming orchestration may preserve it on a free release while lower
+    # spectral evidence still disputes that reading.
     prior_override: bool = False
 
 
