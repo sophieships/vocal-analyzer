@@ -73,6 +73,19 @@ assert.ok(Math.abs(br[1][1] - 150) < 1e-9);
 assert.ok(Math.abs(br[2][1] - 200) < 1e-9);
 assert.ok(Math.abs(br[3][1] - 250) < 1e-9);
 
+// Both timeline surfaces share the same formant-dispersion derivation and
+// smoothing pipeline (no compare-only math fork).
+assert.deepStrictEqual(
+  M.formantDispersion([[0, 500, 1500, 2500], [1, 600, 1600, null], [2, null, null, null]]),
+  [[0, 1000], [1, 1000], [2, null]],
+);
+const prepared = M.smoothContours({
+  pitch_contour: spiky,
+  formant_tracks: [[0, 500, 1500, 2500], [0.01, 500, 1500, 4000], [0.02, 500, 1500, 2500]],
+});
+assert.strictEqual(prepared.pitch[2][1], 100, 'canonical pitch smoothing is applied');
+assert.strictEqual(prepared.dispersion[1][1], 1000, 'canonical dispersion smoothing is applied');
+
 // resampleToGrid: buckets are anchored at t=0 (absolute), NOT at any view
 // window — the anti-flicker invariant: a point's bucket never depends on
 // where the view starts.

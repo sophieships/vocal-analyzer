@@ -60,3 +60,23 @@ def test_deleting_a_compare_half_does_not_error_the_surface() -> None:
     assert "exitCompare();" in source
     # Leaving any bare/other route tears compare down too.
     assert "const toreDown = exitCompare();" in source
+
+
+def test_compare_model_carries_full_timeline_context() -> None:
+    """The compare renderer receives stored contour/range data from the same
+    session fetch as its headlines; it must not launch a second request."""
+    source = (STATIC_DIR / "app.js").read_text()
+
+    assert "timeline: result.timeline || null" in source
+    assert "ranges: result.ranges || null" in source
+    compare = (STATIC_DIR / "compare.js").read_text()
+    assert "C.prepareOverlay(model.a" in compare
+    assert "C.sampleOverlay(this.prepared.a" in compare
+
+
+def test_compare_overlay_cancels_work_on_teardown() -> None:
+    source = (STATIC_DIR / "compare.js").read_text()
+
+    assert "this._destroyed = true" in source
+    assert "window.cancelAnimationFrame(this._scheduledId)" in source
+    assert "if (!self._destroyed) self.draw()" in source

@@ -91,6 +91,36 @@ assert.deepStrictEqual(
 assert.ok(C.headlineDeltas(A, B, null).every(function (r) { return r.direction === 'flat'; }),
   'no targets -> flat directions but rows survive');
 
+// ── overlaySeries: delegates smoothing/resampling to the shared timeline math ─
+var calls = [];
+var fakeMath = {
+  smoothContours: function (data) {
+    calls.push(['smooth', data]);
+    return { pitch: [[0, 100]], dispersion: [[0, 1000]] };
+  },
+  resampleToGrid: function (series, step) {
+    calls.push(['sample', series, step]);
+    return { step: step, values: series.map(function (p) { return p[1]; }) };
+  },
+};
+var timeline = { duration: 10, pitch_contour: [[0, 100]], formant_tracks: [] };
+var overlay = C.overlaySeries({ durationSeconds: 99, timeline: timeline }, 350, fakeMath);
+assert.strictEqual(overlay.duration, 10, 'timeline duration wins');
+assert.strictEqual(calls[0][0], 'smooth', 'shared contour preparation called');
+assert.strictEqual(calls.filter(function (c) { return c[0] === 'sample'; }).length, 2,
+  'both contours use shared fixed-grid resampling');
+assert.strictEqual(overlay.pitch.step, 0.1, '350px / 3.5px = 100 fixed buckets');
+assert.strictEqual(
+  C.overlaySeries({ timeline: {} }, 350, fakeMath), null, 'missing duration -> no overlay');
+calls.length = 0;
+var cached = C.prepareOverlay({ timeline: timeline }, fakeMath);
+C.sampleOverlay(cached, 350, fakeMath);
+C.sampleOverlay(cached, 700, fakeMath);
+assert.strictEqual(calls.filter(function (c) { return c[0] === 'smooth'; }).length, 1,
+  'width-independent smoothing runs once for repeated samples');
+assert.strictEqual(calls.filter(function (c) { return c[0] === 'sample'; }).length, 4,
+  'each width only repeats the two cheap grid resamples');
+
 // ── suggestPair: nearest earlier take by duration ────────────────────────────
 var sessions = [
   { id: 'newest', timestamp: '2026-07-04T10:00:00Z', duration_seconds: 30 },

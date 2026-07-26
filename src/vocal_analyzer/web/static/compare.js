@@ -7,11 +7,12 @@
  * app.js hides those panes while compare is active and restores them after, so
  * the golden DOM snapshot of the single-session render is unaffected.
  *
- * The view carries three things: an instant A/B playback switcher (two audio
+ * The view carries four things: an instant A/B playback switcher (two audio
  * elements, only one plays; switching preserves the position fraction so you
  * hear the same moment in each take), a headline delta table (pitch /
  * dispersion / expressiveness from each take's stored headlines, direction
- * band-relative via vaCompareLogic), and each take's verdict line.
+ * band-relative via vaCompareLogic), an optional full-recording contour
+ * overlay, and each take's verdict line.
  *
  * DOM is built with createElement/textContent/setAttribute (security hook);
  * the pure pairing + delta math lives in compare-logic.js (window.vaCompareLogic)
@@ -44,6 +45,187 @@
   var host = null;
   var state = null; // { model, audios: {a, b}, activeKey, ... }
 
+  function valuesFromGrid(grid) {
+    return grid && grid.values ? grid.values.filter(function (v) { return v != null && !isNaN(v); }) : [];
+  }
+
+  function targetFor(model, key) {
+    var band = model && model.targets && model.targets[key];
+    return band && band.low != null && band.high != null ? band : null;
+  }
+
+  function boundsFor(model, laneKey, gridA, gridB, target) {
+    var rangeKey = laneKey === "pitch" ? "pitch" : "formant_dispersion";
+    var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
+    [model.a, model.b].forEach(function (side) {
+      var range = side && side.ranges && side.ranges[rangeKey];
+      if (!range) return;
+      ["masculine", "androgynous", "feminine"].forEach(function (name) {
+        var band = range[name];
+        if (band && band.low != null) vals.push(Number(band.low));
+        if (band && band.high != null) vals.push(Number(band.high));
+      });
+    });
+    if (target) vals.push(Number(target.low), Number(target.high));
+    if (!vals.length) return null;
+    var lo = Math.min.apply(null, vals);
+    var hi = Math.max.apply(null, vals);
+    if (!(hi > lo)) { lo -= 1; hi += 1; }
+    var pad = (hi - lo) * 0.08;
+    return { low: lo - pad, high: hi + pad };
+  }
+
+  function CompareOverlay(canvas, model) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.model = model;
+    this.height = 252;
+    this.plotX = 58;
+    this._resizePending = false;
+    this._destroyed = false;
+    this._scheduledId = null;
+    this._scheduledWithRaf = false;
+    this.prepared = {
+      a: C.prepareOverlay(model.a, window.vaTimelineMath),
+      b: C.prepareOverlay(model.b, window.vaTimelineMath),
+    };
+    this._onWindowChange = this._scheduleDraw.bind(this);
+    window.addEventListener("resize", this._onWindowChange);
+    window.addEventListener("va-theme-change", this._onWindowChange);
+  }
+
+  CompareOverlay.prototype.destroy = function () {
+    this._destroyed = true;
+    if (this._scheduledId != null) {
+      if (this._scheduledWithRaf && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(this._scheduledId);
+      } else {
+        clearTimeout(this._scheduledId);
+      }
+    }
+    this._scheduledId = null;
+    this._resizePending = false;
+    window.removeEventListener("resize", this._onWindowChange);
+    window.removeEventListener("va-theme-change", this._onWindowChange);
+  };
+
+  CompareOverlay.prototype._scheduleDraw = function () {
+    if (this._destroyed || this._resizePending) return;
+    this._resizePending = true;
+    var self = this;
+    this._scheduledWithRaf = typeof window.requestAnimationFrame === "function";
+    var schedule = this._scheduledWithRaf
+      ? window.requestAnimationFrame.bind(window) : function (cb) { return setTimeout(cb, 16); };
+    this._scheduledId = schedule(function () {
+      self._scheduledId = null;
+      self._resizePending = false;
+      if (!self._destroyed) self.draw();
+    });
+  };
+
+  CompareOverlay.prototype._stroke = function (grid, duration, scaleY, color) {
+    if (!grid || !grid.values || !(duration > 0)) return;
+    var ctx = this.ctx;
+    var plotW = this.width - this.plotX;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    var penDown = false;
+    for (var i = 0; i < grid.values.length; i++) {
+      var value = grid.values[i];
+      if (value == null) { penDown = false; continue; }
+      var fraction = Math.min(1, (i * grid.step + grid.step / 2) / duration);
+      var x = this.plotX + fraction * plotW;
+      var y = scaleY(value);
+      if (penDown) ctx.lineTo(x, y);
+      else { ctx.moveTo(x, y); penDown = true; }
+    }
+    ctx.stroke();
+  };
+
+  CompareOverlay.prototype._lane = function (lane, seriesA, seriesB, target, palette) {
+    var ctx = this.ctx;
+    var bounds = boundsFor(this.model, lane.key, seriesA && seriesA[lane.key], seriesB && seriesB[lane.key], target);
+    if (!bounds) return;
+    var self = this;
+    var scaleY = function (value) {
+      return lane.y + lane.h - ((value - bounds.low) / (bounds.high - bounds.low)) * lane.h;
+    };
+
+    if (target) {
+      var top = scaleY(target.high);
+      var bottom = scaleY(target.low);
+      ctx.fillStyle = palette.band;
+      ctx.fillRect(this.plotX, top, this.width - this.plotX, bottom - top);
+      ctx.strokeStyle = palette.bandEdge;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(this.plotX, top); ctx.lineTo(this.width, top);
+      ctx.moveTo(this.plotX, bottom); ctx.lineTo(this.width, bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = palette.bandText;
+      ctx.font = "9px 'Martian Mono', Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("TARGET " + fmt(target.low) + "–" + fmt(target.high) + " Hz", this.width - 8, top + 4);
+    }
+
+    var ticks = window.vaTimelineMath.niceTicks(bounds.low, bounds.high, 3);
+    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ticks.forEach(function (tick) {
+      var y = scaleY(tick);
+      ctx.strokeStyle = palette.grid;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath(); ctx.moveTo(self.plotX, y); ctx.lineTo(self.width, y); ctx.stroke();
+      ctx.fillStyle = palette.axisText;
+      ctx.fillText(String(tick), self.plotX - 8, y);
+    });
+
+    ctx.fillStyle = palette.laneLabel;
+    ctx.font = "600 10px 'Martian Mono', Menlo, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(lane.label, this.plotX, lane.y - 7);
+    if (seriesA) this._stroke(seriesA[lane.key], seriesA.duration, scaleY, palette.takeA);
+    if (seriesB) this._stroke(seriesB[lane.key], seriesB.duration, scaleY, palette.takeB);
+  };
+
+  CompareOverlay.prototype.draw = function () {
+    if (!this.ctx || !this.canvas || this.canvas.hidden) return;
+    var rect = this.canvas.getBoundingClientRect();
+    var width = Math.max(280, Math.round(rect.width || this.canvas.clientWidth || 720));
+    var dpr = window.devicePixelRatio || 1;
+    this.width = width;
+    this.canvas.width = width * dpr;
+    this.canvas.height = this.height * dpr;
+    this.canvas.style.height = this.height + "px";
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    var TR = window.TimelineRenderer;
+    if (TR && typeof TR.refreshPalette === "function") TR.refreshPalette();
+    var palette = TR && TR.TL;
+    if (!palette) return;
+    this.ctx.fillStyle = palette.bg;
+    this.ctx.fillRect(0, 0, width, this.height);
+
+    var plotWidth = width - this.plotX;
+    var seriesA = C.sampleOverlay(this.prepared.a, plotWidth, window.vaTimelineMath);
+    var seriesB = C.sampleOverlay(this.prepared.b, plotWidth, window.vaTimelineMath);
+    this._lane(
+      { key: "pitch", y: 32, h: 78, label: "PITCH · Hz" }, seriesA, seriesB,
+      targetFor(this.model, "pitch"), palette
+    );
+    this._lane(
+      { key: "dispersion", y: 148, h: 78, label: "RESONANCE · formant dispersion (Hz)" },
+      seriesA, seriesB, targetFor(this.model, "resonance"), palette
+    );
+  };
+
   function teardownAudio() {
     if (!state || !state.audios) return;
     ["a", "b"].forEach(function (key) {
@@ -55,6 +237,7 @@
   }
 
   function clear() {
+    if (state && state.overlay) state.overlay.destroy();
     teardownAudio();
     if (host && host.parentNode) host.parentNode.removeChild(host);
     host = null;
@@ -276,6 +459,69 @@
     ] });
   }
 
+  function targetLabel(label, band) {
+    return label + ": " + (band ? fmt(band.low) + "–" + fmt(band.high) + " Hz" : "not set");
+  }
+
+  function overlayControl(model) {
+    var canvas = el("canvas", {
+      class: "cmp-overlay-canvas w-full",
+      attrs: {
+        id: "cmp-overlay-canvas",
+        role: "img",
+        "aria-label": "Take A and Take B pitch and resonance contours over normalized recording progress",
+      },
+    });
+    canvas.hidden = true;
+    var panel = el("div", {
+      class: "cmp-overlay-panel mt-4",
+      attrs: { id: "cmp-overlay-panel" },
+      children: [
+        el("div", { class: "cmp-overlay-legend flex flex-wrap items-center gap-x-5 gap-y-2 mb-3", children: [
+          el("span", { class: "cmp-legend-item text-xs", children: [el("i", { class: "take-a" }), document.createTextNode("Take A")] }),
+          el("span", { class: "cmp-legend-item text-xs", children: [el("i", { class: "take-b" }), document.createTextNode("Take B")] }),
+          el("span", { class: "cmp-target-note text-xs text-fog", text: "Shaded bands = current targets" }),
+        ] }),
+        canvas,
+        el("div", { class: "cmp-target-labels flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs text-fog2", children: [
+          el("span", { text: targetLabel("Pitch target", targetFor(model, "pitch")) }),
+          el("span", { text: targetLabel("Resonance target", targetFor(model, "resonance")) }),
+          el("span", { text: "Horizontal axis: recording progress (0–100%)" }),
+        ] }),
+      ],
+    });
+    panel.hidden = true;
+    var button = el("button", {
+      class: "btn-ghost rounded-lg px-3 h-9 text-xs",
+      text: "Show contour overlay",
+      attrs: {
+        type: "button", "aria-controls": "cmp-overlay-panel", "aria-expanded": "false", "aria-pressed": "false",
+      },
+      on: { click: function () {
+        var opening = panel.hidden;
+        panel.hidden = !opening;
+        canvas.hidden = !opening;
+        button.setAttribute("aria-expanded", opening ? "true" : "false");
+        button.setAttribute("aria-pressed", opening ? "true" : "false");
+        button.textContent = opening ? "Hide contour overlay" : "Show contour overlay";
+        if (opening) {
+          if (!state.overlay) state.overlay = new CompareOverlay(canvas, model);
+          state.overlay.draw();
+        }
+      } },
+    });
+    return el("div", { class: "cmp-overlay mt-7", children: [
+      el("div", { class: "flex items-center justify-between gap-3", children: [
+        el("div", { children: [
+          el("p", { class: "kicker mb-1", text: "Timeline overlay" }),
+          el("p", { class: "text-fog text-sm", text: "Compare both takes at the same relative moment." }),
+        ] }),
+        button,
+      ] }),
+      panel,
+    ] });
+  }
+
   function render(model) {
     clear();
     host = el("section", {
@@ -303,6 +549,7 @@
       takeCard(model, "a"),
       takeCard(model, "b"),
     ] }));
+    host.appendChild(overlayControl(model));
     host.appendChild(el("div", { class: "cmp-deltas mt-7", children: [
       el("p", { class: "kicker mb-3", text: "Headline deltas" }),
       deltaTable(model),
