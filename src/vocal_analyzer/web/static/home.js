@@ -166,6 +166,12 @@
     Object.keys(extra).forEach(function (k) { channel[k] = extra[k]; });
     return channel;
   });
+  var SIMILARITY_CHANNEL = {
+    key: "speaker_similarity",
+    label: "Voice similarity",
+    unit: "",
+    digits: 2,
+  };
 
   // The server-resolved band (overrides applied) wins; a channel's static
   // band is only the fallback for payloads that predate it being served.
@@ -176,6 +182,7 @@
   }
 
   function channelByKey(key) {
+    if (key === SIMILARITY_CHANNEL.key) return SIMILARITY_CHANNEL;
     return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
   }
 
@@ -434,20 +441,41 @@
     return scope + described.join(" · ") + " · shaded band = your target";
   }
 
+  function similaritySubtitle(trajectory, count, range30d) {
+    var ref = trajectory && trajectory.reference;
+    var label = ref && ref.label ? " (“" + ref.label + "”)" : "";
+    var referenceText = ref && ref.kind === "speaker_reference"
+      ? "your saved self-reference" + label
+      : "your earliest saved voice" + label;
+    var scope = range30d ? "Last 30 days · " : "Across ";
+    var countText = count + " similarity-enabled recording" + (count === 1 ? "" : "s");
+    return scope + countText + " · similarity to " + referenceText
+      + " · higher means more alike · not a gender score";
+  }
+
   function renderProgress(block, ctx) {
     var savedField = (block.fields && block.fields[0]) || "f0";
     var field = state.progressView.field || savedField;
+    var similarityPoints = M.similaritySeries(ctx.state.similarityTrajectory);
+    var hasSimilarity = similarityPoints.length >= 2;
+    if (field === SIMILARITY_CHANNEL.key && !hasSimilarity) {
+      field = savedField;
+      state.progressView.field = null;
+    }
     var channel = channelByKey(field) || CHANNELS[0];
+    var isSimilarity = channel.key === SIMILARITY_CHANNEL.key;
     var range30d = state.progressView.range30d;
     // Oldest -> newest, only sessions that carry this headline.
-    var points = ctx.state.sessions
+    var points = isSimilarity ? similarityPoints : ctx.state.sessions
       .filter(function (s) { return s.headlines && s.headlines[channel.key] != null; })
       .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
       .reverse();
     if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
     // Practice sessions (clustered) plotted as a second series: per-cluster
     // medians for this channel (pitch or, on the Resonance toggle, dispersion).
-    var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
+    var practicePoints = isSimilarity
+      ? []
+      : M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
     if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
 
     // The chart renders when EITHER series has enough points: a practice-heavy
@@ -458,30 +486,50 @@
       body = el("p", {
         class: "text-fog2 text-sm py-8",
         text: range30d
-          ? "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
-          : "Two or more analyzed recordings (or practice sessions) will plot your "
-            + channel.label.toLowerCase() + " over time here.",
+          ? isSimilarity
+            ? "Fewer than two similarity-enabled takes in the last 30 days — switch 30d off to see your full history."
+            : "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
+          : isSimilarity
+            ? "Two or more recordings with speaker embeddings will plot your self-similarity over time here."
+            : "Two or more analyzed recordings (or practice sessions) will plot your "
+              + channel.label.toLowerCase() + " over time here.",
       });
     } else {
-      body = buildTrendChart(points, practicePoints, channelBand(channel, ctx.state.targets), channel);
+      body = buildTrendChart(
+        points,
+        practicePoints,
+        isSimilarity ? null : channelBand(channel, ctx.state.targets),
+        channel
+      );
     }
+    var toggleChildren = [
+      progressToggle("Pitch", channel.key === "f0", "Plot median pitch", function () {
+        state.progressView.field = "f0";
+        render();
+      }),
+      progressToggle("Resonance", channel.key === "formant_dispersion", "Plot resonance (formant dispersion)", function () {
+        state.progressView.field = "formant_dispersion";
+        render();
+      }),
+    ];
+    if (hasSimilarity) {
+      toggleChildren.push(
+        progressToggle("Similarity", isSimilarity, "Plot similarity to your own saved voice", function () {
+          state.progressView.field = SIMILARITY_CHANNEL.key;
+          render();
+        })
+      );
+    }
+    toggleChildren.push(
+      progressToggle("30d", range30d, "Only the last 30 days", function () {
+        state.progressView.range30d = !range30d;
+        render();
+      })
+    );
     var toggles = el("div", {
       class: "flex items-center gap-1 text-xs",
       attrs: { role: "group", "aria-label": "Trend chart metric and range" },
-      children: [
-        progressToggle("Pitch", channel.key === "f0", "Plot median pitch", function () {
-          state.progressView.field = "f0";
-          render();
-        }),
-        progressToggle("Resonance", channel.key === "formant_dispersion", "Plot resonance (formant dispersion)", function () {
-          state.progressView.field = "formant_dispersion";
-          render();
-        }),
-        progressToggle("30d", range30d, "Only the last 30 days", function () {
-          state.progressView.range30d = !range30d;
-          render();
-        }),
-      ],
+      children: toggleChildren,
     });
     return el("section", {
       class: "reveal rule pt-7 pb-9",
@@ -492,7 +540,9 @@
             el("p", { class: "kicker", text: channel.label + " over time" }),
             el("p", {
               class: "text-xs mt-2 text-fog2",
-              text: progressSubtitle(points.length, practicePoints.length, range30d),
+              text: isSimilarity
+                ? similaritySubtitle(ctx.state.similarityTrajectory, points.length, range30d)
+                : progressSubtitle(points.length, practicePoints.length, range30d),
             }),
           ] }),
           toggles,
@@ -513,7 +563,9 @@
     var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
     var values = points.map(function (p) { return p.v; })
       .concat(practicePoints.map(function (p) { return p.v; }));
-    var domain = M.trendDomain(values, band);
+    var domain = channel.key === SIMILARITY_CHANNEL.key
+      ? M.similarityDomain(values)
+      : M.trendDomain(values, band);
     var lo = domain.lo, hi = domain.hi;
     function timeOf(p) { return Date.parse(p.t); }
     var times = points.map(timeOf).concat(practicePoints.map(timeOf))
@@ -1301,7 +1353,8 @@
     // the surface shows one loader and then one real paint (never an empty or
     // "—"-filled pass that re-renders a beat later).
     ready: false,
-    loaded: false, sessions: [], targets: {}, inflight: new Map(), practiceRecords: [],
+    loaded: false, sessions: [], targets: {}, similarityTrajectory: null,
+    inflight: new Map(), practiceRecords: [],
     // Snapshot the loaded display preference instead of consulting the store
     // during DOM construction. Activation synchronizes this before every real
     // paint, so a cold or warm Home visit cannot render the default Hz unit one
@@ -1610,6 +1663,7 @@
       state.inflight.size,
       JSON.stringify(state.practiceWatch),
       JSON.stringify(state.targets),
+      JSON.stringify(state.similarityTrajectory),
     ].join("|");
   }
 
@@ -1853,18 +1907,24 @@
   }
 
   function loadSessions() {
-    return getJson(api.listSessions())
-      .then(function (data) {
-        state.sessions = data.items || [];
-        state.targets = data.targets || {};
-        state.loaded = true;
-        render();
-      })
-      .catch(function (err) {
-        state.loaded = true;
-        console.warn("Home: failed to load sessions", err);
-        render();
-      });
+    return Promise.allSettled([
+      getJson(api.listSessions()),
+      getJson(api.similarityTrajectory()),
+    ]).then(function (results) {
+      if (results[0].status === "fulfilled") {
+        state.sessions = results[0].value.items || [];
+        state.targets = results[0].value.targets || {};
+      } else {
+        console.warn("Home: failed to load sessions", results[0].reason);
+      }
+      if (results[1].status === "fulfilled") {
+        state.similarityTrajectory = results[1].value;
+      } else {
+        console.warn("Home: failed to load similarity trajectory", results[1].reason);
+      }
+      state.loaded = true;
+      render();
+    });
   }
 
   // ── multi-file upload + background queue + live refresh ────────────────────

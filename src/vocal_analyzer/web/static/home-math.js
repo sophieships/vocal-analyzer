@@ -27,6 +27,45 @@
     return { lo: lo - pad, hi: hi + pad };
   }
 
+  // Validate and chronologically sort the public trajectory payload. Legacy
+  // servers, sessions without private sidecars, and malformed additive points
+  // all degrade to an empty/short series instead of breaking the Home chart.
+  function similaritySeries(payload) {
+    var points = payload && Array.isArray(payload.points) ? payload.points : [];
+    return points
+      .filter(function (point) {
+        return point
+          && typeof point.similarity === "number"
+          && isFinite(point.similarity)
+          && point.similarity >= -1
+          && point.similarity <= 1
+          && !isNaN(Date.parse(point.timestamp));
+      })
+      .map(function (point) {
+        return {
+          t: point.timestamp,
+          v: point.similarity,
+          sessionId: point.session_id == null ? null : String(point.session_id),
+          label: point.label == null ? "" : String(point.label),
+        };
+      })
+      .sort(function (a, b) { return Date.parse(a.t) - Date.parse(b.t); });
+  }
+
+  // A bounded, non-zero similarity domain. The 0.1 minimum padding keeps tiny
+  // numeric fluctuations from looking like huge movement while retaining more
+  // detail than a permanently fixed [-1, 1] speaker-cosine scale.
+  function similarityDomain(values) {
+    var lo = Math.min.apply(null, values);
+    var hi = Math.max.apply(null, values);
+    if (!isFinite(lo) || !isFinite(hi)) return { lo: -1, hi: 1 };
+    var pad = Math.max((hi - lo) * 0.15, 0.1);
+    lo = Math.max(-1, lo - pad);
+    hi = Math.min(1, hi + pad);
+    if (hi === lo) return lo === 1 ? { lo: 0.8, hi: 1 } : { lo: -1, hi: -0.8 };
+    return { lo: lo, hi: hi };
+  }
+
   // Suggested-focus state + message from the latest pitch vs the target band.
   function suggestedFocus(f0, targets) {
     if (f0 == null || isNaN(f0) || !targets || !targets.pitch) {
@@ -371,6 +410,8 @@
     clusterPractice: clusterPractice,
     practiceSeries: practiceSeries,
     practiceTrend: practiceTrend,
+    similaritySeries: similaritySeries,
+    similarityDomain: similarityDomain,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,

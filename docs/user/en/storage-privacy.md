@@ -24,6 +24,13 @@ refresh or process restart. A saved analysis can include:
   status, and rendered chart payloads;
 - the display label and original filename.
 
+When the optional WeSpeaker runtime and model are available, a completed web
+analysis may also contain `speaker-embedding.json` in its job directory. This
+private, model-versioned sidecar powers the self-similarity trajectory. It is
+not included in job, session, or trajectory JSON responses; those endpoints
+return derived cosine scores only. Sessions created without the optional model
+have no sidecar and otherwise behave normally.
+
 Speaker references are stored separately as enrollment JSON files. An
 enrollment contains the normalized embedding, model name/version,
 source path and source sha256 for provenance, and creation timestamp.
@@ -74,9 +81,9 @@ not the transient live display.
 
 In the dashboard, deleting a saved session calls
 `DELETE /api/v1/sessions/{session_id}`. That removes the job record and
-its per-job artifacts, including the uploaded audio sidecar and result
-JSON. If artifact cleanup fails, the API returns a structured error so
-you know manual cleanup may be needed.
+its per-job artifacts, including the uploaded audio sidecar, result JSON, and
+any private session-embedding sidecar. If artifact cleanup fails, the API
+returns a structured error so you know manual cleanup may be needed.
 
 Speaker enrollments can be removed with the web/API reference delete
 endpoint or by deleting the enrollment JSON from the local data

@@ -459,6 +459,26 @@ def test_home_progress_chart_overlays_a_practice_series(
     assert ">Practice<" in dom, "chart legend missing the Practice entry"
 
 
+def test_home_progress_chart_renders_optional_self_similarity_series(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The optional similarity toggle is descriptive and self-referential.
+
+    The scenario clicks the toggle after boot, so the chart must switch away
+    from pitch, render the validated cosine series, omit target-band shading,
+    and state plainly that likeness is not a gender score.
+    """
+    dom = _render(rendered_scenarios, "home_similarity.json")
+    assert 'title="Plot similarity to your own saved voice"' in dom
+    assert "Voice similarity over time" in dom
+    assert 'aria-label="Voice similarity trend"' in dom
+    assert "similarity to your earliest saved voice (“baseline.wav”)" in dom
+    assert "higher means more alike" in dom
+    assert "not a gender score" in dom
+    assert 'fill="var(--mint)"' not in dom, "similarity must not render a target band"
+    assert ">Analyzed<" not in dom, "single similarity series needs no analyzed/practice legend"
+
+
 def test_home_standing_strip_honors_vtl_cm_resonance_unit(
     rendered_scenarios: dict[str, str],
 ) -> None:

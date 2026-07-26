@@ -12,6 +12,18 @@ from pathlib import Path
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
+def test_home_similarity_trajectory_is_optional_and_nonfatal() -> None:
+    source = (STATIC_DIR / "home.js").read_text()
+    api_source = (STATIC_DIR / "api-client.js").read_text()
+
+    assert "similarityTrajectory: (reference = 'earliest')" in api_source
+    assert "getJson(api.similarityTrajectory())" in source
+    assert "M.similaritySeries(ctx.state.similarityTrajectory)" in source
+    assert "if (hasSimilarity)" in source
+    assert "Home: failed to load similarity trajectory" in source
+    assert "not a gender score" in source
+
+
 def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     """A 5xx from the practice-records fetch must hit the catch (the old !ok
     branch silently replaced already-rendered rows with []), and the catch

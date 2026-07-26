@@ -37,6 +37,9 @@
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),
     listSessions: (cursor) => url('/sessions?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')),
+    similarityTrajectory: (reference = 'earliest') => (
+      url('/sessions/similarity-trajectory?reference=' + encodeURIComponent(reference))
+    ),
     getSession: (sessionId) => url('/sessions/' + sessionId),
     getSessionAudio: (sessionId) => url('/sessions/' + sessionId + '/audio'),
     analyzeHeldJob: (jobId) => url('/jobs/' + jobId + '/analyze'),
