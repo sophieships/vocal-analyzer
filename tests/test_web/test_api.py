@@ -2941,11 +2941,10 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
-def test_retention_sweep_partial_rmtree_leaves_the_row_for_the_next_sweep(client, monkeypatch):
-    """A partial rmtree (locked file, EBUSY) must be self-healing: the error
-    row survives, so the NEXT sweep retries the delete. The old row-first
-    ordering orphaned the directory forever — the sweep re-queries the index,
-    the row is gone, and nothing ever retries the cleanup."""
+def test_retention_sweep_partial_rmtree_queues_cleanup_for_the_next_sweep(
+    client, monkeypatch
+):
+    """A partial rmtree stays discoverable in the private tombstone queue."""
     import shutil as shutil_module
 
     seeded_at = 1_000_000.0
@@ -2962,16 +2961,18 @@ def test_retention_sweep_partial_rmtree_leaves_the_row_for_the_next_sweep(client
 
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
 
-    # First sweep: rmtree fails → the row must survive (still errored).
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
-    job = analysis_runtime._get_job_store().get("err-locked")
-    assert job is not None
-    assert job.status == "error"
+    store = analysis_runtime._get_job_store()
 
-    # Second sweep: the retry succeeds and reclaims row + directory + audio.
+    # First sweep commits the logical delete and queues the failed physical one.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
-    assert analysis_runtime._get_job_store().get("err-locked") is None
-    assert not audio.exists()
+    assert store.get("err-locked") is None
+    tombstones = list(store.delete_tombstones_dir.iterdir())
+    assert len(tombstones) == 1
+    assert (tombstones[0] / audio.name).exists()
+
+    # Second sweep retries the queue even though the logical row is already gone.
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+    assert list(store.delete_tombstones_dir.iterdir()) == []
 
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):

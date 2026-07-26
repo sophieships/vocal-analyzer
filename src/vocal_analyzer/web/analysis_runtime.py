@@ -644,6 +644,12 @@ def prune_errored_jobs(
     config and the wall clock. Age is measured from ``updated_at`` (when the job
     entered ``error``); a job exactly ``retention_days`` old is reclaimed.
     """
+    try:
+        store = _get_job_store()
+        store.cleanup_delete_tombstones()
+    except (OSError, sqlite3.Error):
+        logger.exception("Retention sweep could not retry deferred job cleanup.")
+        return
     if retention_days is None:
         retention_days = load_config().errored_job_retention_days
     if retention_days <= 0:
@@ -653,7 +659,7 @@ def prune_errored_jobs(
     current_time = datetime.fromtimestamp(now, tz=UTC) if now is not None else datetime.now(UTC)
     cutoff = current_time - timedelta(days=retention_days)
     try:
-        errored = _get_job_store().list_by_status("error", kind="analyze")
+        errored = store.list_by_status("error", kind="analyze")
     except (OSError, sqlite3.Error):
         logger.exception("Retention sweep skipped after a storage read failure.")
         return
@@ -669,7 +675,7 @@ def prune_errored_jobs(
         if updated_at > cutoff:
             continue
         try:
-            if _get_job_store().delete_if_status(row.id, "error"):
+            if store.delete_if_status(row.id, "error"):
                 # This is a destructive delete of user audio at WARNING level:
                 # carry enough context (when it errored, which directory went)
                 # for a user hunting a vanished take to correlate it.
@@ -677,17 +683,15 @@ def prune_errored_jobs(
                     "Retention sweep: deleted errored job %s (dir %s, and its "
                     "audio) — errored since %s, past the %d-day retention window.",
                     row.id,
-                    _get_job_store().jobs_dir / row.id,
+                    store.jobs_dir / row.id,
                     row.updated_at,
                     retention_days,
                 )
         except (OSError, sqlite3.Error):
             # Isolate the sweep: one failed delete (a locked DB, or a locked
             # file mid-rmtree) must not abort reclaiming the remaining errored
-            # jobs. delete_if_status reclaims the directory BEFORE the index
-            # row, so on failure the error row is still indexed and the next
-            # sweep retries the whole delete (self-healing, never a silent
-            # forever-orphaned directory).
+            # jobs. delete_if_status leaves the error row indexed on failure,
+            # so the next sweep retries the whole delete.
             logger.exception(
                 "Retention sweep: failed to reclaim errored job %s; "
                 "its row remains errored and the next sweep will retry.",
