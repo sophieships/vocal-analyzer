@@ -251,6 +251,25 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     )
 
 
+def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
+    sample_rate_hz = 44_100
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=FRAME_DURATION_S,
+        amplitude=0.4,
+    )
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
+    frame_center_s = len(fixture.samples) / sample_rate_hz / 2.0
+
+    candidate = accumulator.classify_samples(
+        fixture.samples,
+        start_time_s=0.0,
+        voiced_times=np.array([frame_center_s]),
+    )
+
+    assert candidate is None
+
+
 def test_accumulator_rejects_invalid_or_non_monotonic_decisions() -> None:
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=44_100)
     accumulator.add_decision(start_time_s=0.02, end_time_s=0.045, candidate=None)
