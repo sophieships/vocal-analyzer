@@ -526,12 +526,13 @@ def test_home_standing_strip_honors_vtl_cm_resonance_unit(
 def test_home_waits_for_delayed_vtl_preferences_before_content_paint(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """The boot safety timer may release slow data requests, never prefs.
+    """The short boot timer may release slow data requests, not merely slow prefs.
 
     The harness fires the four-second safety callback while preferences remain
     pending and fails internally if Home paints anything except its loader.
-    After persisted vtl_cm resolves, this assertion pins the first content DOM
-    to centimetres rather than a default-Hz flash.
+    Preferences have their own longer dead-request bound; persisted vtl_cm
+    resolves before it, so this pins the first content DOM to centimetres rather
+    than a default-Hz flash.
     """
     dom = _render(rendered_scenarios, "home_delayed_vtl_prefs.json")
     start = dom.index("formant disp.")

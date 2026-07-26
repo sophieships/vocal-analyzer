@@ -22,6 +22,31 @@ def test_home_similarity_trajectory_is_optional_and_nonfatal() -> None:
     assert "if (hasSimilarity)" in source
     assert "Home: failed to load similarity trajectory" in source
     assert "not a gender score" in source
+    load = source[source.index("function loadSessions()") : source.index("function uploadFiles")]
+    assert "return getJson(api.listSessions())" in load
+    assert "Promise.allSettled([" not in load
+
+
+def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() -> None:
+    source = (STATIC_DIR / "home.js").read_text()
+
+    refresh = source[source.index("function refresh()") : source.index("function homeCap()")]
+    assert "var refreshEpoch = ++state.refreshEpoch;" in refresh
+    assert "if (refreshEpoch !== state.refreshEpoch) return;" in refresh
+
+    channel_band = source[
+        source.index("function channelBand") : source.index("function channelByKey")
+    ]
+    assert "Object.prototype.hasOwnProperty.call(targets, channel.target)" in channel_band
+    assert "return configured" in channel_band
+    assert ": null;" in channel_band
+    # The editor permits expressiveness highs up to 12 ST; the Home meter must
+    # expand beyond its legacy 0-8 display span instead of clipping that band.
+    channel_cell = source[
+        source.index("function channelCell") : source.index("function trendSpanLabel")
+    ]
+    assert "var meterMax = Math.max(" in channel_cell
+    assert "rawBand ? rawBand[1] : channel.max" in channel_cell
 
 
 def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
@@ -228,10 +253,10 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     (or a content-shaped skeleton, which read as a finished page that then
     "reloaded"), render() holds a single loader until state.ready, then paints
     the real content once. The gate keys on state.ready, which activate() flips
-    only after prefs settle plus every other boot fetch settles (allSettled, so
-    a failure still reveals the page). A setTimeout safety applies to those
-    other fetches only: preferences remain a hard gate so persisted cm can
-    never first-paint as Hz. A warm revisit paints immediately, no gate."""
+    only after prefs and the other boot fetches settle (allSettled, so a failure
+    still reveals the page). Both groups are bounded: slow prefs still prevent
+    an avoidable unit flash, but a request that never settles cannot strand the
+    loader forever. A warm revisit paints immediately, no gate."""
     source = (STATIC_DIR / "home.js").read_text()
 
     render_body = source[
@@ -243,14 +268,15 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "if (state.suppressRender) return;" in render_body
 
     activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # First visit: gate on settled prefs + a settle-or-timeout group for every
-    # other boot fetch. The safety timer must not call reveal directly because
-    # that would flash default Hz while persisted cm preferences remain slow.
+    # First visit: gate on bounded prefs + a settle-or-timeout group for every
+    # other boot fetch. A late preference still applies and repaints.
     assert "var bootFetches = Promise.allSettled([" in activate
     assert "loadSessions(), loadPractice(), loadDisplayConfig()," in activate
     assert "var bootReady = Promise.race([" in activate
     assert "new Promise(function (resolve) { setTimeout(resolve, 4000); })" in activate
-    assert "Promise.allSettled([prefs, bootReady]).then(reveal)" in activate
+    assert "var prefsReady = Promise.race([" in activate
+    assert "new Promise(function (resolve) { setTimeout(resolve, 10000); })" in activate
+    assert "Promise.allSettled([prefsReady, bootReady]).then(reveal)" in activate
     assert "setTimeout(reveal" not in activate
     assert "P.load()" in activate
     assert "syncHomePrefs(loaded)" in activate
@@ -267,6 +293,7 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
     assert "state.suppressRender = true;" in refresh
+    assert "if (refreshEpoch !== state.refreshEpoch) return;" in refresh
     assert "if (dataSig() !== before) render();" in refresh
 
     # The loader is a status region, not content (the per-block skeleton is gone).

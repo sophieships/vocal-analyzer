@@ -50,6 +50,21 @@ def test_app_routes_the_compare_deep_link() -> None:
     assert "if (arg !== currentSessionId) loadSession(arg)" in source
 
 
+def test_compare_exit_invalidates_a_pending_fetch() -> None:
+    source = (STATIC_DIR / "app.js").read_text()
+    exit_compare = source[
+        source.index("function exitCompare()") : source.index("async function openCompare")
+    ]
+    open_compare = source[
+        source.index("async function openCompare") : source.index("window.VocalAnalyzerApp")
+    ]
+
+    generation_bump = "window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;"
+    assert generation_bump in exit_compare
+    assert open_compare.index("exitCompare();") < open_compare.index("const loadToken")
+    assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in open_compare
+
+
 def test_deleting_a_compare_half_does_not_error_the_surface() -> None:
     """Deleting a session that is half of an open compare must tear the view
     down, restore the library default, and drop the dangling deep link — not

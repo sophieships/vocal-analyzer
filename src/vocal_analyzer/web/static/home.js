@@ -176,9 +176,14 @@
   // The server-resolved band (overrides applied) wins; a channel's static
   // band is only the fallback for payloads that predate it being served.
   function channelBand(channel, targets) {
-    var t = channel.target && targets ? targets[channel.target] : null;
-    if (t && t.low != null && t.high != null) return [t.low, t.high];
-    return channel.band || null;
+    if (!channel.target || !targets
+        || !Object.prototype.hasOwnProperty.call(targets, channel.target)) {
+      return channel.band || null;
+    }
+    var configured = targets[channel.target];
+    return configured && configured.low != null && configured.high != null
+      ? [configured.low, configured.high]
+      : null;
   }
 
   function channelByKey(key) {
@@ -228,6 +233,11 @@
     var latest = ctx.state.sessions[0];
     var rawValue = latest && latest.headlines ? latest.headlines[channel.key] : null;
     var rawBand = channelBand(channel, ctx.state.targets);
+    var meterMax = Math.max(
+      channel.max,
+      rawValue == null ? channel.max : rawValue,
+      rawBand ? rawBand[1] : channel.max
+    );
     var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
     var dist = targetDistance(d.value, d.band, d.unit, d.digits);
     var children = [
@@ -246,7 +256,7 @@
         ],
       }),
       // Meter stays on the raw Hz scale (positional; no numerals shown).
-      ledMeter(channel.min, channel.max, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
+      ledMeter(channel.min, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
     ];
     if (d.band) {
       children.push(
@@ -1364,6 +1374,10 @@
     // Bumped after a confirmed session delete so an older ambient sessions /
     // trajectory request cannot repaint the deleted take if it resolves late.
     sessionLoadEpoch: 0,
+    // Latest warm refresh owns suppressRender and the final reconciliation.
+    // Older overlapping activations may finish, but cannot release the paint
+    // gate or probe against stale state after a newer visit began.
+    refreshEpoch: 0,
     // Snapshot the loaded display preference instead of consulting the store
     // during DOM construction. Activation synchronizes this before every real
     // paint, so a cold or warm Home visit cannot render the default Hz unit one
@@ -1684,8 +1698,10 @@
   // times: the flicker the user saw as "loading twice" on every return to Home.
   function refresh() {
     var before = dataSig();
+    var refreshEpoch = ++state.refreshEpoch;
     state.suppressRender = true;
     return Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
+      if (refreshEpoch !== state.refreshEpoch) return;
       state.suppressRender = false;
       if (dataSig() !== before) render();
       probePendingAnalyses();
@@ -1916,23 +1932,24 @@
   }
 
   function loadSessions() {
-    var requestEpoch = state.sessionLoadEpoch;
-    return Promise.allSettled([
-      getJson(api.listSessions()),
-      getJson(api.similarityTrajectory()),
-    ]).then(function (results) {
+    var requestEpoch = ++state.sessionLoadEpoch;
+    // Similarity is an optional enrichment. Start it with the core request but
+    // never make the session library's first paint or refresh wait for it.
+    getJson(api.similarityTrajectory()).then(function (trajectory) {
       if (requestEpoch !== state.sessionLoadEpoch) return;
-      if (results[0].status === "fulfilled") {
-        state.sessions = results[0].value.items || [];
-        state.targets = results[0].value.targets || {};
-      } else {
-        console.warn("Home: failed to load sessions", results[0].reason);
-      }
-      if (results[1].status === "fulfilled") {
-        state.similarityTrajectory = results[1].value;
-      } else {
-        console.warn("Home: failed to load similarity trajectory", results[1].reason);
-      }
+      state.similarityTrajectory = trajectory;
+      render();
+    }).catch(function (err) {
+      console.warn("Home: failed to load similarity trajectory", err);
+    });
+    return getJson(api.listSessions()).then(function (payload) {
+      if (requestEpoch !== state.sessionLoadEpoch) return;
+      state.sessions = payload.items || [];
+      state.targets = payload.targets || {};
+    }).catch(function (err) {
+      console.warn("Home: failed to load sessions", err);
+    }).then(function () {
+      if (requestEpoch !== state.sessionLoadEpoch) return;
       state.loaded = true;
       render();
     });
@@ -2029,9 +2046,9 @@
     }
     // First visit: hold the loader until prefs (the saved layout + display
     // unit) settle, then paint the real content exactly once. Other boot
-    // requests share a safety timeout so one of them cannot strand the page,
-    // but preferences remain a hard first-paint gate: revealing while that
-    // request is merely slow can flash the default Hz before persisted cm.
+    // requests share safety timeouts so neither data nor a wedged preference
+    // read can strand the page forever. A late preference result still applies
+    // and repaints the unit/layout once it arrives.
     render(); // loader
     var revealed = false;
     function reveal() {
@@ -2055,7 +2072,11 @@
       bootFetches,
       new Promise(function (resolve) { setTimeout(resolve, 4000); }),
     ]);
-    Promise.allSettled([prefs, bootReady]).then(reveal);
+    var prefsReady = Promise.race([
+      prefs,
+      new Promise(function (resolve) { setTimeout(resolve, 10000); }),
+    ]);
+    Promise.allSettled([prefsReady, bootReady]).then(reveal);
   }
 
   function isHomeActive() {

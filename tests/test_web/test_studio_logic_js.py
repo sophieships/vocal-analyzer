@@ -257,6 +257,11 @@ assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
   { caption: 'below your expressiveness target' }
 );
+assert.strictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, { expressiveness: null }),
+  null,
+  'an explicit tracking-only target must not fabricate the legacy 3-6 ST band',
+);
 assert.deepStrictEqual(
   L.cellStatus(
     { key: 'pitch_expressiveness', value: 2.9 },
@@ -289,6 +294,11 @@ assert.ok(Math.abs(meter.bandRight - ((175 - 90) / 165) * 100) < 1e-9, 'band hig
 assert.ok(L.cellMeter({ key: 'formant_dispersion', value: 1100 }, T, RANGES), 'dispersion meter');
 var em = L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, {}, {});
 assert.strictEqual(em.val, 50, 'expressiveness meter on the fixed 0-6 ST span');
+assert.strictEqual(
+  L.cellMeter({ key: 'pitch_expressiveness', value: 3 }, { expressiveness: null }, {}),
+  null,
+  'tracking-only expressiveness has no meter band',
+);
 var customEm = L.cellMeter(
   { key: 'pitch_expressiveness', value: 4 },
   { expressiveness: { low: 2.5, high: 5 } },
