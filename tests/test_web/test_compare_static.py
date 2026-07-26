@@ -50,7 +50,11 @@ def test_app_routes_the_compare_deep_link() -> None:
     assert "if (arg !== currentSessionId) loadSession(arg)" in source
 
 
-def test_compare_exit_invalidates_a_pending_fetch() -> None:
+def test_compare_exit_invalidates_only_a_real_compare_teardown() -> None:
+    """exitCompare bumps the shared load generation only when a compare was
+    actually active: an unconditional bump also cancelled unrelated in-flight
+    single-session/job loads on every bare route change. openCompare claims
+    its own generation, so a new compare still supersedes any pending load."""
     source = (STATIC_DIR / "app.js").read_text()
     exit_compare = source[
         source.index("function exitCompare()") : source.index("async function openCompare")
@@ -59,9 +63,10 @@ def test_compare_exit_invalidates_a_pending_fetch() -> None:
         source.index("async function openCompare") : source.index("window.VocalAnalyzerApp")
     ]
 
-    generation_bump = "window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;"
-    assert generation_bump in exit_compare
-    assert open_compare.index("exitCompare();") < open_compare.index("const loadToken")
+    bump = exit_compare.index("window.__studioLoadGeneration = (window.__studioLoadGeneration")
+    assert exit_compare.index("if (wasActive)") < bump
+    assert "const loadToken = (window.__studioLoadGeneration || 0) + 1;" in open_compare
+    assert "window.__studioLoadGeneration = loadToken;" in open_compare
     assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in open_compare
 
 
