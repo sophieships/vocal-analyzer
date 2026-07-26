@@ -80,6 +80,11 @@ def atomic_write_text(
         # Open with a real fd so the data is fsync'd before the rename.
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, create_mode)
         try:
+            if file_mode is not None and hasattr(os, "fchmod"):
+                # Belt for the unlink above failing (e.g. no directory write
+                # permission): if the open reused a stale permissive inode,
+                # narrow it before a single sensitive byte is written.
+                os.fchmod(fd, file_mode)
             # fdopen takes ownership of fd; the ``with`` then closes it exactly
             # once. If fdopen itself raises, ownership never transfers, so close
             # the raw fd here to avoid a leak.

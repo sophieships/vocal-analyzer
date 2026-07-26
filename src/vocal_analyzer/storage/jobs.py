@@ -49,6 +49,8 @@ def _legacy_tombstone_job_id(name: str) -> str | None:
         return None
     if version != "v1" or len(token) != 32 or not encoded:
         return None
+    if any(char not in "0123456789abcdef" for char in token):
+        return None
     try:
         padding = "=" * (-len(encoded) % 4)
         return urlsafe_b64decode(encoded + padding).decode("utf-8")
@@ -822,9 +824,13 @@ class JobStore:
                 exc_info=True,
             )
             return
-        row = self._connect().execute(
-            "SELECT 1 FROM jobs WHERE id = ?", (job_dir.name,)
-        ).fetchone()
+        # The re-check takes the write reservation: a plain read would not
+        # wait for a concurrent create()'s open transaction, and could rmtree
+        # the new job's files in the moment before its row commits.
+        with self._transaction() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM jobs WHERE id = ?", (job_dir.name,)
+            ).fetchone()
         if row is not None:
             # The id was re-created between the row delete and the rename.
             # Hand the directory back; if the new job already recreated its
@@ -888,7 +894,18 @@ class JobStore:
                 logger.warning("Could not inspect the jobs directory.", exc_info=True)
                 return
             trash = [
-                path for path in entries if path.is_dir() and _TRASH_INFIX in path.name
+                path
+                for path in entries
+                if path.is_dir()
+                and _TRASH_INFIX in path.name
+                # A row under the exact directory name means this is a live
+                # job that happens to contain the infix (only possible via a
+                # caller-provided id), never our trash: our nonce suffix is
+                # appended to an id that had no row left.
+                and conn.execute(
+                    "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
+                ).fetchone()
+                is None
             ]
             orphans = [
                 path
@@ -903,19 +920,33 @@ class JobStore:
                 is None
             ]
             index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
-        if orphans and index_rows == 0:
+        index_looks_lost = len(orphans) > index_rows
+        if orphans and index_looks_lost:
+            # More rowless blobbed directories than indexed jobs is the shape
+            # of a lost/deleted jobs.db (normal delete residue is a handful of
+            # directories under a larger index), and it stays refused even
+            # after a few new recordings re-populate the index.
             logger.error(
-                "Refusing to reclaim %d job directories: the index has no rows, "
-                "which looks like a lost jobs.db rather than delete residue. "
-                "Run 'vocal-analyzer migrate --rebuild-index' to restore the "
-                "index first.",
+                "Refusing to reclaim %d job directories against an index of "
+                "%d rows: this looks like a lost jobs.db rather than delete "
+                "residue. Run 'vocal-analyzer migrate --rebuild-index' to "
+                "restore the index first.",
                 len(orphans),
+                index_rows,
             )
             orphans = []
         for path in trash:
             self._remove_trash(path)
         if legacy_queue.is_dir():
-            self._reclaim_legacy_tombstones(legacy_queue)
+            # The same lost-index caution applies to the retired queue: its
+            # restore decision needs the rows the lost index would have held.
+            if index_looks_lost:
+                logger.error(
+                    "Deferring legacy deletion-queue reclaim until the index "
+                    "is restored."
+                )
+            else:
+                self._reclaim_legacy_tombstones(legacy_queue)
         for path in orphans:
             self._remove_job_dir(path)
 

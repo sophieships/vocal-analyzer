@@ -47,7 +47,8 @@ def test_app_routes_the_compare_deep_link() -> None:
     assert "window.vaCompareLogic.parseCompareArg(arg)" in source
     assert "openCompare(cmp.aId, cmp.bId)" in source
     # The single-session path is preserved for non-compare args.
-    assert "if (arg !== currentSessionId) loadSession(arg)" in source
+    assert "if (arg !== currentSessionId) {" in source
+    assert "loadSession(arg);" in source
 
 
 def test_compare_exit_invalidates_only_a_real_compare_teardown() -> None:
@@ -68,6 +69,17 @@ def test_compare_exit_invalidates_only_a_real_compare_teardown() -> None:
     assert "const loadToken = (window.__studioLoadGeneration || 0) + 1;" in open_compare
     assert "window.__studioLoadGeneration = loadToken;" in open_compare
     assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in open_compare
+
+    # Re-asserting the already-open session (rail A -> B -> A before B's
+    # fetch resolves) must cancel the in-flight load: applyRoute skips the
+    # re-load when arg === currentSessionId, so its else-branch owns the bump.
+    apply_route = source[source.index("function applyRoute") : source.index("function exitCompare")]
+    same_session = apply_route.index("if (arg !== currentSessionId)")
+    else_bump = apply_route.index(
+        "window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;",
+        same_session,
+    )
+    assert else_bump > same_session
 
 
 def test_deleting_a_compare_half_does_not_error_the_surface() -> None:

@@ -131,6 +131,40 @@ def test_atomic_write_text_private_mode_is_private_during_the_write(
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
+def test_atomic_write_text_private_mode_survives_an_unremovable_stale_temp(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even when the pre-open unlink of a permissive stale temp fails, the
+    reused inode is narrowed (fchmod on the fd) before any payload byte is
+    written."""
+    target = tmp_path / "private.json"
+    stale = tmp_path / "private.json.tmp"
+    stale.write_text("old")
+    stale.chmod(0o666)
+    real_unlink = Path.unlink
+
+    def stubborn_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self == stale:
+            raise PermissionError("simulated: cannot remove stale temp")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", stubborn_unlink)
+    observed: list[int] = []
+    real_fsync = os.fsync
+
+    def spy_fsync(fd: int) -> None:
+        observed.append(stat.S_IMODE(stale.stat().st_mode))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", spy_fsync)
+
+    atomic_write_text(target, "{}\n", file_mode=0o600)
+
+    assert observed == [0o600]
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+
+
 def test_atomic_write_text_keeps_original_when_replace_fails(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

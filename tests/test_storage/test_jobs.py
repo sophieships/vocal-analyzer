@@ -581,6 +581,87 @@ def test_sweep_refuses_to_run_against_an_empty_index(tmp_path: Path) -> None:
     assert (tmp_path / "jobs" / "sess1" / "job.json").exists()
 
 
+def test_sweep_stays_refused_after_a_few_new_recordings(tmp_path: Path) -> None:
+    """The lost-index guard must not re-arm the moment one new job exists:
+    refusal is proportional (more rowless blobbed dirs than indexed jobs),
+    so recovering users don't lose everything to the next daily sweep."""
+    store = JobStore(tmp_path)
+    for job_id in ("old0", "old1", "old2"):
+        store.create(Job.new(id=job_id, input={}))
+    del store
+    (tmp_path / "jobs.db").unlink()
+
+    reopened = JobStore(tmp_path)
+    reopened.create(Job.new(id="fresh1", input={}))
+    reopened.sweep_orphan_job_dirs()
+
+    for job_id in ("old0", "old1", "old2"):
+        assert (tmp_path / "jobs" / job_id / "job.json").exists(), job_id
+
+
+def test_sweep_defers_legacy_queue_reclaim_when_the_index_looks_lost(
+    tmp_path: Path,
+) -> None:
+    """Legacy-tombstone restore decisions need the rows a lost index would
+    have held; with the index looking lost, the queue is left untouched."""
+    from base64 import urlsafe_b64encode
+
+    store = JobStore(tmp_path)
+    for job_id in ("sess0", "sess1"):
+        store.create(Job.new(id=job_id, input={}))
+    legacy = tmp_path / "jobs" / ".delete-tombstones"
+    legacy.mkdir()
+    encoded = urlsafe_b64encode(b"interrupted1").decode("ascii").rstrip("=")
+    entry = legacy / f"v1-{'0' * 32}-{encoded}"
+    entry.mkdir()
+    (entry / "job.json").write_text("{}")
+    del store
+    (tmp_path / "jobs.db").unlink()
+
+    reopened = JobStore(tmp_path)
+    reopened.sweep_orphan_job_dirs()
+
+    assert (entry / "job.json").exists()
+
+
+def test_sweep_never_mistakes_a_live_job_for_trash(tmp_path: Path) -> None:
+    """A caller-provided id containing the trash infix (possible via migrate,
+    which preserves history ids) must not be reclaimed as trash while its
+    row lives."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legit.deleting-user", input={}))
+
+    store.sweep_orphan_job_dirs()
+
+    assert store.get("legit.deleting-user") is not None
+    assert (tmp_path / "jobs" / "legit.deleting-user" / "job.json").exists()
+
+
+def test_legacy_tombstone_names_require_a_hex_nonce(tmp_path: Path) -> None:
+    """Only names the old code could have produced decode: a 32-char
+    non-hex token is not a tombstone and must never be 'restored' as a
+    live job's directory."""
+    import shutil as shutil_module
+    from base64 import urlsafe_b64encode
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="target1", input={}))
+    # The row survives but the live dir is gone — the exact shape in which a
+    # DECODED entry would be restored onto target1's path.
+    shutil_module.rmtree(tmp_path / "jobs" / "target1")
+    legacy = tmp_path / "jobs" / ".delete-tombstones"
+    legacy.mkdir()
+    encoded = urlsafe_b64encode(b"target1").decode("ascii").rstrip("=")
+    impostor = legacy / f"v1-{'z' * 32}-{encoded}"
+    impostor.mkdir()
+    (impostor / "job.json").write_text("{}")
+
+    store.sweep_orphan_job_dirs()
+
+    assert not legacy.exists()
+    assert not (tmp_path / "jobs" / "target1").exists()
+
+
 def test_removed_dir_is_handed_back_when_the_id_is_recreated(tmp_path: Path) -> None:
     """The rename-then-recheck guard: if a create re-claimed the id between
     a committed row delete and the deferred cleanup, the directory goes back

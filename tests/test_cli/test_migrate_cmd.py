@@ -191,6 +191,32 @@ def test_rebuild_index_preserves_existing_job_blobs(tmp_path: Path) -> None:
     assert JobStore(tmp_path).get("post-migration") is not None
 
 
+def test_rebuild_index_skips_deferred_deletion_trash(tmp_path: Path) -> None:
+    """A '<id>.deleting-<nonce>' directory is a delete awaiting its rmtree;
+    re-indexing its blob would resurrect an unplayable session row that the
+    next sweep then strands (it removes the trash but not the row)."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="keeper01", input={}))
+    trash = tmp_path / "jobs" / "dead0001.deleting-cafef00d"
+    trash.mkdir()
+    (trash / "job.json").write_text(
+        (tmp_path / "jobs" / "keeper01" / "job.json").read_text().replace("keeper01", "dead0001")
+    )
+    (tmp_path / "history.json").write_text("[]")
+
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    rebuilt = JobStore(tmp_path)
+    assert rebuilt.get("keeper01") is not None
+    assert rebuilt.get("dead0001") is None
+
+
 def test_rebuild_index_restores_db_when_store_init_fails(
     tmp_path: Path,
     monkeypatch,

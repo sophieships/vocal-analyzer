@@ -12,7 +12,12 @@ import typer
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
-from vocal_analyzer.storage.jobs import Job, JobStore, UnsupportedSchemaVersionError
+from vocal_analyzer.storage.jobs import (
+    _TRASH_INFIX,
+    Job,
+    JobStore,
+    UnsupportedSchemaVersionError,
+)
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 WEB_SCHEMA_VERSION = "2"
@@ -270,6 +275,12 @@ def migrate_storage(
 
                 for job_path in sorted((root / "jobs").glob("*/job.json")):
                     job_id = job_path.parent.name
+                    if _TRASH_INFIX in job_id:
+                        # Deferred-deletion trash awaiting its rmtree: its blob
+                        # describes a job the user already deleted, and
+                        # re-indexing it would resurrect an unplayable session
+                        # (the next sweep removes the trash but not the row).
+                        continue
                     if job_id in indexed_ids:
                         continue
                     try:

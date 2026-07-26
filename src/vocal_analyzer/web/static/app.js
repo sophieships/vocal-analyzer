@@ -1322,7 +1322,15 @@
         openCompare(cmp.aId, cmp.bId);
       } else {
         exitCompare();
-        if (arg !== currentSessionId) loadSession(arg);
+        if (arg !== currentSessionId) {
+          loadSession(arg);
+        } else {
+          // Re-asserting the already-open session (rail A -> B -> A before
+          // B's fetch resolves, or Back) must cancel any in-flight load:
+          // without this bump the pane would keep B's late paint under A's
+          // hash, and the skip above means nothing re-loads A.
+          window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;
+        }
       }
     } else {
       // Any bare/other route (including bare #analyze) leaves compare mode.
