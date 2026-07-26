@@ -12,19 +12,14 @@ from pathlib import Path
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
-def test_home_similarity_trajectory_is_optional_and_nonfatal() -> None:
+def test_home_similarity_trajectory_failure_is_nonfatal() -> None:
+    """The trajectory fetch may fail (optional extra, legacy server); Home
+    must catch and log rather than break the session list. The rendered
+    optional-enrichment behavior (toggle, copy, no band shading) is covered
+    by the jsdom tests in test_home_practice_dom.py."""
     source = (STATIC_DIR / "home.js").read_text()
-    api_source = (STATIC_DIR / "api-client.js").read_text()
 
-    assert "similarityTrajectory: (reference = 'earliest')" in api_source
-    assert "getJson(api.similarityTrajectory())" in source
-    assert "M.similaritySeries(ctx.state.similarityTrajectory)" in source
-    assert "if (hasSimilarity)" in source
     assert "Home: failed to load similarity trajectory" in source
-    assert "not a gender score" in source
-    load = source[source.index("function loadSessions()") : source.index("function uploadFiles")]
-    assert "return getJson(api.listSessions())" in load
-    assert "Promise.allSettled([" not in load
 
 
 def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() -> None:
@@ -47,6 +42,10 @@ def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() ->
     ]
     assert "var meterMax = Math.max(" in channel_cell
     assert "rawBand ? rawBand[1] : channel.max" in channel_cell
+    # ...and symmetrically below: a band low edited under the display span
+    # (the editor's clamp domain is wider on both sides) must stay visible.
+    assert "var meterMin = Math.min(" in channel_cell
+    assert "rawBand ? rawBand[0] : channel.min" in channel_cell
 
 
 def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
@@ -267,18 +266,12 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "if (state.suppressRender) return;" in render_body
 
     activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # First visit: prefs remain a hard gate; other boot data may time out. A
-    # wedged preference read surfaces recovery UI without revealing defaults.
-    assert "var bootFetches = Promise.allSettled([" in activate
-    assert "loadSessions(), loadPractice(), loadDisplayConfig()," in activate
-    assert "var bootReady = Promise.race([" in activate
-    assert "new Promise(function (resolve) { setTimeout(resolve, 4000); })" in activate
-    assert "var prefsTimer = setTimeout(function ()" in activate
-    assert "}, 10000);" in activate
+    # First visit: prefs remain a hard gate (a wedged read surfaces recovery
+    # UI without revealing defaults). The gate's observable behavior — loader
+    # held until delayed prefs resolve, then one content paint — is pinned by
+    # the jsdom test test_home_waits_for_delayed_vtl_preferences_before_content_paint;
+    # these assert only the pieces with no behavioral coverage.
     assert "state.prefsError" in activate
-    assert "return bootReady.then(reveal);" in activate
-    assert "Promise.allSettled([prefs" not in activate
-    assert "setTimeout(reveal" not in activate
     assert "P.load()" in activate
     assert "syncHomePrefs(loaded)" in activate
     assert "state.paintedResonanceUnit !== state.resonanceUnit" in activate

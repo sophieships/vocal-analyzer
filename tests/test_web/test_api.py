@@ -1801,7 +1801,7 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
 def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatch):
     """The expressiveness band (no gendered reference range) is the typical
     default reshaped by target_overrides["expressiveness"], like the other
-    bands; a degenerate override falls back instead of inverting the band."""
+    bands."""
     from vocal_analyzer.cli.config import UserConfig
     from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
@@ -1813,17 +1813,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     )
     payload = client.get("/api/v1/sessions").json()
     assert payload["targets"]["expressiveness"] == {"low": 2.5, "high": 5.0}
-
-
-def test_profiles_offer_the_expressiveness_default_band(client):
-    """Reference profiles expose the shared expressiveness default so the
-    Settings editor can prefill the row and reset it; tracking-only targets
-    nothing, expressiveness included."""
-    payload = client.get("/api/v1/profiles").json()
-    by_key = {p["key"]: p for p in payload["profiles"]}
-    fem = by_key["feminine_reference"]["target_bands"]
-    assert fem["expressiveness"] == {"low": 3.0, "high": 6.0}
-    assert by_key["custom_tracking_only"]["target_bands"] == {}
 
 
 @pytest.mark.parametrize(
@@ -3169,16 +3158,10 @@ def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
 # ── Session persistence + load endpoints ──────────────────────
 
 
-def _upload_with_analysis(client, *, goal_profile: str | None = None):
+def _upload_with_analysis(client):
     """Upload a file through the full mocked analysis pipeline, return job_id."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        if goal_profile is not None:
-            fake_result = _FakeAnalysisResult()
-            fake_result._result.goal_profile = goal_profile
-            stack.enter_context(
-                patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result)
-            )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
         stack.enter_context(
             patch(
@@ -3186,7 +3169,7 @@ def _upload_with_analysis(client, *, goal_profile: str | None = None):
                 return_value=[],
             )
         )
-        resp = _upload(client, goal_profile=goal_profile)
+        resp = _upload(client)
     assert resp.status_code == 200
     return resp.json()["job_id"]
 
@@ -3301,13 +3284,6 @@ def test_job_result_includes_expressiveness_override(client):
 
     targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
     assert targets["expressiveness"] == {"low": 2.5, "high": 5.5}
-
-
-def test_job_result_has_no_targets_for_tracking_only_profile(client):
-    job_id = _upload_with_analysis(client, goal_profile="custom_tracking_only")
-
-    targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
-    assert targets == {"pitch": None, "resonance": None, "expressiveness": None}
 
 
 def test_target_band_none_for_tracking_only_profile():

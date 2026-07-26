@@ -115,20 +115,14 @@ def test_prior_override_frames_are_excluded_from_rolling_pitch() -> None:
     assert metrics.percentage_voiced == 1.0
 
 
-def test_prior_override_voicing_still_counts_as_acoustic_voicing() -> None:
+@pytest.mark.parametrize("ambiguous_f0", [340.0, None])
+def test_ambiguous_voicing_counts_acoustically_without_exposing_its_f0(
+    ambiguous_f0: float | None,
+) -> None:
+    """An ambiguous frame proves voicing (percentage_voiced) but its F0 —
+    whether held or hidden — never reaches the pitch distributions."""
     stats = RollingPitchStats(window_duration_s=1.0, min_voiced_frames=2)
-    stats.add(0.00, _voiced(340.0, prior_override=True))
-    stats.add(0.02, _unvoiced())
-
-    metrics = stats.rolling_metrics()
-
-    assert metrics.median_f0_hz is None
-    assert metrics.percentage_voiced == 0.5
-
-
-def test_ambiguous_voicing_can_count_without_exposing_an_uncorroborated_f0() -> None:
-    stats = RollingPitchStats(window_duration_s=1.0, min_voiced_frames=2)
-    stats.add(0.00, PitchEstimate(None, 0.6, True, 0.080, prior_override=True))
+    stats.add(0.00, PitchEstimate(ambiguous_f0, 0.6, True, 0.080, prior_override=True))
     stats.add(0.02, _unvoiced())
 
     metrics = stats.rolling_metrics()

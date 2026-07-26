@@ -822,19 +822,17 @@ def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
 
 
 def test_practice_keeps_ambiguous_pitch_on_gauge_but_out_of_scoring() -> None:
+    """The split is: display consumers get the contextual reading (gauge
+    holds), scoring/saved consumers get the eligible one. The observable
+    recap behavior is pinned by the DOM golden
+    test_practice_ambiguous_pitch_is_absent_from_recap_scoring; the two
+    asserts here cover the display-side wiring nothing else exercises."""
     source = (STATIC_DIR / "practice.js").read_text()
     handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
 
-    assert "var pitchAmbiguous = L.pitchAmbiguous(frame);" in handle
     assert "var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;" in handle
     # The display reducer receives the contextual reading so the gauge holds.
     assert "pitchDisplay.update(nowMs, voicedF0)" in handle
-    # Every scoring/saved consumer receives the eligible reading instead.
-    assert "state.trace.push(scoredPitchF0);" in handle
-    assert "pitchCenter.update(nowMs, scoredPitchF0)" in handle
-    assert "state.pitchScoredS += frameS;" in handle
-    assert "state.pitchSamples.push(scoredPitchF0);" in handle
-    assert "ingestExerciseScore(packet.exercise, scoredPitchF0 != null)" in handle
 
 
 def test_practice_start_is_single_shot_through_the_startup_window() -> None:

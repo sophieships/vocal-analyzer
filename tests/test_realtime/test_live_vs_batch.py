@@ -13,8 +13,6 @@ from vocal_analyzer.engine.pitch import (
 from vocal_analyzer.engine.sibilants import (
     FRAME_DURATION_S,
     HOP_DURATION_S,
-    build_sibilant_frame_view,
-    decide_sibilant_candidate_frame,
     extract_sibilant_moments,
 )
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
@@ -73,6 +71,9 @@ def test_live_pitch_distribution_tracks_batch_pitch_on_vowel_fixture() -> None:
 
 
 def test_streaming_sibilants_track_batch_sibilants_on_fricative_fixture() -> None:
+    """Drives the production ``add_samples`` path — rolling in-window peak
+    rather than a precomputed global one — so drift between the streaming
+    gate and batch analysis is caught here, not just view-level parity."""
     fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.300, amplitude=0.4)
     batch = extract_sibilant_moments(
         _sound(fixture.samples, fixture.sample_rate_hz),
@@ -82,30 +83,14 @@ def test_streaming_sibilants_track_batch_sibilants_on_fricative_fixture() -> Non
 
     frame_size = round(FRAME_DURATION_S * fixture.sample_rate_hz)
     hop_size = round(HOP_DURATION_S * fixture.sample_rate_hz)
-    views = []
-    for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
-        view = build_sibilant_frame_view(
-            fixture.samples[start : start + frame_size].astype(np.float64),
-            float(fixture.sample_rate_hz),
-            start_time_s=start / fixture.sample_rate_hz,
-        )
-        if view is not None:
-            views.append(view)
-    peak_high_power = max(view.high_power for view in views)
     accumulator = StreamingSibilantAccumulator(
         sample_rate_hz=fixture.sample_rate_hz,
         window_duration_s=1.0,
     )
-    for view in views:
-        candidate = decide_sibilant_candidate_frame(
-            view,
-            peak_high_power=peak_high_power,
-            voiced_times=np.array([]),
-        )
-        accumulator.add_decision(
-            start_time_s=view.start_time,
-            end_time_s=view.end_time,
-            candidate=candidate,
+    for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
+        accumulator.add_samples(
+            fixture.samples[start : start + frame_size].astype(np.float64),
+            start_time_s=start / fixture.sample_rate_hz,
         )
 
     live = accumulator.metrics()

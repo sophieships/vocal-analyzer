@@ -1,28 +1,14 @@
 """Tests for realtime streaming sibilant accumulation."""
 
-import numpy as np
-import parselmouth
 import pytest
 
 from tests.helpers.streaming_audio import fricative_like_noise
-from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
     FRAME_DURATION_S,
     HOP_DURATION_S,
     SibilantCandidateFrame,
-    build_sibilant_frame_view,
-    decide_sibilant_candidate_frame,
-    extract_sibilant_moments,
 )
 from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
-
-
-def _voiced_info() -> VoicedFrameInfo:
-    return VoicedFrameInfo(
-        voiced_times=np.array([]),
-        voiced_mask=np.array([], dtype=bool),
-        total_frames=0,
-    )
 
 
 def _candidate(start: float, *, end: float | None = None) -> SibilantCandidateFrame:
@@ -60,61 +46,6 @@ def _accumulator_with_segments(segment_count: int) -> StreamingSibilantAccumulat
             start = round(start + HOP_DURATION_S, 6)
         start = round(start + 0.05, 6)  # break the segment with a wide gap
     return accumulator
-
-
-def _stream_fricative_metrics():
-    fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.3, amplitude=0.4)
-    sample_rate_hz = fixture.sample_rate_hz
-    frame_size = round(FRAME_DURATION_S * sample_rate_hz)
-    hop_size = round(HOP_DURATION_S * sample_rate_hz)
-    views = []
-    for start in range(0, len(fixture.samples) - frame_size + 1, hop_size):
-        frame = fixture.samples[start : start + frame_size]
-        view = build_sibilant_frame_view(
-            frame.astype(np.float64),
-            float(sample_rate_hz),
-            start_time_s=start / sample_rate_hz,
-        )
-        if view is not None:
-            views.append(view)
-    peak_high_power = max(view.high_power for view in views)
-
-    accumulator = StreamingSibilantAccumulator(
-        sample_rate_hz=sample_rate_hz,
-        window_duration_s=1.0,
-    )
-    for view in views:
-        candidate = decide_sibilant_candidate_frame(
-            view,
-            peak_high_power=peak_high_power,
-            voiced_times=np.array([]),
-        )
-        accumulator.add_decision(
-            start_time_s=view.start_time,
-            end_time_s=view.end_time,
-            candidate=candidate,
-        )
-
-    sound = parselmouth.Sound(
-        fixture.samples.astype(float),
-        sampling_frequency=sample_rate_hz,
-    )
-    batch = extract_sibilant_moments(sound, _voiced_info())
-    assert batch is not None
-    return accumulator.metrics(), batch
-
-
-def test_streaming_aggregate_is_close_to_batch_on_fricative_fixture() -> None:
-    metrics, batch = _stream_fricative_metrics()
-
-    assert metrics.confidence == "low"
-    assert metrics.reasons == ("trailing_window",)
-    assert metrics.segment_count == batch.segment_count
-    assert metrics.total_duration_s == pytest.approx(batch.total_duration_s, abs=0.001)
-    assert metrics.center_of_gravity_hz == pytest.approx(batch.center_of_gravity_hz, abs=0.1)
-    assert metrics.spread_hz == pytest.approx(batch.spread_hz, abs=0.1)
-    assert metrics.skewness == pytest.approx(batch.skewness, abs=0.001)
-    assert metrics.kurtosis == pytest.approx(batch.kurtosis, abs=0.001)
 
 
 def test_segment_boundaries_are_stable_across_packet_splits() -> None:
