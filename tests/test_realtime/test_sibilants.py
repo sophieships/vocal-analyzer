@@ -176,6 +176,49 @@ def test_no_candidate_window_returns_unavailable_reason() -> None:
     assert metrics.total_duration_s == 0.0
 
 
+def test_metrics_reuses_cached_segment_aggregate_until_candidates_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import vocal_analyzer.realtime.sibilants as sibilants_module
+
+    accumulator = _accumulator_with_segments(1)
+    calls = 0
+    original = sibilants_module.form_sibilant_segments
+
+    def count_segment_rebuilds(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(sibilants_module, "form_sibilant_segments", count_segment_rebuilds)
+
+    first = accumulator.metrics()
+    assert accumulator.metrics() is first
+    assert calls == 1
+
+    # A non-candidate frame advances time without changing aggregate inputs.
+    next_start = 1.0
+    accumulator.add_decision(
+        start_time_s=next_start,
+        end_time_s=next_start + FRAME_DURATION_S,
+        candidate=None,
+    )
+    assert accumulator.metrics() is first
+    assert calls == 1
+
+    # Once advancing time expires the cached candidates, the aggregate must be
+    # rebuilt and report that the window no longer contains enough signal.
+    expired_start = 11.0
+    accumulator.add_decision(
+        start_time_s=expired_start,
+        end_time_s=expired_start + FRAME_DURATION_S,
+        candidate=None,
+    )
+    expired = accumulator.metrics()
+    assert calls == 2
+    assert expired.confidence == "unavailable"
+
+
 def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=12_000)
 
@@ -209,6 +252,81 @@ def test_raw_frame_candidate_helper_rejects_low_rate_and_accepts_frication() -> 
     )
     assert candidate is not None
     assert candidate.center_of_gravity_hz > 4_500.0
+
+
+def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
+    sample_rate_hz = 44_100
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=FRAME_DURATION_S,
+        amplitude=0.4,
+    )
+    accumulator = StreamingSibilantAccumulator(
+        sample_rate_hz=sample_rate_hz,
+        window_duration_s=1.0,
+    )
+
+    loud = accumulator.add_samples(fixture.samples, start_time_s=0.0)
+    assert loud is not None
+
+    # Isolated classification self-peaks and accepts this spectral shape, but
+    # the streaming path must compare it with the loud frame still in-window.
+    quiet_samples = fixture.samples * 0.001
+    assert (
+        sibilant_candidate_from_samples(
+            quiet_samples,
+            sample_rate_hz=sample_rate_hz,
+            start_time_s=loud.end_time,
+        )
+        is not None
+    )
+    assert (
+        accumulator.add_samples(
+            quiet_samples,
+            start_time_s=loud.end_time,
+        )
+        is None
+    )
+
+
+def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
+    sample_rate_hz = 44_100
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=FRAME_DURATION_S,
+        amplitude=0.4,
+    )
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
+    frame_center_s = len(fixture.samples) / sample_rate_hz / 2.0
+
+    candidate = accumulator.add_samples(
+        fixture.samples,
+        start_time_s=0.0,
+        voiced_times=np.array([frame_center_s]),
+    )
+
+    assert candidate is None
+
+
+def test_add_samples_rejects_bad_timing_before_mutating_peak_state() -> None:
+    sample_rate_hz = 44_100
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=FRAME_DURATION_S,
+        amplitude=0.4,
+    )
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
+    first = accumulator.add_samples(fixture.samples, start_time_s=1.0)
+    assert first is not None
+
+    with pytest.raises(ValueError, match="monotonic"):
+        accumulator.add_samples(fixture.samples * 1_000.0, start_time_s=0.5)
+
+    next_candidate = accumulator.add_samples(
+        fixture.samples,
+        start_time_s=first.end_time,
+    )
+    assert next_candidate is not None
 
 
 def test_accumulator_rejects_invalid_or_non_monotonic_decisions() -> None:

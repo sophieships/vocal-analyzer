@@ -29,10 +29,7 @@ from vocal_analyzer.realtime.resampling import StreamingDecimator
 from vocal_analyzer.realtime.resonance import StreamingResonanceAccumulator
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
 from vocal_analyzer.realtime.rolling_stats import RollingPitchStats
-from vocal_analyzer.realtime.sibilants import (
-    StreamingSibilantAccumulator,
-    sibilant_candidate_from_samples,
-)
+from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 # Per-metric analysis windows. Each trades update cadence against estimator
 # variance: the scheduler fires every packet, but each estimator reads a
@@ -268,7 +265,7 @@ class StreamingAnalyzer:
             pitch = self._estimate_pitch_if_enabled(end_sample)
             frame = self._frame_metrics(position.timestamp_s, levels, pitch)
             rolling = self._rolling_metrics_if_enabled(position.timestamp_s, pitch)
-            sibilants = self._sibilants_if_enabled(end_sample)
+            sibilants = self._sibilants_if_enabled(end_sample, pitch)
             quality = self._quality_if_enabled(end_sample)
             resonance = self._resonance_if_enabled(frame_samples)
             exercise = self._exercise_score(position.timestamp_s, frame, resonance)
@@ -433,21 +430,26 @@ class StreamingAnalyzer:
         self._rolling_pitch.add(timestamp_s, pitch)
         return self._rolling_pitch.rolling_metrics()
 
-    def _sibilants_if_enabled(self, end_sample: int) -> RealtimeSibilantEstimate | None:
+    def _sibilants_if_enabled(
+        self,
+        end_sample: int,
+        pitch: PitchEstimate | None,
+    ) -> RealtimeSibilantEstimate | None:
         if "sibilants" not in self.config.enabled_metrics:
             return None
         frame = self._buffer.window_ending_at(end_sample, SIBILANT_FRAME_S)
         start_sample = max(0, end_sample - len(frame))
         start_time_s = start_sample / self.config.sample_rate_hz
-        candidate = sibilant_candidate_from_samples(
-            frame,
-            sample_rate_hz=self.config.sample_rate_hz,
-            start_time_s=start_time_s,
+        frame_center_s = start_time_s + (len(frame) / self.config.sample_rate_hz / 2.0)
+        voiced_times = (
+            np.array([frame_center_s], dtype=np.float64)
+            if pitch is not None and pitch.voiced
+            else np.array([], dtype=np.float64)
         )
-        self._sibilants.add_decision(
+        self._sibilants.add_samples(
+            frame,
             start_time_s=start_time_s,
-            end_time_s=start_time_s + (len(frame) / self.config.sample_rate_hz),
-            candidate=candidate,
+            voiced_times=voiced_times,
         )
         return self._sibilants.metrics()
 

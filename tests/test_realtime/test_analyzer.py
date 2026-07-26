@@ -20,6 +20,7 @@ from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.pitch import PitchEstimate
+from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 
 def _exercise():
@@ -655,7 +656,11 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
         raise AssertionError("disabled preview module should not run")
 
     monkeypatch.setattr(analyzer_module, "estimate_f0", fail)
-    monkeypatch.setattr(analyzer_module, "sibilant_candidate_from_samples", fail)
+    monkeypatch.setattr(
+        analyzer_module.StreamingSibilantAccumulator,
+        "add_samples",
+        fail,
+    )
     monkeypatch.setattr(analyzer_module, "estimate_live_quality", fail)
     # Resonance now runs through a decimator + accumulator constructed only when
     # the metric is enabled; a levels-only analyzer must construct neither.
@@ -678,6 +683,52 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     assert packets[0].sibilants is None
     assert packets[0].quality is None
     assert packets[0].resonance is None
+
+
+def test_sibilant_classifier_receives_live_voicing_context(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import vocal_analyzer.realtime.analyzer as analyzer_module
+
+    observed_voiced_times: list[np.ndarray] = []
+
+    def capture_voicing(
+        _accumulator: StreamingSibilantAccumulator,
+        _frame: np.ndarray,
+        *,
+        start_time_s: float,
+        voiced_times: np.ndarray | None = None,
+    ) -> None:
+        assert start_time_s >= 0
+        assert voiced_times is not None
+        observed_voiced_times.append(voiced_times)
+        return None
+
+    monkeypatch.setattr(
+        analyzer_module.StreamingSibilantAccumulator,
+        "add_samples",
+        capture_voicing,
+    )
+    fixture = sine_wave(
+        frequency_hz=180.0,
+        sample_rate_hz=44_100,
+        duration_s=0.120,
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=fixture.sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "sibilants"),
+        )
+    )
+
+    packets = analyzer.accept_samples(
+        fixture.samples,
+        sample_rate_hz=fixture.sample_rate_hz,
+        timestamp_s=0.0,
+    )
+
+    assert packets
+    assert any(len(times) == 1 for times in observed_voiced_times)
 
 
 def test_streaming_analyzer_rejects_sample_rate_mismatch_and_bad_samples() -> None:
