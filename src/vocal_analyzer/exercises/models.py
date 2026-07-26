@@ -34,6 +34,7 @@ ExerciseReasonCode: TypeAlias = Literal[
     "unvoiced",
     "missing_metric",
     "live_preview",
+    "pitch_ambiguous",
     "experimental_resonance",
 ]
 
@@ -65,6 +66,7 @@ VALID_EXERCISE_REASONS: Final[tuple[ExerciseReasonCode, ...]] = (
     "unvoiced",
     "missing_metric",
     "live_preview",
+    "pitch_ambiguous",
     "experimental_resonance",
 )
 

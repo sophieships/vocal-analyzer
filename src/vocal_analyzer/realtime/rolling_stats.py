@@ -25,6 +25,7 @@ class PitchFrame:
     voiced: bool
     confidence: float
     window_duration_s: float
+    ambiguous: bool = False
 
 
 class RollingPitchStats:
@@ -96,6 +97,7 @@ class RollingPitchStats:
             voiced=voiced,
             confidence=confidence,
             window_duration_s=window_duration_s,
+            ambiguous=bool(estimate.prior_override),
         )
 
     def _trim_expired(self, latest_timestamp_s: float) -> None:
@@ -111,11 +113,18 @@ def _summarize_frames(
     min_voiced_frames: int,
     success_reasons: tuple[RealtimeReasonCode, ...],
 ) -> RealtimeRollingMetrics:
-    voiced_f0 = [frame.f0_hz for frame in frames if frame.voiced and frame.f0_hz is not None]
-    confidences = [frame.confidence for frame in frames]
+    # A continuity-prior override is deliberately kept as a smooth live gauge
+    # reading, but it is not an independent acoustic decision.  Remove those
+    # frames from both sides of every distribution/voicing ratio instead of
+    # silently treating the contextual guess as observed pitch or as silence.
+    eligible = [frame for frame in frames if not frame.ambiguous]
+    voiced_f0 = [
+        frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
+    ]
+    confidences = [frame.confidence for frame in eligible]
     return _summarize_values(
         voiced_f0,
-        total_frames=len(frames),
+        total_frames=len(eligible),
         confidences=confidences,
         window_duration_s=window_duration_s,
         min_voiced_frames=min_voiced_frames,

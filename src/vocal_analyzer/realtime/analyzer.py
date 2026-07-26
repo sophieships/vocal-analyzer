@@ -402,6 +402,11 @@ class StreamingAnalyzer:
                 clipping_fraction=levels.clipping_fraction,
             )
         reasons: list[RealtimeReasonCode] = ["live_preview"]
+        if pitch.prior_override:
+            # Keep the contextual F0 for a steady gauge, but tell every
+            # downstream consumer that the frame's strongest period disagreed
+            # and therefore must not be tallied as an observed pitch.
+            reasons.append("pitch_ambiguous")
         if levels.clipping_fraction > 0:
             reasons.append("clipping_detected")
         if not pitch.voiced:
@@ -493,6 +498,7 @@ class StreamingAnalyzer:
             self.config.exercise,
             timestamp_s=timestamp_s,
             voiced=frame.voiced,
+            pitch_ambiguous="pitch_ambiguous" in frame.reasons,
             f0_hz=frame.f0_hz,
             formant_dispersion_hz=(
                 resonance.formant_dispersion_hz if resonance is not None else None

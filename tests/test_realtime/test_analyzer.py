@@ -546,6 +546,49 @@ def test_streaming_pitch_characterizes_ambiguous_octave_jump_frames(
     assert packets[8].frame.f0_hz == pytest.approx(340.0, abs=8.0)
 
 
+def test_streaming_pitch_marks_octave_jump_overrides_unscored() -> None:
+    """A deliberate octave jump may be held for display continuity, but the
+    old-octave guesses must be explicit and absent from exercise scoring."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        after.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    ambiguous = [packet for packet in packets if "pitch_ambiguous" in packet.frame.reasons]
+    assert len(ambiguous) == 5
+    voiced_ambiguous = [packet for packet in ambiguous if packet.frame.voiced]
+    assert len(voiced_ambiguous) == len(ambiguous)
+    assert all(
+        packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
+        for packet in voiced_ambiguous
+    )
+    assert all(packet.exercise is not None for packet in ambiguous)
+    assert all(packet.exercise.observed_value is None for packet in ambiguous if packet.exercise)
+    assert all(
+        "pitch_ambiguous" in packet.exercise.reasons
+        for packet in ambiguous
+        if packet.exercise
+    )
+
+    released = packets[8]
+    assert "pitch_ambiguous" not in released.frame.reasons
+    assert released.frame.f0_hz == pytest.approx(340.0, abs=8.0)
+    assert released.exercise is not None
+    assert released.exercise.observed_value == pytest.approx(340.0, abs=8.0)
+
+
 def test_streaming_pitch_prior_survives_a_within_phrase_pause() -> None:
     """The survival side of PITCH_PRIOR_MAX_SILENCE_S (the expiry side is
     pinned below): a plosive-scale pause — long enough to yield genuinely

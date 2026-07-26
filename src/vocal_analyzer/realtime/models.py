@@ -43,6 +43,7 @@ VALID_REALTIME_CONFIDENCE_LABELS: Final[tuple[RealtimeConfidenceLabel, ...]] = (
 
 RealtimeReasonCode: TypeAlias = Literal[
     "live_preview",
+    "pitch_ambiguous",
     "trailing_window",
     "warming_up",
     "insufficient_signal",
@@ -56,6 +57,7 @@ RealtimeReasonCode: TypeAlias = Literal[
 ]
 REALTIME_REASON_CODES: Final[tuple[RealtimeReasonCode, ...]] = (
     "live_preview",
+    "pitch_ambiguous",
     "trailing_window",
     "warming_up",
     "insufficient_signal",

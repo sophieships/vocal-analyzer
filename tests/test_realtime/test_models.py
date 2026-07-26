@@ -698,6 +698,7 @@ def test_metrics_reject_unknown_reason_code() -> None:
 def test_reason_codes_are_stable_analyzer_data() -> None:
     assert REALTIME_REASON_CODES == (
         "live_preview",
+        "pitch_ambiguous",
         "trailing_window",
         "warming_up",
         "insufficient_signal",

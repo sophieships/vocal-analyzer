@@ -32,6 +32,7 @@ def score_exercise_frame(
     *,
     timestamp_s: float,
     voiced: bool,
+    pitch_ambiguous: bool = False,
     f0_hz: float | None = None,
     formant_dispersion_hz: float | None = None,
 ) -> ExerciseFrameScore:
@@ -41,6 +42,9 @@ def score_exercise_frame(
     reasons: list[ExerciseReasonCode] = ["live_preview"]
     if exercise.metric == "formant_dispersion_hz":
         reasons.append("experimental_resonance")
+    if exercise.metric == "pitch_hz" and pitch_ambiguous:
+        reasons.append("pitch_ambiguous")
+        return _unscored(exercise, timestamp_s, target, reasons)
     if exercise.metric == "pitch_hz" and not voiced:
         reasons.append("unvoiced")
         return _unscored(exercise, timestamp_s, target, reasons)
