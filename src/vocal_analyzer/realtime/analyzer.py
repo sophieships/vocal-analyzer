@@ -446,15 +446,10 @@ class StreamingAnalyzer:
             if pitch is not None and pitch.voiced
             else np.array([], dtype=np.float64)
         )
-        candidate = self._sibilants.classify_samples(
+        self._sibilants.add_samples(
             frame,
             start_time_s=start_time_s,
             voiced_times=voiced_times,
-        )
-        self._sibilants.add_decision(
-            start_time_s=start_time_s,
-            end_time_s=start_time_s + (len(frame) / self.config.sample_rate_hz),
-            candidate=candidate,
         )
         return self._sibilants.metrics()
 

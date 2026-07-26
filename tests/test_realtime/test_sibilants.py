@@ -266,13 +266,8 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
         window_duration_s=1.0,
     )
 
-    loud = accumulator.classify_samples(fixture.samples, start_time_s=0.0)
+    loud = accumulator.add_samples(fixture.samples, start_time_s=0.0)
     assert loud is not None
-    accumulator.add_decision(
-        start_time_s=0.0,
-        end_time_s=loud.end_time,
-        candidate=loud,
-    )
 
     # Isolated classification self-peaks and accepts this spectral shape, but
     # the streaming path must compare it with the loud frame still in-window.
@@ -286,7 +281,7 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
         is not None
     )
     assert (
-        accumulator.classify_samples(
+        accumulator.add_samples(
             quiet_samples,
             start_time_s=loud.end_time,
         )
@@ -304,13 +299,34 @@ def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
     frame_center_s = len(fixture.samples) / sample_rate_hz / 2.0
 
-    candidate = accumulator.classify_samples(
+    candidate = accumulator.add_samples(
         fixture.samples,
         start_time_s=0.0,
         voiced_times=np.array([frame_center_s]),
     )
 
     assert candidate is None
+
+
+def test_add_samples_rejects_bad_timing_before_mutating_peak_state() -> None:
+    sample_rate_hz = 44_100
+    fixture = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=FRAME_DURATION_S,
+        amplitude=0.4,
+    )
+    accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
+    first = accumulator.add_samples(fixture.samples, start_time_s=1.0)
+    assert first is not None
+
+    with pytest.raises(ValueError, match="monotonic"):
+        accumulator.add_samples(fixture.samples * 1_000.0, start_time_s=0.5)
+
+    next_candidate = accumulator.add_samples(
+        fixture.samples,
+        start_time_s=first.end_time,
+    )
+    assert next_candidate is not None
 
 
 def test_accumulator_rejects_invalid_or_non_monotonic_decisions() -> None:

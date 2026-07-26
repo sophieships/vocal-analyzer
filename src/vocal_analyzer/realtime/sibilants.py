@@ -58,10 +58,11 @@ class StreamingSibilantAccumulator:
         """Add one frame decision and advance the trailing window."""
         start_time_s = _validate_time("start_time_s", start_time_s)
         end_time_s = _validate_time("end_time_s", end_time_s)
-        if end_time_s <= start_time_s:
-            raise ValueError("end_time_s must be greater than start_time_s")
-        if self._last_start_time_s is not None and start_time_s < self._last_start_time_s:
-            raise ValueError("start_time_s must be monotonic")
+        _validate_decision_window(
+            start_time_s,
+            end_time_s,
+            last_start_time_s=self._last_start_time_s,
+        )
         self._last_start_time_s = start_time_s
 
         was_warming_up = not self._frame_windows
@@ -82,34 +83,47 @@ class StreamingSibilantAccumulator:
             candidate=candidate,
         )
 
-    def classify_samples(
+    def add_samples(
         self,
         frame: np.ndarray,
         *,
         start_time_s: float,
         voiced_times: np.ndarray | None = None,
     ) -> SibilantCandidateFrame | None:
-        """Classify a frame against the trailing window's peak high-band power.
+        """Classify and atomically add one raw frame to the trailing window.
 
-        The caller must pass the returned decision to :meth:`add_decision` so
-        timing and aggregation advance together. ``voiced_times`` is optional
-        for callers that do not own live voicing context.
+        Timing is validated before rolling peak state changes, so a rejected
+        out-of-order frame cannot influence later decisions. ``voiced_times``
+        is optional for callers that do not own live voicing context.
         """
-        if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ:
-            return None
-        view = build_sibilant_frame_view(
-            np.asarray(frame, dtype=np.float64),
-            float(self.sample_rate_hz),
-            start_time_s=start_time_s,
+        validated_start = _validate_time("start_time_s", start_time_s)
+        samples = np.asarray(frame, dtype=np.float64)
+        end_time_s = validated_start + (len(samples) / self.sample_rate_hz)
+        _validate_decision_window(
+            validated_start,
+            end_time_s,
+            last_start_time_s=self._last_start_time_s,
         )
-        if view is None:
-            return None
-        self._track_high_power(view.end_time, view.high_power)
-        return decide_sibilant_candidate_frame(
-            view,
-            peak_high_power=self._peak_high_powers[0][1],
-            voiced_times=np.array([]) if voiced_times is None else voiced_times,
+        candidate = None
+        if self.sample_rate_hz >= MIN_SAMPLE_RATE_HZ:
+            view = build_sibilant_frame_view(
+                samples,
+                float(self.sample_rate_hz),
+                start_time_s=validated_start,
+            )
+            if view is not None:
+                self._track_high_power(view.end_time, view.high_power)
+                candidate = decide_sibilant_candidate_frame(
+                    view,
+                    peak_high_power=self._peak_high_powers[0][1],
+                    voiced_times=np.array([]) if voiced_times is None else voiced_times,
+                )
+        self.add_decision(
+            start_time_s=validated_start,
+            end_time_s=end_time_s,
+            candidate=candidate,
         )
+        return candidate
 
     def metrics(self) -> RealtimeSibilantEstimate:
         """Return the current rolling sibilant estimate."""
@@ -205,6 +219,18 @@ def _validate_time(name: str, value: float) -> float:
     if not isfinite(numeric) or numeric < 0:
         raise ValueError(f"{name} must be finite and non-negative")
     return numeric
+
+
+def _validate_decision_window(
+    start_time_s: float,
+    end_time_s: float,
+    *,
+    last_start_time_s: float | None,
+) -> None:
+    if end_time_s <= start_time_s:
+        raise ValueError("end_time_s must be greater than start_time_s")
+    if last_start_time_s is not None and start_time_s < last_start_time_s:
+        raise ValueError("start_time_s must be monotonic")
 
 
 def _validate_candidate_matches_frame(

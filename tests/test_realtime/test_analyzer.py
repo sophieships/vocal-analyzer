@@ -658,7 +658,7 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(analyzer_module, "estimate_f0", fail)
     monkeypatch.setattr(
         analyzer_module.StreamingSibilantAccumulator,
-        "classify_samples",
+        "add_samples",
         fail,
     )
     monkeypatch.setattr(analyzer_module, "estimate_live_quality", fail)
@@ -706,7 +706,7 @@ def test_sibilant_classifier_receives_live_voicing_context(
 
     monkeypatch.setattr(
         analyzer_module.StreamingSibilantAccumulator,
-        "classify_samples",
+        "add_samples",
         capture_voicing,
     )
     fixture = sine_wave(
