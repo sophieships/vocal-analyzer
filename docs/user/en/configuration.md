@@ -6,14 +6,24 @@ category: how-to
 
 # Configuration
 
-Vocal Analyzer's per-analysis settings live in the **Settings** panel
-of the sidebar. Most users never touch them — the defaults are tuned
-for typical speech recordings. This page documents what each control
-does and when you might want to override it.
+Vocal Analyzer separates saved app preferences from advanced, one-off
+analysis overrides:
+
+- The web app's **Settings** page holds the choices that persist across Home,
+  Studio, and Practice: goal profile and target bands, gender coding,
+  resonance unit, timeline zoom, and Whisper model/backend.
+- The Studio upload flow uses tuned analysis defaults. It does not expose the
+  old analysis-settings sidebar.
+- Use `vocal-analyzer analyze` when a particular recording needs an advanced
+  per-run override such as pitch bounds, formant mode, sibilant method, or a
+  speaker reference. Run `vocal-analyzer analyze --help` for the current list.
+
+Most recordings need neither a Settings change nor a CLI override.
 
 ## Pitch floor and ceiling
 
-These bound the F0 extraction range for the current analysis. Defaults:
+The CLI's `--pitch-floor` and `--pitch-ceiling` options bound F0 extraction for
+one analysis. Defaults:
 
 - Pitch floor: **75 Hz**
 - Pitch ceiling: **600 Hz**
@@ -33,6 +43,8 @@ envelope for that adaptation. See [Pitch](/docs/pitch).
 
 ## Formant mode
 
+Choose this per run with `--formant-mode whole`, `per_vowel`, or `both`:
+
 - **Whole recording** — one set of F1/F2/F3 medians across every
   voiced frame. The **benchmark-continuity baseline**; see
   [Methodology](/docs/methodology).
@@ -41,6 +53,8 @@ envelope for that adaptation. See [Pitch](/docs/pitch).
 - **Both** (default) — compute both, render both. Recommended.
 
 ## Sibilant analysis
+
+Choose this per run with `--sibilant-method`:
 
 - **Energy heuristic** (default) — run the sibilant detector.
 - **Word-gated** — restrict the same detector to transcript words, or
@@ -54,24 +68,22 @@ lacks the high-frequency content the detector needs).
 
 ## Speaker reference (optional)
 
-Only appears when you have enrolled at least one reference via the
-CLI. Selecting a reference turns on the speaker-similarity tile and
-runs the embedding comparison against your chosen reference. See
-[Speaker similarity](/docs/speaker-similarity).
+After enrolling a reference via the CLI, pass its name with
+`--speaker-reference`. This turns on the speaker-similarity tile and runs the
+embedding comparison against that reference. See [Speaker
+similarity](/docs/speaker-similarity).
 
 ## Adaptive pitch range
 
-Checkbox, default **on**. When enabled, the analyzer computes a
-speaker-specific F0 range from a first pass and uses that for the
-second pass. Turn it off only if you are debugging the adaptive layer
-— in normal use it is strictly better than fixed bounds.
+The web analyzer enables adaptive pitch by default: it computes a
+speaker-specific F0 range from a first pass and uses that for the second pass.
+There is no web toggle for this advanced analysis behavior.
 
 ## Optimize formant ceiling
 
-Checkbox, default **on**. When enabled, the analyzer picks a formant
-ceiling based on the estimated F0 range instead of using the fixed
-default. Turn it off only if you want to pin the ceiling for a
-specific analysis (for example, a reproducibility experiment).
+The web analyzer automatically selects a formant ceiling from the estimated F0
+range. To pin a ceiling for a reproducibility experiment, use the CLI's
+`--max-formant` option for that analysis.
 
 ## Whisper model
 
@@ -79,9 +91,9 @@ Drop-down listing the Whisper model sizes supported in this build.
 Choices include `tiny`, `base`, `small`, `medium`, `large`.
 Larger models are more accurate but slower, especially on CPU.
 
-The default comes from the persisted CLI config (set via
-`vocal-analyzer config set whisper_model …`). The web form override
-only applies to the current analysis.
+The web **Settings** page persists both the model and backend. The CLI
+equivalents are `vocal-analyzer config set whisper-model …` and
+`vocal-analyzer config set whisper-backend …`.
 
 ## Sample-rate guidance
 
@@ -100,22 +112,22 @@ measurement-warning territory:
 See [Recording tips](/docs/recording-tips) and
 [Troubleshooting](/docs/troubleshooting).
 
-## Transcription toggle
+## Transcription availability
 
 Transcription is enabled automatically when a Whisper model is
 available. If the `transcribe` optional extra is not installed, the
 dashboard surfaces an "unavailable" transcription status with an
 install hint (`uv sync --extra transcribe`).
 
-Turning transcription off silences timeline-word features and removes
-the usual word-timestamp fallback for gated analysis, but leaves every
-core acoustic metric intact.
+There is no transcription switch in the current web Settings page. Without a
+supported transcription backend, core acoustic metrics still run; only
+timeline-word features and word/phone-gated analysis are unavailable.
 
 ## Goal profile
 
-Selects which built-in profile the analyzer applies to the overlay
-layer. See [Goal profiles](/docs/profiles) for the full list and the
-effect on the dashboard.
+The web **Settings** page selects which built-in profile the app applies to its
+target overlay, and lets you reshape the target bands. See [Goal
+profiles](/docs/profiles) for the full list and dashboard behavior.
 
 ## Errored-analysis retention
 
@@ -127,6 +139,11 @@ and any audio they still hold — once they are older than
 sweep and keep failures until you delete them by hand). The sweep only
 ever touches failed analyses, never saved sessions, held takes, or
 in-progress jobs.
+
+The server runs the sweep at startup and, while it remains running, once every
+24 hours. Periodic runs are single-flight and stop with the server, so a
+long-lived tailnet/PWA deployment still honors the retention window without a
+restart. A zero-day setting disables both startup reclamation and scheduling.
 
 This is a persisted CLI scalar, alongside `goal_profile` in
 `config.toml`:

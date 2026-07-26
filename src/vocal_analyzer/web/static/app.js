@@ -307,12 +307,11 @@
 
   refreshReferences();
 
-  // Prime the /api/v1/docs-links cache on boot so the "Learn more →"
-  // links on metric tiles appear as soon as the first analysis
-  // finishes, without a second flash re-render after the first one.
-  // The fetch is best-effort — if it fails, tiles just omit the
-  // link and the dashboard still renders fine.
-  if (typeof window._fetchDocsLinks === 'function') {
+  // The redesigned Studio no longer mounts the legacy metric-tile container.
+  // Keep the old summary renderer isolated until #323 can remove/relocate it,
+  // but do not issue its docs-link boot request when its target DOM is absent.
+  const legacyMetricTiles = document.getElementById('secondary-metrics');
+  if (legacyMetricTiles && typeof window._fetchDocsLinks === 'function') {
     window._fetchDocsLinks();
   }
 
