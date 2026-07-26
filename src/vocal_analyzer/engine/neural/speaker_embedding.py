@@ -19,11 +19,12 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.audio import preprocess_audio
+from vocal_analyzer.engine.neural import OnnxRuntimeNotAvailableError
 from vocal_analyzer.engine.neural.features import compute_fbank_features
 from vocal_analyzer.engine.neural.manifest import (
     WESPEAKER_VOXCELEB_RESNET34_MANIFEST as WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
 )
-from vocal_analyzer.engine.neural.manifest import NeuralModelManifest
+from vocal_analyzer.engine.neural.manifest import ModelIntegrityError, NeuralModelManifest
 from vocal_analyzer.engine.neural.session import get_cached_inference_session
 
 
@@ -99,15 +100,19 @@ def compute_speaker_embedding(
         )
     fbank_batch = np.expand_dims(fbank, axis=0).astype(np.float32)
 
-    session = get_cached_inference_session(manifest, model_path)
-    input_name = session.get_inputs()[0].name
     try:
+        session = get_cached_inference_session(manifest, model_path)
+        input_name = session.get_inputs()[0].name
         outputs = session.run(None, {input_name: fbank_batch})
+        embedding = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
+    except (OnnxRuntimeNotAvailableError, FileNotFoundError, ModelIntegrityError):
+        # Preserve the analyzer's more specific optional-tier reason codes.
+        raise
     except Exception as exc:  # onnxruntime raises concrete subclasses of Exception
         raise InferenceFailedError(
-            f"onnxruntime failed while running {manifest.name}/{manifest.version}: {exc}"
+            f"onnxruntime failed while loading or running "
+            f"{manifest.name}/{manifest.version}: {exc}"
         ) from exc
-    embedding = np.asarray(outputs[0], dtype=np.float32).reshape(-1)
 
     norm = float(np.linalg.norm(embedding))
     if not np.isfinite(norm) or norm <= 0.0:

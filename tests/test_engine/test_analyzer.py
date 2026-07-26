@@ -2076,6 +2076,47 @@ def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
     assert result.speaker_similarity.embedding_model_version == "LM"
 
 
+def test_precomputed_embedding_is_reused_for_similarity(
+    sine_200hz_workspace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _wire_similarity_stubs(monkeypatch)
+
+    def should_not_infer(*_a, **_kw):
+        raise AssertionError("precomputed embedding must avoid duplicate inference")
+
+    monkeypatch.setattr(analyzer_module, "compute_speaker_embedding", should_not_infer)
+    embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
+    config = AnalysisConfig(
+        speaker_similarity_method="cosine",
+        speaker_reference_name="my_target",
+    )
+
+    result = analyze_workspace(
+        sine_200hz_workspace,
+        config=config,
+        speaker_embedding=(embedding, "wespeaker_voxceleb_resnet34", "LM"),
+    )
+
+    assert result.speaker_similarity is not None
+    assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
+
+
+def test_try_compute_speaker_embedding_is_optional(
+    sine_200hz_workspace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(analyzer_module.neural, "is_available", lambda: False)
+
+    embedding, reason = analyzer_module.try_compute_speaker_embedding(
+        sine_200hz_workspace.sound,
+        sine_200hz_workspace.audio_info.sample_rate,
+    )
+
+    assert embedding is None
+    assert reason == "onnxruntime_not_available"
+
+
 # ---------------------------------------------------------------------------
 # End-to-end gate → evidence-reason coverage.
 #

@@ -45,12 +45,27 @@ See `docs/neural/wespeaker.md` in the repository for the full
 enrollment workflow and the supported embedding models, and see
 [Storage and privacy](/docs/storage-privacy) for data lifecycle details.
 
+## Similarity over time on Home
+
+If the WeSpeaker extra and model are available, completed web analyses save a
+private per-session embedding. After two compatible sessions, Home offers a
+**Similarity** chart toggle. It compares each compatible take with the earliest
+saved voice in the newest compatible model cohort, labels higher values as
+“more alike,” and explicitly keeps the series separate from target bands and
+gender scoring.
+
+Sessions analyzed without the optional dependency or model remain valid and
+simply do not appear in this series. The API can also calculate the trajectory
+against one of your named enrolled references. Raw embeddings stay local and
+are not returned by the trajectory endpoint.
+
 ## What the value means
 
 The cosine similarity is a number between −1 and 1:
 
-- **1.0** = identical embedding (extremely rare, essentially
-  impossible across two separate recordings).
+- **1.0** = identical embedding. The earliest point in the Home trajectory is
+  exactly 1.0 because it is compared with itself; separate recordings rarely
+  reach it.
 - **~0.7–0.85** = typical high-similarity range for two recordings of
   the same voice saying different things.
 - **~0.4–0.7** = moderate similarity — some embedding-model features

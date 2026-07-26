@@ -24,6 +24,7 @@ from typing import Any, Final, Literal
 
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
+from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
 
 SCHEMA_VERSION = "2"
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
@@ -330,6 +331,10 @@ class JobStore:
         """Return the durable audio sidecar path for a job."""
         suffix = Path(filename).suffix or ".audio"
         return self._job_dir(job_id) / f"audio{suffix}"
+
+    def session_embedding_path(self, job_id: str) -> Path:
+        """Return the private WeSpeaker sidecar path owned by a job."""
+        return self._job_dir(job_id) / SESSION_EMBEDDING_FILENAME
 
     def _result_path(self, job: Job) -> Path:
         return self._job_dir(job.id) / (job.result_path or "result.json")

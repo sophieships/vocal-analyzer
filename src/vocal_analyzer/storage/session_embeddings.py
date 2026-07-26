@@ -1,0 +1,84 @@
+"""Private per-session WeSpeaker embedding sidecars.
+
+Raw speaker embeddings are sensitive and are not part of the public analysis
+or session JSON. The web worker stores one validated sidecar inside the owning
+job directory; deleting the job therefore removes the embedding automatically.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from math import isfinite
+from pathlib import Path
+from typing import Final
+
+from vocal_analyzer.storage.atomic import atomic_write_text
+
+SESSION_EMBEDDING_FILENAME: Final[str] = "speaker-embedding.json"
+SESSION_EMBEDDING_SCHEMA_VERSION: Final[int] = 1
+
+
+@dataclass(frozen=True)
+class SessionEmbedding:
+    """A model-versioned embedding owned by one saved analysis session."""
+
+    embedding: tuple[float, ...]
+    model_name: str
+    model_version: str
+
+    def __post_init__(self) -> None:
+        if not self.embedding:
+            raise ValueError("session embedding must be non-empty")
+        if not all(isfinite(float(value)) for value in self.embedding):
+            raise ValueError("session embedding must contain finite floats only")
+        if not self.model_name:
+            raise ValueError("session embedding model_name must be non-empty")
+        if not self.model_version:
+            raise ValueError("session embedding model_version must be non-empty")
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "schema_version": SESSION_EMBEDDING_SCHEMA_VERSION,
+            "embedding": list(self.embedding),
+            "model_name": self.model_name,
+            "model_version": self.model_version,
+        }
+
+    @classmethod
+    def from_dict(cls, data: object) -> SessionEmbedding:
+        if not isinstance(data, dict):
+            raise ValueError("session embedding payload must be an object")
+        if data.get("schema_version") != SESSION_EMBEDDING_SCHEMA_VERSION:
+            raise ValueError("unsupported session embedding schema_version")
+        raw = data.get("embedding")
+        if not isinstance(raw, list) or not raw:
+            raise ValueError("session embedding must be a non-empty list")
+        return cls(
+            embedding=tuple(float(value) for value in raw),
+            model_name=str(data.get("model_name") or ""),
+            model_version=str(data.get("model_version") or ""),
+        )
+
+
+def save_session_embedding(path: Path, embedding: SessionEmbedding) -> None:
+    """Atomically persist an embedding sidecar at an explicit job path."""
+    atomic_write_text(path, json.dumps(embedding.to_dict(), indent=2, sort_keys=True))
+
+
+def load_session_embedding(path: Path) -> SessionEmbedding:
+    """Load and validate an embedding sidecar.
+
+    ``FileNotFoundError`` remains distinct so trajectory callers can count an
+    ordinary legacy/missing embedding without treating it as malformed state.
+    """
+    return SessionEmbedding.from_dict(json.loads(path.read_text()))
+
+
+__all__ = [
+    "SESSION_EMBEDDING_FILENAME",
+    "SESSION_EMBEDDING_SCHEMA_VERSION",
+    "SessionEmbedding",
+    "load_session_embedding",
+    "save_session_embedding",
+]

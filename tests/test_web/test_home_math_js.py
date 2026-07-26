@@ -1,8 +1,8 @@
 """Node-driven unit tests for home-math.js (the Home surface's pure math).
 
 These guard the edge cases the live browser check can't reach: out-of-band
-meter clamping, the all-equal-values trend y-scale guard (divide-by-zero), and
-the suggested-focus thresholds. Skips when node is unavailable.
+meter clamping, all-equal trend scales, optional similarity payload filtering,
+and the suggested-focus thresholds. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -43,6 +43,43 @@ assert.strictEqual(dEqual.hi - dEqual.lo, 20, 'all-equal falls back to ±10 pad'
 // band expands the domain to include the target band
 var dBand = M.trendDomain([140, 150], [165, 255]);
 assert.ok(dBand.lo < 140 && dBand.hi > 255, 'domain includes the target band');
+
+// similaritySeries: tolerates an absent payload and missing/malformed points,
+// enforces cosine's [-1, 1] range, and sorts valid points oldest -> newest.
+assert.deepStrictEqual(M.similaritySeries(null), [], 'absent trajectory -> empty series');
+var similarity = M.similaritySeries({ points: [
+  { session_id: 'new', label: 'New', timestamp: '2026-06-09T10:00:00Z', similarity: 0.91 },
+  { session_id: 'old', label: 'Old', timestamp: '2026-05-01T10:00:00Z', similarity: 1.0 },
+  { session_id: 'bad-time', timestamp: 'not-a-date', similarity: 0.8 },
+  { session_id: 'bad-high', timestamp: '2026-05-02T10:00:00Z', similarity: 1.1 },
+  { session_id: 'bad-string', timestamp: '2026-05-03T10:00:00Z', similarity: '0.8' },
+  { session_id: 'bad-nan', timestamp: '2026-05-04T10:00:00Z', similarity: NaN },
+  null,
+] });
+assert.deepStrictEqual(similarity.map(function (p) { return p.sessionId; }), ['old', 'new']);
+assert.deepStrictEqual(similarity.map(function (p) { return p.v; }), [1.0, 0.91]);
+var similarityEqual = M.similarityDomain([1, 1]);
+assert.ok(similarityEqual.hi > similarityEqual.lo, 'equal similarity values retain a range');
+assert.ok(similarityEqual.lo >= -1 && similarityEqual.hi <= 1, 'similarity domain is bounded');
+var similarityMixed = M.similarityDomain([-0.9, 0.9]);
+assert.deepStrictEqual(similarityMixed, { lo: -1, hi: 1 }, 'wide values clamp to cosine bounds');
+var trajectory = {
+  reference: { kind: 'earliest_session', id: 'baseline' },
+  points: [
+    { session_id: 'baseline', similarity: 1 },
+    { session_id: 'later', similarity: 0.9 },
+  ],
+};
+assert.strictEqual(
+  M.pruneSimilarityTrajectory(trajectory, 'baseline'), null,
+  'deleting the self-reference clears scores until the server re-anchors them');
+var prunedTrajectory = M.pruneSimilarityTrajectory(trajectory, 'later');
+assert.deepStrictEqual(
+  prunedTrajectory.points.map(function (p) { return p.session_id; }), ['baseline'],
+  'deleting a non-reference take immediately removes its point');
+assert.strictEqual(
+  M.pruneSimilarityTrajectory(trajectory, null), trajectory,
+  'record-only deletion leaves trajectory state untouched');
 
 // suggestedFocus: thresholds + messages
 var targets = { pitch: { low: 165, high: 255 } };

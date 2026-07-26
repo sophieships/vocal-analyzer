@@ -52,6 +52,12 @@ target band shaded. Toggle **Pitch / Resonance** to change the metric you
 are viewing, and **30d** to zoom the window. (To change the default metric
 that loads, use Customize.)
 
+When at least two saved analyses have compatible optional WeSpeaker
+embeddings, a **Similarity** toggle also appears. That view compares each take
+with your earliest compatible saved voice. Higher means more alike under the model; it has
+no target band and is not a gender score or identity check. Sessions without
+an embedding are simply omitted.
+
 Before you have two plottable points it shows a prompt: "Two or more
 analyzed recordings (or practice sessions) will plot your … over time here."
 

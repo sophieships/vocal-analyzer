@@ -100,6 +100,11 @@ function defaultFetchBodies() {
         resonance: { low: 1175, high: 1300 },
       },
     },
+    similarityTrajectory: {
+      reference: null,
+      points: [],
+      unavailable_session_count: 0,
+    },
     references: { references: [] },
     practiceRecords: { items: [] },
     preferences: {
@@ -122,6 +127,7 @@ function makeFetchStub(bodies, controls) {
     [/\/api\/v1\/config/, "config"],
     [/\/api\/v1\/docs-links/, "docsLinks"],
     [/\/api\/v1\/practice-records/, "practiceRecords"],
+    [/\/api\/v1\/sessions\/similarity-trajectory/, "similarityTrajectory"],
     [/\/api\/v1\/sessions/, "sessions"],
     [/\/api\/v1\/references/, "references"],
     [/\/api\/v1\/preferences/, "preferences"],

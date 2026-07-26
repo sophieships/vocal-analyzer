@@ -34,6 +34,29 @@ value, that's a sign to look at the acoustic metrics instead. The
 value only begins to be informative across multiple sessions against
 the same reference.
 
+## Saved-session trajectory
+
+When the neural extra and pinned model are available, each completed web
+analysis also stores its model-versioned embedding as a private sidecar inside
+that session's job directory. This is best-effort: a missing extra or model,
+short audio, or an embedding write failure never turns the acoustic analysis
+into a failed job. Older sessions simply remain absent from the trajectory.
+
+Home can plot an optional **Similarity** series against the earliest usable
+session in the newest usable model cohort. This keeps a historical embedding
+from an older pinned model from hiding a compatible run of newer sessions. The
+local API exposes the
+same scores at
+`GET /api/v1/sessions/similarity-trajectory?reference=earliest`; passing an
+enrolled reference name instead compares compatible sessions with that named
+self-reference. The response contains cosine scores, session labels/timestamps,
+and reference metadata only. It never returns raw embeddings.
+
+The selected cohort's earliest session scores exactly `1.0` against itself and
+is an anchor, not evidence of improvement. Read later points as “more or less
+alike under this model.” They are not a target band, a 0–100 score, a gender
+score, or identity verification.
+
 ## Pinned model
 
 The v1 implementation pins one manifest:
