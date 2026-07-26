@@ -69,4 +69,14 @@ def test_compare_model_carries_full_timeline_context() -> None:
 
     assert "timeline: result.timeline || null" in source
     assert "ranges: result.ranges || null" in source
-    assert "overlaySeries(this.model.a" in (STATIC_DIR / "compare.js").read_text()
+    compare = (STATIC_DIR / "compare.js").read_text()
+    assert "C.prepareOverlay(model.a" in compare
+    assert "C.sampleOverlay(this.prepared.a" in compare
+
+
+def test_compare_overlay_cancels_work_on_teardown() -> None:
+    source = (STATIC_DIR / "compare.js").read_text()
+
+    assert "this._destroyed = true" in source
+    assert "window.cancelAnimationFrame(this._scheduledId)" in source
+    assert "if (!self._destroyed) self.draw()" in source

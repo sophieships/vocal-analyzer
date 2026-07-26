@@ -168,6 +168,7 @@ assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current 
 assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
 window.dispatchEvent(new window.Event("va-theme-change"));
 assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
+assert.strictEqual(smoothCalls, 2, "theme repaint reuses cached smoothed contours");
 overlayButton.click();
 assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 

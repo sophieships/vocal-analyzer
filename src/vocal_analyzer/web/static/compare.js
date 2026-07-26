@@ -82,23 +82,45 @@
     this.height = 252;
     this.plotX = 58;
     this._resizePending = false;
+    this._destroyed = false;
+    this._scheduledId = null;
+    this._scheduledWithRaf = false;
+    this.prepared = {
+      a: C.prepareOverlay(model.a, window.vaTimelineMath),
+      b: C.prepareOverlay(model.b, window.vaTimelineMath),
+    };
     this._onWindowChange = this._scheduleDraw.bind(this);
     window.addEventListener("resize", this._onWindowChange);
     window.addEventListener("va-theme-change", this._onWindowChange);
   }
 
   CompareOverlay.prototype.destroy = function () {
+    this._destroyed = true;
+    if (this._scheduledId != null) {
+      if (this._scheduledWithRaf && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(this._scheduledId);
+      } else {
+        clearTimeout(this._scheduledId);
+      }
+    }
+    this._scheduledId = null;
+    this._resizePending = false;
     window.removeEventListener("resize", this._onWindowChange);
     window.removeEventListener("va-theme-change", this._onWindowChange);
   };
 
   CompareOverlay.prototype._scheduleDraw = function () {
-    if (this._resizePending) return;
+    if (this._destroyed || this._resizePending) return;
     this._resizePending = true;
     var self = this;
-    var raf = typeof window.requestAnimationFrame === "function"
+    this._scheduledWithRaf = typeof window.requestAnimationFrame === "function";
+    var schedule = this._scheduledWithRaf
       ? window.requestAnimationFrame.bind(window) : function (cb) { return setTimeout(cb, 16); };
-    raf(function () { self._resizePending = false; self.draw(); });
+    this._scheduledId = schedule(function () {
+      self._scheduledId = null;
+      self._resizePending = false;
+      if (!self._destroyed) self.draw();
+    });
   };
 
   CompareOverlay.prototype._stroke = function (grid, duration, scaleY, color) {
@@ -192,8 +214,8 @@
     this.ctx.fillRect(0, 0, width, this.height);
 
     var plotWidth = width - this.plotX;
-    var seriesA = C.overlaySeries(this.model.a, plotWidth, window.vaTimelineMath);
-    var seriesB = C.overlaySeries(this.model.b, plotWidth, window.vaTimelineMath);
+    var seriesA = C.sampleOverlay(this.prepared.a, plotWidth, window.vaTimelineMath);
+    var seriesB = C.sampleOverlay(this.prepared.b, plotWidth, window.vaTimelineMath);
     this._lane(
       { key: "pitch", y: 32, h: 78, label: "PITCH · Hz" }, seriesA, seriesB,
       targetFor(this.model, "pitch"), palette

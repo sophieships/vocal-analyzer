@@ -112,6 +112,14 @@ assert.strictEqual(calls.filter(function (c) { return c[0] === 'sample'; }).leng
 assert.strictEqual(overlay.pitch.step, 0.1, '350px / 3.5px = 100 fixed buckets');
 assert.strictEqual(
   C.overlaySeries({ timeline: {} }, 350, fakeMath), null, 'missing duration -> no overlay');
+calls.length = 0;
+var cached = C.prepareOverlay({ timeline: timeline }, fakeMath);
+C.sampleOverlay(cached, 350, fakeMath);
+C.sampleOverlay(cached, 700, fakeMath);
+assert.strictEqual(calls.filter(function (c) { return c[0] === 'smooth'; }).length, 1,
+  'width-independent smoothing runs once for repeated samples');
+assert.strictEqual(calls.filter(function (c) { return c[0] === 'sample'; }).length, 4,
+  'each width only repeats the two cheap grid resamples');
 
 // ── suggestPair: nearest earlier take by duration ────────────────────────────
 var sessions = [

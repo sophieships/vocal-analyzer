@@ -94,23 +94,36 @@
     return rows;
   }
 
-  // Prepare one take for the full-recording overlay. Smoothing and dispersion
-  // derivation are delegated to vaTimelineMath; the only compare-specific work
-  // is choosing a fixed-grid density and retaining duration for the normalized
-  // (0–100%) horizontal axis used by the A/B audio switcher too.
-  function overlaySeries(session, plotWidth, timelineMath) {
+  // Prepare the width-independent contours once per take. Smoothing and
+  // dispersion derivation are deliberately separated from sampling so theme
+  // and resize repaints never redo full-recording work on the main thread.
+  function prepareOverlay(session, timelineMath) {
     var side = session || {};
     var data = side.timeline || {};
     var M = timelineMath || root.vaTimelineMath;
     var duration = Number(data.duration || side.durationSeconds || 0);
     if (!M || typeof M.smoothContours !== "function" || !(duration > 0)) return null;
     var contours = M.smoothContours(data);
+    return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
+  }
+
+  // Resample prepared contours for the current plot width. The normalized
+  // duration remains attached so each take maps to the same 0–100% x-axis.
+  function sampleOverlay(prepared, plotWidth, timelineMath) {
+    if (!prepared) return null;
+    var M = timelineMath || root.vaTimelineMath;
+    if (!M || typeof M.resampleToGrid !== "function") return null;
     var buckets = Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / 3.5));
     return {
-      duration: duration,
-      pitch: M.resampleToGrid(contours.pitch, duration / buckets),
-      dispersion: M.resampleToGrid(contours.dispersion, duration / buckets),
+      duration: prepared.duration,
+      pitch: M.resampleToGrid(prepared.pitch, prepared.duration / buckets),
+      dispersion: M.resampleToGrid(prepared.dispersion, prepared.duration / buckets),
     };
+  }
+
+  // Convenience composition retained for pure callers and compatibility.
+  function overlaySeries(session, plotWidth, timelineMath) {
+    return sampleOverlay(prepareOverlay(session, timelineMath), plotWidth, timelineMath);
   }
 
   function parseTimestamp(session) {
@@ -177,6 +190,8 @@
     COMPARE_FIELDS: COMPARE_FIELDS,
     headlineValue: headlineValue,
     headlineDeltas: headlineDeltas,
+    prepareOverlay: prepareOverlay,
+    sampleOverlay: sampleOverlay,
     overlaySeries: overlaySeries,
     deltaDirection: deltaDirection,
     suggestPair: suggestPair,
