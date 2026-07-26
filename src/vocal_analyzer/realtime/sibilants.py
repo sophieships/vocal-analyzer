@@ -64,12 +64,15 @@ class StreamingSibilantAccumulator:
             raise ValueError("start_time_s must be monotonic")
         self._last_start_time_s = start_time_s
 
+        was_warming_up = not self._frame_windows
+        candidates_changed = candidate is not None
         if candidate is not None:
             _validate_candidate_matches_frame(candidate, start_time_s, end_time_s)
             self._candidate_frames.append(candidate)
         self._frame_windows.append((start_time_s, end_time_s))
-        self._trim_expired(end_time_s)
-        self._cached_metrics = None
+        candidates_changed = self._trim_expired(end_time_s) or candidates_changed
+        if was_warming_up or candidates_changed:
+            self._cached_metrics = None
 
     def add_candidate(self, candidate: SibilantCandidateFrame) -> None:
         """Add a candidate frame using its embedded timing."""
@@ -141,14 +144,18 @@ class StreamingSibilantAccumulator:
         self._cached_metrics = metrics
         return metrics
 
-    def _trim_expired(self, latest_end_time_s: float) -> None:
+    def _trim_expired(self, latest_end_time_s: float) -> bool:
+        """Trim trailing state and report whether aggregate inputs changed."""
         cutoff_s = latest_end_time_s - self.window_duration_s
         while self._frame_windows and self._frame_windows[0][1] < cutoff_s:
             self._frame_windows.popleft()
+        candidates_changed = False
         while self._candidate_frames and self._candidate_frames[0].end_time < cutoff_s:
             self._candidate_frames.popleft()
+            candidates_changed = True
         while self._peak_high_powers and self._peak_high_powers[0][0] < cutoff_s:
             self._peak_high_powers.popleft()
+        return candidates_changed
 
     def _track_high_power(self, end_time_s: float, high_power: float) -> None:
         cutoff_s = end_time_s - self.window_duration_s

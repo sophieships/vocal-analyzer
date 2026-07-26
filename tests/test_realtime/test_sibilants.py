@@ -176,7 +176,7 @@ def test_no_candidate_window_returns_unavailable_reason() -> None:
     assert metrics.total_duration_s == 0.0
 
 
-def test_metrics_reuses_cached_segment_aggregate_until_next_decision(
+def test_metrics_reuses_cached_segment_aggregate_until_candidates_change(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import vocal_analyzer.realtime.sibilants as sibilants_module
@@ -196,14 +196,27 @@ def test_metrics_reuses_cached_segment_aggregate_until_next_decision(
     assert accumulator.metrics() is first
     assert calls == 1
 
+    # A non-candidate frame advances time without changing aggregate inputs.
     next_start = 1.0
     accumulator.add_decision(
         start_time_s=next_start,
         end_time_s=next_start + FRAME_DURATION_S,
         candidate=None,
     )
-    accumulator.metrics()
+    assert accumulator.metrics() is first
+    assert calls == 1
+
+    # Once advancing time expires the cached candidates, the aggregate must be
+    # rebuilt and report that the window no longer contains enough signal.
+    expired_start = 11.0
+    accumulator.add_decision(
+        start_time_s=expired_start,
+        end_time_s=expired_start + FRAME_DURATION_S,
+        candidate=None,
+    )
+    expired = accumulator.metrics()
     assert calls == 2
+    assert expired.confidence == "unavailable"
 
 
 def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
