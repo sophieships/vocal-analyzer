@@ -109,7 +109,7 @@ existing job status and SSE routes used by regular uploads.
       "duration_s": 0.02,
       "voiced": true,
       "confidence": "moderate",
-      "reasons": ["live_preview"],
+      "reasons": ["live_preview", "pitch_ambiguous"],
       "f0_hz": 180.0,
       "rms_dbfs": -18.0,
       "peak_dbfs": -10.0,
@@ -133,6 +133,12 @@ existing job status and SSE routes used by regular uploads.
 `rolling`, `sibilants`, `quality`, and `resonance` are `null` when disabled or
 unavailable. Preview packets are transient and are not saved as analysis
 history.
+
+`frame.reasons` includes `pitch_ambiguous` when the F0 continuity prior kept a
+contextual period instead of the frame's own strongest period. The frame stays
+voiced and retains `f0_hz` so a live gauge can remain steady, but clients must
+exclude that pitch from dwell percentages, pitch summaries, and exercise
+scores. Rolling pitch statistics already exclude it server-side.
 
 `status.queue_depth`, `status.dropped_packets`, `status.dropped_samples`, and
 `status.reasons` expose server-side backpressure. When stale audio is dropped,

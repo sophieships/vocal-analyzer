@@ -79,7 +79,10 @@ Alongside, an aside shows the active exercise, your **pitch target** and
 **resonance target** bands (with their provenance and an **edit target**
 link into [Settings](/docs/settings)), a running **This session** tally, and
 duration / voiced-percent / input meters. A short live pitch trace shows the
-last several seconds.
+last several seconds. When the live estimator has two plausible octave
+readings, the gauge holds its contextual value briefly instead of flickering,
+but the trace shows a gap labelled as uncertain. Those uncertain frames do not
+count toward pitch-in-band time, the exercise contour score, or the take recap.
 
 ## The take recap
 

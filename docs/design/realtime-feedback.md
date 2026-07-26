@@ -44,6 +44,7 @@ but stored packets and tests should use the stable codes.
 The initial reason-code set is:
 
 - `live_preview`
+- `pitch_ambiguous`
 - `trailing_window`
 - `warming_up`
 - `insufficient_signal`
@@ -54,6 +55,32 @@ The initial reason-code set is:
 - `dropped_packets`
 - `final_only`
 - `experimental`
+
+## Pitch ambiguity contract
+
+Realtime F0 uses a continuity prior to suppress brief octave flips when a
+higher harmonic momentarily dominates. Autocorrelation alone cannot distinguish
+that transient from a genuine octave-up jump on one frame: both contain a real
+peak at the previous period. When the prior displaces the frame's strongest
+period, the packet therefore carries `pitch_ambiguous`.
+
+The contextual `f0_hz` remains available to hold the live gauge steady. It is
+not treated as measured pitch: rolling distributions, pitch exercise scores,
+Practice dwell percentages, trace points, and recap samples exclude the frame.
+The Practice trace renders a gap and labels uncertain pitch gaps. This
+changes scoring semantics only; it adds no spectral transform to the 20 ms hot
+loop. The existing isolated estimator guard remains under its 5 ms compute
+budget at both 16 kHz and 48 kHz.
+
+This is ambiguity marking, not spectral disambiguation. It does not choose the
+lower octave, so genuine high-pitch stretches and smooth 144→288 Hz glides stay
+under the existing estimator rules. The private issue #460 replay corpus used
+wide fixed-range Praat AC∩CC agreement (60–600 Hz), excluding AC/CC-disputed
+frames rather than adaptive-bound contours. Its pre-change two-tier voicing
+recall was approximately 88.5–95.1% across two low-ambiguity takes and the hard
+`b164ecde` take. Those private recordings are diagnostic evidence, not a
+committed public benchmark or a general accuracy claim; future spectral work
+still needs a reviewable labeled corpus.
 
 ## Transport And Runtime Boundaries
 

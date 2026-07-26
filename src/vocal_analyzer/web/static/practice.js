@@ -128,6 +128,7 @@
     startMs: 0,
     stoppedAtMs: 0,
     voicedS: 0,
+    pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
     inTargetS: 0, // voiced time spent inside the pitch band this take
     resStableS: 0, // time the rolling resonance estimate held a settled value
     resInTargetS: 0, // of that, time the settled estimate sat in the zone
@@ -582,7 +583,7 @@
     var bands = takeBands();
     var cells = L.sessionCells(state.gaugeFields, {
       inTargetS: state.inTargetS,
-      voicedS: state.voicedS,
+      pitchScoredS: state.pitchScoredS,
       resInTargetS: state.resInTargetS,
       resStableS: state.resStableS,
       target: bands.target,
@@ -1115,7 +1116,7 @@
     main.appendChild(el("section", { class: "reveal rule pt-4 pb-5", attrs: { "data-block": "trace" }, children: [
       el("div", { class: "flex items-center justify-between mb-3", children: [
         el("p", { class: "kicker", text: "Live pitch trace" }),
-        el("span", { class: "text-[.62rem] text-fog2", text: "last 8 seconds" }),
+        el("span", { class: "text-[.62rem] text-fog2", text: "uncertain pitch gaps · last 8 s" }),
       ] }),
       (function () {
         // Height comes from .practice-trace (a viewport clamp) — with
@@ -1566,6 +1567,7 @@
     state.startMs = 0;
     state.stoppedAtMs = 0;
     state.voicedS = 0;
+    state.pitchScoredS = 0;
     state.inTargetS = 0;
     state.resStableS = 0;
     state.resInTargetS = 0;
@@ -1802,26 +1804,31 @@
     // perceptual budget.
     var voiced = voicingGate.accept(!!frame.voiced);
     var voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
+    var pitchAmbiguous = L.pitchAmbiguous(frame);
+    var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
     // The realtime resonance estimate serializes as `formant_dispersion_hz`
     // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
     var disp = resonance ? resonance.formant_dispersion_hz : null;
 
-    // One trace slot per packet — voiced or not — so silence shows as a gap
-    // and the "last 8 seconds" caption stays honest.
-    state.trace.push(voicedF0);
+    // One trace slot per packet. Silence and pitch-ambiguous frames both show
+    // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
+    state.trace.push(scoredPitchF0);
     if (state.trace.length > TRACE_LEN) state.trace.shift();
     var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
-    // Pitch dwell is per voiced frame — a gesture lands in band or it doesn't.
+    // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
+    // are omitted from both numerator and denominator.
     // No band targeted → no dwell tally (mirrors the resonance tally below).
     // Both tallies score against the take's frozen bands (takeBands), never
     // the live profile pair a mid-take refresh may have moved.
     var scoringBands = takeBands();
     if (voiced) {
       state.voicedS += frameS;
+    }
+    if (scoredPitchF0 != null) {
+      state.pitchScoredS += frameS;
       if (
-        voicedF0 != null &&
         scoringBands.target &&
-        L.pitchState(voicedF0, scoringBands.target.low, scoringBands.target.high) === "in"
+        L.pitchState(scoredPitchF0, scoringBands.target.low, scoringBands.target.high) === "in"
       ) {
         state.inTargetS += frameS;
       }
@@ -1854,12 +1861,12 @@
         state.resInTargetS += frameS;
       }
     }
-    if (voicedF0 != null) state.pitchSamples.push(voicedF0);
+    if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
     // Contour accumulation is also per packet (packet.exercise =
     // ExerciseFrameScore): every frame's verdict and observed point must be
     // counted, or a batched drain would undercount the on-contour %. The
     // contour PAINT rides the coalesced renderLive below.
-    if (packet && packet.exercise) ingestExerciseScore(packet.exercise, voiced);
+    if (packet && packet.exercise) ingestExerciseScore(packet.exercise, scoredPitchF0 != null);
 
     // Snapshot the per-packet render inputs; renderLive paints from this plus the
     // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
@@ -1872,7 +1879,7 @@
       levelFillPct: (L.levelFraction(frame.rms_dbfs) * 100).toFixed(0),
       clipping: packet && packet.input ? packet.input.clipping_fraction : null,
       // The trace colour tracks the last packet's pitch state (null in silence).
-      traceColor: voicedF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
+      traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
     };
     scheduleLiveRender();
   }

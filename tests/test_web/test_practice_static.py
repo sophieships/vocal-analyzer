@@ -507,9 +507,10 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     # Pitch dwell: per voiced frame in band — against the take's frozen bands
     # (takeBands), never the live profile pair a mid-take refresh can move.
     assert "state.inTargetS += frameS" in source
+    assert "state.pitchScoredS += frameS" in source
     assert "var scoringBands = takeBands();" in source
     assert (
-        'L.pitchState(voicedF0, scoringBands.target.low, scoringBands.target.high) === "in"'
+        'L.pitchState(scoredPitchF0, scoringBands.target.low, scoringBands.target.high) === "in"'
         in source
     )
     # Resonance dwell: voiced time while the rolling estimate is settled & in
@@ -519,6 +520,7 @@ def test_practice_session_stats_track_time_in_band_live() -> None:
     assert "state.resInTargetS += frameS" in source
     # A new take starts every counter fresh.
     assert "state.inTargetS = 0;" in source
+    assert "state.pitchScoredS = 0;" in source
     assert "state.resStableS = 0;" in source
     assert "state.resInTargetS = 0;" in source
 
@@ -701,8 +703,8 @@ def test_practice_renders_live_exercise_contour_from_packets() -> None:
     assert "function ingestExerciseScore(score, gatedVoiced)" in source
     assert "function renderExerciseContour()" in source
     handle = source[source.index("function handlePacket") : source.index("function renderLive")]
-    assert "ingestExerciseScore(packet.exercise, voiced)" in handle, (
-        "contour tallying must stay per-packet in handlePacket, gated on voicing"
+    assert "ingestExerciseScore(packet.exercise, scoredPitchF0 != null)" in handle, (
+        "contour tallying must stay per-packet and exclude gated/ambiguous pitch"
     )
     render_live_start = source.index("function renderLive")
     render_live = source[render_live_start : source.index("scheduleLiveRender = ")]
@@ -779,6 +781,7 @@ def test_practice_session_panel_clears_when_the_recap_resolves() -> None:
     for line in (
         "state.startMs = 0;",
         "state.voicedS = 0;",
+        "state.pitchScoredS = 0;",
         "state.inTargetS = 0;",
         "state.resStableS = 0;",
         "state.pitchSamples = [];",
@@ -816,6 +819,21 @@ def test_practice_gates_voicing_onsets_out_of_every_packet_consumer() -> None:
     ingest_start = source.index("function ingestExerciseScore")
     ingest = source[ingest_start : source.index("function renderExerciseContour")]
     assert 'score.metric === "pitch_hz" && !gatedVoiced' in ingest
+
+
+def test_practice_keeps_ambiguous_pitch_on_gauge_but_out_of_scoring() -> None:
+    source = (STATIC_DIR / "practice.js").read_text()
+    handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
+
+    assert "var pitchAmbiguous = L.pitchAmbiguous(frame);" in handle
+    assert "var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;" in handle
+    # The display reducer receives the contextual reading so the gauge holds.
+    assert "pitchDisplay.update(nowMs, voicedF0)" in handle
+    # Every scoring/saved consumer receives the eligible reading instead.
+    assert "state.trace.push(scoredPitchF0);" in handle
+    assert "state.pitchScoredS += frameS;" in handle
+    assert "state.pitchSamples.push(scoredPitchF0);" in handle
+    assert "ingestExerciseScore(packet.exercise, scoredPitchF0 != null)" in handle
 
 
 def test_practice_start_is_single_shot_through_the_startup_window() -> None:

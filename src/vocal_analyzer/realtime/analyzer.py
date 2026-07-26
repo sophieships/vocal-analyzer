@@ -75,10 +75,11 @@ PITCH_PRIOR_MAX_SILENCE_S = 0.300
 # passing) — so time decides. Flip transients at voicing onsets and vowel
 # transitions last a frame or two; a disagreement that persists past ~100 ms
 # (the shortest stretch that reads as a pitch event rather than a blip) means
-# the voice really moved. Being wrong for ≤100 ms is a flicker on the gauge;
-# holding indefinitely wedged the whole surface at the old octave until a
-# phrase boundary. On release the frame is re-estimated free, so at a 20 ms
-# cadence at most 5 frames read wrong before the estimate snaps to the voice.
+# the voice really moved. The contextual value stays on the gauge for ≤100 ms,
+# but every emitted override is marked ``pitch_ambiguous`` and excluded from
+# pitch scores; holding indefinitely wedged the whole surface at the old octave
+# until a phrase boundary. On release the frame is re-estimated free, so at a
+# 20 ms cadence at most 5 marked readings precede the snap to the voice.
 #
 # This budget also covers source-time discontinuities (backpressure sheds
 # whole queued chunks upstream, splicing the audio while the sample-derived

@@ -492,6 +492,12 @@ Three metric tiers carry deliberately different trust:
    resonance estimates, all carrying confidence labels and reason codes.
 3. **Final** (batch job): the canonical `AnalysisResult` after Stop.
 
+When the F0 continuity prior overrides a frame's strongest period, the live
+frame keeps the contextual `f0_hz` for gauge continuity and adds the stable
+`pitch_ambiguous` reason. Rolling pitch and every scoring/saved-preview
+consumer omit that frame; the final batch job remains independent and
+canonical.
+
 The web glue lives in `web/realtime_api.py` (WebSocket at
 `/api/v1/realtime/ws`) and `web/realtime_sessions.py`. `RealtimeSession` runs the
 analyzer on a worker thread behind bounded input/output queues that drop under

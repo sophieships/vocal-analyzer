@@ -1,0 +1,15 @@
+{
+  "view": "practice",
+  "practice": {
+    "target": { "low": 165, "high": 255 },
+    "durationSeconds": 4,
+    "finish": true,
+    "packets": [
+      { "frame": { "voiced": true, "f0_hz": 180, "duration_s": 1.0, "rms_dbfs": -18, "reasons": ["live_preview"] } },
+      { "frame": { "voiced": true, "f0_hz": 180, "duration_s": 1.0, "rms_dbfs": -18, "reasons": ["live_preview"] } },
+      { "frame": { "voiced": true, "f0_hz": 180, "duration_s": 1.0, "rms_dbfs": -18, "reasons": ["live_preview", "pitch_ambiguous"] } },
+      { "frame": { "voiced": true, "f0_hz": 300, "duration_s": 1.0, "rms_dbfs": -18, "reasons": ["live_preview"] } }
+    ]
+  },
+  "_comment": "The first voiced packet is removed by the onset gate. Of the remaining three, the prior-held 180 Hz packet is visibly voiced but explicitly pitch_ambiguous and must be excluded. The recap therefore summarizes only 180 and 300 Hz: median 240 Hz and 1/2 = 50% in band. Counting the ambiguous 180 would instead produce median 180 and 2/3 = 67%."
+}

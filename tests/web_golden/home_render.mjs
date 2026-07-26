@@ -346,6 +346,9 @@ function renderPracticeSummary(window, seed) {
   state.startMs = START_BASE_MS;
   state.stoppedAtMs = START_BASE_MS + (seed.durationSeconds || 0) * 1000;
   state.voicedS = seed.voicedSeconds || 0;
+  state.pitchScoredS = seed.pitchScoredSeconds != null
+    ? seed.pitchScoredSeconds
+    : (seed.voicedSeconds || 0);
   state.inTargetS = seed.inTargetSeconds || 0;
   state.resStableS = seed.resStableSeconds || 0;
   state.resInTargetS = seed.resInTargetSeconds || 0;
