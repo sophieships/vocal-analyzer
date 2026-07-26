@@ -253,6 +253,14 @@ def test_global_loading_bar_uses_theme_aware_tokens() -> None:
     assert signal and "background: var(--amber-fill)" in signal.group(1)
 
 
+def test_removed_header_tabs_have_no_orphaned_css() -> None:
+    css = (STATIC_DIR / "app.css").read_text()
+    html = (STATIC_DIR / "index.html").read_text()
+
+    assert ".header-tab" not in css
+    assert 'class="header-tab' not in html
+
+
 def test_practice_transport_lives_in_the_sticky_bar() -> None:
     """Start must never land below the fold — a Start you must scroll to is a
     Start that doesn't get pressed. The transport (status · Stop · Start) sits
