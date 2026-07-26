@@ -478,7 +478,7 @@ setters). Styling is Tailwind v4 compiled to the committed
 `vocal_analyzer.realtime` is a self-contained streaming engine with no batch or
 cloud dependencies. `realtime/analyzer.py:StreamingAnalyzer` accepts PCM frames
 and, on a fixed hop, emits frozen `RealtimePacket`s (`realtime/models.py`,
-schema `realtime-packet-v1`) built from per-concern modules: `levels`
+schema `realtime-packet-v2`) built from per-concern modules: `levels`
 (RMS/peak/clipping), `pitch` (FFT autocorrelation preview F0), `rolling_stats`
 (trailing-window F0 percentiles, IQR, % voiced), and the experimental
 `sibilants`, `quality`, and `resonance` proxies. `ring_buffer.py` provides the
@@ -491,6 +491,13 @@ Three metric tiers carry deliberately different trust:
 2. **Rolling** (trailing window): F0 stats plus experimental sibilant/quality/
    resonance estimates, all carrying confidence labels and reason codes.
 3. **Final** (batch job): the canonical `AnalysisResult` after Stop.
+
+When the F0 continuity prior overrides a frame's strongest period, the live
+frame adds the stable `pitch_ambiguous` reason. The contextual `f0_hz` may hold
+the gauge for at most 100 ms. A bounded odd-harmonic check then detects a
+persisting lower-octave conflict; while it lasts the free estimate is displayed
+but remains ambiguous. Rolling pitch and every scoring/saved-preview consumer
+omit all such frames; the final batch job remains independent and canonical.
 
 The web glue lives in `web/realtime_api.py` (WebSocket at
 `/api/v1/realtime/ws`) and `web/realtime_sessions.py`. `RealtimeSession` runs the

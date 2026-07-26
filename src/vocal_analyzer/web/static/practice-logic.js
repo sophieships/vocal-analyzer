@@ -98,6 +98,17 @@
     return { key: "pitch", timeLabel: "time in pitch band", pctLabel: "pitch in band" };
   }
 
+  // The continuity prior can hold a contextual reading on the gauge even when
+  // the frame's own strongest period disagrees.  It remains useful display
+  // feedback, but is not eligible for pitch scoring or summaries.
+  function pitchAmbiguous(frame) {
+    return !!(
+      frame &&
+      Array.isArray(frame.reasons) &&
+      frame.reasons.indexOf("pitch_ambiguous") !== -1
+    );
+  }
+
   // The (up to two) THIS SESSION cells for the active gauges. A single metric
   // gets [dwell-time, in-target %]; both gauges get [pitch %, resonance %] side
   // by side — the comparison ("which dimension needs work?") is the actionable
@@ -105,14 +116,14 @@
   // always <= the worse of the two). Each cell carries a label and exactly one
   // of timeS (seconds) or pct (0-100, or null when its denominator is empty, so
   // the caller renders an honest "—"). Pitch scores in-band voiced time
-  // (inTargetS / voicedS); resonance scores settled-voiced in-zone time
+  // (inTargetS / pitchScoredS); resonance scores settled-voiced in-zone time
   // (resInTargetS / resStableS). With no band targeted (tallies.target /
   // tallies.resonanceTarget null — a tracking-only profile) that metric's
   // cells are null: the tallies never accrue, and 0% / 0:00 would falsely
   // score a take that had nothing to score. The resonance % gets this for
   // free (resStableS only accrues under a band, so the denominator is empty)
   // but its DWELL cell needs the explicit band check — 0 seconds renders as
-  // a plausible "0:00", not "—". Pure: tallies is { inTargetS, voicedS,
+  // a plausible "0:00", not "—". Pure: tallies is { inTargetS, pitchScoredS,
   // resInTargetS, resStableS, target, resonanceTarget }.
   function sessionCells(gaugeFields, tallies) {
     var fields = gaugeFields || [];
@@ -124,7 +135,7 @@
       return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
     }
     function pitchPct() {
-      return pitchBanded ? pct(tallies.inTargetS, tallies.voicedS) : null;
+      return pitchBanded ? pct(tallies.inTargetS, tallies.pitchScoredS) : null;
     }
     if (hasPitch && hasResonance) {
       return [
@@ -549,6 +560,7 @@
     percentile: percentile,
     roundStep: roundStep,
     sessionMetric: sessionMetric,
+    pitchAmbiguous: pitchAmbiguous,
     sessionCells: sessionCells,
     summarize: summarize,
     createFeedbackDisplay: createFeedbackDisplay,

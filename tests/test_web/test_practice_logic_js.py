@@ -117,9 +117,16 @@ assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
 assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
 assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
 
+// pitchAmbiguous: only the stable realtime reason excludes a held reading;
+// absent or malformed reason arrays stay safe and eligible.
+assert.strictEqual(L.pitchAmbiguous({ reasons: ['live_preview', 'pitch_ambiguous'] }), true);
+assert.strictEqual(L.pitchAmbiguous({ reasons: ['live_preview'] }), false);
+assert.strictEqual(L.pitchAmbiguous({}), false);
+assert.strictEqual(L.pitchAmbiguous(null), false);
+
 // sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
 const tallies = {
-  inTargetS: 6, voicedS: 10, resInTargetS: 3, resStableS: 12,
+  inTargetS: 6, pitchScoredS: 10, resInTargetS: 3, resStableS: 12,
   target: { low: 145, high: 175 }, resonanceTarget: { low: 1050, high: 1300 },
 };
 let cells = L.sessionCells(['f0'], tallies);
@@ -127,7 +134,7 @@ assert.strictEqual(cells.length, 2);
 assert.strictEqual(cells[0].label, 'time in pitch band');
 assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
 assert.strictEqual(cells[1].label, 'pitch in band');
-assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/voicedS (6/10)');
+assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/pitchScoredS (6/10)');
 cells = L.sessionCells(['formant_dispersion'], tallies);
 assert.strictEqual(cells[0].label, 'time in resonance zone');
 assert.strictEqual(cells[0].timeS, 3, 'resonance cell 0 is settled dwell time');
@@ -141,7 +148,7 @@ assert.strictEqual(cells[1].label, 'resonance in zone');
 assert.strictEqual(cells[1].pct, 25);
 // empty denominator -> null pct (honest "—"), never a 0/0 NaN
 const noData = {
-  inTargetS: 0, voicedS: 0, resInTargetS: 0, resStableS: 0,
+  inTargetS: 0, pitchScoredS: 0, resInTargetS: 0, resStableS: 0,
   target: { low: 145, high: 175 },
 };
 assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> null');
@@ -149,7 +156,7 @@ assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, 
 // no pitch band targeted (tracking-only profile) -> pitch cells null, never a
 // false 0% / 0:00 against a band that doesn't exist; resonance side untouched.
 const bandless = {
-  inTargetS: 0, voicedS: 10, resInTargetS: 3, resStableS: 12,
+  inTargetS: 0, pitchScoredS: 10, resInTargetS: 3, resStableS: 12,
   target: null, resonanceTarget: { low: 1050, high: 1300 },
 };
 assert.strictEqual(L.sessionCells(['f0'], bandless)[0].timeS, null, 'no band -> no dwell clock');
@@ -162,7 +169,7 @@ assert.strictEqual(
 // take that had nothing to score (the pct is already null via the empty
 // denominator).
 const resBandless = {
-  inTargetS: 6, voicedS: 10, resInTargetS: 0, resStableS: 0,
+  inTargetS: 6, pitchScoredS: 10, resInTargetS: 0, resStableS: 0,
   target: { low: 145, high: 175 }, resonanceTarget: null,
 };
 assert.strictEqual(

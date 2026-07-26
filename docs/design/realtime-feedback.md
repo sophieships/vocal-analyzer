@@ -32,7 +32,7 @@ variants.
 ## Data Boundary
 
 Realtime payloads use schemas whose names start with `realtime-`, such as
-`realtime-config-v1` and `realtime-packet-v1`. They are separate from the
+`realtime-config-v1` and `realtime-packet-v2`. They are separate from the
 durable `AnalysisResult` schema. The Python DTOs are frozen
 dataclasses with explicit `to_dict()` and `from_dict()` methods, not Pydantic
 models.
@@ -44,6 +44,7 @@ but stored packets and tests should use the stable codes.
 The initial reason-code set is:
 
 - `live_preview`
+- `pitch_ambiguous`
 - `trailing_window`
 - `warming_up`
 - `insufficient_signal`
@@ -54,6 +55,36 @@ The initial reason-code set is:
 - `dropped_packets`
 - `final_only`
 - `experimental`
+
+## Pitch ambiguity contract
+
+Realtime F0 uses a continuity prior to suppress brief octave flips when a
+higher harmonic momentarily dominates. Autocorrelation alone cannot distinguish
+that transient from a genuine octave-up jump on one frame: both contain a real
+peak at the previous period. When the prior displaces the frame's strongest
+period, the packet therefore carries `pitch_ambiguous`.
+
+The contextual `f0_hz` may hold the live gauge steady for at most 100 ms. It is
+not treated as measured pitch: rolling distributions, pitch exercise scores,
+Practice dwell percentages, trace points, and recap samples exclude the frame.
+The Practice trace renders a gap and labels uncertain pitch gaps. At the
+absolute hold limit, a bounded odd-harmonic FFT checks whether a dominant H2
+still supports the lower candidate. If it does, the free estimate is displayed
+but remains `pitch_ambiguous` until that spectral conflict clears; the old
+octave is never held longer than the time budget. The spectral helper's
+uncontended runtime is guarded below 5 ms at the 80 ms analysis window, within
+the 20 ms packet cadence, and it runs only on release/conflict frames.
+
+This is conservative spectral conflict detection plus ambiguity marking, not a
+general lower-octave preference. Genuine high-pitch stretches release to their
+free reading after the absolute display hold, and smooth 144→288 Hz glides stay
+under the existing continuity rules. The private issue #460 replay corpus used
+wide fixed-range Praat AC∩CC agreement (60–600 Hz), excluding AC/CC-disputed
+frames rather than adaptive-bound contours. Its pre-change two-tier voicing
+recall was approximately 88.5–95.1% across two low-ambiguity takes and the hard
+`b164ecde` take. Those private recordings are diagnostic evidence, not a
+committed public benchmark or a general accuracy claim; broader spectral
+disambiguation still needs a reviewable labeled corpus.
 
 ## Transport And Runtime Boundaries
 

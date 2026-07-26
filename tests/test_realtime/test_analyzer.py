@@ -469,6 +469,126 @@ def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in voiced), voiced
 
 
+def test_streaming_pitch_keeps_a_sustained_dominant_h2_ambiguous() -> None:
+    """A dominant second harmonic can persist beyond the continuity budget.
+
+    After the absolute lower-display hold, the free H2 reading may be shown,
+    but it remains explicitly ambiguous and unscoreable while lower spectral
+    evidence persists.
+    """
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.280,
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        dominant_h2.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s,
+    )
+
+    settled = [packet for packet in packets if packet.frame.timestamp_s >= 0.400]
+    assert settled
+    assert all(
+        packet.frame.voiced
+        and packet.frame.f0_hz == pytest.approx(340.0, abs=8.0)
+        and "pitch_ambiguous" in packet.frame.reasons
+        for packet in settled
+    ), [(packet.frame.f0_hz, packet.frame.reasons) for packet in packets]
+
+
+def test_ambiguous_h2_release_cannot_poison_later_breathy_voice_context() -> None:
+    strong = harmonic_complex(frequency_hz=170.0, amplitudes=(0.8, 0.15), duration_s=0.200)
+    dominant_h2 = harmonic_complex(
+        frequency_hz=170.0,
+        amplitudes=(0.05, 0.8),
+        duration_s=0.280,
+    )
+    breathy = _breathy_mix(178.0, 0.200)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(strong.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    conflict = analyzer.accept_samples(
+        dominant_h2.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s,
+    )
+    assert any(
+        packet.frame.f0_hz is not None
+        and packet.frame.f0_hz >= 300.0
+        and "pitch_ambiguous" in packet.frame.reasons
+        for packet in conflict
+    )
+
+    recovered = analyzer.accept_samples(
+        breathy,
+        sample_rate_hz=16_000,
+        timestamp_s=strong.duration_s + dominant_h2.duration_s,
+    )
+    settled = [packet.frame for packet in recovered if packet.frame.timestamp_s >= 0.560]
+    assert settled
+    assert all(
+        frame.voiced and frame.f0_hz is not None and 150.0 <= frame.f0_hz <= 200.0
+        for frame in settled
+    ), [(frame.timestamp_s, frame.f0_hz, frame.reasons) for frame in recovered]
+
+
+@pytest.mark.parametrize(("decay_s", "latest_upper_s"), [(0.2, 0.46), (0.4, 0.56)])
+def test_reverberant_lower_tail_cannot_extend_the_old_octave_display_hold(
+    decay_s: float,
+    latest_upper_s: float,
+) -> None:
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    duration_s = 0.800
+    times = np.arange(round(16_000 * duration_s)) / 16_000
+    upper = 0.5 * np.sin(2.0 * np.pi * 340.0 * times)
+    lower_tail = 0.1 * np.exp(-times / decay_s) * np.sin(2.0 * np.pi * 170.0 * times)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        upper + lower_tail,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    upper_readings = [
+        packet
+        for packet in packets
+        if packet.frame.f0_hz is not None and packet.frame.f0_hz >= 250.0
+    ]
+    assert upper_readings
+    # The free estimator may itself prefer the audible lower tail before the
+    # continuity disagreement begins. Once it does begin, no more than five
+    # old-octave override frames may display before the free upper reading;
+    # spectral conflict cannot restart that budget.
+    ambiguous_old = [
+        packet
+        for packet in packets
+        if packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+        and "pitch_ambiguous" in packet.frame.reasons
+    ]
+    assert len(ambiguous_old) <= 5
+    assert upper_readings[0].frame.timestamp_s <= latest_upper_s
+    assert not any(
+        packet.frame.timestamp_s > upper_readings[0].frame.timestamp_s
+        and packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+        for packet in packets
+    )
+
+
 def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     """A genuine jump UP an octave leaves a real autocorrelation peak at the
     old period (twice the new one), so per-frame the near-tie would hold the
@@ -496,6 +616,159 @@ def test_streaming_pitch_prior_releases_on_a_genuine_octave_jump() -> None:
     settled = [f0 for ts, f0 in voiced if ts >= 0.400]
     assert settled, "expected frames past the release budget"
     assert all(f0 == pytest.approx(340.0, abs=8.0) for f0 in settled), voiced
+
+
+@pytest.mark.parametrize("seed", [0, 17, 113, 616, 999])
+def test_noisy_genuine_octave_jump_never_scores_an_old_octave(seed: int) -> None:
+    """Broadband energy may imitate a weak lower fundamental, but any
+    continuity-held old-octave reading must remain explicitly unscoreable."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    upper = sine_wave(
+        frequency_hz=340.0,
+        sample_rate_hz=16_000,
+        duration_s=0.400,
+        amplitude=0.5,
+    )
+    noise = np.random.default_rng(seed).normal(0.0, 0.03, len(upper.samples))
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        upper.samples + noise,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    old_octave = [
+        packet
+        for packet in packets
+        if packet.frame.timestamp_s >= 0.300
+        and packet.frame.f0_hz is not None
+        and packet.frame.f0_hz < 250.0
+    ]
+    assert all(
+        "pitch_ambiguous" in packet.frame.reasons
+        and packet.exercise is not None
+        and packet.exercise.observed_value is None
+        and "pitch_ambiguous" in packet.exercise.reasons
+        for packet in old_octave
+    )
+    assert packets[-1].frame.f0_hz == pytest.approx(340.0, abs=8.0)
+
+
+def test_streaming_pitch_follows_a_smooth_octave_glide_without_lower_bias() -> None:
+    sample_rate_hz = 16_000
+    duration_s = 0.800
+    times = np.arange(round(sample_rate_hz * duration_s)) / sample_rate_hz
+    frequencies = 144.0 + (288.0 - 144.0) * times / duration_s
+    phase = 2.0 * np.pi * np.cumsum(frequencies) / sample_rate_hz
+    samples = 0.5 * np.sin(phase)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=("levels", "pitch"))
+    )
+
+    packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
+
+    assert not any("pitch_ambiguous" in packet.frame.reasons for packet in packets)
+    final_f0 = packets[-1].frame.f0_hz
+    assert final_f0 == pytest.approx(281.0, abs=8.0)
+
+
+def test_streaming_pitch_characterizes_ambiguous_octave_jump_frames(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pin the frames the continuity prior knowingly decides by context.
+
+    A 170→340 Hz jump is the irreducible autocorrelation ambiguity behind
+    issue #460: the new note has a real peak at the old 170 Hz period, so the
+    prior holds that peak until its time budget expires.  Keep this behavioral
+    characterization separate from how downstream consumers label or score
+    those frames.
+    """
+    import vocal_analyzer.realtime.analyzer as analyzer_module
+
+    original_estimate_f0 = analyzer_module.estimate_f0
+    estimates: list[PitchEstimate] = []
+
+    def record_estimate(*args, **kwargs) -> PitchEstimate:
+        estimate = original_estimate_f0(*args, **kwargs)
+        estimates.append(estimate)
+        return estimate
+
+    monkeypatch.setattr(analyzer_module, "estimate_f0", record_estimate)
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(sample_rate_hz=16_000, enabled_metrics=("levels", "pitch"))
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    estimates.clear()
+    packets = analyzer.accept_samples(
+        after.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    overrides = [estimate for estimate in estimates if estimate.prior_override]
+    assert len(overrides) == 6
+    assert all(estimate.f0_hz == pytest.approx(170.0, abs=6.0) for estimate in overrides)
+
+    # Two earlier packets still contain the old note in the trailing 80 ms
+    # analysis window.  The next six are the actual prior decisions above;
+    # the free re-estimate then releases directly to 340 Hz.
+    held = [packet.frame.f0_hz for packet in packets[2:8]]
+    assert all(f0 == pytest.approx(170.0, abs=6.0) for f0 in held)
+    assert packets[8].frame.f0_hz == pytest.approx(340.0, abs=8.0)
+
+
+def test_streaming_pitch_marks_octave_jump_overrides_unscored() -> None:
+    """A deliberate octave jump may be held for display continuity, but the
+    old-octave guesses must be explicit and absent from exercise scoring."""
+    before = sine_wave(frequency_hz=170.0, sample_rate_hz=16_000, duration_s=0.200)
+    after = sine_wave(frequency_hz=340.0, sample_rate_hz=16_000, duration_s=0.400)
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+            exercise=_exercise(),
+        )
+    )
+
+    analyzer.accept_samples(before.samples, sample_rate_hz=16_000, timestamp_s=0.0)
+    packets = analyzer.accept_samples(
+        after.samples,
+        sample_rate_hz=16_000,
+        timestamp_s=before.duration_s,
+    )
+
+    ambiguous = [packet for packet in packets if "pitch_ambiguous" in packet.frame.reasons]
+    assert len(ambiguous) == 5
+    voiced_ambiguous = [packet for packet in ambiguous if packet.frame.voiced]
+    assert len(voiced_ambiguous) == len(ambiguous)
+    assert all(
+        packet.frame.f0_hz == pytest.approx(170.0, abs=6.0)
+        for packet in voiced_ambiguous
+    )
+    assert all(packet.exercise is not None for packet in ambiguous)
+    assert all(packet.exercise.observed_value is None for packet in ambiguous if packet.exercise)
+    assert all(
+        "pitch_ambiguous" in packet.exercise.reasons
+        for packet in ambiguous
+        if packet.exercise
+    )
+
+    released = packets[8]
+    assert "pitch_ambiguous" not in released.frame.reasons
+    assert released.frame.f0_hz == pytest.approx(340.0, abs=8.0)
+    assert released.exercise is not None
+    assert released.exercise.observed_value == pytest.approx(340.0, abs=8.0)
 
 
 def test_streaming_pitch_prior_survives_a_within_phrase_pause() -> None:

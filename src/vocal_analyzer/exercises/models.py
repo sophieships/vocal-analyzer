@@ -8,7 +8,7 @@ from math import isfinite
 from typing import Any, Final, Literal, TypeAlias
 
 EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v1"
-EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v1"
+EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v2"
 EXERCISE_SUMMARY_SCHEMA_VERSION: Final[str] = "exercise-summary-v1"
 
 ExerciseKind: TypeAlias = Literal[
@@ -34,6 +34,7 @@ ExerciseReasonCode: TypeAlias = Literal[
     "unvoiced",
     "missing_metric",
     "live_preview",
+    "pitch_ambiguous",
     "experimental_resonance",
 ]
 
@@ -65,6 +66,7 @@ VALID_EXERCISE_REASONS: Final[tuple[ExerciseReasonCode, ...]] = (
     "unvoiced",
     "missing_metric",
     "live_preview",
+    "pitch_ambiguous",
     "experimental_resonance",
 )
 

@@ -644,6 +644,21 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
         assert f">{label}<" in dom, f"feedback control missing the {label} option"
 
 
+def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A prior-held reading keeps the live gauge voiced but never enters the
+    recap's median or in-band percentage."""
+    dom = _render(rendered_scenarios, "practice_pitch_ambiguity.json")
+
+    assert "0:04 practiced · 50% pitch in band" in dom
+    assert re.search(
+        r"<div[^>]*>240 Hz</div>\s*<div[^>]*>median pitch</div>",
+        dom,
+    ), "ambiguous pitch leaked into the saved-summary median"
+    assert "67% pitch in band" not in dom
+
+
 def test_practice_live_contour_score_renders_from_packets(
     rendered_scenarios: dict[str, str],
 ) -> None:

@@ -25,6 +25,7 @@ class PitchFrame:
     voiced: bool
     confidence: float
     window_duration_s: float
+    ambiguous: bool = False
 
 
 class RollingPitchStats:
@@ -96,6 +97,7 @@ class RollingPitchStats:
             voiced=voiced,
             confidence=confidence,
             window_duration_s=window_duration_s,
+            ambiguous=bool(estimate.prior_override),
         )
 
     def _trim_expired(self, latest_timestamp_s: float) -> None:
@@ -111,11 +113,25 @@ def _summarize_frames(
     min_voiced_frames: int,
     success_reasons: tuple[RealtimeReasonCode, ...],
 ) -> RealtimeRollingMetrics:
-    voiced_f0 = [frame.f0_hz for frame in frames if frame.voiced and frame.f0_hz is not None]
-    confidences = [frame.confidence for frame in frames]
+    # A continuity-prior override is deliberately kept as a smooth live gauge
+    # reading, but it is not an independent acoustic decision.  Remove those
+    # frames from pitch distributions instead of silently treating the
+    # contextual guess as observed pitch. Acoustic voicing remains observable,
+    # so ambiguous voiced frames still belong in percentage_voiced.
+    eligible = [frame for frame in frames if not frame.ambiguous]
+    voiced_f0 = [
+        frame.f0_hz for frame in eligible if frame.voiced and frame.f0_hz is not None
+    ]
+    confidences = [frame.confidence for frame in eligible]
+    percentage_voiced = (
+        round(sum(frame.voiced for frame in frames) / len(frames), 3) if frames else None
+    )
+    eligible_voiced_fraction = round(len(voiced_f0) / len(frames), 3) if frames else None
     return _summarize_values(
         voiced_f0,
         total_frames=len(frames),
+        percentage_voiced=percentage_voiced,
+        confidence_voiced_fraction=eligible_voiced_fraction,
         confidences=confidences,
         window_duration_s=window_duration_s,
         min_voiced_frames=min_voiced_frames,
@@ -127,6 +143,8 @@ def _summarize_values(
     voiced_f0_hz: list[float],
     *,
     total_frames: int,
+    percentage_voiced: float | None,
+    confidence_voiced_fraction: float | None,
     confidences: list[float],
     window_duration_s: float,
     min_voiced_frames: int,
@@ -139,7 +157,10 @@ def _summarize_values(
             reasons=("warming_up",),
         )
 
-    percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
+    if percentage_voiced is None:
+        percentage_voiced = round(len(voiced_f0_hz) / total_frames, 3)
+    if confidence_voiced_fraction is None:
+        confidence_voiced_fraction = round(len(voiced_f0_hz) / total_frames, 3)
     if len(voiced_f0_hz) < min_voiced_frames:
         return RealtimeRollingMetrics(
             window_duration_s=window_duration_s,
@@ -156,7 +177,7 @@ def _summarize_values(
 
     return RealtimeRollingMetrics(
         window_duration_s=window_duration_s,
-        confidence=_confidence_label(percentage_voiced, confidences),
+        confidence=_confidence_label(confidence_voiced_fraction, confidences),
         reasons=success_reasons,
         median_f0_hz=round(median, 1),
         p5_f0_hz=round(p5, 1),

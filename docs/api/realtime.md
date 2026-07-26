@@ -89,11 +89,17 @@ existing job status and SSE routes used by regular uploads.
 
 ### `packet`
 
+Packets use `realtime-packet-v2`. The v2 envelope adds the
+`pitch_ambiguous` reason code; nested exercise scores that carry that code use
+`exercise-score-v2`. Consumers that only understand the earlier closed reason
+sets should reject these explicit schema versions rather than interpreting
+them as v1 payloads.
+
 ```json
 {
   "type": "packet",
   "packet": {
-    "schema_version": "realtime-packet-v1",
+    "schema_version": "realtime-packet-v2",
     "packet_index": 0,
     "timestamp_s": 0.0,
     "input": {
@@ -109,7 +115,7 @@ existing job status and SSE routes used by regular uploads.
       "duration_s": 0.02,
       "voiced": true,
       "confidence": "moderate",
-      "reasons": ["live_preview"],
+      "reasons": ["live_preview", "pitch_ambiguous"],
       "f0_hz": 180.0,
       "rms_dbfs": -18.0,
       "peak_dbfs": -10.0,
@@ -133,6 +139,13 @@ existing job status and SSE routes used by regular uploads.
 `rolling`, `sibilants`, `quality`, and `resonance` are `null` when disabled or
 unavailable. Preview packets are transient and are not saved as analysis
 history.
+
+`frame.reasons` includes `pitch_ambiguous` while the F0 continuity prior and the
+frame's strongest period disagree. The contextual period may hold the gauge for
+at most 100 ms; if lower spectral evidence persists after that, the free value
+is displayed but remains ambiguous until the conflict clears. Clients must
+exclude every ambiguous pitch from dwell percentages, pitch summaries, and
+exercise scores. Rolling pitch statistics already exclude it server-side.
 
 `status.queue_depth`, `status.dropped_packets`, `status.dropped_samples`, and
 `status.reasons` expose server-side backpressure. When stale audio is dropped,

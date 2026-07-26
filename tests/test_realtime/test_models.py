@@ -158,7 +158,7 @@ def test_config_resonance_exercise_requires_resonance_metric_enabled() -> None:
 
 def test_schema_literals_are_stable_wire_contracts() -> None:
     assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
-    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v1"
+    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v2"
 
 
 def test_package_reexports_literal_aliases() -> None:
@@ -698,6 +698,7 @@ def test_metrics_reject_unknown_reason_code() -> None:
 def test_reason_codes_are_stable_analyzer_data() -> None:
     assert REALTIME_REASON_CODES == (
         "live_preview",
+        "pitch_ambiguous",
         "trailing_window",
         "warming_up",
         "insufficient_signal",
