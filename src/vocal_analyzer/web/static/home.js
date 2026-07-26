@@ -233,10 +233,18 @@
     var latest = ctx.state.sessions[0];
     var rawValue = latest && latest.headlines ? latest.headlines[channel.key] : null;
     var rawBand = channelBand(channel, ctx.state.targets);
+    // The meter scale expands on BOTH sides: an edited band (or a reading)
+    // outside the channel's display span must stay visible, not clip against
+    // either edge (the target editor's clamp domain is wider than the span).
     var meterMax = Math.max(
       channel.max,
       rawValue == null ? channel.max : rawValue,
       rawBand ? rawBand[1] : channel.max
+    );
+    var meterMin = Math.min(
+      channel.min,
+      rawValue == null ? channel.min : rawValue,
+      rawBand ? rawBand[0] : channel.min
     );
     var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
     var dist = targetDistance(d.value, d.band, d.unit, d.digits);
@@ -256,7 +264,7 @@
         ],
       }),
       // Meter stays on the raw Hz scale (positional; no numerals shown).
-      ledMeter(channel.min, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
+      ledMeter(meterMin, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
     ];
     if (d.band) {
       children.push(
@@ -1363,6 +1371,11 @@
     { id: "month", type: "this_month" },
   ];
 
+  // Shown by the loader when the preferences read fails or times out; the
+  // recovery UI ("Reload and try again") keys off prefsError being set.
+  var PREFS_UNAVAILABLE_COPY = "Your saved layout and units could not be loaded. "
+    + "Reload to retry without showing incorrect defaults.";
+
   // ── state + rendering ─────────────────────────────────────────────────────
   var state = {
     // First-paint gate: stays false until prefs + the boot fetches settle, so
@@ -2066,6 +2079,7 @@
     // requests share a safety timeout. Preferences remain a hard gate: a
     // failed/wedged read shows a recoverable error rather than guessing the
     // saved unit/layout and flashing different content later.
+    state.prefsError = null; // a fresh activation is a fresh retry, not a dead end
     render(); // loader
     var coldEpoch = ++state.coldLoadEpoch;
     var revealed = false;
@@ -2091,22 +2105,27 @@
     ]);
     var prefsTimer = setTimeout(function () {
       if (coldEpoch !== state.coldLoadEpoch || state.ready) return;
-      state.prefsError = "Your saved layout and units could not be loaded. "
-        + "Reload to retry without showing incorrect defaults.";
+      state.prefsError = PREFS_UNAVAILABLE_COPY;
       if (isHomeActive()) render();
     }, 10000);
-    prefs.then(function () {
-      if (coldEpoch !== state.coldLoadEpoch) return;
-      clearTimeout(prefsTimer);
-      state.prefsError = null;
-      return bootReady.then(reveal);
-    }).catch(function () {
-      if (coldEpoch !== state.coldLoadEpoch) return;
-      clearTimeout(prefsTimer);
-      state.prefsError = "Your saved layout and units could not be loaded. "
-        + "Reload to retry without showing incorrect defaults.";
-      if (isHomeActive()) render();
-    });
+    // Two-arm then: the rejection arm handles ONLY the prefs read failing. A
+    // trailing .catch also swallowed throws from reveal()/render() and
+    // re-rendered them as a prefs error — hiding the real failure behind a
+    // second doomed paint.
+    prefs.then(
+      function () {
+        if (coldEpoch !== state.coldLoadEpoch) return;
+        clearTimeout(prefsTimer);
+        state.prefsError = null;
+        return bootReady.then(reveal);
+      },
+      function () {
+        if (coldEpoch !== state.coldLoadEpoch) return;
+        clearTimeout(prefsTimer);
+        state.prefsError = PREFS_UNAVAILABLE_COPY;
+        if (isHomeActive()) render();
+      }
+    );
   }
 
   function isHomeActive() {
