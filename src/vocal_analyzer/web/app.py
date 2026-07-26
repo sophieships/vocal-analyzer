@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from contextlib import suppress
 from os import PathLike
@@ -42,6 +43,7 @@ from vocal_analyzer.web.security import (
 from vocal_analyzer.web.sessions_api import sessions_router
 
 STATIC_DIR = Path(__file__).parent / "static"
+logger = logging.getLogger(__name__)
 ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
 
@@ -55,7 +57,17 @@ async def _run_periodic_errored_job_prune(
         # The loop awaits each interval before invoking the synchronous sweep,
         # and cannot begin another interval until that call returns. This one
         # task is therefore the single-flight guard as well as the scheduler.
-        prune_errored_jobs()
+        try:
+            prune_errored_jobs()
+        except Exception:
+            # A periodic maintenance failure must not silently disable all
+            # future retention runs for the lifetime of the server. Individual
+            # row/storage failures are already isolated by the sweep; this is
+            # the last-resort task boundary for an unexpected defect.
+            logger.exception(
+                "Periodic errored-job retention sweep failed; the next "
+                "scheduled run will retry."
+            )
 
 
 def _start_periodic_errored_job_prune(
