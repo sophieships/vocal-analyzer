@@ -457,12 +457,16 @@ class StreamingAnalyzer:
                 estimate = PitchEstimate(
                     None,
                     estimate.confidence,
-                    False,
+                    # An ambiguous estimate still proves acoustic voicing.
+                    # Hide its uncorroborated F0 (so it cannot spike the gauge),
+                    # but preserve voiced=True for rolling `% voiced`.
+                    estimate.prior_override,
                     estimate.window_duration_s,
                     prior_override=estimate.prior_override,
                 )
-        if estimate.voiced and estimate.f0_hz is not None:
-            self._pitch_prior_f0 = estimate.f0_hz
+        if estimate.voiced:
+            if estimate.f0_hz is not None:
+                self._pitch_prior_f0 = estimate.f0_hz
             self._pitch_prior_silence_s = 0.0
         else:
             # Silence accounting must not be gated on the prior still being

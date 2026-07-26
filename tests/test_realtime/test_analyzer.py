@@ -441,6 +441,43 @@ def test_streaming_pitch_partial_context_is_not_a_quorum() -> None:
     )
 
 
+def test_ambiguous_moderate_pitch_stays_acoustically_voiced(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uncertain F0 is unscored, but `% voiced` still describes acoustics."""
+    import vocal_analyzer.realtime.analyzer as analyzer_module
+
+    monkeypatch.setattr(
+        analyzer_module,
+        "estimate_f0",
+        lambda *_args, **_kwargs: PitchEstimate(
+            f0_hz=340.0,
+            confidence=0.6,
+            voiced=True,
+            window_duration_s=0.080,
+            prior_override=True,
+        ),
+    )
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=16_000,
+            enabled_metrics=("levels", "pitch", "rolling_pitch"),
+        )
+    )
+
+    packet = analyzer.accept_samples(
+        np.full(320, 0.1, dtype=np.float32),
+        sample_rate_hz=16_000,
+        timestamp_s=0.0,
+    )[0]
+
+    assert packet.frame.voiced is True
+    assert packet.frame.f0_hz is None
+    assert "pitch_ambiguous" in packet.frame.reasons
+    assert packet.rolling is not None
+    assert packet.rolling.percentage_voiced == 1.0
+
+
 def test_streaming_pitch_holds_its_octave_through_a_harmonic_flip() -> None:
     """Mid-utterance frames where the 2nd harmonic swamps the fundamental used
     to double the live F0 (a sustained spike on the gauge/trace). The analyzer
