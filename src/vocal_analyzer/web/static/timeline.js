@@ -36,6 +36,8 @@ var TL = {
   cursor: "#F2B33D", // amber playhead (prototype) — red read as an error state
   pitch: "#F2B33D",
   disp: "#3FD8A4", // mint — the on-target colour, not the waveform's azure
+  takeA: "#F2B33D",
+  takeB: "#5AA0E6",
   band: "rgba(63,216,164,0.10)",
   bandEdge: "rgba(63,216,164,0.40)",
   bandText: "#4FE0AE", // keep in sync with --mint-ink (dark)
@@ -137,6 +139,8 @@ function refreshPalette() {
     cursor: "--amber-fill",
     pitch: "--amber-ink",
     disp: "--mint",
+    takeA: "--amber-ink",
+    takeB: "--azure",
     bandText: "--mint-ink",
     wordText: "--fog",
   };
