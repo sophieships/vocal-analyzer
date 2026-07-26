@@ -631,6 +631,63 @@ def test_concurrent_cleanup_cannot_consume_an_active_delete_stage(
     assert list(store.delete_tombstones_dir.iterdir()) == []
 
 
+def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    audio = store.artifact_path("retry-race", "voice.wav")
+    store.create(
+        Job.new(id="retry-race", input={}, audio_path=str(audio)).with_updates(
+            status="error", phase="error"
+        )
+    )
+    audio.write_bytes(b"RIFF")
+    real_transaction = store._transaction
+    transition_started = threading.Event()
+    release_transition = threading.Event()
+    delete_finished = threading.Event()
+    transitioned: list[Job | None] = []
+    deleted: list[bool] = []
+
+    @contextmanager
+    def paused_transaction():
+        with real_transaction() as conn:
+            transition_started.set()
+            if not release_transition.wait(2):
+                raise AssertionError("test did not release the retry transition")
+            yield conn
+
+    monkeypatch.setattr(store, "_transaction", paused_transaction)
+
+    def run_transition() -> None:
+        transitioned.append(
+            store.transition(
+                "retry-race", from_status="error", status="queued", phase="queued"
+            )
+        )
+
+    def run_delete() -> None:
+        deleted.append(store.delete_if_status("retry-race", "error"))
+        delete_finished.set()
+
+    transition_thread = threading.Thread(target=run_transition)
+    transition_thread.start()
+    assert transition_started.wait(1)
+    delete_thread = threading.Thread(target=run_delete)
+    delete_thread.start()
+
+    assert not delete_finished.wait(0.1)
+    release_transition.set()
+    transition_thread.join(timeout=2)
+    delete_thread.join(timeout=2)
+
+    assert transitioned and transitioned[0] is not None
+    assert transitioned[0].status == "queued"
+    assert deleted == [False]
+    assert audio.read_bytes() == b"RIFF"
+    assert store.get("retry-race").status == "queued"
+
+
 def test_write_blob_leaves_no_tmp_when_replace_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

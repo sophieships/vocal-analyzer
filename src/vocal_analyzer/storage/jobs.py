@@ -446,7 +446,11 @@ class JobStore:
         clicks both submitting a held job's analysis). Returns the updated
         job, or None when the job is missing or not in ``from_status``.
         """
-        with self._transaction() as conn:
+        # Save/retry transitions and status-guarded retention staging must be
+        # one in-process critical section. Otherwise a transition can recreate
+        # metadata after retention moves the directory while the tombstone
+        # still owns the only copy of the audio.
+        with _DELETE_TOMBSTONE_LOCK, self._transaction() as conn:
             row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if row is None or row["status"] != from_status:
                 return None
