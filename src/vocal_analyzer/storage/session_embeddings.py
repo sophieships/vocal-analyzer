@@ -62,8 +62,13 @@ class SessionEmbedding:
 
 
 def save_session_embedding(path: Path, embedding: SessionEmbedding) -> None:
-    """Atomically persist an embedding sidecar at an explicit job path."""
-    atomic_write_text(path, json.dumps(embedding.to_dict(), indent=2, sort_keys=True))
+    """Atomically persist a private sidecar without recreating its owner."""
+    atomic_write_text(
+        path,
+        json.dumps(embedding.to_dict(), indent=2, sort_keys=True),
+        create_parent=False,
+        new_file_mode=0o600,
+    )
 
 
 def load_session_embedding(path: Path) -> SessionEmbedding:

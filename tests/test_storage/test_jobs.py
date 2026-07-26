@@ -502,6 +502,24 @@ def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
     assert (tmp_path / "jobs" / "q1").exists()
 
 
+def test_delete_keeps_the_row_when_artifact_cleanup_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="saved1", input={}))
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise OSError("simulated EBUSY")
+
+    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+
+    with pytest.raises(OSError, match="EBUSY"):
+        store.delete("saved1")
+
+    assert store.get("saved1") is not None
+    assert (tmp_path / "jobs" / "saved1").exists()
+
+
 def test_write_blob_leaves_no_tmp_when_replace_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

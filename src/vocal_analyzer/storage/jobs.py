@@ -748,14 +748,20 @@ class JobStore:
         return items, next_cursor
 
     def delete(self, job_id: str) -> bool:
+        """Delete a job's artifacts before removing its discoverable row.
+
+        Keeping the row until ``rmtree`` succeeds makes a partial filesystem
+        failure retryable. Row-first deletion permanently orphaned sensitive
+        sidecars because no later list or retention pass could discover them.
+        """
+        job_dir = self._job_dir(job_id)
+        if job_dir.exists():
+            shutil.rmtree(job_dir)
         with self._transaction() as conn:
             deleted = conn.execute(
                 "DELETE FROM jobs WHERE id = ?",
                 (job_id,),
             ).rowcount
-        job_dir = self._job_dir(job_id)
-        if job_dir.exists():
-            shutil.rmtree(job_dir)
         return deleted > 0
 
     def audio_path(self, job_id: str) -> Path | None:

@@ -31,7 +31,14 @@ from threading import Lock
 _PROCESS_LOCK = Lock()
 
 
-def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None:
+def atomic_write_text(
+    path: Path,
+    body: str,
+    *,
+    encoding: str = "utf-8",
+    create_parent: bool = True,
+    new_file_mode: int | None = None,
+) -> None:
     """Write ``body`` to ``path`` atomically.
 
     Writes to a sibling temp file in the *same directory* (so ``os.replace`` is a
@@ -41,8 +48,15 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
 
     The temp file lives beside the target (``<name>.tmp``) rather than in a
     system temp dir precisely so the final rename stays on one filesystem.
+    ``create_parent=False`` makes ownership deletion authoritative (the write
+    fails instead of recreating a removed directory). ``new_file_mode`` pins a
+    newly created sensitive file's permissions; omitted callers retain normal
+    ``0666``-through-umask creation.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if create_parent:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    elif not path.parent.is_dir():
+        raise FileNotFoundError(path.parent)
     tmp = path.with_name(path.name + ".tmp")
     try:
         existing_mode: int | None = stat.S_IMODE(path.stat().st_mode)
@@ -54,7 +68,9 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
         fd = os.open(
             tmp,
             os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
-            existing_mode if existing_mode is not None else 0o666,
+            existing_mode
+            if existing_mode is not None
+            else (new_file_mode if new_file_mode is not None else 0o666),
         )
         try:
             # fdopen takes ownership of fd; the ``with`` then closes it exactly
@@ -69,9 +85,13 @@ def atomic_write_text(path: Path, body: str, *, encoding: str = "utf-8") -> None
             handle.flush()
             os.fsync(handle.fileno())
         if existing_mode is not None:
-            # A stale sibling temp may already have different permissions. Path
-            # chmod is available on both POSIX and Windows, unlike os.fchmod.
+            # Preserve the existing target's permissions across replacement.
+            # Path chmod is cross-platform unlike fchmod.
             tmp.chmod(existing_mode)
+        elif new_file_mode is not None:
+            # Explicit private-mode callers must not inherit a permissive mode
+            # from a stale sibling temp whose os.open mode would be ignored.
+            tmp.chmod(new_file_mode)
         os.replace(tmp, path)
     except BaseException:
         # A truncated temp file (or a failed replace) must not linger as a stale

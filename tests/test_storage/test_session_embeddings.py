@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.session_embeddings import (
     SESSION_EMBEDDING_FILENAME,
     SessionEmbedding,
@@ -16,6 +16,7 @@ from vocal_analyzer.storage.session_embeddings import (
 
 def test_session_embedding_round_trip_is_job_local(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
+    store.create(Job.new(id="session-1", input={}))
     path = store.session_embedding_path("session-1")
     embedding = SessionEmbedding(
         embedding=(0.6, 0.8),
@@ -28,6 +29,20 @@ def test_session_embedding_round_trip_is_job_local(tmp_path: Path) -> None:
     assert path.name == SESSION_EMBEDDING_FILENAME
     assert path.parent == tmp_path / "jobs" / "session-1"
     assert load_session_embedding(path) == embedding
+    assert path.stat().st_mode & 0o077 == 0
+
+
+def test_session_embedding_does_not_resurrect_a_deleted_job(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    path = store.session_embedding_path("deleted-session")
+    embedding = SessionEmbedding(
+        embedding=(1.0,), model_name="model", model_version="version"
+    )
+
+    with pytest.raises(FileNotFoundError):
+        save_session_embedding(path, embedding)
+
+    assert not path.parent.exists()
 
 
 @pytest.mark.parametrize(

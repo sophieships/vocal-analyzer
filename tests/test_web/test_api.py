@@ -3693,16 +3693,11 @@ def test_delete_session_wraps_corrupt_result(client):
     assert resp.json()["code"] == "session_read_failed"
 
 
-def test_delete_session_removes_history_row_even_when_rmtree_fails(
+def test_delete_session_retains_history_row_when_rmtree_fails(
     client,
     monkeypatch,
 ):
-    """If filesystem cleanup fails, the history row must still go away.
-
-    Otherwise the user is stuck with a 'ghost' session that shows up in
-    the list and can't be loaded — the worst possible UX. The trade is
-    a possibly-orphaned directory that retention will eventually evict.
-    """
+    """A cleanup failure remains discoverable and retryable, never orphaned."""
     _upload_with_analysis(client)
     sessions = _session_items(client)
     assert len(sessions) == 1
@@ -3711,8 +3706,6 @@ def test_delete_session_removes_history_row_even_when_rmtree_fails(
     store = analysis_runtime._get_job_store()
 
     def failing_delete(job_id: str) -> bool:
-        store._connect().execute("DELETE FROM jobs WHERE id = ?", (job_id,))
-        store._connect().commit()
         raise OSError("simulated permission denied")
 
     monkeypatch.setattr(store, "delete", failing_delete)
@@ -3722,13 +3715,10 @@ def test_delete_session_removes_history_row_even_when_rmtree_fails(
     body = resp.json()
     assert body["code"] == "session_delete_failed"
     assert body["message"] == (
-        "Session record removed but on-disk artifacts could not be cleaned; "
-        "manual cleanup may be needed."
+        "Session could not be deleted because its on-disk artifacts are "
+        "temporarily unavailable; the session was retained so you can retry."
     )
-    assert "retention" not in body["message"]
-
-    # The index row must be gone despite the artifact cleanup failure.
-    assert _session_items(client) == []
+    assert [item["id"] for item in _session_items(client)] == [session_id]
 
 
 def test_completed_upload_appears_in_sessions_from_job_store(client):

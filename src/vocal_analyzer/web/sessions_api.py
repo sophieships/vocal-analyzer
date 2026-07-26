@@ -545,14 +545,14 @@ async def delete_session(session_id: str) -> Response:
         analysis_runtime._get_job_store().delete(session.id)
     except OSError as exc:
         logger.exception(
-            "Removed job row for %s but failed to remove session artifacts.",
+            "Failed to remove artifacts for %s; retained its session row for retry.",
             session.id,
         )
         raise RaisedApiError(
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
-                message="Session record removed but on-disk artifacts "
-                "could not be cleaned; manual cleanup may be needed.",
+                message="Session could not be deleted because its on-disk artifacts "
+                "are temporarily unavailable; the session was retained so you can retry.",
                 status=500,
             ),
         ) from exc
