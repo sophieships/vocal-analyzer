@@ -80,6 +80,38 @@ def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
     return np.fft.irfft(power, n=fft_size)[: len(samples)]
 
 
+# A sibilant frame whose normalized autocorrelation at the known pitch period
+# reaches this value is treated as voiced. Voiced frames measure ~1.0 and
+# frication ~0 at every supported rate and F0 (including 85 Hz, whose period
+# fits a 25 ms frame only ~2 times — too few for blind detection but plenty
+# for a targeted correlation), so the midpoint separates them with wide margin.
+FRAME_PERIODICITY_VOICED_THRESHOLD = 0.5
+
+
+def frame_periodicity_at(
+    frame: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    f0_hz: float,
+) -> float:
+    """Normalized autocorrelation of ``frame`` at the period of ``f0_hz``.
+
+    A targeted single-lag check, not a pitch detector: given a candidate F0
+    from a longer analysis window, it reports how periodic this short frame
+    itself is at that period (~1 for voiced speech, ~0 for frication/noise).
+    Returns 0.0 when the frame is shorter than one period.
+    """
+    samples = np.asarray(frame, dtype=np.float64)
+    lag = round(sample_rate_hz / f0_hz)
+    if lag <= 0 or lag >= len(samples):
+        return 0.0
+    head, tail = samples[:-lag], samples[lag:]
+    denominator = float(np.sqrt(np.dot(head, head) * np.dot(tail, tail)))
+    if denominator <= 0.0:
+        return 0.0
+    return float(np.dot(head, tail) / denominator)
+
+
 def has_lower_octave_spectral_support(
     samples: np.ndarray,
     *,

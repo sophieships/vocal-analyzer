@@ -24,8 +24,10 @@ from vocal_analyzer.realtime.models import (
     RealtimeStatus,
 )
 from vocal_analyzer.realtime.pitch import (
+    FRAME_PERIODICITY_VOICED_THRESHOLD,
     PitchEstimate,
     estimate_f0,
+    frame_periodicity_at,
     has_lower_octave_spectral_support,
 )
 from vocal_analyzer.realtime.quality import estimate_live_quality
@@ -544,17 +546,24 @@ class StreamingAnalyzer:
         frame = self._buffer.window_ending_at(end_sample, SIBILANT_FRAME_S)
         start_sample = max(0, end_sample - len(frame))
         start_time_s = start_sample / self.config.sample_rate_hz
-        frame_center_s = start_time_s + (len(frame) / self.config.sample_rate_hz / 2.0)
-        voiced_times = (
-            np.array([frame_center_s], dtype=np.float64)
-            if pitch is not None and pitch.voiced
-            else np.array([], dtype=np.float64)
+        # The voicing veto must come from the 25 ms this frame actually
+        # covers: the 80 ms pitch window still reads voiced for tens of ms
+        # after a vowel ends, which silently deleted the onset of every
+        # post-vowel /s/ (and dropped short word-final ones entirely). The
+        # pitch estimate supplies the candidate period; the frame itself must
+        # corroborate it before the veto applies.
+        is_voiced = (
+            pitch is not None
+            and pitch.voiced
+            and pitch.f0_hz is not None
+            and frame_periodicity_at(
+                frame,
+                sample_rate_hz=self.config.sample_rate_hz,
+                f0_hz=pitch.f0_hz,
+            )
+            >= FRAME_PERIODICITY_VOICED_THRESHOLD
         )
-        self._sibilants.add_samples(
-            frame,
-            start_time_s=start_time_s,
-            voiced_times=voiced_times,
-        )
+        self._sibilants.add_samples(frame, start_time_s=start_time_s, is_voiced=is_voiced)
         return self._sibilants.metrics()
 
     def _quality_if_enabled(self, end_sample: int) -> RealtimeQualityEstimate | None:

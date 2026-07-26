@@ -14,10 +14,7 @@ from vocal_analyzer.engine.sibilants import (
     decide_sibilant_candidate_frame,
     extract_sibilant_moments,
 )
-from vocal_analyzer.realtime.sibilants import (
-    StreamingSibilantAccumulator,
-    sibilant_candidate_from_samples,
-)
+from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 
 def _voiced_info() -> VoicedFrameInfo:
@@ -229,31 +226,6 @@ def test_low_sample_rate_returns_explicit_unavailable_reason() -> None:
     assert metrics.reasons == ("insufficient_signal",)
 
 
-def test_raw_frame_candidate_helper_rejects_low_rate_and_accepts_frication() -> None:
-    sample_rate_hz = 44_100
-    fixture = fricative_like_noise(
-        sample_rate_hz=sample_rate_hz,
-        duration_s=FRAME_DURATION_S,
-        amplitude=0.4,
-    )
-
-    assert (
-        sibilant_candidate_from_samples(
-            fixture.samples,
-            sample_rate_hz=12_000,
-            start_time_s=0.0,
-        )
-        is None
-    )
-    candidate = sibilant_candidate_from_samples(
-        fixture.samples,
-        sample_rate_hz=sample_rate_hz,
-        start_time_s=0.0,
-    )
-    assert candidate is not None
-    assert candidate.center_of_gravity_hz > 4_500.0
-
-
 def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     sample_rate_hz = 44_100
     fixture = fricative_like_noise(
@@ -269,17 +241,14 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     loud = accumulator.add_samples(fixture.samples, start_time_s=0.0)
     assert loud is not None
 
-    # Isolated classification self-peaks and accepts this spectral shape, but
-    # the streaming path must compare it with the loud frame still in-window.
+    # A fresh accumulator self-peaks and accepts this spectral shape, but the
+    # streaming path must compare it with the loud frame still in-window.
     quiet_samples = fixture.samples * 0.001
-    assert (
-        sibilant_candidate_from_samples(
-            quiet_samples,
-            sample_rate_hz=sample_rate_hz,
-            start_time_s=loud.end_time,
-        )
-        is not None
+    fresh = StreamingSibilantAccumulator(
+        sample_rate_hz=sample_rate_hz,
+        window_duration_s=1.0,
     )
+    assert fresh.add_samples(quiet_samples, start_time_s=loud.end_time) is not None
     assert (
         accumulator.add_samples(
             quiet_samples,
@@ -289,7 +258,7 @@ def test_streaming_classifier_applies_trailing_peak_attenuation_gate() -> None:
     )
 
 
-def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
+def test_streaming_classifier_vetoes_a_voiced_frame() -> None:
     sample_rate_hz = 44_100
     fixture = fricative_like_noise(
         sample_rate_hz=sample_rate_hz,
@@ -297,12 +266,11 @@ def test_streaming_classifier_rejects_frame_near_live_voicing() -> None:
         amplitude=0.4,
     )
     accumulator = StreamingSibilantAccumulator(sample_rate_hz=sample_rate_hz)
-    frame_center_s = len(fixture.samples) / sample_rate_hz / 2.0
 
     candidate = accumulator.add_samples(
         fixture.samples,
         start_time_s=0.0,
-        voiced_times=np.array([frame_center_s]),
+        is_voiced=True,
     )
 
     assert candidate is None

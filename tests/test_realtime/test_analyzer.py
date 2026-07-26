@@ -10,17 +10,18 @@ import pytest
 from tests.helpers.streaming_audio import (
     awkward_chunks,
     deterministic_noise,
+    fricative_like_noise,
     harmonic_complex,
     silence,
     sine_wave,
     timestamped_chunks,
+    vowel_like_harmonic,
 )
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.pitch import PitchEstimate
-from vocal_analyzer.realtime.sibilants import StreamingSibilantAccumulator
 
 
 def _exercise():
@@ -995,50 +996,43 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     assert packets[0].resonance is None
 
 
-def test_sibilant_classifier_receives_live_voicing_context(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import vocal_analyzer.realtime.analyzer as analyzer_module
+def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
+    """The 80 ms pitch window still reads voiced through a fricative onset;
+    the frame-local periodicity veto must not let that delete /s/ segments.
+    A short post-vowel fricative therefore yields the same sibilant output
+    whether or not the pitch lane is enabled."""
+    sample_rate_hz = 44_100
+    vowel = vowel_like_harmonic(
+        f0_hz=180.0,
+        sample_rate_hz=sample_rate_hz,
+        duration_s=0.3,
+    ).samples
+    fricative = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz,
+        duration_s=0.06,
+        amplitude=0.4,
+    ).samples
+    samples = np.concatenate([vowel, fricative])
 
-    observed_voiced_times: list[np.ndarray] = []
-
-    def capture_voicing(
-        _accumulator: StreamingSibilantAccumulator,
-        _frame: np.ndarray,
-        *,
-        start_time_s: float,
-        voiced_times: np.ndarray | None = None,
-    ) -> None:
-        assert start_time_s >= 0
-        assert voiced_times is not None
-        observed_voiced_times.append(voiced_times)
-        return None
-
-    monkeypatch.setattr(
-        analyzer_module.StreamingSibilantAccumulator,
-        "add_samples",
-        capture_voicing,
-    )
-    fixture = sine_wave(
-        frequency_hz=180.0,
-        sample_rate_hz=44_100,
-        duration_s=0.120,
-    )
-    analyzer = StreamingAnalyzer(
-        RealtimeConfig(
-            sample_rate_hz=fixture.sample_rate_hz,
-            enabled_metrics=("levels", "pitch", "sibilants"),
+    results = {}
+    for label, metrics in (
+        ("with_pitch", ("levels", "pitch", "sibilants")),
+        ("without_pitch", ("levels", "sibilants")),
+    ):
+        analyzer = StreamingAnalyzer(
+            RealtimeConfig(sample_rate_hz=sample_rate_hz, enabled_metrics=metrics)
         )
-    )
+        packets = analyzer.accept_samples(
+            samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0
+        )
+        last = next(p.sibilants for p in reversed(packets) if p.sibilants is not None)
+        results[label] = last
 
-    packets = analyzer.accept_samples(
-        fixture.samples,
-        sample_rate_hz=fixture.sample_rate_hz,
-        timestamp_s=0.0,
+    assert results["with_pitch"].segment_count == results["without_pitch"].segment_count
+    assert results["with_pitch"].segment_count >= 1
+    assert results["with_pitch"].total_duration_s == pytest.approx(
+        results["without_pitch"].total_duration_s
     )
-
-    assert packets
-    assert any(len(times) == 1 for times in observed_voiced_times)
 
 
 def test_streaming_analyzer_rejects_sample_rate_mismatch_and_bad_samples() -> None:

@@ -88,13 +88,15 @@ class StreamingSibilantAccumulator:
         frame: np.ndarray,
         *,
         start_time_s: float,
-        voiced_times: np.ndarray | None = None,
+        is_voiced: bool = False,
     ) -> SibilantCandidateFrame | None:
         """Classify and atomically add one raw frame to the trailing window.
 
         Timing is validated before rolling peak state changes, so a rejected
-        out-of-order frame cannot influence later decisions. ``voiced_times``
-        is optional for callers that do not own live voicing context.
+        out-of-order frame cannot influence later decisions. ``is_voiced``
+        vetoes the candidate (a voiced frame is not frication) while still
+        tracking its high-band power, matching batch analysis, which includes
+        voiced frames in the peak.
         """
         validated_start = _validate_time("start_time_s", start_time_s)
         samples = np.asarray(frame, dtype=np.float64)
@@ -113,11 +115,12 @@ class StreamingSibilantAccumulator:
             )
             if view is not None:
                 self._track_high_power(view.end_time, view.high_power)
-                candidate = decide_sibilant_candidate_frame(
-                    view,
-                    peak_high_power=self._peak_high_powers[0][1],
-                    voiced_times=np.array([]) if voiced_times is None else voiced_times,
-                )
+                if not is_voiced:
+                    candidate = decide_sibilant_candidate_frame(
+                        view,
+                        peak_high_power=self._peak_high_powers[0][1],
+                        voiced_times=np.array([]),
+                    )
         self.add_decision(
             start_time_s=validated_start,
             end_time_s=end_time_s,
@@ -178,31 +181,6 @@ class StreamingSibilantAccumulator:
         while self._peak_high_powers and self._peak_high_powers[-1][1] <= high_power:
             self._peak_high_powers.pop()
         self._peak_high_powers.append((end_time_s, high_power))
-
-
-def sibilant_candidate_from_samples(
-    frame: np.ndarray,
-    *,
-    sample_rate_hz: int,
-    start_time_s: float,
-    peak_high_power: float | None = None,
-    voiced_times: np.ndarray | None = None,
-) -> SibilantCandidateFrame | None:
-    """Classify one raw frame into a reusable sibilant candidate decision."""
-    if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
-        return None
-    view = build_sibilant_frame_view(
-        np.asarray(frame, dtype=np.float64),
-        float(sample_rate_hz),
-        start_time_s=start_time_s,
-    )
-    if view is None:
-        return None
-    return decide_sibilant_candidate_frame(
-        view,
-        peak_high_power=view.high_power if peak_high_power is None else peak_high_power,
-        voiced_times=np.array([]) if voiced_times is None else voiced_times,
-    )
 
 
 def _unavailable(reason: RealtimeReasonCode) -> RealtimeSibilantEstimate:
