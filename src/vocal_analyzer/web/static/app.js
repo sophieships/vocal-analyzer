@@ -1415,6 +1415,8 @@
         pitch_expressiveness: metricValue(result, 'pitch_expressiveness'),
       },
       metrics: result.metrics || [],
+      timeline: result.timeline || null,
+      ranges: result.ranges || null,
       hasAudio: payload && payload.has_audio !== false,
       audioUrl: window.apiClient.getSessionAudio(id),
     };

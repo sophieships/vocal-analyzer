@@ -74,6 +74,35 @@
     return out;
   }
 
+  // Per-frame resonance contour derived from the formant tracks. Keep this in
+  // the shared math module so the single-session timeline and A/B overlay use
+  // the same definition instead of growing subtly different client formulas.
+  function formantDispersion(tracks) {
+    var out = [];
+    var rows = tracks || [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var time = row[0], f1 = row[1], f2 = row[2], f3 = row[3];
+      var value = null;
+      if (f1 != null && f3 != null) value = (f3 - f1) / 2;
+      else if (f1 != null && f2 != null) value = f2 - f1;
+      out.push([time, value]);
+    }
+    return out;
+  }
+
+  // Canonical contour preparation used by every timeline surface. Pitch keeps
+  // a short median window so intonation remains visible; the noisier derived
+  // dispersion contour gets a wider window. Short gaps join into a phrase and
+  // longer pauses stay broken.
+  function smoothContours(data) {
+    var d = data || {};
+    return {
+      pitch: bridgeGaps(movingMedian(d.pitch_contour || [], 0.18), 0.25),
+      dispersion: bridgeGaps(movingMedian(formantDispersion(d.formant_tracks || []), 0.45), 0.25),
+    };
+  }
+
   // Resample a series onto a fixed absolute-time grid: bucket k covers
   // [k*step, (k+1)*step), value = median of the bucket's non-null values,
   // null = gap (breaks the stroke). The grid is anchored at t=0 — never at
@@ -181,6 +210,8 @@
   root.vaTimelineMath = {
     movingMedian: movingMedian,
     bridgeGaps: bridgeGaps,
+    formantDispersion: formantDispersion,
+    smoothContours: smoothContours,
     resampleToGrid: resampleToGrid,
     peakEnvelope: peakEnvelope,
     niceTicks: niceTicks,

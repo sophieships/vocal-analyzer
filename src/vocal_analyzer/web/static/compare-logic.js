@@ -94,6 +94,25 @@
     return rows;
   }
 
+  // Prepare one take for the full-recording overlay. Smoothing and dispersion
+  // derivation are delegated to vaTimelineMath; the only compare-specific work
+  // is choosing a fixed-grid density and retaining duration for the normalized
+  // (0–100%) horizontal axis used by the A/B audio switcher too.
+  function overlaySeries(session, plotWidth, timelineMath) {
+    var side = session || {};
+    var data = side.timeline || {};
+    var M = timelineMath || root.vaTimelineMath;
+    var duration = Number(data.duration || side.durationSeconds || 0);
+    if (!M || typeof M.smoothContours !== "function" || !(duration > 0)) return null;
+    var contours = M.smoothContours(data);
+    var buckets = Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / 3.5));
+    return {
+      duration: duration,
+      pitch: M.resampleToGrid(contours.pitch, duration / buckets),
+      dispersion: M.resampleToGrid(contours.dispersion, duration / buckets),
+    };
+  }
+
   function parseTimestamp(session) {
     var t = Date.parse(session && session.timestamp);
     return isNaN(t) ? null : t;
@@ -158,6 +177,7 @@
     COMPARE_FIELDS: COMPARE_FIELDS,
     headlineValue: headlineValue,
     headlineDeltas: headlineDeltas,
+    overlaySeries: overlaySeries,
     deltaDirection: deltaDirection,
     suggestPair: suggestPair,
     parseCompareArg: parseCompareArg,

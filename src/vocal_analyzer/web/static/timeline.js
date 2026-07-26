@@ -190,14 +190,9 @@ function layoutAxisLabels(values, scaleY, minGap) {
   });
 }
 
-// Smoothing + render-downsampling parameters. Pitch gets a short window (it carries
-// intonation, which the eye should still see); the client-derived dispersion
-// series is far noisier per frame, so it gets a much wider one. Gaps shorter
-// than the bridge window join into one stroke; longer ones are real pauses.
+// Render-downsampling density. Contour smoothing lives in vaTimelineMath so
+// the single-session timeline and compare overlay cannot drift apart.
 var SMOOTH = {
-  pitchWindowS: 0.18,
-  dispWindowS: 0.45,
-  bridgeGapS: 0.25,
   pxPerBucket: 3.5,
 };
 
@@ -244,18 +239,19 @@ class TimelineRenderer {
     refreshPalette(); // pick up the boot theme before first paint
     // Smooth once at load (time domain), not per frame: render only re-buckets.
     var M = window.vaTimelineMath;
-    this.pitchSeries = M.bridgeGaps(
-      M.movingMedian(data.pitch_contour || [], SMOOTH.pitchWindowS),
-      SMOOTH.bridgeGapS
-    );
-    this.dispersionSeries = M.bridgeGaps(
-      M.movingMedian(this._computeDispersion(data.formant_tracks || []), SMOOTH.dispWindowS),
-      SMOOTH.bridgeGapS
-    );
+    var contours = M.smoothContours(data);
+    this.pitchSeries = contours.pitch;
+    this.dispersionSeries = contours.dispersion;
     this.cursorTime = 0;
     this._updateView();
     this._resize(); // also rebuilds the fixed-grid samples (needs width)
     this.render();
+  }
+
+  // Retained for callers/tests that inspect the renderer helper directly;
+  // implementation is canonical in vaTimelineMath so compare cannot drift.
+  _computeDispersion(tracks) {
+    return window.vaTimelineMath.formantDispersion(tracks);
   }
 
   // Precompute everything the per-frame draw needs, per zoom mode, on grids
@@ -319,20 +315,6 @@ class TimelineRenderer {
       // legacy-ON (reference-edge ticks), exactly as the "unknown" case does.
       return true;
     }
-  }
-
-  // Per-frame dispersion ≈ mean adjacent-formant spacing.
-  _computeDispersion(tracks) {
-    var out = [];
-    for (var i = 0; i < tracks.length; i++) {
-      var row = tracks[i];
-      var time = row[0], f1 = row[1], f2 = row[2], f3 = row[3];
-      var v = null;
-      if (f1 != null && f3 != null) v = (f3 - f1) / 2;
-      else if (f1 != null && f2 != null) v = f2 - f1;
-      out.push([time, v]);
-    }
-    return out;
   }
 
   _updateView() {
