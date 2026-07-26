@@ -250,14 +250,14 @@ async function buildJsdom(bodies, options = {}) {
 
       window.fetch = makeFetchStub(bodies, controls);
 
-      // The delayed-preferences scenario advances only Home's 4s boot safety
-      // timer immediately. Its preferences response stays pending so the
-      // harness can inspect the safety-boundary DOM without adding four real
-      // seconds to every golden run.
+      // The delayed-preferences scenario advances both Home's 4s data timer
+      // and 10s preference diagnostic immediately. Its preferences response
+      // stays pending so the harness can prove the hard first-paint gate turns
+      // into an error state, never default content.
       if (controls.delayPreferencesPastSafety) {
         const realSetTimeout = window.setTimeout.bind(window);
         window.setTimeout = (callback, delay, ...args) => {
-          if (delay === 4000) {
+          if (delay === 4000 || delay === 10000) {
             window.queueMicrotask(() => callback(...args));
             return 1;
           }
@@ -289,10 +289,13 @@ async function buildJsdom(bodies, options = {}) {
 
   if (controls.delayPreferencesPastSafety) {
     const home = dom.window.document.getElementById("home-view");
-    if (!home || !home.textContent.includes("Loading")) {
+    if (!home || !home.textContent.includes("Preferences unavailable")) {
       throw new Error(
-        "Home revealed content at the boot safety timer before preferences settled",
+        "Home did not surface the bounded preference error while keeping content gated",
       );
+    }
+    if (!home.textContent.includes("Reload and try again")) {
+      throw new Error("Home preference timeout did not offer a recovery action");
     }
     if (home.textContent.includes("Resonance") || home.textContent.includes("formant disp.")) {
       throw new Error(

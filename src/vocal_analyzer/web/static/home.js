@@ -1378,6 +1378,10 @@
     // Older overlapping activations may finish, but cannot release the paint
     // gate or probe against stale state after a newer visit began.
     refreshEpoch: 0,
+    // Cold first paint never guesses saved layout/units. A failed or wedged
+    // preference request keeps content gated and shows a recoverable message.
+    prefsError: null,
+    coldLoadEpoch: 0,
     // Snapshot the loaded display preference instead of consulting the store
     // during DOM construction. Activation synchronizes this before every real
     // paint, so a cold or warm Home visit cannot render the default Hz unit one
@@ -1603,16 +1607,29 @@
     while (main.firstChild) main.removeChild(main.firstChild);
     // Fill the viewport below the rail and centre the indicator both ways, so
     // it reads as a deliberate loading state — not a few stray dots up top.
+    var failed = state.prefsError !== null;
+    var children = [
+      el("div", { style: "display:flex;gap:11px;align-items:center",
+        children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
+      el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
+        + "text-transform:uppercase", text: failed ? "Preferences unavailable" : "Loading…" }),
+    ];
+    if (failed) {
+      children.push(el("p", { style: "max-width:30rem;color:var(--fog-2);font-size:.86rem",
+        text: state.prefsError }));
+      children.push(el("button", {
+        class: "btn-ghost rounded-lg px-4 h-10 text-sm",
+        attrs: { type: "button" },
+        text: "Reload and try again",
+        on: { click: function () { window.location.reload(); } },
+      }));
+    }
     main.appendChild(el("div", {
-      attrs: { role: "status", "aria-label": "Loading your progress" },
+      attrs: { role: failed ? "alert" : "status", "aria-label": failed
+        ? "Preferences unavailable" : "Loading your progress" },
       style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
         + "align-items:center;justify-content:center;text-align:center",
-      children: [
-        el("div", { style: "display:flex;gap:11px;align-items:center",
-          children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
-        el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
-          + "text-transform:uppercase", text: "Loading…" }),
-      ],
+      children: children,
     }));
   }
 
@@ -2046,10 +2063,11 @@
     }
     // First visit: hold the loader until prefs (the saved layout + display
     // unit) settle, then paint the real content exactly once. Other boot
-    // requests share safety timeouts so neither data nor a wedged preference
-    // read can strand the page forever. A late preference result still applies
-    // and repaints the unit/layout once it arrives.
+    // requests share a safety timeout. Preferences remain a hard gate: a
+    // failed/wedged read shows a recoverable error rather than guessing the
+    // saved unit/layout and flashing different content later.
     render(); // loader
+    var coldEpoch = ++state.coldLoadEpoch;
     var revealed = false;
     function reveal() {
       if (revealed) return;
@@ -2060,9 +2078,8 @@
     }
     var prefs = P && P.load
       ? P.load().then(function (loaded) {
-          var changed = syncHomePrefs(loaded);
-          if (changed && state.ready && isHomeActive()
-              && state.paintedResonanceUnit !== state.resonanceUnit) render();
+          if (coldEpoch !== state.coldLoadEpoch) return;
+          syncHomePrefs(loaded);
         })
       : Promise.resolve();
     var bootFetches = Promise.allSettled([
@@ -2072,11 +2089,24 @@
       bootFetches,
       new Promise(function (resolve) { setTimeout(resolve, 4000); }),
     ]);
-    var prefsReady = Promise.race([
-      prefs,
-      new Promise(function (resolve) { setTimeout(resolve, 10000); }),
-    ]);
-    Promise.allSettled([prefsReady, bootReady]).then(reveal);
+    var prefsTimer = setTimeout(function () {
+      if (coldEpoch !== state.coldLoadEpoch || state.ready) return;
+      state.prefsError = "Your saved layout and units could not be loaded. "
+        + "Reload to retry without showing incorrect defaults.";
+      if (isHomeActive()) render();
+    }, 10000);
+    prefs.then(function () {
+      if (coldEpoch !== state.coldLoadEpoch) return;
+      clearTimeout(prefsTimer);
+      state.prefsError = null;
+      return bootReady.then(reveal);
+    }).catch(function () {
+      if (coldEpoch !== state.coldLoadEpoch) return;
+      clearTimeout(prefsTimer);
+      state.prefsError = "Your saved layout and units could not be loaded. "
+        + "Reload to retry without showing incorrect defaults.";
+      if (isHomeActive()) render();
+    });
   }
 
   function isHomeActive() {

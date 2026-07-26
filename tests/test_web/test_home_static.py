@@ -253,10 +253,9 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     (or a content-shaped skeleton, which read as a finished page that then
     "reloaded"), render() holds a single loader until state.ready, then paints
     the real content once. The gate keys on state.ready, which activate() flips
-    only after prefs and the other boot fetches settle (allSettled, so a failure
-    still reveals the page). Both groups are bounded: slow prefs still prevent
-    an avoidable unit flash, but a request that never settles cannot strand the
-    loader forever. A warm revisit paints immediately, no gate."""
+    only after prefs and the other boot fetches settle. A preference failure or
+    timeout keeps content gated and offers a full-page retry, so saved units can
+    never first-paint as defaults. A warm revisit paints immediately, no gate."""
     source = (STATIC_DIR / "home.js").read_text()
 
     render_body = source[
@@ -268,15 +267,17 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "if (state.suppressRender) return;" in render_body
 
     activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # First visit: gate on bounded prefs + a settle-or-timeout group for every
-    # other boot fetch. A late preference still applies and repaints.
+    # First visit: prefs remain a hard gate; other boot data may time out. A
+    # wedged preference read surfaces recovery UI without revealing defaults.
     assert "var bootFetches = Promise.allSettled([" in activate
     assert "loadSessions(), loadPractice(), loadDisplayConfig()," in activate
     assert "var bootReady = Promise.race([" in activate
     assert "new Promise(function (resolve) { setTimeout(resolve, 4000); })" in activate
-    assert "var prefsReady = Promise.race([" in activate
-    assert "new Promise(function (resolve) { setTimeout(resolve, 10000); })" in activate
-    assert "Promise.allSettled([prefsReady, bootReady]).then(reveal)" in activate
+    assert "var prefsTimer = setTimeout(function ()" in activate
+    assert "}, 10000);" in activate
+    assert "state.prefsError" in activate
+    assert "return bootReady.then(reveal);" in activate
+    assert "Promise.allSettled([prefs" not in activate
     assert "setTimeout(reveal" not in activate
     assert "P.load()" in activate
     assert "syncHomePrefs(loaded)" in activate
@@ -299,7 +300,9 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # The loader is a status region, not content (the per-block skeleton is gone).
     assert "function renderLoader(" in source
     assert "function renderSkeleton(" not in source
-    assert '"aria-label": "Loading your progress"' in source
+    assert '"Loading your progress"' in source
+    assert '"Preferences unavailable"' in source
+    assert 'text: "Reload and try again"' in source
 
 
 def test_home_resonance_transform_loads_before_first_paint() -> None:
