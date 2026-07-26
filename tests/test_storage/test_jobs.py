@@ -473,7 +473,7 @@ def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
 def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A failed rmtree leaves an orphan dir (no row) that the sweep reclaims."""
+    """A failed rmtree leaves renamed trash that the sweep reclaims."""
     store = JobStore(tmp_path)
     store.create(Job.new(id="saved1", input={}))
     job_dir = tmp_path / "jobs" / "saved1"
@@ -486,13 +486,16 @@ def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
 
     assert store.delete("saved1") is True
 
-    # The logical delete committed; only the physical cleanup lagged.
+    # The logical delete committed; the artifacts were moved aside as trash
+    # (never left at the live path, where a same-id create could claim them).
     assert store.get("saved1") is None
-    assert job_dir.exists()
+    assert not job_dir.exists()
+    trash = [p for p in (tmp_path / "jobs").iterdir() if ".deleting-" in p.name]
+    assert len(trash) == 1
 
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
     store.sweep_orphan_job_dirs()
-    assert not job_dir.exists()
+    assert [p for p in (tmp_path / "jobs").iterdir() if ".deleting-" in p.name] == []
 
 
 def test_delete_leaves_the_job_intact_when_the_database_commit_fails(
@@ -535,6 +538,7 @@ def test_sweep_reclaims_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:
     store.create(Job.new(id="live1", input={}))
     orphan = tmp_path / "jobs" / "orphan1"
     orphan.mkdir()
+    (orphan / "job.json").write_text("{}")
     (orphan / "audio.wav").write_bytes(b"RIFF")
 
     store.sweep_orphan_job_dirs()
@@ -544,17 +548,97 @@ def test_sweep_reclaims_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:
     assert store.get("live1") is not None
 
 
-def test_sweep_reclaims_the_legacy_tombstone_queue(tmp_path: Path) -> None:
-    """Earlier installs staged deletes under jobs/.delete-tombstones; the
-    sweep treats that retired queue as one more rowless directory."""
+def test_sweep_ignores_an_in_flight_upload_directory(tmp_path: Path) -> None:
+    """Upload/rerun/realtime callers mkdir and stream audio BEFORE create()
+    commits blob+row. A rowless directory without job.json is such an
+    in-flight upload — sweeping it would destroy the recording mid-upload."""
     store = JobStore(tmp_path)
+    store.create(Job.new(id="live1", input={}))
+    in_flight = tmp_path / "jobs" / "uploading1"
+    in_flight.mkdir()
+    (in_flight / "audio.wav").write_bytes(b"RIFF" + b"\x00" * 64)
+
+    store.sweep_orphan_job_dirs()
+
+    assert (in_flight / "audio.wav").exists()
+
+
+def test_sweep_refuses_to_run_against_an_empty_index(tmp_path: Path) -> None:
+    """A jobs.db lost or deleted out from under existing blob directories
+    must not turn the boot sweep into total data loss: with zero rows and
+    blobbed directories present, the sweep stands down so
+    'migrate --rebuild-index' can restore the index."""
+    store = JobStore(tmp_path)
+    for job_id in ("sess0", "sess1"):
+        store.create(Job.new(id=job_id, input={}))
+    del store
+    (tmp_path / "jobs.db").unlink()
+
+    reopened = JobStore(tmp_path)
+    reopened.sweep_orphan_job_dirs()
+
+    assert (tmp_path / "jobs" / "sess0" / "job.json").exists()
+    assert (tmp_path / "jobs" / "sess1" / "job.json").exists()
+
+
+def test_removed_dir_is_handed_back_when_the_id_is_recreated(tmp_path: Path) -> None:
+    """The rename-then-recheck guard: if a create re-claimed the id between
+    a committed row delete and the deferred cleanup, the directory goes back
+    to the live job instead of being destroyed."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="dup1", input={}))
+    audio = tmp_path / "jobs" / "dup1" / "audio.wav"
+    audio.write_bytes(b"RIFF")
+
+    # By the time _remove_job_dir runs, the row exists again (recreated).
+    store._remove_job_dir(tmp_path / "jobs" / "dup1")
+
+    assert store.get("dup1") is not None
+    assert audio.read_bytes() == b"RIFF"
+    assert [p for p in (tmp_path / "jobs").iterdir() if ".deleting-" in p.name] == []
+
+
+def test_sweep_restores_a_legacy_tombstone_whose_delete_never_committed(
+    tmp_path: Path,
+) -> None:
+    """Upgrade migration: an entry in the retired .delete-tombstones queue
+    whose row still exists is an interrupted pre-upgrade delete holding the
+    only copy of the audio — it must be renamed back, not destroyed."""
+    from base64 import urlsafe_b64encode
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="interrupted1", input={}))
+    job_dir = tmp_path / "jobs" / "interrupted1"
     legacy = tmp_path / "jobs" / ".delete-tombstones"
     legacy.mkdir()
-    (legacy / "v1-deadbeef-abc").mkdir()
+    encoded = urlsafe_b64encode(b"interrupted1").decode("ascii").rstrip("=")
+    tombstone = legacy / f"v1-{'0' * 32}-{encoded}"
+    job_dir.rename(tombstone)
+
+    store.sweep_orphan_job_dirs()
+
+    assert store.get("interrupted1") is not None
+    assert (job_dir / "job.json").exists()
+    assert not legacy.exists()
+
+
+def test_sweep_reclaims_the_legacy_tombstone_queue(tmp_path: Path) -> None:
+    """Entries for deletes that committed (no row) and unrecognized names
+    are removed with the retired queue itself."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="live1", input={}))
+    legacy = tmp_path / "jobs" / ".delete-tombstones"
+    legacy.mkdir()
+    from base64 import urlsafe_b64encode
+
+    committed = urlsafe_b64encode(b"gone1").decode("ascii").rstrip("=")
+    (legacy / f"v1-{'1' * 32}-{committed}").mkdir()
+    (legacy / "v1-deadbeef-abc").mkdir()  # unrecognized: short nonce
 
     store.sweep_orphan_job_dirs()
 
     assert not legacy.exists()
+    assert store.get("live1") is not None
 
 
 def test_update_cannot_resurrect_a_deleted_job(tmp_path: Path) -> None:

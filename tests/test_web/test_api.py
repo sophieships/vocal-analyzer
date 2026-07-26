@@ -2931,10 +2931,10 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
-def test_retention_sweep_partial_rmtree_leaves_an_orphan_for_the_next_sweep(
+def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
     client, monkeypatch
 ):
-    """A failed rmtree leaves a rowless directory that the next sweep reclaims."""
+    """A failed rmtree leaves renamed trash that the next sweep reclaims."""
     import shutil as shutil_module
 
     seeded_at = 1_000_000.0
@@ -2952,16 +2952,19 @@ def test_retention_sweep_partial_rmtree_leaves_an_orphan_for_the_next_sweep(
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
 
     store = analysis_runtime._get_job_store()
-    job_dir = audio.parent
+    jobs_dir = audio.parent.parent
 
-    # First sweep commits the logical delete; the physical cleanup fails.
+    # First sweep commits the logical delete; the physical cleanup fails
+    # after the directory was moved aside as trash.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
     assert store.get("err-locked") is None
-    assert audio.exists()
+    trash = [p for p in jobs_dir.iterdir() if ".deleting-" in p.name]
+    assert len(trash) == 1
+    assert (trash[0] / audio.name).exists()
 
-    # The next sweep's orphan pass reclaims the rowless directory.
+    # The next sweep reclaims the trash.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
-    assert not job_dir.exists()
+    assert [p for p in jobs_dir.iterdir() if ".deleting-" in p.name] == []
 
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):

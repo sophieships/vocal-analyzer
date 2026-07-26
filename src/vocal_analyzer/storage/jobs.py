@@ -8,6 +8,7 @@ SQLite connections should not cross those thread boundaries.
 from __future__ import annotations
 
 import builtins
+import contextlib
 import json
 import logging
 import shutil
@@ -31,6 +32,28 @@ SCHEMA_VERSION = "2"
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
+
+# Deferred-cleanup naming. A directory being removed is first renamed to
+# ``<id>.deleting-<nonce>`` (dots never appear in job ids, so trash cannot
+# shadow a live job); ``.delete-tombstones`` is the staging queue retired by
+# the row-first delete redesign, reclaimed restore-aware on upgrade.
+_TRASH_INFIX = ".deleting-"
+_LEGACY_TOMBSTONE_DIRNAME = ".delete-tombstones"
+
+
+def _legacy_tombstone_job_id(name: str) -> str | None:
+    """Decode ``v1-<nonce>-<urlsafe-b64 id>`` tombstone names; None if not one."""
+    try:
+        version, token, encoded = name.split("-", 2)
+    except ValueError:
+        return None
+    if version != "v1" or len(token) != 32 or not encoded:
+        return None
+    try:
+        padding = "=" * (-len(encoded) % 4)
+        return urlsafe_b64decode(encoded + padding).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
@@ -777,10 +800,20 @@ class JobStore:
         return True
 
     def _remove_job_dir(self, job_dir: Path) -> None:
+        """Move a reclaimed directory aside, re-check the row, then remove it.
+
+        The rename-then-recheck closes the window between a committed row
+        delete and the (potentially slow) ``rmtree``: if a ``create`` claimed
+        the same id again in that window, the row exists again by the time we
+        look, and the directory is handed back instead of destroyed. Trash
+        names cannot collide with job ids (ids never contain a dot), and
+        half-finished trash is reclaimed unconditionally by the sweep.
+        """
+        trash = job_dir.with_name(job_dir.name + _TRASH_INFIX + uuid.uuid4().hex[:8])
         try:
-            shutil.rmtree(job_dir)
+            job_dir.rename(trash)
         except FileNotFoundError:
-            pass
+            return
         except OSError:
             logger.warning(
                 "Deferred cleanup of deleted job artifacts at %s; the orphan "
@@ -788,36 +821,147 @@ class JobStore:
                 job_dir,
                 exc_info=True,
             )
+            return
+        row = self._connect().execute(
+            "SELECT 1 FROM jobs WHERE id = ?", (job_dir.name,)
+        ).fetchone()
+        if row is not None:
+            # The id was re-created between the row delete and the rename.
+            # Hand the directory back; if the new job already recreated its
+            # own directory the rename fails and the moved copy is stale
+            # trash for the sweep.
+            try:
+                trash.rename(job_dir)
+            except OSError:
+                logger.warning(
+                    "Job %s was recreated mid-cleanup; leaving the stale copy "
+                    "at %s for the orphan sweep.",
+                    job_dir.name,
+                    trash,
+                )
+            return
+        self._remove_trash(trash)
+
+    def _remove_trash(self, path: Path) -> None:
+        try:
+            shutil.rmtree(path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            logger.warning(
+                "Deferred cleanup of %s; the orphan sweep will retry.",
+                path,
+                exc_info=True,
+            )
 
     def sweep_orphan_job_dirs(self) -> None:
-        """Reclaim job directories whose index row is gone.
+        """Reclaim job artifacts that positively cannot belong to a live job.
 
-        Row-first deletion means the only crash residue is a directory with no
-        row (a delete that committed but never finished its ``rmtree``, or a
-        ``create`` that crashed before its row commit). The scan runs inside
-        one IMMEDIATE transaction so it cannot observe the directory of an
-        in-flight ``create``/``update`` whose row has not committed yet; the
-        removals happen after the transaction so no filesystem work runs under
-        the database write reservation. Also reclaims the retired
-        ``.delete-tombstones`` staging queue from earlier installs.
+        Three kinds of entry are reclaimed:
+
+        - ``<id>.deleting-*`` trash: a delete moved it aside and crashed
+          before finishing its ``rmtree`` — always removable.
+        - the retired ``.delete-tombstones`` staging queue from installs that
+          predate row-first deletion (restore-aware; see
+          :meth:`_reclaim_legacy_tombstones`).
+        - a directory *containing* ``job.json`` whose index row is gone:
+          residue of a row-first delete, or of a ``create`` whose row commit
+          never happened. The ``job.json`` requirement is load-bearing:
+          upload/rerun/realtime callers create the directory and stream audio
+          into it BEFORE ``create()`` commits blob+row, so a rowless
+          directory without a blob is an in-flight upload, never residue.
+
+        The whole pass is refused when the index has no rows but blobbed
+        directories exist: that is a lost/deleted ``jobs.db`` (recoverable
+        via ``migrate --rebuild-index``), not delete residue, and sweeping
+        would destroy every recoverable session. The scan runs inside one
+        IMMEDIATE transaction so it cannot interleave with an in-flight
+        write transaction; removals happen after it, each re-checking the
+        row (:meth:`_remove_job_dir`) so a same-id recreation is handed its
+        directory back.
         """
+        legacy_queue = self.jobs_dir / _LEGACY_TOMBSTONE_DIRNAME
         with self._transaction() as conn:
             try:
                 entries = tuple(self.jobs_dir.iterdir())
             except OSError:
                 logger.warning("Could not inspect the jobs directory.", exc_info=True)
                 return
+            trash = [
+                path for path in entries if path.is_dir() and _TRASH_INFIX in path.name
+            ]
             orphans = [
                 path
                 for path in entries
                 if path.is_dir()
+                and _TRASH_INFIX not in path.name
+                and path.name != _LEGACY_TOMBSTONE_DIRNAME
+                and (path / "job.json").exists()
                 and conn.execute(
                     "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
                 ).fetchone()
                 is None
             ]
+            index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+        if orphans and index_rows == 0:
+            logger.error(
+                "Refusing to reclaim %d job directories: the index has no rows, "
+                "which looks like a lost jobs.db rather than delete residue. "
+                "Run 'vocal-analyzer migrate --rebuild-index' to restore the "
+                "index first.",
+                len(orphans),
+            )
+            orphans = []
+        for path in trash:
+            self._remove_trash(path)
+        if legacy_queue.is_dir():
+            self._reclaim_legacy_tombstones(legacy_queue)
         for path in orphans:
             self._remove_job_dir(path)
+
+    def _reclaim_legacy_tombstones(self, queue: Path) -> None:
+        """One-time migration for the retired ``.delete-tombstones`` queue.
+
+        Installs that predate row-first deletion renamed job directories into
+        this queue while deleting. An entry whose job row still exists and
+        whose live directory is missing is an interrupted pre-upgrade delete
+        — its rename is undone so the indexed job keeps its only copy of the
+        artifacts. Every other entry belongs to a delete whose row commit
+        succeeded; it is removed, and the queue directory itself goes once
+        empty.
+        """
+        try:
+            entries = tuple(queue.iterdir())
+        except OSError:
+            logger.warning("Could not inspect the retired deletion queue.", exc_info=True)
+            return
+        for path in entries:
+            job_id = _legacy_tombstone_job_id(path.name)
+            if job_id is not None:
+                row = self._connect().execute(
+                    "SELECT 1 FROM jobs WHERE id = ?", (job_id,)
+                ).fetchone()
+                job_dir = self._job_dir(job_id)
+                if row is not None and not job_dir.exists():
+                    try:
+                        path.rename(job_dir)
+                        logger.warning(
+                            "Restored job %s from the retired deletion queue "
+                            "(a pre-upgrade delete never committed).",
+                            job_id,
+                        )
+                        continue
+                    except OSError:
+                        logger.warning(
+                            "Could not restore %s from the retired deletion "
+                            "queue; leaving it in place.",
+                            job_id,
+                            exc_info=True,
+                        )
+                        continue
+            self._remove_trash(path)
+        with contextlib.suppress(OSError):
+            queue.rmdir()
 
     def audio_path(self, job_id: str) -> Path | None:
         job = self.get(job_id)
