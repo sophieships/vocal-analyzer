@@ -1043,6 +1043,38 @@ def test_disabled_metrics_skip_heavy_preview_modules(monkeypatch: pytest.MonkeyP
     assert packets[0].resonance is None
 
 
+def test_voiced_frication_is_not_reported_as_sibilant_segments() -> None:
+    """A /z/-like stretch — voice the 80 ms pitch window confidently tracks,
+    plus strong frication — must not surface sibilant segments while the same
+    frames report voiced (batch analysis vetoes voiced frames too). The frame
+    periodicity of this mix (~0.37) sits below the old 0.5 threshold, which
+    admitted it."""
+    sample_rate_hz = 44_100
+    lead = vowel_like_harmonic(
+        f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.3, amplitude=0.5
+    ).samples.astype(np.float64)
+    voice = vowel_like_harmonic(
+        f0_hz=180.0, sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.2
+    ).samples.astype(np.float64)
+    frication = fricative_like_noise(
+        sample_rate_hz=sample_rate_hz, duration_s=0.5, amplitude=0.5
+    ).samples.astype(np.float64)
+    samples = np.concatenate([lead, voice + frication])
+
+    analyzer = StreamingAnalyzer(
+        RealtimeConfig(
+            sample_rate_hz=sample_rate_hz,
+            enabled_metrics=("levels", "pitch", "sibilants"),
+        )
+    )
+    packets = analyzer.accept_samples(samples, sample_rate_hz=sample_rate_hz, timestamp_s=0.0)
+
+    mixed = [p for p in packets if p.frame.timestamp_s >= 0.40]
+    assert mixed and all(p.frame.voiced for p in mixed), "mix must stay voiced"
+    last = next(p.sibilants for p in reversed(packets) if p.sibilants is not None)
+    assert last.segment_count == 0, (last.segment_count, last.total_duration_s)
+
+
 def test_sibilant_segments_survive_a_vowel_to_fricative_transition() -> None:
     """The 80 ms pitch window still reads voiced through a fricative onset;
     the frame-local periodicity veto must not let that delete /s/ segments.

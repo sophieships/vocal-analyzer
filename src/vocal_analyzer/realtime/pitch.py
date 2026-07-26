@@ -81,11 +81,14 @@ def _autocorrelate_nonnegative(samples: np.ndarray) -> np.ndarray:
 
 
 # A sibilant frame whose normalized autocorrelation at the known pitch period
-# reaches this value is treated as voiced. Voiced frames measure ~1.0 and
-# frication ~0 at every supported rate and F0 (including 85 Hz, whose period
-# fits a 25 ms frame only ~2 times — too few for blind detection but plenty
-# for a targeted correlation), so the midpoint separates them with wide margin.
-FRAME_PERIODICITY_VOICED_THRESHOLD = 0.5
+# reaches this value is treated as voiced. Measured bands (16/44.1/48 kHz,
+# 85/180/340 Hz): pure vowels ~1.0; pure frication |r| <= 0.17 (sigma ~0.06,
+# so 0.25 sits >= 4 sigma above the noise floor); VOICED frication (/z/-like
+# mixes where the 80 ms window stays confidently voiced) spans ~0.29-0.97
+# depending on the voice/frication power ratio. 0.5 split that last band and
+# let heavy voiced frication through as sibilant candidates; 0.25 vetoes it
+# while leaving fully-fricative transition frames (r ~ 0) admitted.
+FRAME_PERIODICITY_VOICED_THRESHOLD = 0.25
 
 
 def frame_periodicity_at(
