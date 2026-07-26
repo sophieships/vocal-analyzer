@@ -63,6 +63,23 @@ assert.ok(similarityEqual.hi > similarityEqual.lo, 'equal similarity values reta
 assert.ok(similarityEqual.lo >= -1 && similarityEqual.hi <= 1, 'similarity domain is bounded');
 var similarityMixed = M.similarityDomain([-0.9, 0.9]);
 assert.deepStrictEqual(similarityMixed, { lo: -1, hi: 1 }, 'wide values clamp to cosine bounds');
+var trajectory = {
+  reference: { kind: 'earliest_session', id: 'baseline' },
+  points: [
+    { session_id: 'baseline', similarity: 1 },
+    { session_id: 'later', similarity: 0.9 },
+  ],
+};
+assert.strictEqual(
+  M.pruneSimilarityTrajectory(trajectory, 'baseline'), null,
+  'deleting the self-reference clears scores until the server re-anchors them');
+var prunedTrajectory = M.pruneSimilarityTrajectory(trajectory, 'later');
+assert.deepStrictEqual(
+  prunedTrajectory.points.map(function (p) { return p.session_id; }), ['baseline'],
+  'deleting a non-reference take immediately removes its point');
+assert.strictEqual(
+  M.pruneSimilarityTrajectory(trajectory, null), trajectory,
+  'record-only deletion leaves trajectory state untouched');
 
 // suggestedFocus: thresholds + messages
 var targets = { pitch: { low: 165, high: 255 } };

@@ -288,11 +288,31 @@ def _named_trajectory_reference(
     )
 
 
-def _earliest_trajectory_reference(
+def _earliest_current_model_reference(
     available: list[tuple[SessionHeadline, SessionEmbedding]],
 ) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView] | None:
-    """Choose the first usable session vector, skipping zero-vector sidecars."""
+    """Choose the earliest usable vector in the newest usable model cohort.
+
+    A pinned model upgrade must not let one obsolete historical sidecar hide a
+    long, mutually compatible run of newer sessions. The newest usable sidecar
+    defines the active model cohort; the cohort's earliest usable session is
+    the self-reference anchor.
+    """
+    active_model: tuple[str, str] | None = None
+    for _session, embedding in reversed(available):
+        vector = np.asarray(embedding.embedding, dtype=np.float64)
+        try:
+            cosine_similarity(vector, vector)
+        except ValueError:
+            continue
+        active_model = (embedding.model_name, embedding.model_version)
+        break
+    if active_model is None:
+        return None
+
     for session, embedding in available:
+        if (embedding.model_name, embedding.model_version) != active_model:
+            continue
         vector = np.asarray(embedding.embedding, dtype=np.float64)
         try:
             cosine_similarity(vector, vector)
@@ -317,7 +337,7 @@ def _similarity_trajectory_sync(reference: str) -> SimilarityTrajectoryView:
     available, unavailable = _read_session_embeddings(sessions)
 
     selected = (
-        _earliest_trajectory_reference(available)
+        _earliest_current_model_reference(available)
         if reference == "earliest"
         else _named_trajectory_reference(reference)
     )

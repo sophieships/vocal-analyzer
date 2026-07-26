@@ -446,7 +446,7 @@
     var label = ref && ref.label ? " (“" + ref.label + "”)" : "";
     var referenceText = ref && ref.kind === "speaker_reference"
       ? "your saved self-reference" + label
-      : "your earliest saved voice" + label;
+      : "your earliest compatible saved voice" + label;
     var scope = range30d ? "Last 30 days · " : "Across ";
     var countText = count + " similarity-enabled recording" + (count === 1 ? "" : "s");
     return scope + countText + " · similarity to " + referenceText
@@ -799,7 +799,9 @@
     if (window.vaDedupFetch) {
       window.vaDedupFetch.invalidate(api.listSessions());
       window.vaDedupFetch.invalidate(api.practiceRecords());
+      window.vaDedupFetch.invalidate(api.similarityTrajectory());
     }
+    if (sessionId != null) state.sessionLoadEpoch += 1;
     if (recordId != null) {
       state.practiceRecords = state.practiceRecords.filter(function (r) {
         return r.id !== recordId;
@@ -807,6 +809,10 @@
     }
     if (sessionId != null) {
       state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
+      state.similarityTrajectory = M.pruneSimilarityTrajectory(
+        state.similarityTrajectory,
+        sessionId
+      );
     }
     render();
   }
@@ -1355,6 +1361,9 @@
     ready: false,
     loaded: false, sessions: [], targets: {}, similarityTrajectory: null,
     inflight: new Map(), practiceRecords: [],
+    // Bumped after a confirmed session delete so an older ambient sessions /
+    // trajectory request cannot repaint the deleted take if it resolves late.
+    sessionLoadEpoch: 0,
     // Snapshot the loaded display preference instead of consulting the store
     // during DOM construction. Activation synchronizes this before every real
     // paint, so a cold or warm Home visit cannot render the default Hz unit one
@@ -1907,10 +1916,12 @@
   }
 
   function loadSessions() {
+    var requestEpoch = state.sessionLoadEpoch;
     return Promise.allSettled([
       getJson(api.listSessions()),
       getJson(api.similarityTrajectory()),
     ]).then(function (results) {
+      if (requestEpoch !== state.sessionLoadEpoch) return;
       if (results[0].status === "fulfilled") {
         state.sessions = results[0].value.items || [];
         state.targets = results[0].value.targets || {};

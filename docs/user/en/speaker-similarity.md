@@ -49,9 +49,10 @@ enrollment workflow and the supported embedding models, and see
 
 If the WeSpeaker extra and model are available, completed web analyses save a
 private per-session embedding. After two compatible sessions, Home offers a
-**Similarity** chart toggle. It compares each compatible take with your
-earliest saved voice, labels higher values as “more alike,” and explicitly
-keeps the series separate from target bands and gender scoring.
+**Similarity** chart toggle. It compares each compatible take with the earliest
+saved voice in the newest compatible model cohort, labels higher values as
+“more alike,” and explicitly keeps the series separate from target bands and
+gender scoring.
 
 Sessions analyzed without the optional dependency or model remain valid and
 simply do not appear in this series. The API can also calculate the trajectory

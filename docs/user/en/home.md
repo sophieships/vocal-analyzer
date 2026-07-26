@@ -54,7 +54,7 @@ that loads, use Customize.)
 
 When at least two saved analyses have compatible optional WeSpeaker
 embeddings, a **Similarity** toggle also appears. That view compares each take
-with your earliest saved voice. Higher means more alike under the model; it has
+with your earliest compatible saved voice. Higher means more alike under the model; it has
 no target band and is not a gender score or identity check. Sessions without
 an embedding are simply omitted.
 

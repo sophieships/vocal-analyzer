@@ -145,6 +145,10 @@ def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
     # pruned row silently resurrects. pruneDeleted invalidates both entries.
     assert "window.vaDedupFetch.invalidate(api.listSessions())" in source
     assert "window.vaDedupFetch.invalidate(api.practiceRecords())" in source
+    assert "window.vaDedupFetch.invalidate(api.similarityTrajectory())" in source
+    assert "M.pruneSimilarityTrajectory(" in source
+    assert "state.sessionLoadEpoch += 1" in source
+    assert "if (requestEpoch !== state.sessionLoadEpoch) return;" in source
 
     # Recording-row delete prunes the session once the server confirmed.
     session_fn = source[

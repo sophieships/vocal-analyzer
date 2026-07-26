@@ -282,6 +282,37 @@ def test_compute_speaker_embedding_wraps_session_errors_as_inference_failed(
         compute_speaker_embedding(_make_sound(), manifest, model_path)
 
 
+@pytest.mark.parametrize("failure_stage", ["initialization", "model_io"])
+def test_compute_speaker_embedding_wraps_session_setup_failures(
+    tmp_path,
+    monkeypatch,
+    failure_stage,
+):
+    """Optional provider/model-I/O faults cannot escape into acoustic jobs."""
+    model_path = tmp_path / "m.onnx"
+    model_path.write_bytes(b"fake-onnx")
+    manifest = _manifest_for(model_path)
+
+    class BrokenSession:
+        def __init__(self, *_a, **_kw) -> None:
+            if failure_stage == "initialization":
+                raise RuntimeError("provider initialization failed")
+
+        def get_inputs(self):
+            if failure_stage == "model_io":
+                return []
+            return [SimpleNamespace(name="feats")]
+
+    monkeypatch.setitem(
+        sys.modules,
+        "onnxruntime",
+        SimpleNamespace(InferenceSession=BrokenSession),
+    )
+
+    with pytest.raises(InferenceFailedError, match="loading or running"):
+        compute_speaker_embedding(_make_sound(), manifest, model_path)
+
+
 def test_wespeaker_manifest_input_output_specs() -> None:
     # These spec strings are informational documentation pins only
     # (manifest.py:36-40); no downstream code parses them. They guard against

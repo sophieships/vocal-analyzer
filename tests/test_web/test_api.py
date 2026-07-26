@@ -1570,6 +1570,36 @@ def test_similarity_trajectory_can_use_named_speaker_reference(client, monkeypat
     assert payload["points"][0]["similarity"] == 0.6
 
 
+def test_similarity_trajectory_uses_newest_compatible_model_cohort(client):
+    store = analysis_runtime._get_job_store()
+    rows = (
+        ("old-model", 1, (1.0, 0.0), "v1"),
+        ("new-model-first", 2, (1.0, 0.0), "v2"),
+        ("new-model-latest", 3, (0.8, 0.6), "v2"),
+    )
+    for job_id, day, vector, version in rows:
+        _seed_job(
+            job_id,
+            status="done",
+            filename=f"{job_id}.wav",
+            result={"analysis": {}},
+            last_heartbeat=datetime(2026, 4, day, 10, tzinfo=UTC).timestamp(),
+        )
+        save_session_embedding(
+            store.session_embedding_path(job_id),
+            SessionEmbedding(vector, "wespeaker", version),
+        )
+
+    payload = client.get("/api/v1/sessions/similarity-trajectory").json()
+
+    assert payload["reference"]["id"] == "new-model-first"
+    assert [point["session_id"] for point in payload["points"]] == [
+        "new-model-first",
+        "new-model-latest",
+    ]
+    assert payload["unavailable_session_count"] == 1
+
+
 def test_similarity_trajectory_gracefully_reports_missing_embeddings(client):
     _seed_job(
         "legacy-session",

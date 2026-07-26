@@ -61,8 +61,8 @@ per-job artifacts.
 When the optional WeSpeaker model is available, completed web sessions also
 store a private embedding sidecar. `GET
 /api/v1/sessions/similarity-trajectory?reference=earliest` returns derived
-cosine scores against the oldest compatible saved session; an enrolled
-reference name may replace `earliest`. The typed response skips sessions whose
+cosine scores against the earliest session in the newest usable model cohort;
+an enrolled reference name may replace `earliest`. The typed response skips sessions whose
 sidecars are absent, malformed, or model-incompatible and reports their count.
 Raw embeddings are never part of this response or the normal job/session JSON.
 

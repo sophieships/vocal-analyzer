@@ -1,5 +1,5 @@
 {
-  "_comment": "Home with three private-sidecar-backed analysis sessions. The optional Similarity toggle appears, and clicking it renders a single self-reference series with no target band or practice legend. Copy explicitly names the earliest saved voice and says higher means more alike, not a gender score.",
+  "_comment": "Home with three private-sidecar-backed analysis sessions. The optional Similarity toggle appears, and clicking it renders a single self-reference series with no target band or practice legend. Copy explicitly names the earliest compatible saved voice and says higher means more alike, not a gender score.",
   "view": "home",
   "clicks": ["button[title='Plot similarity to your own saved voice']"],
   "fetch": {

@@ -66,6 +66,23 @@
     return { lo: lo, hi: hi };
   }
 
+  // Remove a server-confirmed deleted session from the cached trajectory. If
+  // it owned the earliest-session anchor, clear the whole payload until the
+  // authoritative refresh chooses a new reference; never relabel an existing
+  // score against a different baseline locally.
+  function pruneSimilarityTrajectory(payload, sessionId) {
+    if (!payload || sessionId == null) return payload;
+    var reference = payload.reference;
+    if (reference && reference.kind === "earliest_session" && reference.id === sessionId) {
+      return null;
+    }
+    if (!Array.isArray(payload.points)) return payload;
+    var kept = payload.points.filter(function (point) {
+      return point && point.session_id !== sessionId;
+    });
+    return Object.assign({}, payload, { points: kept });
+  }
+
   // Suggested-focus state + message from the latest pitch vs the target band.
   function suggestedFocus(f0, targets) {
     if (f0 == null || isNaN(f0) || !targets || !targets.pitch) {
@@ -412,6 +429,7 @@
     practiceTrend: practiceTrend,
     similaritySeries: similaritySeries,
     similarityDomain: similarityDomain,
+    pruneSimilarityTrajectory: pruneSimilarityTrajectory,
     ledFraction: ledFraction,
     trendDomain: trendDomain,
     suggestedFocus: suggestedFocus,
