@@ -7,6 +7,7 @@ import json
 import logging
 import mimetypes
 import shutil
+import sqlite3
 import uuid
 from pathlib import Path
 from typing import Annotated, Final
@@ -543,16 +544,19 @@ async def delete_session(session_id: str) -> Response:
 
     try:
         analysis_runtime._get_job_store().delete(session.id)
-    except OSError as exc:
+    except sqlite3.Error as exc:
+        # Row-first delete: a database failure means nothing was deleted and
+        # the session remains fully intact. (A failed artifact rmtree after the
+        # row commit is deferred to the orphan sweep, not surfaced here.)
         logger.exception(
-            "Failed to remove artifacts for %s; retained its session row for retry.",
+            "Failed to delete session %s; its row was retained for retry.",
             session.id,
         )
         raise RaisedApiError(
             ApiError(
                 code=CODE_SESSION_DELETE_FAILED,
-                message="Session could not be deleted because its on-disk artifacts "
-                "are temporarily unavailable; the session was retained so you can retry.",
+                message="Session could not be deleted because the session index "
+                "is temporarily unavailable; the session was retained so you can retry.",
                 status=500,
             ),
         ) from exc

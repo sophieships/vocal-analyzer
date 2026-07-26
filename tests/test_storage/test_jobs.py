@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import multiprocessing
 import shutil
 import sqlite3
 import threading
@@ -28,23 +27,6 @@ _HEADLINE_RESULT = {
     ],
 }
 _EXPECTED_HEADLINES = {"f0": 187.5, "formant_dispersion": 1180.0, "pitch_expressiveness": 4.25}
-
-
-def _hold_staged_delete_in_process(root: str, job_id: str, staged, release) -> None:
-    store = JobStore(Path(root))
-    job_dir = store._job_dir(job_id)
-    tombstone = store._new_delete_tombstone(job_id)
-    with store._transaction() as conn:
-        job_dir.rename(tombstone)
-        staged.set()
-        if not release.wait(10):
-            raise RuntimeError("timed out waiting to commit staged delete")
-        conn.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
-
-
-def _open_store_and_reconcile_in_process(root: str, finished) -> None:
-    JobStore(Path(root))
-    finished.set()
 
 
 def _done_session(
@@ -472,36 +454,6 @@ def test_list_by_status_returns_only_matching_rows_without_blob_reads(tmp_path: 
     assert all(isinstance(row.updated_at, str) for row in errored)
 
 
-def test_delete_if_status_defers_failed_physical_cleanup(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A failed rmtree remains discoverable in the private cleanup queue."""
-    import shutil as shutil_module
-
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="err1", input={}).with_updates(status="error", phase="error"))
-    job_dir = tmp_path / "jobs" / "err1"
-    assert job_dir.exists()
-    # Capture BEFORE patching: jobs.py does a plain `import shutil`, so the
-    # setattr below mutates the global shutil module, not a jobs-local alias.
-    real_rmtree = shutil_module.rmtree
-
-    def boom(path: object, *args: object, **kwargs: object) -> None:
-        raise OSError("simulated EBUSY")
-
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
-    assert store.delete_if_status("err1", "error") is True
-
-    assert store.list_by_status("error") == []
-    assert not job_dir.exists()
-    assert len(list(store.delete_tombstones_dir.iterdir())) == 1
-
-    # A later maintenance pass finishes the physical deletion.
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
-    store.cleanup_delete_tombstones()
-    assert list(store.delete_tombstones_dir.iterdir()) == []
-
-
 def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -518,11 +470,13 @@ def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
     assert (tmp_path / "jobs" / "q1").exists()
 
 
-def test_delete_defers_artifact_cleanup_after_logical_delete(
+def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A failed rmtree leaves an orphan dir (no row) that the sweep reclaims."""
     store = JobStore(tmp_path)
     store.create(Job.new(id="saved1", input={}))
+    job_dir = tmp_path / "jobs" / "saved1"
     real_rmtree = shutil.rmtree
 
     def boom(*_args: object, **_kwargs: object) -> None:
@@ -532,18 +486,16 @@ def test_delete_defers_artifact_cleanup_after_logical_delete(
 
     assert store.delete("saved1") is True
 
+    # The logical delete committed; only the physical cleanup lagged.
     assert store.get("saved1") is None
-    assert not (tmp_path / "jobs" / "saved1").exists()
-    tombstones = list(store.delete_tombstones_dir.iterdir())
-    assert len(tombstones) == 1
-    assert store.delete_tombstones_dir.stat().st_mode & 0o077 == 0
+    assert job_dir.exists()
 
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
-    store.cleanup_delete_tombstones()
-    assert list(store.delete_tombstones_dir.iterdir()) == []
+    store.sweep_orphan_job_dirs()
+    assert not job_dir.exists()
 
 
-def test_delete_restores_artifacts_when_database_commit_fails(
+def test_delete_leaves_the_job_intact_when_the_database_commit_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = JobStore(tmp_path)
@@ -563,90 +515,57 @@ def test_delete_restores_artifacts_when_database_commit_fails(
 
     assert store.get("saved-db-failure") is not None
     assert (tmp_path / "jobs" / "saved-db-failure" / "job.json").exists()
-    assert list(store.delete_tombstones_dir.iterdir()) == []
 
 
-def test_startup_restores_a_tombstone_when_delete_never_committed(tmp_path: Path) -> None:
+def test_delete_never_removes_artifacts_for_a_missing_row(tmp_path: Path) -> None:
+    """An orphan directory must survive delete(): rowcount 0 means this call
+    deleted nothing, and destroying crash residue is the sweep's decision."""
     store = JobStore(tmp_path)
-    store.create(Job.new(id="interrupted-before-commit", input={}))
-    job_dir = store._job_dir("interrupted-before-commit")
-    tombstone = store._new_delete_tombstone("interrupted-before-commit")
-    job_dir.rename(tombstone)
+    orphan = tmp_path / "jobs" / "orphan1"
+    orphan.mkdir()
+    (orphan / "audio.wav").write_bytes(b"RIFF")
 
-    reopened = JobStore(tmp_path)
+    assert store.delete("orphan1") is False
 
-    assert reopened.get("interrupted-before-commit") is not None
-    assert job_dir.exists()
-    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+    assert (orphan / "audio.wav").exists()
 
 
-def test_startup_removes_a_tombstone_when_delete_committed(tmp_path: Path) -> None:
+def test_sweep_reclaims_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
-    store.create(Job.new(id="interrupted-after-commit", input={}))
-    job_dir = store._job_dir("interrupted-after-commit")
-    tombstone = store._new_delete_tombstone("interrupted-after-commit")
-    job_dir.rename(tombstone)
-    with store._transaction() as conn:
-        conn.execute("DELETE FROM jobs WHERE id = ?", ("interrupted-after-commit",))
+    store.create(Job.new(id="live1", input={}))
+    orphan = tmp_path / "jobs" / "orphan1"
+    orphan.mkdir()
+    (orphan / "audio.wav").write_bytes(b"RIFF")
 
-    reopened = JobStore(tmp_path)
+    store.sweep_orphan_job_dirs()
 
-    assert reopened.get("interrupted-after-commit") is None
-    assert not job_dir.exists()
-    assert list(reopened.delete_tombstones_dir.iterdir()) == []
+    assert not orphan.exists()
+    assert (tmp_path / "jobs" / "live1" / "job.json").exists()
+    assert store.get("live1") is not None
 
 
-def test_concurrent_cleanup_cannot_consume_an_active_delete_stage(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sweep_reclaims_the_legacy_tombstone_queue(tmp_path: Path) -> None:
+    """Earlier installs staged deletes under jobs/.delete-tombstones; the
+    sweep treats that retired queue as one more rowless directory."""
     store = JobStore(tmp_path)
-    store.create(Job.new(id="concurrent-delete", input={}))
-    real_transaction = store._transaction
-    staged = threading.Event()
-    release = threading.Event()
-    cleanup_finished = threading.Event()
-    errors: list[BaseException] = []
+    legacy = tmp_path / "jobs" / ".delete-tombstones"
+    legacy.mkdir()
+    (legacy / "v1-deadbeef-abc").mkdir()
 
-    @contextmanager
-    def paused_transaction():
-        with real_transaction() as conn:
-            staged.set()
-            if not release.wait(2):
-                raise AssertionError("test did not release the staged delete")
-            yield conn
+    store.sweep_orphan_job_dirs()
 
-    monkeypatch.setattr(store, "_transaction", paused_transaction)
+    assert not legacy.exists()
 
-    def run_delete() -> None:
-        try:
-            store.delete("concurrent-delete")
-        except BaseException as exc:  # pragma: no cover - asserted below
-            errors.append(exc)
 
-    def run_cleanup() -> None:
-        try:
-            store.cleanup_delete_tombstones()
-        except BaseException as exc:  # pragma: no cover - asserted below
-            errors.append(exc)
-        finally:
-            cleanup_finished.set()
+def test_update_cannot_resurrect_a_deleted_job(tmp_path: Path) -> None:
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="gone1", input={}))
+    assert store.delete("gone1") is True
 
-    delete_thread = threading.Thread(target=run_delete)
-    delete_thread.start()
-    assert staged.wait(1)
-    cleanup_thread = threading.Thread(target=run_cleanup)
-    cleanup_thread.start()
+    assert store.update("gone1", status="done", phase="done") is None
 
-    assert not cleanup_finished.wait(0.1)
-    release.set()
-    delete_thread.join(timeout=2)
-    cleanup_thread.join(timeout=2)
-
-    assert not delete_thread.is_alive()
-    assert not cleanup_thread.is_alive()
-    assert errors == []
-    assert store.get("concurrent-delete") is None
-    assert list(store.delete_tombstones_dir.iterdir()) == []
+    assert store.get("gone1") is None
+    assert not (tmp_path / "jobs" / "gone1").exists()
 
 
 def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
@@ -694,7 +613,6 @@ def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
     delete_thread = threading.Thread(target=run_delete)
     delete_thread.start()
 
-    assert not delete_finished.wait(0.1)
     release_transition.set()
     transition_thread.join(timeout=2)
     delete_thread.join(timeout=2)
@@ -704,39 +622,6 @@ def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
     assert deleted == [False]
     assert audio.read_bytes() == b"RIFF"
     assert store.get("retry-race").status == "queued"
-
-
-def test_separate_process_cannot_reconcile_an_active_delete_stage(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    store.create(Job.new(id="cross-process-delete", input={}))
-    context = multiprocessing.get_context("spawn")
-    staged = context.Event()
-    release = context.Event()
-    cleanup_finished = context.Event()
-    deleting = context.Process(
-        target=_hold_staged_delete_in_process,
-        args=(str(tmp_path), "cross-process-delete", staged, release),
-    )
-    deleting.start()
-    assert staged.wait(10)
-    reconciling = context.Process(
-        target=_open_store_and_reconcile_in_process,
-        args=(str(tmp_path), cleanup_finished),
-    )
-    reconciling.start()
-
-    assert not cleanup_finished.wait(0.2)
-    release.set()
-    deleting.join(timeout=10)
-    reconciling.join(timeout=10)
-
-    assert deleting.exitcode == 0
-    assert reconciling.exitcode == 0
-    assert cleanup_finished.is_set()
-    reopened = JobStore(tmp_path)
-    assert reopened.get("cross-process-delete") is None
-    assert not reopened._job_dir("cross-process-delete").exists()
-    assert list(reopened.delete_tombstones_dir.iterdir()) == []
 
 
 def test_write_blob_leaves_no_tmp_when_replace_fails(

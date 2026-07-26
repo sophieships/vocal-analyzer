@@ -273,7 +273,9 @@ def migrate_storage(
                     if job_id in indexed_ids:
                         continue
                     try:
-                        stored_job = store.get(job_id)
+                        # get() is row-gated and the rebuild database starts
+                        # empty, so read the blob directly.
+                        stored_job = store.read_job_blob(job_id)
                         if stored_job is None:
                             continue
                         store.create(stored_job)

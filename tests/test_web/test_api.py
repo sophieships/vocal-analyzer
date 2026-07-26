@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import sqlite3
 import time
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -2941,10 +2942,10 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
-def test_retention_sweep_partial_rmtree_queues_cleanup_for_the_next_sweep(
+def test_retention_sweep_partial_rmtree_leaves_an_orphan_for_the_next_sweep(
     client, monkeypatch
 ):
-    """A partial rmtree stays discoverable in the private tombstone queue."""
+    """A failed rmtree leaves a rowless directory that the next sweep reclaims."""
     import shutil as shutil_module
 
     seeded_at = 1_000_000.0
@@ -2962,17 +2963,16 @@ def test_retention_sweep_partial_rmtree_queues_cleanup_for_the_next_sweep(
     monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
 
     store = analysis_runtime._get_job_store()
+    job_dir = audio.parent
 
-    # First sweep commits the logical delete and queues the failed physical one.
+    # First sweep commits the logical delete; the physical cleanup fails.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
     assert store.get("err-locked") is None
-    tombstones = list(store.delete_tombstones_dir.iterdir())
-    assert len(tombstones) == 1
-    assert (tombstones[0] / audio.name).exists()
+    assert audio.exists()
 
-    # Second sweep retries the queue even though the logical row is already gone.
+    # The next sweep's orphan pass reclaims the rowless directory.
     analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
-    assert list(store.delete_tombstones_dir.iterdir()) == []
+    assert not job_dir.exists()
 
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
@@ -3694,11 +3694,11 @@ def test_delete_session_wraps_corrupt_result(client):
     assert resp.json()["code"] == "session_read_failed"
 
 
-def test_delete_session_retains_history_row_when_rmtree_fails(
+def test_delete_session_retains_row_when_the_database_write_fails(
     client,
     monkeypatch,
 ):
-    """A cleanup failure remains discoverable and retryable, never orphaned."""
+    """A row-delete failure retains the session fully intact for retry."""
     _upload_with_analysis(client)
     sessions = _session_items(client)
     assert len(sessions) == 1
@@ -3707,7 +3707,7 @@ def test_delete_session_retains_history_row_when_rmtree_fails(
     store = analysis_runtime._get_job_store()
 
     def failing_delete(job_id: str) -> bool:
-        raise OSError("simulated permission denied")
+        raise sqlite3.OperationalError("simulated locked database")
 
     monkeypatch.setattr(store, "delete", failing_delete)
 
@@ -3716,7 +3716,7 @@ def test_delete_session_retains_history_row_when_rmtree_fails(
     body = resp.json()
     assert body["code"] == "session_delete_failed"
     assert body["message"] == (
-        "Session could not be deleted because its on-disk artifacts are "
+        "Session could not be deleted because the session index is "
         "temporarily unavailable; the session was retained so you can retry."
     )
     assert [item["id"] for item in _session_items(client)] == [session_id]
