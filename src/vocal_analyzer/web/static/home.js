@@ -191,13 +191,6 @@
     return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
   }
 
-  // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz is
-  // the canonical default and the source of truth; vtl_cm only reshapes the
-  // resonance channel's readout.
-  function resonanceUnit() {
-    return state.resonanceUnit;
-  }
-
   // The resonance channel's numbers in the chosen display unit. dispersion Hz
   // passes through unchanged (every other channel always does); vtl_cm is a
   // monotonic-decreasing transform (17500/hz) so the value, target band, and
@@ -208,7 +201,7 @@
   // same as the pitch channel).
   function channelDisplay(channel, value, band, deltaHz) {
     var SL = window.vaSettingsLogic;
-    if (channel.key !== "formant_dispersion" || resonanceUnit() !== "vtl_cm" || !SL) {
+    if (channel.key !== "formant_dispersion" || state.resonanceUnit !== "vtl_cm" || !SL) {
       return { value: value, unit: channel.unit, digits: channel.digits, band: band, delta: deltaHz };
     }
     var r = SL.resonanceReading(value, "vtl_cm");
@@ -1427,9 +1420,10 @@
     var resolved = prefsState && prefsState.display
       ? prefsState.display.resonance_unit : null;
     if (resolved !== "vtl_cm") resolved = "dispersion_hz";
-    if (state.resonanceUnit === resolved) return false;
+    // No change signal needed: any unit change is observable as
+    // state.paintedResonanceUnit !== state.resonanceUnit until the next
+    // content paint records it.
     state.resonanceUnit = resolved;
-    return true;
   }
 
   function cloneLayout(blocks) {
@@ -1967,8 +1961,14 @@
     // never make the session library's first paint or refresh wait for it.
     getJson(api.similarityTrajectory()).then(function (trajectory) {
       if (requestEpoch !== state.sessionLoadEpoch) return;
+      var M = window.vaHomeMath;
+      // Repaint only when the chart's input actually changed: the common case
+      // (similarity extra not installed -> an empty payload replacing an
+      // empty payload) would otherwise rebuild the whole Home layout on
+      // every cold visit for nothing.
+      var hadSeries = M.similaritySeries(state.similarityTrajectory).length >= 2;
       state.similarityTrajectory = trajectory;
-      render();
+      if (hadSeries || M.similaritySeries(trajectory).length >= 2) render();
     }).catch(function (err) {
       console.warn("Home: failed to load similarity trajectory", err);
     });
@@ -2053,7 +2053,7 @@
   // ── activation ─────────────────────────────────────────────────────────────
   function activate() {
     var P = window.vaPrefs;
-    var prefsChanged = syncHomePrefs(P && P.get ? P.get() : null);
+    syncHomePrefs(P && P.get ? P.get() : null);
     // Capture whether either per-visit reset actually clears something the DOM
     // is still showing: the warm path below skips the per-fetch repaint, so a
     // reset that changed the view (but not the fetched data) must force one — or
@@ -2069,7 +2069,7 @@
       // cleared something visible), then refresh quietly and repaint once — and
       // only if the data actually changed. This is what stops the
       // return-to-Home flicker.
-      if (!homeHasContent() || resetChanged || prefsChanged
+      if (!homeHasContent() || resetChanged
           || state.paintedResonanceUnit !== state.resonanceUnit) render();
       refresh();
       return;

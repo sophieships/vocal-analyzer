@@ -207,12 +207,21 @@
     return { ticks: t, labelOrder: t.slice() };
   }
 
+  // Render-downsampling density shared by the single-session timeline and the
+  // compare overlay, so their contour resolution cannot silently drift apart.
+  var PX_PER_BUCKET = 3.5;
+
+  function bucketCount(plotWidth) {
+    return Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / PX_PER_BUCKET));
+  }
+
   root.vaTimelineMath = {
     movingMedian: movingMedian,
     bridgeGaps: bridgeGaps,
     formantDispersion: formantDispersion,
     smoothContours: smoothContours,
     resampleToGrid: resampleToGrid,
+    bucketCount: bucketCount,
     peakEnvelope: peakEnvelope,
     niceTicks: niceTicks,
     axisTicks: axisTicks,

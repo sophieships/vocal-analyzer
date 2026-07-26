@@ -194,11 +194,6 @@ function layoutAxisLabels(values, scaleY, minGap) {
   });
 }
 
-// Render-downsampling density. Contour smoothing lives in vaTimelineMath so
-// the single-session timeline and compare overlay cannot drift apart.
-var SMOOTH = {
-  pxPerBucket: 3.5,
-};
 
 class TimelineRenderer {
   constructor(canvas) {
@@ -252,12 +247,6 @@ class TimelineRenderer {
     this.render();
   }
 
-  // Retained for callers/tests that inspect the renderer helper directly;
-  // implementation is canonical in vaTimelineMath so compare cannot drift.
-  _computeDispersion(tracks) {
-    return window.vaTimelineMath.formantDispersion(tracks);
-  }
-
   // Precompute everything the per-frame draw needs, per zoom mode, on grids
   // anchored at t=0. Phrase mode re-renders on every cursor tick; sampling
   // against the sliding window moved every bucket/column boundary each frame
@@ -269,7 +258,7 @@ class TimelineRenderer {
     if (!this.data || !(this.width > this.plotX0)) return;
     var M = window.vaTimelineMath;
     var plotW = this.width - this.plotX0;
-    var buckets = Math.max(2, Math.floor(plotW / SMOOTH.pxPerBucket));
+    var buckets = M.bucketCount(plotW);
     var columns = Math.max(1, Math.floor(plotW));
     var sampled = {};
     var modes = { phrase: Math.min(this.PHRASE_SECONDS, this.duration), full: this.duration };

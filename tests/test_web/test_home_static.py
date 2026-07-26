@@ -290,7 +290,7 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     # repaint, since the quiet refresh only repaints on changed *data* and
     # dataSig() deliberately excludes that transient view-state.
     assert "if (state.ready) {" in activate
-    assert "!homeHasContent() || resetChanged || prefsChanged" in activate
+    assert "!homeHasContent() || resetChanged" in activate
     assert "refresh();" in activate
     refresh = source[source.index("function refresh()") : source.index("function activate()")]
     assert "state.suppressRender = true;" in refresh

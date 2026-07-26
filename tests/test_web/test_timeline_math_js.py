@@ -86,6 +86,11 @@ const prepared = M.smoothContours({
 assert.strictEqual(prepared.pitch[2][1], 100, 'canonical pitch smoothing is applied');
 assert.strictEqual(prepared.dispersion[1][1], 1000, 'canonical dispersion smoothing is applied');
 
+// bucketCount: one shared render density (both surfaces derive their grid
+// step from it, so neither can drift to a different contour resolution).
+assert.strictEqual(M.bucketCount(350), 100, '350px / 3.5px per bucket');
+assert.strictEqual(M.bucketCount(0), 2, 'degenerate widths floor at 2 buckets');
+
 // resampleToGrid: buckets are anchored at t=0 (absolute), NOT at any view
 // window — the anti-flicker invariant: a point's bucket never depends on
 // where the view starts.

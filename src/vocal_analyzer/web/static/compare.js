@@ -57,15 +57,17 @@
   function boundsFor(model, laneKey, gridA, gridB, target) {
     var rangeKey = laneKey === "pitch" ? "pitch" : "formant_dispersion";
     var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
-    [model.a, model.b].forEach(function (side) {
-      var range = side && side.ranges && side.ranges[rangeKey];
-      if (!range) return;
+    // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
+    // side's copy covers both takes.
+    var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
+    var range = side[rangeKey];
+    if (range) {
       ["masculine", "androgynous", "feminine"].forEach(function (name) {
         var band = range[name];
         if (band && band.low != null) vals.push(Number(band.low));
         if (band && band.high != null) vals.push(Number(band.high));
       });
-    });
+    }
     if (target) vals.push(Number(target.low), Number(target.high));
     if (!vals.length) return null;
     var lo = Math.min.apply(null, vals);
@@ -83,11 +85,9 @@
     this.plotX = 58;
     this._resizePending = false;
     this._destroyed = false;
-    this._scheduledId = null;
-    this._scheduledWithRaf = false;
     this.prepared = {
-      a: C.prepareOverlay(model.a, window.vaTimelineMath),
-      b: C.prepareOverlay(model.b, window.vaTimelineMath),
+      a: C.prepareOverlay(model.a),
+      b: C.prepareOverlay(model.b),
     };
     this._onWindowChange = this._scheduleDraw.bind(this);
     window.addEventListener("resize", this._onWindowChange);
@@ -95,15 +95,9 @@
   }
 
   CompareOverlay.prototype.destroy = function () {
+    // No cancel bookkeeping: a frame already scheduled sees _destroyed and
+    // no-ops (the single-session renderer handles teardown the same way).
     this._destroyed = true;
-    if (this._scheduledId != null) {
-      if (this._scheduledWithRaf && typeof window.cancelAnimationFrame === "function") {
-        window.cancelAnimationFrame(this._scheduledId);
-      } else {
-        clearTimeout(this._scheduledId);
-      }
-    }
-    this._scheduledId = null;
     this._resizePending = false;
     window.removeEventListener("resize", this._onWindowChange);
     window.removeEventListener("va-theme-change", this._onWindowChange);
@@ -113,11 +107,9 @@
     if (this._destroyed || this._resizePending) return;
     this._resizePending = true;
     var self = this;
-    this._scheduledWithRaf = typeof window.requestAnimationFrame === "function";
-    var schedule = this._scheduledWithRaf
-      ? window.requestAnimationFrame.bind(window) : function (cb) { return setTimeout(cb, 16); };
-    this._scheduledId = schedule(function () {
-      self._scheduledId = null;
+    var schedule = typeof window.requestAnimationFrame === "function"
+      ? window.requestAnimationFrame.bind(window) : function (cb) { setTimeout(cb, 16); };
+    schedule(function () {
       self._resizePending = false;
       if (!self._destroyed) self.draw();
     });
@@ -214,8 +206,8 @@
     this.ctx.fillRect(0, 0, width, this.height);
 
     var plotWidth = width - this.plotX;
-    var seriesA = C.sampleOverlay(this.prepared.a, plotWidth, window.vaTimelineMath);
-    var seriesB = C.sampleOverlay(this.prepared.b, plotWidth, window.vaTimelineMath);
+    var seriesA = C.sampleOverlay(this.prepared.a, plotWidth);
+    var seriesB = C.sampleOverlay(this.prepared.b, plotWidth);
     this._lane(
       { key: "pitch", y: 32, h: 78, label: "PITCH · Hz" }, seriesA, seriesB,
       targetFor(this.model, "pitch"), palette
@@ -495,14 +487,16 @@
       class: "btn-ghost rounded-lg px-3 h-9 text-xs",
       text: "Show contour overlay",
       attrs: {
-        type: "button", "aria-controls": "cmp-overlay-panel", "aria-expanded": "false", "aria-pressed": "false",
+        // A disclosure button: aria-expanded alone carries the state (the
+        // ARIA disclosure pattern does not combine it with aria-pressed —
+        // screen readers would announce the same state twice).
+        type: "button", "aria-controls": "cmp-overlay-panel", "aria-expanded": "false",
       },
       on: { click: function () {
         var opening = panel.hidden;
         panel.hidden = !opening;
         canvas.hidden = !opening;
         button.setAttribute("aria-expanded", opening ? "true" : "false");
-        button.setAttribute("aria-pressed", opening ? "true" : "false");
         button.textContent = opening ? "Hide contour overlay" : "Show contour overlay";
         if (opening) {
           if (!state.overlay) state.overlay = new CompareOverlay(canvas, model);

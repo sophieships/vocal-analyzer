@@ -60,9 +60,10 @@
     var hi = Math.max.apply(null, values);
     if (!isFinite(lo) || !isFinite(hi)) return { lo: -1, hi: 1 };
     var pad = Math.max((hi - lo) * 0.15, 0.1);
+    // The 0.1 minimum padding plus the [-1, 1] clamps guarantee hi > lo for
+    // every cosine-range input (similaritySeries filters the rest out).
     lo = Math.max(-1, lo - pad);
     hi = Math.min(1, hi + pad);
-    if (hi === lo) return lo === 1 ? { lo: 0.8, hi: 1 } : { lo: -1, hi: -0.8 };
     return { lo: lo, hi: hi };
   }
 

@@ -160,7 +160,8 @@ window.vaTimelineMath.smoothContours = function (...args) { smoothCalls += 1; re
 window.TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
 overlayButton.click();
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
-assert.strictEqual(overlayButton.getAttribute("aria-pressed"), "true", "toggle pressed state follows expansion");
+assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
+  "disclosure button carries aria-expanded only (no doubled toggle semantics)");
 assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
 assert.strictEqual(smoothCalls, 2, "both takes use shared timeline smoothing");
 assert.ok(paletteCalls >= 1, "canvas refreshes the live timeline palette");
