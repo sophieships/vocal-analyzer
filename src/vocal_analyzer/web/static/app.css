@@ -1764,10 +1764,12 @@ footer {
 @media (max-width: 760px) {
   .va-rail-inner {
     gap: 1rem;
-    /* Live at every width here, but only ever *reached* below ~350px: that is
-       where even the compacted rail below runs out of room for a mark, three
-       nav links and three actions on one 4rem row. It must never be what keeps
-       the 375px rail inside the viewport — see the compaction block below. */
+    /* Live at every width here, but it never *hides* anything above ~350px:
+       that is where even the compacted rail below runs out of room for a mark,
+       three nav links and three actions on one 4rem row. (Between ~350 and
+       ~364px it is scrollable by a few px of compressed right gutter, no
+       content.) It must never be what keeps the 375px rail inside the
+       viewport — see the compaction block below. */
     overflow-x: auto;
   }
   .va-rail nav {
