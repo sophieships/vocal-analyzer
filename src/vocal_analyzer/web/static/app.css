@@ -1764,6 +1764,12 @@ footer {
 @media (max-width: 760px) {
   .va-rail-inner {
     gap: 1rem;
+    /* Live at every width here, but it never *hides* anything above ~350px:
+       that is where even the compacted rail below runs out of room for a mark,
+       three nav links and three actions on one 4rem row. (Between ~350 and
+       ~364px it is scrollable by a few px of compressed right gutter, no
+       content.) It must never be what keeps the 375px rail inside the
+       viewport — see the compaction block below. */
     overflow-x: auto;
   }
   .va-rail nav {
@@ -1779,6 +1785,62 @@ footer {
     border-left: 0;
     border-top: 1px solid var(--line);
     padding-top: 1.15rem;
+  }
+}
+
+/* The rail in its full form measures ~604px (wordmark + three nav links +
+   Customize/Settings/theme), so on a 375px viewport it overflowed and the
+   scroller above swallowed the excess: Customize, Settings and the theme
+   toggle sat off-screen behind a horizontal scroll nothing signposts, and any
+   engine that lets that overflow escape reports it as a document-level
+   horizontal scrollbar (#463). Home overflowed where Settings did not because
+   Customize is shown on Home alone (app.js applyRoute) — one action wider.
+   Compact the rail below `sm` instead of scrolling it: the full form needs
+   ~615px once fallback font metrics widen it, and 640px is the first Tailwind
+   breakpoint at or above that. The waveform mark then keeps the Home link on
+   its own (the anchor is already aria-labelled) and Customize keeps its icon
+   plus a screen-reader-only label, so the button keeps its Customize/Done
+   accessible name.
+
+   Widths are Chromium measurements of `.va-rail-inner` against the served
+   bundle, taken with the scroller above neutralised so nothing could hide an
+   overflow, at 320-768px with the self-hosted fonts both loaded and blocked.
+   The compacted rail needs ~350px, so 375px carries real headroom; re-measure
+   the same way if an action is ever added to the cluster. */
+@media (max-width: 639px) {
+  .va-rail-inner {
+    gap: 0.75rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .va-rail nav {
+    gap: 0.75rem;
+  }
+  .va-rail-actions {
+    gap: 0.5rem;
+  }
+  .va-rail-wordmark {
+    display: none;
+  }
+  #header-customize-btn {
+    gap: 0;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+  /* Visually hidden, still in the accessibility tree — the same recipe the
+     bundle's own `.sr-only` uses. `display: none` here would strip the
+     button's Customize/Done accessible name (it has no aria-label; the name
+     is computed from this label). */
+  #header-customize-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
   }
 }
 

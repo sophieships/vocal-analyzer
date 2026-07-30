@@ -424,6 +424,103 @@ def test_top_rail_sticks_despite_unlayered_legacy_css() -> None:
             assert "position: sticky" in body
 
 
+def _media_block(css: str, query: str) -> str:
+    """Return the body of the `@media (<query>)` block, brace-matched."""
+    marker = f"@media ({query})"
+    assert marker in css, f"no {marker} block in the sheet"
+    start = css.index(marker)
+    depth = 0
+    for index in range(css.index("{", start), len(css)):
+        if css[index] == "{":
+            depth += 1
+        elif css[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return css[start : index + 1]
+    raise AssertionError(f"unbalanced braces after @media ({query})")
+
+
+def _rule_body(block: str, selector: str) -> str:
+    """Return the declarations of `selector` inside a media block body."""
+    match = re.search(
+        r"(?:^|[{;}\n])\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", block
+    )
+    assert match, f"expected a {selector} rule in {block[:40]}…"
+    return match.group(1)
+
+
+def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
+    """At 375px the rail's full form (wordmark + three nav links + Customize,
+    Settings and the theme toggle) measures ~604px. It used to be poured into
+    the `overflow-x: auto` scroller a few rules up, which parked the three
+    actions off-screen behind a horizontal scroll nothing signposts — and, on
+    any engine that lets that overflow escape, showed up as Home's
+    document-level horizontal scrollbar (#463; Home tips over where Settings
+    does not because app.js shows Customize on Home alone).
+
+    So the rail must *shrink* below the `sm` breakpoint rather than lean on the
+    scroller: no wordmark (the waveform mark keeps the Home link), tighter gaps
+    and padding, and an icon-only Customize. Two contracts ride along:
+
+    - the Customize label is visually hidden, never `display: none` — the
+      button's accessible name is that label, and it flips to "Done" in edit
+      mode, so removing it from the a11y tree would mute the state entirely;
+    - once the wordmark folds away the mark is the whole Home link, so the
+      anchor's aria-label is the only thing naming it;
+    - the phone block adds no wrap and no height of its own, so the rail keeps
+      the single 4rem row its `h-16` gives it. Wrapping to a second row would
+      fit just as well, but Practice's transport bar docks at `sticky top-16`
+      and Studio's player bar at `top: 4rem` — both would land under the
+      taller header.
+    """
+    css = (STATIC_DIR / "app.css").read_text()
+    html = (STATIC_DIR / "index.html").read_text()
+
+    # The rules only bite while the markup still carries their hooks.
+    assert 'class="va-rail-wordmark' in html, "the rail wordmark lost its hook"
+    assert 'class="va-rail-actions' in html, "the rail action cluster lost its hook"
+    assert 'id="header-customize-label"' in html, "the Customize label lost its hook"
+    assert 'aria-label="Vocal Analyzer — Home"' in html, (
+        "the mark is the whole Home link once the wordmark folds away"
+    )
+
+    block = _media_block(css, "max-width: 639px")
+    # Both blocks match a phone and carry equal specificity, so source order is
+    # what makes the compacted gaps win over the 760px block's roomier ones.
+    assert css.index("max-width: 760px") < css.index("max-width: 639px"), (
+        "the compaction block must follow the 760px block to override it"
+    )
+
+    assert "display: none" in _rule_body(block, ".va-rail-wordmark"), (
+        "the wordmark must fold away — it is the single widest rail item"
+    )
+
+    # Every gap in the row is part of the width budget the fix bought.
+    inner = _rule_body(block, ".va-rail-inner")
+    assert "gap: 0.75rem" in inner and "padding-left: 1rem" in inner, (
+        "the rail must tighten its gaps and side padding at phone widths"
+    )
+    assert "gap: 0.75rem" in _rule_body(block, ".va-rail nav")
+    assert "gap: 0.5rem" in _rule_body(block, ".va-rail-actions")
+    assert "padding-left: 0.55rem" in _rule_body(block, "#header-customize-btn"), (
+        "Customize must shed its text-sized padding once it is icon-only"
+    )
+
+    # Single row: no wrap, no height override (Practice/Studio dock at 4rem).
+    assert "flex-wrap" not in inner, "a wrapped rail breaks the top-16 docking"
+    assert not re.search(r"(?<![\w-])height\s*:", inner), (
+        "the rail must stay the one 4rem row its h-16 gives it"
+    )
+
+    label = _rule_body(block, "#header-customize-label")
+    assert "display: none" not in label, (
+        "hiding the label removes the button's Customize/Done accessible name"
+    )
+    assert "position: absolute" in label and "clip-path:" in label, (
+        "the label must be visually hidden the sr-only way, not removed"
+    )
+
+
 def test_static_assets_demand_revalidation() -> None:
     """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
     apply heuristic freshness and keep serving stale bundles across plain
