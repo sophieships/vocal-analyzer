@@ -1,0 +1,34 @@
+{
+  "_comment": "Home seeded with the longest metadata each row type can carry: an analysis session (recordingRow) and an unlinked practice record (practiceRow), both dated in a previous year so dateLabel spells the year out, both over an hour long so clock() runs to four digits, and the practice record carrying every optional meta field (percent_in_target AND median_pitch_hz). Their meta lines are the widest recordingRow/practiceRow can produce — the case that used to run under the shrink-0 row actions instead of wrapping (#475). The long labels also drive the title line's truncate. Drive the harness with: node tests/web_golden/home_render.mjs <this file>.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "sess-long",
+          "timestamp": "2025-11-03T09:14:00Z",
+          "duration_seconds": 3725,
+          "label": "morning-read-through-warmup-and-sustained-vowels-take-3.wav",
+          "headlines": { "f0": 187.6 }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": { "low": 165, "high": 255 },
+        "resonance": { "low": 1175, "high": 1300 }
+      }
+    },
+    "practiceRecords": {
+      "items": [
+        {
+          "record_id": "prac-long",
+          "timestamp": "2025-12-19T18:42:00Z",
+          "duration_seconds": 4382,
+          "exercise": "Sustained vowel ladder with descending glides (long form)",
+          "percent_in_target": 68.5,
+          "median_pitch_hz": 196.4
+        }
+      ]
+    }
+  }
+}

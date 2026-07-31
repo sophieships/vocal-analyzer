@@ -210,6 +210,47 @@ def test_home_populated_renders_both_merged_arms(rendered_scenarios: dict[str, s
     assert "Open in Studio" in dom, "recording row's Open-in-Studio action missing"
 
 
+def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """recordingRow and practiceRow wrap their meta lines, like clusterRow.
+
+    home_long_meta.json seeds the widest metadata each row type can produce:
+    a prior-year date (so dateLabel spells the year out), an hour-plus
+    duration, and — on the practice record — both optional fields at once.
+    The meta line lives in the row's `min-w-0 flex-1` box next to `shrink-0`
+    actions, so an unwrapped flex line does not shorten: it runs straight
+    under Open in Studio and the delete button. clusterRow already wrapped;
+    these two did not (#475).
+
+    jsdom has no layout engine, so this asserts the mechanism rather than
+    measuring the overlap: every meta line rendered by the scenario carries
+    `flex-wrap`, and the two rows it renders are one of each type. The long
+    labels ride along on the title line, which stays `truncate` — the name
+    is the one field that must NOT wrap the row open.
+    """
+    dom = _render(rendered_scenarios, "home_long_meta.json")
+    assert dom.count('class="row-rec') == 2, "expected one recording row + one practice row"
+    assert ">Practice<" in dom, "practice row missing (its meta line is half the contract)"
+    assert "Open in Studio" in dom, "recording row missing (its meta line is the other half)"
+
+    meta_classes = re.findall(r'class="(mt-1 flex[^"]*)"', dom)
+    assert len(meta_classes) == 2, f"expected one meta line per row, got {meta_classes}"
+    for classes in meta_classes:
+        assert "flex-wrap" in classes, (
+            f"meta line {classes!r} cannot wrap — long metadata will run under "
+            "the row's shrink-0 actions"
+        )
+
+    # The fixture really is the long-metadata case (a bare "Jan 5 · 0:45"
+    # would pass the class assertions above while testing nothing).
+    for text in ("Nov 3, 2025", "62:05", "Dec 19, 2025", "73:02", "69% in target"):
+        assert text in dom, f"long-metadata fixture stopped rendering {text!r}"
+    assert dom.count('class="font-600 truncate"') == 2, (
+        "the long names must stay on a truncating title line, not wrap the row open"
+    )
+
+
 def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, str]) -> None:
     """renderRecordings' empty early-out: placeholder, no rows.
 
