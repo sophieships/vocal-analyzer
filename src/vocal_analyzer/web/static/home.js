@@ -749,7 +749,10 @@
           class: "min-w-0 flex-1",
           children: [
             el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
-            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+            // Wraps like clusterRow's meta line: the row actions to the right
+            // are `shrink-0`, so an unwrapped meta line spills straight over
+            // them once the date/duration/pitch run long (#475).
+            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
           ],
         }),
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
@@ -952,7 +955,10 @@
             // silently omitting the Open button (which read as a bug).
             analyzing ? statusPill("analyzing") : null,
           ] }),
-          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+          // Wraps for the same reason as recordingRow's: a practice row can
+          // carry four meta fields (date, duration, % in target, median) and
+          // would otherwise run under the shrink-0 actions (#475).
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
         ] }),
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
