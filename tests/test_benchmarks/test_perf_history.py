@@ -250,9 +250,7 @@ class TestCompareRuns:
 
         result = compare_runs("20260401T100000Z", "20260401T120000Z")
 
-        assert any(
-            item["metric"] == "realtime_exercise_p95_ms" for item in result["findings"]
-        )
+        assert any(item["metric"] == "realtime_exercise_p95_ms" for item in result["findings"])
 
     def test_fails_when_exercise_scoring_lane_disappears(self, two_runs):
         dir_a, dir_b, base = two_runs
@@ -264,9 +262,7 @@ class TestCompareRuns:
         result = compare_runs("20260401T100000Z", "20260401T120000Z")
 
         finding = next(
-            item
-            for item in result["findings"]
-            if item["metric"] == "realtime_exercise_p95_ms"
+            item for item in result["findings"] if item["metric"] == "realtime_exercise_p95_ms"
         )
         assert finding == {
             "metric": "realtime_exercise_p95_ms",

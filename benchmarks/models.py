@@ -73,6 +73,10 @@ class RunMetadata(TypedDict):
     timestamp: str
     suite: str
     subset: str
+    # "off" (the pinned default) or "on" (the corridor ceiling search).
+    # NotRequired because run directories and baseline bundles produced by
+    # checkouts predating this field genuinely lack it; readers default to "off".
+    corridor: NotRequired[str]
     baseline_version: str
     git: GitMetadata
     environment: EnvironmentMetadata
@@ -328,6 +332,7 @@ class StabilityResult(TypedDict):
     passed: bool
     suite: str
     subset: str
+    corridor: str
 
 
 class MetricDeltaFinding(TypedDict):

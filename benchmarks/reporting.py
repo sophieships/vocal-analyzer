@@ -122,6 +122,7 @@ def render_summary_markdown(
         f"- Timestamp: {metadata['timestamp']}",
         f"- Suite: {metadata['suite']}",
         f"- Lane: {lane}",
+        f"- Corridor ceiling search: {metadata.get('corridor', 'off')}",
         f"- Git SHA: {metadata['git']['sha']}",
         f"- Branch: {metadata['git']['branch']}",
         f"- Dirty worktree: {metadata['git']['dirty']}",

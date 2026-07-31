@@ -42,7 +42,10 @@ from benchmarks.models import (
 from benchmarks.reporting import write_json
 from benchmarks.run import run_suite
 from benchmarks.suites import (
+    CorridorMode,
+    as_corridor,
     baseline_root,
+    corridor_choices,
     get_suite_manifest,
     history_suite_name,
     subset_choices,
@@ -282,10 +285,14 @@ def exact_stability_check(
     suite_name: str = "public-seed",
     *,
     subset: str = "all",
+    corridor: str = "off",
 ) -> StabilityResult:
     """Run one suite twice and compare normalized payloads."""
-    first_run = run_suite(suite_name, subset=subset)
-    second_run = run_suite(suite_name, subset=subset)
+    # Validate before the first run: both runs take minutes, and a typo'd mode
+    # should not cost two full suite executions before it is rejected.
+    corridor_mode = as_corridor(corridor)
+    first_run = run_suite(suite_name, subset=subset, corridor=corridor_mode)
+    second_run = run_suite(suite_name, subset=subset, corridor=corridor_mode)
     first_rows = cast(list[BenchmarkResultRow], _read_json(first_run / "results.json"))
     second_rows = cast(list[BenchmarkResultRow], _read_json(second_run / "results.json"))
     mismatches = compare_exact_rows(first_rows, second_rows)
@@ -296,6 +303,7 @@ def exact_stability_check(
         "passed": not mismatches,
         "suite": suite_name,
         "subset": subset,
+        "corridor": corridor_mode,
     }
 
 
@@ -335,6 +343,55 @@ def _suite_from_run_dir(run_dir: Path, suite_name: str | None) -> str:
     return suite
 
 
+def corridor_from_metadata_dir(bundle_dir: Path) -> CorridorMode:
+    """Read the corridor mode recorded by a run or baseline bundle.
+
+    Two distinct cases both read as "off", for different reasons:
+
+    * **No `corridor` field.** The benchmark runner pinned the ceiling search off
+      in `7dbf156`; every bundle blessed from that commit onward — including all
+      four currently registry-pinned baselines — was produced corridor-off.
+      Bundles blessed *before* it inherited the production default and were
+      really corridor-**on**: `public-seed-v1`/`v2`/`v3` and
+      `sustained-vowel-v1`/`v2`/`v3`. Those six are unpinned historical artifacts
+      that nothing compares against, and they are indistinguishable here without
+      git archaeology, so they are documented rather than detected — do not use
+      them as corridor-off comparison targets.
+    * **No `metadata.json` at all.** `run_suite` writes metadata inside the
+      staging dir before the atomic publish, so a run bundle without one cannot
+      come from this harness; the tolerance exists for hand-assembled fixtures.
+      Note this makes the fallback symmetric: if the field were ever dropped from
+      *both* sides, the corridor guard would degrade to a no-op silently.
+    """
+    metadata_path = bundle_dir / "metadata.json"
+    if not metadata_path.exists():
+        return "off"
+    metadata = cast(object, _read_json(metadata_path))
+    if not isinstance(metadata, dict):
+        raise ValueError(f"Metadata at {metadata_path} must contain a JSON object.")
+    corridor = metadata.get("corridor", "off")
+    if not isinstance(corridor, str):
+        raise ValueError(f"Metadata at {metadata_path} has a non-string 'corridor' field.")
+    return as_corridor(corridor)
+
+
+def _assert_matching_corridor(run_dir: Path, baseline: Path, baseline_name: str) -> None:
+    """Refuse to score a run against a baseline from the other corridor leg.
+
+    Corridor-on and corridor-off produce genuinely different formant numbers, so
+    a cross-leg comparison is either a spurious regression or — worse — a silent
+    pass that hides one. Each leg compares only against its own blessed baseline.
+    """
+    run_corridor = corridor_from_metadata_dir(run_dir)
+    baseline_corridor = corridor_from_metadata_dir(baseline)
+    if run_corridor != baseline_corridor:
+        raise ValueError(
+            f"Corridor mismatch: run {run_dir} is corridor-{run_corridor} but baseline "
+            f"{baseline_name!r} is corridor-{baseline_corridor}. Compare each leg against "
+            f"its own blessed baseline (see benchmarks/baselines/registry.json)."
+        )
+
+
 def baseline_dir(name: str, suite_name: str = "public-seed") -> Path:
     """Return the baseline path for one named suite."""
     return baseline_root(suite_name) / name
@@ -356,6 +413,19 @@ def bless_run(
             f"Baseline '{baseline_name}' already exists at {destination}. "
             f"Pass force=True to overwrite."
         )
+    if destination.exists():
+        # Checked even under force. `--force` means "re-bless this leg's
+        # baseline", never "convert a baseline to the other leg" — without this,
+        # one command silently replaces a continuity baseline with corridor-on
+        # numbers, and the loss is only noticed by the next corridor-off compare.
+        run_corridor = corridor_from_metadata_dir(run_dir)
+        destination_corridor = corridor_from_metadata_dir(destination)
+        if run_corridor != destination_corridor:
+            raise ValueError(
+                f"Corridor mismatch: refusing to bless a corridor-{run_corridor} run over the "
+                f"corridor-{destination_corridor} baseline {baseline_name!r}. Bless each leg "
+                f"under its own baseline name (see benchmarks/baselines/registry.json)."
+            )
     metadata = cast(RunMetadata, _read_json(run_dir / "metadata.json"))
     validate_blessing_metadata(
         metadata,
@@ -746,6 +816,11 @@ def compare_to_baseline(
             f"Baseline '{baseline_name}' has no result rows — "
             f"cannot compare against an empty baseline."
         )
+    # Deliberately after the baseline read: a nonexistent or empty baseline must
+    # report itself as missing rather than as "corridor-off", which is what an
+    # absent metadata.json would otherwise make it look like. Still ahead of all
+    # tolerance work, so a genuine cross-leg comparison costs nothing.
+    _assert_matching_corridor(run_dir, baseline, baseline_name)
     if not current_rows and not run_failures:
         raise ValueError(
             f"Run directory '{run_dir}' has no result rows — cannot compare an empty run."
@@ -1136,6 +1211,12 @@ def _parse_args() -> argparse.Namespace:
         default="all",
         help="Optional suite subset to run twice.",
     )
+    stability.add_argument(
+        "--corridor",
+        choices=corridor_choices(),
+        default="off",
+        help="Formant ceiling-search mode to hold fixed across both runs.",
+    )
 
     bless = subparsers.add_parser("bless", help="Copy one run into the suite baseline bundle.")
     bless.add_argument("run_dir", help="Path to a run artifact directory.")
@@ -1187,7 +1268,16 @@ def main() -> None:
     try:
         args = _parse_args()
         if args.command == "stability":
-            print(json.dumps(exact_stability_check(args.suite, subset=args.subset), indent=2))
+            print(
+                json.dumps(
+                    exact_stability_check(
+                        args.suite,
+                        subset=args.subset,
+                        corridor=args.corridor,
+                    ),
+                    indent=2,
+                )
+            )
             return
 
         if args.command == "bless":
@@ -1219,6 +1309,7 @@ def main() -> None:
                     suite=history_suite_name(
                         metadata["suite"],
                         metadata.get("subset", "all"),
+                        corridor=metadata.get("corridor", "off"),
                     ),
                     baseline_version=result["baseline_name"],
                     git=metadata["git"],
