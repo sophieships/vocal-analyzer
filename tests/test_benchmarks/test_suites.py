@@ -412,8 +412,19 @@ def test_registry_key_rejects_unknown_corridor_modes() -> None:
         suites.registry_key("sustained-vowel", "sideways")
 
 
-def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg() -> None:
+def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    # Uses a fixture registry rather than the committed one: asserting against
+    # production would turn the intended follow-up (blessing a corridor-on
+    # baseline) into a spurious test failure.
+    registry = tmp_path / "registry.json"
+    registry.write_text(json.dumps({"gold-standard": "gold-standard-v0.5-clean-provenance"}))
+    monkeypatch.setattr(suites, "REGISTRY_PATH", registry)
+
     assert suites.latest_blessed_baseline("gold-standard", "on") is None
+    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
 
 
 def test_history_suite_name_tags_the_corridor_on_leg() -> None:

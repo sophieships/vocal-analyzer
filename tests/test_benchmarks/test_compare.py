@@ -2630,3 +2630,162 @@ def test_compare_to_baseline_accepts_a_matching_corridor_on_leg(
     )
 
     assert result["passed"] is True
+
+
+def test_compare_to_baseline_reports_a_missing_baseline_as_missing_not_corridor_off(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # A nonexistent baseline has no metadata.json, so an early corridor check
+    # would call it "corridor-off" and blame a leg mismatch for a typo'd name.
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
+
+    with pytest.raises(FileNotFoundError):
+        compare.compare_to_baseline(run_dir, "does-not-exist", suite_name="sustained-vowel")
+
+
+def test_corridor_from_metadata_dir_reads_a_bundle_without_metadata_as_off(
+    tmp_path: Path,
+) -> None:
+    # Hand-assembled fixtures have no metadata.json; run_suite always writes one.
+    assert compare.corridor_from_metadata_dir(tmp_path) == "off"
+
+
+def test_bless_run_refuses_to_convert_a_baseline_to_the_other_corridor_leg(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # `--force` re-blesses one leg; it must never silently replace a corridor-off
+    # continuity baseline with corridor-on numbers.
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    destination = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
+    destination.mkdir(parents=True)
+    _write_json(destination / "results.json", [_row("entry-1")])
+    _write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
+
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    _write_json(
+        run_dir / "metadata.json",
+        {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
+    )
+
+    with pytest.raises(ValueError, match="refusing to bless a corridor-on run"):
+        compare.bless_run(
+            run_dir,
+            "sustained-vowel-v15",
+            force=True,
+            suite_name="sustained-vowel",
+        )
+
+
+def test_bless_run_still_allows_reblessing_the_same_corridor_leg(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    destination = compare.baseline_dir("sustained-vowel-corridor-on-v1", "sustained-vowel")
+    destination.mkdir(parents=True)
+    _write_json(destination / "results.json", [_row("entry-1")])
+    _write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
+
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    _write_json(run_dir / "summary.md", "summary")
+    _write_json(
+        run_dir / "metadata.json",
+        {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
+    )
+
+    blessed = compare.bless_run(
+        run_dir,
+        "sustained-vowel-corridor-on-v1",
+        force=True,
+        suite_name="sustained-vowel",
+    )
+
+    assert json.loads((blessed / "metadata.json").read_text())["corridor"] == "on"
+
+
+def test_bless_run_preserves_the_corridor_mode_in_the_blessed_bundle(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # The blessed bundle is what a future compare reads to decide which leg it is.
+    # If blessing dropped the field it would read back as "off" and the cross-leg
+    # guard would degrade to always-pass.
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    _write_json(run_dir / "summary.md", "summary")
+    _write_json(
+        run_dir / "metadata.json",
+        {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
+    )
+
+    blessed = compare.bless_run(run_dir, "sv-corridor-on-v1", suite_name="sustained-vowel")
+
+    assert compare.corridor_from_metadata_dir(blessed) == "on"
+
+
+def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_off_run(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # The real day-one case: a bundle blessed before the corridor field existed
+    # vs. a fresh run that records `corridor: "off"`.
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
+    baseline.mkdir(parents=True)
+    row = _row("entry-1")
+    _write_json(baseline / "results.json", [compare._normalized_result_payload(row)])
+    _write_json(baseline / "metadata.json", {"suite": "sustained-vowel", "subset": "all"})
+
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [row])
+    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
+
+    result = compare.compare_to_baseline(
+        run_dir,
+        "sustained-vowel-v15",
+        suite_name="sustained-vowel",
+    )
+
+    assert result["passed"] is True
+
+
+def test_exact_stability_check_rejects_a_bad_corridor_before_running_any_suite(
+    monkeypatch,
+) -> None:
+    calls: list[object] = []
+    monkeypatch.setattr(compare, "run_suite", lambda *a, **k: calls.append(k) or Path("/tmp/x"))
+
+    with pytest.raises(ValueError, match="Unsupported corridor mode"):
+        compare.exact_stability_check("sustained-vowel", corridor="sideways")
+
+    assert calls == []
+
+
+def test_exact_stability_check_threads_the_corridor_into_both_runs(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    # Passing it to only one run would compare an on-run against an off-run and
+    # report the difference as nondeterminism.
+    seen: list[str] = []
+
+    def fake_run_suite(suite_name, *, subset="all", corridor="off"):
+        seen.append(corridor)
+        run_dir = tmp_path / f"run-{len(seen)}"
+        _write_json(run_dir / "results.json", [_row("entry-1")])
+        return run_dir
+
+    monkeypatch.setattr(compare, "run_suite", fake_run_suite)
+
+    result = compare.exact_stability_check("sustained-vowel", corridor="on")
+
+    assert seen == ["on", "on"]
+    assert result["corridor"] == "on"

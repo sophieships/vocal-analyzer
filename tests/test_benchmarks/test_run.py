@@ -603,7 +603,7 @@ def test_analysis_config_for_corridor_rejects_unknown_mode() -> None:
 def _corridor_run(
     monkeypatch,
     tmp_path: Path,
-    corridor: str,
+    corridor: str | None,
 ) -> tuple[Path, list[object], list[dict[str, object]]]:
     """Run a one-entry fake suite in one corridor mode and capture configs and history."""
     manifest = _manifest((_entry("good-entry"),))
@@ -649,7 +649,10 @@ def _corridor_run(
 
     monkeypatch.setattr(run, "analyze_file", fake_analyze_file)
 
-    run_dir = run.run_suite("public-seed", corridor=corridor)
+    if corridor is None:
+        run_dir = run.run_suite("public-seed")
+    else:
+        run_dir = run.run_suite("public-seed", corridor=corridor)
     return run_dir, seen_configs, recorded_history
 
 
@@ -668,11 +671,28 @@ def test_run_suite_corridor_on_analyzes_with_the_ceiling_search_enabled(
     assert "Corridor ceiling search: on" in (run_dir / "summary.md").read_text()
 
 
-def test_run_suite_defaults_to_the_pinned_corridor_off_leg(
+def test_run_suite_explicit_corridor_off_keeps_the_pinned_config(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
     run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, "off")
+
+    assert seen_configs
+    assert all(config.optimize_formant_ceiling is False for config in seen_configs)
+
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    assert metadata["corridor"] == "off"
+    assert "Corridor ceiling search: off" in (run_dir / "summary.md").read_text()
+
+
+def test_run_suite_defaults_to_the_pinned_corridor_off_leg(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    # Deliberately omits `corridor=`. Flipping run_suite's default to "on" would
+    # silently re-point every registry continuity baseline at the ceiling search,
+    # so the default itself has to be pinned, not just the explicit "off" path.
+    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, None)
 
     assert seen_configs
     assert all(config.optimize_formant_ceiling is False for config in seen_configs)
@@ -699,3 +719,43 @@ def test_run_suite_corridor_off_leaves_the_history_row_name_unchanged(
 def test_run_suite_rejects_an_unknown_corridor_mode(monkeypatch, tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Unsupported corridor mode"):
         _corridor_run(monkeypatch, tmp_path, "maybe")
+
+
+def test_run_main_forwards_the_parsed_corridor_to_run_suite(monkeypatch, tmp_path: Path) -> None:
+    # Without this, deleting `corridor=args.corridor` from main() would leave the
+    # flag parsing and appearing in --help while doing nothing at all.
+    seen: dict[str, object] = {}
+
+    def fake_run_suite(suite_name, *, subset="all", corridor="off"):
+        seen["suite"] = suite_name
+        seen["subset"] = subset
+        seen["corridor"] = corridor
+        return tmp_path / "run"
+
+    monkeypatch.setattr(
+        run,
+        "_parse_args",
+        lambda: SimpleNamespace(suite="sustained-vowel", subset="all", corridor="on", json=False),
+    )
+    monkeypatch.setattr(run, "run_suite", fake_run_suite)
+
+    run.main()
+
+    assert seen == {"suite": "sustained-vowel", "subset": "all", "corridor": "on"}
+
+
+def test_run_argparse_defaults_the_corridor_to_off(monkeypatch) -> None:
+    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--suite", "sustained-vowel"])
+
+    args = run._parse_args()
+
+    assert args.corridor == "off"
+
+
+def test_run_argparse_accepts_corridor_on_and_rejects_anything_else(monkeypatch) -> None:
+    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--corridor", "on"])
+    assert run._parse_args().corridor == "on"
+
+    monkeypatch.setattr("sys.argv", ["benchmarks.run", "--corridor", "sideways"])
+    with pytest.raises(SystemExit):
+        run._parse_args()
