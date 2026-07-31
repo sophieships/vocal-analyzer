@@ -66,7 +66,13 @@ BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(
 )
 # The corridor-on leg overrides exactly one field. `preprocess` stays off so the
 # leg isolates the ceiling search rather than mixing in preprocessing drift, and
-# so a corridor-on/corridor-off delta is attributable to the corridor alone.
+# so a corridor-on/corridor-off *config* delta is attributable to the corridor
+# alone. Note this is not the full production configuration, which preprocesses.
+# Enabling the search is also a request, not a guarantee: prepare_formant_analysis
+# falls back to the heuristic ceiling per entry (too few voiced frames, or every
+# candidate failing) and analysis is skipped below LOW_SAMPLE_RATE_SKIP_HZ, with
+# only a log line to say so. A row identical across legs may mean the corridor
+# never engaged, not that it agreed.
 CORRIDOR_ON_ANALYSIS_CONFIG = replace(BENCHMARK_ANALYSIS_CONFIG, optimize_formant_ceiling=True)
 
 
@@ -362,7 +368,7 @@ def run_suite(
             build_history_record(
                 mode="run",
                 timestamp=metadata["timestamp"],
-                suite=history_suite_name(suite_name, subset, corridor_mode),
+                suite=history_suite_name(suite_name, subset, corridor=corridor_mode),
                 baseline_version=metadata["baseline_version"],
                 git=git,
                 environment=metadata["environment"],
@@ -403,8 +409,9 @@ def _parse_args() -> argparse.Namespace:
         default="off",
         help=(
             "Formant ceiling-search mode. 'off' (default) keeps the pinned "
-            "deterministic continuity legs; 'on' runs the production corridor "
-            "search and compares against that leg's own blessed baseline."
+            "continuity legs; 'on' enables AnalysisConfig.optimize_formant_ceiling "
+            "while every other benchmark config field stays pinned. Recorded in "
+            "metadata.json so comparison can match a run to its own leg."
         ),
     )
     parser.add_argument(

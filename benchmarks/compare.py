@@ -1309,7 +1309,7 @@ def main() -> None:
                     suite=history_suite_name(
                         metadata["suite"],
                         metadata.get("subset", "all"),
-                        metadata.get("corridor", "off"),
+                        corridor=metadata.get("corridor", "off"),
                     ),
                     baseline_version=result["baseline_name"],
                     git=metadata["git"],

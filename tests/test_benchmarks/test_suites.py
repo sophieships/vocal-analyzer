@@ -399,17 +399,17 @@ def test_baseline_root_rejects_unknown_suite() -> None:
 def test_registry_key_keeps_the_bare_suite_name_for_corridor_off() -> None:
     # Every historical registry entry and baseline bundle keeps its identity.
     assert suites.registry_key("sustained-vowel") == "sustained-vowel"
-    assert suites.registry_key("sustained-vowel", "off") == "sustained-vowel"
+    assert suites.registry_key("sustained-vowel", corridor="off") == "sustained-vowel"
 
 
 def test_registry_key_namespaces_the_corridor_on_leg() -> None:
-    assert suites.registry_key("sustained-vowel", "on") == "sustained-vowel:corridor-on"
-    assert suites.registry_key("public-seed", "on") == "public-seed:corridor-on"
+    assert suites.registry_key("sustained-vowel", corridor="on") == "sustained-vowel:corridor-on"
+    assert suites.registry_key("public-seed", corridor="on") == "public-seed:corridor-on"
 
 
 def test_registry_key_rejects_unknown_corridor_modes() -> None:
     with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
-        suites.registry_key("sustained-vowel", "sideways")
+        suites.registry_key("sustained-vowel", corridor="sideways")
 
 
 def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg(
@@ -423,16 +423,19 @@ def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg(
     registry.write_text(json.dumps({"gold-standard": "gold-standard-v0.5-clean-provenance"}))
     monkeypatch.setattr(suites, "REGISTRY_PATH", registry)
 
-    assert suites.latest_blessed_baseline("gold-standard", "on") is None
+    assert suites.latest_blessed_baseline("gold-standard", corridor="on") is None
     assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
 
 
 def test_history_suite_name_tags_the_corridor_on_leg() -> None:
     assert suites.history_suite_name("public-seed", "all") == "public-seed"
     assert suites.history_suite_name("public-seed", "smoke") == "public-seed:smoke"
-    assert suites.history_suite_name("public-seed", "all", "on") == "public-seed:corridor-on"
     assert (
-        suites.history_suite_name("public-seed", "smoke", "on") == "public-seed:smoke:corridor-on"
+        suites.history_suite_name("public-seed", "all", corridor="on") == "public-seed:corridor-on"
+    )
+    assert (
+        suites.history_suite_name("public-seed", "smoke", corridor="on")
+        == "public-seed:smoke:corridor-on"
     )
 
 

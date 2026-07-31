@@ -111,11 +111,12 @@ uv run python -m benchmarks.run --suite public-seed --subset robustness
 
 ## Corridor Legs
 
-Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by
-default, because a pinned formant ceiling keeps baselines deterministic and
-comparable across the whole baseline history. The interactive/production analyze
-path defaults that flag to `True`, so the corridor ceiling search had no
-benchmark coverage at all and corridor changes showed zero drift (issue #452).
+Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False,
+preprocess=False)` by default. Pinning the ceiling keeps baselines stable across
+corridor-code changes — the search is itself deterministic, but it re-selects
+whenever the scoring changes. The interactive/production analyze path defaults
+`optimize_formant_ceiling` to `True`, so the ceiling search had no benchmark
+coverage at all and corridor changes showed zero drift (issue #452).
 
 `--corridor on` runs the same suite with the ceiling search enabled:
 
@@ -127,20 +128,37 @@ uv run python -m benchmarks.compare stability --suite sustained-vowel --corridor
 Rules for the corridor dimension:
 
 - `--corridor on` overrides **only** `optimize_formant_ceiling`. `preprocess`
-  stays off so a corridor-on/corridor-off delta is attributable to the ceiling
-  search alone.
-- Each corridor mode blesses and compares against **its own** baseline. Corridor
-  off keeps the historical continuity baselines untouched; corridor on is an
-  additive second leg, never a re-bless of an existing one.
-- Runs record `corridor` in `metadata.json` and tag history rows
-  (`<suite>:corridor-on`). `compare against-baseline` refuses to score a run
-  against a baseline from the other leg — a cross-leg comparison is either a
-  spurious regression or a silent pass that hides a real one.
-- The baseline registry keys the corridor-on leg as `<suite>:corridor-on`.
-  Corridor-off keeps the bare suite name, so every pre-existing registry entry
-  and bundle keeps its identity.
-- Baselines blessed before this leg existed carry no `corridor` field; they are
-  read as corridor-off.
+  stays off, so a corridor-on/corridor-off *config* delta is attributable to the
+  ceiling search alone. This is deliberately not the full production
+  configuration, which preprocesses — the leg covers the search, not the exact
+  settings users run.
+- Enabling the search is a request, not a guarantee. `prepare_formant_analysis`
+  falls back to the heuristic ceiling per entry (fewer than two voiced frames, or
+  every candidate failing), and formant analysis is skipped entirely below
+  `LOW_SAMPLE_RATE_SKIP_HZ`. Only a log line records it. **A row identical across
+  legs may mean the corridor never engaged, not that it agreed** — so a green
+  corridor-on leg is not by itself evidence the corridor ran.
+- Each corridor mode blesses and compares against **its own** baseline. `bless`
+  refuses to overwrite a baseline from the other leg even under `--force`, and
+  `compare against-baseline` refuses to score a run against one — a cross-leg
+  comparison is either a spurious regression or a silent pass that hides a real
+  one.
+- Runs record `corridor` in `metadata.json` and tag history rows with a
+  `:corridor-on` suffix: `<suite>:corridor-on`, or `<suite>:<subset>:corridor-on`
+  for a subset run.
+- The baseline registry reserves `<suite>:corridor-on` for the corridor-on leg;
+  corridor-off keeps the bare suite name, so every pre-existing registry entry
+  and bundle keeps its identity. **Nothing writes that key yet** — no corridor-on
+  baseline is blessed, and `benchmarks/baseline_audit.py` iterates a fixed suite
+  tuple, so a corridor-on entry would currently escape the release audit. Both
+  need wiring before the first corridor-on baseline is pinned.
+- Bundles blessed before this leg existed carry no `corridor` field and are read
+  as corridor-off. That is correct from the commit that pinned the ceiling
+  (`7dbf156`) onward, which covers all four registry-pinned baselines. The six
+  bundles blessed *before* it — `public-seed-v1`/`v2`/`v3` and
+  `sustained-vowel-v1`/`v2`/`v3` — inherited the production default and were
+  really corridor-**on**; they are unpinned historical artifacts and must not be
+  used as corridor-off comparison targets.
 
 Render a reviewable validation report for a run directory:
 

@@ -37,13 +37,16 @@ SUITE_NAMES: tuple[Suite, ...] = (
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke", "robustness")
 # The corridor ceiling search (`AnalysisConfig.optimize_formant_ceiling`) is the
 # production default, but the benchmark runner pins it off so baselines stay
-# deterministic and comparable across the whole history. That left the code path
-# users actually run with zero benchmark coverage (issue #452), so a run now also
-# carries a corridor mode and each mode blesses its own baseline. "off" keeps the
-# historical continuity baselines; "on" is an additive second leg.
+# stable across corridor-code changes (the search itself is deterministic; it
+# just re-selects whenever the scoring changes). That left the ceiling search
+# with zero benchmark coverage (issue #452), so a run now also carries a corridor
+# mode and each mode blesses its own baseline. "off" keeps the historical
+# continuity baselines; "on" is an additive second leg that exercises the search
+# under the pinned benchmark config -- not the full production configuration.
 CorridorMode = Literal["off", "on"]
 CORRIDOR_MODES: tuple[CorridorMode, ...] = ("off", "on")
-CORRIDOR_ON_REGISTRY_SUFFIX = ":corridor-on"
+# Used by both registry keys and history row names.
+CORRIDOR_ON_SUFFIX = ":corridor-on"
 PUBLIC_SMOKE_ENTRY_IDS: tuple[str, ...] = (
     "cmu-bdl-a0001",
     "ravdess-actor01-neutral",
@@ -83,10 +86,10 @@ def corridor_choices() -> tuple[CorridorMode, ...]:
     return CORRIDOR_MODES
 
 
-def history_suite_name(suite_name: str, subset: str, corridor: str = "off") -> str:
+def history_suite_name(suite_name: str, subset: str, *, corridor: str = "off") -> str:
     """Encode suite, subset, and corridor mode together for compact history rows."""
     name = suite_name if subset == "all" else f"{suite_name}:{subset}"
-    return name if as_corridor(corridor) == "off" else f"{name}{CORRIDOR_ON_REGISTRY_SUFFIX}"
+    return name if as_corridor(corridor) == "off" else f"{name}{CORRIDOR_ON_SUFFIX}"
 
 
 def _as_suite(suite_name: str) -> Suite:
@@ -102,19 +105,19 @@ def as_corridor(corridor: str) -> CorridorMode:
     raise ValueError(f"Unsupported corridor mode: {corridor}")
 
 
-def registry_key(suite_name: str, corridor: str = "off") -> str:
+def registry_key(suite_name: str, *, corridor: str = "off") -> str:
     """Return the baseline-registry key for one benchmark leg.
 
     Corridor-off keeps the bare suite name so every historical registry entry
     and every existing baseline bundle keeps its identity untouched.
     """
     suite = _as_suite(suite_name)
-    return suite if as_corridor(corridor) == "off" else f"{suite}{CORRIDOR_ON_REGISTRY_SUFFIX}"
+    return suite if as_corridor(corridor) == "off" else f"{suite}{CORRIDOR_ON_SUFFIX}"
 
 
-def latest_blessed_baseline(suite_name: str, corridor: str = "off") -> str | None:
+def latest_blessed_baseline(suite_name: str, *, corridor: str = "off") -> str | None:
     """Return the registry-pinned blessed baseline for one leg, if present."""
-    key = registry_key(suite_name, corridor)
+    key = registry_key(suite_name, corridor=corridor)
     if not REGISTRY_PATH.exists():
         return None
     payload = json.loads(REGISTRY_PATH.read_text())
