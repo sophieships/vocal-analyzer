@@ -1772,6 +1772,18 @@ footer {
        viewport — see the compaction block below. */
     overflow-x: auto;
   }
+  /* The rail is a scroll container at these widths (the `overflow-x: auto`
+     above), and a scroll container clips at its padding box. The desktop
+     indicator hangs 21px below the link so it can land on the rail's bottom
+     edge — outside that box, so the phone rail showed no current-route
+     indicator at all (#474). Worse when a classic horizontal scrollbar
+     appears: it takes ~15px off the scrollport, and the whole underline ends
+     up below the fold. Chromium at 375px puts the active link's bottom at 36px
+     inside a 49px scrollport, so the indicator has to ride within ~13px of the
+     link; 6px reads as an underline and clears both cases. */
+  .nav-link.active::after {
+    bottom: -6px;
+  }
   .va-rail nav {
     gap: 1rem;
   }
