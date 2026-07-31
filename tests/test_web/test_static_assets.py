@@ -521,6 +521,70 @@ def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
     )
 
 
+# The measured budget the phone indicator has to live inside. At a 375px
+# viewport on a page long enough to carry a document scrollbar (i.e. Home),
+# Chromium reports a 49px scrollport for the 64px rail — the 15px classic
+# horizontal scrollbar takes the rest — with the active nav link's bottom at
+# 36px. Anything hanging more than ~13px below the link is off the bottom.
+PHONE_INDICATOR_BUDGET_PX = 13
+
+
+def _offset_px(declarations: str, prop: str) -> float:
+    """Return `prop`'s px value from a rule body (negative offsets included)."""
+    match = re.search(re.escape(prop) + r"\s*:\s*(-?[\d.]+)px", declarations)
+    assert match, f"expected a {prop} px value in {declarations!r}"
+    return float(match.group(1))
+
+
+def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
+    """The active-tab underline must stay inside the phone rail's scrollport.
+
+    `.nav-link.active::after` hangs well below the link so the indicator lands
+    on the rail's bottom edge. That only works while the rail paints outside
+    itself: below 760px it is a scroll container (`overflow-x: auto`, the
+    narrow-tail net #473 kept), and a scroll container clips at its padding
+    box. The desktop offset put the whole underline past that edge, so the
+    phone rail showed nothing at all for the current route (#474) — no amount
+    of scrolling brought it back, since the clip is vertical and the scroller
+    is horizontal.
+
+    So the phone block has to pull the indicator back against the link, and it
+    has to do so in the same media block as the `overflow-x: auto` that causes
+    the clip — a fix parked in a different block would drift away from its
+    reason. If the underline is ever *relocated* rather than pulled up (a
+    border, a background, a different element), this test should be rewritten
+    around that mechanism, not deleted.
+    """
+    css = (STATIC_DIR / "app.css").read_text()
+
+    base = _rule_body(css, ".nav-link.active::after")
+    desktop_drop = _offset_px(base, "bottom")
+    assert desktop_drop <= -PHONE_INDICATOR_BUDGET_PX, (
+        "the base rule is supposed to hang the indicator on the rail's bottom "
+        "edge; if it no longer does, the phone override below is measuring "
+        "against the wrong baseline"
+    )
+
+    block = _media_block(css, "max-width: 760px")
+    assert "overflow-x: auto" in _rule_body(block, ".va-rail-inner"), (
+        "this test pins the indicator against the scroller in THIS block — "
+        "if the scroller moved, follow it"
+    )
+    assert css.index(".nav-link.active::after") < css.index("max-width: 760px"), (
+        "the phone override must follow the base rule to win (equal specificity)"
+    )
+
+    phone_drop = _offset_px(_rule_body(block, ".nav-link.active::after"), "bottom")
+    assert phone_drop > -PHONE_INDICATOR_BUDGET_PX, (
+        f"the phone indicator hangs {-phone_drop}px below the link, past the "
+        f"{PHONE_INDICATOR_BUDGET_PX}px the 375px scrollport leaves it — it "
+        "will be clipped away exactly like the desktop offset was"
+    )
+    assert phone_drop < 0, (
+        "the indicator should still sit below the link, not across its text"
+    )
+
+
 def test_static_assets_demand_revalidation() -> None:
     """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
     apply heuristic freshness and keep serving stale bundles across plain
