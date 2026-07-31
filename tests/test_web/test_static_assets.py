@@ -525,28 +525,50 @@ def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
 # viewport on a page long enough to carry a document scrollbar (i.e. Home),
 # Chromium reports a 49px scrollport for the 64px rail — the 15px classic
 # horizontal scrollbar takes the rest — with the active nav link's bottom at
-# 36px. Anything hanging more than ~13px below the link is off the bottom.
+# 36px. A 2px bar hung `B` below the link spans [36 + B - 2, 36 + B], so it
+# starts losing pixels once B passes 13 and is gone entirely by 15. 13 is the
+# last offset that shows the whole bar.
 PHONE_INDICATOR_BUDGET_PX = 13
 
 
+def _without_comments(css: str) -> str:
+    """Drop `/* … */` comments so rule counts don't see prose mentions."""
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
 def _offset_px(declarations: str, prop: str) -> float:
-    """Return `prop`'s px value from a rule body (negative offsets included)."""
-    match = re.search(re.escape(prop) + r"\s*:\s*(-?[\d.]+)px", declarations)
-    assert match, f"expected a {prop} px value in {declarations!r}"
-    return float(match.group(1))
+    """Return `prop`'s length from a rule body, in px (negatives included).
+
+    Accepts the spellings the same fix can wear — `-6px`, `-0.375rem`
+    (rem * 16), and unitless `0` — so a units refactor reads as a pass rather
+    than a parse failure. The property is anchored so `bottom` cannot be
+    matched inside `border-bottom`, the way `_rule_body` anchors its selector.
+    """
+    match = re.search(
+        r"(?:^|[{;\n])\s*" + re.escape(prop) + r"\s*:\s*(-?[\d.]+)(px|rem)?\s*(?:;|$)",
+        declarations,
+    )
+    assert match, f"expected a {prop} length in {declarations!r}"
+    value = float(match.group(1))
+    if match.group(2) == "rem":
+        return value * 16
+    assert match.group(2) == "px" or value == 0, (
+        f"{prop} carries an unsupported unit in {declarations!r}"
+    )
+    return value
 
 
 def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
     """The active-tab underline must stay inside the phone rail's scrollport.
 
     `.nav-link.active::after` hangs well below the link so the indicator lands
-    on the rail's bottom edge. That only works while the rail paints outside
-    itself: below 760px it is a scroll container (`overflow-x: auto`, the
-    narrow-tail net #473 kept), and a scroll container clips at its padding
-    box. The desktop offset put the whole underline past that edge, so the
-    phone rail showed nothing at all for the current route (#474) — no amount
-    of scrolling brought it back, since the clip is vertical and the scroller
-    is horizontal.
+    on the rail's bottom edge. Below 760px that edge is also a clip edge: the
+    `overflow-x: auto` #473 kept for the narrow tail makes the rail a scroll
+    container (the visible overflow-y is coerced to `auto` with it), and a
+    scroll container clips at its scrollport. Once a classic horizontal
+    scrollbar takes ~15px of that scrollport the whole underline falls below
+    it, so the phone rail marked no current route at all (#474). Scrolling
+    never brought it back: the clip is the scrollport's, not the offset's.
 
     So the phone block has to pull the indicator back against the link, and it
     has to do so in the same media block as the `overflow-x: auto` that causes
@@ -554,15 +576,22 @@ def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
     reason. If the underline is ever *relocated* rather than pulled up (a
     border, a background, a different element), this test should be rewritten
     around that mechanism, not deleted.
+
+    Two things this test cannot see, both flagged in the app.css comment: the
+    override only governs while the unlayered legacy sheet outranks
+    `web/ui-src/input.css`, which still compiles the bare base rule into
+    dist/app.css; and jsdom cannot measure the scrollport, so the budget below
+    is a recorded Chromium measurement, not a live one.
     """
     css = (STATIC_DIR / "app.css").read_text()
 
     base = _rule_body(css, ".nav-link.active::after")
     desktop_drop = _offset_px(base, "bottom")
     assert desktop_drop <= -PHONE_INDICATOR_BUDGET_PX, (
-        "the base rule is supposed to hang the indicator on the rail's bottom "
-        "edge; if it no longer does, the phone override below is measuring "
-        "against the wrong baseline"
+        "the base rule must hang the indicator further than the phone budget, "
+        "or the override below has nothing left to correct — if the desktop "
+        "offset moved inside the budget, re-derive this test rather than "
+        "loosening it"
     )
 
     block = _media_block(css, "max-width: 760px")
@@ -570,18 +599,26 @@ def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
         "this test pins the indicator against the scroller in THIS block — "
         "if the scroller moved, follow it"
     )
-    assert css.index(".nav-link.active::after") < css.index("max-width: 760px"), (
+    assert css.index(".nav-link.active::after") < css.index("@media (max-width: 760px)"), (
         "the phone override must follow the base rule to win (equal specificity)"
+    )
+    # Every later block that also matches a phone would win on source order,
+    # so exactly two rules may exist: the base and this override. A third
+    # anywhere below reinstates #474 with the assertions above still green.
+    assert _without_comments(css).count(".nav-link.active::after") == 2, (
+        "only the base rule and the phone override may style the indicator — "
+        "a third rule further down the sheet would silently outrank both"
     )
 
     phone_drop = _offset_px(_rule_body(block, ".nav-link.active::after"), "bottom")
-    assert phone_drop > -PHONE_INDICATOR_BUDGET_PX, (
+    assert phone_drop >= -PHONE_INDICATOR_BUDGET_PX, (
         f"the phone indicator hangs {-phone_drop}px below the link, past the "
-        f"{PHONE_INDICATOR_BUDGET_PX}px the 375px scrollport leaves it — it "
-        "will be clipped away exactly like the desktop offset was"
+        f"{PHONE_INDICATOR_BUDGET_PX}px the 375px scrollport leaves it — the "
+        "bar starts losing pixels to the same clip that took the desktop one"
     )
-    assert phone_drop < 0, (
-        "the indicator should still sit below the link, not across its text"
+    assert phone_drop <= 0, (
+        "the indicator must stay at or below the link's box — a positive "
+        "offset drags it up across the link's own text"
     )
 
 
