@@ -46,6 +46,7 @@ HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
 HARNESS_ENTRYPOINT = HARNESS_DIR / "home_render.mjs"
 HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
 SCENARIO_DIR = REPO_ROOT / "tests" / "fixtures" / "web" / "home_practice"
+STATIC_DIR = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static"
 
 # home.js' ACTIVITY_CAP — the number of activity rows rendered before the
 # "Show all" expander takes over. Kept here so a change to the constant
@@ -215,36 +216,62 @@ def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
 ) -> None:
     """recordingRow and practiceRow wrap their meta lines, like clusterRow.
 
-    home_long_meta.json seeds the widest metadata each row type can produce:
-    a prior-year date (so dateLabel spells the year out), an hour-plus
+    home_long_meta.json renders both row types with every meta field they
+    have: a prior-year date (so dateLabel spells the year out), an hour-plus
     duration, and — on the practice record — both optional fields at once.
     The meta line lives in the row's `min-w-0 flex-1` box next to `shrink-0`
-    actions, so an unwrapped flex line does not shorten: it runs straight
-    under Open in Studio and the delete button. clusterRow already wrapped;
-    these two did not (#475).
+    actions. That box shrinks, and so do the spans inside it, but they stop
+    at min-content: once those widths sum past the box, an unwrapped line
+    overflows and paints over Open in Studio and the delete button.
+    clusterRow already wrapped; these two did not (#475).
 
     jsdom has no layout engine, so this asserts the mechanism rather than
     measuring the overlap: every meta line rendered by the scenario carries
-    `flex-wrap`, and the two rows it renders are one of each type. The long
-    labels ride along on the title line, which stays `truncate` — the name
-    is the one field that must NOT wrap the row open.
+    `flex-wrap`, and the two rows it renders really are one recordingRow and
+    one practiceRow — clusterRow also emits `row-rec` and a Practice pill, so
+    the practice row is identified by its delete button, which a collapsed
+    cluster never renders. The long labels ride along on the title line,
+    which stays `truncate` — the name is the one field that must NOT wrap the
+    row open.
+
+    Date assertions stay locale-independent on purpose: dateLabel ends in
+    `toLocaleDateString(undefined, …)` and the harness pins neither TZ nor
+    locale, so this checks the spelled-out year and the fields that format
+    identically everywhere — the same care test_recordings_format_js.py takes.
     """
     dom = _render(rendered_scenarios, "home_long_meta.json")
     assert dom.count('class="row-rec') == 2, "expected one recording row + one practice row"
-    assert ">Practice<" in dom, "practice row missing (its meta line is half the contract)"
-    assert "Open in Studio" in dom, "recording row missing (its meta line is the other half)"
+    assert "Open in Studio" in dom, "recording row missing (its meta line is half the contract)"
+    assert 'aria-label="Delete Sustained vowel ladder' in dom, (
+        "practice row missing (a collapsed clusterRow would satisfy the "
+        "row-rec count and the Practice pill, but renders no delete button)"
+    )
 
-    meta_classes = re.findall(r'class="(mt-1 flex[^"]*)"', dom)
+    meta_classes = [
+        classes
+        for classes in re.findall(r'class="([^"]*)"', dom)
+        if {"mt-1", "flex"} <= set(classes.split())
+    ]
     assert len(meta_classes) == 2, f"expected one meta line per row, got {meta_classes}"
     for classes in meta_classes:
-        assert "flex-wrap" in classes, (
-            f"meta line {classes!r} cannot wrap — long metadata will run under "
+        assert "flex-wrap" in classes.split(), (
+            f"meta line {classes!r} cannot wrap — long metadata will paint over "
             "the row's shrink-0 actions"
         )
 
-    # The fixture really is the long-metadata case (a bare "Jan 5 · 0:45"
-    # would pass the class assertions above while testing nothing).
-    for text in ("Nov 3, 2025", "62:05", "Dec 19, 2025", "73:02", "69% in target"):
+    # The class only does something while the bundle still compiles it: the
+    # utility is generated from the @source globs over static/**/*.js, so a
+    # narrowed glob would leave all three meta lines inert with this test green.
+    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
+    assert ".flex-wrap{flex-wrap:wrap}" in bundle, (
+        "the committed bundle no longer defines flex-wrap — run 'make css'"
+    )
+
+    # The fixture really is the every-field case (a bare "Jan 5 · 0:45" would
+    # pass the class assertions above while testing nothing). Years, clock
+    # strings and the metric spans all format the same in every locale.
+    assert dom.count("2025") == 2, "both rows should carry a spelled-out prior year"
+    for text in ("62:05", "median 188 Hz", "73:02", "69% in target", "median 196 Hz"):
         assert text in dom, f"long-metadata fixture stopped rendering {text!r}"
     assert dom.count('class="font-600 truncate"') == 2, (
         "the long names must stay on a truncating title line, not wrap the row open"
