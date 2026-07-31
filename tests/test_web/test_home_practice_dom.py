@@ -234,9 +234,11 @@ def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
     which stays `truncate` — the name is the one field that must NOT wrap the
     row open.
 
-    Date assertions stay locale-independent on purpose: dateLabel ends in
+    Date assertions avoid formatted dates on purpose: dateLabel ends in
     `toLocaleDateString(undefined, …)` and the harness pins neither TZ nor
-    locale, so this checks the spelled-out year and the fields that format
+    locale, so this checks the spelled-out year (which survives any Gregorian
+    locale, though not a Buddhist or Persian calendar) plus the duration and
+    metric spans, which are plain string concatenation and so format
     identically everywhere — the same care test_recordings_format_js.py takes.
     """
     dom = _render(rendered_scenarios, "home_long_meta.json")
@@ -263,13 +265,17 @@ def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
     # utility is generated from the @source globs over static/**/*.js, so a
     # narrowed glob would leave all three meta lines inert with this test green.
     bundle = (STATIC_DIR / "dist" / "app.css").read_text()
-    assert ".flex-wrap{flex-wrap:wrap}" in bundle, (
-        "the committed bundle no longer defines flex-wrap — run 'make css'"
+    assert re.search(r"\.flex-wrap\s*\{[^}]*flex-wrap\s*:\s*wrap", bundle), (
+        "the committed bundle no longer defines the flex-wrap utility — either "
+        "the @source globs stopped scanning static/**/*.js, or the bundle is "
+        "stale (run 'make css')"
     )
 
     # The fixture really is the every-field case (a bare "Jan 5 · 0:45" would
-    # pass the class assertions above while testing nothing). Years, clock
-    # strings and the metric spans all format the same in every locale.
+    # pass the class assertions above while testing nothing). The two years are
+    # the rows' own: with one session the progress chart stays in its empty
+    # state, so no axis label emits a year — seed a second session and this
+    # count moves for a reason that has nothing to do with wrapping.
     assert dom.count("2025") == 2, "both rows should carry a spelled-out prior year"
     for text in ("62:05", "median 188 Hz", "73:02", "69% in target", "median 196 Hz"):
         assert text in dom, f"long-metadata fixture stopped rendering {text!r}"
