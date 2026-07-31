@@ -521,6 +521,118 @@ def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
     )
 
 
+# The measured budget the phone indicator has to live inside. At a 375px
+# viewport on a page long enough to carry a document scrollbar (i.e. Home),
+# Chromium reports a 49px scrollport for the 64px rail — the 15px classic
+# horizontal scrollbar takes the rest — with the active nav link's bottom at
+# 36px. A 2px bar hung `B` below the link spans [36 + B - 2, 36 + B], so it
+# starts losing pixels once B passes 13 and is gone entirely by 15. 13 is the
+# last offset that shows the whole bar.
+PHONE_INDICATOR_BUDGET_PX = 13
+
+
+def _without_comments(css: str) -> str:
+    """Drop `/* … */` comments so rule counts don't see prose mentions."""
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def _offset_px(declarations: str, prop: str) -> float:
+    """Return `prop`'s length from a rule body, in px (negatives included).
+
+    Accepts the spellings the same fix can wear — `-6px`, `-0.375rem`, and
+    unitless `0` — so a units refactor reads as a pass rather than a parse
+    failure. The rem conversion is 16 because this sheet pins
+    `html { font-size: 16px }` (app.css, top of file) and, being unlayered,
+    outranks the bundle's preflight; revisit it if that pin ever moves. The
+    property is anchored so `bottom` cannot be matched inside `border-bottom`,
+    the way `_rule_body` anchors its selector.
+    """
+    match = re.search(
+        r"(?:^|[{;\n])\s*" + re.escape(prop) + r"\s*:\s*(-?[\d.]+)(px|rem)?\s*(?:;|$)",
+        declarations,
+    )
+    assert match, f"expected a {prop} length in {declarations!r}"
+    value = float(match.group(1))
+    if match.group(2) == "rem":
+        return value * 16
+    assert match.group(2) == "px" or value == 0, (
+        f"{prop} carries an unsupported unit in {declarations!r}"
+    )
+    return value
+
+
+def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
+    """The active-tab underline must stay inside the phone rail's scrollport.
+
+    Below 760px the rail is a scroll container and clips at its scrollport, so
+    an indicator hung far enough below the link to reach the rail's edge falls
+    outside it (#474). The app.css comment on the rule owns that derivation and
+    the measurements behind PHONE_INDICATOR_BUDGET_PX; this test pins four
+    things about the fix, not the physics:
+
+    - the base rule still hangs the indicator past the budget, so the override
+      has something to correct;
+    - the override lives in the same media block as the `overflow-x: auto` that
+      causes the clip, rather than drifting away from its reason;
+    - exactly two rules style the indicator, in that order — equal specificity
+      means any third rule below wins on source order;
+    - the override's offset is inside the budget and still below the link.
+
+    Nothing here measures layout — this module reads CSS text — so the budget
+    is a recorded Chromium measurement, not a live one. Two further hazards it
+    cannot see, both flagged in the app.css comment: the override only governs
+    while this unlayered sheet outranks `web/ui-src/input.css`, which still
+    compiles the bare base rule into dist/app.css; and if the underline is ever
+    *relocated* rather than pulled up (a border, a background, a different
+    element), this test should be rewritten around that mechanism, not deleted.
+    """
+    css = (STATIC_DIR / "app.css").read_text()
+    # Comments in this block quote the selector, so every ordering and counting
+    # assertion below reads the sheet with them stripped.
+    rules = _without_comments(css)
+
+    base = _rule_body(css, ".nav-link.active::after")
+    desktop_drop = _offset_px(base, "bottom")
+    assert desktop_drop <= -PHONE_INDICATOR_BUDGET_PX, (
+        "the base rule must hang the indicator at least as far as the phone "
+        "budget, or the override below has nothing left to correct — if the "
+        "desktop offset moved inside the budget, re-derive this test rather "
+        "than loosening it"
+    )
+
+    block = _media_block(css, "max-width: 760px")
+    assert "overflow-x: auto" in _rule_body(block, ".va-rail-inner"), (
+        "this test pins the indicator against the scroller in THIS block — "
+        "if the scroller moved, follow it"
+    )
+    assert rules.index(".nav-link.active::after") < rules.index("@media (max-width: 760px)"), (
+        "the phone override must follow the base rule to win (equal specificity)"
+    )
+    # A later rule anywhere below wins on source order and reinstates #474 with
+    # every assertion above still green, so exactly two may exist. Deliberately
+    # over-strict: a third rule that only set `background`, or lived under a
+    # desktop `min-width`, would be harmless, but text matching cannot tell
+    # those from a phone-matching one — so any third rule fails and asks for a
+    # human. `::after` and `:after` are the same selector at the same
+    # specificity (the compiled bundle uses the single-colon spelling), so both
+    # count.
+    assert len(re.findall(r"\.nav-link\.active::?after", rules)) == 2, (
+        "only the base rule and the phone override may style the indicator — "
+        "a third rule elsewhere in the sheet would silently outrank both"
+    )
+
+    phone_drop = _offset_px(_rule_body(block, ".nav-link.active::after"), "bottom")
+    assert phone_drop >= -PHONE_INDICATOR_BUDGET_PX, (
+        f"the phone indicator hangs {-phone_drop}px below the link, past the "
+        f"{PHONE_INDICATOR_BUDGET_PX}px the 375px scrollport leaves it — the "
+        "bar starts losing pixels to the same clip that took the desktop one"
+    )
+    assert phone_drop <= 0, (
+        "the indicator must stay at or below the link's box — a positive "
+        "offset drags it up across the link's own text"
+    )
+
+
 def test_static_assets_demand_revalidation() -> None:
     """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
     apply heuristic freshness and keep serving stale bundles across plain

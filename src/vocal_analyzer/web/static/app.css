@@ -1772,6 +1772,50 @@ footer {
        viewport — see the compaction block below. */
     overflow-x: auto;
   }
+  /* The rail is a scroll container at these widths — `overflow-x: auto` above
+     coerces the `visible` overflow-y to `auto` too — so it clips at its
+     scrollport: the padding box, less whatever a classic scrollbar reserves.
+     The indicator hangs 21px below the link (the base rule up the sheet)
+     precisely to land on the rail's bottom edge, which is also that clip edge.
+     Two regimes follow at 375px, both measured in Chromium against the served
+     bundle with the self-hosted fonts applied:
+
+     - the rail shows no horizontal scrollbar: its scrollport is the full 64px,
+       the link's bottom sits at 43.5px, and the 2px bar draws at y 62.5-64.5 —
+       bottom 0.5px shaved, the rest still visible;
+     - it shows one: Chromium reserves ~15px of height, the scrollport drops to
+       49px, the centred link's bottom rises to 36px, and the bar draws at
+       y 55-57 — past the scrollport entirely. It lands in the rail's scrollable
+       overflow instead (scrollHeight 57 vs clientHeight 49), which also grows
+       the rail a *vertical* scrollbar that eats 15px more width (clientWidth
+       360 -> 345). Technically reachable by scrolling a 4rem rail downward;
+       in practice the current route simply went unmarked (#474).
+
+     Reaching the second regime at 375px takes a page with a classic vertical
+     document scrollbar (e.g. Home): that leaves a 360px layout viewport, and
+     the compacted rail's content measures 369px, so the rail overflows and
+     Chromium reserves the horizontal bar. Treat the ~350px and ~350-364px
+     figures in the notes above and below as superseded by that 369px — they
+     were taken before this measurement and read as if 375px had ~25px of
+     headroom rather than 6px.
+
+     So the indicator has to ride inside the smaller scrollport instead of
+     reaching for the rail's edge, and pulling it up also removes the vertical
+     overflow above (scrollHeight == clientHeight again). 6px clears both
+     regimes; the budget and its arithmetic are pinned by
+     PHONE_INDICATOR_BUDGET_PX in tests/test_web/test_static_assets.py. The
+     cost is deliberate: on overlay-scrollbar engines (most phones, where the
+     first regime holds) the bar now sits ~14.5px above the rail's bottom edge
+     — an underline under the link rather than a rule on the rail's edge. A
+     larger drop would sit closer to that edge, but leaves no margin for the
+     wider (~17px) scrollbars other engines reserve.
+
+     web/ui-src/input.css carries a second copy of the base rule, compiled into
+     dist/app.css and currently outranked because this sheet is unlayered. It
+     needs the same override before the rail migrates off app.css. */
+  .nav-link.active::after {
+    bottom: -6px;
+  }
   .va-rail nav {
     gap: 1rem;
   }

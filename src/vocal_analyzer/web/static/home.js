@@ -749,7 +749,11 @@
           class: "min-w-0 flex-1",
           children: [
             el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
-            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+            // Wraps like clusterRow's meta line. The `min-w-0 flex-1` box
+            // shrinks, but these spans stop at their min-content width, so
+            // once those widths sum past the box an unwrapped line overflows
+            // it and paints over the `shrink-0` row actions (#475).
+            el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
           ],
         }),
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
@@ -952,7 +956,9 @@
             // silently omitting the Open button (which read as a bug).
             analyzing ? statusPill("analyzing") : null,
           ] }),
-          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2", children: meta }),
+          // Wraps for the same reason as recordingRow's, with one more field
+          // to fit: date, duration, % in target and median (#475).
+          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
         ] }),
         pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
           el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
