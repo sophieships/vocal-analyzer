@@ -149,7 +149,7 @@ def test_run_controls_preserves_stressor_metadata(monkeypatch) -> None:
     monkeypatch.setattr(run, "generate_selected_controls", lambda _controls: None)
     monkeypatch.setattr(run, "_run_targets", fake_run_targets)
 
-    rows, failures = run._run_controls("all")
+    rows, failures = run._run_controls("all", config=run.BENCHMARK_ANALYSIS_CONFIG)
 
     assert rows == []
     assert failures == []
@@ -502,7 +502,7 @@ def test_run_main_exits_cleanly_for_missing_private_manifest(monkeypatch) -> Non
     monkeypatch.setattr(
         run,
         "_parse_args",
-        lambda: SimpleNamespace(suite="private-local", subset="all", json=True),
+        lambda: SimpleNamespace(suite="private-local", subset="all", corridor="off", json=True),
     )
 
     def raise_missing_manifest(*_args, **_kwargs):
@@ -518,7 +518,7 @@ def test_run_main_exits_cleanly_for_value_error(monkeypatch) -> None:
     monkeypatch.setattr(
         run,
         "_parse_args",
-        lambda: SimpleNamespace(suite="public-seed", subset="all", json=True),
+        lambda: SimpleNamespace(suite="public-seed", subset="all", corridor="off", json=True),
     )
     monkeypatch.setattr(
         run,
@@ -562,7 +562,7 @@ def test_run_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
     monkeypatch.setattr(
         run,
         "_parse_args",
-        lambda: SimpleNamespace(suite="public-seed", subset="all", json=True),
+        lambda: SimpleNamespace(suite="public-seed", subset="all", corridor="off", json=True),
     )
     monkeypatch.setattr(
         run,
@@ -572,3 +572,130 @@ def test_run_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
 
     with pytest.raises(SystemExit, match="network failure"):
         run.main()
+
+
+def test_analysis_config_for_corridor_off_keeps_the_pinned_benchmark_config() -> None:
+    config = run.analysis_config_for_corridor("off")
+
+    assert config is run.BENCHMARK_ANALYSIS_CONFIG
+    assert config.optimize_formant_ceiling is False
+    assert config.preprocess is False
+
+
+def test_analysis_config_for_corridor_on_overrides_only_the_ceiling_search() -> None:
+    off = run.analysis_config_for_corridor("off")
+    on = run.analysis_config_for_corridor("on")
+
+    assert on.optimize_formant_ceiling is True
+    # Everything else must stay pinned; the leg isolates the ceiling search so a
+    # corridor-on/off delta is attributable to the corridor alone.
+    assert on.preprocess is False
+    assert {
+        field: value for field, value in vars(on).items() if field != "optimize_formant_ceiling"
+    } == {field: value for field, value in vars(off).items() if field != "optimize_formant_ceiling"}
+
+
+def test_analysis_config_for_corridor_rejects_unknown_mode() -> None:
+    with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
+        run.analysis_config_for_corridor("sideways")
+
+
+def _corridor_run(
+    monkeypatch,
+    tmp_path: Path,
+    corridor: str,
+) -> tuple[Path, list[object], list[dict[str, object]]]:
+    """Run a one-entry fake suite in one corridor mode and capture configs and history."""
+    manifest = _manifest((_entry("good-entry"),))
+    run_dir_root = tmp_path / "runs"
+    seen_configs: list[object] = []
+    recorded_history: list[dict[str, object]] = []
+
+    monkeypatch.setattr(run, "manifest_for_subset", lambda suite_name, subset: manifest)
+    monkeypatch.setattr(run, "DERIVED_CONTROLS", ())
+    monkeypatch.setattr(
+        run,
+        "normalize_manifest",
+        lambda _manifest: {"good-entry": str(tmp_path / "good.wav")},
+    )
+    monkeypatch.setattr(run, "RUNS_DIR", run_dir_root)
+    monkeypatch.setattr(
+        run,
+        "ensure_layout",
+        lambda: run_dir_root.mkdir(parents=True, exist_ok=True),
+    )
+    monkeypatch.setattr(run, "append_history", recorded_history.append)
+    monkeypatch.setattr(run, "now_utc", lambda: datetime(2026, 4, 1, tzinfo=UTC))
+    monkeypatch.setattr(
+        run,
+        "git_metadata",
+        lambda: {"sha": "abc", "short_sha": "abc123", "branch": "main", "dirty": False},
+    )
+    monkeypatch.setattr(
+        run,
+        "environment_metadata",
+        lambda: {
+            "machine": "local",
+            "python_version": "3.14.0",
+            "parselmouth_version": "0.4.7",
+        },
+    )
+    monkeypatch.setattr(run, "build_metric_displays", lambda _result: ["metric"])
+    monkeypatch.setattr(run, "generate_summary", lambda _result: "summary")
+
+    def fake_analyze_file(path: Path, config=None) -> _FakeResult:
+        seen_configs.append(config)
+        return _FakeResult(path.stem)
+
+    monkeypatch.setattr(run, "analyze_file", fake_analyze_file)
+
+    run_dir = run.run_suite("public-seed", corridor=corridor)
+    return run_dir, seen_configs, recorded_history
+
+
+def test_run_suite_corridor_on_analyzes_with_the_ceiling_search_enabled(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, "on")
+
+    assert seen_configs
+    assert all(config.optimize_formant_ceiling is True for config in seen_configs)
+    assert all(config.preprocess is False for config in seen_configs)
+
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    assert metadata["corridor"] == "on"
+    assert "Corridor ceiling search: on" in (run_dir / "summary.md").read_text()
+
+
+def test_run_suite_defaults_to_the_pinned_corridor_off_leg(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, "off")
+
+    assert seen_configs
+    assert all(config.optimize_formant_ceiling is False for config in seen_configs)
+
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    assert metadata["corridor"] == "off"
+
+
+def test_run_suite_corridor_on_tags_the_history_row(monkeypatch, tmp_path: Path) -> None:
+    _run_dir, _configs, recorded = _corridor_run(monkeypatch, tmp_path, "on")
+
+    assert [record["suite"] for record in recorded] == ["public-seed:corridor-on"]
+
+
+def test_run_suite_corridor_off_leaves_the_history_row_name_unchanged(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _run_dir, _configs, recorded = _corridor_run(monkeypatch, tmp_path, "off")
+
+    assert [record["suite"] for record in recorded] == ["public-seed"]
+
+
+def test_run_suite_rejects_an_unknown_corridor_mode(monkeypatch, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="Unsupported corridor mode"):
+        _corridor_run(monkeypatch, tmp_path, "maybe")

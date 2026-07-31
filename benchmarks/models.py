@@ -73,6 +73,9 @@ class RunMetadata(TypedDict):
     timestamp: str
     suite: str
     subset: str
+    # "off" (the pinned deterministic default) or "on" (the production corridor
+    # ceiling search). Runs blessed before this field existed are read as "off".
+    corridor: str
     baseline_version: str
     git: GitMetadata
     environment: EnvironmentMetadata
@@ -328,6 +331,7 @@ class StabilityResult(TypedDict):
     passed: bool
     suite: str
     subset: str
+    corridor: str
 
 
 class MetricDeltaFinding(TypedDict):

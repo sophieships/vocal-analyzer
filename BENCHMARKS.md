@@ -109,6 +109,39 @@ uv run python -m benchmarks.run --suite public-seed --subset smoke
 uv run python -m benchmarks.run --suite public-seed --subset robustness
 ```
 
+## Corridor Legs
+
+Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by
+default, because a pinned formant ceiling keeps baselines deterministic and
+comparable across the whole baseline history. The interactive/production analyze
+path defaults that flag to `True`, so the corridor ceiling search had no
+benchmark coverage at all and corridor changes showed zero drift (issue #452).
+
+`--corridor on` runs the same suite with the ceiling search enabled:
+
+```bash
+uv run python -m benchmarks.run --suite sustained-vowel --corridor on
+uv run python -m benchmarks.compare stability --suite sustained-vowel --corridor on
+```
+
+Rules for the corridor dimension:
+
+- `--corridor on` overrides **only** `optimize_formant_ceiling`. `preprocess`
+  stays off so a corridor-on/corridor-off delta is attributable to the ceiling
+  search alone.
+- Each corridor mode blesses and compares against **its own** baseline. Corridor
+  off keeps the historical continuity baselines untouched; corridor on is an
+  additive second leg, never a re-bless of an existing one.
+- Runs record `corridor` in `metadata.json` and tag history rows
+  (`<suite>:corridor-on`). `compare against-baseline` refuses to score a run
+  against a baseline from the other leg — a cross-leg comparison is either a
+  spurious regression or a silent pass that hides a real one.
+- The baseline registry keys the corridor-on leg as `<suite>:corridor-on`.
+  Corridor-off keeps the bare suite name, so every pre-existing registry entry
+  and bundle keeps its identity.
+- Baselines blessed before this leg existed carry no `corridor` field; they are
+  read as corridor-off.
+
 Render a reviewable validation report for a run directory:
 
 ```bash

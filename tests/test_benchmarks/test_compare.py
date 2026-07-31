@@ -2561,3 +2561,72 @@ def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings()
     )
 
     assert findings == []
+
+
+def test_corridor_from_metadata_dir_reads_pre_corridor_bundles_as_off(tmp_path: Path) -> None:
+    # Every bundle blessed before the corridor leg existed was produced with the
+    # ceiling search pinned off, so a missing field must not be a hard error.
+    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "subset": "all"})
+
+    assert compare.corridor_from_metadata_dir(tmp_path) == "off"
+
+
+def test_corridor_from_metadata_dir_reads_a_recorded_mode(tmp_path: Path) -> None:
+    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
+
+    assert compare.corridor_from_metadata_dir(tmp_path) == "on"
+
+
+def test_corridor_from_metadata_dir_rejects_an_unknown_mode(tmp_path: Path) -> None:
+    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "sideways"})
+
+    with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
+        compare.corridor_from_metadata_dir(tmp_path)
+
+
+def _corridor_compare_fixture(tmp_path: Path, monkeypatch, *, run: str, baseline: str) -> Path:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline_dir = compare.baseline_dir("sustained-vowel-v1", "sustained-vowel")
+    baseline_dir.mkdir(parents=True)
+    row = _row("entry-1")
+    _write_json(baseline_dir / "results.json", [compare._normalized_result_payload(row)])
+    _write_json(baseline_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": baseline})
+    run_dir = tmp_path / "run"
+    _write_json(run_dir / "results.json", [row])
+    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": run})
+    return run_dir
+
+
+def test_compare_to_baseline_rejects_a_corridor_on_run_against_a_corridor_off_baseline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="on", baseline="off")
+
+    with pytest.raises(ValueError, match="Corridor mismatch"):
+        compare.compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
+
+
+def test_compare_to_baseline_rejects_a_corridor_off_run_against_a_corridor_on_baseline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="off", baseline="on")
+
+    with pytest.raises(ValueError, match="Corridor mismatch"):
+        compare.compare_to_baseline(run_dir, "sustained-vowel-v1", suite_name="sustained-vowel")
+
+
+def test_compare_to_baseline_accepts_a_matching_corridor_on_leg(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    run_dir = _corridor_compare_fixture(tmp_path, monkeypatch, run="on", baseline="on")
+
+    result = compare.compare_to_baseline(
+        run_dir,
+        "sustained-vowel-v1",
+        suite_name="sustained-vowel",
+    )
+
+    assert result["passed"] is True

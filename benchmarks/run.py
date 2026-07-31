@@ -8,7 +8,7 @@ import logging
 import os
 import traceback
 from collections.abc import Callable, Mapping
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TypeVar, cast
 
@@ -42,6 +42,8 @@ from benchmarks.reporting import (
     write_json,
 )
 from benchmarks.suites import (
+    as_corridor,
+    corridor_choices,
     history_suite_name,
     manifest_for_subset,
     subset_choices,
@@ -62,6 +64,17 @@ BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(
     optimize_formant_ceiling=False,
     preprocess=False,
 )
+# The corridor-on leg overrides exactly one field. `preprocess` stays off so the
+# leg isolates the ceiling search rather than mixing in preprocessing drift, and
+# so a corridor-on/corridor-off delta is attributable to the corridor alone.
+CORRIDOR_ON_ANALYSIS_CONFIG = replace(BENCHMARK_ANALYSIS_CONFIG, optimize_formant_ceiling=True)
+
+
+def analysis_config_for_corridor(corridor: str) -> AnalysisConfig:
+    """Return the pinned benchmark config for one corridor ceiling-search mode."""
+    return (
+        CORRIDOR_ON_ANALYSIS_CONFIG if as_corridor(corridor) == "on" else BENCHMARK_ANALYSIS_CONFIG
+    )
 
 
 def _metric_value(payload: Mapping[str, object], key: str) -> float | None:
@@ -172,9 +185,10 @@ def _analyze_target(
     source_kind: BenchmarkSourceKind,
     path: Path,
     metadata: BenchmarkEntryMetadata,
+    config: AnalysisConfig,
 ) -> tuple[BenchmarkResultRow | None, BenchmarkFailureRow | None]:
     try:
-        result_obj = analyze_file(path, config=BENCHMARK_ANALYSIS_CONFIG)
+        result_obj = analyze_file(path, config=config)
         result = cast(AnalysisPayload, result_obj.to_dict())
         _attach_reference_metrics(result=result, metadata=metadata, path=path)
         metric_displays = build_metric_displays(result_obj)
@@ -221,6 +235,7 @@ def _run_targets(
     speaker_id_for: Callable[[T], str],
     source_kind: BenchmarkSourceKind,
     metadata_for: Callable[[T], BenchmarkEntryMetadata],
+    config: AnalysisConfig,
 ) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     rows: list[BenchmarkResultRow] = []
     failures: list[BenchmarkFailureRow] = []
@@ -233,6 +248,7 @@ def _run_targets(
             source_kind=source_kind,
             path=path_for(target),
             metadata=metadata_for(target),
+            config=config,
         )
         if row is not None:
             rows.append(row)
@@ -245,6 +261,7 @@ def _run_manifest_entries(
     manifest,
     *,
     source_kind: BenchmarkSourceKind,
+    config: AnalysisConfig,
 ) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     normalized = normalize_manifest(manifest)
     return _run_targets(
@@ -256,10 +273,15 @@ def _run_manifest_entries(
         speaker_id_for=lambda entry: entry.speaker_id,
         source_kind=source_kind,
         metadata_for=lambda entry: cast(BenchmarkEntryMetadata, asdict(entry)),
+        config=config,
     )
 
 
-def _run_controls(subset: str) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
+def _run_controls(
+    subset: str,
+    *,
+    config: AnalysisConfig,
+) -> tuple[list[BenchmarkResultRow], list[BenchmarkFailureRow]]:
     selected_controls = DERIVED_CONTROLS if subset == "all" else controls_for_subset(subset)
     generate_selected_controls(selected_controls)
     return _run_targets(
@@ -271,6 +293,7 @@ def _run_controls(subset: str) -> tuple[list[BenchmarkResultRow], list[Benchmark
         speaker_id_for=lambda control: control.base_entry_id,
         source_kind="derived",
         metadata_for=lambda control: cast(BenchmarkEntryMetadata, control_metadata(control)),
+        config=config,
     )
 
 
@@ -282,9 +305,16 @@ def _source_kind_for_suite(suite_name: str) -> BenchmarkSourceKind:
     return "private" if suite_name == "private-local" else "public"
 
 
-def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
+def run_suite(
+    suite_name: str = "public-seed",
+    *,
+    subset: str = "all",
+    corridor: str = "off",
+) -> Path:
     """Run one named benchmark suite and write structured artifacts."""
     ensure_layout()
+    corridor_mode = as_corridor(corridor)
+    config = analysis_config_for_corridor(corridor_mode)
     manifest = _manifest_for_run(suite_name, subset)
     timestamp = now_utc()
     git = git_metadata()
@@ -294,17 +324,19 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
     manifest_rows, manifest_failures = _run_manifest_entries(
         manifest,
         source_kind=_source_kind_for_suite(suite_name),
+        config=config,
     )
     control_rows: list[BenchmarkResultRow] = []
     control_failures: list[BenchmarkFailureRow] = []
     if suite_name == "public-seed":
-        control_rows, control_failures = _run_controls(subset)
+        control_rows, control_failures = _run_controls(subset, config=config)
     rows = manifest_rows + control_rows
     failures = manifest_failures + control_failures
     metadata: RunMetadata = {
         "timestamp": timestamp.isoformat(),
         "suite": suite_name,
         "subset": subset,
+        "corridor": corridor_mode,
         "baseline_version": manifest.version,
         "git": git,
         "environment": environment_metadata(),
@@ -330,7 +362,7 @@ def run_suite(suite_name: str = "public-seed", *, subset: str = "all") -> Path:
             build_history_record(
                 mode="run",
                 timestamp=metadata["timestamp"],
-                suite=history_suite_name(suite_name, subset),
+                suite=history_suite_name(suite_name, subset, corridor_mode),
                 baseline_version=metadata["baseline_version"],
                 git=git,
                 environment=metadata["environment"],
@@ -366,6 +398,16 @@ def _parse_args() -> argparse.Namespace:
         help="Optional suite subset to run.",
     )
     parser.add_argument(
+        "--corridor",
+        choices=corridor_choices(),
+        default="off",
+        help=(
+            "Formant ceiling-search mode. 'off' (default) keeps the pinned "
+            "deterministic continuity legs; 'on' runs the production corridor "
+            "search and compares against that leg's own blessed baseline."
+        ),
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Print the run metadata as JSON after completion.",
@@ -376,7 +418,7 @@ def _parse_args() -> argparse.Namespace:
 def main() -> None:
     try:
         args = _parse_args()
-        run_dir = run_suite(args.suite, subset=args.subset)
+        run_dir = run_suite(args.suite, subset=args.subset, corridor=args.corridor)
         payload = {"run_dir": str(run_dir)}
         if args.json:
             print(json.dumps(payload, indent=2))
