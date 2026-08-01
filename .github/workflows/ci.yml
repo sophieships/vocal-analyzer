@@ -50,11 +50,12 @@ jobs:
         # runtime interpreter.
         #
         # While the repo is private, CI minutes are budgeted: PRs run only
-        # the 3.11 floor leg (also the coverage/CSS-check leg), and the full
-        # matrix runs on pushes to main so a 3.12/3.13-only break is caught
-        # at merge time. Restore the full matrix on PRs once the repo is
-        # public (public-repo runners are free).
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.11", "3.12", "3.13"]') }}
+        # the 3.11 floor leg (also the coverage/CSS-check leg), and pushes to
+        # main run only the forward-compat legs so a 3.12/3.13-only break is
+        # caught at merge time. Re-running 3.11 on push would just repeat the
+        # leg the PR already ran on the merge commit. Restore the full matrix
+        # on PRs once the repo is public (public-repo runners are free).
+        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.12", "3.13"]') }}
 
     steps:
       - name: Check out repository
