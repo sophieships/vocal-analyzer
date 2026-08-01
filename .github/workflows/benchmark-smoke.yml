@@ -13,18 +13,11 @@ on:
       - "uv.lock"
       - "Makefile"
       - ".github/workflows/benchmark-smoke.yml"
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "!src/vocal_analyzer/web/**"
-      - "benchmarks/**"
-      - "tests/test_benchmarks/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "Makefile"
-      - ".github/workflows/benchmark-smoke.yml"
+  # No push-on-main trigger: this workflow is a single job with no
+  # matrix and no event-conditional steps, so the post-merge run is a
+  # byte-for-byte repeat of the run the PR already did on the merge
+  # commit. Baseline drift on main is covered by benchmark-baselines.yml;
+  # use workflow_dispatch for an on-demand check.
   workflow_dispatch:
 
 concurrency:
