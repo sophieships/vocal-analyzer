@@ -15,22 +15,15 @@ on:
       - "package-lock.json"
       - "web/ui-src/**"
       - ".github/workflows/ci.yml"
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "benchmarks/**"
-      - "scripts/dump_openapi.py"
-      - "docs/api/openapi.json"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "Makefile"
-      - "package.json"
-      - "package-lock.json"
-      - "web/ui-src/**"
-      - ".github/workflows/ci.yml"
+  schedule:
+    # Weekly forward-compat run (3.12/3.13), replacing the per-merge
+    # push runs: a 3.12/3.13-only break is rare and non-urgent (3.11 is
+    # the enforced floor on every PR), so a week's detection lag is an
+    # acceptable trade for ~300 billed min/month. Also keeps the uv/npm
+    # caches warm (GitHub evicts after 7 idle days). Tuesdays 08:41 UTC,
+    # off the hour and clear of benchmark-baselines (Mondays 08:17).
+    - cron: "41 8 * * 2"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -50,11 +43,10 @@ jobs:
         # runtime interpreter.
         #
         # While the repo is private, CI minutes are budgeted: PRs run only
-        # the 3.11 floor leg (also the coverage/CSS-check leg), and pushes to
-        # main run only the forward-compat legs so a 3.12/3.13-only break is
-        # caught at merge time. Re-running 3.11 on push would just repeat the
-        # leg the PR already ran on the merge commit. Restore the full matrix
-        # on PRs once the repo is public (public-repo runners are free).
+        # the 3.11 floor leg (also the coverage/CSS-check leg); the weekly
+        # cron and manual dispatch run the 3.12/3.13 forward-compat legs.
+        # Restore the full matrix on PRs once the repo is public
+        # (public-repo runners are free).
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.12", "3.13"]') }}
 
     steps:
