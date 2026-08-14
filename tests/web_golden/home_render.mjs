@@ -321,6 +321,16 @@ async function drainMicrotasks(rounds) {
   }
 }
 
+async function setHashAndWait(window, hash) {
+  const target = `#${hash}`;
+  if (window.location.hash === target) return;
+  const changed = new Promise((resolve) => {
+    window.addEventListener("hashchange", resolve, { once: true });
+  });
+  window.location.hash = hash;
+  await changed;
+}
+
 // Seed the practice take's state and drive the real finishSession, so the
 // post-Stop recap renders from data exactly as a live Stop would — minus
 // the un-unit-testable live-mic streaming. Reads the same test hooks the
@@ -483,7 +493,7 @@ async function renderScenario(scenarioPath) {
   const { window } = dom;
 
   if (view === "practice") {
-    window.location.hash = "practice";
+    await setHashAndWait(window, "practice");
     window.VocalAnalyzerPractice.activate();
     await drainMicrotasks(8);
     // A scenario with `packets` drives the live path (feedback-mode tests);
@@ -497,7 +507,7 @@ async function renderScenario(scenarioPath) {
   } else {
     // Home boots on the default (empty) hash; re-activate so the seeded
     // fetch bodies repaint deterministically regardless of boot timing.
-    window.location.hash = "home";
+    await setHashAndWait(window, "home");
     window.VocalAnalyzerHome.activate();
     await drainMicrotasks(8);
     // Optional: seed in-flight uploads and drive the SSE-progress row patch.
