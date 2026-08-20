@@ -56,14 +56,20 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
-def test_studio_never_autoloads_a_session() -> None:
+def test_studio_loads_a_session_only_when_the_route_names_one() -> None:
     """Landing on #analyze must show the library default state, not silently
     jump into whichever session happens to be newest — selection is always
-    explicit (a library click, an upload, or a deep link)."""
+    explicit (a library click, an upload, or a deep link), and every one of
+    those routes through the hash."""
     source = APP_JS_PATH.read_text()
+    apply_route = _extract_function_source(source, "function applyRoute(route, arg)")
 
-    assert "maybeLoadLatestSession" not in source
-    assert "latestSessionAutoloaded" not in source
+    # Every session load the router performs passes the route argument...
+    load_calls = re.findall(r"\bload(?:Session|Job)\(([^)]*)\)", apply_route)
+    assert load_calls, "applyRoute no longer loads sessions — update this test"
+    assert all(call.split(",")[0].strip() == "arg" for call in load_calls), load_calls
+    # ...and lives under the guard that requires the route to name one.
+    assert "if (route === 'analyze' && arg) {" in apply_route
 
 
 def test_studio_sessions_deep_link_via_analyze_hash() -> None:
