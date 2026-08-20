@@ -145,7 +145,6 @@ WATCHDOG_STUCK_ERROR_MESSAGE = (
     "with no progress. Try a shorter recording or a smaller whisper "
     "model, then re-run."
 )
-TERMINAL_JOB_STATUSES = {"done", "error"}
 # Minimum wall-clock gap between watchdog sweeps triggered by request traffic.
 # The dashboard polls every 1-2s during analysis and several async routes run
 # the sweep inline; without a floor that is one job scan per request. Stuck
