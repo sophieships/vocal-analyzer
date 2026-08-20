@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
@@ -723,12 +723,6 @@ def _safe_unlink(path: Path) -> None:
         path.unlink(missing_ok=True)
     except OSError:
         logger.error("Failed to remove temporary file %s.", path, exc_info=True)
-
-
-def _safe_unlink_paths(paths: Iterable[Path]) -> None:
-    """Best-effort cleanup for a batch of files."""
-    for path in paths:
-        _safe_unlink(path)
 
 
 async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
