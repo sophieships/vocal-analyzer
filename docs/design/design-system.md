@@ -68,7 +68,7 @@ Component classes live in `web/ui-src/input.css` under `@layer components`
   `.switch` (toggle), `.seg` (segmented control), `.sel` (select),
   `.reset-link`.
 - **Customize (edit mode):** `body.editing` gates `.blk-tools` (`.th` drag
-  handle, `.hx` hide), `.swapper`, and `.add-block`.
+  handle, `.hx` hide) and `.add-block`.
 
 Everything else is Tailwind utilities (incl. arbitrary values like
 `text-[2.4rem]`), which the compiler tree-shakes by scanning the static

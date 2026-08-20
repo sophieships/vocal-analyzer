@@ -1386,7 +1386,6 @@ footer {
 
 .font-600 { font-weight: 600; }
 .font-700 { font-weight: 700; }
-.font-800 { font-weight: 800; }
 .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
 .text-amber { color: var(--amber-ink); }
 .text-fog { color: var(--fog); }

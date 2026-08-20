@@ -159,9 +159,6 @@
   .font-700 {
     font-weight: 700;
   }
-  .font-800 {
-    font-weight: 800;
-  }
   .mono {
     font-family: var(--font-mono);
     font-feature-settings: "tnum" 1;
@@ -1175,21 +1172,6 @@
   body.editing .score > div,
   body.editing .score-cell {
     position: relative;
-  }
-  .swapper {
-    display: none;
-    position: absolute;
-    top: 0.4rem;
-    right: 0.5rem;
-    color: var(--fog-2);
-    cursor: pointer;
-    font-size: 0.85rem;
-  }
-  .swapper:hover {
-    color: var(--amber-ink);
-  }
-  body.editing .swapper {
-    display: block;
   }
   .add-block {
     display: none;
