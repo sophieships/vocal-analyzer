@@ -162,7 +162,7 @@ _last_watchdog_sweep_monotonic: float | None = None
 # this set. Any other ImportError — notably first-party module failures
 # (vocal_analyzer.engine.vowel_formants, models.timeline) — falls through
 # to the generic error handler so a refactor breakage can't be disguised
-# as a missing install. See PR #89 second-review Important #2.
+# as a missing install.
 _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
     {
         "faster_whisper",
