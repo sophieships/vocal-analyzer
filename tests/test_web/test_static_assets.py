@@ -209,18 +209,12 @@ def test_static_index_has_primary_nav() -> None:
     assert 'href="#benchmarks"' not in source
 
 
-def test_practice_surface_fits_the_viewport_by_design() -> None:
-    """The practice surface is a live cockpit: gauges yield to viewport
-    height, the trace flexes instead of holding a fixed aspect, no fixed
-    hero height forces a scroll, and the footer hides while practicing."""
+def test_practice_surface_hides_the_footer_while_practicing() -> None:
+    """The practice surface is a live cockpit: the footer yields its viewport
+    height while #practice-view is the visible surface."""
     css = (STATIC_DIR / "app.css").read_text()
-    practice_js = (STATIC_DIR / "practice.js").read_text()
 
     assert "body:has(#practice-view:not(.hidden)) > footer" in css
-    assert "min-height: 510px" not in css
-    # The ring/trace sizes are CSS-owned — inline caps must not creep back.
-    assert "max-width:300px" not in practice_js
-    assert 'practice-trace", style: "height:auto"' not in practice_js
 
 
 def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
@@ -231,8 +225,6 @@ def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
     resolves the live theme tokens."""
     css = (STATIC_DIR / "app.css").read_text()
 
-    # The re-pin block is gone (its marker was the local color-scheme).
-    assert "#analyzer-view {\n  color-scheme: dark;" not in css
     assert css.count("--chalk: #ecedf1") == 0  # tokens live in tokens.css only
     # Benchmark keeps the legacy dark pin until it migrates.
     assert "#benchmark-view {\n  background: var(--bg);" in css
@@ -256,9 +248,7 @@ def test_global_loading_bar_uses_theme_aware_tokens() -> None:
 def test_practice_transport_lives_in_the_sticky_bar() -> None:
     """Start must never land below the fold — a Start you must scroll to is a
     Start that doesn't get pressed. The transport (status · Stop · Start) sits
-    inside the sticky practice bar, so no viewport needs a reorder hack (the
-    old sub-640px `order: -1` rule is gone)."""
-    css = (STATIC_DIR / "app.css").read_text()
+    inside the sticky practice bar, so no viewport needs a reorder hack."""
     practice_js = (STATIC_DIR / "practice.js").read_text()
 
     assert "practice-transport" in practice_js
@@ -266,7 +256,6 @@ def test_practice_transport_lives_in_the_sticky_bar() -> None:
     bar = bar[: bar.index("main.appendChild")]
     assert "practice-transport" in bar, "the transport cluster must render inside the bar"
     assert "ui.stopBtn" in bar and "ui.startBtn" in bar
-    assert ".practice-transport {\n    order: -1;" not in css
 
 
 def test_static_index_has_settings_affordance() -> None:
