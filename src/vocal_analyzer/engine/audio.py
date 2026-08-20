@@ -16,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
 MIN_DURATION_SECONDS = 1.0
-RECOMMENDED_MIN_DURATION = 5.0
 PREPROCESS_TARGET_HZ = 16_000
 # Conservative memory budget: files whose estimated in-memory size exceeds
 # this are rejected before loading. After loading, mono conversion + 16 kHz
@@ -30,7 +29,7 @@ class AudioLoadError(Exception):
 
 
 class AudioTooShortError(Exception):
-    """Audio file is shorter than the minimum recommended duration."""
+    """Audio file is shorter than MIN_DURATION_SECONDS."""
 
 
 class UnusableAudioError(Exception):
