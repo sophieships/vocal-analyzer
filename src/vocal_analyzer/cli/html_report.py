@@ -259,22 +259,6 @@ td.num {{
   font-size: 0.82rem;
 }}
 
-/* Insights */
-.insight {{
-  margin-bottom: 1.2rem;
-}}
-.insight h3 {{ margin-bottom: 0.2rem; }}
-.insight .explanation {{ color: var(--text-2); font-size:0.92rem; }}
-.insight blockquote {{
-  margin: 0.5rem 0 0 0;
-  padding: 0.6rem 1rem;
-  border-left: 3px solid var(--andro);
-  background: var(--glow);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.9rem;
-  color: var(--text);
-}}
-
 /* Summary panel */
 .summary-panel {{
   background: linear-gradient(135deg,
