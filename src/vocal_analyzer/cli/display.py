@@ -385,9 +385,8 @@ def render_analysis(
         )
         console.print()
 
-    # Coaching "Insights & Suggestions" section was removed in the dashboard
-    # redesign in favour of tooltip-driven data — only the data-only summary
-    # paragraph below remains.
+    # The Summary panel is data-only prose; per-metric guidance lives in the
+    # metric tooltips.
     console.print(Panel(summary, title="Summary", border_style="green"))
 
 
@@ -780,9 +779,8 @@ def render_markdown(
 
     lines += [
         "",
-        # Coaching "Insights & Suggestions" section was removed in the
-        # dashboard redesign in favor of tooltip-driven data. The data-only
-        # Summary paragraph below is preserved.
+        # The Summary panel is data-only prose; per-metric guidance lives in
+        # the metric tooltips.
         "## Summary",
         "",
         summary,

@@ -540,8 +540,7 @@ def _svg_radar(
 
 # Vowel-space and vowel-bars SVG builders live in the shared
 # vocal_analyzer.visualizations.vowel_charts module so the web dashboard
-# can render the same SVG without duplicating the layout math. The legacy
-# private wrappers used to live here.
+# can render the same SVG without duplicating the layout math.
 
 
 # ── Section builders ────────────────────────────────────────────────────
@@ -900,10 +899,8 @@ def _html_detailed(result: AnalysisResult) -> str:
 def _html_summary_panel(summary: str) -> str:
     """Render the data-only summary paragraph as a standalone panel.
 
-    Coaching prose used to live here as per-metric blockquotes; that surface
-    has been removed in favor of the dashboard's tooltip-driven data view.
-    The summary paragraph is still data-oriented (it describes pitch /
-    resonance / voice-quality findings) and stays visible.
+    The summary paragraph is data-oriented — it describes pitch / resonance /
+    voice-quality findings.
     """
     return f'<div class="summary-panel">\n<h3>Summary</h3>\n<p>{_esc(summary)}</p>\n</div>\n'
 
