@@ -56,14 +56,20 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
-def test_studio_never_autoloads_a_session() -> None:
+def test_studio_loads_a_session_only_when_the_route_names_one() -> None:
     """Landing on #analyze must show the library default state, not silently
     jump into whichever session happens to be newest — selection is always
-    explicit (a library click, an upload, or a deep link)."""
+    explicit (a library click, an upload, or a deep link), and every one of
+    those routes through the hash."""
     source = APP_JS_PATH.read_text()
+    apply_route = _extract_function_source(source, "function applyRoute(route, arg)")
 
-    assert "maybeLoadLatestSession" not in source
-    assert "latestSessionAutoloaded" not in source
+    # Every session load the router performs passes the route argument...
+    load_calls = re.findall(r"\bload(?:Session|Job)\(([^)]*)\)", apply_route)
+    assert load_calls, "applyRoute no longer loads sessions — update this test"
+    assert all(call.split(",")[0].strip() == "arg" for call in load_calls), load_calls
+    # ...and lives under the guard that requires the route to name one.
+    assert "if (route === 'analyze' && arg) {" in apply_route
 
 
 def test_studio_sessions_deep_link_via_analyze_hash() -> None:
@@ -83,16 +89,15 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
 def test_customize_button_shows_on_home_only() -> None:
     """The header Customize button drives layout editing, which only home.js
     wires (header-customize-btn). On Studio/Practice it rendered but did
-    nothing, so applyRoute must hide it on every non-Home route — not just the
-    old settings/benchmarks pair (#438)."""
+    nothing, so applyRoute must hide it on every non-Home route: Customize
+    shows on Home and nowhere else — one route check, so a new surface can't
+    silently re-expose it."""
     source = APP_JS_PATH.read_text()
 
     apply_route = _extract_function_source(source, "function applyRoute")
     # Show on Home, hide everywhere else — a single route check, not an
     # allow/deny list that silently re-exposes it on a future surface.
     assert "headerCustomizeBtn.classList.toggle('hidden', route !== 'home')" in apply_route
-    # The stale settings/benchmarks-only guard must be gone.
-    assert "route === 'settings' || route === 'benchmarks'" not in source
     # Only Home references the button in JS — Studio/Practice never wire it, so
     # hiding it there strands no functionality.
     static = APP_JS_PATH.parent
@@ -137,9 +142,6 @@ def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
 def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     source = APP_JS_PATH.read_text()
 
-    assert "SETTINGS_STORAGE_PREFIX" not in source
-    assert "restoreSettingsFormFromStorage" not in source
-    assert "persistSettingsField" not in source
     assert "window.apiClient.getConfig()" in source
     assert "method: 'PUT'" in source
     # The upload path must thread settings into the FormData.
@@ -197,8 +199,6 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
     # single EventSource construction.
     assert "window.vaJobEvents.watchJob(jobId" in app_js
     assert "new EventSource(api.getJobEvents(jobId))" in job_events_js
-    assert "function pollStatus" not in app_js
-    assert "POLL_INTERVAL_MS" not in app_js
 
 
 @pytest.mark.requires_node

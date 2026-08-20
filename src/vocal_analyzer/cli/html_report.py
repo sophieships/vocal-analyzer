@@ -259,22 +259,6 @@ td.num {{
   font-size: 0.82rem;
 }}
 
-/* Insights */
-.insight {{
-  margin-bottom: 1.2rem;
-}}
-.insight h3 {{ margin-bottom: 0.2rem; }}
-.insight .explanation {{ color: var(--text-2); font-size:0.92rem; }}
-.insight blockquote {{
-  margin: 0.5rem 0 0 0;
-  padding: 0.6rem 1rem;
-  border-left: 3px solid var(--andro);
-  background: var(--glow);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.9rem;
-  color: var(--text);
-}}
-
 /* Summary panel */
 .summary-panel {{
   background: linear-gradient(135deg,
@@ -556,8 +540,7 @@ def _svg_radar(
 
 # Vowel-space and vowel-bars SVG builders live in the shared
 # vocal_analyzer.visualizations.vowel_charts module so the web dashboard
-# can render the same SVG without duplicating the layout math. The legacy
-# private wrappers used to live here.
+# can render the same SVG without duplicating the layout math.
 
 
 # ── Section builders ────────────────────────────────────────────────────
@@ -916,10 +899,8 @@ def _html_detailed(result: AnalysisResult) -> str:
 def _html_summary_panel(summary: str) -> str:
     """Render the data-only summary paragraph as a standalone panel.
 
-    Coaching prose used to live here as per-metric blockquotes; that surface
-    has been removed in favor of the dashboard's tooltip-driven data view.
-    The summary paragraph is still data-oriented (it describes pitch /
-    resonance / voice-quality findings) and stays visible.
+    The summary paragraph is data-oriented — it describes pitch / resonance /
+    voice-quality findings.
     """
     return f'<div class="summary-panel">\n<h3>Summary</h3>\n<p>{_esc(summary)}</p>\n</div>\n'
 

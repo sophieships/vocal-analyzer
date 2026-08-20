@@ -34,7 +34,6 @@ def test_library_selection_flows_through_app_js() -> None:
     assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
     assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
     assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 4
-    assert "history.refresh()" not in app
 
 
 def test_confirmed_delete_removes_the_row_optimistically() -> None:

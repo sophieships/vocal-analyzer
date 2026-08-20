@@ -1,10 +1,9 @@
 """Tests for the data-only summary generator.
 
-The legacy ``interpret_result`` / ``Insight`` API was removed in the
-dashboard redesign — see the metric registry tests
-(``test_metric_registry.py``) for value-extraction coverage. The remaining
-behaviour worth covering here is the prose summary paragraph that
-:func:`generate_summary` builds from an :class:`AnalysisResult`.
+See the metric registry tests (``test_metric_registry.py``) for
+value-extraction coverage. The behaviour covered here is the prose summary
+paragraph that :func:`generate_summary` builds from an
+:class:`AnalysisResult`.
 """
 
 from __future__ import annotations

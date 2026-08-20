@@ -1,6 +1,7 @@
 """Tests for the HTML report renderer."""
 
 import re
+from html import escape
 from pathlib import Path
 
 from vocal_analyzer.cli.analyze_cmd import _derive_html_path
@@ -301,16 +302,14 @@ def test_html_tracking_only_profile_shows_goal_label():
     assert "Goal: Tracking only (no target)" in html
 
 
-def test_html_contains_summary_panel_without_coaching_section():
-    html = _render()
-    # Data-only summary panel still renders.
+def test_html_contains_summary_panel():
+    result = _make_result()
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    html = render_html(result, summary, metrics=metrics)
     assert "<h3>Summary</h3>" in html
-    # Coaching "Insights & Suggestions" header is gone in the dashboard
-    # redesign — the data is still in the gauges/spectrum/detail sections.
-    assert "Insights &amp; Suggestions" not in html
-    # No per-metric blockquote insight cards either.
-    assert '<div class="insight">' not in html
-    assert "<blockquote>" not in html
+    # The panel is exactly the data-only summary paragraph, rendered verbatim.
+    assert f"<h3>Summary</h3>\n<p>{escape(summary)}</p>" in html
 
 
 def test_html_contains_detailed_results():

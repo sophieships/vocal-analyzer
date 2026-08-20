@@ -1,9 +1,8 @@
 """The 'warm-whisper' CLI command — prefetch faster-whisper weights.
 
-Model warmup used to be Docker-only, so native/offline installs hit a raw
-Hugging Face network error on the first transcription. This command downloads
-the weights ahead of time into the local HF cache; Docker's ``make warm-whisper``
-now runs this same code path.
+Downloads faster-whisper weights into the local HF cache ahead of first use,
+so native, offline, and Docker installs share one warmup path (Docker's
+``make warm-whisper`` runs this code).
 """
 
 from __future__ import annotations

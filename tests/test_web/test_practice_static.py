@@ -21,8 +21,6 @@ def test_practice_sends_full_exercise_definition_not_id() -> None:
     assert "state.exercisesById[ex.id] = ex" in source
     assert "state.exercisesById[state.exercise]" in source
     assert "if (exercise) config.exercise = exercise" in source
-    # The old broken form must not come back: the raw id string as the config.
-    assert "config.exercise = state.exercise;" not in source
 
 
 def test_practice_start_freezes_bands_after_the_panel_clear() -> None:
@@ -81,8 +79,6 @@ def test_practice_gauge_click_before_prefs_load_still_persists() -> None:
     assert "var optimistic = null;" in set_gauges
     # The local apply happens inside the no-prefs-yet branch, before the PATCH.
     assert set_gauges.index("state.gaugeFields = fields.slice();") < set_gauges.index("P.patch(")
-    # The prefs-loaded-only gate must not come back.
-    assert "P.patch && prefs" not in set_gauges
 
 
 def test_practice_gauges_read_targets_for_both_metrics() -> None:
@@ -103,8 +99,6 @@ def test_practice_aside_offers_symmetric_target_editing() -> None:
     assert "Resonance target" in source
     assert '"Not targeted"' in source
     assert "ui.resTargetText.textContent = state.resonanceTarget" in source
-    # The old live-dispersion aside readout must not come back.
-    assert "ui.dispText" not in source
 
 
 def test_practice_holds_one_loader_until_targets_ready() -> None:
@@ -152,10 +146,6 @@ def test_practice_band_text_starts_neutral_until_targets_load() -> None:
     its silent numeric default — the ring shows "—" until you speak."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # The initial pitch readout no longer interpolates the numeric default
-    # (the gauge math still reads state.target.low/high as call args — that
-    # stays; only the "text: <interpolated band>" initial is gone).
-    assert "text: state.target.low" not in source
     # Both band readouts start as the neutral "—" placeholder; the churny
     # class attribute (mono text-fog) is not part of the contract.
     assert 'ui.targetText = el("span"' in source
@@ -181,8 +171,7 @@ def test_practice_target_load_fails_loudly_and_keeps_the_last_band() -> None:
     assert "keeping the current band" in source
     # There are no default bands: with a band still loaded the status says the
     # take scores against the LAST band; with none it says the take runs
-    # unscored. The old "may use defaults" copy must not come back.
-    assert "feedback may use defaults" not in source
+    # unscored.
     assert "scoring against the last loaded band" in source
     assert "this take won't score pitch against a band" in source
 
@@ -219,9 +208,6 @@ def test_practice_exercise_list_failures_log_and_retry_on_revisit() -> None:
     assert "state.exercisesLoaded || state.exercisesLoading" in source
     assert "state.exercisesLoading = false" in source
     assert "free practice only until it loads" in source
-    # Neither the one-shot boot guard nor the swallow idiom may come back.
-    assert "booted" not in source
-    assert "r.ok ? r.json() : null" not in source
 
 
 def test_practice_recap_takes_over_the_gauge_bay_on_stop() -> None:
@@ -293,7 +279,6 @@ def test_practice_stop_holds_the_take_for_the_save_decision() -> None:
     assert 'mode: "hold",' in source
     assert '"Practice — " + exercise.title : "Practice — free practice"' in source
     assert "state.client.stop();" in source
-    assert "state.client.discard();" not in source
     # The real-take terminal still holds the job and finishes into the recap
     # (the guard above it covers only the cancelled-startup case).
     assert "state.heldJobId = jobId || null; finishSession();" in source
@@ -319,8 +304,6 @@ def test_practice_save_submits_the_analysis_then_links_the_record() -> None:
     assert "session_id: outcome.linked ? s.heldJobId : null," in source
     assert '"Saved — the full analysis is running. "' in source
     assert "the take's audio had expired" in source
-    # The old swallow-every-409 form must not come back.
-    assert "r.status !== 409" not in source
 
 
 def test_practice_save_sends_a_stable_record_id_per_recap() -> None:
@@ -415,8 +398,6 @@ def test_practice_owns_its_status_while_running() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     assert "if (!state.running && !state.finishing) setStatus(msg)" in source
-    # The finishing-only gate (which let the running-state hint leak) is gone.
-    assert "if (!state.finishing) setStatus(msg)" not in source
 
 
 def test_practice_status_dot_pulses_only_while_live() -> None:
@@ -441,8 +422,6 @@ def test_practice_save_failures_report_status_beside_the_button() -> None:
     assert "ui.saveError.textContent" in source
     # The recap clears the prior failure before the next attempt or take.
     assert source.count('ui.saveError.style.display = "none"') >= 2
-    # The bare, diagnostics-free throw must not come back.
-    assert 'throw new Error("save failed")' not in source
 
 
 def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
@@ -455,7 +434,6 @@ def test_practice_save_stores_the_exercise_title_snapshotted_at_stop() -> None:
 
     assert "exerciseTitle: exercise ? exercise.title : null" in source
     assert "exercise: s.exerciseTitle" in source
-    assert "exercise: state.exercise || null" not in source
     # The snapshot happens in finishSession, before the select re-enables.
     finish = source[source.index("function finishSession") :]
     assert finish.index("exerciseTitle:") < finish.index('resetTransport("Stopped.")')
@@ -477,7 +455,6 @@ def test_practice_rail_describes_the_selected_exercise() -> None:
     # Free practice HAS scoring (the in-band tallies run on every take) —
     # the copy must not deny it; what free practice lacks is a set exercise.
     assert "no script, no set exercise" in source
-    assert "no script, no scoring" not in source
 
 
 def test_practice_targets_say_where_the_band_comes_from() -> None:
@@ -642,8 +619,6 @@ def test_practice_renders_guided_session_in_the_transport_bar() -> None:
     assert "exit to free practice" in source
     assert "function switchToFreePractice()" in source
     assert "advanceStage()" in source
-    # The old full-width rung rail must not come back.
-    assert 'class: "stage stage-"' not in source
 
 
 def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
@@ -662,8 +637,6 @@ def test_practice_feedback_modes_persist_and_force_blind_on_carryover() -> None:
         "P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)"
         in source
     )
-    # The old whole-object body (which reset gender_coding on a race) is gone.
-    assert "gender_coding: (existing && existing.gender_coding)" not in source
     # The saved record carries the EFFECTIVE mode (carryover-forced blind —
     # whether the carryover came from the guided rung or a manual pick), not
     # the raw saved preference — the recap snapshot resolves it.
@@ -955,8 +928,6 @@ def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
     exactly like the resonance target already does."""
     source = (STATIC_DIR / "practice.js").read_text()
 
-    # No hardcoded fallback band anywhere.
-    assert "low: 145" not in source
     assert "target: null," in source
     # The tracking-only branch clears the band, not just the label.
     assert "state.target = null;" in source

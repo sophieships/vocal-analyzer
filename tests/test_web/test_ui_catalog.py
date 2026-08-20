@@ -157,10 +157,18 @@ def test_default_home_layout_blocks_are_in_catalog() -> None:
     layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
     assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
     types = set(re.findall(r'type:\s*"(\w+)"', layout.group(1)))
-    # recent_practice was retired: practice rows render inside the recordings
-    # list, so neither the default layout nor the catalog may offer it.
-    assert "recent_practice" not in types
-    assert "recent_practice" not in _catalog_block_types("home")
+    # The Home catalog offers exactly these block types — adding or removing
+    # one is a contract change and must be made here deliberately.
+    assert _catalog_block_types("home") == {
+        "hero",
+        "metric_channel",
+        "progress_chart",
+        "recordings",
+        "standing_strip",
+        "suggested_focus",
+        "this_month",
+        "upload",
+    }
     missing = types - _catalog_block_types("home")
     assert not missing, f"home layout blocks missing from catalog: {sorted(missing)}"
 

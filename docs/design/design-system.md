@@ -51,8 +51,9 @@ hardcode hex values in JS or component CSS.
   `localStorage` (or the OS `prefers-color-scheme`) **before first paint**, so
   there's no flash. `window.vaTheme.toggle()` flips it; the header toggle wires
   to it.
-- The legacy `#analyzer-view` / `#benchmark-view` are pinned dark via scoped
-  token re-declarations (they predate full theming).
+- The legacy `#benchmark-view` is pinned dark via scoped token
+  re-declarations (it predates full theming); every other surface, Studio
+  included, follows the toggle.
 
 ## Component classes
 

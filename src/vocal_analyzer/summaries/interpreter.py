@@ -1,11 +1,8 @@
 """Plain-English summary of analysis results.
 
-Historically this module also produced a coaching ``Insight`` payload with
-explanation + suggestion strings for every metric. The dashboard redesign
-removed those coaching surfaces (the web dashboard, HTML report, and
-Markdown report all show data + tooltips now), so the only thing left here
-is :func:`generate_summary` — a short data-only paragraph that synthesises
-pitch, resonance, and voice-quality findings into a single overview.
+:func:`generate_summary` is the only public entry point: a short data-only
+paragraph synthesising pitch, resonance, and voice-quality findings. The
+registry carries no coaching language and neither does this module.
 
 Numeric metric values still flow through
 :func:`vocal_analyzer.summaries.metric_registry.build_metric_displays`,
