@@ -6,13 +6,11 @@ Two entry points, different roles:
   feeds it the decimated stream and each new 30 ms sub-frame is LPC-analyzed
   exactly once as audio arrives, so the running formant medians update in
   realtime without re-analyzing the whole trailing window per packet.
-- ``estimate_live_resonance`` is the whole-window/batch-comparison entry point.
-  It analyzes one complete trailing window in a single call and is **not** on
-  the live streaming path any more (see #436). It is retained because it is the
-  offline reference the accumulator is checked against: the live-vs-batch
-  parity tests (``tests/test_realtime/test_live_vs_batch.py``) and the direct
-  unit tests (``tests/test_realtime/test_resonance.py``) are its only callers —
-  no ``src/`` or ``benchmarks/`` code invokes it.
+- ``estimate_live_resonance`` is the whole-window/batch entry point: it
+  analyzes one complete trailing window in a single call. It is the offline
+  reference the streaming accumulator is validated against, so it is exercised
+  by the parity tests rather than by the live packet path. Do not call it from
+  the packet path — it re-analyzes the whole window.
 
 Both share the same per-frame formant estimator (``_voiced_frame_formants``)
 and median aggregation (``_median_resonance_estimate``), so the batch function
