@@ -105,8 +105,8 @@
 
 /* ===================================================================
  * Base layer — page surface, atmosphere, typographic helpers.
- * Tokens come from static/tokens.css, served alongside this bundle; the app
- * shell links both stylesheets in a later PR (this foundation isn't wired yet).
+ * Tokens come from static/tokens.css; index.html links it and this compiled
+ * bundle (dist/app.css) ahead of the legacy app.css.
  * =================================================================== */
 @layer base {
   html {
