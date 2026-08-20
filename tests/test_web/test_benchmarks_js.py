@@ -52,7 +52,7 @@ RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + "
 
 def test_benchmarks_js_never_writes_raw_html() -> None:
     """The dashboard must build DOM with createElement/textContent, never a
-    raw-HTML setter (CLAUDE.md). Fails if any string-parsed-as-HTML sink is
+    raw-HTML setter (AGENTS.md). Fails if any string-parsed-as-HTML sink is
     reintroduced."""
     source = BENCHMARKS_JS_PATH.read_text()
     for sink in RAW_HTML_SINKS:

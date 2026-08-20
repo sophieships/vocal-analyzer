@@ -5,7 +5,7 @@ vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `CLAUDE.md` and specced in `canonical-default-metrics.md`.
+summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
 
 ## Surfaces & rendering
 
