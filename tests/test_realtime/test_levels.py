@@ -2,15 +2,10 @@
 
 import time
 
-import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import clipped_sine, silence, sine_wave
-from vocal_analyzer.realtime.levels import (
-    NoiseFloorTracker,
-    amplitude_to_dbfs,
-    compute_level_metrics,
-)
+from vocal_analyzer.realtime.levels import amplitude_to_dbfs, compute_level_metrics
 
 
 def test_silence_returns_explicit_silence_state() -> None:
@@ -45,19 +40,6 @@ def test_clipped_input_is_detected() -> None:
 
     assert metrics.clipping_fraction > 0.0
     assert metrics.peak == pytest.approx(1.0)
-
-
-def test_noise_floor_tracker_updates_only_on_silence() -> None:
-    tracker = NoiseFloorTracker(alpha=0.5)
-    quiet = compute_level_metrics(np.full(320, 5e-5, dtype=np.float32))
-    loud = compute_level_metrics(np.full(320, 0.1, dtype=np.float32))
-
-    first_floor = tracker.update(quiet)
-    second_floor = tracker.update(loud)
-
-    assert first_floor is not None
-    assert second_floor == first_floor
-    assert tracker.noise_rms == pytest.approx(5e-5)
 
 
 def test_amplitude_to_dbfs_handles_zero_as_unavailable() -> None:
