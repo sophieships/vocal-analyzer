@@ -44,10 +44,8 @@ class RollingPitchStats:
         self.min_voiced_frames = min_voiced_frames
         self._frames: deque[PitchFrame] = deque()
         # Only the last accepted timestamp is retained, purely to enforce the
-        # monotonic-input contract. Expanding per-session accumulators used to
-        # live here to back a session_metrics() summary that nothing ever called;
-        # they grew unbounded (~60k floats over a 10-minute take) as pure dead
-        # cost, so both the accumulators and that summary were removed.
+        # monotonic-input contract — no per-session accumulators, so memory
+        # stays bounded by the rolling window.
         self._last_timestamp_s: float | None = None
 
     @property
