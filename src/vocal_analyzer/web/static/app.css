@@ -1291,7 +1291,7 @@ body {
 .bench-badge-fail { background: rgba(232, 92, 92, 0.15); color: var(--error); }
 .bench-badge-warn { background: rgba(230, 192, 74, 0.15); color: var(--andro); }
 
-.bench-class-masc { color: var(--masc); }
+.bench-class-masculine { color: var(--masc); }
 .bench-class-andro, .bench-class-androgynous, .bench-class-neutral { color: var(--andro); }
 .bench-class-fem, .bench-class-feminine { color: var(--fem); }
 
