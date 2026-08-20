@@ -23,6 +23,7 @@ population/device/accent robustness.
 | `gold-standard` | `gold-standard-v0.5-clean-provenance` | Selected acoustic expected-value checks for pitch, formants, and synthetic voice-quality smoke behavior. |
 | `public-seed` | `public-seed-v18-clean-provenance` | Whole-recording continuity baseline plus recording-stressor warning invariants. |
 | `sustained-vowel` | `sustained-vowel-v15-clean-provenance` | Sustained-vowel formant continuity anchor. |
+| `pvqd-pilot` | `pvqd-rated-v0.1` | Natural-speech voice-quality/timbre acoustic continuity over the 296-file PVQD v4 human-rated cohort. |
 
 Baseline delta notes live under `benchmarks/baselines/deltas/`, including:
 
@@ -49,6 +50,7 @@ bundles that are not committed.
 | Synthetic voice-quality smoke checks | Project-generated seeded-noise KlattGrid variants | CPPS/HNR direction, missing rates, confidence counts, and warning counts for clean/breathy/rough acoustic variants. | Clinical voice-quality, pathology detection, or perceptual voice-quality ratings. |
 | Whole-recording continuity | Public seed speech corpora plus derived controls | Stability of pitch, formants, voice-quality fields, HNR, sibilants, intensity, and warning reason contracts. | External accuracy or fairness across accents, devices, languages, or populations. |
 | Sustained-vowel continuity | SpAA-LAB Vowels | Reproducible sustained-vowel formant behavior and comparison stability. | General conversational-speech validity. |
+| Natural-speech voice-quality continuity | PVQD v4 rated cohort (296 connected-speech files) | Stability of the acoustic voice-quality and timbre fields over human-rated natural connected speech. | Perceptual voice-quality prediction outside the separately blessed `pvqd-perception-v1` CAPE-V boundary. |
 
 ## Source And License Table
 
@@ -60,7 +62,7 @@ bundles that are not committed.
 | CMU ARCTIC | Public-seed continuity rows and source audio for controls. | CMU ARCTIC license, notice required. | `public-open` eligible |
 | RAVDESS and EmoV-DB | Public-seed continuity rows. | Non-commercial terms; not a strict public-open lane. | `public-extended` |
 | Thorsten Voice | Public-seed continuity rows. | CC0-1.0. | `public-open` eligible |
-| PVQD | Candidate natural-speech voice-quality extension. | CC-BY-4.0; not yet implemented in the active baseline. | Future `gold-standard` candidate |
+| PVQD | Natural-speech voice-quality/timbre acoustic continuity rows; raw WAVs download-on-demand against a committed metadata manifest. | CC-BY-4.0, attribution required. | `pvqd-pilot` |
 | SVD Zenodo mirror | Candidate voice-quality/coverage extension. | CC-BY-4.0; large selective-download work remains. | Future extended/gold candidate |
 | Stable Vowel Corpus | Blocked/default-excluded. | CC-BY-NC-ND-4.0, no derivatives and non-commercial. | Private/local only unless permission changes |
 | Hillenbrand 1995 vowels | Blocked/default-excluded. | Primary redistribution license unresolved. | Private/local only unless permission changes |
