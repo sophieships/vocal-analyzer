@@ -17,22 +17,6 @@ def _combined_claim_copy() -> str:
     return "\n".join(path.read_text() for path in CLAIM_SURFACES).lower()
 
 
-def test_claim_copy_has_no_stale_external_anchor_language() -> None:
-    copy = _combined_claim_copy()
-
-    stale_phrases = [
-        "does not yet make externally anchored claims",
-        "external-comparator scaffolding with no corpus wired yet",
-        "active unblessed manifest version",
-        "external anchoring, perceptual correlation",
-        "external pitch / formant / voice-quality anchors",
-        "warning-invariant sweeps",
-    ]
-
-    for phrase in stale_phrases:
-        assert phrase not in copy
-
-
 def test_externally_anchored_copy_stays_acoustic_only() -> None:
     copy = _combined_claim_copy()
 

@@ -69,8 +69,7 @@ _HOME_BLOCKS = (
     BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
     BlockType("progress_chart", "Progress over time", accepts_fields=True),
     BlockType("recordings", "Recordings library"),
-    # NOTE: "recent_practice" was retired — practice records render inside the
-    # recordings list now. Catalog sanitation removes it from saved layouts.
+    # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
     BlockType("this_month", "This month (sessions · streak · practiced)"),

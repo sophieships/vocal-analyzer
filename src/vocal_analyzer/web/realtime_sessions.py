@@ -82,9 +82,8 @@ class RealtimeSession:
     through ``_guarded_lock`` (a context manager that records the owning
     thread), and all drop-counter mutations funnel through ``_record_drops``
     (input *and* output paths), which asserts the *current* thread owns the
-    lock — so the two put paths can never diverge into the lock-free / locked
-    asymmetry that previously existed (the input path mutated the counters
-    lock-free while the output path took the lock).
+    lock — so both put paths mutate the counters under the same lock and
+    cannot diverge.
 
     Helpers suffixed ``_unlocked`` (``_put_input_chunk_unlocked``,
     ``_clear_input_unlocked``, ``_stats_unlocked``) require the *caller* to

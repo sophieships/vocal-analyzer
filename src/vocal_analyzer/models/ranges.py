@@ -26,9 +26,10 @@ Validation depth (in decreasing order):
   but has weaker direct perceptual validation than speaking F0. The
   dispersion bands are continuity-oriented heuristics, not clinical
   cutoffs.
-- Spectral-tilt ranges remain defined for backward compatibility with
-  legacy displays, but the current app treats voice quality descriptively
-  instead of overlaying these cutoffs.
+- Spectral-tilt ranges are not overlaid on any display — voice quality is
+  presented descriptively. They stay defined because the F0/tilt coherence
+  metric (``engine.coherence``) reads them as a reference band via each
+  profile's ``metric_targets``.
 - Pitch expressiveness uses one shared 3-6 ST continuity target for every
   reference profile. It is editable and useful for goal tracking, but it is
   deliberately not a gender-classification range.
@@ -86,9 +87,7 @@ class MetricRanges:
                 measurement" placeholder is a different UX from a real
                 classification, and we can't make that policy decision
                 inside this function. This raise is the explicit
-                contract closing #53; pre-#53, ``None`` would surface
-                as a bare ``TypeError`` from the comparison operator
-                with no actionable message.
+                contract closing #53.
         """
         if value is None:
             raise TypeError(

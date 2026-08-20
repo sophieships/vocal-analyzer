@@ -3,7 +3,7 @@
 > **Historical (2026-07):** this design shipped. It is kept as the record of
 > the V3 decisions and their spike evidence; it no longer describes pending
 > work. Current metric-surface guidance lives in `design-system.md` and the
-> registry defaults documented in `CLAUDE.md` / `canonical-default-metrics.md`.
+> registry defaults documented in `AGENTS.md` / `canonical-default-metrics.md`.
 
 ## Summary
 
@@ -28,7 +28,8 @@ corridor search.
 
 - **public-seed** (50 entries): Corridor was smoother on 49/50 entries;
   FormantPath smoother on only 1/50.
-  Mean formant dispersion drift = 62.3 Hz (tolerance = 40 Hz abs / 3% rel).
+  Mean formant dispersion drift = 62.3 Hz (tolerance = 40 Hz abs / 3% rel),
+  exceeding the dispersion tolerance on 31/50 entries.
   Mean F2 drift = 89.2 Hz (tolerance = 120 Hz). Mean F3 drift = 119.0 Hz
   (tolerance = 150 Hz). VTL drift exceeded tolerance on 35/50 entries.
 - **sustained-vowel** (10 entries): Lower drift (F1 mean 7.9 Hz, F2 9.4 Hz),

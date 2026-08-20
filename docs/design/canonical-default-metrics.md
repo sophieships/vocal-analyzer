@@ -1,7 +1,5 @@
 # Canonical default metrics (cross-surface rule)
 
-Extracted 2026-07 from `prototypes/INTEGRATION-PLAN.md` §4 (the redesign spec, all 10 PRs merged; issue #304 closed 2026-07-12).
-
 The user's redirect: getting **the best evidence-backed default representation** and **consistency
 across pages in what's shown by default** matters more than the targets-editing UI. Encoded as a rule,
 not a one-off:

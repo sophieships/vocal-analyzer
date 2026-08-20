@@ -18,7 +18,7 @@
  *   children  -> appendChild(child) for each truthy child (falsy children skipped)
  *
  * Built with createElement/textContent/setAttribute only — never a raw-HTML
- * setter (the security rule in CLAUDE.md, enforced by the summary.js and
+ * setter (the security rule in AGENTS.md, enforced by the summary.js and
  * benchmarks.js static tests). Pure DOM construction with no surface state, so
  * this loads before every surface script in index.html.
  */

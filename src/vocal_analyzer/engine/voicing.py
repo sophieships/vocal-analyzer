@@ -18,9 +18,8 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
 
     Raises:
         TypeError: if ``voiced_times`` is ``None``. Passing ``None``
-            would silently disable voicing gating and reintroduce the
-            bug PR #82 fixed; see issue #83 for the rehydration
-            landmine context.
+            would silently disable voicing gating; see issue #83 for
+            the rehydration landmine context.
         ValueError: if ``voiced_times`` is not a 1-D array, contains
             NaN/inf, or is not sorted ascending. ``np.searchsorted``
             produces wrong indices on unsorted input, nonsense on
@@ -33,7 +32,7 @@ def validate_voiced_times(voiced_times: np.ndarray) -> None:
         raise TypeError(
             "voiced_times is required and must be a sorted 1-D ndarray. "
             "Passing None would silently disable voicing gating and "
-            "reintroduce the bug PR #82 fixed. If you reached this from a "
+            "reintroduce ungated formant extraction. If you reached this from a "
             "rehydrated AnalysisResult, the voiced_times sidecar was "
             "intentionally dropped during serialization (see "
             "models/results.py) — recompute it from the audio."

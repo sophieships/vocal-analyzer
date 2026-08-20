@@ -1,6 +1,6 @@
 # Known Limits
 
-Vocal Analyzer v1.0 does not claim any of the following:
+Vocal Analyzer does not claim any of the following:
 
 - Perceived-gender correlation or listener-outcome prediction.
 - Perceptual prediction outside the PVQD CAPE-V voice-quality artifact's
@@ -34,7 +34,7 @@ realtime per-metric analysis windows and adaptive noise-floor gate constants
 (`realtime/analyzer.py`); and the clipping-warning fraction
 (`engine/quality.py`, `CLIPPING_WARNING_FRACTION`).
 
-## Deferred to v1.1
+## Deferred
 
 - Rated listener-study or partner-corpus work for perceived-gender perception.
 - Accent and speaker-diversity sweeps such as VCTK or L2-ARCTIC.

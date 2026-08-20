@@ -175,11 +175,10 @@ the CPU allocation assigned to the Linux VM. If transcription feels
 slow, check Docker Desktop -> Settings -> Resources -> CPUs before
 debugging the application itself.
 
-GPU support is intentionally deferred from the default image. Track the
-follow-up work in:
-
-- [#121](https://github.com/sophieships/vocal-analyzer/issues/121) for an
-  optional NVIDIA GPU Compose override/profile.
+GPU support is intentionally deferred from the default image; the default
+`make up` path stays CPU-only and portable. The decision and its reopen
+criteria are in
+[docs/design/deferred-metric-and-acceleration-decisions.md](../design/deferred-metric-and-acceleration-decisions.md).
 
 ## Building for a different platform
 

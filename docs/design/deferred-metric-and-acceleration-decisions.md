@@ -33,30 +33,21 @@ Resolves: #105.
 
 ## Hardware-Accelerated Transcription
 
-Decision: keep the shipped transcription path CTranslate2 CPU-only for now.
-Do not reintroduce a multi-backend dispatcher, CUDA image, or MLX backend in
-this cycle.
+Decision: local MLX acceleration ships; CUDA does not.
 
-Rationale:
+The `transcribe` extra installs faster-whisper (CTranslate2) as the
+cross-platform default and, on Darwin arm64, mlx-whisper alongside it. Backend
+selection is `--backend auto|faster-whisper|mlx` on `vocal-analyzer transcribe`
+(default `auto`, which prefers MLX on Apple Silicon when mlx-whisper is
+installed and falls back to faster-whisper everywhere else). The choice is
+persisted with `vocal-analyzer config set whisper-backend`.
 
-- The project recently removed the old multi-backend transcription dispatcher
-  and torch dependency. Reintroducing backend selection should be justified by
-  measured end-to-end wins, not by installed-library detection alone.
-- Docker GPU support needs a separately validated CUDA image and host setup.
-  The default `make up` path must remain CPU-only and portable.
-- Apple Silicon acceleration through MLX would run outside Docker and would
-  require a second transcript adapter with quality-equivalence tests against
-  the current faster-whisper payload.
-
-Reopen criteria:
-
-- Split CUDA Docker and MLX local acceleration into separate implementation
-  issues.
-- For CUDA: add a GPU image or Compose override plus an acceptance smoke on a
-  validated NVIDIA host using `ctranslate2.get_cuda_device_count()` and a real
-  `WhisperModel(..., device="cuda")` load.
-- For MLX: define a `WhisperBackend` protocol, add transcript parity fixtures,
-  and fail clearly on non-Darwin-arm64 hosts.
+Docker GPU support stays out of the default image: CUDA needs a separately
+validated image and host setup, and the default `make up` path stays CPU-only
+and portable. Reopen criteria for CUDA: add a GPU image or Compose override
+plus an acceptance smoke on a validated NVIDIA host using
+`ctranslate2.get_cuda_device_count()` and a real
+`WhisperModel(..., device="cuda")` load.
 
 Resolves: #121.
 

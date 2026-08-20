@@ -75,32 +75,3 @@ def compute_level_metrics(
         is_silence=is_silence,
     )
 
-
-class NoiseFloorTracker:
-    """Small exponential tracker for low-level background RMS."""
-
-    def __init__(self, *, alpha: float = 0.10) -> None:
-        if not 0 < alpha <= 1:
-            raise ValueError("alpha must be in (0, 1]")
-        self.alpha = alpha
-        self._noise_rms: float | None = None
-
-    @property
-    def noise_rms(self) -> float | None:
-        return self._noise_rms
-
-    @property
-    def noise_floor_dbfs(self) -> float | None:
-        if self._noise_rms is None:
-            return None
-        return amplitude_to_dbfs(self._noise_rms)
-
-    def update(self, metrics: LevelMetrics) -> float | None:
-        """Update the floor from silence/quiet frames and return current dBFS."""
-        if not metrics.is_silence:
-            return self.noise_floor_dbfs
-        if self._noise_rms is None:
-            self._noise_rms = metrics.rms
-        else:
-            self._noise_rms = ((1.0 - self.alpha) * self._noise_rms) + (self.alpha * metrics.rms)
-        return self.noise_floor_dbfs

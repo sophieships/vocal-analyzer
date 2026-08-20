@@ -6,8 +6,7 @@ right subsystem, then run the narrow checks plus the standard gate.
 
 ## First Read
 
-1. Read `AGENTS.md` for repo-specific agent rules. `CLAUDE.md` is the source
-   file for the same guidance, and the hook syncs it to `AGENTS.md`.
+1. Read `AGENTS.md` for repo-specific agent rules (`CLAUDE.md` just imports it).
 2. Run `make help` for the canonical command list.
 3. Read `README.md` for user-facing setup and CLI examples.
 4. Read `docs/ARCHITECTURE_QUICKSTART.md` before changing code paths.

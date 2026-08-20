@@ -4,7 +4,7 @@ name: Benchmark Baselines (weekly)
 # workflow covers. benchmark-smoke.yml only runs the `smoke` subset of
 # public-seed; `make bench-gold` / `bench-robustness` are local-only;
 # and regression-marked tests are excluded from CI. That left the
-# gold-standard suite — the whole-recording continuity baseline CLAUDE.md
+# gold-standard suite — the whole-recording continuity baseline AGENTS.md
 # designates as authoritative — with zero automated regression signal. This
 # workflow runs it (plus sustained-vowel and the public-seed robustness
 # subset) against the blessed baselines in benchmarks/baselines/registry.json.

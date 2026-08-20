@@ -55,37 +55,6 @@ body {
 
 /* ── Header ─────────────────────────────────────────── */
 
-.header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--card);
-}
-
-.header-logo {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  margin-right: -0.35rem;
-}
-
-.header h1 {
-  font-size: 1.2rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
-.upload-area {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .upload-btn {
   background: var(--card-alt);
   color: var(--text);
@@ -99,21 +68,6 @@ body {
 }
 
 .upload-btn:hover { border-color: var(--accent); }
-
-.header-docs-link {
-  color: var(--text-2);
-  font-size: 0.85rem;
-  text-decoration: none;
-  padding: 0.35rem 0.55rem;
-  border-radius: 6px;
-  transition: color 0.2s, background 0.2s;
-}
-
-.header-docs-link:hover,
-.header-docs-link:focus {
-  color: var(--accent);
-  background: var(--card-alt);
-}
 
 .status-text {
   font-size: 0.8rem;
@@ -720,10 +674,6 @@ body {
 
 .summary-panel { display: flex; flex-direction: column; gap: 1rem; }
 
-.class-masculine { color: var(--masc); }
-.class-androgynous { color: var(--andro); }
-.class-feminine { color: var(--fem); }
-
 /* Spectrum bars */
 .spectrum-row {
   display: flex;
@@ -766,12 +716,6 @@ body {
 }
 
 /* ── Secondary metric tile grid + tooltips ──────────── */
-
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 0.75rem;
-}
 
 .tile-grid-empty {
   font-size: 0.85rem;
@@ -1037,19 +981,6 @@ body {
   gap: 1rem;
 }
 
-.vowel-chart-card[hidden] { display: none; }
-
-.vowel-chart-host {
-  display: flex;
-  justify-content: center;
-  padding: 0.5rem 0;
-}
-
-.vowel-chart-host svg {
-  max-width: 100%;
-  height: auto;
-}
-
 .vowel-chart-fallback {
   font-size: 0.85rem;
   color: var(--text-dim);
@@ -1083,14 +1014,6 @@ body {
   font-size: 0.85rem;
   color: var(--text-dim);
   font-style: italic;
-}
-
-/* ── Vowel space ────────────────────────────────────── */
-
-.vowel-space-container {
-  display: flex;
-  justify-content: center;
-  padding: 0.5rem 0;
 }
 
 /* ── Synced transcript ─────────────────────────────── */
@@ -1171,53 +1094,9 @@ body {
   background-color: rgba(139, 143, 163, 0.12);
 }
 
-/* Legend */
-.transcript-legend {
-  display: flex;
-  gap: 1rem;
-  margin-top: 0.6rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--border);
-}
-
-.transcript-legend-item {
-  font-family: 'Menlo', 'Consolas', monospace;
-  font-size: 0.7rem;
-  color: var(--text-2);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.transcript-legend-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-/* ── Mobile header overflow guard ──────────────────── */
+/* ── Mobile status-line overflow guard ─────────────── */
 
 @media (max-width: 620px) {
-  .header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    padding: 0.85rem 0.9rem;
-  }
-
-  .header h1 {
-    flex: 1 1 auto;
-  }
-
-  .upload-area {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    margin-left: 0;
-    min-width: 0;
-  }
-
   .status-text {
     flex: 1 1 100%;
     overflow-wrap: anywhere;
@@ -1400,9 +1279,9 @@ body {
 .bench-badge-fail { background: rgba(232, 92, 92, 0.15); color: var(--error); }
 .bench-badge-warn { background: rgba(230, 192, 74, 0.15); color: var(--andro); }
 
-.bench-class-masc { color: var(--masc); }
-.bench-class-andro, .bench-class-androgynous, .bench-class-neutral { color: var(--andro); }
-.bench-class-fem, .bench-class-feminine { color: var(--fem); }
+.bench-class-masculine { color: var(--masc); }
+.bench-class-andro, .bench-class-androgynous { color: var(--andro); }
+.bench-class-feminine { color: var(--fem); }
 
 .bench-metric-pass {
   color: var(--success);
@@ -1507,7 +1386,6 @@ footer {
 
 .font-600 { font-weight: 600; }
 .font-700 { font-weight: 700; }
-.font-800 { font-weight: 800; }
 .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
 .text-amber { color: var(--amber-ink); }
 .text-fog { color: var(--fog); }

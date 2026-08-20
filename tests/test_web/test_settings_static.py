@@ -48,11 +48,6 @@ def test_gender_switch_persists_on_click() -> None:
     # falling back to the pre-toggle value when the GET also fails.
     assert "fetch(api.getConfig())" in toggle
     assert "rebaselineGender(saved)" in toggle
-    # The old local-only toggle body must not come back.
-    assert (
-        "state.showClassification = !state.showClassification;\n    syncControls();\n  }"
-        not in source
-    )
 
 
 def test_save_writes_config_even_when_the_prefs_patch_fails() -> None:

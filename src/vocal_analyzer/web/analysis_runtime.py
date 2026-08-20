@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
@@ -145,7 +145,6 @@ WATCHDOG_STUCK_ERROR_MESSAGE = (
     "with no progress. Try a shorter recording or a smaller whisper "
     "model, then re-run."
 )
-TERMINAL_JOB_STATUSES = {"done", "error"}
 # Minimum wall-clock gap between watchdog sweeps triggered by request traffic.
 # The dashboard polls every 1-2s during analysis and several async routes run
 # the sweep inline; without a floor that is one job scan per request. Stuck
@@ -163,7 +162,7 @@ _last_watchdog_sweep_monotonic: float | None = None
 # this set. Any other ImportError — notably first-party module failures
 # (vocal_analyzer.engine.vowel_formants, models.timeline) — falls through
 # to the generic error handler so a refactor breakage can't be disguised
-# as a missing install. See PR #89 second-review Important #2.
+# as a missing install.
 _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
     {
         "faster_whisper",
@@ -385,7 +384,7 @@ def _update_job(job_id: str, **fields: Any) -> bool:
 
 
 def _get_job_snapshot(job_id: str) -> dict[str, Any] | None:
-    """Return a route-friendly copy of one durable job."""
+    """Test seam: one durable job in wire-snapshot form."""
     job = _get_job_store().get(job_id)
     return None if job is None else _job_to_snapshot(job)
 
@@ -726,12 +725,6 @@ def _safe_unlink(path: Path) -> None:
         logger.error("Failed to remove temporary file %s.", path, exc_info=True)
 
 
-def _safe_unlink_paths(paths: Iterable[Path]) -> None:
-    """Best-effort cleanup for a batch of files."""
-    for path in paths:
-        _safe_unlink(path)
-
-
 async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
     """Yield upload chunks until EOF without blocking the event loop."""
     while True:
@@ -766,7 +759,7 @@ class _AnalysisPlan:
 
     Bundles the ``AnalysisConfig`` plus the whisper/alignment resolution
     that every submit path (upload, rerun, held save, realtime finalize)
-    used to re-derive inline from the same settings + persisted config.
+    would otherwise re-derive inline from the same settings + persisted config.
     """
 
     config: AnalysisConfig

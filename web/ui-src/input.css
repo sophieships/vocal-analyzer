@@ -105,8 +105,8 @@
 
 /* ===================================================================
  * Base layer — page surface, atmosphere, typographic helpers.
- * Tokens come from static/tokens.css, served alongside this bundle; the app
- * shell links both stylesheets in a later PR (this foundation isn't wired yet).
+ * Tokens come from static/tokens.css; index.html links it and this compiled
+ * bundle (dist/app.css) ahead of the legacy app.css.
  * =================================================================== */
 @layer base {
   html {
@@ -158,9 +158,6 @@
   }
   .font-700 {
     font-weight: 700;
-  }
-  .font-800 {
-    font-weight: 800;
   }
   .mono {
     font-family: var(--font-mono);
@@ -1175,21 +1172,6 @@
   body.editing .score > div,
   body.editing .score-cell {
     position: relative;
-  }
-  .swapper {
-    display: none;
-    position: absolute;
-    top: 0.4rem;
-    right: 0.5rem;
-    color: var(--fog-2);
-    cursor: pointer;
-    font-size: 0.85rem;
-  }
-  .swapper:hover {
-    color: var(--amber-ink);
-  }
-  body.editing .swapper {
-    display: block;
   }
   .add-block {
     display: none;

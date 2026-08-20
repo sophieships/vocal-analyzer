@@ -271,8 +271,8 @@ VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression
 pytest wrappers that run full suites and may download corpora. Hosted CI does
 not use that environment variable. CI runs the `public-seed` smoke subset and
 compares it against the registry-pinned blessed baseline. The PVQD pilot is
-network-dependent, so its fresh-run baseline compare runs in the separate
-nightly/manual `PVQD Pilot Baseline` workflow instead of every PR.
+network-dependent and expensive, so its fresh-run baseline compare runs only on
+manual dispatch of the `PVQD Pilot Baseline` workflow.
 
 ## Artifact Contents
 
@@ -286,7 +286,7 @@ Every benchmark run writes:
 
 `results.json` keeps the full aggregate analysis payload, including descriptive
 raw formants, semitone variability, HNR, and the newer resonance / voice-quality
-fields. Benchmark classifications now track only `pitch` and
+fields. Benchmark classifications track only `pitch` and
 `formant_dispersion`. Structured `voice_quality` and the legacy
 `spectral_tilt` field stay in the payload as descriptive continuity data only.
 
@@ -524,9 +524,11 @@ gender-classification, or clinical validation claims.
 - Relation checks that reason about emotional expressiveness use semitone
   variability when available, with legacy Hz-SD fallback for older rows.
 - Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the
-  benchmark contract as descriptive continuity metrics; they are no longer
-  benchmark classifications.
+  benchmark contract as descriptive continuity metrics, not as benchmark
+  classifications.
 - `private-local` is workflow-ready but depends on your local manifest and recordings.
-- Hosted CI runs the `public-seed` smoke subset on PRs. The network-dependent
-  PVQD fresh-run compare runs nightly or on manual dispatch; local runs remain
-  the primary gate.
+- Hosted CI runs the `public-seed` smoke subset on PRs, and runs
+  `gold-standard`, `sustained-vowel`, and the `public-seed` robustness subset
+  weekly via `.github/workflows/benchmark-baselines.yml`. The network-dependent
+  PVQD fresh-run compare is manual-dispatch only. Local runs remain the primary
+  gate.

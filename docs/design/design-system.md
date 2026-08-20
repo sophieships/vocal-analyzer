@@ -5,7 +5,7 @@ vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `CLAUDE.md` and specced in `canonical-default-metrics.md`.
+summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
 
 ## Surfaces & rendering
 
@@ -68,7 +68,7 @@ Component classes live in `web/ui-src/input.css` under `@layer components`
   `.switch` (toggle), `.seg` (segmented control), `.sel` (select),
   `.reset-link`.
 - **Customize (edit mode):** `body.editing` gates `.blk-tools` (`.th` drag
-  handle, `.hx` hide), `.swapper`, and `.add-block`.
+  handle, `.hx` hide) and `.add-block`.
 
 Everything else is Tailwind utilities (incl. arbitrary values like
 `text-[2.4rem]`), which the compiler tree-shakes by scanning the static

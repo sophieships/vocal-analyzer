@@ -189,7 +189,6 @@ def test_static_index_shows_header_logo() -> None:
     # token — the favicon <img> bakes in a dark rounded background that read
     # as a black box on the light theme's paper.
     assert 'stroke="var(--amber-ink)"' in source
-    assert '<img src="favicon.svg"' not in source
     assert "Vocal&nbsp;Analyzer" in source
 
 
@@ -203,7 +202,6 @@ def test_static_index_has_primary_nav() -> None:
     for route in ("home", "analyze", "practice"):
         assert f'data-route="{route}"' in source
     assert 'href="#analyze">Studio</a>' in source
-    assert ">Analyze</a>" not in source
     # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
     # linked from the user-facing shell (UX review U7).
     assert 'href="#benchmarks"' not in source

@@ -53,8 +53,8 @@ def extract_segment_formants(
         segments: Word-level transcript segments with timestamps.
         voiced_times: Sorted 1-D array of voiced-frame timestamps from the
             pitch tracker. **Required** — passing ``None`` is rejected
-            because it would silently disable gating and reintroduce the
-            ungated-formant bug fixed in PR #82. If a future caller has
+            because it would silently disable gating and let unvoiced LPC
+            artifacts into the per-word formants. If a future caller has
             no voicing data, that's a bug in the caller, not a fallback.
             Pass ``np.array([])`` only to mean "no voiced frames in this
             recording" (every segment will become a placeholder row).
