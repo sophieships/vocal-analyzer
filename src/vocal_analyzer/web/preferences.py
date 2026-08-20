@@ -333,10 +333,9 @@ def _parse_display(raw: object) -> DisplayPrefs:
 def _migrate(data: dict[str, object]) -> dict[str, object]:
     """Bring an on-disk document up to the current schema version.
 
-    v2 briefly appended a ``recent_practice`` block to saved Home layouts;
-    the block type was retired (practice records render inside the recordings
-    list now). The catalog sanitation applied after parsing handles that and
-    any future catalog drift uniformly.
+    Version stamping only: the catalog sanitation applied after parsing drops
+    any layout block this build's catalog does not offer, so schema drift needs
+    no per-block migration step here.
     """
     version = data.get("schema_version")
     if isinstance(version, int) and version > SCHEMA_VERSION:
