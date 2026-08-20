@@ -759,7 +759,7 @@ class _AnalysisPlan:
 
     Bundles the ``AnalysisConfig`` plus the whisper/alignment resolution
     that every submit path (upload, rerun, held save, realtime finalize)
-    used to re-derive inline from the same settings + persisted config.
+    would otherwise re-derive inline from the same settings + persisted config.
     """
 
     config: AnalysisConfig

@@ -520,8 +520,6 @@ async def delete_session(session_id: str) -> Response:
     # delete cannot race an in-flight analysis. (A concurrent retry can flip an
     # errored job back to queued; that races the user's own two actions and the
     # worker degrades cleanly if its dir vanishes, so it needs no extra guard.)
-    # Erroring jobs used to strand their directories forever with no delete path
-    # (#342).
     is_session = session.status == "done" and session.label is not None
     is_held = session.status == "held"
     is_errored = session.status == "error"

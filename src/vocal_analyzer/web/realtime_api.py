@@ -96,13 +96,11 @@ class _RealtimeSenderClosedError(RuntimeError):
 class _RecorderWriter:
     """Persist recorder PCM through a single ordered background task.
 
-    The recorder disk write used to sit on the WebSocket receive loop (each
-    frame was ``await``-ed to the recorder *before* the analyzer was fed), so a
-    disk stall delayed live pitch feedback. This moves persistence off the
-    critical path: the receive loop feeds the analyzer synchronously, then hands
-    the frame to this writer without waiting. One consumer task drains an
-    ordered FIFO, so WAV frames land in capture order; ``flush_and_join`` on
-    finalize guarantees every frame is on disk before the held-take WAV is read.
+    Persistence is off the critical path: the receive loop feeds the analyzer
+    synchronously, then hands the frame to this writer without waiting. One
+    consumer task drains an ordered FIFO, so WAV frames land in capture order;
+    ``flush_and_join`` on finalize guarantees every frame is on disk before the
+    held-take WAV is read.
 
     A write failure is captured and re-raised on the next ``submit`` or on
     ``flush_and_join`` rather than being silently dropped, so a failed recording
@@ -264,10 +262,10 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         frame,
                         channel_count=connection.session.config.channel_count,
                     )
-                    # Persistence and analysis are both O(1) hand-offs now: the
+                    # Persistence and analysis are both O(1) hand-offs: the
                     # actual disk write happens on the ordered background writer,
                     # never on this receive loop, so live pitch/resonance feedback
-                    # no longer waits behind a disk stall (the whole point of M13).
+                    # never waits behind a disk stall.
                     # Submit before enqueue so the frame that trips the duration
                     # cap is still captured — the cap finalizes what we recorded
                     # rather than discarding the user's last frame.
