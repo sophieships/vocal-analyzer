@@ -7,9 +7,9 @@ everywhere; changing a label or tooltip propagates everywhere.
 
 The registry intentionally carries no coaching language. ``MetricDisplay`` is
 purely a labeled value with optional gender classification and an explanatory
-tooltip. Higher-level interpretation (the legacy ``Insight`` API and the
-prose summary in :func:`generate_summary`) is layered on top of these
-displays in :mod:`vocal_analyzer.summaries.interpreter`.
+tooltip. Higher-level interpretation — the prose summary in
+:func:`generate_summary` — is layered on top of these displays in
+:mod:`vocal_analyzer.summaries.interpreter`.
 """
 
 from __future__ import annotations
