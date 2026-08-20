@@ -1,11 +1,10 @@
 name: PVQD Pilot Baseline
 
+# Manual dispatch only: a cold run of the 296-file rated cohort can use most of
+# the 120-minute timeout, which is too much of the Actions budget for a
+# scheduled cadence. Trigger it when PVQD membership or the perception model
+# changes.
 on:
-  # Schedule disabled: the daily run was burning the CI-minutes budget
-  # (120-minute timeout, cold runs regularly used most of it). Re-enable by
-  # uncommenting once minutes are available again.
-  # schedule:
-  #   - cron: "24 9 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -15,11 +14,9 @@ concurrency:
 jobs:
   pvqd-pilot-baseline:
     runs-on: ubuntu-latest
-    # The full rated cohort is 296 Mendeley files (~650 MB) at roughly 6
-    # files/min cold, plus normalization and analysis — the old 30-minute
-    # budget could never finish a cold run and timed the job out daily
-    # (which also skipped the cache save, so every day started cold again).
-    # Warm-cache runs are far faster; 120 covers the cold path with margin.
+    # A cold run of the 296-file rated cohort (~650 MB at roughly 6 files/min,
+    # plus normalization and analysis) needs well over 30 minutes; 120 covers
+    # it with margin. Warm-cache runs are far faster.
     timeout-minutes: 120
 
     steps:
