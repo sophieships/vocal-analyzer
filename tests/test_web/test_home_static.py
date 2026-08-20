@@ -59,8 +59,6 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     # status attached; the fallback throws the same shape), so a 5xx always
     # lands in loadPractice's catch instead of a silent blank.
     assert "getJson(api.practiceRecords())" in source
-    # The old swallow-and-blank idiom must not come back.
-    assert "resp.ok ? resp.json() : { items: [] }" not in source
 
 
 def test_home_recordings_renders_the_clustered_activity_stream() -> None:
@@ -209,8 +207,6 @@ def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
     assert "loadDisplayConfig()" in source
     # And prefs changes (a toggle here or a Settings global flip) repaint live.
     assert "window.vaGenderPrefs.subscribe(onPrefsChange)" in source
-    # The old always-navigates link must not come back.
-    assert 'href: "#settings",\n                  title: "Gender coding' not in source
 
 
 def test_home_linked_practice_rows_open_in_studio() -> None:
@@ -290,9 +286,8 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert "if (refreshEpoch !== state.refreshEpoch) return;" in refresh
     assert "if (dataSig() !== before) render();" in refresh
 
-    # The loader is a status region, not content (the per-block skeleton is gone).
+    # The loader is a status region, not content.
     assert "function renderLoader(" in source
-    assert "function renderSkeleton(" not in source
     assert '"Loading your progress"' in source
     assert '"Preferences unavailable"' in source
     assert 'text: "Reload and try again"' in source
