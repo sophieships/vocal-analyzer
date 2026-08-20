@@ -338,9 +338,8 @@ def test_extract_segment_formants_raises_on_none_voiced_times() -> None:
 
     AnalysisResult.voiced_times is intentionally not serialized, so a
     rehydrated result has voiced_times=None. Forwarding that None to
-    extract_segment_formants used to silently disable gating and
-    reintroduce the bug PR #82 fixed. The raise here is the loud
-    failure that catches any future caller making that mistake.
+    extract_segment_formants would silently disable gating, so the raise
+    here is the loud failure that catches any caller making that mistake.
     """
     with pytest.raises(TypeError, match="voiced_times is required"):
         extract_segment_formants(

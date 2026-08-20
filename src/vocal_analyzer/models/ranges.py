@@ -86,9 +86,7 @@ class MetricRanges:
                 measurement" placeholder is a different UX from a real
                 classification, and we can't make that policy decision
                 inside this function. This raise is the explicit
-                contract closing #53; pre-#53, ``None`` would surface
-                as a bare ``TypeError`` from the comparison operator
-                with no actionable message.
+                contract closing #53.
         """
         if value is None:
             raise TypeError(
