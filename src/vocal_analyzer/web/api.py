@@ -27,7 +27,7 @@ from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
 )
 from vocal_analyzer.web import analysis_runtime, results_view
-from vocal_analyzer.web.docs_registry import METRIC_DOCS
+from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import (
@@ -114,7 +114,7 @@ async def get_docs_links() -> JSONResponse:
     page. The map is small (~30 entries), static per server boot, and
     safe to cache client-side for a session.
     """
-    return JSONResponse({key: f"/docs/{ref}" for key, ref in METRIC_DOCS.items()})
+    return JSONResponse({key: docs_href(key) for key in METRIC_DOCS})
 
 
 @router.get("/evidence-status")
