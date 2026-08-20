@@ -54,7 +54,6 @@ TEXT_PRIMARY = "#E8E9ED"
 TEXT_SECONDARY = "#8B8FA3"
 TEXT_DIM = "#555B6E"
 BORDER_SUBTLE = "#2A2E3D"
-ACCENT_GLOW = "rgba(214, 188, 90, 0.08)"
 
 
 def _esc(text: str) -> str:
@@ -76,7 +75,6 @@ _CSS = f"""\
   --masc: {HTML_COLORS["masculine"]};
   --andro: {HTML_COLORS["androgynous"]};
   --fem: {HTML_COLORS["feminine"]};
-  --glow: {ACCENT_GLOW};
 }}
 *,*::before,*::after {{ box-sizing:border-box; margin:0; padding:0; }}
 html {{ font-size:16px; -webkit-font-smoothing:antialiased; }}
