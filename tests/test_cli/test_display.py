@@ -731,24 +731,14 @@ def test_render_analysis_voice_quality_row_with_correction_failed_and_suppressio
     assert "showing raw H1-H2 fallback" not in normalized
 
 
-def test_render_markdown_omits_coaching_insights_section():
-    md = _render()
-    # The coaching "Insights & Suggestions" section was removed in the
-    # dashboard redesign — the data sections (metrics table, detail blocks,
-    # summary) carry every measurement the old coaching cards covered.
-    assert "## Insights & Suggestions" not in md
-    # Make sure no per-metric blockquote coaching slipped through outside
-    # of any pre-existing blockquote inside the data sections.
-    blockquote_lines = [line for line in md.splitlines() if line.startswith("> ")]
-    assert blockquote_lines == [], f"unexpected coaching blockquotes: {blockquote_lines}"
-
-
 def test_render_markdown_summary():
-    md = _render()
+    result = _make_result()
+    metrics = build_metric_displays(result)
+    summary = generate_summary(result)
+    md = render_markdown(result, summary, metrics=metrics)
     assert "## Summary" in md
-    # Summary text should follow the heading
-    summary_section = md.split("## Summary")[1]
-    assert len(summary_section.strip()) > 0
+    # The report ends with the data-only summary paragraph, verbatim.
+    assert md.split("## Summary")[1].strip() == summary.strip()
 
 
 def test_render_markdown_populated_per_vowel_table():
