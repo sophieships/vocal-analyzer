@@ -32,6 +32,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
+const OPEN_WINDOWS = new Set();
+
+function closeAllWindows() {
+  for (const window of OPEN_WINDOWS) window.close();
+  OPEN_WINDOWS.clear();
+}
+
+function writeStdout(payload) {
+  return new Promise((resolveWrite, rejectWrite) => {
+    process.stdout.write(payload, (error) => {
+      if (error) rejectWrite(error);
+      else resolveWrite();
+    });
+  });
+}
 
 // The vendored Chart.js bundle would overwrite the beforeParse Chart stub —
 // stub it out (same contract as home_render.mjs / render.mjs).
@@ -188,6 +203,7 @@ async function buildPractice(sources, probeResponders) {
       };
     },
   });
+  OPEN_WINDOWS.add(dom.window);
 
   await new Promise((resolveLoad) => {
     if (dom.window.document.readyState === "complete") {
@@ -417,35 +433,46 @@ async function driveHung() {
 }
 
 async function main() {
-  const results = {};
-  // Direct SSE terminal frames — the common path (no exhaustion / probe).
-  results.sse_done = await driveDirectFrame("sdone", "done", "");
-  results.sse_error = await driveDirectFrame(
-    "serr",
-    "error",
-    JSON.stringify({ code: "boom", message: "Transcription failed" }),
-  );
-  // Exhaustion -> probe outcomes.
-  results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
-  results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
-  results.needs_refresh = await driveOutcome("running", () =>
-    jsonResponse({ status: "analyzing" }),
-  );
-  results.http_500 = await driveOutcome("srverr", () => jsonResponse({ detail: "boom" }, 500));
-  results.probe_error = await driveOutcome("neterr", () =>
-    Promise.reject(new Error("network down")),
-  );
-  results.gone_404 = await driveOutcome("gone", () => jsonResponse({ detail: "not found" }, 404));
-  results.hung_timeout = await driveHung();
-  results.no_job_events = await driveNoJobEvents();
-  results.watchjob_null = await driveWatchJobNull();
-  results.ready_throwing_refresh = await driveReadyThrowingRefresh();
-  results.superseded = await driveSuperseded();
-  results.superseded_live = await driveSupersededLive();
-  process.stdout.write(JSON.stringify(results));
+  let payload;
+  try {
+    const results = {};
+    // Direct SSE terminal frames — the common case (no exhaustion / probe).
+    results.sse_done = await driveDirectFrame("sdone", "done", "");
+    results.sse_error = await driveDirectFrame(
+      "serr",
+      "error",
+      JSON.stringify({ code: "boom", message: "Transcription failed" }),
+    );
+    // Exhaustion -> probe outcomes.
+    results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
+    results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
+    results.needs_refresh = await driveOutcome("running", () =>
+      jsonResponse({ status: "analyzing" }),
+    );
+    results.http_500 = await driveOutcome("srverr", () =>
+      jsonResponse({ detail: "boom" }, 500),
+    );
+    results.probe_error = await driveOutcome("neterr", () =>
+      Promise.reject(new Error("network down")),
+    );
+    results.gone_404 = await driveOutcome("gone", () =>
+      jsonResponse({ detail: "not found" }, 404),
+    );
+    results.hung_timeout = await driveHung();
+    results.no_job_events = await driveNoJobEvents();
+    results.watchjob_null = await driveWatchJobNull();
+    results.ready_throwing_refresh = await driveReadyThrowingRefresh();
+    results.superseded = await driveSuperseded();
+    results.superseded_live = await driveSupersededLive();
+    payload = JSON.stringify(results);
+  } finally {
+    closeAllWindows();
+  }
+  await writeStdout(payload);
 }
 
 main().catch((err) => {
+  closeAllWindows();
   process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
   process.exit(1);
 });

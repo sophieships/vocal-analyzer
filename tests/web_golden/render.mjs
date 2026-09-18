@@ -125,6 +125,15 @@ function makeFetchStub() {
   };
 }
 
+function writeStdout(payload) {
+  return new Promise((resolveWrite, rejectWrite) => {
+    process.stdout.write(payload, (error) => {
+      if (error) rejectWrite(error);
+      else resolveWrite();
+    });
+  });
+}
+
 async function buildJsdom() {
   const html = readFileSync(INDEX_HTML_PATH, "utf8");
   const virtualConsole = new VirtualConsole();
@@ -278,16 +287,21 @@ async function main() {
   }
 
   const dom = await buildJsdom();
-  await renderFixture(dom, fixturePath);
+  let snapshot;
+  try {
+    await renderFixture(dom, fixturePath);
 
-  const root = dom.window.document.getElementById("analyzer-view");
-  if (!root) {
-    process.stderr.write("error: #analyzer-view not found in DOM\n");
-    process.exit(3);
+    const root = dom.window.document.getElementById("analyzer-view");
+    if (!root) {
+      throw new Error("#analyzer-view not found in DOM");
+    }
+    snapshot = serialize(root);
+  } finally {
+    // Closing the window clears application timers after the snapshot is
+    // complete, so Node does not linger for Home's cold-boot fallback.
+    dom.window.close();
   }
-
-  const snapshot = serialize(root);
-  process.stdout.write(snapshot);
+  await writeStdout(snapshot);
 }
 
 main().catch((err) => {

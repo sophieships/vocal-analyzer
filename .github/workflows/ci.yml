@@ -114,9 +114,9 @@ jobs:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           uv run pytest
-          -m "not regression"
-          -n auto
-          --dist worksteal
+          -m "not regression and not performance"
+          -n 4
+          --dist loadgroup
           --cov
           --cov-report=xml:coverage.xml
           --cov-report=term-missing
@@ -128,10 +128,14 @@ jobs:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
           uv run pytest
-          -m "not regression"
-          -n auto
-          --dist worksteal
+          -m "not regression and not performance"
+          -n 4
+          --dist loadgroup
           -q
+
+      - name: Run sustained performance contracts (scheduled/manual, once)
+        if: github.event_name != 'pull_request' && matrix.python-version == '3.12'
+        run: make test-perf
 
       - name: Upload coverage to Codecov
         if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'

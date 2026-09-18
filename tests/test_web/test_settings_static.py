@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.xdist_group(name="settings_dom")
+
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

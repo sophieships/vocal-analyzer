@@ -36,22 +36,23 @@ from vocal_analyzer.perception.pvqd_voice_quality import PVQDArtifactError
 
 
 @pytest.fixture(scope="module")
-def sine_200hz_module() -> parselmouth.Sound:
-    """Module-scoped 200 Hz sine (conftest's ``sine_200hz`` is function-scoped).
+def sine_200hz() -> parselmouth.Sound:
+    """Module-scoped 1.5-second 200 Hz sine for analyzer integration tests.
 
-    Identical signal to the conftest fixture, kept here so the shared
-    workspace/result fixtures below can be module-scoped without changing
-    conftest. Read-only: prepare/analyze build their own preprocessed copies.
+    The analyzer's minimum accepted duration is one second. This keeps a
+    half-second margin while retaining the original 44.1 kHz sample rate;
+    explicit short-duration and low-sample-rate boundary tests use their own
+    fixtures below. Read-only: prepare/analyze build preprocessed copies.
     """
     sr = 44100
-    duration = 3.0
+    duration = 1.5
     t = np.linspace(0, duration, int(sr * duration), endpoint=False)
     samples = np.sin(2 * np.pi * 200 * t)
     return parselmouth.Sound(samples, sampling_frequency=sr)
 
 
 @pytest.fixture(scope="module")
-def sine_200hz_workspace(sine_200hz_module: parselmouth.Sound):
+def sine_200hz_workspace(sine_200hz: parselmouth.Sound):
     """One prepared workspace shared by tests that only vary the analyze stage.
 
     ``prepare_analysis_workspace`` is the heavy Praat half (~50% of an
@@ -61,7 +62,7 @@ def sine_200hz_workspace(sine_200hz_module: parselmouth.Sound):
     ``analyze_workspace(...)`` with their own analyze-stage config, instead of
     re-running the full pipeline per test.
     """
-    return prepare_analysis_workspace(sine_200hz_module, config=AnalysisConfig())
+    return prepare_analysis_workspace(sine_200hz, config=AnalysisConfig())
 
 
 @pytest.fixture(scope="module")

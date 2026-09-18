@@ -1,6 +1,6 @@
 # Agent guide — vocal-analyzer
 Claude Code reads this file via the `@AGENTS.md` import in `CLAUDE.md` — edit only this file.
-Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -q -n auto` (or `make test`, which adds `--dist worksteal`) and `uv run ruff check src tests benchmarks`; use `make test-serial` (plain `uv run pytest -q`) when a parallel run obscures a failure.
+Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -q -n 8 --dist loadgroup` (or `make test`; override with `PYTEST_WORKERS=N`) and `uv run ruff check src tests benchmarks`; use `make test-serial` (plain `uv run pytest -q`) when a parallel run obscures a failure.
 Run the web UI with `make up` (docker compose, all extras baked in) or `make sync && make dev-serve` locally — plain `uv sync --extra web` silently skips whisper transcription and WeSpeaker similarity.
 The `Makefile` lists every canonical run command; prefer it (or the `uv run ...` form it wraps) over ad-hoc invocations.
 Commit style here is small and scoped: `fix(...)`, `test(...)`, `docs(...)`, `feat(...)`.

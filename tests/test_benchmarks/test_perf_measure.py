@@ -1,6 +1,7 @@
 """Tests for benchmarks.perf.measure — uses synthetic audio, no fixture needed."""
 
 import importlib
+import itertools
 import sys
 import tracemalloc
 from pathlib import Path
@@ -22,16 +23,13 @@ from benchmarks.perf.measure import (
     measure_web_pipeline,
 )
 
+pytestmark = pytest.mark.xdist_group(name="perf_measure")
 
-@pytest.fixture(scope="module")
-def speech_like_sound() -> parselmouth.Sound:
-    """A 5-second speech-like signal with voiced and unvoiced segments.
 
-    Module-scoped: every consumer only reads the sound (analysis builds
-    its own preprocessed copies), so one build is shared across the module.
-    """
+def _speech_like_sound(*, duration: float) -> parselmouth.Sound:
+    """Build deterministic speech-like audio with voiced and silent segments."""
+
     sr = 44100
-    duration = 5.0
     t = np.arange(0, duration, 1 / sr)
     signal = np.zeros(len(t))
 
@@ -53,26 +51,58 @@ def speech_like_sound() -> parselmouth.Sound:
 
 
 @pytest.fixture(scope="module")
-def analysis_measurement(speech_like_sound: parselmouth.Sound) -> dict[str, object]:
-    """One real ``measure_analysis(runs=1)`` shared by the shape/positivity tests.
+def speech_like_sound() -> parselmouth.Sound:
+    """A minimal 1.5-second signal for the ordinary real-analysis smoke."""
+    return _speech_like_sound(duration=1.5)
 
-    Both the key-shape assertion and the ``median_ms > 0`` positivity check
-    hold at runs=1, so a single real pass backs both instead of re-running
-    the full three-mode pipeline for each.
+
+@pytest.fixture(scope="module")
+def sustained_speech_like_sound() -> parselmouth.Sound:
+    """The original 5-second signal retained for explicit performance tests."""
+    return _speech_like_sound(duration=5.0)
+
+
+@pytest.fixture
+def stub_analysis(monkeypatch) -> list[perf_measure.AnalysisConfig]:
+    """Replace acoustic DSP with deterministic timing for plumbing contracts."""
+    seen_configs: list[perf_measure.AnalysisConfig] = []
+    clock = itertools.count(step=0.001)
+
+    def fake_analyze_sound(_sound, config):
+        seen_configs.append(config)
+        return SimpleNamespace(formants=SimpleNamespace(per_vowel=None))
+
+    monkeypatch.setattr(perf_measure, "analyze_sound", fake_analyze_sound)
+    monkeypatch.setattr(perf_measure.time, "perf_counter", clock.__next__)
+    return seen_configs
+
+
+@pytest.fixture
+def analysis_measurement(
+    speech_like_sound: parselmouth.Sound,
+    stub_analysis,
+) -> dict[str, object]:
+    """A deterministic measurement for result-shape and positivity contracts.
+
+    Real acoustic coverage lives in ``memory_measurement`` in the ordinary
+    gate and in the explicitly marked sustained-workload tests below.
     """
     return measure_analysis(speech_like_sound, runs=1)
 
 
 @pytest.fixture(scope="module")
 def memory_measurement(speech_like_sound: parselmouth.Sound) -> dict[str, float]:
-    """One real ``measure_memory`` result shared by the shape/positivity tests."""
+    """One minimal real analysis shared by the ordinary memory smoke tests."""
     return measure_memory(speech_like_sound)
 
 
-@pytest.fixture(scope="module")
-def scaling_measurement(speech_like_sound: parselmouth.Sound) -> list[dict[str, object]]:
-    """One ``measure_scaling([2, "full"])`` shared by the shape + full-inclusion tests."""
-    return measure_scaling(speech_like_sound, [2, "full"])
+@pytest.fixture
+def scaling_measurement(
+    speech_like_sound: parselmouth.Sound,
+    stub_analysis,
+) -> list[dict[str, object]]:
+    """A deterministic scaling result for shape and selection contracts."""
+    return measure_scaling(speech_like_sound, [1, "full"])
 
 
 class TestMeasureImports:
@@ -204,18 +234,18 @@ class TestMeasureMemory:
 
 
 class TestMeasureScaling:
-    def test_skips_durations_exceeding_fixture(self, speech_like_sound):
-        # Fixture is 5 seconds; 10s should be skipped.
-        rows = measure_scaling(speech_like_sound, [2, 10])
+    def test_skips_durations_exceeding_fixture(self, speech_like_sound, stub_analysis):
+        # Fixture is 1.5 seconds; 10s should be skipped.
+        rows = measure_scaling(speech_like_sound, [1, 10])
         durations = [r["duration_s"] for r in rows]
-        assert 2 in durations
+        assert 1 in durations
         assert 10 not in durations
 
     def test_full_duration_included(self, scaling_measurement):
         rows = scaling_measurement
         durations = [r["duration_s"] for r in rows]
         assert len(durations) == 2
-        assert durations[-1] == 5.0
+        assert durations[-1] == 1.5
 
     def test_returns_expected_keys(self, scaling_measurement):
         rows = scaling_measurement
@@ -243,7 +273,7 @@ class TestMeasureScaling:
             optimize_formant_ceiling=False,
             max_formant=5100.0,
         )
-        rows = measure_scaling(speech_like_sound, [2], config=config)
+        rows = measure_scaling(speech_like_sound, [1], config=config)
 
         assert len(rows) == 1
         assert {cfg.formant_mode for cfg in seen_configs} == {"both", "whole"}
@@ -278,11 +308,31 @@ class TestCheckScalingLinearity:
 class TestMeasureFileInfo:
     def test_returns_expected_keys(self, speech_like_sound):
         info = measure_file_info(speech_like_sound)
-        assert info["duration_s"] == 5.0
+        assert info["duration_s"] == 1.5
         assert info["sample_rate"] == 44100
         assert info["channels"] == 1
         assert info["samples"] > 0
         assert info["array_mb"] > 0
+
+
+class TestSustainedPerformanceWorkload:
+    @pytest.mark.performance
+    def test_real_analysis_modes(self, sustained_speech_like_sound):
+        """Retain the original three-mode timing workload outside ordinary gates."""
+        result = measure_analysis(sustained_speech_like_sound, runs=1)
+
+        assert result["duration_seconds"] == 5.0
+        assert set(result["modes"]) == {"whole", "per_vowel", "both"}
+        assert all(mode["median_ms"] > 0 for mode in result["modes"].values())
+
+    @pytest.mark.performance
+    def test_real_scaling_slices(self, sustained_speech_like_sound):
+        """Retain real full/sliced scaling and segment measurement coverage."""
+        rows = measure_scaling(sustained_speech_like_sound, [2, "full"])
+
+        assert [row["duration_s"] for row in rows] == [2, 5.0]
+        assert all(row["both_ms"] > 0 for row in rows)
+        assert all(row["whole_ms"] > 0 for row in rows)
 
 
 class TestTranscriptionPerfPlumbing:

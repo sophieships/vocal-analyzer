@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.xdist_group(name="practice_watcher")
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
 HARNESS_ENTRYPOINT = HARNESS_DIR / "practice_watcher.mjs"

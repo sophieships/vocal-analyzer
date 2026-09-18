@@ -6,6 +6,7 @@ import argparse
 import json
 import logging
 import os
+import sys
 import traceback
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, replace
@@ -436,4 +437,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # Stdout carries the run payload, so send the log to stderr. INFO is what
+    # makes per-archive download timings visible in CI: without them a slow
+    # corpus mirror looks like a silent hang (run 35283262158).
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stderr,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
     main()

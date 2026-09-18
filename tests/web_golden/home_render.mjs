@@ -5,8 +5,9 @@
 // per-scenario isolation the tests rely on is preserved) and writes a
 // single JSON object to stdout mapping each scenario's basename to the
 // normalized serialized DOM of its target view (#home-view or
-// #practice-view). Booting jsdom once for all scenarios amortizes the
-// ~4s import cost the per-test-per-process model used to pay N times.
+// #practice-view). One process still amortizes jsdom startup, while every
+// scenario window is closed after serialization so app timers cannot keep
+// the process alive.
 //
 // Sibling to render.mjs (the analyzer dashboard golden). Where that
 // harness drives one fixed renderer (window._renderResultPayload), this
@@ -46,6 +47,26 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
+const OPEN_WINDOWS = new Set();
+
+function closeWindow(window) {
+  if (!OPEN_WINDOWS.delete(window)) return;
+  window.close();
+}
+
+function closeAllWindows() {
+  for (const window of OPEN_WINDOWS) window.close();
+  OPEN_WINDOWS.clear();
+}
+
+function writeStdout(payload) {
+  return new Promise((resolveWrite, rejectWrite) => {
+    process.stdout.write(payload, (error) => {
+      if (error) rejectWrite(error);
+      else resolveWrite();
+    });
+  });
+}
 
 // External URLs the harness stubs with an empty body (matched by
 // String.prototype.includes). Anything else rejects so a new CDN
@@ -274,6 +295,7 @@ async function buildJsdom(bodies, options = {}) {
       };
     },
   });
+  OPEN_WINDOWS.add(dom.window);
 
   await new Promise((resolveLoad) => {
     if (dom.window.document.readyState === "complete") {
@@ -491,52 +513,55 @@ async function renderScenario(scenarioPath) {
     delayPreferencesPastSafety: scenario.delayPreferencesPastSafety,
   });
   const { window } = dom;
-
-  if (view === "practice") {
-    await setHashAndWait(window, "practice");
-    window.VocalAnalyzerPractice.activate();
-    await drainMicrotasks(8);
-    // A scenario with `packets` drives the live path (feedback-mode tests);
-    // otherwise it seeds the post-Stop recap via finishSession.
-    if (scenario.practice && Array.isArray(scenario.practice.packets)) {
-      drivePracticePackets(window, scenario.practice);
+  try {
+    if (view === "practice") {
+      await setHashAndWait(window, "practice");
+      window.VocalAnalyzerPractice.activate();
+      await drainMicrotasks(8);
+      // A scenario with `packets` drives the live path (feedback-mode tests);
+      // otherwise it seeds the post-Stop recap via finishSession.
+      if (scenario.practice && Array.isArray(scenario.practice.packets)) {
+        drivePracticePackets(window, scenario.practice);
+      } else {
+        renderPracticeSummary(window, scenario.practice || {});
+      }
+      await drainMicrotasks(3);
     } else {
-      renderPracticeSummary(window, scenario.practice || {});
+      // Home boots on the default (empty) hash; re-activate so the seeded
+      // fetch bodies repaint deterministically regardless of boot timing.
+      await setHashAndWait(window, "home");
+      window.VocalAnalyzerHome.activate();
+      await drainMicrotasks(8);
+      // Optional: seed in-flight uploads and drive the SSE-progress row patch.
+      if (scenario.homeInflight) {
+        driveHomeInflight(window, scenario.homeInflight);
+        await drainMicrotasks(3);
+      }
     }
-    await drainMicrotasks(3);
-  } else {
-    // Home boots on the default (empty) hash; re-activate so the seeded
-    // fetch bodies repaint deterministically regardless of boot timing.
-    await setHashAndWait(window, "home");
-    window.VocalAnalyzerHome.activate();
-    await drainMicrotasks(8);
-    // Optional: seed in-flight uploads and drive the SSE-progress row patch.
-    if (scenario.homeInflight) {
-      driveHomeInflight(window, scenario.homeInflight);
+
+    // Optional post-paint clicks: each selector must match (a selector that
+    // matches nothing means the scenario drifted from the DOM it thinks it is
+    // driving — fail loudly, same contract as the fetch-stub routes).
+    for (const selector of scenario.clicks || []) {
+      const target = window.document.querySelector(selector);
+      if (!target) {
+        throw new Error(
+          `clicks selector matched nothing: ${selector} in ${scenarioPath}`,
+        );
+      }
+      target.click();
       await drainMicrotasks(3);
     }
-  }
 
-  // Optional post-paint clicks: each selector must match (a selector that
-  // matches nothing means the scenario drifted from the DOM it thinks it is
-  // driving — fail loudly, same contract as the fetch-stub routes).
-  for (const selector of scenario.clicks || []) {
-    const target = window.document.querySelector(selector);
-    if (!target) {
-      throw new Error(
-        `clicks selector matched nothing: ${selector} in ${scenarioPath}`,
-      );
+    const rootId = view === "practice" ? "practice-view" : "home-view";
+    const root = window.document.getElementById(rootId);
+    if (!root) {
+      throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
     }
-    target.click();
-    await drainMicrotasks(3);
+    return serialize(root);
+  } finally {
+    closeWindow(window);
   }
-
-  const rootId = view === "practice" ? "practice-view" : "home-view";
-  const root = window.document.getElementById(rootId);
-  if (!root) {
-    throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
-  }
-  return serialize(root);
 }
 
 async function main() {
@@ -557,10 +582,11 @@ async function main() {
     results[name] = await renderScenario(scenarioPath);
   }
 
-  process.stdout.write(JSON.stringify(results));
+  await writeStdout(JSON.stringify(results));
 }
 
 main().catch((err) => {
+  closeAllWindows();
   process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
   process.exit(1);
 });

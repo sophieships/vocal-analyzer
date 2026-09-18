@@ -13,11 +13,20 @@ on:
       - "uv.lock"
       - "Makefile"
       - ".github/workflows/benchmark-smoke.yml"
-  # No push-on-main trigger: this workflow is a single job with no
-  # matrix and no event-conditional steps, so the post-merge run is a
-  # byte-for-byte repeat of the run the PR already did on the merge
-  # commit. Baseline drift on main is covered by benchmark-baselines.yml;
-  # use workflow_dispatch for an on-demand check.
+  # Seed the default-branch cache that GitHub permits PR refs to restore.
+  # This repeats the comparison on main, but its primary purpose is cache
+  # reachability: PR-created caches are not visible to sibling PR refs.
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "!src/vocal_analyzer/web/**"
+      - "benchmarks/**"
+      - "tests/test_benchmarks/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/workflows/benchmark-smoke.yml"
   workflow_dispatch:
 
 concurrency:
@@ -27,7 +36,17 @@ concurrency:
 jobs:
   benchmark-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A cold run downloads 724 MB of third-party corpus archives (94 MB cmu_bdl,
+    # 208 MB ravdess, 55 MB emov_sam, plus 130/116/120 MB cmu_clb/rms/slt for the
+    # smoke controls) before any analysis happens, and that transfer is the whole
+    # cost. On identical benchmark code and identical cache keys the step took
+    # 219 s (run 30689086915, 2026-08-01), 436 s (32341736654) and 558 s
+    # (32415917819, both 2026-08-20), then blew past 20 min on 2026-09-17
+    # (35283262158, cancelled at 19m51s still writing cmu_clb.tar.bz2 — roughly
+    # 0.33 MB/s, which puts the full download near 37 min). 45 min covers that
+    # worst observed rate; the partial-progress cache saves below mean a run that
+    # still times out leaves its completed archives behind for the next one.
+    timeout-minutes: 45
 
     steps:
       - name: Check out repository
@@ -67,19 +86,39 @@ jobs:
           echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
           echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
 
-      - name: Cache corpus archives
-        uses: actions/cache@v4
+      # Split restore/save checkpoints partial materialization even when the
+      # benchmark fails or is interrupted. Cache keys are immutable, so each
+      # save gets a run-scoped suffix and restore selects the newest matching
+      # content-addressed prefix.
+      - name: Restore corpus archives
+        uses: actions/cache/restore@v4
         with:
           path: |
             benchmarks/.cache/downloads
             benchmarks/.cache/corpus
-          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ env.CORPUS_KEY }}-
 
-      - name: Cache normalized corpus
-        uses: actions/cache@v4
+      - name: Restore normalized corpus
+        uses: actions/cache/restore@v4
         with:
           path: benchmarks/.cache/normalized
-          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-
+
+      # `-not -name '*.tmp'` everywhere below: the downloader streams each
+      # archive into a `<name>.tmp` sibling and renames it only after the pinned
+      # digest verifies, so a partial file is worthless to a later run and is
+      # still being written when the save steps run on a cancelled job — tar
+      # exits 1 with "file changed as we read it" and drops the whole cache
+      # (run 35283262158). Counting and archiving only settled files keeps the
+      # partial-progress save working.
+      - name: Record cache file counts
+        run: |
+          echo "CORPUS_FILES_BEFORE=$(find benchmarks/.cache/downloads benchmarks/.cache/corpus -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_FILES_BEFORE=$(find benchmarks/.cache/normalized -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
       - name: Run smoke subset
         run: uv run python -m benchmarks.run --suite public-seed --subset smoke --json > run.json
@@ -90,3 +129,26 @@ jobs:
       - name: Compare to blessed baseline
         run: |
           uv run python -m benchmarks.compare against-baseline "$RUN_DIR" "$(jq -r '."public-seed"' benchmarks/baselines/registry.json)" --subset smoke --exit-nonzero-on-fail
+
+      - name: Measure cache growth
+        if: always()
+        run: |
+          echo "CORPUS_FILES_AFTER=$(find benchmarks/.cache/downloads benchmarks/.cache/corpus -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_FILES_AFTER=$(find benchmarks/.cache/normalized -type f -not -name '*.tmp' 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
+
+      - name: Save corpus archives
+        if: always() && env.CORPUS_FILES_AFTER != env.CORPUS_FILES_BEFORE
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            benchmarks/.cache/downloads
+            benchmarks/.cache/corpus
+            !benchmarks/.cache/downloads/*.tmp
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+
+      - name: Save normalized corpus
+        if: always() && env.NORMALIZED_FILES_AFTER != env.NORMALIZED_FILES_BEFORE
+        uses: actions/cache/save@v4
+        with:
+          path: benchmarks/.cache/normalized
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}

@@ -36,6 +36,8 @@ Thumbs.db
 .coverage
 coverage.xml
 htmlcov/
+# Generated verification timing records (NDJSON and pytest sidecars).
+.timings/
 
 # uv
 .python-version

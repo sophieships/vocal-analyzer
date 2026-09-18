@@ -12,6 +12,10 @@ EXTRAS ?= $(or $(VOCAL_EXTRAS),$(DEFAULT_EXTRAS))
 MODEL ?= small
 SUITE ?= public-seed
 BENCH_SUBSET ?= all
+RUNS ?= 10
+TIMING_OUTPUT ?= .timings/verify.ndjson
+CACHE_STATE ?= warm
+PYTEST_WORKERS ?= 8
 
 ## Docker — recommended path
 
@@ -120,11 +124,15 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 
 .PHONY: test
 test: ## Run the test suite in parallel (pytest-xdist)
-	uv run pytest -q -n auto --dist worksteal
+	uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
 
 .PHONY: test-serial
 test-serial: ## Run the test suite serially (escape hatch for debugging)
-	uv run pytest -q
+	uv run pytest -q -m "not performance"
+
+.PHONY: test-perf
+test-perf: ## Run sustained timing/scaling contracts outside the ordinary gate
+	uv run pytest -q -m performance
 
 .PHONY: lint
 lint: ## Lint src/, tests/, benchmarks/
@@ -137,12 +145,21 @@ typecheck: ## Run mypy across the whole package
 .PHONY: verify
 verify: check-hooks lint typecheck test ## Run standard local verification
 
+.PHONY: verify-benchmark
+verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
+	uv run python scripts/verify_benchmark.py \
+		--runs $(RUNS) \
+		--lane verify \
+		--cache-state $(CACHE_STATE) \
+		--output $(TIMING_OUTPUT) \
+		-- $(MAKE) verify
+
 .PHONY: ci
 ci: lint typecheck css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
 test-coverage: ## Run non-regression tests with coverage summary
-	uv run pytest -m "not regression" -n auto --dist worksteal --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+	uv run pytest -m "not regression and not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current

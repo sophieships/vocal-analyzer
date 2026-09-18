@@ -41,6 +41,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
 HARNESS_ENTRYPOINT = HARNESS_DIR / "home_render.mjs"
@@ -85,11 +87,10 @@ def _require_runtime() -> None:
 def rendered_scenarios() -> dict[str, str]:
     """Render every scenario fixture in ONE node process, keyed by basename.
 
-    Booting jsdom costs ~4s per node process, so the old
-    one-process-per-test model paid that N times (~39s for this module).
-    The harness now accepts every scenario at once and renders each in its
-    own fresh JSDOM sequentially (per-scenario isolation preserved), so the
-    whole module pays the boot cost once. ``_require_runtime`` runs here; a
+    The old process stayed alive for Home's ~4s cold-boot fallback timer after
+    its useful work. The harness accepts every scenario at once, renders each
+    in its own fresh JSDOM sequentially, and closes every window after
+    serialization. ``_require_runtime`` runs here; a
     ``pytest.skip`` inside it skips the whole module, matching the previous
     per-test behavior.
     """
