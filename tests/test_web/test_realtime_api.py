@@ -553,8 +553,11 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
 @pytest.mark.parametrize(
     "field,values",
     [
-        ("rolling_window_s", [0, 0.001, 31, 1e6, "bad"]),
-        ("packet_duration_s", [0, 0.00001, 1.1, 1e6, "bad"]),
+        ("rolling_window_s", [0, 0.001, 31, 1e6, 10**400, "bad"]),
+        ("packet_duration_s", [0, 0.00001, 1.1, 1e6, 10**400, "bad"]),
+        ("pitch_floor_hz", [10**400]),
+        ("pitch_ceiling_hz", [10**400]),
+        ("sample_rate_hz", [10**400]),
     ],
 )
 def test_realtime_rejects_unbounded_config_before_allocation(

@@ -100,6 +100,8 @@ def _validate_finite(name: str, value: Any) -> float:
         raise ValueError(f"{name} must be numeric")
     try:
         numeric = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be finite") from exc
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be numeric") from exc
     if not isfinite(numeric):
