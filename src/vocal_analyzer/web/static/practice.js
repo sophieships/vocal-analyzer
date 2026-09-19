@@ -1200,6 +1200,9 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+    if (exercise && exercise.scoring_enabled === false) {
+      ui.exerciseCopy.textContent += " Live resonance is not calibrated to the offline target, so no target band or score is shown.";
+    }
     // External-focus cue card: shown when the exercise carries a cue, hidden
     // for free practice (or an exercise without one).
     if (ui.cueCard) {
@@ -1359,7 +1362,7 @@
   function setupExerciseContour() {
     if (!ui.contourStrip) return;
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
-    if (!exercise || !exercise.targets || !exercise.targets.length) {
+    if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
       state.contour.active = false;
       ui.contourStrip.style.display = "none";
       return;
