@@ -1115,6 +1115,8 @@ def _attach_voice_quality_perception(
         result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
         return
     if prediction is None:
+        if "voice_quality_perception" in result.metric_evidence:
+            return
         # No artifact is installed — a benign, expected configuration.
         result.metric_evidence["voice_quality_perception"] = MetricEvidence(
             confidence="unavailable",

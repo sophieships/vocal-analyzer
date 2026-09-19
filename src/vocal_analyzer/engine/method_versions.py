@@ -1,6 +1,10 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
-ANALYSIS_METHOD_VERSIONS: dict[str, str] = {}
+ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
+    "corrected_h1_h2_db": "2",
+    "h1_a3_db": "2",
+    "residual_h1_db": "2",
+}
 
 
 def method_version(value: str | dict[str, str] | None, field: str) -> str:

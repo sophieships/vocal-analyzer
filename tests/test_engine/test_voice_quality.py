@@ -1125,3 +1125,23 @@ def test_retired_ols_statistic_loses_level_and_mean_is_zero():
     assert np.mean(residual) == pytest.approx(0, abs=1e-12)
     assert abs(np.median(residual)) > 0.1
     assert shifted == pytest.approx(residual, abs=1e-12)
+
+
+@pytest.mark.parametrize("sample_rate", [16000, 22050, 44100, 48000])
+@pytest.mark.parametrize("frequency,formant,bandwidth", [(500, 500, 10), (200, 500, 1000)])
+def test_source_filter_fixture_recovers_source_amplitude(
+    sample_rate, frequency, formant, bandwidth
+):
+    # A periodic source passed through an independently constructed pole filter.
+    samples = np.sin(2 * np.pi * frequency * np.arange(sample_rate) / sample_rate)
+    spectrum = np.fft.rfft(samples)
+    z_inverse = np.exp(-2j * np.pi * np.fft.rfftfreq(sample_rate))
+    pole = np.exp((-np.pi * bandwidth + 2j * np.pi * formant) / sample_rate)
+    denominator = np.poly([pole, pole.conjugate()]).real
+    response = sum(denominator) / np.polynomial.polynomial.polyval(z_inverse, denominator)
+    filtered = np.fft.irfft(spectrum * response, n=sample_rate)
+    measured = 20 * np.log10(abs(np.fft.rfft(filtered)[frequency]))
+    source = 20 * np.log10(abs(spectrum[frequency]))
+    assert _correct_harmonic_amplitude(
+        measured, frequency, [(formant, bandwidth)], sample_rate
+    ) == pytest.approx(source, abs=0.005)

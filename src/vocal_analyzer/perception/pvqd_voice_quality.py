@@ -12,7 +12,12 @@ from typing import cast
 
 import numpy as np
 
-from vocal_analyzer.models.results import AnalysisResult, VoiceQualityPerceptionResult
+from vocal_analyzer.engine.method_versions import method_version
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    MetricEvidence,
+    VoiceQualityPerceptionResult,
+)
 from vocal_analyzer.perception.features import (
     FEATURE_SCHEMA_VERSION,
     export_feature_vector,
@@ -173,6 +178,15 @@ def predict_pvqd_voice_quality(
     vector = export_feature_vector(result)
     if vector.names != resolved_artifact.model.feature_names:
         raise ValueError("PVQD voice-quality feature schema does not match artifact")
+    # The v1 artifact was fitted with the pre-Eq.1 harmonics and residual refit.
+    if any(
+        method_version(result.analysis_method_version, field) != "1"
+        for field in ("corrected_h1_h2_db", "h1_a3_db", "residual_h1_db")
+    ):
+        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+            confidence="unavailable", reasons=("incompatible_model",)
+        )
+        return None
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(

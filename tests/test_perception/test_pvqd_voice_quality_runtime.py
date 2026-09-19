@@ -210,3 +210,12 @@ def test_predict_pvqd_voice_quality_clips_to_cape_v_scale() -> None:
     assert prediction is not None
     assert prediction.severity == 0.0
     assert prediction.breathiness == 100.0
+
+
+@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
+def test_v1_artifact_refuses_changed_measurement_definition(field):
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = {field: "2"}
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
