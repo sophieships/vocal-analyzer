@@ -1417,7 +1417,7 @@
       id,
       title: (payload && (payload.filename || payload.label)) || 'Recording',
       dateLabel: window.vaRecFormat.dateLabel(payload && payload.timestamp),
-      analysis_method_version: result.analysis_method_version || '1',
+      analysis_method_version: (result.analysis && result.analysis.analysis_method_version) || '1',
       durationSeconds: metricValue(result, 'duration_seconds'),
       headlines: {
         f0: metricValue(result, 'f0'),
