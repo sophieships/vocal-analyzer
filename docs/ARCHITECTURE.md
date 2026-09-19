@@ -385,11 +385,12 @@ tracks metric definitions separately from the blob schema; absent legacy
 versions mean method 1. History, comparison and benchmark consumers refuse
 unqualified deltas across changed methods. Each job submission also reserves a
 persisted attempt number. Workers must match that attempt when writing progress,
-results, terminal state or embedding sidecars. `JobStore` combines SQLite writer
-transactions with durable blob undo journals and commit markers so process-crash
-recovery restores matching rows and blobs. Migration recovers journals first,
-prefers current job blobs and respects deletion receipts; CLI saved audio is
-copied into the managed job directory unless `--no-save-audio` is selected.
+results, terminal state or embedding sidecars. Writes take SQLite's `BEGIN
+IMMEDIATE` writer reservation and land each blob through `atomic_write_text`;
+reads take no reservation. Migration prefers current job blobs and respects
+deletion receipts; CLI saved audio is copied into the managed job directory
+unless `--no-save-audio` is selected. See
+[the job lifecycle](design/job-lifecycle.md).
 
 **Structured error envelope.** HTTP API errors under `/api/` go through
 `web/errors.py:api_error_response` and follow this shape:
