@@ -24,7 +24,7 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
     benchmark markdown filler."""
     dist_dir = tmp_path / "dist"
     result = subprocess.run(
-        ["uv", "build", "--wheel", "--out-dir", str(dist_dir)],
+        ["uv", "build", "--out-dir", str(dist_dir)],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

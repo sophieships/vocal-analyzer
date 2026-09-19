@@ -71,6 +71,12 @@ exclude = [
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
 
+# Wheel force-includes must survive a source-distribution build too.
+[tool.hatch.build.targets.sdist.force-include]
+"benchmarks/perception/pvqd_voice_quality_v1_report.json" = "benchmarks/perception/pvqd_voice_quality_v1_report.json"
+"benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
