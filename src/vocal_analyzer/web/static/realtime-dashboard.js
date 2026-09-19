@@ -349,11 +349,12 @@
           }
         },
       });
-      const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
-        ? window.VocalAnalyzerApp.getRealtimeConfig()
-        : {};
-      if (activeExercise) config.exercise = activeExercise;
       try {
+        const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
+          ? await window.VocalAnalyzerApp.getRealtimeConfig()
+          : {};
+        if (activeExercise) config.exercise = activeExercise;
+        if (!isCurrent(token)) return;
         await client.start({ config });
       } catch (error) {
         if (!isCurrent(token)) return;

@@ -444,9 +444,9 @@
   // write fails. Other pending edits keep the one-save model. Persisting goes
   // through vaGenderPrefs.setGlobal, which also resets every page-level
   // gender-coding exception — the global switch must visibly apply everywhere.
-  function toggleGender() {
+  function toggleGender(value) {
     if (state.saving) return;
-    var next = !state.showClassification;
+    var next = typeof value === "boolean" ? value : !state.showClassification;
     state.showClassification = next;
     if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
     var prevLoaded = state.loadedShowClassification;
@@ -500,7 +500,7 @@
 
   function resetDefaults() {
     state.profileKey = state.defaultProfile;
-    state.showClassification = true;
+    toggleGender(true);
     state.whisperModel = WHISPER_MODEL_FALLBACK;
     state.whisperBackend = WHISPER_BACKEND_FALLBACK;
     state.display = { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" };
@@ -654,7 +654,6 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           goal_profile: state.profileKey,
-          show_classification: state.showClassification,
           whisper_model: state.whisperModel,
           whisper_backend: state.whisperBackend,
         }),
@@ -668,6 +667,8 @@
         }
         return r.json();
       });
+    }).then(function (cfg) {
+      return window.vaGenderPrefs.setGlobal(state.showClassification).then(function () { return cfg; });
     }).then(function (cfg) {
       if (cfg) {
         state.whisperModel = cfg.whisper_model || state.whisperModel;

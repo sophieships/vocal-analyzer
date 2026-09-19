@@ -1693,21 +1693,25 @@
       },
     });
     state.client = client;
-    var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
-      ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
-    // The server wants the full exercise definition object (RealtimeConfig
-    // rejects a bare id string), so resolve the selected id through the
-    // library map — same contract realtime-dashboard.js uses.
-    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
-    if (exercise) config.exercise = exercise;
-    // Hold the finalized WAV for the Save decision instead of auto-running
-    // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold",
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
-    setStatus("Requesting microphone…");
-    Promise.resolve(client.start({ config: config, finalize: finalize })).catch(function (err) {
+    Promise.resolve().then(function () {
+      return window.VocalAnalyzerApp.getRealtimeConfig();
+    }).then(function (config) {
+      if (state.client !== client) return;
+      if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
+      // The server wants the full exercise definition object (RealtimeConfig
+      // rejects a bare id string), so resolve the selected id through the
+      // library map — same contract realtime-dashboard.js uses.
+      var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+      if (exercise) config.exercise = exercise;
+      // Hold the finalized WAV for the Save decision instead of auto-running
+      // analysis; the label pre-names the eventual session after the exercise.
+      var finalize = {
+        mode: "hold",
+        label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
+      };
+      setStatus("Requesting microphone…");
+      return client.start({ config: config, finalize: finalize });
+    }).catch(function (err) {
       // Same identity guard as the callbacks: a superseded startup's late
       // rejection (see the closure comment above) is not ours to act on.
       if (state.client !== client) return;

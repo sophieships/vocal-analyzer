@@ -1011,12 +1011,13 @@ def test_practice_client_terminals_are_identity_guarded() -> None:
     # folds its token check into the same guard; stopped/discarded/error/
     # status/catch carry the bare identity form.
     assert "if (state.client !== client || state.cancelStartup) return;" in start_body
-    assert start_body.count("if (state.client !== client) return;") == 5
+    assert start_body.count("if (state.client !== client) return;") == 6
     # The client is captured in the closure and only then published.
     assert "var client = null;" in start_body
     assert "client = window.RealtimeClient.create({" in start_body
     assert "state.client = client;" in start_body
-    assert "Promise.resolve(client.start(" in start_body
+    assert "return client.start(" in start_body
+    assert "return window.VocalAnalyzerApp.getRealtimeConfig();" in start_body
 
 
 def test_practice_empty_take_discard_does_not_complete_a_rung() -> None:
