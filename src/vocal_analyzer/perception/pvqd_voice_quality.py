@@ -12,6 +12,7 @@ from typing import cast
 
 import numpy as np
 
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
 from vocal_analyzer.models.results import (
     AnalysisResult,
@@ -187,6 +188,12 @@ def predict_pvqd_voice_quality(
     vector = export_feature_vector(result)
     if vector.names != resolved_artifact.model.feature_names:
         _refuse(result, "perception_schema_mismatch")
+        return None
+    if any(
+        method_version(result.analysis_method_version, field) != "1"
+        for field in ("corrected_h1_h2_db", "h1_a3_db", "residual_h1_db")
+    ):
+        _refuse(result, "incompatible_model")
         return None
     finite = np.isfinite(vector.as_array())
     if finite.mean() < MIN_FEATURE_COVERAGE or any(

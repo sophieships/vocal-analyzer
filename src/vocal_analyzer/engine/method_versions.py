@@ -5,6 +5,10 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "spread_hz": "2",
     "skewness": "2",
     "kurtosis": "2",
+
+    "corrected_h1_h2_db": "2",
+    "h1_a3_db": "2",
+    "residual_h1_db": "2",
 }
 
 

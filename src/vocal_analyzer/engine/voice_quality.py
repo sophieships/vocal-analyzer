@@ -9,7 +9,7 @@ via the cepstral domain (Hillenbrand & Houde 1996; Heman-Ackah et al. 2003).
 It is more robust to recording conditions than H1-H2-based measures (Bridge2AI
 Voice Consortium, Awan et al. 2024).
 
-The correction-stage assembly (formant-corrected H1-H2/H1-A3, residual H1*,
+The correction-stage assembly (formant-corrected H1-H2/H1-A3,
 preferred-metric selection) was relocated to ``voice_quality_correction`` —
 that *is* the H1-H2 side of the preferred-metric ladder, moved out but
 behaviorally unchanged. The LTAS and perturbation helpers moved to
@@ -22,7 +22,7 @@ public entry points for a stable import surface.
 from __future__ import annotations
 
 import logging
-from math import isfinite, log10, pi
+from math import exp, isfinite, log10, pi, sin
 from statistics import median
 from typing import Final
 
@@ -54,7 +54,7 @@ from vocal_analyzer.engine.voice_quality_perturbation import (
     extract_perturbation_measures,
 )
 
-# Per-frame H1*/residual helpers were relocated to ``voice_quality_spectra``;
+# Experimental per-frame H1* helpers were relocated to ``voice_quality_spectra``;
 # they are re-imported here so the public (and test-facing) surface of
 # ``voice_quality`` is unchanged. ``voice_quality`` owns the low-level
 # harmonic-correction/FFT-peak primitives that the per-frame H1* helper
@@ -63,7 +63,6 @@ from vocal_analyzer.engine.voice_quality_perturbation import (
 # ``_ltas_spectral_slope`` stays in this module (below) because its
 # ``_MIN_SLOPE_BINS`` floor is monkeypatched here by the test suite.
 from vocal_analyzer.engine.voice_quality_spectra import (
-    _compute_residual_h1_star,
     _extract_per_frame_h1_star_and_rms,
 )
 
@@ -74,7 +73,7 @@ from vocal_analyzer.engine.voice_quality_spectra import (
 # split-out-module re-imports would otherwise trip ruff's F401 (nothing in
 # this module calls them any more); listing them here marks those imports as
 # intentional re-exports. The two spectra helpers
-# (``_compute_residual_h1_star``, ``_extract_per_frame_h1_star_and_rms``) are
+# (``_extract_per_frame_h1_star_and_rms``) is
 # included because the test suite imports them directly from ``voice_quality``
 # and patches the latter here, so they must stay bound as attributes of this
 # module.
@@ -82,7 +81,6 @@ __all__ = [
     "HIGH_F0_SUPPRESSION_HZ",
     "LtasMeasures",
     "PerturbationMeasures",
-    "_compute_residual_h1_star",
     "_extract_per_frame_h1_star_and_rms",
     "extract_corrected_voice_quality",
     "extract_cpps",
@@ -100,8 +98,16 @@ def _formant_correction_db(
     harmonic_freq: float,
     formant_freq: float | None,
     bandwidth: float | None,
+    sample_rate_hz: float,
 ) -> float:
-    """Return the Iseli-Alwan correction for one harmonic/formant pairing."""
+    """Return Iseli, Shue & Alwan (2007), Eq. 1, in dB.
+
+    This is the gain of a DC-normalized conjugate-pole resonator at the
+    harmonic frequency (doi:10.1121/1.2697522). Missing formant/bandwidth
+    pairs contribute zero; sample rate must be finite and positive.
+    """
+    if not isfinite(sample_rate_hz) or sample_rate_hz <= 0:
+        raise ValueError("sample_rate_hz must be finite and positive")
     if (
         formant_freq is None
         or bandwidth is None
@@ -115,24 +121,24 @@ def _formant_correction_db(
             bandwidth,
         )
         return 0.0
-    damping = bandwidth / (2.0 * pi)
-    numerator = damping**2
-    denominator = ((harmonic_freq - formant_freq) ** 2) + numerator
-    if denominator <= 0:
-        logger.debug(
-            "Formant correction skipped: non-positive denominator "
-            "(harmonic_freq=%s, formant_freq=%s).",
-            harmonic_freq,
-            formant_freq,
-        )
-        return 0.0
-    return 10.0 * log10(1.0 + (numerator / denominator))
+    r = exp(-pi * bandwidth / sample_rate_hz)
+    omega = 2.0 * pi * harmonic_freq / sample_rate_hz
+    omega_i = 2.0 * pi * formant_freq / sample_rate_hz
+
+    def pole_power(angle: float) -> float:
+        # Equivalent to 1 - 2*r*cos(angle) + r*r, without cancellation.
+        return (1.0 - r) ** 2 + 4.0 * r * sin(angle / 2.0) ** 2
+
+    return 10.0 * log10(
+        pole_power(omega_i) ** 2 / (pole_power(omega + omega_i) * pole_power(omega - omega_i))
+    )
 
 
 def _correct_harmonic_amplitude(
     raw_db: float | None,
     harmonic_freq: float,
     formants_and_bandwidths: list[tuple[float | None, float | None]],
+    sample_rate_hz: float,
 ) -> float | None:
     """Subtract summed formant corrections from one measured harmonic amplitude.
 
@@ -141,7 +147,7 @@ def _correct_harmonic_amplitude(
     if raw_db is None or not isfinite(raw_db):
         return None
     correction_db = sum(
-        _formant_correction_db(harmonic_freq, formant_freq, bandwidth)
+        _formant_correction_db(harmonic_freq, formant_freq, bandwidth, sample_rate_hz)
         for formant_freq, bandwidth in formants_and_bandwidths
     )
     return round(raw_db - correction_db, 2)

@@ -277,3 +277,11 @@ def test_pvqd_partial_coverage_downgrades_evidence():
     assert restored.voice_quality_perception.evidence_status == "experimental"
     metric = next(m for m in build_metric_displays(result) if m.key == "voice_quality_perception")
     assert metric_display_to_dict(metric)["extras"]["evidence_status"]["tier"] == "experimental"
+
+@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
+def test_v1_artifact_refuses_changed_measurement_definition(field):
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = {field: "2"}
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
