@@ -49,10 +49,10 @@ estimate derived from dispersion, see [Formants](/docs/formants).
 ## The voice-quality tile
 
 Below the spectrum card, in the **Voice Detail** tile grid, a tile
-labeled something like "Voice Quality (Residual H1*)" shows a dB
+labeled something like "Voice Quality (H1*-A3*)" shows a dB
 value. The exact metric name depends on how much correction the
 analyzer could apply to your recording — the tool picks the most
-reliable rung of a preferred-metric ladder (residual H1* → H1*-A3* →
+reliable rung of a preferred-metric ladder (H1*-A3* →
 corrected H1*-H2* → raw H1-H2). Higher values generally correspond
 to a breathier voice source; lower values to a pressed one.
 

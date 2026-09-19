@@ -39,28 +39,25 @@ The analyzer computes several spectral-tilt variants and picks the
 most reliable one as the **preferred** value shown on the dashboard
 tile. Fall-through order (most preferred first):
 
-1. **Residual H1\*** (Chai & Garellek 2022) — a "clean" H1 estimate
-   obtained by subtracting a formant-based residual. Most robust when
-   computable.
-2. **H1\*-A3\*** — corrected H1 minus corrected A3 (the third
-   formant's amplitude), following the Iseli-Alwan family of
-   corrections. Sensitive to F3 estimation.
-3. **Corrected H1\*-H2\*** — H1 minus H2, each corrected for formant
-   influence (Iseli & Alwan 2004; Simpson 2012).
-4. **Raw H1-H2** — uncorrected H1 minus H2. Historically the standard
-   measure but biased by the first formant even at neutral F0.
+1. **H1\*-A3\*** — corrected H1 minus corrected A3 (the third
+   formant's amplitude), following Iseli, Shue & Alwan (2007), Eq. 1.
+   Sensitive to F3 estimation.
+2. **Corrected H1\*-H2\*** — H1 minus H2, each corrected for formant
+   influence using the same digital resonator correction.
+3. **Raw H1-H2** — uncorrected H1 minus H2; biased by the first formant.
 
-The dashboard tile label includes the specific variant currently
-selected, so "Voice Quality (Residual H1\*)" means rung 1 was
-available, "Voice Quality (Raw H1-H2)" means only rung 4 was
-reachable.
+The dashboard label identifies the selected variant. Residual H1* is no
+longer computed: the former within-recording regression discarded absolute
+H1* level and was not the population-reference measure described by Chai &
+Garellek (2022). Historical residual values may remain in saved results,
+but are not comparable to a validated population residual measure.
 
 ### High-F0 suppression
 
 Above **175 Hz** (the `HIGH_F0_SUPPRESSION_HZ` constant in
 `engine/voice_quality.py`), raw H1-H2 is suppressed entirely —
 the dashboard shows the tile as unavailable rather than promoting a
-value the pipeline has flagged as unreliable. The rung-1/2/3 metrics
+value the pipeline has flagged as unreliable. The corrected metrics
 still render when computable because they correct for the factors
 that destabilise raw H1-H2 at high F0, but their confidence badge
 drops to *low*.

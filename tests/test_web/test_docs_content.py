@@ -428,12 +428,12 @@ def test_voice_quality_reference_page(built_site: dict[str, str]) -> None:
     """Ladder order in the page must match the code's preferred_value()."""
     html = built_site["voice-quality"]
     # Ladder rungs in the order preferred_value walks them.
-    rungs = ["Residual H1", "H1*-A3*", "Corrected H1*-H2*", "Raw H1-H2"]
+    rungs = ["H1*-A3*", "Corrected H1*-H2*", "Raw H1-H2"]
     positions = [html.find(rung) for rung in rungs]
     for rung, pos in zip(rungs, positions, strict=True):
         assert pos > 0, f"Voice-quality page should mention rung {rung!r}."
     assert positions == sorted(positions), (
-        "Voice-quality page ladder must be ordered residual_h1 → h1_a3 → "
+        "Voice-quality page ladder must be ordered h1_a3 → "
         "corrected_h1_h2 → raw_h1_h2, matching preferred_value() in "
         "models/results.py."
     )

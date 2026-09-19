@@ -9,7 +9,6 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine.voice_quality import (
-    _compute_residual_h1_star,
     _correct_harmonic_amplitude,
     _extract_median_bandwidths,
     _extract_per_frame_h1_star_and_rms,
@@ -22,73 +21,94 @@ from vocal_analyzer.engine.voice_quality import (
 )
 
 
-def test_formant_correction_db_is_negligible_when_formant_is_far() -> None:
-    correction = _formant_correction_db(200.0, 3000.0, 100.0)
+def _reference_resonator_db(harmonic, formant, bandwidth, sample_rate):
+    """Independent digital-filter frequency response, normalized at DC."""
+    pole = np.exp((-np.pi * bandwidth + 2j * np.pi * formant) / sample_rate)
+    denominator = np.poly([pole, pole.conjugate()]).real
+    z_inverse = np.exp(-2j * np.pi * harmonic / sample_rate)
+    response = sum(denominator) / np.polynomial.polynomial.polyval(z_inverse, denominator)
+    return float(20 * np.log10(abs(response)))
 
-    assert correction == pytest.approx(0.0, abs=0.01)
+
+@pytest.mark.parametrize("sample_rate", [16000, 22050, 44100, 48000])
+@pytest.mark.parametrize("harmonic,formant", [(200, 500), (500, 500), (3000, 3000), (200, 3000)])
+@pytest.mark.parametrize("bandwidth", [0.1, 10, 100, 1000])
+def test_correction_matches_independent_resonator(sample_rate, harmonic, formant, bandwidth):
+    assert _formant_correction_db(harmonic, formant, bandwidth, sample_rate) == pytest.approx(
+        _reference_resonator_db(harmonic, formant, bandwidth, sample_rate), abs=1e-7
+    )
+
+
+def test_correction_has_no_three_db_ceiling():
+    assert _formant_correction_db(500, 500, 1, 16000) > 50
+
+
+def test_formant_correction_db_is_negligible_when_formant_is_far() -> None:
+    correction = _formant_correction_db(200.0, 3000.0, 100.0, sample_rate_hz=16000.0)
+
+    assert correction == pytest.approx(0.0, abs=0.05)
 
 
 def test_formant_correction_db_increases_near_formant_center() -> None:
-    close = _formant_correction_db(500.0, 500.0, 100.0)
-    far = _formant_correction_db(500.0, 1500.0, 100.0)
+    close = _formant_correction_db(500.0, 500.0, 100.0, sample_rate_hz=16000.0)
+    far = _formant_correction_db(500.0, 1500.0, 100.0, sample_rate_hz=16000.0)
 
     assert close > far
-    assert close == pytest.approx(3.01, abs=0.01)
+    assert close == pytest.approx(14.0830, abs=0.0001)
 
 
 def test_formant_correction_db_non_trivial_reference_value() -> None:
-    # harmonic=100 Hz, formant=500 Hz, bandwidth=50 Hz
-    # damping = 50 / (2*pi) ≈ 7.9577
-    # numerator = 7.9577^2 ≈ 63.326
-    # denominator = (100-500)^2 + 63.326 = 160063.326
-    # correction = 10*log10(1 + 63.326/160063.326) ≈ 0.00172 dB
-    result = _formant_correction_db(100.0, 500.0, 50.0)
+    result = _formant_correction_db(100.0, 500.0, 50.0, sample_rate_hz=16000.0)
 
-    assert result == pytest.approx(0.0017, abs=0.0001)
+    assert result == pytest.approx(_reference_resonator_db(100, 500, 50, 16000))
 
 
 @pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
 def test_formant_correction_db_returns_zero_for_bad_bandwidth(
     bandwidth: float | None,
 ) -> None:
-    assert _formant_correction_db(500.0, 600.0, bandwidth) == 0.0
+    assert _formant_correction_db(500.0, 600.0, bandwidth, sample_rate_hz=16000.0) == 0.0
 
 
 def test_formant_correction_db_logs_debug_on_invalid_inputs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.DEBUG):
-        assert _formant_correction_db(500.0, None, None) == 0.0
-        assert _formant_correction_db(500.0, 600.0, 0.0) == 0.0
-        assert _formant_correction_db(500.0, 600.0, float("nan")) == 0.0
+        assert _formant_correction_db(500.0, None, None, sample_rate_hz=16000.0) == 0.0
+        assert _formant_correction_db(500.0, 600.0, 0.0, sample_rate_hz=16000.0) == 0.0
+        assert _formant_correction_db(500.0, 600.0, float("nan"), sample_rate_hz=16000.0) == 0.0
 
     assert caplog.text.count("Formant correction skipped") == 3
 
 
 def test_correct_harmonic_amplitude_subtracts_all_corrections() -> None:
     corrected = _correct_harmonic_amplitude(
-        12.0,
-        500.0,
-        [(500.0, 100.0), (1500.0, 100.0)],
+        12.0, 500.0, [(500.0, 100.0), (1500.0, 100.0)], sample_rate_hz=16000.0
     )
 
-    # Hand-computed reference so a shared bug in _formant_correction_db can't
-    # pass this test. raw=12.0 minus the two corrections:
-    #   c1 = _formant_correction_db(500, 500, 100) ≈ 3.0103 dB
-    #   c2 = _formant_correction_db(500, 1500, 100) ≈ 0.0011 dB
-    #   round(12.0 - c1 - c2, 2) == 8.99
-    assert corrected == pytest.approx(8.99)
+    assert corrected == pytest.approx(
+        round(
+            12
+            - _reference_resonator_db(500, 500, 100, 16000)
+            - _reference_resonator_db(500, 1500, 100, 16000),
+            2,
+        )
+    )
 
 
 def test_correct_harmonic_amplitude_returns_none_for_missing_raw_value() -> None:
-    assert _correct_harmonic_amplitude(None, 500.0, [(500.0, 100.0)]) is None
+    assert (
+        _correct_harmonic_amplitude(None, 500.0, [(500.0, 100.0)], sample_rate_hz=16000.0) is None
+    )
 
 
 @pytest.mark.parametrize("raw_db", [float("nan"), float("inf"), float("-inf")])
 def test_correct_harmonic_amplitude_returns_none_for_non_finite_raw_db(
     raw_db: float,
 ) -> None:
-    assert _correct_harmonic_amplitude(raw_db, 500.0, [(500.0, 100.0)]) is None
+    assert (
+        _correct_harmonic_amplitude(raw_db, 500.0, [(500.0, 100.0)], sample_rate_hz=16000.0) is None
+    )
 
 
 def test_extract_median_bandwidths_returns_voiced_frame_medians() -> None:
@@ -151,23 +171,17 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
 
     assert result is not None
     assert result.raw_h1_h2_db == 7.0
-    # Pin the metrics the correction module *composes* from the primitives to
-    # hand-derived literals, so a regression in how voice_quality_correction
-    # wires formant pairs into each harmonic (or its per-stage rounding) can't
-    # pass CI while merely staying non-None. Derived independently from the
-    # Iseli-Alwan correction C(h,f,b) = 10*log10(1 + d^2/((h-f)^2 + d^2)) with
-    # d = b/(2*pi), rounding to 2 dp at each stage exactly as production does:
-    #   raw H1=10 @200 Hz, H2=3 @400 Hz, A3=1 @3000 Hz;
-    #   F1/F2/F3 = 500/1500/3000 Hz, B1/B2/B3 = 100/120/150 Hz.
-    #   corrected H1 = round(10 - C(200,500,100) - C(200,1500,120), 2)  = 9.99
-    #   corrected H2 = round(3  - C(400,500,100) - C(400,1500,120), 2)  = 2.89
-    #   corrected H1-H2 = round(9.99 - 2.89, 2)                          = 7.10
-    #   A3 harmonic # = round(3000/200) = 15 -> 3000 Hz; corrected A3 subtracts
-    #   ALL three formant corrections:
-    #     round(1 - C(3000,500,100) - C(3000,1500,120) - C(3000,3000,150), 2) = -2.01
-    #   corrected H1-A3 = round(9.99 - (-2.01), 2)                       = 12.00
-    assert result.corrected_h1_h2_db == pytest.approx(7.1)
-    assert result.h1_a3_db == pytest.approx(12.0)
+
+    # Independent conjugate-pole transfer-function reference at fs=44100.
+    def corrected(raw, harmonic, pairs):
+        return round(raw - sum(_reference_resonator_db(harmonic, f, b, 44100) for f, b in pairs), 2)
+
+    pairs = [(500, 100), (1500, 120)]
+    h1 = corrected(10, 200, pairs)
+    assert result.corrected_h1_h2_db == pytest.approx(round(h1 - corrected(3, 400, pairs), 2))
+    assert result.h1_a3_db == pytest.approx(
+        round(h1 - corrected(1, 3000, [*pairs, (3000, 150)]), 2)
+    )
     assert result.preferred_metric == "h1_a3"
     assert result.preferred_value() == result.h1_a3_db
 
@@ -563,13 +577,14 @@ def test_extract_per_frame_h1_star_and_rms_on_tonal_signal() -> None:
     sound = parselmouth.Sound(samples, sampling_frequency=sr)
     voiced_times = np.arange(0.05, 0.45, 0.01)
 
-    h1_star, rms_db = _extract_per_frame_h1_star_and_rms(
+    frames = _extract_per_frame_h1_star_and_rms(
         sound,
-        f0,
+        np.full(len(voiced_times), f0),
         voiced_times,
         [(500.0, 100.0), (1500.0, 120.0)],
     )
 
+    h1_star, rms_db = frames.h1_star_db, frames.rms_db
     assert len(h1_star) > 0
     assert len(h1_star) == len(rms_db)
     assert np.all(np.isfinite(h1_star))
@@ -581,13 +596,14 @@ def test_extract_per_frame_h1_star_and_rms_on_silence() -> None:
     sr = 44_100
     sound = parselmouth.Sound(np.zeros(sr), sampling_frequency=sr)
 
-    h1_star, rms_db = _extract_per_frame_h1_star_and_rms(
+    frames = _extract_per_frame_h1_star_and_rms(
         sound,
-        200.0,
+        np.full(3, 200.0),
         np.array([0.1, 0.2, 0.3]),
         [(500.0, 100.0)],
     )
 
+    h1_star, rms_db = frames.h1_star_db, frames.rms_db
     assert len(h1_star) == 0
     assert len(rms_db) == 0
 
@@ -595,70 +611,15 @@ def test_extract_per_frame_h1_star_and_rms_on_silence() -> None:
 # ── _compute_residual_h1_star ───────────────────────────────────────────
 
 
-def test_compute_residual_h1_star_basic_regression() -> None:
-    """When H1* is perfectly predicted by RMS, median residual should be near zero."""
-    rng = np.random.default_rng(42)
-    n = 50
-    rms = rng.uniform(-40, -20, n)
-    h1_star = 2.0 * rms + 5.0
-
-    result = _compute_residual_h1_star(h1_star, rms)
-
-    assert result is not None
-    assert result == pytest.approx(0.0, abs=0.01)
-
-
-def test_compute_residual_h1_star_nonzero_residual() -> None:
-    """When H1* has a component uncorrelated with RMS, the residual captures it."""
-    rng = np.random.default_rng(42)
-    n = 50
-    rms = rng.uniform(-40, -20, n)
-    h1_star = 1.5 * rms + 10.0 + rng.normal(0, 0.5, n)
-
-    result = _compute_residual_h1_star(h1_star, rms)
-
-    assert result is not None
-    assert abs(result) < 1.0
-
-
-def test_compute_residual_h1_star_returns_none_too_few_frames() -> None:
-    h1_star = np.array([1.0, 2.0, 3.0])
-    rms = np.array([10.0, 20.0, 30.0])
-
-    assert _compute_residual_h1_star(h1_star, rms) is None
-
-
-def test_compute_residual_h1_star_returns_none_constant_rms() -> None:
-    """Constant RMS means zero variance; regression is degenerate."""
-    h1_star = np.arange(10, dtype=float)
-    rms = np.full(10, -30.0)
-
-    assert _compute_residual_h1_star(h1_star, rms) is None
-
-
-def test_compute_residual_h1_star_pins_reference_value() -> None:
-    """Deterministic reference value for the residual-H1* regression math.
-
-    The existing residual tests use random inputs and only assert approx-zero or
-    a loose bound, so a change from median-of-residuals to mean, or dropping the
-    OLS intercept, could slip through. Here H1* = 1.5*rms + 8 with two injected
-    offsets (+2 at index 3, -1 at index 7) over 10 frames. The OLS best fit
-    absorbs most of the offsets; the median residual is -0.10, derived
-    independently via numpy least-squares (not the code under test).
-    """
-    rms = np.array([-40.0, -38.0, -36.0, -34.0, -32.0, -30.0, -28.0, -26.0, -24.0, -22.0])
-    h1_star = np.array([-52.0, -49.0, -46.0, -41.0, -40.0, -37.0, -34.0, -32.0, -28.0, -25.0])
-
-    assert _compute_residual_h1_star(h1_star, rms) == pytest.approx(-0.1)
-
-
 # ── Residual H1* in the extraction pipeline ─────────────────────────────
 
 
-def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
+@pytest.mark.parametrize("level_shift", [-25, 0, 10])
+def test_extract_corrected_voice_quality_retires_residual_for_all_levels(
     monkeypatch: pytest.MonkeyPatch,
+    level_shift: float,
 ) -> None:
-    """When per-frame extraction yields enough data, residual_h1 should top the ladder."""
+    """Retirement is level-invariant: no new residual statistic is emitted."""
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
@@ -679,7 +640,7 @@ def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
     )
     rng = np.random.default_rng(99)
     n = 20
-    fake_h1 = rng.uniform(5, 15, n)
+    fake_h1 = rng.uniform(5, 15, n) + level_shift
     fake_rms = rng.uniform(-40, -20, n)
     monkeypatch.setattr(
         "vocal_analyzer.engine.voice_quality._extract_per_frame_h1_star_and_rms",
@@ -694,9 +655,9 @@ def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
     )
 
     assert result is not None
-    assert result.residual_h1_db is not None
-    assert result.preferred_metric == "residual_h1"
-    assert result.preferred_value() == result.residual_h1_db
+    assert result.residual_h1_db is None
+    assert result.preferred_metric == "h1_a3"
+    assert result.preferred_value() == result.h1_a3_db
 
 
 def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unavailable(
@@ -737,28 +698,6 @@ def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unava
     assert result.residual_h1_db is None
     assert result.h1_a3_db is not None
     assert result.preferred_metric == "h1_a3"
-
-
-def test_compute_residual_h1_star_boundary_at_exactly_min_frames() -> None:
-    """Exactly _MIN_FRAMES_FOR_RESIDUAL (10) frames should produce a result."""
-    rng = np.random.default_rng(42)
-    n = 10
-    rms = rng.uniform(-40, -20, n)
-    h1_star = 2.0 * rms + 5.0
-
-    result = _compute_residual_h1_star(h1_star, rms)
-
-    assert result is not None
-
-
-def test_compute_residual_h1_star_boundary_one_below_min_frames() -> None:
-    """One frame below _MIN_FRAMES_FOR_RESIDUAL (9) must return None."""
-    rng = np.random.default_rng(42)
-    n = 9
-    rms = rng.uniform(-40, -20, n)
-    h1_star = 2.0 * rms + 5.0
-
-    assert _compute_residual_h1_star(h1_star, rms) is None
 
 
 # ── extract_cpps ──────────────────────────────────────────────────────
@@ -1117,3 +1056,72 @@ def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatc
     slope = vq_module._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
 
     assert slope == pytest.approx(-4.51)
+
+
+def test_per_frame_glide_uses_own_f0_and_formants(monkeypatch):
+    sr = 16000
+    times = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    f0 = np.array([100.0, 0.0, 200.0, np.nan, 400.0, 600.0])
+    t = np.arange(sr) / sr
+    sound = parselmouth.Sound(np.sin(2 * np.pi * (100 * t + 250 * t * t)), sampling_frequency=sr)
+    targets = []
+    pairs_used = []
+
+    def peak(_magnitudes, _frequencies, target, radius):
+        targets.append((target, radius))
+        return 20.0
+
+    def correct(raw, target, pairs, sample_rate_hz):
+        pairs_used.append(pairs)
+        return raw
+
+    class Formant:
+        def get_value_at_time(self, index, time):
+            return 500 * index + time * 100
+
+        def get_bandwidth_at_time(self, index, time):
+            return 100 * index + time * 10
+
+    monkeypatch.setattr("vocal_analyzer.engine.voice_quality._peak_amplitude_db_from_fft", peak)
+    monkeypatch.setattr("vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude", correct)
+    frames = _extract_per_frame_h1_star_and_rms(sound, f0, times, [(500, 100)], formant=Formant())
+    assert targets == [(100, 25), (200, 50), (400, 100), (600, 150)]
+    assert pairs_used == [[(510, 101)], [(530, 103)], [(550, 105)], [(560, 106)]]
+    assert frames.f0_hz.tolist() == [100, 200, 400, 600]
+    assert frames.formant_sources == ("frame",) * 4
+
+
+def test_per_frame_steady_pitch_matches_median_formants():
+    sr = 16000
+    t = np.arange(sr) / sr
+    sound = parselmouth.Sound(np.sin(2 * np.pi * 200 * t), sampling_frequency=sr)
+    times = np.arange(0.1, 0.9, 0.1)
+
+    class Formant:
+        def get_value_at_time(self, index, time):
+            return 500.0
+
+        def get_bandwidth_at_time(self, index, time):
+            return 100.0
+
+    median = _extract_per_frame_h1_star_and_rms(
+        sound, np.full(len(times), 200), times, [(500, 100)]
+    )
+    frame = _extract_per_frame_h1_star_and_rms(
+        sound, np.full(len(times), 200), times, [(500, 100)], formant=Formant()
+    )
+    assert frame.h1_star_db == pytest.approx(median.h1_star_db, abs=0.01)
+    assert median.formant_sources == ("median",) * len(times)
+
+
+def test_retired_ols_statistic_loses_level_and_mean_is_zero():
+    # Documents why neither mean nor median of a recording's refit is shipped.
+    rms = np.arange(10.0)
+    h1 = rms * 2 + 3
+    h1[3] += 2
+    design = np.column_stack([np.ones(10), rms])
+    residual = h1 - design @ np.linalg.lstsq(design, h1, rcond=None)[0]
+    shifted = h1 + 10 - design @ np.linalg.lstsq(design, h1 + 10, rcond=None)[0]
+    assert np.mean(residual) == pytest.approx(0, abs=1e-12)
+    assert abs(np.median(residual)) > 0.1
+    assert shifted == pytest.approx(residual, abs=1e-12)
