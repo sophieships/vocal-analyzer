@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import mimetypes
 import queue
 import uuid
 from collections.abc import Iterator
@@ -19,6 +18,7 @@ from starlette.responses import Response
 
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
@@ -128,17 +128,25 @@ async def upload_audio(
             ),
         ) from exc
 
-    job_id = str(uuid.uuid4())[:8]
+    job_id = uuid.uuid4().hex
     filename = Path(file.filename).name
+    require_audio_suffix(filename)
     store = analysis_runtime._get_job_store()
     audio_path = store.artifact_path(job_id, filename)
-    audio_path.parent.mkdir(parents=True, exist_ok=True)
+    store.create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(audio_path),
+            filename=filename,
+        )
+    )
 
     try:
         upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
-        analysis_runtime._safe_unlink(audio_path)
+        store.delete(job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
@@ -150,7 +158,7 @@ async def upload_audio(
         await file.close()
 
     if upload_too_large:
-        analysis_runtime._safe_unlink(audio_path)
+        store.delete(job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_UPLOAD_TOO_LARGE,
@@ -158,15 +166,6 @@ async def upload_audio(
                 status=413,
             ),
         )
-
-    store.create(
-        Job.new(
-            id=job_id,
-            input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=str(audio_path),
-            filename=filename,
-        )
-    )
 
     analysis_runtime._submit_analysis(job_id, audio_path, plan)
 
@@ -302,24 +301,10 @@ async def job_events(job_id: str) -> Response:
 @jobs_router.get("/jobs/{job_id}/audio")
 async def get_audio(job_id: str) -> Response:
     """Serve the uploaded audio file back for playback."""
-    from fastapi.responses import FileResponse
-
     analysis_runtime._expire_jobs()
     job = analysis_runtime._load_job_record(job_id)
     audio_path = analysis_runtime._require_job_audio(job, message="Audio file not found")
-
-    filename = job.filename or audio_path.name
-    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    # Inline, not attachment: Chromium refuses to play <audio> sources served
-    # with `Content-Disposition: attachment` — the transport would look wired
-    # but never load a duration (UX review F2). Downloads still work via the
-    # anchor `download` attribute on same-origin URLs.
-    return FileResponse(
-        audio_path,
-        media_type=media_type,
-        filename=filename,
-        content_disposition_type="inline",
-    )
+    return audio_response(job, audio_path)
 
 
 # Statuses this endpoint may submit for analysis: a held realtime take (the
@@ -360,6 +345,8 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
         # cleanup) must fail cleanly here, not 500 later in the worker.
         message="Audio not found" if job.status == "error" else "Held audio not found",
     )
+
+    require_audio_suffix(audio_path)
 
     try:
         settings = AnalysisSettings(**job.input)
