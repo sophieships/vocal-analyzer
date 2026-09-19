@@ -26,7 +26,9 @@ def test_docs_index_returns_html(client: TestClient) -> None:
     response = client.get("/docs/")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
-    assert "<html" in response.text.lower()
+    assert "Vocal Analyzer Docs" in response.text
+    assert "swagger-ui" not in response.text
+    assert "SwaggerUIBundle" not in response.text
 
 
 def test_docs_index_slug_returns_html(client: TestClient) -> None:
@@ -76,6 +78,24 @@ def test_docs_bare_path_returns_html_without_redirect(client: TestClient) -> Non
     response = client.get("/docs", follow_redirects=False)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
+
+    assert "Vocal Analyzer Docs" in response.text
+    assert "swagger-ui" not in response.text
+    assert "SwaggerUIBundle" not in response.text
+
+
+@pytest.mark.parametrize(
+    "path, marker",
+    [
+        ("/api/docs", "SwaggerUIBundle"),
+        ("/api/redoc", "redoc"),
+        ("/api/openapi.json", '"openapi"'),
+    ],
+)
+def test_api_documentation_paths(client: TestClient, path: str, marker: str) -> None:
+    response = client.get(path)
+    assert response.status_code == 200
+    assert marker in response.text
 
 
 def test_docs_manifest_returns_json(client: TestClient) -> None:

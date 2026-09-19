@@ -41,7 +41,7 @@ docs_router = APIRouter(tags=["docs"])
 def _is_safe_slug(slug: str) -> bool:
     """Guard the filesystem read against path-traversal payloads.
 
-    Only lower-case letters, digits, hyphen and underscore are accepted.
+    Upper- and lower-case letters, digits, hyphen and underscore are accepted.
     Slashes, dots, and leading dashes are rejected so a user can't coax the
     router into serving files outside the docs build directory.
     """

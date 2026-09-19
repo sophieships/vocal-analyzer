@@ -380,7 +380,7 @@ handlers map to `CODE_SCHEMA_UNSUPPORTED` with `details.found` and
 `details.expected`. Legacy `history.json` and `sessions/<id>/web_result.json`
 trees are consumed only by `vocal-analyzer migrate`.
 
-**Structured error envelope.** Every 4xx/5xx response goes through
+**Structured error envelope.** HTTP API errors under `/api/` go through
 `web/errors.py:api_error_response` and follows this shape:
 
 ```json
@@ -404,8 +404,13 @@ error-code-specific context (e.g. the offending `metric` for
 FastAPI-driven validation failures (e.g. from `Query(ge=, le=)`)
 go through the same envelope via the
 `RequestValidationError` handler registered in
-`web/app.py:create_app`. There is no path that produces the bare
-`{"detail": [...]}` shape. Both 422 paths share
+`web/app.py:create_app`. HTTP exceptions (including unknown routes and wrong
+methods) and unhandled exceptions under `/api/` also use this envelope;
+unhandled errors return a generic message and are logged server-side. The
+OpenAPI 422 responses declare `ApiErrorEnvelope`. User docs and static files
+are outside this API contract: unknown docs pages return `{"error": "Unknown
+docs page"}`, and a corrupt docs manifest returns `{}` with status 500.
+Both API validation paths share
 `web/errors.py:format_pydantic_message` for prefix stripping and
 field-name aliasing, and `scrub_pydantic_errors` to strip the
 non-JSON-serializable `ctx.error` (a raw `ValueError`) from
@@ -428,7 +433,9 @@ The web dashboard is the second product entrypoint over the shared engine.
 `web/app.py:create_app` assembles the FastAPI app, registers the
 `RequestValidationError` handler that routes 422s through the structured
 envelope (§7a), includes the routers below, and mounts the static UI **last** so the
-docs router wins `/docs` before the catch-all static mount:
+user docs router serves both `/docs` and `/docs/` before the catch-all static
+mount. Swagger UI is at `/api/docs`, ReDoc at `/api/redoc`, and the OpenAPI
+schema at `/api/openapi.json`:
 
 | Router | Prefix | Role |
 |--------|--------|------|

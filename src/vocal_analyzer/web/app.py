@@ -9,11 +9,15 @@ import threading
 from contextlib import suppress
 from os import PathLike
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
-from starlette.responses import Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import PlainTextResponse, Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
@@ -25,8 +29,13 @@ from vocal_analyzer.web.api import router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
+    CODE_HTTP_ERROR,
+    CODE_INTERNAL_ERROR,
+    CODE_METHOD_NOT_ALLOWED,
+    CODE_ROUTE_NOT_FOUND,
     CODE_VALIDATION_FAILED,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
     api_error_response,
     format_pydantic_message,
@@ -181,6 +190,41 @@ async def _api_exception_handler(request: Request, exc: RaisedApiError) -> Respo
     return api_error_response(exc.error)
 
 
+async def _http_exception_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    if not request.url.path.startswith("/api/"):
+        return await http_exception_handler(request, exc)
+    if exc.status_code == 404:
+        error = ApiError(code=CODE_ROUTE_NOT_FOUND, message=str(exc.detail), status=404)
+    elif exc.status_code == 405:
+        error = ApiError(code=CODE_METHOD_NOT_ALLOWED, message=str(exc.detail), status=405)
+    else:
+        error = ApiError(code=CODE_HTTP_ERROR, message=str(exc.detail), status=exc.status_code)
+    response = api_error_response(error)
+    if exc.headers:
+        response.headers.update(exc.headers)
+    return response
+
+
+async def _internal_exception_handler(request: Request, exc: Exception) -> Response:
+    logger.error("Unhandled request error", exc_info=exc)
+    response: Response
+    if request.url.path.startswith("/api/"):
+        response = api_error_response(
+            ApiError(code=CODE_INTERNAL_ERROR, message="Internal Server Error", status=500)
+        )
+    else:
+        response = PlainTextResponse("Internal Server Error", status_code=500)
+    # ServerErrorMiddleware runs outside user middleware.
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+async def _add_nosniff(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def create_app(shared_secret: str | None = None) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -191,7 +235,14 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     realtime WebSocket can gate its origin check on the same switch. The
     explicit parameter keeps tests from having to mutate process env.
     """
-    app = FastAPI(title="Vocal Analyzer", version=__version__)
+    app = FastAPI(
+        title="Vocal Analyzer",
+        version=__version__,
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+        openapi_url="/api/openapi.json",
+        swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
+    )
     secret = shared_secret if shared_secret is not None else load_shared_secret()
     app.state.shared_secret = secret
     # Posture is logged unconditionally: a typo'd VOCAL_WEB_SECRET silently
@@ -199,6 +250,12 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     log_guard_posture(secret)
     if secret is not None:
         add_shared_secret_middleware(app, secret)
+    app.middleware("http")(_add_nosniff)
+    app.add_exception_handler(
+        StarletteHTTPException,
+        _http_exception_handler,  # type: ignore[arg-type]
+    )
+    app.add_exception_handler(Exception, _internal_exception_handler)
     app.add_exception_handler(
         RequestValidationError,
         # Starlette types the handler's exc param as the base ``Exception``;
@@ -247,4 +304,19 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         RevalidatingStaticFiles(directory=str(STATIC_DIR), html=True),
         name="static",
     )
+    default_openapi = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        schema = default_openapi()
+        schema["components"]["schemas"]["ApiErrorEnvelope"] = ApiErrorEnvelope.model_json_schema()
+        for path in schema["paths"].values():
+            for operation in path.values():
+                response = operation.get("responses", {}).get("422")
+                if response is not None:
+                    response["content"]["application/json"]["schema"] = {
+                        "$ref": "#/components/schemas/ApiErrorEnvelope"
+                    }
+        return schema
+
+    app.openapi = openapi  # type: ignore[method-assign]
     return app

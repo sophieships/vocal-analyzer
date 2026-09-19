@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 _PYDANTIC_VALUE_ERROR_PREFIX = "Value error, "
 
@@ -72,6 +73,15 @@ def scrub_pydantic_errors(
     return out
 
 
+class ApiErrorEnvelope(BaseModel):
+    """Wire schema shared by explicit and framework-generated API errors."""
+
+    code: str
+    message: str
+    error: str
+    details: dict[str, Any] | None = None
+
+
 @dataclass(frozen=True)
 class ApiError:
     """Structured error payload for API responses.
@@ -120,6 +130,9 @@ class RaisedApiError(Exception):
 # ── Stable error-code constants ───────────────────────────────────────
 
 # 4xx
+CODE_ROUTE_NOT_FOUND = "route_not_found"
+CODE_METHOD_NOT_ALLOWED = "method_not_allowed"
+CODE_HTTP_ERROR = "http_error"
 CODE_NO_FILE_PROVIDED = "no_file_provided"
 CODE_VALIDATION_FAILED = "validation_failed"
 CODE_UPLOAD_TOO_LARGE = "upload_too_large"
@@ -141,6 +154,7 @@ CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"
 
 # 5xx
+CODE_INTERNAL_ERROR = "internal_error"
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
 CODE_PRACTICE_SAVE_FAILED = "practice_save_failed"
 CODE_PRACTICE_DELETE_FAILED = "practice_delete_failed"
