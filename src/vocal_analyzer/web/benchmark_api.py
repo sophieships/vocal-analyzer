@@ -5,18 +5,19 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Mapping
-from math import isfinite
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 import benchmarks.history as bench_history
 import benchmarks.perf.history as perf_history
-from benchmarks.paths import PUBLIC_BASELINES_DIR, RUNS_DIR
+from benchmarks.compare import _allowed_delta, baseline_dir, compare_to_baseline
+from benchmarks.metric_lookup import MISSING_VALUE_POLICY, numeric_metric
+from benchmarks.paths import RUNS_DIR
 from benchmarks.perf.paths import PERF_RUNS_DIR
+from benchmarks.suites import get_suite_manifest, latest_blessed_baseline
 from benchmarks.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.web.errors import (
     CODE_BENCHMARK_HISTORY_UNREADABLE,
@@ -126,19 +127,7 @@ def _load_run_artifact_or_raise(
 
 
 def _get_metric_value(result: dict[str, Any], path: str) -> float | None:
-    """Extract a metric value by dot-path from a nested result dict."""
-    value: Any = result
-    for part in path.split("."):
-        if not isinstance(value, Mapping) or part not in value:
-            return None
-        value = value[part]
-    if value is None:
-        return None
-    try:
-        f = float(value)
-    except (TypeError, ValueError):
-        return None
-    return f if isfinite(f) else None
+    return numeric_metric(result, path)
 
 
 def _flatten_metrics(result: dict[str, Any]) -> dict[str, float | None]:
@@ -254,64 +243,6 @@ def get_run_detail(run_id: str) -> JSONResponse:
     return JSONResponse(response)
 
 
-def _find_latest_baseline(suite: str) -> dict[str, dict[str, Any]] | None:
-    """Load the latest baseline for a suite, keyed by entry_id."""
-    if not PUBLIC_BASELINES_DIR.exists():
-        return None
-    suite_norm = _normalize_suite(suite)
-
-    def _baseline_version(d: Path) -> int:
-        suffix = d.name[len(suite_norm) + 2 :]  # strip "{suite}-v"
-        try:
-            return int(suffix)
-        except ValueError:
-            return -1
-
-    candidates = sorted(
-        (
-            d
-            for d in PUBLIC_BASELINES_DIR.iterdir()
-            if d.is_dir() and d.name.startswith(suite_norm + "-v")
-        ),
-        key=_baseline_version,
-    )
-    if not candidates:
-        return None
-    results_path = candidates[-1] / "results.json"
-    if not results_path.exists():
-        return None
-    try:
-        data = json.loads(results_path.read_text())
-    except (json.JSONDecodeError, OSError):
-        logger.exception("Failed to read baseline %s", results_path)
-        return None
-    if not isinstance(data, list):
-        return None
-    return {row["entry_id"]: row for row in data if "entry_id" in row}
-
-
-def _compute_metric_status(
-    actual: float | None,
-    expected: float | None,
-    metric_key: str,
-) -> dict[str, Any]:
-    """Compare actual vs expected using tolerances. Returns status info."""
-    if actual is None or expected is None:
-        return {"status": "unknown", "expected": expected, "delta": None, "allowed": None}
-    tol = METRIC_TOLERANCES.get(metric_key)
-    if tol is None:
-        return {"status": "unknown", "expected": expected, "delta": None, "allowed": None}
-    delta = abs(actual - expected)
-    allowed = tol.allowed_delta(expected)
-    status = "pass" if delta <= allowed else "fail"
-    return {
-        "status": status,
-        "expected": expected,
-        "delta": round(delta, 2),
-        "allowed": round(allowed, 2),
-    }
-
-
 _KEY_METRICS = [
     "pitch.median",
     "pitch.mean",
@@ -355,7 +286,42 @@ def get_run_results(
     suite = ""
     if isinstance(metadata, dict):
         suite = str(metadata.get("suite", ""))
-    baseline_index = _find_latest_baseline(suite) if suite else None
+    baseline_name = None
+    baseline_index = None
+    comparison = None
+    tolerance_provenance: dict[str, str] = {}
+    tolerances = {}
+    if suite:
+        suite = _normalize_suite(suite)
+        corridor = metadata.get("corridor", "off")
+        baseline_name = latest_blessed_baseline(suite, corridor=corridor)
+        manifest = get_suite_manifest(suite)
+        tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+        tolerance_provenance = {
+            key: "manifest override" if key in manifest.metric_tolerances else "global"
+            for key in tolerances
+        }
+        if baseline_name:
+            try:
+                comparison = compare_to_baseline(
+                    RUNS_DIR / run_id,
+                    baseline_name,
+                    suite_name=suite,
+                    subset=metadata.get("subset", "all"),
+                )
+                baseline_rows = json.loads(
+                    (baseline_dir(baseline_name, suite) / "results.json").read_text()
+                )
+            except (OSError, ValueError) as exc:
+                raise RaisedApiError(
+                    ApiError(
+                        code=CODE_BENCHMARK_RUN_CORRUPT,
+                        message="Benchmark comparison could not be evaluated",
+                        status=500,
+                        details={"baseline_id": baseline_name},
+                    )
+                ) from exc
+            baseline_index = {row["entry_id"]: row for row in baseline_rows}
 
     rows = []
     for row in results:
@@ -371,9 +337,35 @@ def get_run_results(
             expected = None
             if baseline_row:
                 expected = _get_metric_value(baseline_row.get("result", {}), key)
+            metric_findings = [
+                finding
+                for finding in (comparison["failures"] if comparison else [])
+                if finding.get("entry_id") == eid and finding.get("metric") == key
+            ]
+            skipped = any(
+                key in cast(list[str], finding.get("affected_metrics", []))
+                for finding in (
+                    [*comparison["warnings"], *comparison.get("info", [])] if comparison else []
+                )
+                if finding.get("kind") == "comparator_skipped"
+            )
+            checked = (
+                expected is not None
+                and key in tolerances
+                and comparison is not None
+                and not skipped
+            )
+            status = "fail" if metric_findings else "pass" if checked else "unknown"
             metric_details[key] = {
                 "value": actual,
-                **_compute_metric_status(actual, expected, key),
+                "status": status,
+                "expected": expected,
+                "delta": abs(actual - expected)
+                if actual is not None and expected is not None
+                else None,
+                "allowed": _allowed_delta(tolerances[key], expected)
+                if checked and expected is not None
+                else None,
             }
 
         rows.append(
@@ -382,6 +374,14 @@ def get_run_results(
                 "dataset": row.get("dataset"),
                 "bucket": row.get("bucket"),
                 "speaker_id": row.get("speaker_id"),
+                "status": (
+                    "fail"
+                    if comparison
+                    and any(finding.get("entry_id") == eid for finding in comparison["failures"])
+                    else "pass"
+                    if comparison
+                    else "unknown"
+                ),
                 "classifications": row.get("classifications", {}),
                 "summary": row.get("summary", ""),
                 "metrics": metrics,
@@ -398,6 +398,10 @@ def get_run_results(
         "results": rows,
         "failures": failures,
         "has_baseline": baseline_index is not None,
+        "baseline_id": baseline_name,
+        "comparison": comparison,
+        "tolerance_provenance": tolerance_provenance,
+        "missing_value_policy": MISSING_VALUE_POLICY,
     }
     if failures_corrupt:
         response["failures_corrupt"] = True

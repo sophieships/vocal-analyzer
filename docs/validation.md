@@ -9,7 +9,19 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ## Evidence tiers
 
+Metric-key tables are checked against `summaries/evidence_tiers.py` in CI.
+Evidence reflects the documented corpus scope, never tolerance membership.
+
 ### Externally anchored
+
+| Metric key | Evidence tier |
+| --- | --- |
+| `f0` | externally anchored |
+| `f1_median` | externally anchored |
+| `f2_median` | externally anchored |
+| `f3_median` | externally anchored |
+| `jitter_local` | externally anchored |
+| `shimmer_local` | externally anchored |
 
 - Pitch has a gold-standard acoustic anchor through PTDB-TUG: selected
   microphone recordings across female and male speaker partitions are compared
@@ -42,6 +54,10 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ### Externally validated perception
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `voice_quality_perception` | externally validated perception |
+
 - PVQD v4 supplies published human CAPE-V and GRBAS ratings for 296
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
@@ -56,6 +72,25 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   screening, clinical, or outcome validation.
 
 ### Continuity-tested
+
+| Metric key | Evidence tier |
+| --- | --- |
+| `cpps_db` | continuity-tested |
+| `f4_median` | continuity-tested |
+| `formant_ceiling_hz` | continuity-tested |
+| `formant_dispersion` | continuity-tested |
+| `hnr_db` | continuity-tested |
+| `intensity` | continuity-tested |
+| `per_vowel_formants` | continuity-tested |
+| `percentage_voiced` | continuity-tested |
+| `pitch_expressiveness` | continuity-tested |
+| `pitch_range` | continuity-tested |
+| `sibilant_cog` | continuity-tested |
+| `sibilant_kurtosis` | continuity-tested |
+| `sibilant_skewness` | continuity-tested |
+| `sibilant_spread` | continuity-tested |
+| `voice_quality` | continuity-tested |
+| `vtl_cm` | continuity-tested |
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
@@ -96,12 +131,32 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ### Descriptive only
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `alpha_ratio` | descriptive only |
+| `duration_seconds` | descriptive only |
+| `f0_distribution` | descriptive only |
+| `f0_tilt_coherence` | descriptive only |
+| `hammarberg_index` | descriptive only |
+| `num_voiced_frames` | descriptive only |
+| `per_vowel_coverage` | descriptive only |
+| `pitch_dynamism_quotient` | descriptive only |
+| `sample_rate` | descriptive only |
+| `spectral_slope` | descriptive only |
+
 - F0 / spectral-tilt coherence and distribution summaries are contextual
   acoustic cues, not validated gender-perception predictors.
-- CPPS, alpha ratio, Hammarberg index, and spectral slope are descriptive
+- Alpha ratio, Hammarberg index, and spectral slope are descriptive
   timbre cues unless a future comparator lane explicitly anchors them.
 ### Experimental
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `residual_h1_db` | experimental |
+| `speaker_similarity` | experimental |
+
+- Residual H1 is an experimental descriptive cue; a drift tolerance does not
+  establish external validity.
 - Speaker similarity is a user-enrolled tracking cue, not speaker verification.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
