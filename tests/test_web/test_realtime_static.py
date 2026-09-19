@@ -88,7 +88,8 @@ def test_realtime_exercise_controls_are_rendered_and_styled() -> None:
 
 @pytest.mark.requires_node
 def test_realtime_dashboard_discard_clears_readouts_and_ignores_late_packets() -> None:
-    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    source = ((STATIC_DIR / "practice-logic.js").read_text()
+              + (STATIC_DIR / "realtime-dashboard.js").read_text())
     script = textwrap.dedent(
         f"""
         const elements = new Map();
@@ -244,7 +245,8 @@ def test_realtime_dashboard_exercise_slot_says_recording_while_running() -> None
     for the whole take — even while a session recorded. The idle label is
     derived from the transport now: "recording" while running, "live preview"
     once torn down (discard resets running state before the readouts)."""
-    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    source = ((STATIC_DIR / "practice-logic.js").read_text()
+              + (STATIC_DIR / "realtime-dashboard.js").read_text())
     script = textwrap.dedent(
         f"""
         const elements = new Map();
@@ -378,7 +380,8 @@ def test_realtime_dashboard_exercise_slot_says_recording_while_running() -> None
 
 @pytest.mark.requires_node
 def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
-    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    source = ((STATIC_DIR / "practice-logic.js").read_text()
+              + (STATIC_DIR / "realtime-dashboard.js").read_text())
     script = textwrap.dedent(
         f"""
         const elements = new Map();
@@ -495,7 +498,8 @@ def test_realtime_dashboard_locks_exercise_selector_while_running() -> None:
 
 @pytest.mark.requires_node
 def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> None:
-    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    source = ((STATIC_DIR / "practice-logic.js").read_text()
+              + (STATIC_DIR / "realtime-dashboard.js").read_text())
     script = textwrap.dedent(
         f"""
         const elements = new Map();
@@ -619,6 +623,7 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
                   status: {{}},
                   exercise: {{
                     exercise_id: 'constant-pitch',
+                    metric: 'pitch_hz',
                     observed_value: null,
                     target_value: 180,
                     error: null,
@@ -635,6 +640,7 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
                   status: {{}},
                   exercise: {{
                     exercise_id: 'constant-pitch',
+                    metric: 'pitch_hz',
                     observed_value: 181,
                     target_value: 180,
                     error: 1,
@@ -649,6 +655,7 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
                   status: {{}},
                   exercise: {{
                     exercise_id: 'constant-pitch',
+                    metric: 'pitch_hz',
                     observed_value: 199,
                     target_value: 180,
                     error: 19,
@@ -698,8 +705,8 @@ def test_realtime_dashboard_sends_selected_exercise_and_summarizes_session() -> 
 
     assert result["selected"] == "constant-pitch"
     assert result["options"] == 2
-    assert result["score"] == "50%"
-    assert "mean error 10.0" in result["detail"]
+    assert result["score"] == "0%"  # First voiced frame is excluded by the onset gate.
+    assert "mean error 19.0" in result["detail"]
     assert result["noSignalScore"] == "--"
     assert result["noSignalDetail"] == "live_preview, unvoiced"
 
@@ -1282,7 +1289,8 @@ def test_rolling_window_label_reads_from_config_not_a_hardcode() -> None:
     read the real value the session echoes (RealtimeConfig.rolling_window_s on
     `started`, and each packet's rolling.window_duration_s), not a hardcoded
     "2.0 s window" that would lie for a session started with another window."""
-    source = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    source = ((STATIC_DIR / "practice-logic.js").read_text()
+              + (STATIC_DIR / "realtime-dashboard.js").read_text())
 
     # The label is derived, and the two former hardcodes are gone.
     assert "function windowLabel()" in source

@@ -166,7 +166,7 @@ def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
     assert loaded[0].median_pitch_hz is None
 
 
-def test_records_capped_at_max(tmp_path: Path) -> None:
+def test_records_capped_at_max(tmp_path: Path, caplog) -> None:
     path = tmp_path / "practice.json"
     # Strictly increasing, non-wrapping timestamps so eviction order is exact:
     # i -> 00:MM:SS is unique and monotonic for i < 3600.
@@ -184,6 +184,8 @@ def test_records_capped_at_max(tmp_path: Path) -> None:
     assert ids[0] == f"r{MAX_RECORDS + 4}"  # newest survivor, listed first
     assert ids[-1] == "r5"  # first survivor after the 5 oldest are evicted
     assert "r0" not in ids and "r4" not in ids  # the 5 oldest are gone
+    assert load_practice_records(path)[0].retention_dropped_count == 1
+    assert caplog.text.count("drops 1 oldest records") == 5
 
 
 def test_record_rejects_unpaired_target_band() -> None:
@@ -243,6 +245,10 @@ def test_practice_record_to_dict_shape() -> None:
         "duration_seconds",
         "percent_in_target",
         "exercise",
+        "exercise_id",
+        "exercise_adherence",
+        "dispersion_estimator",
+        "retention_dropped_count",
         "median_pitch_hz",
         "median_dispersion_hz",
         "target_low",

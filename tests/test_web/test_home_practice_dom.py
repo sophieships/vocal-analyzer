@@ -953,3 +953,9 @@ def _save_button(dom: str) -> str:
     match = re.search(r"<button[^>]*>Save to practice log</button>", dom)
     assert match is not None, "Save to practice log button not found in recap"
     return match.group(0)
+
+
+def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
+    html = rendered_scenarios["practice_exercise_saved.json"]
+    assert "exercise adherence" in html
+    assert "100%" in html

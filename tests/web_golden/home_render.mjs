@@ -149,6 +149,7 @@ function makeFetchStub(bodies, controls) {
     [/\/api\/v1\/docs-links/, "docsLinks"],
     [/\/api\/v1\/practice-records/, "practiceRecords"],
     [/\/api\/v1\/sessions\/similarity-trajectory/, "similarityTrajectory"],
+    [/\/api\/v1\/targets/, "sessions"],
     [/\/api\/v1\/sessions/, "sessions"],
     [/\/api\/v1\/references/, "references"],
     [/\/api\/v1\/preferences/, "preferences"],
@@ -469,7 +470,8 @@ function drivePracticePackets(window, seed) {
     // every consumer reads the take's frozen pair through takeBands(), and
     // scenarios that mutate the live bands mid-stream (see midStream below)
     // pin that the frozen pair keeps governing scoring AND display.
-    state.take = {
+    if (seed.exercise) hooks.freezeTake();
+    else state.take = {
       target: state.target,
       resonanceTarget: state.resonanceTarget,
       targetLoadFailed: state.targetLoadFailed,
@@ -495,6 +497,11 @@ function drivePracticePackets(window, seed) {
   if (seed.finish) {
     state.stoppedAtMs = state.startMs + (seed.durationSeconds || 0) * 1000;
     hooks.finishSession();
+    if (seed.expectedSummary) {
+      for (const [key, expected] of Object.entries(seed.expectedSummary)) {
+        if (state.lastSummary[key] !== expected) throw new Error(key + ': ' + state.lastSummary[key] + ' != ' + expected);
+      }
+    }
   }
 }
 

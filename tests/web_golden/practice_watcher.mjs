@@ -104,6 +104,7 @@ function makeFetchStub(bodies, probeResponders) {
     [/\/api\/v1\/config/, "config"],
     [/\/api\/v1\/docs-links/, "docsLinks"],
     [/\/api\/v1\/practice-records/, "practiceRecords"],
+    [/\/api\/v1\/targets/, "sessions"],
     [/\/api\/v1\/sessions/, "sessions"],
     [/\/api\/v1\/references/, "references"],
     [/\/api\/v1\/preferences/, "preferences"],

@@ -106,3 +106,22 @@ Then choose **Discard** or **Save to practice log**. Saved takes appear on
 [Home](/docs/home) in your recordings stream and progress chart. In a guided
 session, saving files the take and moves you to the next rung. A dropped
 connection mid-take still keeps the take — the recap is computed locally.
+
+
+### Saved scores and retention
+
+Free practice reports the percentage of eligible pitch samples inside your goal
+band. Exercise takes instead use the exercise's full target span plus tolerance
+for the band summary, and also save **exercise adherence**: the percentage of
+scored frames within tolerance of the moving contour. The exercise ID and that
+same live adherence percentage stay with the saved take. Pitch onset and ambiguous
+frames are excluded consistently from adherence on both live surfaces.
+
+Live resonance uses the `live_lpc_f1_f3_v1` estimator, recorded with each take;
+offline profile resonance bands are not applied to this live estimate. Exercises
+whose live estimate is not calibrated to their offline target remain unscored.
+The pitch ring and trace expand to include high exercise targets.
+
+The practice log retains the newest 500 records. A save that exceeds this limit
+reports how many oldest records were removed, and the server logs a warning.
+Studio loads every session page, so older sessions remain available for Compare.

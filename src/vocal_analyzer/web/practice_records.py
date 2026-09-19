@@ -20,7 +20,7 @@ import math
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock
 
@@ -46,6 +46,10 @@ class PracticeRecord:
     # no percentage rather than a fabricated one. Legacy records always have it.
     percent_in_target: float | None
     exercise: str | None = None
+    exercise_id: str | None = None
+    exercise_adherence: float | None = None
+    dispersion_estimator: str | None = None
+    retention_dropped_count: int = 0
     median_pitch_hz: float | None = None
     median_dispersion_hz: float | None = None
     target_low: float | None = None
@@ -109,6 +113,13 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             duration_seconds=_req_float(record["duration_seconds"]),
             percent_in_target=_opt_float(record.get("percent_in_target")),
             exercise=(None if record.get("exercise") is None else str(record["exercise"])),
+            exercise_id=None if record.get("exercise_id") is None else str(record["exercise_id"]),
+            exercise_adherence=_opt_float(record.get("exercise_adherence")),
+            dispersion_estimator=(
+                None if record.get("dispersion_estimator") is None
+                else str(record["dispersion_estimator"])
+            ),
+            retention_dropped_count=_opt_int(record.get("retention_dropped_count")) or 0,
             median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
             target_low=target_low,
@@ -192,6 +203,9 @@ _PAYLOAD_FIELDS = (
     "duration_seconds",
     "percent_in_target",
     "exercise",
+    "exercise_id",
+    "exercise_adherence",
+    "dispersion_estimator",
     "median_pitch_hz",
     "median_dispersion_hz",
     "target_low",
@@ -285,6 +299,9 @@ def append_practice_record(
     duration_seconds: float,
     percent_in_target: float | None,
     exercise: str | None = None,
+    exercise_id: str | None = None,
+    exercise_adherence: float | None = None,
+    dispersion_estimator: str | None = None,
     median_pitch_hz: float | None = None,
     median_dispersion_hz: float | None = None,
     target_low: float | None = None,
@@ -323,6 +340,9 @@ def append_practice_record(
         duration_seconds=float(duration_seconds),
         percent_in_target=None if percent_in_target is None else float(percent_in_target),
         exercise=exercise,
+        exercise_id=exercise_id,
+        exercise_adherence=exercise_adherence,
+        dispersion_estimator=dispersion_estimator,
         median_pitch_hz=median_pitch_hz,
         median_dispersion_hz=median_dispersion_hz,
         target_low=target_low,
@@ -350,6 +370,12 @@ def append_practice_record(
                             record_id,
                         )
                     return stored
+        dropped = max(0, len(existing) + 1 - MAX_RECORDS)
+        if dropped:
+            logger.warning(
+                "Practice retention limit %d drops %d oldest records.", MAX_RECORDS, dropped
+            )
+            record = replace(record, retention_dropped_count=dropped)
         existing.insert(0, record)
         trimmed = existing[:MAX_RECORDS]
         _persist_records(records_path, trimmed)
