@@ -96,7 +96,7 @@ File names use kebab case and match the slug (`first-analysis.md`
 serves at `/docs/first-analysis`).
 
 Edit Markdown sources under `docs/user/en/` and rebuild with `make docs`.
-`docs/user/build/` is generated output and should not be edited directly.
+`src/vocal_analyzer/web/docs/` is generated output and should not be edited directly.
 
 ## Internal links
 
@@ -121,3 +121,7 @@ Reference pages are skimmable, not read linearly. Aim for:
 
 Tutorial pages (getting started, first analysis) can run longer — they
 are read end to end.
+
+Wheel builds (including the Docker image) render this tree automatically through
+the Hatch build hook. Runtime docs are read as package resources. Run `make docs`
+after editing Markdown in an existing development environment.

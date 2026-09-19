@@ -2,7 +2,7 @@
 
 The Markdown → HTML render happens offline via ``scripts/build_docs.py``
 (wired into ``make docs``). At request time this module just reads files
-from ``docs/user/build/en/`` and ships them as ``text/html``. Keeping the
+from packaged ``web/docs/en/`` and ships them as ``text/html``. Keeping the
 rendering out of the hot path is what lets the ``mistune`` dependency live
 in the ``docs`` dependency group instead of the production ``web`` extra.
 """
@@ -11,15 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
+from importlib.resources import files
 
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DOCS_BUILD_DIR = REPO_ROOT / "docs" / "user" / "build" / "en"
+DOCS_BUILD_DIR = files("vocal_analyzer").joinpath("web", "docs", "en")
 
 _SLUG_ALLOWED = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
 
@@ -61,7 +60,7 @@ def _serve_slug(slug: str) -> Response:
     # On a fresh checkout the build output doesn't exist yet. Show a hint
     # for the landing page only — unknown slugs must still 404 so typos
     # and crawlers don't all resolve to the same placeholder page.
-    if slug == "index" and not DOCS_BUILD_DIR.exists():
+    if slug == "index" and not DOCS_BUILD_DIR.is_dir():
         return HTMLResponse(_PLACEHOLDER_HTML)
 
     return JSONResponse({"error": "Unknown docs page"}, status_code=404)

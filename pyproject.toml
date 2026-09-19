@@ -39,8 +39,11 @@ perception = [
 vocal-analyzer = "vocal_analyzer.cli.app:app"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "mistune>=3.0", "PyYAML>=6.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.hooks.custom]
+path = "scripts/hatch_build.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vocal_analyzer", "benchmarks"]

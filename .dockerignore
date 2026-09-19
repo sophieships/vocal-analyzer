@@ -76,3 +76,17 @@ docker-compose.yml
 # hatchling reads it during wheel build to populate package metadata.
 *.md
 !README.md
+
+# Inputs for the wheel documentation build hook.
+!scripts/
+!scripts/build_docs.py
+!scripts/hatch_build.py
+!docs/
+!docs/user/
+!docs/user/**
+!docs/user/**/*.md
+
+# Required wheel force-includes, also used by the benchmark dashboard.
+!benchmarks/perception/pvqd_voice_quality_v1_report.json
+!benchmarks/validation/pvqd_rated_manifest_v1.json
+!src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json

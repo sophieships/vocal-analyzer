@@ -129,7 +129,7 @@ flowchart TB
     RT --> Realtime
     RT --> Storage
     Bench --> BenchArt[(benchmarks/.artifacts + baselines)]
-    DocsR --> UserDocs[(docs/user/build)]
+    DocsR --> UserDocs[(packaged web/docs)]
     Engine --> Models
     Realtime --> Models
     Summaries --> Models
@@ -438,7 +438,7 @@ docs router wins `/docs` before the catch-all static mount:
 | `web/references_api.py:references_router` | `/api/v1` | Speaker-reference listing, creation, deletion, and the compatibility alias. |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | **Read-only** regression/perf dashboard data from `benchmarks/.artifacts` and committed baselines. Never drives analysis; guards run-id parsing against path traversal. |
 | `web/realtime_api.py:realtime_router` | `/api/v1` | The live-mic WebSocket (§7c). |
-| `web/docs_router.py:docs_router` | (none) | Serves the pre-rendered user-docs site from `docs/user/build/en`. |
+| `web/docs_router.py:docs_router` | (none) | Serves the pre-rendered user-docs site from `src/vocal_analyzer/web/docs/en`. |
 
 Static assets are served by `RevalidatingStaticFiles` at `/` with `html=True`
 (no-cache revalidation so a redeployed bundle is picked up).

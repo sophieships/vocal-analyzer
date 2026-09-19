@@ -168,8 +168,8 @@ check-openapi: ## Verify the committed OpenAPI artifact is current
 
 .PHONY: transcription-smoke
 transcription-smoke: ## Transcribe a committed fixture with faster-whisper tiny
-	uv sync --extra transcribe
-	uv run python -c "from pathlib import Path; from vocal_analyzer.engine.transcription import transcribe_audio; result = transcribe_audio(Path('spikes/fixtures/cmu-slt-a0001.wav'), model_name='tiny'); assert result.full_text, 'faster-whisper returned an empty transcript'; assert result.segments, 'faster-whisper returned no word segments'; print(f'OK: {len(result.segments)} segments')"
+	uv sync --inexact --extra transcribe
+	uv run --no-sync python -c "from pathlib import Path; from vocal_analyzer.engine.transcription import transcribe_audio; result = transcribe_audio(Path('spikes/fixtures/cmu-slt-a0001.wav'), model_name='tiny'); assert result.full_text, 'faster-whisper returned an empty transcript'; assert result.segments, 'faster-whisper returned no word segments'; print(f'OK: {len(result.segments)} segments')"
 
 .PHONY: bench
 bench: ## Run the benchmark harness (takes 5-10 min)

@@ -5383,3 +5383,35 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+@pytest.mark.parametrize(
+    ("handler", "dto", "payload", "persistence"),
+    [
+        ("update_config", "ConfigUpdate", {}, "persist_config_update"),
+        ("update_preferences", "PreferencesPatch", {}, "persist_preferences_patch"),
+        ("create_practice_record", "PracticeRecordCreate",
+         {"duration_seconds": 1, "exercise": "test"},
+         "append_practice_record"),
+    ],
+)
+def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistence, monkeypatch):
+    import asyncio
+    import threading
+
+    from vocal_analyzer.web import api
+
+    class WorkerReachedError(Exception):
+        pass
+
+    loop_thread = threading.get_ident()
+    worker_threads = []
+
+    def persist(**kwargs):
+        worker_threads.append(threading.get_ident())
+        raise WorkerReachedError
+
+    monkeypatch.setattr(api, persistence, persist)
+    with pytest.raises(WorkerReachedError):
+        asyncio.run(getattr(api, handler)(getattr(api, dto)(**payload)))
+    assert worker_threads and worker_threads[0] != loop_thread

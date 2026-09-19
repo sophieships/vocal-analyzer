@@ -74,3 +74,61 @@ def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> Non
 
     git_offenders = [n for n in names if n.endswith(("/.gitignore", "/.gitkeep"))]
     assert not git_offenders, f"git placeholder files leaked into wheel: {git_offenders}"
+
+    assert "vocal_analyzer/web/docs/en/index.html" in names
+    _check_installed_wheel(wheels[0], tmp_path)
+
+
+def _check_installed_wheel(wheel: Path, tmp_path: Path) -> None:
+    import os
+    import socket
+
+    from scripts.check_packaged_docs import check
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    venv = outside / "venv"
+    subprocess.run(["uv", "venv", str(venv)], check=True, cwd=outside)
+    python = venv / "bin" / "python"
+    subprocess.run(
+        ["uv", "pip", "install", "--python", str(python), f"{wheel}[web]"],
+        check=True,
+        cwd=outside,
+    )
+    env = {key: value for key, value in os.environ.items() if key != "PYTHONPATH"}
+    for key in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"):
+        env[key] = str(outside / key)
+    subprocess.run(
+        [
+            str(python),
+            "-c",
+            "from benchmarks import paths; "
+            "assert not paths.IS_CHECKOUT; "
+            "assert 'site-packages' not in str(paths.ARTIFACTS_DIR); "
+            "paths.ensure_layout()",
+        ],
+        check=True,
+        cwd=outside,
+        env=env,
+    )
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    server = subprocess.Popen(
+        [
+            str(python),
+            "-m",
+            "uvicorn",
+            "vocal_analyzer.web.app:create_app",
+            "--factory",
+            "--port",
+            str(port),
+        ],
+        cwd=outside,
+        env=env,
+    )
+    try:
+        check(f"http://127.0.0.1:{port}")
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
