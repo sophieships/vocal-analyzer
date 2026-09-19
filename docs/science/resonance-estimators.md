@@ -59,3 +59,9 @@ above-ceiling period; weaker short-lag noise must not veto breathy speech.
 Below 16 kHz, timeline and word-formant extraction omit formants, matching the
 analysis summary. Per-vowel analysis stores its selected Burg ceiling; word
 extraction receives the prepared workspace ceiling even if no vowel survives.
+
+Per-vowel aggregate F1–F3 and coverage evidence use method version 2 because
+real-grid voicing changes segment selection. Top-level F1–F3 aliases carry
+version 2 only when they expose the per-vowel aggregate. Whole-recording F1–F4,
+dispersion, and VTL retain method 1. The separately named live and timeline
+estimator IDs start at version 1; neither replaces offline history values.
