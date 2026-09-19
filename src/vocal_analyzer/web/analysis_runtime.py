@@ -1012,7 +1012,7 @@ def _run_analysis(
             analysis_kwargs["speaker_embedding"] = session_embedding
         result = run_workspace_analysis(workspace, **analysis_kwargs)
         analysis_payload = result.to_dict()
-        selected_formant_ceiling = result.formants.formant_ceiling_hz
+        selected_formant_ceiling = workspace.selected_formant_ceiling_hz
         pitch_median = result.pitch.median
 
         if not _update_job(job_id, progress="Building timeline data..."):

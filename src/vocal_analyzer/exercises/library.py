@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 EXERCISE_LIBRARY_SCHEMA_VERSION: Final[str] = "exercise-library-v1"
 SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
 
+# Synthetic cross-estimator calibration: max |live - offline| = 524.7 Hz.
+# Round up to 550 Hz for diagnostics only. Such a broad envelope cannot
+# justify training success, so the cross-estimator exercise is unscored.
+RESONANCE_TARGET_TOLERANCE_HZ: Final[float] = 550.0
+
 # Neutral reference midpoint (formant-dispersion Hz) used ONLY to pick which
 # drill a guided plan leans toward — never rendered, never scored, never a
 # pass/fail threshold. A recent resonance median below it nudges the plan toward
@@ -129,12 +134,14 @@ def build_exercise_library(
             kind="resonance_target",
             metric="formant_dispersion_hz",
             duration_s=10.0,
-            tolerance=90.0,
+            tolerance=RESONANCE_TARGET_TOLERANCE_HZ,
+            scoring_enabled=False,
             targets=(
                 ExerciseTargetPoint(0.0, resonance),
                 ExerciseTargetPoint(10.0, resonance),
             ),
-            summary="Track the live resonance proxy near your recent baseline.",
+            summary="Explore live F1-F3 spacing without a score; "
+            "offline baselines are not calibrated.",
             cue="Keep the sound bright and forward — imagine the tone landing behind "
             "your top teeth, in a smaller, sunnier space.",
         ),

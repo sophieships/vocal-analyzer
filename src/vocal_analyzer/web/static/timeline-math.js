@@ -74,6 +74,8 @@
     return out;
   }
 
+  // timeline_burg_f1_f3_v1: descriptive F1–F3 spacing, distinct from
+  // whole-recording F1–F4 OLS. Three ordered formants are mandatory.
   // Per-frame resonance contour derived from the formant tracks. Keep this in
   // the shared math module so the single-session timeline and A/B overlay use
   // the same definition instead of growing subtly different client formulas.
@@ -84,8 +86,8 @@
       var row = rows[i];
       var time = row[0], f1 = row[1], f2 = row[2], f3 = row[3];
       var value = null;
-      if (f1 != null && f3 != null) value = (f3 - f1) / 2;
-      else if (f1 != null && f2 != null) value = f2 - f1;
+      if (Number.isFinite(f1) && Number.isFinite(f2) && Number.isFinite(f3)
+          && 0 < f1 && f1 < f2 && f2 < f3) value = (f3 - f1) / 2;
       out.push([time, value]);
     }
     return out;
@@ -216,6 +218,7 @@
   }
 
   root.vaTimelineMath = {
+    dispersionEstimator: "timeline_burg_f1_f3_v1",
     movingMedian: movingMedian,
     bridgeGaps: bridgeGaps,
     formantDispersion: formantDispersion,

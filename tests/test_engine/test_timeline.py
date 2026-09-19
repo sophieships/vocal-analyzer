@@ -390,3 +390,13 @@ def test_extract_timeline_handles_fully_silent_audio() -> None:
     assert result.formant_tracks
     assert all(f1 is None and f2 is None and f3 is None for _, f1, f2, f3 in result.formant_tracks)
     assert all(f0 is None for _, f0 in result.pitch_contour)
+
+
+def test_low_sample_rate_never_prepares_formants(monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("low-rate timeline must not construct Burg formants")
+
+    monkeypatch.setattr(timeline_module, "prepare_formant_analysis", forbidden)
+    timeline = extract_timeline(_make_sound(sr=8000))
+    assert timeline.formant_tracks == []
+    assert timeline.pitch_contour

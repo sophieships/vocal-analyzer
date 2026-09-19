@@ -60,7 +60,7 @@
     // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
     // side's copy covers both takes.
     var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
-    var range = side[rangeKey];
+    var range = laneKey === "pitch" ? side[rangeKey] : null;
     if (range) {
       ["masculine", "androgynous", "feminine"].forEach(function (name) {
         var band = range[name];
@@ -213,8 +213,8 @@
       targetFor(this.model, "pitch"), palette
     );
     this._lane(
-      { key: "dispersion", y: 148, h: 78, label: "RESONANCE · formant dispersion (Hz)" },
-      seriesA, seriesB, targetFor(this.model, "resonance"), palette
+      { key: "dispersion", y: 148, h: 78, label: "RESONANCE · F1–F3 spacing (Hz)" },
+      seriesA, seriesB, null, palette
     );
   };
 

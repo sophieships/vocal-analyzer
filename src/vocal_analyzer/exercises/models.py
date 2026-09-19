@@ -36,6 +36,7 @@ ExerciseReasonCode: TypeAlias = Literal[
     "live_preview",
     "pitch_ambiguous",
     "experimental_resonance",
+    "uncalibrated_estimator",
 ]
 
 VALID_EXERCISE_KINDS: Final[tuple[ExerciseKind, ...]] = (
@@ -68,6 +69,7 @@ VALID_EXERCISE_REASONS: Final[tuple[ExerciseReasonCode, ...]] = (
     "live_preview",
     "pitch_ambiguous",
     "experimental_resonance",
+    "uncalibrated_estimator",
 )
 
 
@@ -166,11 +168,13 @@ class ExerciseDefinition:
     # Ladder position (warmup/drill/phrase/carryover). Defaults to ``drill`` so
     # every pre-existing exercise stays a drill without a call-site change.
     stage_kind: StageKind = "drill"
+    scoring_enabled: bool = True
     schema_version: str = EXERCISE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
         if self.schema_version != EXERCISE_SCHEMA_VERSION:
             raise ValueError(f"schema_version must be {EXERCISE_SCHEMA_VERSION!r}")
+        _boolean("scoring_enabled", self.scoring_enabled)
         if not self.id:
             raise ValueError("id must be non-empty")
         if not self.title:
@@ -205,6 +209,7 @@ class ExerciseDefinition:
             "summary": self.summary,
             "cue": self.cue,
             "stage_kind": self.stage_kind,
+            "scoring_enabled": self.scoring_enabled,
         }
 
     @classmethod
@@ -221,6 +226,7 @@ class ExerciseDefinition:
             duration_s=_finite("duration_s", data["duration_s"]),
             tolerance=_finite("tolerance", data["tolerance"]),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
+            scoring_enabled=_boolean("scoring_enabled", data.get("scoring_enabled", True)),
             summary=str(data.get("summary", "")),
             cue=str(data.get("cue", "")),
             # Legacy payloads (pre-ladder) carry no stage_kind — default to drill.

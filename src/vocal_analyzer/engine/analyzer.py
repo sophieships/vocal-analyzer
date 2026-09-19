@@ -298,7 +298,8 @@ def _build_resonance_evidence(
     has_formant_dispersion: bool,
 ) -> MetricEvidence:
     """Resonance confidence: 'unavailable' below the 16 kHz skip threshold or
-    when formant dispersion is missing, otherwise 'high' downgraded once per
+    when whole-recording formant dispersion is missing (including per-vowel-only
+    analysis), otherwise 'high' downgraded once per
     stacked caveat via ``_downgrade``."""
     resonance_reasons: list[str] = []
     resonance_confidence: ConfidenceLevel

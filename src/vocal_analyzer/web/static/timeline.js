@@ -2,7 +2,7 @@
  * Canvas timeline — the legible redesign.
  *
  * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
- * RESONANCE (formant dispersion in Hz). Each lane has a real Hz axis in the
+ * RESONANCE (F1-F3 spacing in Hz). Each lane has a real Hz axis in the
  * left margin and a shaded band — the user's resolved target band when the
  * payload carries one, else the feminine reference band. A thin waveform sits
  * on top and word labels at the bottom; an amber playhead (triangle marker +
@@ -19,9 +19,8 @@
  * flicker; decision #3: canvas downsample/smooth + axis overlay).
  *
  * The dispersion contour is derived in the client from the per-frame formant
- * tracks (mean adjacent-formant spacing ≈ (F3−F1)/2), which tracks the rigorous
- * whole-recording dispersion headline; the backend exposes formant tracks, not
- * a per-frame dispersion series.
+ * tracks ((F3-F1)/2 with all three formants required). This descriptive proxy
+ * differs from whole-recording F1-F4 OLS and has no population or target bands.
  */
 
 // Theme palette. The values below are the dark-theme fallbacks (canvas can't
@@ -215,7 +214,7 @@ class TimelineRenderer {
     this.tracks = {
       waveform: { y: 4, h: 40, label: "WAVEFORM" },
       pitch: { y: 56, h: 92, label: "PITCH · Hz" },
-      disp: { y: 164, h: 92, label: "RESONANCE · formant dispersion (Hz)" },
+      disp: { y: 164, h: 92, label: "RESONANCE · F1–F3 spacing (Hz)" },
       words: { y: 268, h: 28, label: "WORDS" },
     };
     this.totalHeight = 304;
@@ -366,12 +365,9 @@ class TimelineRenderer {
     );
     this._drawLane(
       ctx, w, this.tracks.disp, grids && grids.disp,
-      this.ranges && this.ranges.formant_dispersion,
+      null,
       TL.disp,
-      this._laneBand(
-        this.ranges && this.ranges.formant_dispersion,
-        this.targets && this.targets.resonance
-      ),
+      null,
       true
     );
     this._drawWords(ctx, w);
