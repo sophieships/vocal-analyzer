@@ -28,6 +28,7 @@ remain continuous. A version mismatch is not evidence of progress or regression.
 
 Benchmark baseline rows explicitly record the producing version, including version 1
 on pre-versioning committed baselines (no numerical reblessing). Baseline comparison
-reports a method mismatch and skips numerical drift checks for affected fields;
-other checks remain active. Review scientific drift before generating and blessing
+reports a method mismatch as a warning and still applies every tolerance check, so a
+method change that moves a value past tolerance fails until the baseline is reblessed.
+Review scientific drift before generating and blessing
 new versioned baselines. Normalization preserves method metadata.

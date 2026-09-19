@@ -284,6 +284,7 @@ def test_control_metadata_adds_stressor_and_warning_contract() -> None:
     assert metadata["expected_warnings"] == frozenset(
         {
             "heuristic_detector",
+            "incompatible_model",
             "low_snr",
             "sibilant_low_coverage",
             "speaker_similarity_disabled",

@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
@@ -282,6 +282,10 @@ def get_run_results(
             ),
         )
 
+    failures_raw = _read_run_json(run_id, "failures.json")
+    failures_corrupt = failures_raw is _CORRUPT
+    failures = failures_raw if isinstance(failures_raw, list) else []
+
     metadata = _read_run_json(run_id, "metadata.json")
     suite = ""
     if isinstance(metadata, dict):
@@ -301,7 +305,9 @@ def get_run_results(
             key: "manifest override" if key in manifest.metric_tolerances else "global"
             for key in tolerances
         }
-        if baseline_name:
+        # compare_to_baseline reads failures.json itself, so an unparseable one
+        # would abort the whole response; report it and serve the rest instead.
+        if baseline_name and not failures_corrupt:
             try:
                 comparison = compare_to_baseline(
                     RUNS_DIR / run_id,
@@ -342,19 +348,7 @@ def get_run_results(
                 for finding in (comparison["failures"] if comparison else [])
                 if finding.get("entry_id") == eid and finding.get("metric") == key
             ]
-            skipped = any(
-                key in cast(list[str], finding.get("affected_metrics", []))
-                for finding in (
-                    [*comparison["warnings"], *comparison.get("info", [])] if comparison else []
-                )
-                if finding.get("kind") == "comparator_skipped"
-            )
-            checked = (
-                expected is not None
-                and key in tolerances
-                and comparison is not None
-                and not skipped
-            )
+            checked = expected is not None and key in tolerances and comparison is not None
             status = "fail" if metric_findings else "pass" if checked else "unknown"
             metric_details[key] = {
                 "value": actual,
@@ -388,10 +382,6 @@ def get_run_results(
                 "metric_details": metric_details,
             }
         )
-
-    failures_raw = _read_run_json(run_id, "failures.json")
-    failures_corrupt = failures_raw is _CORRUPT
-    failures = failures_raw if isinstance(failures_raw, list) else []
 
     response: dict[str, Any] = {
         "run_id": run_id,

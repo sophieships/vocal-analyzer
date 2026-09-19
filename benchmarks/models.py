@@ -446,7 +446,6 @@ class ComparatorSkippedFinding(TypedDict):
 
     entry_id: str
     kind: Literal["comparator_skipped"]
-    affected_metrics: NotRequired[list[str]]
     reason: str
     comparator: NotRequired[str]
     status: NotRequired[str]
@@ -638,15 +637,12 @@ def comparator_skipped_finding(
     reason: str,
     comparator: str | None = None,
     status: str | None = None,
-    affected_metrics: list[str] | None = None,
 ) -> ComparatorSkippedFinding:
     finding: ComparatorSkippedFinding = {
         "entry_id": entry_id,
         "kind": "comparator_skipped",
         "reason": reason,
     }
-    if affected_metrics is not None:
-        finding["affected_metrics"] = affected_metrics
     if comparator is not None:
         finding["comparator"] = comparator
     if status is not None:

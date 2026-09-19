@@ -64,21 +64,30 @@ def test_formant_correction_db_non_trivial_reference_value() -> None:
 
 
 @pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
-def test_formant_correction_db_returns_zero_for_bad_bandwidth(
+def test_formant_correction_db_returns_none_for_bad_bandwidth(
     bandwidth: float | None,
 ) -> None:
-    assert _formant_correction_db(500.0, 600.0, bandwidth, sample_rate_hz=16000.0) == 0.0
+    assert _formant_correction_db(500.0, 600.0, bandwidth, sample_rate_hz=16000.0) is None
 
 
 def test_formant_correction_db_logs_debug_on_invalid_inputs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.DEBUG):
-        assert _formant_correction_db(500.0, None, None, sample_rate_hz=16000.0) == 0.0
-        assert _formant_correction_db(500.0, 600.0, 0.0, sample_rate_hz=16000.0) == 0.0
-        assert _formant_correction_db(500.0, 600.0, float("nan"), sample_rate_hz=16000.0) == 0.0
+        assert _formant_correction_db(500.0, None, None, sample_rate_hz=16000.0) is None
+        assert _formant_correction_db(500.0, 600.0, 0.0, sample_rate_hz=16000.0) is None
+        assert _formant_correction_db(500.0, 600.0, float("nan"), sample_rate_hz=16000.0) is None
 
     assert caplog.text.count("Formant correction skipped") == 3
+
+
+def test_correct_harmonic_amplitude_returns_none_when_a_bandwidth_is_missing() -> None:
+    assert (
+        _correct_harmonic_amplitude(
+            12.0, 500.0, [(500.0, 100.0), (1500.0, None)], sample_rate_hz=16000.0
+        )
+        is None
+    )
 
 
 def test_correct_harmonic_amplitude_subtracts_all_corrections() -> None:
@@ -172,9 +181,12 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
     assert result is not None
     assert result.raw_h1_h2_db == 7.0
 
-    # Independent conjugate-pole transfer-function reference at fs=44100.
+    # Independent conjugate-pole transfer-function reference at the canonical
+    # correction rate, which is not this 44.1 kHz Sound's own rate.
     def corrected(raw, harmonic, pairs):
-        return round(raw - sum(_reference_resonator_db(harmonic, f, b, 44100) for f, b in pairs), 2)
+        return round(
+            raw - sum(_reference_resonator_db(harmonic, f, b, 16000) for f, b in pairs), 2
+        )
 
     pairs = [(500, 100), (1500, 120)]
     h1 = corrected(10, 200, pairs)
@@ -184,6 +196,44 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
     )
     assert result.preferred_metric == "h1_a3"
     assert result.preferred_value() == result.h1_a3_db
+
+
+def test_extract_corrected_voice_quality_is_independent_of_the_input_sample_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Same harmonics and same formants, two input rates: the Iseli correction
+    # must not move the numbers, or preprocessed and --no-preprocess runs of one
+    # recording report different values under the same metric name.
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        lambda _spectrum, target_frequency_hz, **_kwargs: {
+            200.0: 10.0,
+            400.0: 3.0,
+            3000.0: 1.0,
+        }.get(round(target_frequency_hz, 1)),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
+    )
+
+    at_16k, at_44k = (
+        extract_corrected_voice_quality(
+            parselmouth.Sound(np.zeros(sample_rate), sampling_frequency=sample_rate),
+            pitch_median_hz=200.0,
+            formant=object(),
+            voiced_times=np.array([0.1, 0.2]),
+        )
+        for sample_rate in (16_000, 44_100)
+    )
+
+    assert at_16k is not None and at_44k is not None
+    assert at_16k.corrected_h1_h2_db == at_44k.corrected_h1_h2_db
+    assert at_16k.h1_a3_db == at_44k.h1_a3_db
 
 
 def test_extract_corrected_voice_quality_returns_none_for_h1_a3_without_f3(
