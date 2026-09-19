@@ -148,6 +148,7 @@ Options:
 - `--pitch-floor` - Pitch floor in Hz (default: 75.0)
 - `--pitch-ceiling` - Pitch ceiling in Hz (default: 600.0)
 - `--no-save` - Don't save to history
+- `--no-save-audio` - Save results without copying the recording into managed history storage
 - `--format, -f` - Output format: `rich` (default), `json`, `md`, or `html`
 - `--output, -o` - Output file path for `md` or `html` format (defaults to a sibling of the input file)
 - `--goal-profile` - Voice goal profile to overlay (see below)

@@ -772,7 +772,11 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append("<h3>Pitch (F0)</h3>\n<dl>\n")
     parts.append(f"<dt>Mean</dt><dd>{result.pitch.mean:.1f} Hz</dd>\n")
     parts.append(f"<dt>Median</dt><dd>{result.pitch.median:.1f} Hz</dd>\n")
-    range_str = f"{result.pitch.min:.1f} \u2013 {result.pitch.max:.1f} Hz"
+    range_str = next(
+        metric.formatted_value
+        for metric in build_metric_displays(result)
+        if metric.key == "pitch_range"
+    )
     parts.append(f"<dt>Range</dt><dd>{range_str}</dd>\n")
     expressiveness = (
         f"{result.pitch.std_dev_semitones:.1f} ST"

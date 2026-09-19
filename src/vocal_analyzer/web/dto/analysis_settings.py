@@ -24,15 +24,16 @@ from vocal_analyzer.engine.analyzer import (
     SibilantAnalysisMethod,
     SpeakerSimilarityMethod,
 )
+from vocal_analyzer.engine.constants import (
+    PITCH_CEILING_MAX,
+    PITCH_CEILING_MIN,
+    PITCH_FLOOR_MAX,
+    PITCH_FLOOR_MIN,
+)
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
 from vocal_analyzer.storage.enrollments import sanitize_name
 from vocal_analyzer.web.dto._base import BaseDTO
-
-PITCH_FLOOR_MIN = 40.0
-PITCH_FLOOR_MAX = 600.0
-PITCH_CEILING_MIN = 100.0
-PITCH_CEILING_MAX = 1200.0
 
 _TRUE_TOKENS = {"1", "true", "yes", "on"}
 _FALSE_TOKENS = {"0", "false", "no", "off"}

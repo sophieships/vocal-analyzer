@@ -23,3 +23,8 @@ LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 # information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
 # preferred. When no corrected metric is available, raw H1-H2 is suppressed.
 HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
+
+PITCH_FLOOR_MIN: Final[float] = 40.0
+PITCH_FLOOR_MAX: Final[float] = 600.0
+PITCH_CEILING_MIN: Final[float] = 100.0
+PITCH_CEILING_MAX: Final[float] = 1200.0

@@ -1,6 +1,6 @@
 """Tests for the transcribe CLI command."""
 
-import math
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -9,7 +9,6 @@ from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.cli.config import UserConfig
-from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis, select_formant_ceiling
 from vocal_analyzer.engine.transcription import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -48,6 +47,17 @@ def _stub_pitch_extraction():
         std_dev_semitones=1.2,
     )
     return pitch_result, voiced_info
+
+
+def _workspace(pitch_and_voiced):
+    pitch, voiced = pitch_and_voiced
+    return SimpleNamespace(
+        sound=MagicMock(),
+        pitch_result=pitch,
+        voiced_info=voiced,
+        selected_formant_ceiling_hz=5500.0,
+        formant_analysis=SimpleNamespace(formant=MagicMock()),
+    )
 
 
 def test_transcribe_whisper_not_installed(tmp_path):
@@ -96,19 +106,21 @@ def test_transcribe_json_output(tmp_path):
             return_value=mock_sound,
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(
-                PitchResult(
-                    mean=180.0,
-                    median=178.0,
-                    min=160.0,
-                    max=200.0,
-                    std_dev=10.0,
-                    range=40.0,
-                    percentage_voiced=1.0,
-                    std_dev_semitones=1.2,
-                ),
-                voiced_info,
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace(
+                (
+                    PitchResult(
+                        mean=180.0,
+                        median=178.0,
+                        min=160.0,
+                        max=200.0,
+                        std_dev=10.0,
+                        range=40.0,
+                        percentage_voiced=1.0,
+                        std_dev_semitones=1.2,
+                    ),
+                    voiced_info,
+                )
             ),
         ),
         patch(
@@ -177,8 +189,8 @@ def test_transcribe_uses_configured_default_model(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(pitch_result, voiced_info),
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace((pitch_result, voiced_info)),
         ),
         patch(
             "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -219,8 +231,8 @@ def test_transcribe_flag_overrides_configured_model(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(pitch_result, voiced_info),
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace((pitch_result, voiced_info)),
         ),
         patch(
             "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -266,8 +278,8 @@ def test_transcribe_backend_flag_overrides_configured_backend(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(pitch_result, voiced_info),
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace((pitch_result, voiced_info)),
         ),
         patch(
             "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -288,77 +300,6 @@ def test_transcribe_backend_flag_overrides_configured_backend(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert transcribe_mock.call_args.kwargs["backend"] == "mlx"
-
-
-def test_transcribe_zero_pitch_uses_unknown_ceiling_fallback(tmp_path):
-    """Silence-style median=0 should not degrade the automatic ceiling to 5000 Hz."""
-    audio = tmp_path / "test.wav"
-    audio.touch()
-
-    from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
-
-    mock_transcript = TranscriptResult(
-        full_text="hello",
-        segments=[TranscriptSegment(text="hello", start=0.0, end=0.5)],
-        model_name="base",
-        vowel_formants=[],
-    )
-
-    class _FakeSound:
-        def get_total_duration(self) -> float:
-            return 1.0
-
-    class _FakeFormant:
-        def get_value_at_time(self, _formant_index: int, _time: float) -> float:
-            return math.nan
-
-    def _prepare_with_unknown_fallback(*_args, **kwargs):
-        assert kwargs["pitch_median_hz"] == 0.0
-        assert kwargs["max_formant"] is None
-        assert select_formant_ceiling(kwargs["pitch_median_hz"]) == 5500.0
-        return PreparedFormantAnalysis(
-            formant=_FakeFormant(),
-            formant_ceiling_hz=5500.0,
-        )
-
-    with (
-        patch(
-            "vocal_analyzer.engine.transcription.transcribe_audio",
-            return_value=mock_transcript,
-        ),
-        patch(
-            "vocal_analyzer.engine.audio.load_audio",
-            return_value=_FakeSound(),
-        ),
-        patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(
-                PitchResult(
-                    mean=0.0,
-                    median=0.0,
-                    min=0.0,
-                    max=0.0,
-                    std_dev=0.0,
-                    range=0.0,
-                    percentage_voiced=0.0,
-                    std_dev_semitones=None,
-                ),
-                # voiced_times must be a real ndarray; the empty array
-                # represents "silent recording, no voiced frames" and
-                # passes the #83 boundary validation in
-                # extract_segment_formants.
-                MagicMock(voiced_times=np.array([], dtype=float)),
-            ),
-        ),
-        patch(
-            "vocal_analyzer.engine.vowel_formants.prepare_formant_analysis",
-            side_effect=_prepare_with_unknown_fallback,
-        ) as prepare_mock,
-    ):
-        result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
-
-    assert result.exit_code == 0
-    prepare_mock.assert_called_once()
 
 
 def test_transcribe_rich_renders_per_word_formant_table(tmp_path):
@@ -406,19 +347,21 @@ def test_transcribe_rich_renders_per_word_formant_table(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(
-                PitchResult(
-                    mean=190.0,
-                    median=188.0,
-                    min=170.0,
-                    max=210.0,
-                    std_dev=8.0,
-                    range=40.0,
-                    percentage_voiced=1.0,
-                    std_dev_semitones=1.1,
-                ),
-                voiced_info,
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace(
+                (
+                    PitchResult(
+                        mean=190.0,
+                        median=188.0,
+                        min=170.0,
+                        max=210.0,
+                        std_dev=8.0,
+                        range=40.0,
+                        percentage_voiced=1.0,
+                        std_dev_semitones=1.1,
+                    ),
+                    voiced_info,
+                )
             ),
         ),
         patch(
@@ -462,19 +405,21 @@ def test_transcribe_unexpected_engine_error_exits_cleanly(tmp_path):
             return_value=MagicMock(),
         ),
         patch(
-            "vocal_analyzer.engine.pitch.extract_pitch",
-            return_value=(
-                PitchResult(
-                    mean=200.0,
-                    median=200.0,
-                    min=180.0,
-                    max=220.0,
-                    std_dev=5.0,
-                    range=40.0,
-                    percentage_voiced=1.0,
-                    std_dev_semitones=1.0,
-                ),
-                MagicMock(voiced_times=np.array([0.0, 0.1, 0.2])),
+            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
+            return_value=_workspace(
+                (
+                    PitchResult(
+                        mean=200.0,
+                        median=200.0,
+                        min=180.0,
+                        max=220.0,
+                        std_dev=5.0,
+                        range=40.0,
+                        percentage_voiced=1.0,
+                        std_dev_semitones=1.0,
+                    ),
+                    MagicMock(voiced_times=np.array([0.0, 0.1, 0.2])),
+                )
             ),
         ),
         patch(
@@ -506,3 +451,47 @@ def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
     assert "uv sync --extra" in result.output
     assert "transcribe" in result.output
     assert "Transcription failed unexpectedly" not in result.output
+
+
+def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
+    import json
+
+    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.web import analysis_runtime as runtime
+
+    audio = tmp_path / "voice.wav"
+    sine_200hz.scale_peak(0.8)
+    sine_200hz.save(str(audio), "WAV")
+
+    def transcript(*args, **kwargs):
+        return TranscriptResult(
+            full_text="hello",
+            model_name="small",
+            segments=[TranscriptSegment(text="hello", start=0.1, end=2.0)],
+            vowel_formants=[],
+        )
+
+    monkeypatch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", transcript)
+    monkeypatch.setattr(runtime, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(runtime, "try_compute_speaker_embedding", lambda *args: (None, "disabled"))
+    monkeypatch.setattr(
+        runtime.results_view,
+        "_effective_profile_for_result",
+        lambda result: get_profile(result.goal_profile),
+    )
+    updates = {}
+
+    def update(_job_id, **fields):
+        updates.update(fields)
+        return True
+
+    monkeypatch.setattr(runtime, "_update_job", update)
+    monkeypatch.setattr(runtime, "_mark_job_terminal", update)
+    runtime._run_analysis("test-parity", audio)
+    assert updates["status"] == "done", updates
+    web_formants = updates["result"]["transcript"]["vowel_formants"]
+    assert web_formants
+
+    result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["vowel_formants"] == web_formants

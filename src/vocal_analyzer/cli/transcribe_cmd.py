@@ -57,7 +57,7 @@ def transcribe(
         typer.Option(
             help=(
                 "Optional maximum formant frequency in Hz. "
-                "Leave unset to use the legacy pitch-guided heuristic for per-word formants."
+                "Leave unset to select the same optimal ceiling as full analysis."
             )
         ),
     ] = None,
@@ -70,8 +70,8 @@ def transcribe(
 
     Requires the optional whisper dependency:  uv sync --extra transcribe
     """
+    from vocal_analyzer.engine.analyzer import AnalysisConfig, prepare_analysis_workspace
     from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, load_audio
-    from vocal_analyzer.engine.pitch import extract_pitch
     from vocal_analyzer.engine.transcription import transcribe_audio
     from vocal_analyzer.engine.vowel_formants import extract_segment_formants
 
@@ -94,18 +94,21 @@ def transcribe(
             console.print(f"[red]Error:[/red] {e}")
             raise typer.Exit(1) from None
 
-        try:
-            pitch_result, voiced_info = extract_pitch(sound)
-        except Exception as e:
-            console.print(f"[red]Error:[/red] Pitch extraction failed: {e}")
-            raise typer.Exit(1) from None
-
+        workspace = prepare_analysis_workspace(
+            sound, config=AnalysisConfig(max_formant=max_formant), file_path=str(audio_file)
+        )
         vowel_formants = extract_segment_formants(
-            sound,
+            workspace.sound,
             transcript.segments,
-            voiced_info.voiced_times,
-            max_formant=max_formant,
-            pitch_median_hz=pitch_result.median,
+            workspace.voiced_info.voiced_times,
+            max_formant=workspace.selected_formant_ceiling_hz,
+            pitch_median_hz=workspace.pitch_result.median,
+            formant_obj=(
+                workspace.formant_analysis.formant
+                if workspace.formant_analysis is not None
+                else None
+            ),
+            ceiling_hz=workspace.selected_formant_ceiling_hz,
         )
         result = TranscriptResult(
             full_text=transcript.full_text,
