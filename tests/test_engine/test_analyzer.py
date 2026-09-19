@@ -2525,3 +2525,22 @@ def test_analyze_workspace_skips_voice_quality_extractors_when_correction_fails(
     # The metric-evidence reason code for a missing voice-quality object is
     # still emitted — the guard doesn't swallow it.
     assert "voice_quality" in result.metric_evidence
+
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_per_vowel_method_version_does_not_relabel_whole_recording(
+    sine_200hz, monkeypatch, whole
+):
+    from vocal_analyzer.engine.method_versions import method_version
+    from vocal_analyzer.models.results import FormantAggregate, PerVowelFormantAnalysis
+
+    formants = FormantResult(
+        whole_recording=WholeRecordingFormantAnalysis(400, 1500, 2500, 10) if whole else None,
+        per_vowel=PerVowelFormantAnalysis(FormantAggregate(450, 1550, 2550)),
+    )
+    monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    versions = result.analysis_method_version
+    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    assert method_version(versions, "formants.f1_median") == ("1" if whole else "2")
+    assert method_version(versions, "formant_dispersion_hz") == "1"
