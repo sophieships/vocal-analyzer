@@ -35,6 +35,7 @@ in dB; min/median/max describe paired finite values.
 | --- | ---: | --- | --- | --- |
 | sustained-vowel / v15-clean-provenance | 10/10 | −8.20 / +3.42 / +5.61 | −44.81 / −13.49 / −4.71 | null in all 10 |
 | gold-standard / v0.5-clean-provenance | 49/49 | −13.40 / +2.79 / +15.20 | −44.81 / −14.47 / −0.39 | null in all 49 |
+| public-seed / v18-clean-provenance | 73/73 (69 baseline IDs) | +0.75 / +3.69 / +11.14 | −27.58 / −17.81 / −10.40 | null in all 69 paired rows |
 
 Run identifiers: `20260919T182111Z-ec2eb5c5` (sustained-vowel) and
 `20260919T182132Z-ec2eb5c5` (gold-standard). Both have empty failures.json.
@@ -48,6 +49,14 @@ feeds a production summary; its own-F0/local-formant contract is tested
 separately. Existing normalized baselines cannot establish population validity
 for either the corrected measurements or the retired residual.
 
+The public-seed run `20260919T194152Z-fb8cb8f0` completed on clean commit
+`fb8cb8f0` with zero failures after one upstream HTTP 500 retry. Of 69 paired
+rows, 68 have finite harmonic measurements; the silent control remains null.
+Raw H1–H2 and CPPS are exactly unchanged on all 68 finite pairs. Four controls
+(mu-law, mild/heavy room, stereo offset) have no rows in the older pinned
+baseline and are not included in numerical drift claims. This full run includes
+method-version persistence and model incompatibility gating.
+
 ## Perception model boundary
 
 The installed PVQD v1 artifact's training inputs predate these methods.
@@ -57,3 +66,56 @@ silently. The current 39-field vector includes three changed harmonic inputs
 but no sibilant inputs. A new model evaluation must use the complete rated
 cohort and explicitly document the retired (all-missing) residual feature;
 partial-corpus results cannot authorize a replacement production artifact.
+
+## Full PVQD evaluation
+
+The full rated cohort completed: **296/296, zero failures**, run
+`20260919T192611Z-10a5fb45`. The run started with uncommitted method-version and
+model-gating work (subsequently committed as `343b5c32`); metadata records that
+dirty state. The harmonic extraction itself is unchanged from `75327d34`.
+Corrected H1–H2 deltas are −19.99 / +3.625 / +12.08 dB and H1–A3 deltas are
+−43.68 / −24.105 / −5.84 dB (min/median/max). Raw H1–H2 and CPPS are exactly
+unchanged on all 296 pairs; the residual is absent on every new row.
+
+[Machine-readable evaluation](ar-harmonics-pvqd-evaluation.json) records the
+input hashes, complete scores, bootstrap intervals, feature names and split
+parameters. Rows are aligned in the pinned baseline order by entry ID and
+mapped to published CAPE-V targets. A grouped 80/20 split uses the existing
+file-identifier grouping, random seed 0, ridge alpha 1, and 1,000 bootstrap
+iterations; 60 files are held out. This does not establish independence of
+speakers beyond what the existing file identifiers represent.
+
+The normalized historical baseline omits all three per-vowel evidence
+features, so it cannot exactly reconstruct the original 39-feature training
+matrix. For a controlled harmonic comparison, the reference matrix retains
+the fresh extraction's unchanged features and replaces **only** corrected
+H1–H2, H1–A3 and residual H1 with their pinned historical values. The reference
+is explicitly counterfactual, not a claimed rerun of the original artifact's
+validation. Raw baseline-to-fresh differences also include +0.1 Hz formant
+dispersion on 36 rows and −0.01 cm VTL on five rows; these are held fixed
+between the counterfactual and new-input matrices, so they cannot explain the
+paired model difference. They are not fixed or reblessed by this change.
+
+| Same held-out 60 files | Macro MAE | Macro R² |
+| --- | ---: | ---: |
+| Ridge trained on counterfactual old methods, evaluated on those methods | 11.5056 | 0.4832 |
+| Same fitted ridge, evaluated on changed inputs | 13.9465 | 0.1756 |
+| Experimental ridge retrained on 38 new-method features | 11.3122 | 0.4979 |
+
+The candidate drops the retired residual column: it is entirely missing, and
+the existing training code correctly refuses to invent a training mean for
+an all-missing feature. Five-fold cross-validation across all 296 files gives
+macro MAE 10.9461 and R² 0.4036. These are evaluation results for a proposed
+38-feature schema, not a packaged 39-feature replacement artifact.
+
+A separate probe applies the **installed** v1 artifact to the complete cohort:
+MAE changes from 9.1504 on the reference matrix to 11.0620 on new inputs. That
+cohort includes its training data, so those two values are descriptive input
+shift evidence, **not held-out accuracy**.
+
+The score degradation supports retaining `incompatible_model` refusal.
+No runtime artifact, feature schema, or benchmark baseline is promoted here.
+A future model release must explicitly adopt the 38-feature schema, persist
+its measurement-method compatibility, and review eligibility/protocol limits
+before replacing the installed artifact. Per-suite baseline blessing remains
+a separate, reviewed change on the integrated engine.
