@@ -11,6 +11,7 @@ from typing import Annotated
 
 import typer
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.transcription import (
     DEFAULT_MODEL,
@@ -25,7 +26,7 @@ def warm_whisper(
         typer.Option("--model", "-m", help="Whisper model size to prefetch."),
     ] = DEFAULT_MODEL,
 ) -> None:
-    """Download the auto-selected backend's weights for MODEL into the local HF cache.
+    """Download the configured backend's weights for MODEL into the local HF cache.
 
     Requires the optional whisper dependency:  uv sync --extra transcribe
     """
@@ -38,7 +39,7 @@ def warm_whisper(
         )
         raise typer.Exit(1) from exc
 
-    backend = resolve_whisper_backend()
+    backend = resolve_whisper_backend(load_config().whisper_backend)
     if backend == "mlx":
         from vocal_analyzer.engine._whisper_mlx import _model_repo_for_size
 
