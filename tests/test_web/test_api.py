@@ -319,6 +319,7 @@ def client(tmp_path, monkeypatch):
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5500.0,
         formant_analysis=SimpleNamespace(formant=object()),
     )
     monkeypatch.setattr(
@@ -415,6 +416,7 @@ def _analysis_patches(
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5500.0,
         formant_analysis=SimpleNamespace(formant=object()),
     )
     patches = [
@@ -4233,6 +4235,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5500.0,
         formant_analysis=SimpleNamespace(formant=formant_obj),
     )
     transcript = SimpleNamespace(
