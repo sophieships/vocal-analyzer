@@ -6,8 +6,11 @@ from the job storage `schema_version`. New analyses snapshot
 measurement field name to string version. A missing field, missing map key, or a
 legacy payload without this property means `"1"`. A string applies globally;
 new methods should use the map so unrelated measurements remain comparable.
-Field names must be unique across method families; nested benchmark paths resolve
-their final field name. Headline aliases resolve to their stored measurement fields.
+Use an exact dotted path when a field name is shared by distinct estimators (for
+example `formants.per_vowel.aggregate.f1_median`). Lookup prefers that exact path
+then the final field name. Leaf keys apply to all matching paths and should only
+be bumped when all those estimators change. Headline aliases resolve to their
+stored measurement fields.
 
 Increment the affected field's integer string whenever formulas, correction terms,
 filtering, frame selection, or aggregation change its numerical meaning. Include
