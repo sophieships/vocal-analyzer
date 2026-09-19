@@ -543,6 +543,8 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
                 "adaptive_pitch": "0",
                 "optimize_formant_ceiling": "1",
                 "sibilant_method": "off",
+                "model": "medium",
+                "backend": "faster-whisper",
             },
         )
 
@@ -553,6 +555,14 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["adaptive_pitch"] is False
     assert captured["optimize_formant_ceiling"] is True
     assert captured["sibilant_method"] == "off"
+    stored = analysis_runtime._get_job_store().get(resp.json()["job_id"])
+    assert stored is not None and stored.result is not None
+    settings = stored.result["analysis_settings"]
+    for key, value in captured.items():
+        assert settings[key] == value
+    assert settings["alignment_backend"] == "transcript"
+    assert settings["model"] == "medium"
+    assert settings["backend"] == "faster-whisper"
 
 
 def test_upload_persists_job_record_on_creation(client):
@@ -5383,3 +5393,30 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+def test_config_settings_roundtrip_through_realtime_start(client):
+    from vocal_analyzer.web.realtime_api import (
+        _config_from_start_message,
+        _settings_from_start_message,
+    )
+
+    client.put("/api/v1/config", json={"whisper_model": "medium"})
+    settings = client.get("/api/v1/config").json()["analysis_settings"]
+    assert settings["model"] == "medium"
+    message = {
+        "config": {
+            **settings,
+            "schema_version": "realtime-config-v1",
+            "sample_rate_hz": 48000,
+            "pitch_floor_hz": settings["pitch_floor"],
+            "pitch_ceiling_hz": settings["pitch_ceiling"],
+        }
+    }
+    _config_from_start_message(message)
+    parsed = _settings_from_start_message(message)
+    assert parsed.whisper_model == "medium"
+    assert parsed.whisper_backend == settings["backend"]
+    for key, value in settings.items():
+        if key not in {"model", "backend"}:
+            assert getattr(parsed, key) == value

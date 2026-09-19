@@ -28,6 +28,7 @@ from vocal_analyzer.summaries.metric_registry import (
 )
 from vocal_analyzer.web import analysis_runtime, results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import (
@@ -176,6 +177,11 @@ def _config_view_response(config: UserConfig) -> AppConfigView:
         goal_profile=config.goal_profile,
         show_classification=config.show_classification,
         capabilities=capabilities(),
+        analysis_settings=analysis_settings_payload(
+            AnalysisSettings().to_analysis_config(default_goal_profile=config.goal_profile),
+            model=config.whisper_model,
+            backend=config.whisper_backend,
+        ),
     )
     return view
 

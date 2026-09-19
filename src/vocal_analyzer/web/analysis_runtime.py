@@ -77,7 +77,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_space_svg,
 )
 from vocal_analyzer.web import results_view
-from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
     CODE_JOB_NOT_COMPLETE,
@@ -895,6 +895,9 @@ def _run_analysis(
         # consume the segments. Segment-level formants still run after
         # analysis because they need voiced_times + the auto-selected
         # formant ceiling that the analyzer produces.
+        user_config = load_config()
+        effective_model = whisper_model or user_config.whisper_model
+        effective_backend = whisper_backend or user_config.whisper_backend
         transcript = None
         transcript_status = None
         try:
@@ -909,9 +912,6 @@ def _run_analysis(
                 transcribe_audio,
             )
 
-            user_config = load_config()
-            effective_model = whisper_model or user_config.whisper_model
-            effective_backend = whisper_backend or user_config.whisper_backend
             transcript = transcribe_audio(
                 audio_path,
                 model_name=effective_model,
@@ -1108,6 +1108,13 @@ def _run_analysis(
 
         web_result_blob = {
             "analysis": analysis_payload,
+            "analysis_settings": analysis_settings_payload(
+                config,
+                model=effective_model,
+                backend=effective_backend,
+                alignment_backend=requested_alignment_backend,
+                alignment_language=resolved_alignment_language,
+            ),
             "timeline": timeline.to_dict(),
             "alignment": alignment_data.to_dict(),
             "transcript": transcript_data,

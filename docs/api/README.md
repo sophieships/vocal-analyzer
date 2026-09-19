@@ -111,3 +111,14 @@ microphone, room, codec, accent, or population robustness.
 `GET /api/v1/evidence-status` returns the static tier catalog and the shared
 validation-boundary text for API clients that want to render the labels before
 an analysis has completed.
+
+### Analysis settings provenance
+
+`GET /api/v1/config` includes `analysis_settings`: the fully resolved submission
+fields, combining engine defaults with the saved profile and Whisper model/backend.
+The web client reads this object afresh for uploads, reruns, and live starts;
+unsaved Settings edits and the legacy hidden sidebar do not change a submission.
+Live starts include these fields alongside the streaming configuration. Final
+job/session results include `analysis_settings` with the resolved inputs passed to
+the worker. Transcription and alignment status continue to report runtime
+availability and resolved backends. Older results may lack provenance.

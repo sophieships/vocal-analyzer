@@ -55,7 +55,24 @@ CODE_REALTIME_AUDIO_INVALID = "realtime_audio_invalid"
 CODE_REALTIME_SESSION_LIMIT = "realtime_session_limit"
 CODE_REALTIME_TIMEOUT = "realtime_timeout"
 
-_PROFILE_KEYS: Final[frozenset[str]] = frozenset({"profile", "goal_profile"})
+_FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "profile",
+        "goal_profile",
+        "pitch_floor",
+        "pitch_ceiling",
+        "formant_mode",
+        "adaptive_pitch",
+        "optimize_formant_ceiling",
+        "model",
+        "backend",
+        "sibilant_method",
+        "alignment_backend",
+        "alignment_language",
+        "speaker_similarity_method",
+        "speaker_reference",
+    }
+)
 _CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
 _FINAL_FILENAME: Final[str] = "realtime-session.wav"
 REALTIME_IDLE_TIMEOUT_S: Final[float] = DEFAULT_IDLE_TIMEOUT_S
@@ -498,11 +515,13 @@ def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
         raw_config = {
             key: value
             for key, value in payload.items()
-            if key != "type" and key not in _PROFILE_KEYS
+            if key != "type" and key not in _FINAL_ANALYSIS_KEYS
         }
     if not isinstance(raw_config, Mapping):
         raise ValueError("config must be an object")
-    config_payload = {key: value for key, value in raw_config.items() if key not in _PROFILE_KEYS}
+    config_payload = {
+        key: value for key, value in raw_config.items() if key not in _FINAL_ANALYSIS_KEYS
+    }
     config_payload.setdefault("schema_version", REALTIME_CONFIG_SCHEMA)
     return RealtimeConfig.from_dict(config_payload)
 
@@ -525,6 +544,7 @@ def _settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings
             "adaptive_pitch",
             "optimize_formant_ceiling",
             "model",
+            "backend",
             "goal_profile",
             "sibilant_method",
             "alignment_backend",

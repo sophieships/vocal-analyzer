@@ -1052,3 +1052,49 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["integerKhz"] == "48 kHz"
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
+
+
+@pytest.mark.requires_node
+def test_submissions_read_fresh_shared_settings() -> None:
+    source = APP_JS_PATH.read_text()
+    functions = "\n".join(
+        _extract_function_source(source, signature)
+        for signature in (
+            "async function collectSettingsObject()",
+            "async function appendSettingsToFormData(formData)",
+            "async function getRealtimeConfig()",
+        )
+    )
+    script = (
+        functions
+        + r"""
+const assert = require('node:assert/strict');
+let settings = {pitch_floor: 80, pitch_ceiling: 500, formant_mode: 'per_vowel',
+  adaptive_pitch: false, optimize_formant_ceiling: true, model: 'small', backend: 'auto',
+  goal_profile: 'androgynous_reference', sibilant_method: 'off', alignment_backend: 'mfa',
+  alignment_language: 'en', speaker_similarity_method: 'cosine', speaker_reference: 'voice'};
+global.window = {apiClient: {getConfig: () => '/config'}};
+global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {...settings}})});
+(async () => {
+  const upload = new FormData();
+  await appendSettingsToFormData(upload);
+  const rerun = new FormData();
+  await appendSettingsToFormData(rerun);
+  assert.deepEqual([...upload], [...rerun]);
+  const live = await getRealtimeConfig();
+  for (const [key, value] of Object.entries(settings)) {
+    assert.equal(live[key], value);
+    assert.equal(upload.get(key), String(value));
+  }
+  settings.model = 'medium';
+  const next = new FormData();
+  await appendSettingsToFormData(next);
+  assert.equal(next.get('model'), 'medium');
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+    )
+    subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+    for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
+        assert "await appendSettingsToFormData(formData)" in _extract_function_source(
+            source, signature
+        )
