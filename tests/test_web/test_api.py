@@ -5541,3 +5541,50 @@ def test_audio_range_errors_keep_security_headers(client, route, range_header, s
     assert response.json()["message"] == response.json()["error"]
     if status == 416:
         assert response.headers["content-range"] == "bytes */4"
+
+
+@pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
+def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
+    import sqlite3
+    from types import SimpleNamespace
+
+    job_id = "a" * 32
+    _seed_job(job_id, status="done", result={"original": True})
+    store = analysis_runtime._get_job_store()
+    job_dir = store.jobs_dir / job_id
+    before = {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    monkeypatch.setattr(analysis_runtime.uuid, "uuid4", lambda: SimpleNamespace(hex=job_id))
+    if entry == "rerun":
+        assert client.post(f"/api/v1/sessions/{job_id}/jobs").status_code == 500
+    elif entry == "upload":
+        with pytest.raises(sqlite3.IntegrityError):
+            _upload(client)
+    else:
+        source = tmp_path / "source.wav"
+        source.write_bytes(b"new audio")
+        with pytest.raises(sqlite3.IntegrityError):
+            analysis_runtime.submit_analysis_job_from_audio(
+                source, filename="source.wav", hold=True
+            )
+    assert before == {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    assert store.get(job_id).status == "done"
+    assert store.get(job_id).result == {"original": True}
+
+
+def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
+    import uuid
+    source = tmp_path / "source.wav"
+    source.write_bytes(b"audio")
+    original = analysis_runtime.shutil.copy2
+
+    def copy(source, destination):
+        job_id = destination.parent.name
+        assert uuid.UUID(hex=job_id).hex == job_id
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        return original(source, destination)
+
+    monkeypatch.setattr(analysis_runtime.shutil, "copy2", copy)
+    job_id = analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="source.wav", hold=True
+    )
+    assert len(job_id) == 32

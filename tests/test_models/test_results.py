@@ -2237,3 +2237,8 @@ def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
     })
     assert result.primary_source() == "unavailable"
     assert "Invalid stored formants" in caplog.text
+    payload = _make_result().to_dict()
+    payload["formants"]["whole_recording"]["vtl_cm"] = vtl_cm
+    restored = AnalysisResult.from_dict(payload)
+    assert restored.pitch.median == payload["pitch"]["median"]
+    assert restored.formants.primary_source() == "unavailable"

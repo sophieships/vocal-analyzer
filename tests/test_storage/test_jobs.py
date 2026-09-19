@@ -516,6 +516,7 @@ def test_delete_leaves_the_job_intact_when_the_database_commit_fails(
     with pytest.raises(sqlite3.OperationalError, match="commit failure"):
         store.delete("saved-db-failure")
 
+    monkeypatch.setattr(store, "_transaction", real_transaction)
     assert store.get("saved-db-failure") is not None
     assert (tmp_path / "jobs" / "saved-db-failure" / "job.json").exists()
 

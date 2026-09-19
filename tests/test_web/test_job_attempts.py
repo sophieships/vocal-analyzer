@@ -124,3 +124,31 @@ def test_completion_serializes_result_once(tmp_path, monkeypatch):
     runtime._mark_job_terminal("once", attempt=job.attempt, status="done", result={"ok": True})
     assert written.count("result.json") == 1
     assert store.get("once").status == "done"
+
+
+def test_readers_never_observe_half_completed_result(tmp_path, monkeypatch):
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="atomic"))
+    job = store.submit("atomic")
+    written, release = threading.Event(), threading.Event()
+    original = store._write_blob
+
+    def pause_after_blob(updated):
+        original(updated)
+        written.set()
+        assert release.wait(10)
+
+    monkeypatch.setattr(store, "_write_blob", pause_after_blob)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        completion = executor.submit(
+            store.update, "atomic", expected_attempt=job.attempt,
+            status="done", result={"complete": True},
+        )
+        assert written.wait(10)
+        reader = executor.submit(store.get, "atomic")
+        assert not reader.done()
+        release.set()
+        completion.result(timeout=10)
+        observed = reader.result(timeout=10)
+    assert observed.status == "done"
+    assert observed.result == {"complete": True}
