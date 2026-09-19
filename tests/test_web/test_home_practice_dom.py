@@ -671,6 +671,19 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     assert "Discard" in dom, "Discard action missing from the empty recap"
 
 
+def test_practice_aside_names_the_profile_resonance_band(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """loadTarget reads the resonance band from GET /api/v1/targets, so the
+    aside's resonance row names it — the seeded targets body carries
+    1175-1300 Hz — instead of reading "Not targeted"."""
+    dom = _render(rendered_scenarios, "practice_summary.json")
+    start = dom.index("Resonance target")
+    assert ">1175\u20131300 Hz<" in dom[start : start + 300], (
+        "the aside did not name the profile's resonance band"
+    )
+
+
 def test_practice_summary_renders_resonance_stat_when_targeted(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -971,6 +984,9 @@ def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
 
 
 def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
+    """The take runs with a profile resonance band loaded, so this also pins
+    that arming the unscored resonance exercise drops it: the take carries no
+    resonance band, no in-band % and no adherence."""
     html = rendered_scenarios["practice_uncalibrated.json"]
     assert "this exercise is not scored" in html
     assert "exercise adherence" not in html
