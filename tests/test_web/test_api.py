@@ -2642,14 +2642,17 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
     def _tracking_open(path: Path, *_args, **_kwargs):
         return _TrackingWriter(path)
 
-    def _tracking_safe_unlink(path: Path) -> None:
+    store = analysis_runtime._get_job_store()
+    original_delete = store.delete
+
+    def _tracking_delete(job_id: str) -> bool:
         writer = writer_state["writer"]
         unlink_closed_states.append(getattr(writer, "closed", False))
-        path.unlink(missing_ok=True)
+        return original_delete(job_id)
 
     monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(store, "delete", _tracking_delete)
 
     resp = _upload(client)
 
@@ -2713,7 +2716,7 @@ def test_analysis_failure_sets_error_status(client, monkeypatch):
     assert status_resp.json()["error"]["message"] == "bad audio"
 
 
-def test_audio_endpoint_uses_guessed_mime_type(client):
+def test_audio_endpoint_uses_fixed_audio_mime_type(client):
     """Audio playback should preserve a more specific content type than audio/wav."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -5383,3 +5386,126 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+@pytest.mark.parametrize("filename", ["x.html", "x.svg"])
+@pytest.mark.parametrize("polyglot", [False, True])
+def test_upload_rejects_active_content_suffix(client, filename, polyglot):
+    import wave
+
+    content = BytesIO()
+    with wave.open(content, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\0\0" * 16000)
+    payload = content.getvalue() if polyglot else b"<svg onload='alert(1)'></svg>"
+    response = _upload(client, filename=filename, content=payload)
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("filename", ["x.html", "x.svg"])
+def test_legacy_active_content_is_download_only(client, route, filename):
+    _seed_job("legacy-content", status="done", filename=filename, result={})
+    response = client.get(f"/api/v1/{route}/legacy-content/audio")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("status", ["queued", "analyzing", "error"])
+def test_undecoded_audio_is_download_only(client, status):
+    _seed_job("undecoded", status=status, error="decode failed" if status == "error" else None)
+    response = client.get("/api/v1/jobs/undecoded/audio")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment")
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("suffix,media_type", [(".wav", "audio/wav"), (".mp3", "audio/mpeg")])
+def test_audio_range_preserves_inline_transport(client, tmp_path, route, suffix, media_type):
+    import parselmouth
+
+    path = analysis_runtime._get_job_store().artifact_path("range-audio", "voice" + suffix)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sound = parselmouth.Sound(np.sin(np.arange(32000) * 2 * np.pi * 220 / 16000), 16000)
+    sound.scale_peak(0.5)
+    if suffix == ".mp3":
+        import shutil
+        import subprocess
+
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            pytest.skip("ffmpeg is required to generate real MP3 bytes")
+        wav_path = tmp_path / "source.wav"
+        sound.save(str(wav_path), "WAV")
+        subprocess.run([ffmpeg, "-v", "error", "-i", str(wav_path), str(path)], check=True)
+    else:
+        sound.save(str(path), "WAV")
+    assert analysis_runtime.load_audio(path).duration > 1.0
+    _seed_job("range-audio", status="done", filename="voice" + suffix, audio_path=path, result={})
+    response = client.get(f"/api/v1/{route}/range-audio/audio", headers={"Range": "bytes=0-31"})
+    assert response.status_code == 206
+    assert response.content == path.read_bytes()[:32]
+    assert response.headers["content-type"] == media_type
+    assert response.headers["content-disposition"].startswith("inline")
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_rerun_rejects_legacy_active_content(client):
+    _seed_job("legacy-rerun", status="done", filename="x.html", result={})
+    response = client.post("/api/v1/sessions/legacy-rerun/jobs")
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+
+
+def test_local_take_rejects_active_content_suffix(client, tmp_path):
+    path = tmp_path / "x.html"
+    path.write_bytes(b"<html>content</html>")
+    from vocal_analyzer.web.errors import RaisedApiError
+
+    with pytest.raises(RaisedApiError, match="Unsupported audio format"):
+        analysis_runtime.submit_analysis_job_from_audio(path, filename=path.name, hold=True)
+
+
+def test_upload_reserves_full_id_before_writing_audio(client, monkeypatch):
+    seen = []
+
+    async def inspect_upload(_file, path):
+        job_id = path.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not path.exists()
+        seen.append(job_id)
+        return True
+
+    monkeypatch.setattr(analysis_runtime, "_save_bounded_upload", inspect_upload)
+    response = _upload(client)
+    assert response.status_code == 413
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
+    _seed_job("rerun-source", status="done", result={})
+    seen = []
+
+    def inspect_copy(_source, destination):
+        job_id = destination.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not destination.exists()
+        seen.append(job_id)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sessions_api.shutil, "copy2", inspect_copy)
+    response = client.post("/api/v1/sessions/rerun-source/jobs")
+    assert response.status_code == 500
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()

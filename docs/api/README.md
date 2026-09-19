@@ -58,6 +58,15 @@ session is available through `GET /api/v1/sessions/{session_id}/audio`.
 `DELETE /api/v1/sessions/{session_id}` removes the job record and its
 per-job artifacts.
 
+Audio uploads and reruns accept `.wav`, `.mp3`, `.aif`, and `.aiff` suffixes
+(case-insensitive); other suffixes return `422 validation_failed`. Both audio
+routes derive their content type from this fixed allowlist using the stored
+artifact suffix. Completed analyses and finalized held PCM takes play inline;
+pending or errored jobs, and legacy artifacts with other suffixes, are served
+as `application/octet-stream` attachments. The audio responses include
+`Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` and
+preserve HTTP byte-range playback.
+
 When the optional WeSpeaker model is available, completed web sessions also
 store a private embedding sidecar. `GET
 /api/v1/sessions/similarity-trajectory?reference=earliest` returns derived
