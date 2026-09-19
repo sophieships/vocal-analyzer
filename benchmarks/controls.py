@@ -488,17 +488,14 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
             "speaker_similarity_disabled",
         }
     ),
+    # Detection runs on 16 kHz audio, where added white noise puts about half
+    # its power in the 4-8 kHz gate band, so the noisier controls report more
+    # sibilant segments than the clean utterance (#565).
     "control-noise-medium-cmu-rms-a0010": frozenset(
-        {
-            "heuristic_detector",
-            "incompatible_model",
-            "low_snr",
-            "sibilant_low_coverage",
-            "speaker_similarity_disabled",
-        }
+        {"heuristic_detector", "incompatible_model", "low_snr", "speaker_similarity_disabled"}
     ),
     "control-noise-heavy-cmu-rms-a0010": frozenset(
-        {"incompatible_model", "low_snr", "no_sibilant_detected", "speaker_similarity_disabled"}
+        {"heuristic_detector", "incompatible_model", "low_snr", "speaker_similarity_disabled"}
     ),
     "control-clipped-ravdess-actor01-neutral": frozenset(
         {
