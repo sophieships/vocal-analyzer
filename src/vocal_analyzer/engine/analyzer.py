@@ -930,7 +930,9 @@ def analyze_workspace(
         )
     has_harmonic_quality = voice_quality is not None
     # Complement extractors validate their own inputs independently of H1-H2.
-    voice_quality = voice_quality or VoiceQualityResult(correction_failed=True)
+    voice_quality = voice_quality or VoiceQualityResult(
+        correction_failed=audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
+    )
     cpps_db = extract_cpps(sound)
     if cpps_db is not None:
         voice_quality = replace(voice_quality, cpps_db=cpps_db)

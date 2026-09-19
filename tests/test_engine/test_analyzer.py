@@ -1775,6 +1775,7 @@ def test_analyze_sound_skips_resonance_and_harmonics_below_16khz(
     assert result.formants.per_vowel is None
     assert result.voice_quality is not None
     assert result.voice_quality.preferred_value() is None
+    assert result.voice_quality.correction_failed is False
     assert result.spectral_tilt is None
     assert result.pitch.median > 0  # pitch still computed
     assert any("below 16 kHz" in w for w in result.measurement_warnings)
@@ -2523,6 +2524,9 @@ def test_complements_survive_invalid_harmonic_pitch(sine_200hz_workspace, median
         assert getattr(quality, field) is not None, field
     assert result.metric_evidence["voice_quality"].confidence == "unavailable"
     assert VoiceQualityResult.from_dict(quality.to_dict()) == quality
+    for field in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"):
+        assert result.analysis_method_version[field] == "2"
+
 
 
 def test_complements_keep_individual_failures_missing(sine_200hz_workspace, monkeypatch) -> None:
