@@ -97,6 +97,7 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
     "hnr_db": MetricFamily.WEIGHT_QUALITY,
     "cpps_db": MetricFamily.WEIGHT_QUALITY,
     "voice_quality": MetricFamily.WEIGHT_QUALITY,
+    "residual_h1_db": MetricFamily.WEIGHT_QUALITY,
     "voice_quality_perception": MetricFamily.WEIGHT_QUALITY,
     "jitter_local": MetricFamily.WEIGHT_QUALITY,
     "shimmer_local": MetricFamily.WEIGHT_QUALITY,
@@ -318,12 +319,23 @@ def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
     }
 
 
+def _evidence_status_for_display(display: MetricDisplay) -> dict[str, str] | None:
+    model_status = display.extras.get("model_evidence_status")
+    if display.key == "voice_quality_perception" and model_status in {
+        "experimental",
+        "descriptive",
+    }:
+        tier = "experimental" if model_status == "experimental" else "descriptive only"
+        return {"tier": tier, **EVIDENCE_TIER_DEFINITIONS[tier]}
+    return evidence_status_for_metric(display.key)
+
+
 def build_evidence_status(displays: list[MetricDisplay]) -> dict[str, object]:
     """Build the per-result evidence-status summary exposed by the API."""
     metrics: list[dict[str, str]] = []
     counts: dict[str, int] = {tier: 0 for tier in EVIDENCE_TIER_DEFINITIONS}
     for display in displays:
-        status = evidence_status_for_metric(display.key)
+        status = _evidence_status_for_display(display)
         if status is None:
             continue
         tier = status["tier"]
@@ -474,7 +486,8 @@ _TOOLTIPS: dict[str, str] = {
     ),
     "voice_quality_perception": (
         "PVQD-validated model prediction of CAPE-V voice-quality ratings. "
-        "This is a voice-quality perception estimate with held-out uncertainty, "
+        "Typical held-out error (MAE) on PVQD describes population performance, "
+        "not a per-recording interval. This is "
         "not a perceived-gender score."
     ),
     "f1_median": "Median first-formant frequency across voiced frames.",
@@ -524,10 +537,8 @@ def _voice_quality_label(result: AnalysisResult) -> str:
     vq = result.voice_quality
     if vq is None:
         return _VOICE_QUALITY_LABELS["raw_h1_h2"]
-    if vq.preferred_metric is not None:
+    if vq.preferred_metric is not None and vq.preferred_metric != "residual_h1":
         return _VOICE_QUALITY_LABELS[vq.preferred_metric]
-    if vq.residual_h1_db is not None:
-        return _VOICE_QUALITY_LABELS["residual_h1"]
     if vq.h1_a3_db is not None:
         return _VOICE_QUALITY_LABELS["h1_a3"]
     if vq.corrected_h1_h2_db is not None:
@@ -767,7 +778,12 @@ def build_metric_displays(
             category=MetricCategory.SECONDARY,
             value=result.harmonicity.mean_hnr_db,
             unit="dB",
-            formatted_value=f"{result.harmonicity.mean_hnr_db:.1f} dB",
+            formatted_value=(
+                f"{result.harmonicity.mean_hnr_db:.1f} dB"
+                if result.harmonicity.mean_hnr_db is not None
+                else "unavailable"
+            ),
+            extras=_evidence_extras(result.metric_evidence.get("harmonicity")),
             tooltip=_TOOLTIPS["hnr_db"],
         )
     )
@@ -795,6 +811,19 @@ def build_metric_displays(
             )
         )
 
+    if result.voice_quality is not None and result.voice_quality.residual_h1_db is not None:
+        displays.append(
+            MetricDisplay(
+                key="residual_h1_db",
+                label="Residual H1* (experimental)",
+                category=MetricCategory.DETAIL,
+                value=result.voice_quality.residual_h1_db,
+                unit="dB",
+                formatted_value=f"{result.voice_quality.residual_h1_db:.1f} dB",
+                tooltip="Experimental within-recording residual; not a voice-quality level.",
+            )
+        )
+
     if result.voice_quality_perception is not None:
         perception = result.voice_quality_perception
         displays.append(
@@ -804,12 +833,9 @@ def build_metric_displays(
                 category=MetricCategory.SECONDARY,
                 value=perception.severity,
                 unit="CAPE-V VAS",
-                # Framed as "n ±mae / 100", not "Severity n (MAE ±x)" — a bare
-                # "Severity 100.0" with an ML error bar reads like an alarm to a
-                # newcomer (UX review U3). The 0-100 listener-scale context and
-                # "not a gender score" framing render in the Studio cell note.
                 formatted_value=(
-                    f"{perception.severity:.1f} ±{perception.uncertainty_mae:.1f} / 100"
+                    f"{perception.severity:.1f} / 100; typical held-out error (MAE) on PVQD: "
+                    f"{perception.uncertainty_mae:.1f}"
                 ),
                 tooltip=_TOOLTIPS["voice_quality_perception"],
                 extras={
@@ -1152,7 +1178,7 @@ def metrics_by_category(
 def metric_display_to_dict(display: MetricDisplay) -> dict:
     """Serialize one MetricDisplay for JSON transport."""
     extras = dict(display.extras)
-    status = evidence_status_for_metric(display.key)
+    status = _evidence_status_for_display(display)
     if status is not None:
         extras["evidence_status"] = status
     return {

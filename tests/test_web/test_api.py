@@ -5613,3 +5613,23 @@ def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistenc
     with pytest.raises(WorkerReachedError):
         asyncio.run(getattr(api, handler)(getattr(api, dto)(**payload)))
     assert worker_threads and worker_threads[0] != loop_thread
+
+
+def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
+    from vocal_analyzer.models.profiles import get_profile
+
+    result = _FakeAnalysisResult()._result
+    result.harmonicity = HarmonicityResult(None)
+    result.metric_evidence["harmonicity"] = MetricEvidence(
+        confidence="unavailable", reasons=("no_valid_harmonicity_frames",)
+    )
+    monkeypatch.setattr(
+        results_view, "_effective_profile_for_result", lambda _: get_profile(result.goal_profile)
+    )
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+    transported = json.loads(json.dumps(payload, allow_nan=False))
+    assert transported["analysis"]["harmonicity"]["mean_hnr_db"] is None
+    metric = next(m for m in transported["metrics"] if m["key"] == "hnr_db")
+    assert metric["value"] is None
+    assert metric["formatted_value"] == "unavailable"
+    assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]

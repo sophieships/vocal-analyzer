@@ -60,8 +60,8 @@ def _make_result(
     [
         (
             VoiceQualityResult(residual_h1_db=1.3, preferred_metric="residual_h1"),
-            "residual H1*",
-            "1.3 dB",
+            "Voice quality",
+            "unavailable",
         ),
         (
             VoiceQualityResult(h1_a3_db=2.7, preferred_metric="h1_a3"),
@@ -95,7 +95,7 @@ def test_preferred_metric_dispatch(
 # ── legacy fallback chain (preferred_metric=None) ──────────────────────
 
 
-def test_legacy_fallback_prefers_residual_h1_over_all_others() -> None:
+def test_legacy_fallback_ignores_residual_h1() -> None:
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.8,
         corrected_h1_h2_db=3.9,
@@ -106,8 +106,8 @@ def test_legacy_fallback_prefers_residual_h1_over_all_others() -> None:
 
     label, value, note = voice_quality_render_parts(result)
 
-    assert label == "residual H1*"
-    assert value == "1.3 dB"
+    assert label == "H1*-A3*"
+    assert value == "2.7 dB"
     assert note is None
 
 

@@ -248,16 +248,14 @@ def _assemble_corrected_result(
 ) -> VoiceQualityResult | None:
     """Pick the preferred metric and assemble the full VoiceQualityResult.
 
-    Preference ladder: ``residual_h1`` -> ``h1_a3`` -> ``corrected_h1_h2`` ->
+    Preference ladder: ``h1_a3`` -> ``corrected_h1_h2`` ->
     ``raw_h1_h2`` (the last only at or below the high-F0 suppression threshold).
     """
     # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 
     preferred_metric: PreferredMetricName | None = None
-    if residual_h1_db is not None:
-        preferred_metric = "residual_h1"
-    elif h1_a3_db is not None:
+    if h1_a3_db is not None:
         preferred_metric = "h1_a3"
     elif corrected_h1_h2_db is not None:
         preferred_metric = "corrected_h1_h2"

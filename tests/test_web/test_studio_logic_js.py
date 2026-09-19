@@ -341,8 +341,9 @@ assert.deepStrictEqual(
     extras: { severity: 100.04, uncertainty_mae: 11.52 },
   }),
   {
-    main: [{ text: 'severity 100' }, { text: ' ±11.5', dim: true }],
-    caption: 'CAPE-V VAS (predicted) · 0 = typical — not a gender score',
+    main: [{ text: 'severity 100 / 100' }],
+    caption: 'CAPE-V VAS (predicted) · not a gender score' +
+      ' · typical held-out error (MAE) on PVQD: 11.5',
   }
 );
 assert.deepStrictEqual(

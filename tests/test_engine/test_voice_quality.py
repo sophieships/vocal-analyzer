@@ -655,10 +655,10 @@ def test_compute_residual_h1_star_pins_reference_value() -> None:
 # ── Residual H1* in the extraction pipeline ─────────────────────────────
 
 
-def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
+def test_extract_corrected_voice_quality_prefers_h1_a3_even_with_residual(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When per-frame extraction yields enough data, residual_h1 should top the ladder."""
+    """Residual H1 remains descriptive even when per-frame extraction succeeds."""
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
@@ -695,8 +695,8 @@ def test_extract_corrected_voice_quality_prefers_residual_h1_when_available(
 
     assert result is not None
     assert result.residual_h1_db is not None
-    assert result.preferred_metric == "residual_h1"
-    assert result.preferred_value() == result.residual_h1_db
+    assert result.preferred_metric == "h1_a3"
+    assert result.preferred_value() == result.h1_a3_db
 
 
 def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unavailable(

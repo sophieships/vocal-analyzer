@@ -21,10 +21,10 @@ def extract_hnr(
     hnr_values = harmonicity.values[0]
 
     # Filter out -200 dB values (Praat's marker for undefined/silent frames)
-    valid_values = hnr_values[hnr_values != -200.0]
+    valid_values = hnr_values[(hnr_values != -200.0) & np.isfinite(hnr_values)]
 
     if len(valid_values) == 0:
-        return HarmonicityResult(mean_hnr_db=0.0)
+        return HarmonicityResult(mean_hnr_db=None)
 
     return HarmonicityResult(
         mean_hnr_db=round(float(np.mean(valid_values)), 1),

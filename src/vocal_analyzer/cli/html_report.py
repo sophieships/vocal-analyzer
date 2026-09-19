@@ -10,7 +10,7 @@ from __future__ import annotations
 import html
 import math
 
-from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
+from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.cli.display import safe_strftime
 from vocal_analyzer.engine.vowel_segments import VOWEL_CLASSES, vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
@@ -825,7 +825,7 @@ def _html_detailed(result: AnalysisResult) -> str:
     parts.append(f"<dt>{_esc(voice_quality_label)}</dt><dd>{_esc(voice_quality_value)}</dd>\n")
     if voice_quality_note is not None:
         parts.append(f"<dt>Voice-quality note</dt><dd>{_esc(voice_quality_note)}</dd>\n")
-    parts.append(f"<dt>HNR</dt><dd>{result.harmonicity.mean_hnr_db:.1f} dB</dd>\n")
+    parts.append(f"<dt>HNR</dt><dd>{format_hnr(result)}</dd>\n")
     if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
         parts.append(f"<dt>CPPS</dt><dd>{result.voice_quality.cpps_db:.1f} dB</dd>\n")
     if result.voice_quality is not None:

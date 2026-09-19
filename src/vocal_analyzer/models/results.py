@@ -683,7 +683,7 @@ class FormantResult:
 class HarmonicityResult:
     """Harmonics-to-noise ratio (HNR) analysis results."""
 
-    mean_hnr_db: float
+    mean_hnr_db: float | None
 
     def to_dict(self) -> dict:
         return {"mean_hnr_db": self.mean_hnr_db}
@@ -785,21 +785,18 @@ class VoiceQualityResult:
         ``engine/voice_quality.py``).
 
         Otherwise dispatches on ``preferred_metric``, then falls back to the
-        quality-ordered chain (``residual_h1_db`` → ``h1_a3_db`` →
+        quality-ordered chain (``h1_a3_db`` →
         ``corrected_h1_h2_db`` → ``raw_h1_h2_db``) when ``preferred_metric``
         is ``None``.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
-        if self.preferred_metric is not None:
+        if self.preferred_metric is not None and self.preferred_metric != "residual_h1":
             return {
-                "residual_h1": self.residual_h1_db,
                 "h1_a3": self.h1_a3_db,
                 "corrected_h1_h2": self.corrected_h1_h2_db,
                 "raw_h1_h2": self.raw_h1_h2_db,
             }[self.preferred_metric]
-        if self.residual_h1_db is not None:
-            return self.residual_h1_db
         if self.h1_a3_db is not None:
             return self.h1_a3_db
         if self.corrected_h1_h2_db is not None:
@@ -1019,8 +1016,8 @@ class VoiceQualityPerceptionResult:
             raise ValueError("model_name must be non-empty")
         if not self.model_version:
             raise ValueError("model_version must be non-empty")
-        if self.evidence_status != "externally_validated":
-            raise ValueError("voice-quality perception evidence_status is fixed")
+        if self.evidence_status not in {"externally_validated", "experimental", "descriptive"}:
+            raise ValueError("unsupported voice-quality perception evidence_status")
 
     def to_dict(self) -> dict:
         return {

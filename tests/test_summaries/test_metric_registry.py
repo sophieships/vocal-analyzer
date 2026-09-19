@@ -370,7 +370,7 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
     )
     payload = metric_display_to_dict(display)
 
-    assert display.formatted_value == "14.5 ±6.2 / 100"
+    assert display.formatted_value == "14.5 / 100; typical held-out error (MAE) on PVQD: 6.2"
     assert display.label == "Voice-quality perception (PVQD)"
     assert "not a perceived-gender score" in display.tooltip
     assert payload["extras"]["evidence_status"]["tier"] == ("externally validated perception")
@@ -1034,3 +1034,22 @@ def test_metric_display_to_dict_carries_family_fields():
     payload = metric_display_to_dict(dispersion)
     assert payload["family"] == "Resonance"
     assert payload["is_family_default"] is True
+
+
+def test_residual_h1_is_experimental_detail_only():
+    result = _make_result(
+        voice_quality=VoiceQualityResult(
+            raw_h1_h2_db=4.8,
+            corrected_h1_h2_db=3.9,
+            h1_a3_db=2.7,
+            residual_h1_db=1.3,
+            preferred_metric="residual_h1",
+        )
+    )
+    metrics = {m.key: m for m in build_metric_displays(result)}
+    assert metrics["voice_quality"].value == 2.7
+    assert metrics["residual_h1_db"].value == 1.3
+    assert (
+        metric_display_to_dict(metrics["residual_h1_db"])["extras"]["evidence_status"]["tier"]
+        == "experimental"
+    )

@@ -45,3 +45,16 @@ realtime per-metric analysis windows and adaptive noise-floor gate constants
   voice-quality anchors beyond PVQD.
 - Broader-language phone/vowel alignment beyond the current English-scoped
   timing layer.
+
+- Residual H1* is experimental descriptive data, never the preferred voice-quality
+  value: within-recording regression removes level information. The preferred
+  ladder starts with H1*-A3*, then corrected H1*-H2*, then eligible raw H1-H2.
+- PVQD perception is validated only within the source CAPE-V recording protocol
+  and population, not arbitrary microphones, tasks, languages or noise. Its MAE
+  is typical held-out population error, not a per-recording interval. Missing or
+  insufficient acoustic features and low signal quality refuse prediction;
+  accepted rows requiring imputation are experimental. See the
+  [voice-quality guide](user/en/voice-quality.md#pvqd-perception-limits).
+- Undefined harmonicity is unavailable (`null`), not 0 dB; PVQD receives a missing
+  feature. Entirely unvoiced recordings still fail the existing analysis-level
+  usable-audio gate before a complete report can be produced.

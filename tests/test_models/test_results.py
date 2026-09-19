@@ -1221,7 +1221,7 @@ def test_voice_quality_round_trip_with_residual_h1_db() -> None:
 
 
 def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
-    # Residual H1* at the top of the fallback chain
+    # Residual H1* is descriptive only, even in legacy preferred payloads
     assert (
         VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -1229,7 +1229,7 @@ def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
             h1_a3_db=2.7,
             residual_h1_db=1.3,
         ).preferred_value()
-        == 1.3
+        == 2.7
     )
     # When residual is None, falls through to h1_a3
     assert (
@@ -1250,7 +1250,7 @@ def test_voice_quality_preferred_value_dispatches_on_residual_h1() -> None:
             h1_a3_db=2.7,
             preferred_metric="residual_h1",
         ).preferred_value()
-        == 1.3
+        == 2.7
     )
 
 

@@ -9,7 +9,7 @@ pick it up.
 The helper emits four distinct row states:
 
 1. **Preferred metric row** — a numeric value plus its metric label
-   (``residual H1*``, ``H1*-A3*``, ``corrected H1*-H2*``, or ``raw H1-H2``),
+   (``H1*-A3*``, ``corrected H1*-H2*``, or ``raw H1-H2``),
    with an optional
    ``correction_failed`` note when the corrected pipeline crashed but the
    raw fallback is still usable.
@@ -49,16 +49,12 @@ def _label_for_preferred_metric(result: AnalysisResult) -> str:
     vq = result.voice_quality
     if vq is None:
         return "raw H1-H2"
-    if vq.preferred_metric == "residual_h1":
-        return "residual H1*"
     if vq.preferred_metric == "h1_a3":
         return "H1*-A3*"
     if vq.preferred_metric == "corrected_h1_h2":
         return "corrected H1*-H2*"
     if vq.preferred_metric == "raw_h1_h2":
         return "raw H1-H2"
-    if vq.residual_h1_db is not None:
-        return "residual H1*"
     if vq.h1_a3_db is not None:
         return "H1*-A3*"
     if vq.corrected_h1_h2_db is not None:
@@ -136,3 +132,9 @@ def voice_quality_render_parts(
             correction_note,
         )
     return ("Voice quality", "unavailable", correction_note)
+
+
+def format_hnr(result: AnalysisResult) -> str:
+    """Format available harmonicity without inventing a zero measurement."""
+    value = result.harmonicity.mean_hnr_db
+    return f"{value:.1f} dB" if value is not None else "unavailable"
