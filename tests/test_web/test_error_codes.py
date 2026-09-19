@@ -29,11 +29,13 @@ WEB_MODULES = [path for path in ALL_WEB_MODULES if path.name not in CODE_CHECK_E
 # raise RaisedApiError and let the application-level handler render it; the
 # shared-secret middleware in security.py renders its 401/403 directly (a
 # middleware runs before route dispatch, so it has no RaisedApiError handler
-# to defer to).
+# to defer to). audio_policy.py renders range errors during FileResponse
+# dispatch, after Starlette has marked the response as started.
 ERROR_RENDERER_MODULES = {
     WEB_ROOT / "app.py",
     WEB_ROOT / "errors.py",
     WEB_ROOT / "security.py",
+    WEB_ROOT / "audio_policy.py",
 }
 
 # Every CODE_* name exported from web.errors is a known-good slug.
