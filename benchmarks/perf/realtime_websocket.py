@@ -157,6 +157,10 @@ def measure_realtime_websocket_send_calls(
     burst without reading lets several packets accumulate per server-side drain;
     the returned ``send_calls`` is the number of frames, ``packet_count`` the
     number of packets they carried.
+
+    This measures the transport, so it runs ``levels`` only: with the full
+    browser metric set the analyzer paces the stream, each drain finds a single
+    packet, and the idle deadline cuts the burst off partway through.
     """
     if sample_rate_hz <= 0:
         raise ValueError("sample_rate_hz must be positive")
@@ -174,7 +178,7 @@ def measure_realtime_websocket_send_calls(
     ]
     config = RealtimeConfig(
         sample_rate_hz=sample_rate_hz,
-        enabled_metrics=BROWSER_METRICS,
+        enabled_metrics=("levels",),
         packet_duration_s=packet_duration_s,
     )
 

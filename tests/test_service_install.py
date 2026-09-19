@@ -65,7 +65,12 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
         if platform == "Darwin"
         else ".config/systemd/user/vocal-analyzer.service"
     )
-    assert str(env_file) in config.read_text()
+    if platform == "Linux":
+        # systemd reads the value verbatim: a quoted path is not absolute and
+        # the unit would start with no secret at all.
+        assert f"EnvironmentFile={env_file}\n" in config.read_text()
+    else:
+        assert str(env_file) in config.read_text()
     assert secret not in config.read_text() + result.stdout + result.stderr
     if platform == "Darwin":
         runner = ROOT / "scripts/run_service.py"
@@ -85,6 +90,18 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
         ["bash", str(ROOT / "scripts/install_service.sh")], env=env, capture_output=True, check=True
     )
     assert json.loads(env_file.read_text().split("=", 1)[1]) == secret
+    # An empty value disables the guard (the documented opt-out) and names the
+    # key it cleared, so a stale empty export is not a silent downgrade.
+    env["VOCAL_WEB_SECRET"] = ""
+    cleared = subprocess.run(
+        ["bash", str(ROOT / "scripts/install_service.sh")],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "VOCAL_WEB_SECRET is empty" in cleared.stdout
+    assert json.loads(env_file.read_text().split("=", 1)[1]) == ""
 
 
 def test_compose_forwards_secret() -> None:

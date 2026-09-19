@@ -178,17 +178,25 @@ class _RecorderWriter:
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
     """Stream browser PCM into the realtime analyzer and emit preview packets."""
+    protocols = websocket.scope.get("subprotocols", [])
+    # Accept first, so a refused handshake can close with 1008: closing before
+    # accept surfaces to a browser as an opaque handshake failure (onclose code
+    # 1006), while an accepted-then-closed socket delivers the policy-violation
+    # code, letting the client name the missing access key or the origin
+    # mismatch instead of a generic connection error. The accept echoes
+    # `vocal-realtime` when offered (a browser fails the handshake when the
+    # server picks none of the offered subprotocols) and never the credential
+    # subprotocol; nothing is allocated or read until the check below passes.
+    await websocket.accept(subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None)
     secret = getattr(websocket.app.state, "shared_secret", None)
     if secret is not None and (
-        not websocket_secret_matches(websocket.scope.get("subprotocols", []), secret)
+        not websocket_secret_matches(protocols, secret)
         or not is_same_origin_websocket(
             websocket.headers.get("origin"), websocket.headers.get("host")
         )
     ):
         await websocket.close(code=1008)
         return
-    protocols = websocket.scope.get("subprotocols", [])
-    await websocket.accept(subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None)
     connection: _RealtimeConnection | None = None
     sender_task: asyncio.Task[None] | None = None
     sender_stop = asyncio.Event()

@@ -248,18 +248,17 @@
           }
         };
         ws.onclose = (event) => {
-          // 1008 (policy violation) before start is the server's origin
-          // allowlist refusing the handshake — name the policy and the likely
-          // proxy cause instead of a generic "connection failed", so a
-          // Host/Origin mismatch behind a proxy is diagnosable from the UI.
+          // 1008 (policy violation) before start is the server refusing the
+          // handshake: a missing or wrong access key, or an Origin that does
+          // not match the server's Host. Name both causes instead of a generic
+          // "connection failed", so either is diagnosable from the UI.
           // (Post-error 1008 closes never reach here: the error message
           // handler runs cleanup(), which nulls onclose.)
-          const originRefused = !!(event && event.code === 1008);
+          const refused = !!(event && event.code === 1008);
           if (!settled) {
-            rejectStart(new Error(originRefused
-              ? 'The server refused this connection (origin policy). Open the app '
-                + 'from the server\'s own address; if a proxy sits in between, it '
-                + 'must pass the Host or X-Forwarded-Host header through.'
+            rejectStart(new Error(refused
+              ? 'The server refused this connection. Check the access key in '
+                + 'Settings, and open the app from the server\'s own address.'
               : 'Realtime connection closed before preview started.'));
           } else if (state === 'stopping') {
             cleanup();
