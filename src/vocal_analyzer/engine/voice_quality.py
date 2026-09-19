@@ -72,11 +72,9 @@ from vocal_analyzer.engine.voice_quality_spectra import (
 # plus the names re-imported above from the split-out modules). The
 # split-out-module re-imports would otherwise trip ruff's F401 (nothing in
 # this module calls them any more); listing them here marks those imports as
-# intentional re-exports. The two spectra helpers
-# (``_extract_per_frame_h1_star_and_rms``) is
-# included because the test suite imports them directly from ``voice_quality``
-# and patches the latter here, so they must stay bound as attributes of this
-# module.
+# intentional re-exports. ``_extract_per_frame_h1_star_and_rms`` is included
+# because the test suite imports and patches it here, so it must stay bound as
+# an attribute of this module.
 __all__ = [
     "HIGH_F0_SUPPRESSION_HZ",
     "LtasMeasures",
@@ -99,12 +97,14 @@ def _formant_correction_db(
     formant_freq: float | None,
     bandwidth: float | None,
     sample_rate_hz: float,
-) -> float:
+) -> float | None:
     """Return Iseli, Shue & Alwan (2007), Eq. 1, in dB.
 
     This is the gain of a DC-normalized conjugate-pole resonator at the
-    harmonic frequency (doi:10.1121/1.2697522). Missing formant/bandwidth
-    pairs contribute zero; sample rate must be finite and positive.
+    harmonic frequency (doi:10.1121/1.2697522). Returns None when the
+    formant/bandwidth pair is missing or non-positive — the F3 term at A3 is
+    worth roughly 24 dB, so an incomplete correction has to read as
+    unavailable. Sample rate must be finite and positive.
     """
     if not isfinite(sample_rate_hz) or sample_rate_hz <= 0:
         raise ValueError("sample_rate_hz must be finite and positive")
@@ -120,7 +120,7 @@ def _formant_correction_db(
             formant_freq,
             bandwidth,
         )
-        return 0.0
+        return None
     r = exp(-pi * bandwidth / sample_rate_hz)
     omega = 2.0 * pi * harmonic_freq / sample_rate_hz
     omega_i = 2.0 * pi * formant_freq / sample_rate_hz
@@ -142,14 +142,17 @@ def _correct_harmonic_amplitude(
 ) -> float | None:
     """Subtract summed formant corrections from one measured harmonic amplitude.
 
-    Returns None if *raw_db* is None or non-finite.
+    Returns None if *raw_db* is None or non-finite, or if any formant the
+    correction needs lacks a usable bandwidth.
     """
     if raw_db is None or not isfinite(raw_db):
         return None
-    correction_db = sum(
-        _formant_correction_db(harmonic_freq, formant_freq, bandwidth, sample_rate_hz)
-        for formant_freq, bandwidth in formants_and_bandwidths
-    )
+    correction_db = 0.0
+    for formant_freq, bandwidth in formants_and_bandwidths:
+        correction = _formant_correction_db(harmonic_freq, formant_freq, bandwidth, sample_rate_hz)
+        if correction is None:
+            return None
+        correction_db += correction
     return round(raw_db - correction_db, 2)
 
 

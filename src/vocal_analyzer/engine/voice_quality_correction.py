@@ -4,6 +4,11 @@ Correction primitives are resolved lazily from voice_quality to avoid a circular
 import and keep the established test patch points. Residual H1* is retired:
 there are no validated population coefficients, and a within-recording refit
 cannot preserve the source-level information the original measure requires.
+
+The Iseli resonator gain depends on the sample rate it is evaluated at, so the
+correction always uses ``PREPROCESS_TARGET_HZ``. At a recording's own rate,
+typical formants and bandwidths move the H1*-A3 correction by 1.7-2.5 dB
+between 16 and 44.1 kHz, well past the 1.0 dB benchmark tolerance.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from math import isfinite
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
 from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 logger = logging.getLogger(__name__)
@@ -94,7 +100,7 @@ def _compute_h1_a3(
                     (f2_median, b2_median),
                     (f3_median, b3_median),
                 ],
-                sample_rate_hz=2.0 * nyquist_hz,
+                sample_rate_hz=PREPROCESS_TARGET_HZ,
             )
             if corrected_a3_amplitude_db is not None:
                 h1_a3_db = round(
@@ -115,13 +121,11 @@ def _compute_corrected_h1_h2_and_h1_a3(
     search_radius_hz: float,
     raw_h1_amplitude_db: float | None,
     raw_h2_amplitude_db: float | None,
-) -> tuple[list[tuple[float | None, float | None]], float | None, float | None]:
+) -> tuple[float | None, float | None]:
     """Apply Iseli-Alwan formant correction to H1/H2 (and derive H1-A3).
 
-    Returns ``(formant_pairs, corrected_h1_h2_db, h1_a3_db)`` where
-    ``formant_pairs`` is the median F1/F2 (frequency, bandwidth) list that the
-    caller can inspect. Propagates ``parselmouth.PraatError`` from the
-    underlying Praat formant/spectrum calls.
+    Returns ``(corrected_h1_h2_db, h1_a3_db)``. Propagates
+    ``parselmouth.PraatError`` from the underlying Praat formant/spectrum calls.
     """
     # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import (
@@ -138,13 +142,13 @@ def _compute_corrected_h1_h2_and_h1_a3(
         raw_h1_amplitude_db,
         pitch_median_hz,
         formant_pairs,
-        sample_rate_hz=2.0 * nyquist_hz,
+        sample_rate_hz=PREPROCESS_TARGET_HZ,
     )
     corrected_h2_amplitude_db = _correct_harmonic_amplitude(
         raw_h2_amplitude_db,
         second_harmonic_hz,
         formant_pairs,
-        sample_rate_hz=2.0 * nyquist_hz,
+        sample_rate_hz=PREPROCESS_TARGET_HZ,
     )
     corrected_h1_h2_db = (
         round(corrected_h1_amplitude_db - corrected_h2_amplitude_db, 2)
@@ -161,7 +165,7 @@ def _compute_corrected_h1_h2_and_h1_a3(
         nyquist_hz=nyquist_hz,
         search_radius_hz=search_radius_hz,
     )
-    return formant_pairs, corrected_h1_h2_db, h1_a3_db
+    return corrected_h1_h2_db, h1_a3_db
 
 
 def _raw_only_result(
@@ -198,7 +202,6 @@ def _assemble_corrected_result(
     raw_h1_h2_db: float | None,
     corrected_h1_h2_db: float | None,
     h1_a3_db: float | None,
-    residual_h1_db: float | None,
     pitch_median_hz: float,
 ) -> VoiceQualityResult | None:
     """Pick the preferred metric and assemble the full VoiceQualityResult.
@@ -223,7 +226,6 @@ def _assemble_corrected_result(
         raw_h1_h2_db=raw_h1_h2_db,
         corrected_h1_h2_db=corrected_h1_h2_db,
         h1_a3_db=h1_a3_db,
-        residual_h1_db=residual_h1_db,
         preferred_metric=preferred_metric,
         raw_h1_h2_suppressed_at_high_f0=(
             raw_h1_h2_db is not None
@@ -291,7 +293,7 @@ def extract_corrected_voice_quality(
         )
 
     try:
-        _formant_pairs, corrected_h1_h2_db, h1_a3_db = _compute_corrected_h1_h2_and_h1_a3(
+        corrected_h1_h2_db, h1_a3_db = _compute_corrected_h1_h2_and_h1_a3(
             spectrum,
             formant,
             voiced_times,
@@ -306,7 +308,6 @@ def extract_corrected_voice_quality(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
-            residual_h1_db=None,
             pitch_median_hz=pitch_median_hz,
         )
     except parselmouth.PraatError:

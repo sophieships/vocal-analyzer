@@ -29,7 +29,10 @@ added. Their acoustic implementation was subsequently committed as
 `75327d34`; they must not be represented as clean-commit final-engine runs.
 Comparisons below use the clean-provenance baselines, not the older baseline
 versions recorded by the initial run metadata. Deltas are new minus baseline,
-in dB; min/median/max describe paired finite values.
+in dB; min/median/max describe paired finite values. Every H1–A3 delta reported
+here, including the 44.1 kHz PVQD and 22.05 kHz Thorsten rows, was produced with
+the correction evaluated at each recording's native sample rate, before it was
+fixed to the 16 kHz canonical rate.
 
 | Suite | Successful rows | Corrected H1–H2 delta | H1–A3 delta | Retired residual |
 | --- | ---: | --- | --- | --- |

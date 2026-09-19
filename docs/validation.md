@@ -214,7 +214,8 @@ diagnostic, clinical, or outcome validation.
 The corrected H1–H2 and H1–A3 methods now use the DC-normalized digital
 conjugate-pole response in Iseli, Shue & Alwan (2007), Eq. 1
 ([primary paper](https://www.seas.ucla.edu/spapl/paper/Iseli_JASA_07.pdf),
-DOI 10.1121/1.2697522), with the recording sample rate explicit. Numerical
+DOI 10.1121/1.2697522), evaluated at the 16 kHz preprocessing target rate for
+every recording because the response is sample-rate dependent. Numerical
 tests compare against an independently evaluated polynomial transfer function
 at 16, 22.05, 44.1 and 48 kHz, including narrow/wide bandwidths and harmonics
 on/off the resonance. These validate the correction mathematics, not the
