@@ -161,6 +161,7 @@ class Job:
     audio_path: str | None = None
     label: str | None = None
     filename: str | None = None
+    attempt: int = 0
     schema_version: str = SCHEMA_VERSION
 
     @classmethod
@@ -176,7 +177,7 @@ class Job:
     ) -> Job:
         now = datetime.now(UTC).isoformat()
         return cls(
-            id=id or uuid.uuid4().hex[:8],
+            id=id or uuid.uuid4().hex,
             kind=kind,
             status="queued",
             phase="queued",
@@ -197,6 +198,7 @@ class Job:
         return {
             "schema_version": self.schema_version,
             "id": self.id,
+            "attempt": self.attempt,
             "kind": self.kind,
             "status": self.status,
             "phase": self.phase,
@@ -221,6 +223,7 @@ class Job:
             )
         return cls(
             id=str(data["id"]),
+            attempt=int(data.get("attempt", 0)),
             kind=data["kind"],
             status=data["status"],
             phase=str(data.get("phase") or data["status"]),
@@ -336,6 +339,8 @@ class JobStore:
         # older jobs.db self-heals; the columns stay NULL until a row is next
         # written or `migrate --rebuild-index` backfills them.
         existing = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+        if "attempt" not in existing:
+            conn.execute("ALTER TABLE jobs ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0")
         for column in _HEADLINE_COLUMNS:
             if column not in existing:
                 conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} REAL")
@@ -344,6 +349,7 @@ class JobStore:
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
+        self._local.blob_backups = {}
         try:
             # IMMEDIATE takes SQLite's cross-process writer reservation up
             # front. Deletes, status transitions, and the orphan sweep all use
@@ -352,14 +358,32 @@ class JobStore:
             conn.execute("BEGIN IMMEDIATE")
             yield conn
         except Exception:
-            conn.rollback()
+            try:
+                self._restore_blobs()
+            finally:
+                conn.rollback()
             raise
         else:
             try:
                 conn.commit()
             except Exception:
-                conn.rollback()
+                try:
+                    self._restore_blobs()
+                finally:
+                    conn.rollback()
                 raise
+
+    def _restore_blobs(self) -> None:
+        for path, payload in getattr(self._local, "blob_backups", {}).items():
+            if payload is None:
+                path.unlink(missing_ok=True)
+            else:
+                atomic_write_text(path, payload)
+
+    def _backup_blob(self, path: Path) -> None:
+        backups = self._local.blob_backups
+        if path not in backups:
+            backups[path] = path.read_text() if path.exists() else None
 
     def _job_dir(self, job_id: str) -> Path:
         return self.jobs_dir / job_id
@@ -386,9 +410,11 @@ class JobStore:
         # pointing at a truncated result.json (a JobReadError on next read).
         job_dir = self._job_dir(job.id)
         job_dir.mkdir(parents=True, exist_ok=True)
+        self._backup_blob(self._job_path(job.id))
         job_to_write = job
         if job.result is not None:
             result_path = "result.json"
+            self._backup_blob(job_dir / result_path)
             result_payload = {**job.result, "schema_version": SCHEMA_VERSION}
             atomic_write_text(
                 job_dir / result_path,
@@ -404,73 +430,93 @@ class JobStore:
             json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
         )
 
-    def _upsert_row(self, conn: sqlite3.Connection, job: Job) -> None:
-        headline_f0, headline_dispersion, headline_expressiveness, duration_seconds = (
-            _extract_headline_values(job.result)
+    def _upsert_row(
+        self, conn: sqlite3.Connection, job: Job, *, expected_attempt: int | None = None,
+    ) -> None:
+        columns: tuple[str, ...] = (
+            "kind", "status", "phase", "message", "created_at", "updated_at",
+            "label", "audio_path", "filename", "error_code", "schema_version", "attempt",
         )
-        conn.execute(
-            """
-            INSERT INTO jobs (
-                id, kind, status, phase, message, created_at, updated_at,
-                label, audio_path, filename, error_code, schema_version,
-                headline_f0, headline_formant_dispersion,
-                headline_pitch_expressiveness, duration_seconds
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-                kind=excluded.kind,
-                status=excluded.status,
-                phase=excluded.phase,
-                message=excluded.message,
-                updated_at=excluded.updated_at,
-                label=excluded.label,
-                audio_path=excluded.audio_path,
-                filename=excluded.filename,
-                error_code=excluded.error_code,
-                schema_version=excluded.schema_version,
-                headline_f0=excluded.headline_f0,
-                headline_formant_dispersion=excluded.headline_formant_dispersion,
-                headline_pitch_expressiveness=excluded.headline_pitch_expressiveness,
-                duration_seconds=excluded.duration_seconds
-            """,
-            (
-                job.id,
-                job.kind,
-                job.status,
-                job.phase,
-                job.message,
-                job.created_at,
-                job.updated_at,
-                job.label,
-                job.audio_path,
-                job.filename,
-                (job.error or {}).get("code") if job.error else None,
-                job.schema_version,
-                headline_f0,
-                headline_dispersion,
-                headline_expressiveness,
-                duration_seconds,
-            ),
+        values: tuple[Any, ...] = (
+            job.kind, job.status, job.phase, job.message, job.created_at, job.updated_at,
+            job.label, job.audio_path, job.filename, (job.error or {}).get("code"),
+            job.schema_version, job.attempt,
         )
+        if job.result is not None:
+            columns += _HEADLINE_COLUMNS
+            values += _extract_headline_values(job.result)
+        assignments = ", ".join(f"{column} = ?" for column in columns)
+        if expected_attempt is not None:
+            conn.execute(
+                f"UPDATE jobs SET {assignments} WHERE id = ? AND attempt = ?",
+                (*values, job.id, expected_attempt),
+            )
+        else:
+            placeholders = ", ".join("?" for _ in columns)
+            updates = ", ".join(f"{column}=excluded.{column}" for column in columns)
+            conn.execute(
+                f"INSERT INTO jobs (id, {', '.join(columns)}) VALUES (?, {placeholders}) "
+                f"ON CONFLICT(id) DO UPDATE SET {updates}",
+                (job.id, *values),
+            )
 
     def create(self, job: Job) -> Job:
         with self._transaction() as conn:
-            self._write_blob(job)
+            conn.execute(
+                "INSERT INTO jobs (id, kind, status, phase, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (job.id, job.kind, job.status, job.phase, job.created_at, job.updated_at),
+            )
             self._upsert_row(conn, job)
+            self._write_blob(job)
+            receipt = self.deletion_receipt(job.id)
+            if receipt.exists():
+                self._backup_blob(receipt)
+                receipt.unlink()
         return job
 
-    def update(self, job_id: str, **fields: Any) -> Job | None:
+    def update(
+        self, job_id: str, *, expected_attempt: int | None = None, **fields: Any
+    ) -> Job | None:
         # The row-gated get() runs inside the write transaction (same
         # thread-local connection), so an update cannot resurrect a job that a
         # concurrent delete already removed (``_write_blob`` would otherwise
         # recreate the directory and ``_upsert_row`` would re-INSERT the row).
         with self._transaction() as conn:
+            row = conn.execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None or (expected_attempt is not None and row["attempt"] != expected_attempt):
+                return None
+            current = self.read_job_blob(job_id, include_result=False)
+            if current is None:
+                return None
+            if fields.get("status") == "error" and expected_attempt is None:
+                fields["attempt"] = current.attempt + 1
+            if fields.get("status") == "done" and current.label is None:
+                fields.setdefault("label", current.filename or current.id)
+            updated = current.with_updates(**fields)
+            self._upsert_row(conn, updated, expected_attempt=row["attempt"])
+            self._write_blob(updated)
+        return updated
+
+    def submit(self, job_id: str) -> Job | None:
+        """Reserve a new generation before handing work to an executor."""
+        with self._transaction() as conn:
             current = self.get(job_id)
             if current is None:
                 return None
-            updated = current.with_updates(**fields)
-            self._write_blob(updated)
+            updated = current.with_updates(
+                attempt=current.attempt + 1, status="queued", phase="queued", error=None
+            )
             self._upsert_row(conn, updated)
-        return updated
+            self._write_blob(updated)
+            return updated
+
+    @contextmanager
+    def attempt_sidecar(self, job_id: str, attempt: int) -> Iterator[bool]:
+        """Hold the writer reservation while an attempt writes its sidecar."""
+        with self._transaction() as conn:
+            row = conn.execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            yield row is not None and row["attempt"] == attempt
 
     def transition(self, job_id: str, *, from_status: JobStatus, **fields: Any) -> Job | None:
         """Update a job only if it is currently in ``from_status``.
@@ -489,6 +535,8 @@ class JobStore:
             current = self.get(job_id)
             if current is None or current.status != from_status:
                 return None
+            if fields.get("status") == "error":
+                fields["attempt"] = current.attempt + 1
             updated = current.with_updates(**fields)
             self._write_blob(updated)
             self._upsert_row(conn, updated)
@@ -512,6 +560,11 @@ class JobStore:
                     "DELETE FROM jobs WHERE id = ? AND status = ?",
                     (job_id, status),
                 ).rowcount
+                if deleted:
+                    receipt = self.deletion_receipt(job_id)
+                    receipt.parent.mkdir(parents=True, exist_ok=True)
+                    self._backup_blob(receipt)
+                    atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
             raise
@@ -519,9 +572,20 @@ class JobStore:
             self._clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
+        legacy_dir = self.root / "sessions" / job_id
+        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
+            self._remove_job_dir(legacy_dir)
         return True
 
     def get(self, job_id: str) -> Job | None:
+        # Readers share the reservation so they cannot observe a new result
+        # paired with an old status while the blob/row transaction is pending.
+        if self._connect().in_transaction:
+            return self._get(job_id)
+        with self._transaction():
+            return self._get(job_id)
+
+    def _get(self, job_id: str) -> Job | None:
         # The index row is the source of truth for existence: a directory
         # without a row is crash residue from a row-first delete (invisible
         # here and reclaimed by sweep_orphan_job_dirs), and a create()'s blob
@@ -533,7 +597,7 @@ class JobStore:
             return None
         return self.read_job_blob(job_id)
 
-    def read_job_blob(self, job_id: str) -> Job | None:
+    def read_job_blob(self, job_id: str, *, include_result: bool = True) -> Job | None:
         """Read a job blob straight from disk, bypassing the index row.
 
         Only for ``migrate --rebuild-index``, which reconstructs rows from
@@ -549,7 +613,7 @@ class JobStore:
             raise
         except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
             raise JobReadError(job_id, path, str(exc)) from exc
-        if job.result_path is None:
+        if job.result_path is None or not include_result:
             return job
         result_path = self._result_path(job)
         try:
@@ -812,6 +876,11 @@ class JobStore:
                 deleted = conn.execute(
                     "DELETE FROM jobs WHERE id = ?", (job_id,)
                 ).rowcount
+                if deleted:
+                    receipt = self.deletion_receipt(job_id)
+                    receipt.parent.mkdir(parents=True, exist_ok=True)
+                    self._backup_blob(receipt)
+                    atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
             raise
@@ -822,7 +891,13 @@ class JobStore:
             self._clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
+        legacy_dir = self.root / "sessions" / job_id
+        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
+            self._remove_job_dir(legacy_dir)
         return True
+
+    def deletion_receipt(self, job_id: str) -> Path:
+        return self.root / "deleted-jobs" / job_id
 
     def _mark_delete_intent(self, job_dir: Path) -> None:
         # Positive evidence for the sweep: only a directory a delete actually

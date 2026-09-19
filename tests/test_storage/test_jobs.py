@@ -819,3 +819,22 @@ def test_sweep_quietly_removes_an_empty_legacy_queue(tmp_path: Path) -> None:
     store.sweep_orphan_job_dirs()
 
     assert not (tmp_path / "jobs" / ".delete-tombstones").exists()
+
+
+def test_create_collision_preserves_all_original_artifacts(tmp_path):
+    store = JobStore(tmp_path)
+    job = _done_session(store, "collision")
+    audio = store.artifact_path(job.id, "voice.wav")
+    audio.write_bytes(b"original audio")
+    before = {p.name: p.read_bytes() for p in audio.parent.iterdir()}
+    with pytest.raises(sqlite3.IntegrityError):
+        store.create(Job.new(id=job.id).with_updates(result={"replacement": True}))
+    assert store.get(job.id).label == job.label
+    assert before == {p.name: p.read_bytes() for p in audio.parent.iterdir()}
+
+
+def test_job_ids_use_full_uuid():
+    import uuid
+    job = Job.new()
+    assert len(job.id) == 32
+    assert uuid.UUID(hex=job.id).hex == job.id

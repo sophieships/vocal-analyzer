@@ -3989,6 +3989,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         whisper_backend,
         alignment_backend,
         alignment_language,
+        *, attempt,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
@@ -5383,3 +5384,18 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, method):
+    _upload_with_analysis(client)
+    store = analysis_runtime._get_job_store()
+    session_id = _session_items(client)[0]["id"]
+    outside = tmp_path / "private.wav"
+    outside.write_bytes(b"private")
+    store.update(session_id, audio_path=str(outside))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
+    link = store.jobs_dir / session_id / "escape.wav"
+    link.symlink_to(outside)
+    store.update(session_id, audio_path=str(link))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
