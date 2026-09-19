@@ -10,6 +10,7 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
+from vocal_analyzer.cli.presentation import load_presentation_profile
 
 # Only the light, always-needed names are imported at module scope: the typer
 # option literals (typer resolves these annotations at registration) and the
@@ -24,8 +25,6 @@ from vocal_analyzer.engine.analysis_types import (
 )
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
-    get_profile,
-    resolve_effective_profile,
     validate_profile_key,
 )
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
@@ -242,12 +241,9 @@ def analyze(
         # shared show_classification toggle is off. resolve_effective_profile
         # with show_classification=False empties classify_metrics, so the
         # display builders below render value-only rows and neutral bands.
-        display_profile = resolve_effective_profile(
-            get_profile(resolved_profile),
-            show_classification=user_config.show_classification,
-        )
+        display_profile = load_presentation_profile(resolved_profile, config=user_config)
         metrics = build_metric_displays(result, goal_profile=display_profile)
-        summary = generate_summary(result)
+        summary = generate_summary(result, profile=display_profile)
         if output_format == "md":
             md_content = render_markdown(result, summary, label=label, metrics=metrics)
             out_path = output or _derive_md_path(audio_file)

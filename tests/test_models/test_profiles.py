@@ -212,7 +212,7 @@ def test_resolve_override_reshapes_target_band() -> None:
         FEMININE_REFERENCE,
         {RESONANCE_METRIC: BandOverride(low=1200.0, high=1400.0)},
     )
-    feminine_band = resolved.metric_targets[RESONANCE_METRIC].feminine
+    feminine_band = resolved.target_bands[RESONANCE_METRIC]
     assert feminine_band.low == 1200.0
     assert feminine_band.high == 1400.0
     # The base profile is untouched (pure function).
@@ -225,7 +225,7 @@ def test_resolve_override_reshapes_expressiveness_target_band() -> None:
         {EXPRESSIVENESS_METRIC: BandOverride(low=2.5, high=5.0)},
     )
 
-    target = resolved.metric_targets[EXPRESSIVENESS_METRIC].feminine
+    target = resolved.target_bands[EXPRESSIVENESS_METRIC]
     assert target.low == 2.5
     assert target.high == 5.0
     assert FEMININE_REFERENCE.metric_targets[EXPRESSIVENESS_METRIC] is EXPRESSIVENESS_RANGES
@@ -235,7 +235,7 @@ def test_resolve_partial_override_keeps_base_edge() -> None:
     resolved = resolve_effective_profile(
         FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=150.0)}
     )
-    band = resolved.metric_targets[PITCH_METRIC].feminine
+    band = resolved.target_bands[PITCH_METRIC]
     assert band.low == 150.0
     assert band.high == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine.high
 
@@ -245,8 +245,8 @@ def test_resolve_targets_the_profiles_named_band() -> None:
     resolved = resolve_effective_profile(
         MASCULINE_REFERENCE, {PITCH_METRIC: BandOverride(low=80.0, high=140.0)}
     )
-    assert resolved.metric_targets[PITCH_METRIC].masculine.low == 80.0
-    assert resolved.metric_targets[PITCH_METRIC].masculine.high == 140.0
+    assert resolved.target_bands[PITCH_METRIC].low == 80.0
+    assert resolved.target_bands[PITCH_METRIC].high == 140.0
     # Feminine band untouched.
     assert (
         resolved.metric_targets[PITCH_METRIC].feminine
@@ -260,7 +260,7 @@ def test_resolve_ignores_inverted_override() -> None:
     )
     # Degenerate band is ignored — base band preserved.
     assert (
-        resolved.metric_targets[PITCH_METRIC].feminine
+        resolved.target_bands[PITCH_METRIC]
         == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine
     )
 
@@ -288,7 +288,7 @@ def test_resolve_high_only_override_keeps_base_low_edge() -> None:
     resolved = resolve_effective_profile(
         FEMININE_REFERENCE, {RESONANCE_METRIC: BandOverride(high=1400.0)}
     )
-    band = resolved.metric_targets[RESONANCE_METRIC].feminine
+    band = resolved.target_bands[RESONANCE_METRIC]
     assert band.high == 1400.0
     assert band.low == FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low
 
@@ -303,3 +303,36 @@ def test_resolve_override_on_untargeted_profile_is_noop() -> None:
         resolved.metric_targets[RESONANCE_METRIC]
         is CUSTOM_TRACKING_ONLY.metric_targets[RESONANCE_METRIC]
     )
+
+
+@pytest.mark.parametrize("key", BUILTIN_PROFILES)
+@pytest.mark.parametrize("coding", [True, False])
+@pytest.mark.parametrize("custom", [True, False])
+def test_presentation_policy_matrix(key, coding, custom):
+    base = get_profile(key)
+    profile = resolve_effective_profile(
+        base,
+        {PITCH_METRIC: BandOverride(150, 220)} if custom else {},
+        show_classification=coding,
+    )
+    assert profile.metric_targets[PITCH_METRIC] is PITCH_RANGES
+    band = profile.target_bands.get(PITCH_METRIC)
+    assert profile.target_state(PITCH_METRIC, None) is None
+    if band is None:
+        assert profile.target_state(PITCH_METRIC, 152) is None
+        assert PITCH_METRIC not in profile.target_directions
+    else:
+        for value, expected in [
+            (band.low - 0.01, "below"),
+            (band.low, "in"),
+            (band.high, "in"),
+            (band.high + 0.01, "above"),
+        ]:
+            assert profile.target_state(PITCH_METRIC, value) == expected
+            assert profile.metric_targets[PITCH_METRIC].classify(value) == PITCH_RANGES.classify(
+                value
+            )
+    assert bool(profile.classify_metrics) == (coding and key != "custom_tracking_only")
+    assert profile.metric_targets[PITCH_METRIC].classify(152) == "masculine"
+    if custom and band:
+        assert profile.target_state(PITCH_METRIC, 152) == "in"

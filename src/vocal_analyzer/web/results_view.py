@@ -35,6 +35,8 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
+
+
 def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
     """Return the effective profile's expressiveness target band."""
     return _target_band(profile, EXPRESSIVENESS_METRIC)
@@ -69,11 +71,7 @@ def _current_effective_profile() -> VoiceGoalProfile:
 
 def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float] | None:
     """Return the low/high target band for a metric."""
-    ranges = profile.metric_targets.get(metric_key)
-    label = profile.target_labels.get(metric_key)
-    if ranges is None or label is None:
-        return None
-    band = getattr(ranges, label, None)
+    band = profile.target_bands.get(metric_key)
     if band is None:
         return None
     return {"low": band.low, "high": band.high}
@@ -106,6 +104,7 @@ def _result_with_live_metrics(
         refreshed = dict(stored)
         refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
         refreshed["evidence_status"] = build_evidence_status(metric_displays)
+        refreshed["target_directions"] = dict(effective_profile.target_directions)
         refreshed["targets"] = {
             "pitch": _target_band(effective_profile, PITCH_METRIC),
             "resonance": _target_band(effective_profile, RESONANCE_METRIC),
@@ -124,15 +123,10 @@ def _result_with_live_metrics(
         )
         return stored
     try:
-        # The stored summary paragraph bakes the analysis-time classification
-        # language; rebuild it through the same live profile as the metrics so
-        # a target-band override that reclassifies a value (feminine -> below
-        # band, say) can't leave the summary asserting the stale class the
-        # metrics no longer carry (#346, extends the #344 read-time funnel).
-        # Its own try: prose is decoration next to the metrics, so a summary
-        # defect must not discard the successfully rebuilt metrics/targets —
-        # only the summary falls back to the stored paragraph.
-        refreshed["summary"] = generate_summary(result, profile=effective_profile)
+        # Rebuild prose with the current display policy while preserving reference classes.
+        refreshed["summary"] = generate_summary(
+            result, profile=effective_profile, show_classification=load_config().show_classification
+        )
     except Exception:
         logger.warning(
             "Serving session %s's stored summary: the live-profile summary "

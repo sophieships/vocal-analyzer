@@ -179,7 +179,7 @@ def test_f0_display_omits_extras_when_pitch_evidence_is_high():
     result = _make_result(metric_evidence={"pitch": MetricEvidence(confidence="high")})
     displays = build_metric_displays(result)
     f0 = next(m for m in displays if m.key == "f0")
-    assert f0.extras == {}
+    assert f0.extras == {"target_state": "in", "target_direction": "up"}
 
 
 def test_resonance_display_carries_confidence_when_degraded():
@@ -225,7 +225,7 @@ def test_metric_display_to_dict_adds_evidence_status_without_mutating_display():
 
     payload = metric_display_to_dict(f0)
 
-    assert f0.extras == {}
+    assert f0.extras == {"target_state": "in", "target_direction": "up"}
     assert payload["extras"]["evidence_status"]["label"] == "Externally anchored"
 
 
