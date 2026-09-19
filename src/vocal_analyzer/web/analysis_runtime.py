@@ -77,6 +77,7 @@ from vocal_analyzer.visualizations.vowel_charts import (
     render_vowel_space_svg,
 )
 from vocal_analyzer.web import results_view
+from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
@@ -829,6 +830,8 @@ def submit_analysis_job_from_audio(
 
     job_id = str(uuid.uuid4())[:8]
     safe_filename = Path(filename).name or "realtime-session.wav"
+    require_audio_suffix(safe_filename)
+    require_audio_suffix(audio_path)
     store = _get_job_store()
     durable_audio = store.artifact_path(job_id, safe_filename)
     durable_audio.parent.mkdir(parents=True, exist_ok=True)
