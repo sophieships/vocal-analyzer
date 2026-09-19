@@ -13,10 +13,10 @@ from vocal_analyzer.exercises.models import (
     EXERCISE_SCORE_SCHEMA_VERSION,
     ExerciseDefinition,
     ExerciseFrameScore,
+    ExerciseSessionSummary,
 )
 from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
-    summarize_exercise_scores,
     target_value_at,
 )
 from vocal_analyzer.exercises.targets import (
@@ -262,29 +262,10 @@ def test_exercise_score_from_dict_rejects_out_of_range_score() -> None:
         ExerciseFrameScore.from_dict(score)
 
 
-def test_summarize_exercise_scores_reports_adherence() -> None:
-    exercise = _by_id("constant-pitch")
-    scores = [
-        score_exercise_frame(exercise, timestamp_s=0.0, voiced=True, f0_hz=181.0),
-        score_exercise_frame(exercise, timestamp_s=0.02, voiced=True, f0_hz=220.0),
-        score_exercise_frame(exercise, timestamp_s=0.04, voiced=False, f0_hz=None),
-    ]
-
-    summary = summarize_exercise_scores(exercise.id, scores)
-
-    assert summary.frame_count == 3
-    assert summary.scored_frame_count == 2
-    assert summary.adherence == 0.5
-    assert summary.mean_abs_error == pytest.approx(20.5)
-    assert type(summary).from_dict(summary.to_dict()) == summary
-
-
 def test_exercise_summary_rejects_bool_frame_counts() -> None:
-    exercise = _by_id("constant-pitch")
-    summary = summarize_exercise_scores(exercise.id, [])
+    summary = ExerciseSessionSummary("constant-pitch", 0, 0, 0.0, None)
     payload = summary.to_dict()
     payload["frame_count"] = False
-
     with pytest.raises(ValueError, match="frame_count"):
         type(summary).from_dict(payload)
 

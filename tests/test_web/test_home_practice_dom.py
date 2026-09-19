@@ -962,3 +962,16 @@ def test_history_trend_disconnects_changed_methods(rendered_scenarios):
     assert "Method changed · disconnected measurements" not in same
     trend_paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*stroke="var\(--amber-ink\)"', changed)
     assert any(path.count("M") == 2 for path in trend_paths)
+
+
+def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
+    html = rendered_scenarios["practice_exercise_saved.json"]
+    assert "exercise adherence" in html
+    assert "100%" in html
+
+
+def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
+    html = rendered_scenarios["practice_uncalibrated.json"]
+    assert "this exercise is not scored" in html
+    assert "exercise adherence" not in html
+    assert "% live resonance in band" not in html

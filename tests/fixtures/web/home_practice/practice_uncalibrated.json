@@ -1,0 +1,58 @@
+{
+  "view": "practice",
+  "fetch": {
+    "exercises": {
+      "schema_version": "exercise-library-v1",
+      "items": [
+        {
+          "schema_version": "exercise-definition-v1",
+          "id": "resonance-target",
+          "title": "Resonance Target",
+          "kind": "pitch_glide",
+          "metric": "formant_dispersion_hz",
+          "stage_kind": "drill",
+          "duration_s": 8,
+          "tolerance": 18,
+          "targets": [
+            {
+              "time_s": 0,
+              "value": 150
+            },
+            {
+              "time_s": 8,
+              "value": 220
+            }
+          ],
+          "summary": "Glide across your span.",
+          "cue": "Let the note float up.",
+          "scoring_enabled": false
+        }
+      ]
+    }
+  },
+  "practice": {
+    "exercise": "resonance-target",
+    "target": {
+      "low": 165,
+      "high": 255
+    },
+    "packets": [
+      {
+        "frame": {
+          "voiced": false,
+          "f0_hz": null,
+          "duration_s": 0.5,
+          "rms_dbfs": -80
+        }
+      }
+    ],
+    "finish": true,
+    "durationSeconds": 3,
+    "expectedSummary": {
+      "exerciseId": "resonance-target",
+      "exerciseAdherence": null,
+      "targetLow": null,
+      "targetHigh": null
+    }
+  }
+}

@@ -17,14 +17,12 @@
   // (must match the catalog's ring allowed_fields).
   var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
 
-  // Feedback state for a pitch vs the [low, high] target band. The margin is
-  // intentionally asymmetric: any overshoot above `high` is "near" (raising
-  // pitch is the goal, so don't punish going past it), but below the band only
-  // the NEAR_MARGIN window counts as "near" before it reads as "out".
-  function pitchState(pitch, low, high) {
+  // All goal directions use bounded near margins on both sides of the band.
+  function pitchState(pitch, low, high, direction) {
     if (pitch == null || isNaN(pitch)) return "out";
     if (pitch >= low && pitch <= high) return "in";
-    if (pitch > high) return "near"; // above the band — overshoot, no upper margin
+    if (pitch > high + NEAR_MARGIN) return "out";
+    if (pitch > high) return "near";
     if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
     return "out";
   }
@@ -354,6 +352,35 @@
     return { announce: true, text: text, atMs: nowMs };
   }
 
+  function pitchRange(band) {
+    if (!band) return { min: 80, max: 280 };
+    var padding = Math.max(30, (band.high - band.low) * 0.25);
+    return { min: Math.max(0, Math.min(80, band.low - padding)), max: Math.max(280, band.high + padding) };
+  }
+
+  function exerciseBand(exercise) {
+    if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) return null;
+    var values = exercise.targets.map(function (point) { return point.value; });
+    return { low: Math.min.apply(null, values) - exercise.tolerance,
+      high: Math.max.apply(null, values) + exercise.tolerance };
+  }
+
+  // Single incremental adherence contract for both live surfaces. Pitch frames
+  // rejected by the two-frame voicing-onset gate (or ambiguity gate) never enter
+  // the denominator. Rolling resonance is independent of instantaneous voicing.
+  // Missing observations or verdicts are unscored, not misses.
+  function accumulateExerciseScore(tally, score, gatedVoiced) {
+    if (!score || (score.metric === "pitch_hz" && !gatedVoiced) ||
+        !Number.isFinite(score.observed_value) || typeof score.within_target !== "boolean") return false;
+    tally.scored += 1;
+    if (score.within_target) tally.within += 1;
+    if (Number.isFinite(score.error)) {
+      tally.errorSum = (tally.errorSum || 0) + Math.abs(score.error);
+      tally.errorCount = (tally.errorCount || 0) + 1;
+    }
+    return true;
+  }
+
   // Fraction [0,1] of a pitch within [min,max] (clamped).
   function pitchFraction(pitch, min, max) {
     if (pitch == null || isNaN(pitch) || max === min) return 0;
@@ -553,6 +580,9 @@
   }
 
   root.vaPracticeLogic = {
+    pitchRange: pitchRange,
+    exerciseBand: exerciseBand,
+    accumulateExerciseScore: accumulateExerciseScore,
     pitchState: pitchState,
     dispersionState: dispersionState,
     gaugeFields: gaugeFields,

@@ -4823,6 +4823,9 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
             "duration_seconds": 134.0,
             "percent_in_target": 68.0,
             "exercise": "pitch-slides",
+            "exercise_id": "pitch-glide",
+            "exercise_adherence": 75,
+            "dispersion_estimator": "live_lpc_f1_f3_v1",
             "median_pitch_hz": 158.0,
             "target_low": 145.0,
             "target_high": 175.0,
@@ -4843,6 +4846,9 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert len(listing["items"]) == 1
     item = listing["items"][0]
     assert item["exercise"] == "pitch-slides"
+    assert item["exercise_id"] == "pitch-glide"
+    assert item["exercise_adherence"] == 75
+    assert item["dispersion_estimator"] == "live_lpc_f1_f3_v1"
     assert item["target_low"] == 145.0 and item["target_high"] == 175.0
     assert item["median_dispersion_hz"] is None
 
@@ -5534,6 +5540,16 @@ def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
     assert len(seen) == 1
     assert analysis_runtime._get_job_store().get(seen[0]) is None
     assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
+    def fail():
+        raise AssertionError("target fetch must not access session store")
+    monkeypatch.setattr(analysis_runtime, "_get_job_store", fail)
+    response = client.get("/api/v1/targets")
+    assert response.status_code == 200
+    assert set(response.json()["targets"]) == {"pitch", "resonance", "expressiveness"}
+    assert response.json()["target_directions"]["pitch"] == "up"
 
 
 @pytest.mark.parametrize("coding", [True, False])

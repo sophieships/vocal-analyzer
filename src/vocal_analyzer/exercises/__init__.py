@@ -23,7 +23,6 @@ from vocal_analyzer.exercises.models import (
 )
 from vocal_analyzer.exercises.scoring import (
     score_exercise_frame,
-    summarize_exercise_scores,
     target_value_at,
 )
 from vocal_analyzer.exercises.targets import (
@@ -56,6 +55,5 @@ __all__ = [
     "build_session_plan",
     "derive_exercise_target_profile",
     "score_exercise_frame",
-    "summarize_exercise_scores",
     "target_value_at",
 ]

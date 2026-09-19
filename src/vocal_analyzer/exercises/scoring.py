@@ -8,7 +8,6 @@ from vocal_analyzer.exercises.models import (
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseReasonCode,
-    ExerciseSessionSummary,
 )
 
 
@@ -74,22 +73,6 @@ def score_exercise_frame(
         within_target=within,
         score=max(0.0, 1.0 - (abs_error / (exercise.tolerance * 2.0))),
         reasons=tuple(reasons),
-    )
-
-
-def summarize_exercise_scores(
-    exercise_id: str,
-    scores: list[ExerciseFrameScore],
-) -> ExerciseSessionSummary:
-    scored = [score for score in scores if score.observed_value is not None]
-    within = [score for score in scored if score.within_target]
-    errors = [fabs(score.error) for score in scored if score.error is not None]
-    return ExerciseSessionSummary(
-        exercise_id=exercise_id,
-        frame_count=len(scores),
-        scored_frame_count=len(scored),
-        adherence=(len(within) / len(scored)) if scored else 0.0,
-        mean_abs_error=(sum(errors) / len(errors)) if errors else None,
     )
 
 

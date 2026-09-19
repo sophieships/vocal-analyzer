@@ -55,6 +55,16 @@ logger = logging.getLogger(__name__)
 _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 
 
+@sessions_router.get("/targets")
+async def get_targets() -> JSONResponse:
+    profile = results_view._current_effective_profile()
+    return JSONResponse({"targets": {
+        "pitch": results_view._target_band(profile, PITCH_METRIC),
+        "resonance": results_view._target_band(profile, RESONANCE_METRIC),
+        "expressiveness": results_view._expressiveness_band(profile),
+    }, "target_directions": dict(profile.target_directions)})
+
+
 @sessions_router.get("/sessions")
 async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONResponse:
     """List saved analysis sessions as a view over completed analyze jobs.
