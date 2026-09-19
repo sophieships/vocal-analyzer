@@ -690,7 +690,7 @@ def render_markdown(
         "### Pitch (F0)",
         f"- **Mean:** {result.pitch.mean:.1f} Hz",
         f"- **Median:** {result.pitch.median:.1f} Hz",
-        f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
+        f"- **Range:** {next(m.formatted_value for m in metrics if m.key == 'pitch_range')}",
         (
             f"- **Habitual lower limit (5th pct):** {result.pitch.p5_hz:.1f} Hz"
             if result.pitch.p5_hz is not None

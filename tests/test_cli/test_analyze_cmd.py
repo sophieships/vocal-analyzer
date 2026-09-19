@@ -519,7 +519,9 @@ def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
     _stub_analyze_ok(monkeypatch)
     store = _redirect_store(tmp_path, monkeypatch)
 
-    result = runner.invoke(app, ["analyze", "test.wav", "--label", "week 3"])
+    audio = tmp_path / "test.wav"
+    audio.write_bytes(b"recording")
+    result = runner.invoke(app, ["analyze", str(audio), "--label", "week 3"])
 
     assert result.exit_code == 0
     assert "Session saved" in result.output
@@ -528,6 +530,10 @@ def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
     assert len(jobs) == 1
     saved = jobs[0]
     assert saved.label == "week 3"
+    assert Path(saved.audio_path).read_bytes() == b"recording"
+    assert Path(saved.audio_path) != audio
+    audio.unlink()
+    assert Path(saved.audio_path).exists()
     assert saved.status == "done"
     # The persisted result round-trips to the analysis we stubbed in.
     assert saved.result is not None
@@ -541,7 +547,7 @@ def test_analyze_label_defaults_to_filename(tmp_path, monkeypatch) -> None:
     _stub_analyze_ok(monkeypatch)
     store = _redirect_store(tmp_path, monkeypatch)
 
-    result = runner.invoke(app, ["analyze", "test.wav"])
+    result = runner.invoke(app, ["analyze", "test.wav", "--no-save-audio"])
 
     assert result.exit_code == 0
     jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
@@ -549,6 +555,7 @@ def test_analyze_label_defaults_to_filename(tmp_path, monkeypatch) -> None:
     # result.audio_info.file_path is /tmp/test.wav -> filename test.wav.
     assert jobs[0].label == "test.wav"
     assert jobs[0].filename == "test.wav"
+    assert jobs[0].audio_path is None
 
 
 def test_analyze_no_save_skips_history(tmp_path, monkeypatch) -> None:
@@ -707,3 +714,41 @@ def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypat
     assert "Classification" not in md_text
     # Metric values are still reported in the detailed sections.
     assert "170.0 Hz" in md_text
+
+
+@pytest.mark.parametrize(
+    "options, message",
+    [
+        (["--pitch-floor", "0"], "pitch_floor"),
+        (["--pitch-floor", "601"], "pitch_floor"),
+        (["--pitch-ceiling", "1300"], "pitch_ceiling"),
+        (["--pitch-floor", "300", "--pitch-ceiling", "200"], "greater than"),
+        (["--speaker-reference", "!!!"], "speaker_reference_name"),
+    ],
+)
+def test_invalid_analysis_config_exits_cleanly(options, message):
+    result = runner.invoke(app, ["analyze", "unused.wav", "--no-save", *options])
+    assert result.exit_code == 1
+    assert message in result.output
+    assert isinstance(result.exception, SystemExit)
+    assert "Traceback" not in result.output
+
+
+def test_analyze_transcription_failure_exits_cleanly(monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("decoder failed")
+
+    monkeypatch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", fail)
+    result = runner.invoke(app, ["analyze", "unused.wav", "--sibilant-method", "word_gated"])
+    assert result.exit_code == 1
+    assert "decoder failed" in result.output
+    assert isinstance(result.exception, SystemExit)
+
+
+def test_audio_copy_failure_removes_history_job(tmp_path, monkeypatch):
+    _stub_analyze_ok(monkeypatch)
+    store = _redirect_store(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["analyze", str(tmp_path / "missing.wav")])
+    assert result.exit_code == 0
+    assert "Failed to save session" in result.output
+    assert store.list(limit=10)[0] == []

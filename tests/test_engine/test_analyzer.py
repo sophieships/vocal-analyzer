@@ -2525,3 +2525,25 @@ def test_analyze_workspace_skips_voice_quality_extractors_when_correction_fails(
     # The metric-evidence reason code for a missing voice-quality object is
     # still emitted — the guard doesn't swallow it.
     assert "voice_quality" in result.metric_evidence
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("pitch_floor", 0),
+        ("pitch_floor", 39),
+        ("pitch_floor", 601),
+        ("pitch_ceiling", 99),
+        ("pitch_ceiling", 1201),
+        ("pitch_floor", float("nan")),
+        ("pitch_ceiling", float("inf")),
+    ],
+)
+def test_config_rejects_unsupported_pitch_bounds(field, value):
+    with pytest.raises(ValueError, match=field):
+        AnalysisConfig(**{field: value})
+
+
+def test_config_rejects_inverted_pitch_window():
+    with pytest.raises(ValueError, match="greater than"):
+        AnalysisConfig(pitch_floor=300, pitch_ceiling=300)

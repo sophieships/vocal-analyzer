@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, TypeAlias
@@ -30,6 +31,12 @@ from vocal_analyzer.engine.audio import (
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.constants import (
     LOW_SAMPLE_RATE_SKIP_HZ as LOW_SAMPLE_RATE_SKIP_HZ,
+)
+from vocal_analyzer.engine.constants import (
+    PITCH_CEILING_MAX,
+    PITCH_CEILING_MIN,
+    PITCH_FLOOR_MAX,
+    PITCH_FLOOR_MIN,
 )
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
@@ -157,6 +164,14 @@ class AnalysisConfig:
     enable_voice_quality_perception: bool = True
 
     def __post_init__(self) -> None:
+        for name, value, lower, upper in (
+            ("pitch_floor", self.pitch_floor, PITCH_FLOOR_MIN, PITCH_FLOOR_MAX),
+            ("pitch_ceiling", self.pitch_ceiling, PITCH_CEILING_MIN, PITCH_CEILING_MAX),
+        ):
+            if not math.isfinite(value) or not lower <= value <= upper:
+                raise ValueError(f"{name} must be between {lower:g} and {upper:g} Hz")
+        if self.pitch_floor >= self.pitch_ceiling:
+            raise ValueError("pitch_ceiling must be greater than pitch_floor")
         validate_profile_key(self.goal_profile)
         if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(
