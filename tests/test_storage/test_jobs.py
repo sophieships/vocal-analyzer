@@ -825,7 +825,11 @@ def test_session_headlines_preserve_method_version(tmp_path):
     store = JobStore(tmp_path)
     job = store.create(Job.new(id="methods", input={}, label="Methods"))
     version = {"corrected_h1_h2_db": "2"}
-    store.update(job.id, status="done", phase="done", result={"analysis_method_version": version})
+    result = {**_HEADLINE_RESULT, "analysis": {"analysis_method_version": version}}
+    store.update(job.id, status="done", phase="done", result=result)
     sessions, _ = store.list_session_headlines(kind="analyze", status="done", label_set=True)
     assert sessions[0].analysis_method_version == version
-    assert store.get(job.id).result["analysis_method_version"] == version
+    assert store.get(job.id).result["analysis"]["analysis_method_version"] == version
+    assert JobStore(tmp_path).list_session_headlines(
+        kind="analyze", status="done", label_set=True
+    )[0][0].analysis_method_version == version
