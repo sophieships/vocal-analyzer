@@ -619,6 +619,14 @@ class FormantResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> FormantResult:
+        try:
+            return cls._from_dict(data)
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Invalid stored formants; treating section as unavailable: %s", exc)
+            return cls()
+
+    @classmethod
+    def _from_dict(cls, data: dict) -> FormantResult:
         available_modes = set(data.get("available_modes", []))
         has_flat_aggregate = all(key in data for key in ("f1_median", "f2_median"))
         has_flat_whole = all(

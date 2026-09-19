@@ -4003,6 +4003,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         whisper_backend,
         alignment_backend,
         alignment_language,
+        *, attempt,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
@@ -5397,6 +5398,21 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     assert listed["label"] == "Practice — Pitch glide"
 
 
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, method):
+    _upload_with_analysis(client)
+    store = analysis_runtime._get_job_store()
+    session_id = _session_items(client)[0]["id"]
+    outside = tmp_path / "private.wav"
+    outside.write_bytes(b"private")
+    store.update(session_id, audio_path=str(outside))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
+    link = store.jobs_dir / session_id / "escape.wav"
+    link.symlink_to(outside)
+    store.update(session_id, audio_path=str(link))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
+
+
 @pytest.mark.parametrize("filename", ["x.html", "x.svg"])
 @pytest.mark.parametrize("polyglot", [False, True])
 def test_upload_rejects_active_content_suffix(client, filename, polyglot):
@@ -5639,3 +5655,50 @@ def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
     assert metric["value"] is None
     assert metric["formatted_value"] == "unavailable"
     assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]
+
+
+@pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
+def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
+    import sqlite3
+    from types import SimpleNamespace
+
+    job_id = "a" * 32
+    _seed_job(job_id, status="done", result={"original": True})
+    store = analysis_runtime._get_job_store()
+    job_dir = store.jobs_dir / job_id
+    before = {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    monkeypatch.setattr(analysis_runtime.uuid, "uuid4", lambda: SimpleNamespace(hex=job_id))
+    if entry == "rerun":
+        assert client.post(f"/api/v1/sessions/{job_id}/jobs").status_code == 500
+    elif entry == "upload":
+        with pytest.raises(sqlite3.IntegrityError):
+            _upload(client)
+    else:
+        source = tmp_path / "source.wav"
+        source.write_bytes(b"new audio")
+        with pytest.raises(sqlite3.IntegrityError):
+            analysis_runtime.submit_analysis_job_from_audio(
+                source, filename="source.wav", hold=True
+            )
+    assert before == {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    assert store.get(job_id).status == "done"
+    assert store.get(job_id).result == {"original": True}
+
+
+def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
+    import uuid
+    source = tmp_path / "source.wav"
+    source.write_bytes(b"audio")
+    original = analysis_runtime.shutil.copy2
+
+    def copy(source, destination):
+        job_id = destination.parent.name
+        assert uuid.UUID(hex=job_id).hex == job_id
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        return original(source, destination)
+
+    monkeypatch.setattr(analysis_runtime.shutil, "copy2", copy)
+    job_id = analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="source.wav", hold=True
+    )
+    assert len(job_id) == 32

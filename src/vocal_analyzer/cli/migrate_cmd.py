@@ -231,8 +231,12 @@ def migrate_storage(
                     session_id = row.get("id")
                     if not isinstance(session_id, str) or not session_id:
                         continue
+                    if store.deletion_receipt(session_id).exists():
+                        continue
                     job_dir = store.jobs_dir / session_id
                     job_dir_existed = job_dir.exists()
+                    if (job_dir / "job.json").exists():
+                        continue
                     try:
                         result = None
                         web_result_path = sessions_root / session_id / "web_result.json"
@@ -285,7 +289,7 @@ def migrate_storage(
                         # The exact suffix shape, so an unlucky legitimate id
                         # merely containing '.deleting-' still gets rebuilt.
                         continue
-                    if job_id in indexed_ids:
+                    if job_id in indexed_ids or store.deletion_receipt(job_id).exists():
                         continue
                     try:
                         # get() is row-gated and the rebuild database starts
@@ -333,6 +337,8 @@ def migrate_storage(
             _report_restore_failures(failures, errors)
         elif backups:
             _drop_job_db_backups(backups)
+        if store is not None and not errors and history_path.exists():
+            history_path.replace(history_path.with_suffix(".json.retired"))
 
     return MigrationSummary(
         history_upgraded=history_upgraded,

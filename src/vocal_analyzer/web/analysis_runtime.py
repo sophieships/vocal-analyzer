@@ -267,14 +267,12 @@ def _attach_alignment_to_timeline(
     timeline.vowel_segments = list(alignment_data.vowel_segments)
 
 
-def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None) -> None:
-    """Record a terminal job state and completion timestamp."""
+def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
+                       attempt: int | None = None, result: dict[str, Any] | None = None) -> None:
     fields: dict[str, Any] = {"status": status, "error": error}
-    if status == "done":
-        job = _get_job_store().get(job_id)
-        if job is not None and job.label is None:
-            fields["label"] = job.filename or job.id
-    _update_job(job_id, **fields)
+    if result is not None:
+        fields.update(result=result, progress="Complete")
+    _update_job(job_id, attempt=attempt, **fields)
 
 
 def _job_to_snapshot(job: Job) -> dict[str, Any]:
@@ -338,7 +336,7 @@ def _get_job_store() -> JobStore:
     return _job_store
 
 
-def _update_job(job_id: str, **fields: Any) -> bool:
+def _update_job(job_id: str, *, attempt: int | None = None, **fields: Any) -> bool:
     """Atomically update a durable job record if it still exists."""
     store_fields: dict[str, Any] = {}
     if "status" in fields:
@@ -361,7 +359,7 @@ def _update_job(job_id: str, **fields: Any) -> bool:
         )
 
     try:
-        updated = _get_job_store().update(job_id, **store_fields)
+        updated = _get_job_store().update(job_id, expected_attempt=attempt, **store_fields)
     except JobSchemaError:
         raise
     except Exception as exc:
@@ -462,7 +460,11 @@ def _load_saved_session(session_id: str) -> Job:
 def _require_job_audio(job: Job, *, message: str) -> Path:
     """Return the job's persisted audio path, or a structured 404."""
     audio_path = Path(job.audio_path) if job.audio_path else None
-    if audio_path is None or not audio_path.exists():
+    if (
+        audio_path is None
+        or not audio_path.resolve().is_relative_to(_get_job_store().root.resolve())
+        or not audio_path.exists()
+    ):
         raise RaisedApiError(
             ApiError(code=CODE_AUDIO_NOT_FOUND, message=message, status=404),
         )
@@ -795,16 +797,18 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
 
 def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None:
     """Hand a prepared job to the shared analysis executor."""
-    _executor.submit(
-        _run_analysis,
-        job_id,
-        audio_path,
-        plan.config,
-        plan.whisper_model,
-        plan.whisper_backend,
-        plan.alignment_backend,
-        plan.alignment_language,
-    )
+    job = _get_job_store().submit(job_id)
+    if job is None:
+        return
+    try:
+        _executor.submit(
+            _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
+            plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
+            attempt=job.attempt,
+        )
+    except Exception as exc:
+        _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
+        raise
 
 
 def submit_analysis_job_from_audio(
@@ -828,35 +832,33 @@ def submit_analysis_job_from_audio(
     settings = AnalysisSettings() if settings is None else settings
     plan = _plan_analysis(settings)
 
-    job_id = str(uuid.uuid4())[:8]
+    job_id = uuid.uuid4().hex
     safe_filename = Path(filename).name or "realtime-session.wav"
     require_audio_suffix(safe_filename)
     require_audio_suffix(audio_path)
     store = _get_job_store()
     durable_audio = store.artifact_path(job_id, safe_filename)
-    durable_audio.parent.mkdir(parents=True, exist_ok=True)
+    job = Job.new(
+        id=job_id,
+        input=settings.model_dump(mode="json", exclude_none=True),
+        audio_path=str(durable_audio),
+        filename=safe_filename,
+        label=label,
+    )
+    if hold:
+        job = job.with_updates(
+            status="held",
+            phase="held",
+            message="Held — waiting for save",
+        )
+    store.create(job)
     try:
         if move_audio:
             shutil.move(str(audio_path), durable_audio)
         else:
             shutil.copy2(audio_path, durable_audio)
-        job = Job.new(
-            id=job_id,
-            input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=str(durable_audio),
-            filename=safe_filename,
-            label=label,
-        )
-        if hold:
-            job = job.with_updates(
-                status="held",
-                phase="held",
-                message="Held — waiting for save",
-            )
-        store.create(job)
     except Exception:
-        _safe_unlink(durable_audio)
-        logger.exception("Failed to create analysis job from %s.", audio_path)
+        store.delete(job_id)
         raise
 
     if hold:
@@ -876,6 +878,7 @@ def _run_analysis(
     whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
+    *, attempt: int | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -884,8 +887,15 @@ def _run_analysis(
     behaviour. ``whisper_model`` defaults to the persisted user config so
     the web flow mirrors the CLI default.
     """
+    if attempt is None:
+        job = _get_job_store().get(job_id)
+        if job is None:
+            return
+        attempt = job.attempt
     try:
-        if not _update_job(job_id, status="analyzing", progress="Loading audio..."):
+        if not _update_job(
+            job_id, attempt=attempt, status="analyzing", progress="Loading audio..."
+        ):
             return
 
         sound = load_audio(audio_path)
@@ -906,6 +916,7 @@ def _run_analysis(
         try:
             if not _update_job(
                 job_id,
+                attempt=attempt,
                 status="transcribing",
                 progress="Transcribing with Whisper...",
             ):
@@ -987,6 +998,7 @@ def _run_analysis(
 
         if not _update_job(
             job_id,
+            attempt=attempt,
             status="analyzing",
             progress="Extracting pitch, formants, HNR...",
         ):
@@ -1018,7 +1030,7 @@ def _run_analysis(
         selected_formant_ceiling = result.formants.formant_ceiling_hz
         pitch_median = result.pitch.median
 
-        if not _update_job(job_id, progress="Building timeline data..."):
+        if not _update_job(job_id, attempt=attempt, progress="Building timeline data..."):
             return
         timeline = extract_timeline_from_prepared_workspace(workspace)
 
@@ -1150,25 +1162,26 @@ def _run_analysis(
         if session_embedding is not None:
             vector, model_name, model_version = session_embedding
             try:
-                save_session_embedding(
-                    _get_job_store().session_embedding_path(job_id),
-                    SessionEmbedding(
-                        embedding=tuple(float(value) for value in vector),
-                        model_name=model_name,
-                        model_version=model_version,
-                    ),
-                )
+                with _get_job_store().attempt_sidecar(job_id, attempt) as active:
+                    if not active:
+                        return
+                    save_session_embedding(
+                        _get_job_store().session_embedding_path(job_id),
+                        SessionEmbedding(
+                            embedding=tuple(float(value) for value in vector),
+                            model_name=model_name,
+                            model_version=model_version,
+                        ),
+                    )
             except (OSError, TypeError, ValueError):
                 # The optional trajectory must never turn an otherwise valid
                 # acoustic analysis into an errored job.
                 logger.exception("Failed to persist session embedding for job %s.", job_id)
 
-        if not _update_job(job_id, result=web_result_blob, progress="Complete"):
-            return
-        _mark_job_terminal(job_id, status="done")
+        _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
 
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
-        _mark_job_terminal(job_id, status="error", error=str(e))
+        _mark_job_terminal(job_id, attempt=attempt, status="error", error=str(e))
     except Exception as e:
         logger.exception("Web analysis failed for job %s.", job_id)
-        _mark_job_terminal(job_id, status="error", error=f"Analysis failed: {e}")
+        _mark_job_terminal(job_id, attempt=attempt, status="error", error=f"Analysis failed: {e}")

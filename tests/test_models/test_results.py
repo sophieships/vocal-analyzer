@@ -2245,3 +2245,19 @@ def test_method_version_distinguishes_estimator_paths():
     assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
     assert method_version(versions, "formants.whole_recording.f1_median") == "1"
     assert method_version(versions, "f1_median") == "1"
+
+
+@pytest.mark.parametrize("vtl_cm", [17500.0, 17.0])
+def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
+    result = FormantResult.from_dict({
+        "whole_recording": {"f1_median": 500.0, "f2_median": 1500.0,
+                            "f3_median": 2500.0, "num_voiced_frames": 12,
+                            "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
+    })
+    assert result.primary_source() == "unavailable"
+    assert "Invalid stored formants" in caplog.text
+    payload = _make_result().to_dict()
+    payload["formants"]["whole_recording"]["vtl_cm"] = vtl_cm
+    restored = AnalysisResult.from_dict(payload)
+    assert restored.pitch.median == payload["pitch"]["median"]
+    assert restored.formants.primary_source() == "unavailable"
