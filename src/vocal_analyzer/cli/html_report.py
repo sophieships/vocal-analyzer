@@ -556,7 +556,7 @@ def _html_head(title: str) -> str:
     )
 
 
-def _html_header(result: AnalysisResult, label: str | None) -> str:
+def _html_header(result: AnalysisResult, label: str | None, *, coding: bool = True) -> str:
     analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     if result.audio_info.recording_date:
         title_date = safe_strftime(result.audio_info.recording_date, "%Y.%m.%d")
@@ -570,6 +570,11 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
         title += f" {_esc(label)}"
 
     profile = get_profile(result.goal_profile)
+    goal_label = (
+        profile.display_name
+        if coding or profile.key == "custom_tracking_only"
+        else "Personal tracking"
+    )
     return (
         f"<h1>{title}</h1>\n"
         f'<p class="meta">{_esc(result.audio_info.file_path)}</p>\n'
@@ -578,7 +583,7 @@ def _html_header(result: AnalysisResult, label: str | None) -> str:
         f'<p class="meta">Duration: {result.audio_info.duration_seconds:.1f}s '
         f"<span>|</span> {result.audio_info.sample_rate} Hz "
         f"<span>|</span> Voiced: {result.pitch.percentage_voiced:.0%}</p>\n"
-        f'<p class="meta">Goal: {_esc(profile.display_name)}</p>\n'
+        f'<p class="meta">Goal: {_esc(goal_label)}</p>\n'
     )
 
 
@@ -942,7 +947,7 @@ def render_html(
 
     sections = [
         _html_head(page_title),
-        _html_header(result, label),
+        _html_header(result, label, coding=any(m.classification for m in metrics)),
         _html_gauges(metrics),
         _html_coherence(metrics),
         _html_spectrum(metrics),

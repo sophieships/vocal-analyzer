@@ -91,7 +91,8 @@
   }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  function verdictText(metrics) {
+  function verdictText(metrics, codingOn) {
+    if (codingOn === false) return "Tracking your voice — gender coding is off.";
     var pc = (byKey(metrics, "f0") || {}).classification;
     var rc = (byKey(metrics, "formant_dispersion") || {}).classification;
     var parts = [];

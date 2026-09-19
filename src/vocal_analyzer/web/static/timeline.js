@@ -393,15 +393,13 @@ class TimelineRenderer {
   // Which band a lane shades, and how the in-band annotation names it. The
   // user's resolved target band wins when present (the legend says "Target",
   // so the shading must follow Settings overrides and non-feminine profiles);
-  // the feminine reference band is the legacy fallback for payloads that
-  // predate `targets`. Pure: node-tested.
+  // no target means no shading. Pure: node-tested.
   _laneBand(range, targetBand) {
+    if (!this._codingOn()) return null;
     if (targetBand && targetBand.low != null && targetBand.high != null) {
       return { low: targetBand.low, high: targetBand.high, name: "target" };
     }
-    if (range && range.feminine) {
-      return { low: range.feminine.low, high: range.feminine.high, name: "feminine" };
-    }
+
     return null;
   }
 

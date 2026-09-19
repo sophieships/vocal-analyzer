@@ -33,6 +33,10 @@ function metrics(pitchClass, resClass) {
 }
 
 // verdictText branch matrix (gender-off + masc/andro/fem, both/one classified)
+assert.strictEqual(
+  L.verdictText(metrics('feminine', 'masculine'), false),
+  'Tracking your voice — gender coding is off.'
+);
 var GENDER_OFF = 'Tracking your voice — gender coding is off.';
 [
   [['feminine', 'feminine'], 'Feminine-leaning pitch, feminine-leaning resonance.'],

@@ -1093,7 +1093,9 @@ def _run_analysis(
         effective_profile = results_view._effective_profile_for_result(result)
         metric_displays = build_metric_displays(result, goal_profile=effective_profile)
         metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
-        summary = generate_summary(result)
+        summary = generate_summary(
+            result, profile=effective_profile, show_classification=load_config().show_classification
+        )
 
         # Render vowel charts server-side via the shared visualizations
         # module so the dashboard mirrors the standalone HTML report.
@@ -1123,6 +1125,7 @@ def _run_analysis(
             # lead metric (overrides applied) — what the Studio verdict and
             # bay meters measure deltas against. None per metric when the
             # profile targets nothing (tracking-only).
+            "target_directions": dict(effective_profile.target_directions),
             "targets": {
                 "pitch": results_view._target_band(effective_profile, PITCH_METRIC),
                 "resonance": results_view._target_band(effective_profile, RESONANCE_METRIC),

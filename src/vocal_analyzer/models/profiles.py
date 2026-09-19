@@ -17,7 +17,7 @@ Issue #100. Architecture sketch in `docs/design/metric-model-v3.md`.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
@@ -60,6 +60,15 @@ class VoiceGoalProfile:
     target_labels: Mapping[str, str]
     classify_metrics: frozenset[str]
 
+    target_bands: Mapping[str, Range] = field(default_factory=dict)
+    target_directions: Mapping[str, str] = field(default_factory=dict)
+
+    def target_state(self, metric: str, value: float | None) -> str | None:
+        band = self.target_bands.get(metric)
+        if value is None or band is None:
+            return None
+        return "in" if band.low <= value <= band.high else "below" if value < band.low else "above"
+
     def __post_init__(self) -> None:
         if not isinstance(self.metric_targets, MappingProxyType):
             object.__setattr__(
@@ -96,6 +105,21 @@ class VoiceGoalProfile:
                 "target_labels references metrics with no metric_targets "
                 f"entry: {sorted(missing_labels)}"
             )
+
+        bands = self.target_bands or {
+            key: getattr(self.metric_targets[key], label)
+            for key, label in self.target_labels.items()
+        }
+        directions = self.target_directions or {
+            key: (
+                "center"
+                if key == EXPRESSIVENESS_METRIC
+                else {"feminine": "up", "masculine": "down", "androgynous": "center"}[label]
+            )
+            for key, label in self.target_labels.items()
+        }
+        object.__setattr__(self, "target_bands", MappingProxyType(dict(bands)))
+        object.__setattr__(self, "target_directions", MappingProxyType(dict(directions)))
 
 
 _BANDS: Mapping[str, MetricRanges] = MappingProxyType(
@@ -205,12 +229,6 @@ def get_profile(key: str) -> VoiceGoalProfile:
 
 # --- Effective-profile resolution (the editability keystone) -----------------
 
-# The MetricRanges fields that name an overridable reference band. A profile's
-# target_labels value is always one of these by construction; the set lets
-# resolution guard its reflective getattr/replace and stay total.
-_BAND_FIELDS: frozenset[str] = frozenset({"masculine", "androgynous", "feminine"})
-
-
 @dataclass(frozen=True)
 class BandOverride:
     """A user override of a metric's target band (low/high only).
@@ -231,58 +249,18 @@ def resolve_effective_profile(
     *,
     show_classification: bool = True,
 ) -> VoiceGoalProfile:
-    """Compose a base profile with user overrides into the effective profile.
-
-    This is the single funnel every downstream consumer reads (classification,
-    the spectrum bands, the timeline zones, realtime scoring, exercises), so
-    editable targets and the gender-coding toggle need no per-consumer rewrite:
-
-    - Each ``overrides`` entry reshapes the band the base profile *targets* for
-      that metric (named by ``base.target_labels``). A profile that names no
-      target band for the metric (e.g. ``CUSTOM_TRACKING_ONLY``) has nothing to
-      reshape, so the override is a no-op. An override with an inverted or
-      degenerate band is likewise ignored rather than raising — the Settings
-      write path validates edits; resolution stays total.
-    - ``show_classification=False`` empties ``classify_metrics`` (gender coding
-      off) while keeping the target bands intact — the same mechanism as the
-      built-in ``CUSTOM_TRACKING_ONLY`` profile, but with the target band still
-      available for the meters/timeline.
-
-    With no overrides and ``show_classification=True`` this is **behavior-
-    preserving**: it returns a profile equivalent to ``base``.
-    """
-    new_targets = dict(base.metric_targets)
+    """Resolve independent personal targets and reference-label display policy."""
+    targets = dict(base.target_bands)
     for metric_key, override in (overrides or {}).items():
-        base_ranges = new_targets.get(metric_key)
-        if base_ranges is None:
-            continue  # unknown metric — ignore
-        if override.low is None and override.high is None:
-            continue  # nothing to reshape
-        # Only reshape the band the base profile actually targets. A profile
-        # that names no target band for this metric (e.g. CUSTOM_TRACKING_ONLY)
-        # has nothing to reshape, so the override is a no-op rather than us
-        # silently editing an arbitrary band. _BAND_FIELDS guards the reflective
-        # getattr/replace so a stray label can never crash this total function.
-        band_name = base.target_labels.get(metric_key)
-        if band_name not in _BAND_FIELDS:
+        existing = targets.get(metric_key)
+        if existing is None:
             continue
-        existing: Range = getattr(base_ranges, band_name)
-        new_low = override.low if override.low is not None else existing.low
-        new_high = override.high if override.high is not None else existing.high
-        if not new_low < new_high:
-            continue  # degenerate band — keep the base, let Settings validate
-        reshaped = replace(existing, low=new_low, high=new_high)
-        new_targets[metric_key] = replace(
-            base_ranges,
-            **{band_name: reshaped},  # type: ignore[arg-type]
-        )
-
-    classify = base.classify_metrics if show_classification else frozenset()
-    return VoiceGoalProfile(
-        key=base.key,
-        display_name=base.display_name,
-        description=base.description,
-        metric_targets=new_targets,
-        target_labels=base.target_labels,
-        classify_metrics=classify,
+        low = existing.low if override.low is None else override.low
+        high = existing.high if override.high is None else override.high
+        if low < high:
+            targets[metric_key] = replace(existing, low=low, high=high)
+    return replace(
+        base,
+        target_bands=targets,
+        classify_metrics=base.classify_metrics if show_classification else frozenset(),
     )

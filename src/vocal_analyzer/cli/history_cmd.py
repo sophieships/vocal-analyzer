@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import HistoryRow, console, render_comparison, render_history
+from vocal_analyzer.cli.presentation import load_presentation_profile
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.storage.jobs import (
     Job,
@@ -113,7 +114,7 @@ def history(
         console.print("[dim]No readable sessions to show.[/dim]")
         raise typer.Exit()
 
-    render_history(rows)
+    render_history(rows, goal_profile=load_presentation_profile())
 
 
 def compare(
@@ -178,7 +179,9 @@ def compare(
             raise typer.Exit(1)
 
         (label_a, result_a), (label_b, result_b) = resolved
-        render_comparison(label_a, result_a, label_b, result_b)
+        render_comparison(
+            label_a, result_a, label_b, result_b, goal_profile=load_presentation_profile()
+        )
         return
 
     # Compare last N sessions. Parse each defensively so one corrupt saved
@@ -199,4 +202,6 @@ def compare(
     # readable is most-recent-first, compare oldest to newest
     label_a, result_a = readable[-1]
     label_b, result_b = readable[0]
-    render_comparison(label_a, result_a, label_b, result_b)
+    render_comparison(
+        label_a, result_a, label_b, result_b, goal_profile=load_presentation_profile()
+    )

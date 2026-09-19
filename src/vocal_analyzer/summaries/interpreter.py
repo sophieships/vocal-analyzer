@@ -105,9 +105,7 @@ def _tracking_only_lead(result: AnalysisResult) -> str:
         sentences.append(
             f"Your whole-recording resonance proxy (formant dispersion) is {dispersion:.0f} Hz."
         )
-    sentences.append(
-        "The tracking-only profile is active, so values are shown without a reference-band overlay."
-    )
+    sentences.append("Values are shown without a reference-band overlay.")
     return " ".join(sentences)
 
 
@@ -235,13 +233,6 @@ def _classification_aware_lead(
             "resonance proxy is shown descriptively only here."
         )
     if dispersion_class is None:
-        if pitch_class == "masculine":
-            return (
-                f"{pitch_sentence} "
-                "Pitch and resonance work together, so building both gradually is "
-                "key even when this run cannot overlay the resonance-proxy band "
-                "reliably."
-            )
         return (
             f"{pitch_sentence} "
             "Whole-recording formants are present, but there were not enough "
@@ -277,12 +268,15 @@ def _classification_aware_lead(
         )
     return (
         f"{pitch_sentence} {dispersion_sentence} "
-        "Pitch and resonance work together, so building both gradually is key."
+        "Pitch and the resonance proxy do not automatically move together."
     )
 
 
 def generate_summary(
-    result: AnalysisResult, profile: VoiceGoalProfile | None = None
+    result: AnalysisResult,
+    profile: VoiceGoalProfile | None = None,
+    *,
+    show_classification: bool = True,
 ) -> str:
     """Generate a brief data-only summary paragraph for an analysis result.
 
@@ -292,19 +286,16 @@ def generate_summary(
     profiles use their selected band data — today, all reference profiles
     share band values, so only labels and target differ.
 
-    ``profile`` overrides the profile the classification language is built
-    from. It defaults to the analysis-time profile (``result.goal_profile``),
-    but the web read path passes the *live resolved* profile so a saved
-    session's summary reflects the same target bands its metrics were rebuilt
-    through (target-band overrides can shift a value across a band edge, and
-    the stale summary must not keep the analysis-time classification). See
-    ``results_view._result_with_live_metrics`` (#346, extends the #344 funnel).
+    ``profile`` supplies the same resolved presentation policy as the registry.
+    Personal target edits never reshape the immutable reference classifications.
+    ``show_classification`` gates prose independently for web payloads that retain
+    classifications for client-side display preferences.
     """
     if profile is None:
         profile = get_profile(result.goal_profile)
     parts: list[str] = []
 
-    if not profile.classify_metrics:
+    if not show_classification or not profile.classify_metrics:
         parts.append(_tracking_only_lead(result))
         whole = result.formants.whole_recording
         per_vowel = result.formants.per_vowel
