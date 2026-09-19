@@ -361,14 +361,16 @@ class TimelineRenderer {
       this.ranges && this.ranges.pitch,
       TL.pitch,
       this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
-      false
+      false,
+      true
     );
     this._drawLane(
       ctx, w, this.tracks.disp, grids && grids.disp,
-      null,
+      this.ranges && this.ranges.formant_dispersion,
       TL.disp,
       null,
-      true
+      true,
+      false
     );
     this._drawWords(ctx, w);
     this._drawLaneLabels(ctx);
@@ -399,7 +401,7 @@ class TimelineRenderer {
     return null;
   }
 
-  _drawLane(ctx, w, lane, grid, range, color, band, annotate) {
+  _drawLane(ctx, w, lane, grid, range, color, band, annotate, referenceAxis) {
     if (!range) return;
     var x0 = this.plotX0;
     var vMin = range.masculine.low, vMax = range.feminine.high;
@@ -430,8 +432,11 @@ class TimelineRenderer {
     // ticks are the reference band edges (band edges passed first so they win a
     // collision — "165" beats the crowding "155", UX review V1); with it OFF
     // they're neutral round numbers so the axis stops leaking the
-    // masculine/androgynous/feminine bands (#351). Pure: vaTimelineMath.axisTicks.
-    var plan = window.vaTimelineMath.axisTicks(range, lo, hi, this._codingOn());
+    // masculine/androgynous/feminine bands (#351). A lane whose contour is not
+    // judged against those bands (`referenceAxis` false) uses the range for the
+    // scale only and always gets the neutral ticks (#520).
+    // Pure: vaTimelineMath.axisTicks.
+    var plan = window.vaTimelineMath.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
     var ticks = plan.ticks;
     var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
     ctx.font = "9px 'Martian Mono', Menlo, monospace";

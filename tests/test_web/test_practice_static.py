@@ -85,7 +85,7 @@ def test_practice_gauges_read_targets_for_both_metrics() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     assert "data.targets.pitch" in source
-    assert "state.resonanceTarget = null;" in source
+    assert "data.targets.resonance" in source
     assert "state.resonanceTarget" in source
 
 

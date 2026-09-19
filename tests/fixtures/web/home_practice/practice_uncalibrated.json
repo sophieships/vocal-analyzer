@@ -36,6 +36,10 @@
       "low": 165,
       "high": 255
     },
+    "resonanceTarget": {
+      "low": 1175,
+      "high": 1300
+    },
     "packets": [
       {
         "frame": {

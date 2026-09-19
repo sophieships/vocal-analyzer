@@ -166,7 +166,8 @@
     state.take = {
       exercise: armedExercise || null,
       target: armedExercise && armedExercise.metric === "pitch_hz" ? exerciseTarget : state.target,
-      resonanceTarget: armedExercise && armedExercise.metric === "formant_dispersion_hz" ? exerciseTarget : null,
+      resonanceTarget: armedExercise && armedExercise.metric === "formant_dispersion_hz"
+        ? exerciseTarget : state.resonanceTarget,
       targetLoadFailed: state.targetLoadFailed,
     };
     updateBands();
@@ -2394,8 +2395,10 @@
         // switch to tracking-only.)
         state.target = null;
       }
-
-      state.resonanceTarget = null; // Offline profile bands are not calibrated for live LPC.
+      var rt = data && data.targets ? data.targets.resonance : null;
+      state.resonanceTarget = rt && rt.low != null && rt.high != null
+        ? { low: rt.low, high: rt.high }
+        : null;
       // The aside and arcs render through the take-scoped view: mid-take
       // this refresh updates the PROFILE state above but the display keeps
       // narrating the frozen pair the samples are scored against.

@@ -117,9 +117,9 @@ scored frames within tolerance of the moving contour. The exercise ID and that
 same live adherence percentage stay with the saved take. Pitch onset and ambiguous
 frames are excluded consistently from adherence on both live surfaces.
 
-Live resonance uses the `live_lpc_f1_f3_v1` estimator, recorded with each take;
-offline profile resonance bands are not applied to this live estimate. Exercises
-whose live estimate is not calibrated to their offline target remain unscored.
+Live resonance uses the `live_lpc_f1_f3_v1` estimator, recorded with each take.
+Exercises whose live estimate is not calibrated to their offline target remain
+unscored.
 The pitch ring and trace expand to include high exercise targets.
 
 The practice log retains the newest 500 records. A save that exceeds this limit
