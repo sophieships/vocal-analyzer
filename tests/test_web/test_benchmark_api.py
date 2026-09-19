@@ -524,8 +524,10 @@ class TestCorruptArtifacts:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "failures.json").write_text("{bad")
         resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
-        assert resp.status_code == 500
-        assert "could not be evaluated" in resp.json()["error"]
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["failures_corrupt"] is True
+        assert data["failures"] == []
 
 
 class TestPerfRunDetailEndpoint:

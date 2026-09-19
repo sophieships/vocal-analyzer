@@ -282,6 +282,10 @@ def get_run_results(
             ),
         )
 
+    failures_raw = _read_run_json(run_id, "failures.json")
+    failures_corrupt = failures_raw is _CORRUPT
+    failures = failures_raw if isinstance(failures_raw, list) else []
+
     metadata = _read_run_json(run_id, "metadata.json")
     suite = ""
     if isinstance(metadata, dict):
@@ -301,7 +305,9 @@ def get_run_results(
             key: "manifest override" if key in manifest.metric_tolerances else "global"
             for key in tolerances
         }
-        if baseline_name:
+        # compare_to_baseline reads failures.json itself, so an unparseable one
+        # would abort the whole response; report it and serve the rest instead.
+        if baseline_name and not failures_corrupt:
             try:
                 comparison = compare_to_baseline(
                     RUNS_DIR / run_id,
@@ -376,10 +382,6 @@ def get_run_results(
                 "metric_details": metric_details,
             }
         )
-
-    failures_raw = _read_run_json(run_id, "failures.json")
-    failures_corrupt = failures_raw is _CORRUPT
-    failures = failures_raw if isinstance(failures_raw, list) else []
 
     response: dict[str, Any] = {
         "run_id": run_id,
