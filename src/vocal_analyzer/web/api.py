@@ -66,8 +66,11 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(request: Request) -> dict[str, str | bool]:
+    return {
+        "status": "ok",
+        "shared_secret_enabled": getattr(request.app.state, "shared_secret", None) is not None,
+    }
 
 
 @router.get("/auth")

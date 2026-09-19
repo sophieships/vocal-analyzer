@@ -771,7 +771,7 @@ def test_health_endpoint_returns_ok(client):
     """`GET /api/v1/health` is a cheap liveness probe for container HEALTHCHECK."""
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json() == {"status": "ok", "shared_secret_enabled": False}
 
 
 def test_evidence_status_endpoint_returns_catalog(client):

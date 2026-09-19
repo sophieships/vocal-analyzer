@@ -156,7 +156,11 @@
 
     function openSocket(startConfig, finalize) {
       return new Promise((resolve, reject) => {
-        const ws = new WebSocket(window.apiClient.realtimeWebSocket());
+        const key = window.vaAuthFetch.getKey(window);
+        const protocols = key ? ['vocal-realtime', 'vocal-auth.' + btoa(
+          Array.from(new TextEncoder().encode(key), byte => String.fromCharCode(byte)).join('')
+        ).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')] : [];
+        const ws = new WebSocket(window.apiClient.realtimeWebSocket(), protocols);
         let settled = false;
         socket = ws;
         ws.binaryType = 'arraybuffer';

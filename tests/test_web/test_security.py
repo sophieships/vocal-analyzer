@@ -83,29 +83,16 @@ def test_is_same_origin_websocket() -> None:
     assert is_same_origin_websocket("null", "host.ts.net") is False
 
 
-def test_is_same_origin_websocket_forwarded_host_fallback() -> None:
-    # A proxy that rewrites Host (docker port-map, reverse-proxy configs that
-    # pin the upstream Host) keeps the browser-facing host in X-Forwarded-Host.
-    assert (
-        is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "host.ts.net") is True
-    )
-    # Comma-separated chain: the first entry is the client-facing host.
-    assert (
-        is_same_origin_websocket(
-            "https://host.ts.net", "127.0.0.1:8642", "host.ts.net, inner.proxy"
-        )
-        is True
-    )
-    # Cross-site stays cross-site even with a forwarded host present.
-    assert (
-        is_same_origin_websocket("https://evil.example", "127.0.0.1:8642", "host.ts.net") is False
-    )
-    # A forwarded host that matches nothing does not open the door.
-    assert (
-        is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "other.example") is False
-    )
-    # Empty forwarded header behaves as absent.
-    assert is_same_origin_websocket("https://host.ts.net", "127.0.0.1:8642", "") is False
+def test_is_same_origin_websocket_ignores_forwarded_host() -> None:
+    assert not is_same_origin_websocket("https://evil.example", "host", "evil.example")
+    assert not is_same_origin_websocket("https://evil.example", "host", "evil.example, proxy")
+
+
+@pytest.mark.parametrize("secret", [None, SECRET])
+def test_health_reports_only_guard_boolean(secret: str | None) -> None:
+    with TestClient(create_app(shared_secret=secret)) as client:
+        body = client.get("/api/v1/health").json()
+    assert body == {"status": "ok", "shared_secret_enabled": secret is not None}
 
 
 def test_load_shared_secret_warns_on_whitespace_only(
