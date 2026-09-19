@@ -2226,3 +2226,22 @@ def test_vowel_class_literal_matches_allowed_names() -> None:
 
 def test_preferred_metric_literal_matches_valid_tuple() -> None:
     assert set(get_args(PreferredMetricName)) == set(VALID_PREFERRED_METRICS)
+
+
+@pytest.mark.parametrize("version", ["2", {"corrected_h1_h2_db": "2"}])
+def test_analysis_method_version_round_trip_and_legacy(version):
+    original = _make_result()
+    original.analysis_method_version = version
+    payload = original.to_dict()
+    assert AnalysisResult.from_dict(payload).analysis_method_version == version
+    del payload["analysis_method_version"]
+    assert AnalysisResult.from_dict(payload).analysis_method_version == "1"
+
+
+def test_method_version_distinguishes_estimator_paths():
+    from vocal_analyzer.engine.method_versions import method_version
+
+    versions = {"formants.per_vowel.aggregate.f1_median": "2"}
+    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    assert method_version(versions, "formants.whole_recording.f1_median") == "1"
+    assert method_version(versions, "f1_median") == "1"

@@ -819,3 +819,13 @@ def test_sweep_quietly_removes_an_empty_legacy_queue(tmp_path: Path) -> None:
     store.sweep_orphan_job_dirs()
 
     assert not (tmp_path / "jobs" / ".delete-tombstones").exists()
+
+
+def test_session_headlines_preserve_method_version(tmp_path):
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(id="methods", input={}, label="Methods"))
+    version = {"corrected_h1_h2_db": "2"}
+    store.update(job.id, status="done", phase="done", result={"analysis_method_version": version})
+    sessions, _ = store.list_session_headlines(kind="analyze", status="done", label_set=True)
+    assert sessions[0].analysis_method_version == version
+    assert store.get(job.id).result["analysis_method_version"] == version

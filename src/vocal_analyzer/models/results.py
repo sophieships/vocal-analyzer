@@ -1300,6 +1300,7 @@ class AnalysisResult:
     # field rehydrate with the default. ``from_dict`` degrades unknown
     # keys to the default rather than raising so a renamed/removed
     # profile in stored history does not crash downstream rendering.
+    analysis_method_version: str | dict[str, str] = "1"
     goal_profile: str = DEFAULT_PROFILE_KEY
     f0_tilt_coherence: F0TiltCoherence | None = None
     spectral_tilt: float | None = None
@@ -1343,6 +1344,7 @@ class AnalysisResult:
             "formants": self.formants.to_dict(),
             "harmonicity": self.harmonicity.to_dict(),
             "timestamp": self.timestamp,
+            "analysis_method_version": self.analysis_method_version,
         }
         if self.intensity is not None:
             result["intensity"] = self.intensity.to_dict()
@@ -1509,6 +1511,7 @@ class AnalysisResult:
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,
+            analysis_method_version=data.get("analysis_method_version", "1"),
             f0_tilt_coherence=f0_tilt_coherence,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],

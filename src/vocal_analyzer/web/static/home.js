@@ -479,7 +479,7 @@
     // Oldest -> newest, only sessions that carry this headline.
     var points = isSimilarity ? similarityPoints : ctx.state.sessions
       .filter(function (s) { return s.headlines && s.headlines[channel.key] != null; })
-      .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key] }; })
+      .map(function (s) { return { t: s.timestamp, v: s.headlines[channel.key], method: window.vaCompareLogic.methodVersion(s, channel.key) }; })
       .reverse();
     if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
     // Practice sessions (clustered) plotted as a second series: per-cluster
@@ -670,8 +670,13 @@
     }
 
     var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
+    if (drawn.some(function (p, i) { return i > 0 && p.method !== drawn[i - 1].method; })) {
+      var methodNotice = svgEl("text", { x: "20", y: "14", fill: "var(--fog)", "font-size": "10" });
+      methodNotice.textContent = "Method changed · disconnected measurements";
+      svg.appendChild(methodNotice);
+    }
     if (drawn.length) {
-      var d = drawn.map(function (p, i) { return (i === 0 ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
+      var d = drawn.map(function (p, i) { return (i === 0 || p.method !== drawn[i - 1].method ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");
       svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }));
       drawn.forEach(function (p, i) {
         var last = i === drawn.length - 1;

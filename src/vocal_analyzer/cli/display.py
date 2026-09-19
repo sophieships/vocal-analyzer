@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from itertools import pairwise
 from typing import NotRequired, TypedDict
 
 from rich.console import Console
@@ -12,6 +13,7 @@ from rich.table import Table
 from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
+from vocal_analyzer.engine.method_versions import method_mismatches, method_version
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
@@ -35,6 +37,7 @@ COLORS = {
     "feminine": "magenta",
 }
 
+
 BAR_WIDTH = 40
 
 
@@ -45,6 +48,7 @@ class HistoryRow(TypedDict):
     label: str
     pitch_median: float
     hnr: float
+    analysis_method_version: NotRequired[str | dict[str, str]]
     formant_dispersion_hz: NotRequired[float | None]
     spectral_tilt: NotRequired[float | None]
 
@@ -439,6 +443,11 @@ def render_comparison(
     table.add_column("Change", width=14, justify="right")
 
     a, b = result_a, result_b
+    changed_methods = method_mismatches(a.analysis_method_version, b.analysis_method_version)
+    if changed_methods:
+        console.print(
+            "[yellow]Analysis method changed: " + ", ".join(changed_methods) + "[/yellow]"
+        )
     a_f1, a_f2, a_f3 = _comparison_formants(a)
     b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
@@ -478,6 +487,18 @@ def render_comparison(
         ),
     ]
 
+    method_fields = {
+        "Pitch (F0 median)": "median",
+        "Pitch Expressiveness": "std_dev_semitones",
+        "Formant Dispersion": "formant_dispersion_hz",
+        "Spectral Tilt (H1-H2)": "raw_h1_h2_db",
+        "Estimated VTL": "vtl_cm",
+        "F1 median": "f1_median",
+        "F2 median": "f2_median",
+        "F3 median": "f3_median",
+        "HNR": "mean_hnr_db",
+        "CPPS": "cpps_db",
+    }
     for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
         if val_a is None or val_b is None:
             display_a = "—"
@@ -513,6 +534,10 @@ def render_comparison(
                 else:
                     arrow = f"[dim]- 0.0 {unit}[/dim]"
 
+        if method_version(a.analysis_method_version, method_fields[name]) != method_version(
+            b.analysis_method_version, method_fields[name]
+        ):
+            arrow = "[yellow]Method changed[/yellow]"
         table.add_row(
             name,
             display_a,
@@ -543,6 +568,12 @@ def render_history(sessions: list[HistoryRow]) -> None:
     table.add_column("Tilt", width=10, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
+    for older, newer in pairwise(sessions):
+        changed = method_mismatches(
+            older.get("analysis_method_version"), newer.get("analysis_method_version")
+        )
+        if changed:
+            console.print("[yellow]Analysis method changed: " + ", ".join(changed) + "[/yellow]")
     for i, session in enumerate(sessions, 1):
         pitch_class = PITCH_RANGES.classify(session["pitch_median"])
         dispersion = session.get("formant_dispersion_hz")
