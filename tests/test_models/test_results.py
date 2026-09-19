@@ -2226,3 +2226,14 @@ def test_vowel_class_literal_matches_allowed_names() -> None:
 
 def test_preferred_metric_literal_matches_valid_tuple() -> None:
     assert set(get_args(PreferredMetricName)) == set(VALID_PREFERRED_METRICS)
+
+
+@pytest.mark.parametrize("vtl_cm", [17500.0, 17.0])
+def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
+    result = FormantResult.from_dict({
+        "whole_recording": {"f1_median": 500.0, "f2_median": 1500.0,
+                            "f3_median": 2500.0, "num_voiced_frames": 12,
+                            "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
+    })
+    assert result.primary_source() == "unavailable"
+    assert "Invalid stored formants" in caplog.text
