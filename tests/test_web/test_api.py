@@ -637,6 +637,31 @@ def test_session_embedding_write_failure_does_not_fail_analysis(client):
     assert job.status == "done"
 
 
+def test_session_embedding_attempt_check_failure_does_not_fail_analysis(client):
+    vector = np.array([0.6, 0.8], dtype=np.float32)
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+                return_value=((vector, "wespeaker_voxceleb_resnet34", "LM"), None),
+            )
+        )
+        stack.enter_context(
+            patch.object(
+                JobStore,
+                "attempt_is_current",
+                side_effect=sqlite3.OperationalError("database is locked"),
+            )
+        )
+        resp = _upload(client)
+
+    job = analysis_runtime._get_job_store().get(resp.json()["job_id"])
+    assert resp.status_code == 200
+    assert job is not None
+    assert job.status == "done"
+
+
 def test_upload_forwards_explicit_model_to_transcription(client):
     """A `model` form field should reach `transcribe_audio` as `model_name`."""
     captured: dict[str, object] = {}
@@ -2597,7 +2622,7 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
-        analysis_runtime._run_analysis("evicted1", audio_path)
+        analysis_runtime._run_analysis("evicted1", audio_path, attempt=0)
 
     assert analysis_runtime._get_job_store().get("evicted1") is None
 

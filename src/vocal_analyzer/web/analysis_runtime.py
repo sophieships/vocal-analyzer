@@ -878,20 +878,17 @@ def _run_analysis(
     whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
-    *, attempt: int | None = None,
+    *, attempt: int,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
     ``config`` defaults to a fresh ``AnalysisConfig()`` so background
     workers triggered without sidebar overrides keep the historical
     behaviour. ``whisper_model`` defaults to the persisted user config so
-    the web flow mirrors the CLI default.
+    the web flow mirrors the CLI default. ``attempt`` is the generation
+    :meth:`JobStore.submit` reserved for this worker; every write it makes is
+    fenced on that value.
     """
-    if attempt is None:
-        job = _get_job_store().get(job_id)
-        if job is None:
-            return
-        attempt = job.attempt
     try:
         if not _update_job(
             job_id, attempt=attempt, status="analyzing", progress="Loading audio..."
@@ -1161,19 +1158,23 @@ def _run_analysis(
 
         if session_embedding is not None:
             vector, model_name, model_version = session_embedding
+            store = _get_job_store()
             try:
-                with _get_job_store().attempt_sidecar(job_id, attempt) as active:
-                    if not active:
-                        return
-                    save_session_embedding(
-                        _get_job_store().session_embedding_path(job_id),
-                        SessionEmbedding(
-                            embedding=tuple(float(value) for value in vector),
-                            model_name=model_name,
-                            model_version=model_version,
-                        ),
-                    )
-            except (OSError, TypeError, ValueError):
+                # The attempt check is a plain read, so a retry can fence this
+                # worker in the moment before the write lands. The sidecar is
+                # optional and a stale one beside a fenced row is ignored by
+                # every reader.
+                if not store.attempt_is_current(job_id, attempt):
+                    return
+                save_session_embedding(
+                    store.session_embedding_path(job_id),
+                    SessionEmbedding(
+                        embedding=tuple(float(value) for value in vector),
+                        model_name=model_name,
+                        model_version=model_version,
+                    ),
+                )
+            except (OSError, TypeError, ValueError, sqlite3.Error):
                 # The optional trajectory must never turn an otherwise valid
                 # acoustic analysis into an errored job.
                 logger.exception("Failed to persist session embedding for job %s.", job_id)

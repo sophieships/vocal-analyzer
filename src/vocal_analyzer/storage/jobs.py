@@ -293,8 +293,6 @@ class JobStore:
         self._local = threading.local()
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         self._ensure_schema()
-        with self._transaction():
-            pass
 
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
@@ -312,7 +310,6 @@ class JobStore:
         conn = self._connect()
         conn.executescript(
             """
-            CREATE TABLE IF NOT EXISTS blob_commits (id TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY,
                 kind TEXT NOT NULL,
@@ -355,67 +352,22 @@ class JobStore:
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
-        self._local.blob_backups = {}
-        transaction_id = uuid.uuid4().hex
-        journal = self.root / "job-transactions" / (transaction_id + ".json")
-        self._local.blob_journal = journal
         try:
+            # IMMEDIATE takes SQLite's cross-process writer reservation up
+            # front. Deletes, status transitions, and the orphan sweep all use
+            # this same context, so their row checks and row writes cannot
+            # interleave across threads or processes.
             conn.execute("BEGIN IMMEDIATE")
-            self._recover_blob_transactions(conn)
             yield conn
-            if self._local.blob_backups:
-                conn.execute("INSERT INTO blob_commits (id) VALUES (?)", (transaction_id,))
-            conn.commit()
-        except BaseException:
-            try:
-                self._restore_blobs()
-                journal.unlink(missing_ok=True)
-            finally:
-                conn.rollback()
+        except Exception:
+            conn.rollback()
             raise
         else:
-            # A later writer may already have recovered this committed journal.
-            # Each transaction owns a unique filename, never that writer's file.
-            journal.unlink(missing_ok=True)
-
-    def _recover_blob_transactions(self, conn: sqlite3.Connection) -> None:
-        for journal in sorted((self.root / "job-transactions").glob("*.json")):
-            committed = conn.execute(
-                "SELECT 1 FROM blob_commits WHERE id = ?", (journal.stem,)
-            ).fetchone()
-            if committed is None:
-                backups = json.loads(journal.read_text())
-                for relative, payload in backups.items():
-                    path = self.root / relative
-                    if Path(relative).is_absolute() or not path.resolve().is_relative_to(
-                        self.root.resolve()
-                    ):
-                        raise ValueError("Blob recovery path escapes the data root")
-                    if payload is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        atomic_write_text(path, payload)
-            journal.unlink(missing_ok=True)
-        # The writer reservation prevents a new journal/marker appearing during
-        # recovery. Remove markers only after their journals have been removed.
-        conn.execute("DELETE FROM blob_commits")
-
-    def _restore_blobs(self) -> None:
-        for path, payload in getattr(self._local, "blob_backups", {}).items():
-            if payload is None:
-                path.unlink(missing_ok=True)
-            else:
-                atomic_write_text(path, payload)
-
-    def _backup_blob(self, path: Path) -> None:
-        backups = self._local.blob_backups
-        if path not in backups:
-            backups[path] = path.read_text() if path.exists() else None
-            atomic_write_text(
-                self._local.blob_journal,
-                json.dumps({str(p.relative_to(self.root)): data for p, data in backups.items()}),
-                file_mode=0o600,
-            )
+            try:
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
 
     def _job_dir(self, job_id: str) -> Path:
         return self.jobs_dir / job_id
@@ -442,11 +394,9 @@ class JobStore:
         # pointing at a truncated result.json (a JobReadError on next read).
         job_dir = self._job_dir(job.id)
         job_dir.mkdir(parents=True, exist_ok=True)
-        self._backup_blob(self._job_path(job.id))
         job_to_write = job
         if job.result is not None:
             result_path = "result.json"
-            self._backup_blob(job_dir / result_path)
             result_payload = {**job.result, "schema_version": SCHEMA_VERSION}
             atomic_write_text(
                 job_dir / result_path,
@@ -506,9 +456,7 @@ class JobStore:
             self._upsert_row(conn, job)
             self._write_blob(job)
             receipt = self.deletion_receipt(job.id)
-            if receipt.exists():
-                self._backup_blob(receipt)
-                receipt.unlink()
+            receipt.unlink(missing_ok=True)
         return job
 
     def update(
@@ -547,12 +495,12 @@ class JobStore:
             self._write_blob(updated)
             return updated
 
-    @contextmanager
-    def attempt_sidecar(self, job_id: str, attempt: int) -> Iterator[bool]:
-        """Hold the writer reservation while an attempt writes its sidecar."""
-        with self._transaction() as conn:
-            row = conn.execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            yield row is not None and row["attempt"] == attempt
+    def attempt_is_current(self, job_id: str, attempt: int) -> bool:
+        """Report whether the job still exists and still carries ``attempt``."""
+        row = self._connect().execute(
+            "SELECT attempt FROM jobs WHERE id = ?", (job_id,)
+        ).fetchone()
+        return row is not None and row["attempt"] == attempt
 
     def transition(self, job_id: str, *, from_status: JobStatus, **fields: Any) -> Job | None:
         """Update a job only if it is currently in ``from_status``.
@@ -599,7 +547,6 @@ class JobStore:
                 if deleted:
                     receipt = self.deletion_receipt(job_id)
                     receipt.parent.mkdir(parents=True, exist_ok=True)
-                    self._backup_blob(receipt)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
@@ -608,20 +555,10 @@ class JobStore:
             self._clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
-        legacy_dir = self.root / "sessions" / job_id
-        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
-            self._remove_job_dir(legacy_dir)
+        self._remove_legacy_session_dir(job_id)
         return True
 
     def get(self, job_id: str) -> Job | None:
-        # Readers share the reservation so they cannot observe a new result
-        # paired with an old status while the blob/row transaction is pending.
-        if self._connect().in_transaction:
-            return self._get(job_id)
-        with self._transaction():
-            return self._get(job_id)
-
-    def _get(self, job_id: str) -> Job | None:
         # The index row is the source of truth for existence: a directory
         # without a row is crash residue from a row-first delete (invisible
         # here and reclaimed by sweep_orphan_job_dirs), and a create()'s blob
@@ -916,7 +853,6 @@ class JobStore:
                 if deleted:
                     receipt = self.deletion_receipt(job_id)
                     receipt.parent.mkdir(parents=True, exist_ok=True)
-                    self._backup_blob(receipt)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
@@ -928,13 +864,22 @@ class JobStore:
             self._clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
-        legacy_dir = self.root / "sessions" / job_id
-        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
-            self._remove_job_dir(legacy_dir)
+        self._remove_legacy_session_dir(job_id)
         return True
 
     def deletion_receipt(self, job_id: str) -> Path:
         return self.root / "deleted-jobs" / job_id
+
+    def _remove_legacy_session_dir(self, job_id: str) -> None:
+        """Reclaim a migrated session's audio under ``sessions/<id>/``.
+
+        Sessions imported by ``migrate`` keep their audio there rather than in
+        the job directory, so deleting the job has to remove both. The parent
+        check keeps a crafted id from resolving outside ``sessions/``.
+        """
+        legacy_dir = self.root / "sessions" / job_id
+        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
+            self._remove_job_dir(legacy_dir)
 
     def _mark_delete_intent(self, job_dir: Path) -> None:
         # Positive evidence for the sweep: only a directory a delete actually

@@ -197,9 +197,6 @@ def migrate_storage(
     jobs_indexed = 0
     if rebuild_index and not dry_run:
         root = jobs_root or history_path.parent
-        if (root / "jobs.db").exists() and any((root / "job-transactions").glob("*.json")):
-            recovery_store = JobStore(root)
-            recovery_store._connect().close()
         backups = _backup_job_db_files(root)
         created_job_dirs: list[Path] = []
         try:

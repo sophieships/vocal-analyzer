@@ -516,7 +516,6 @@ def test_delete_leaves_the_job_intact_when_the_database_commit_fails(
     with pytest.raises(sqlite3.OperationalError, match="commit failure"):
         store.delete("saved-db-failure")
 
-    monkeypatch.setattr(store, "_transaction", real_transaction)
     assert store.get("saved-db-failure") is not None
     assert (tmp_path / "jobs" / "saved-db-failure" / "job.json").exists()
 
@@ -853,3 +852,22 @@ def test_job_ids_use_full_uuid():
     job = Job.new()
     assert len(job.id) == 32
     assert uuid.UUID(hex=job.id).hex == job.id
+
+
+def test_reads_do_not_wait_on_a_held_write_transaction(tmp_path: Path) -> None:
+    """A reader must not need SQLite's writer reservation.
+
+    A single held write transaction would otherwise stall every read past
+    busy_timeout and raise "database is locked".
+    """
+    store = JobStore(tmp_path)
+    _done_session(store, "readable")
+    writer = sqlite3.connect(tmp_path / "jobs.db")
+    writer.execute("BEGIN IMMEDIATE")
+    writer.execute("UPDATE jobs SET message = ? WHERE id = ?", ("in flight", "readable"))
+    try:
+        assert store.get("readable").label == "voice.wav"
+        assert [job.id for job in store.list()[0]] == ["readable"]
+    finally:
+        writer.rollback()
+        writer.close()

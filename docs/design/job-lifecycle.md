@@ -18,9 +18,11 @@ Workers carry their submitted attempt throughout execution. Every progress and
 terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`
 writer reservation, then uses an `UPDATE ... WHERE id = ? AND attempt = ?`.
 Missing rows or mismatching attempts are silent no-ops, with no event published
-and no blob written. Optional embedding writes hold the same reservation while
-checking the attempt and writing the sidecar. The reservation also serializes
-these writes against retries and deletion across threads and processes.
+and no blob written. The reservation serializes these writes against retries and
+deletion across threads and processes; reads take no reservation. The optional
+embedding sidecar checks the attempt with a plain read before writing, so a
+retry can fence its worker in the moment before the write lands — a stale
+sidecar beside a fenced row is ignored by every reader.
 
 The watchdog changes a stale active job to error and invalidates its attempt.
 Startup reconciliation errors abandoned active jobs; subsequent submission
@@ -31,15 +33,14 @@ Executor submission failures mark only the newly reserved attempt as errored.
 
 Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the
-completion result is serialized once. Before each blob replacement, an atomic
-undo journal records the prior contents. A commit marker is written in the
-same SQLite transaction as the row. Under the writer reservation, opening a
-store or beginning a transaction restores journals without a committed marker
-and discards committed journals. Unique journal IDs keep cleanup from touching
-a later writer's transaction. Rebuild-index recovers against the old database
-before replacing it. This covers process termination before and after commit;
-it does not claim storage-device power-loss guarantees beyond the filesystem
-and SQLite durability settings.
+completion result is serialized once. Each blob goes to disk through
+`atomic_write_text` (temporary file, fsync, rename), and its row commits
+afterwards, so a process that dies mid-write leaves a complete older blob or a
+complete newer one, never a truncated file. A crash between the blob write and
+the row commit leaves a newer blob under an older row; `migrate --rebuild-index`
+reconstructs the row from the blob. Deletes are the other way round: the row
+commits before any filesystem work, so the residue is a directory with no row,
+invisible to readers and reclaimed by the orphan sweep.
 
 Migration prefers existing job blobs over legacy history rows and retires
 `history.json` to `history.json.retired` only after a successful index rebuild.
