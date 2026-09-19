@@ -215,3 +215,27 @@ def test_blob_recovery_rejects_paths_outside_data_root(tmp_path):
         store.get("missing")
     assert journal.exists()
     assert not (tmp_path.parent / "outside.txt").exists()
+
+
+def test_committed_journal_cleanup_can_race_with_next_writer(tmp_path, monkeypatch):
+    store = JobStore(tmp_path)
+    journal = tmp_path / "job-transactions" / "previous.json"
+    journal.parent.mkdir(exist_ok=True)
+    journal.write_text("{}")
+    conn = store._connect()
+    conn.execute("INSERT INTO blob_commits (id) VALUES (?)", (journal.stem,))
+    conn.commit()
+    original_unlink = Path.unlink
+    raced = []
+
+    def previous_writer_finishes_cleanup(path, *args, **kwargs):
+        if path == journal and not raced:
+            raced.append(True)
+            original_unlink(path)
+        return original_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", previous_writer_finishes_cleanup)
+    assert store.get("missing") is None
+    assert raced
+    assert not journal.exists()
+    assert conn.execute("SELECT COUNT(*) FROM blob_commits").fetchone()[0] == 0
