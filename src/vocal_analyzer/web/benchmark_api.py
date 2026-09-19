@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
@@ -342,19 +342,7 @@ def get_run_results(
                 for finding in (comparison["failures"] if comparison else [])
                 if finding.get("entry_id") == eid and finding.get("metric") == key
             ]
-            skipped = any(
-                key in cast(list[str], finding.get("affected_metrics", []))
-                for finding in (
-                    [*comparison["warnings"], *comparison.get("info", [])] if comparison else []
-                )
-                if finding.get("kind") == "comparator_skipped"
-            )
-            checked = (
-                expected is not None
-                and key in tolerances
-                and comparison is not None
-                and not skipped
-            )
+            checked = expected is not None and key in tolerances and comparison is not None
             status = "fail" if metric_findings else "pass" if checked else "unknown"
             metric_details[key] = {
                 "value": actual,

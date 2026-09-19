@@ -2791,16 +2791,20 @@ def test_exact_stability_check_threads_the_corridor_into_both_runs(
     assert result["corridor"] == "on"
 
 
-@pytest.mark.parametrize("version, mismatch", [("1", False), ({"mean": "2"}, True)])
-def test_method_version_mismatch(tmp_path, monkeypatch, version, mismatch):
+@pytest.mark.parametrize("pitch_mean, drifts", [(120, False), (900, True)])
+def test_method_version_mismatch_warns_and_still_checks_drift(
+    tmp_path, monkeypatch, pitch_mean, drifts
+):
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("methods")
-    old = _row("entry-1")
-    current = _row("entry-1", pitch_mean=900 if mismatch else 120)
-    current["result"]["analysis_method_version"] = version
-    _write_json(baseline / "results.json", [old])
+    current = _row("entry-1", pitch_mean=pitch_mean)
+    current["result"]["analysis_method_version"] = {"mean": "2"}
+    _write_json(baseline / "results.json", [_row("entry-1")])
     _write_json(tmp_path / "run" / "results.json", [current])
     result = compare.compare_to_baseline(tmp_path / "run", "methods")
-    warnings = [w for w in result["warnings"] if w.get("comparator") == "analysis_method_version"]
-    assert bool(warnings) is mismatch
-    assert not any(f.get("metric") == "pitch.mean" for f in result["failures"])
+    assert [
+        warning["reason"]
+        for warning in result["warnings"]
+        if warning.get("comparator") == "analysis_method_version"
+    ] == ["Analysis method version mismatch: mean"]
+    assert any(f.get("metric") == "pitch.mean" for f in result["failures"]) is drifts

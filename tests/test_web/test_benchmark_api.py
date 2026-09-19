@@ -606,32 +606,3 @@ def test_dashboard_uses_pinned_comparator(
     assert data["tolerance_provenance"]["pitch.median"] == "manifest override"
     assert data["tolerance_provenance"]["pitch.mean"] == "global"
     assert "Required unavailable run metrics fail" in data["missing_value_policy"]
-
-
-def test_dashboard_projects_comparator_skips(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from vocal_analyzer.web import benchmark_api
-
-    original = benchmark_api.compare_to_baseline
-
-    def compare_with_skip(*args: object, **kwargs: object) -> dict[str, object]:
-        result = original(*args, **kwargs)
-        result["failures"] = []
-        result["passed"] = True
-        result["info"] = [
-            {
-                "kind": "comparator_skipped",
-                "entry_id": "cmu-bdl-a0001",
-                "comparator": "analysis_method_version",
-                "affected_metrics": ["pitch.median"],
-            }
-        ]
-        return result
-
-    monkeypatch.setattr(benchmark_api, "compare_to_baseline", compare_with_skip)
-    response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["comparison"]["passed"] is True
-    assert data["results"][0]["metric_details"]["pitch.median"]["status"] == "unknown"
