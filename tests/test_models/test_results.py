@@ -2236,3 +2236,12 @@ def test_analysis_method_version_round_trip_and_legacy(version):
     assert AnalysisResult.from_dict(payload).analysis_method_version == version
     del payload["analysis_method_version"]
     assert AnalysisResult.from_dict(payload).analysis_method_version == "1"
+
+
+def test_method_version_distinguishes_estimator_paths():
+    from vocal_analyzer.engine.method_versions import method_version
+
+    versions = {"formants.per_vowel.aggregate.f1_median": "2"}
+    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    assert method_version(versions, "formants.whole_recording.f1_median") == "1"
+    assert method_version(versions, "f1_median") == "1"

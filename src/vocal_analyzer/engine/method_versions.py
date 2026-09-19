@@ -6,7 +6,7 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {}
 def method_version(value: str | dict[str, str] | None, field: str) -> str:
     """Resolve a measurement's version; pre-versioning results use method 1."""
     if isinstance(value, dict):
-        return value.get(field.rsplit(".", 1)[-1], "1")
+        return value.get(field, value.get(field.rsplit(".", 1)[-1], "1"))
     return value or "1"
 
 
