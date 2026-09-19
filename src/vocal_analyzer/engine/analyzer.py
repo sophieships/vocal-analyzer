@@ -314,7 +314,8 @@ def _build_resonance_evidence(
     has_formant_dispersion: bool,
 ) -> MetricEvidence:
     """Resonance confidence: 'unavailable' below the 16 kHz skip threshold or
-    when formant dispersion is missing, otherwise 'high' downgraded once per
+    when whole-recording formant dispersion is missing (including per-vowel-only
+    analysis), otherwise 'high' downgraded once per
     stacked caveat via ``_downgrade``."""
     resonance_reasons: list[str] = []
     resonance_confidence: ConfidenceLevel
@@ -1067,8 +1068,11 @@ def analyze_workspace(
 
     from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 
+    method_versions = dict(ANALYSIS_METHOD_VERSIONS)
+    if formant_result.whole_recording is None and formant_result.per_vowel is not None:
+        method_versions.update({f"formants.f{i}_median": "2" for i in (1, 2, 3)})
     result = AnalysisResult(
-        analysis_method_version=dict(ANALYSIS_METHOD_VERSIONS),
+        analysis_method_version=method_versions,
         audio_info=audio_info,
         pitch=pitch_result,
         formants=formant_result,

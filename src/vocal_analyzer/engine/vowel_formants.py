@@ -13,6 +13,7 @@ import math
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import (
     is_formant_within_ceiling,
     is_out_of_band_formant,
@@ -73,7 +74,7 @@ def extract_segment_formants(
     """
     validate_voiced_times(voiced_times)
 
-    if not segments:
+    if sound.sampling_frequency < LOW_SAMPLE_RATE_SKIP_HZ or not segments:
         return []
 
     if formant_obj is None:

@@ -309,8 +309,8 @@ def test_extract_formants_uses_aligned_vowels_when_available():
 
     voiced_info = VoicedFrameInfo(
         voiced_times=np.arange(0.1, 0.31, 0.01),
-        voiced_mask=np.array([True] * 22),
-        total_frames=22,
+        voiced_mask=np.array([True] * 21),
+        total_frames=21,
     )
     analysis = formants_module.PreparedFormantAnalysis(
         formant=_FakeFormant(),
@@ -1243,11 +1243,7 @@ def test_coarse_to_fine_scores_each_ceiling_at_most_once():
     # No ceiling evaluated more than once.
     assert len(sound.requested_ceilings) == len(set(sound.requested_ceilings))
     # Coarse pass plus a bounded refine (one or two neighbours), never all nine.
-    assert (
-        _COARSE_CANDIDATE_COUNT
-        <= len(sound.requested_ceilings)
-        <= _COARSE_CANDIDATE_COUNT + 2
-    )
+    assert _COARSE_CANDIDATE_COUNT <= len(sound.requested_ceilings) <= _COARSE_CANDIDATE_COUNT + 2
     assert len(sound.requested_ceilings) < len(CORRIDOR_CEILINGS_HZ)
 
 
@@ -1378,3 +1374,38 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[1])
     # All nine ceilings were attempted, each exactly once.
     assert sorted(sound.requested_ceilings) == sorted(float(c) for c in CORRIDOR_CEILINGS_HZ)
+
+
+def test_per_vowel_ceiling_roundtrip_guards_segment_readings(caplog):
+    from vocal_analyzer.engine.vowel_formants import extract_segment_formants
+    from vocal_analyzer.models.results import FormantResult
+    from vocal_analyzer.models.transcription import TranscriptSegment
+
+    class FakeFormant:
+        def get_value_at_time(self, index, time):
+            return {1: 500.0, 2: 1500.0, 3: 7000.0}[index]
+
+    sound = parselmouth.Sound(np.sin(2 * np.pi * 100 * np.arange(16000) / 16000), 16000)
+    times = np.arange(0.1, 0.9, 0.01)
+    info = VoicedFrameInfo(times, np.ones(len(times), dtype=bool), len(times))
+    analysis = formants_module.PreparedFormantAnalysis(FakeFormant(), 5000.0)
+    result = formants_module.extract_formants(
+        sound,
+        info,
+        mode="per_vowel",
+        analysis=analysis,
+        aligned_vowel_segments=[AlignedVowelSegment("AA", 0.2, 0.8, "open")],
+    )
+    assert result.per_vowel is not None
+    assert result.formant_ceiling_hz == 5000
+    assert FormantResult.from_dict(result.to_dict()).formant_ceiling_hz == 5000
+    assert result.formant_dispersion_hz is None  # Whole-recording-only evidence.
+    rows = extract_segment_formants(
+        sound,
+        [TranscriptSegment(text="a", start=0.2, end=0.8)],
+        times,
+        formant_obj=analysis.formant,
+        ceiling_hz=result.formant_ceiling_hz,
+    )
+    assert rows[0].f3_median is None
+    assert "out-of-band" in caplog.text

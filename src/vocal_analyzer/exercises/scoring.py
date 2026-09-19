@@ -41,6 +41,9 @@ def score_exercise_frame(
     reasons: list[ExerciseReasonCode] = ["live_preview"]
     if exercise.metric == "formant_dispersion_hz":
         reasons.append("experimental_resonance")
+    if not exercise.scoring_enabled:
+        reasons.append("uncalibrated_estimator")
+        return _unscored(exercise, timestamp_s, target, reasons)
     # Voicing is checked first: a silent frame is "unvoiced" on the wire even
     # while a pitch conflict is unresolved — ambiguity is a statement about a
     # voiced frame's F0, not about silence.

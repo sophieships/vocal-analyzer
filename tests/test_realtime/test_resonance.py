@@ -198,3 +198,36 @@ def test_live_resonance_rejects_invalid_input() -> None:
         estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, formant_ceiling_hz=0.0)
     with pytest.raises(ValueError, match="min_voiced_frames"):
         estimate_live_resonance(np.zeros(100), sample_rate_hz=16_000, min_voiced_frames=2.5)
+
+
+@pytest.mark.parametrize("f0", [80, 95, 100, 120])
+def test_shipped_short_frames_produce_low_pitch_resonance(f0):
+    fixture = vowel_like_harmonic(f0_hz=f0, duration_s=0.6)
+    accumulator = StreamingResonanceAccumulator(sample_rate_hz=16000)
+    for start in range(0, len(fixture.samples), 320):
+        accumulator.add_samples(fixture.samples[start : start + 320])
+    assert accumulator.metrics().formant_dispersion_hz is not None
+
+
+def test_offline_live_calibration_bound():
+    import parselmouth
+
+    from vocal_analyzer.engine.formants import extract_formants
+    from vocal_analyzer.engine.pitch import extract_pitch
+    from vocal_analyzer.exercises.library import RESONANCE_TARGET_TOLERANCE_HZ
+
+    offsets = []
+    for f0 in (80, 95, 130, 180, 210):
+        for formants in ((400, 2000, 2800, 3300), (350, 900, 2200, 3200)):
+            fixture = vowel_like_harmonic(f0_hz=f0, duration_s=1, formants_hz=formants)
+            sound = parselmouth.Sound(fixture.samples, 16000)
+            pitch, voiced = extract_pitch(sound)
+            offline = extract_formants(sound, voiced, pitch_median_hz=pitch.median, mode="whole")
+            live = estimate_live_resonance(fixture.samples, sample_rate_hz=16000)
+            assert offline.formant_dispersion_hz is not None
+            assert live.formant_dispersion_hz is not None
+            offsets.append(live.formant_dispersion_hz - offline.formant_dispersion_hz)
+    assert min(offsets) == pytest.approx(17.2, abs=3)
+    assert max(offsets) == pytest.approx(524.7, abs=3)
+    assert max(abs(value) for value in offsets) < RESONANCE_TARGET_TOLERANCE_HZ
+    assert np.median(offsets) > 450  # 90 Hz was not a justified cross-estimator tolerance.

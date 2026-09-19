@@ -341,11 +341,14 @@ class PerVowelFormantAnalysis:
     vowel_segments: list[VowelSegment] = field(default_factory=list)
     vowel_summaries: list[VowelClassSummary] = field(default_factory=list)
     evidence: PerVowelEvidence | None = None
+    formant_ceiling_hz: float | None = None
 
     def to_dict(self) -> dict:
         result: dict[str, object] = {
             "aggregate": self.aggregate.to_dict(),
         }
+        if self.formant_ceiling_hz is not None:
+            result["formant_ceiling_hz"] = self.formant_ceiling_hz
         if self.vowel_segments:
             result["vowel_segments"] = [s.to_dict() for s in self.vowel_segments]
         if self.vowel_summaries:
@@ -382,6 +385,7 @@ class PerVowelFormantAnalysis:
             evidence = None
         return cls(
             aggregate=FormantAggregate.from_dict(data["aggregate"]),
+            formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
             vowel_segments=[VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])],
             vowel_summaries=[
                 VowelClassSummary.from_dict(s) for s in data.get("vowel_summaries", [])
@@ -560,10 +564,13 @@ class FormantResult:
 
     @property
     def formant_ceiling_hz(self) -> float | None:
-        return self.whole_recording.formant_ceiling_hz if self.whole_recording else None
+        if self.whole_recording is not None:
+            return self.whole_recording.formant_ceiling_hz
+        return self.per_vowel.formant_ceiling_hz if self.per_vowel else None
 
     @property
     def formant_dispersion_hz(self) -> float | None:
+        """Whole-recording baseline only; per-vowel aggregates are descriptive."""
         return self.whole_recording.formant_dispersion_hz if self.whole_recording else None
 
     @property

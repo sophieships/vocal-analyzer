@@ -203,7 +203,7 @@ def test_pitch_exercise_missing_metric_is_unscored_even_when_voiced() -> None:
     assert "missing_metric" in score.reasons
 
 
-def test_resonance_exercise_scores_formant_dispersion() -> None:
+def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None:
     exercise = _by_id("resonance-target")
 
     score = score_exercise_frame(
@@ -214,10 +214,13 @@ def test_resonance_exercise_scores_formant_dispersion() -> None:
     )
 
     assert score.metric == "formant_dispersion_hz"
-    assert score.observed_value == 1130.0
-    assert score.within_target is True
+    assert exercise.scoring_enabled is False
+    assert ExerciseDefinition.from_dict(exercise.to_dict()).scoring_enabled is False
+    assert score.observed_value is None
+    assert score.within_target is False
     assert "experimental_resonance" in score.reasons
-    assert "target_met" in score.reasons
+    assert "uncalibrated_estimator" in score.reasons
+    assert "target_met" not in score.reasons
 
 
 def test_resonance_exercise_missing_metric_is_unscored() -> None:
@@ -232,7 +235,7 @@ def test_resonance_exercise_missing_metric_is_unscored() -> None:
 
     assert score.observed_value is None
     assert score.score == 0.0
-    assert "missing_metric" in score.reasons
+    assert "uncalibrated_estimator" in score.reasons
     assert "experimental_resonance" in score.reasons
 
 
