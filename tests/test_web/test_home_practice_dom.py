@@ -953,3 +953,12 @@ def _save_button(dom: str) -> str:
     match = re.search(r"<button[^>]*>Save to practice log</button>", dom)
     assert match is not None, "Save to practice log button not found in recap"
     return match.group(0)
+
+
+def test_history_trend_disconnects_changed_methods(rendered_scenarios):
+    changed = _render(rendered_scenarios, "home_method_change.json")
+    same = _render(rendered_scenarios, "home_capped.json")
+    assert "Method changed · disconnected measurements" in changed
+    assert "Method changed · disconnected measurements" not in same
+    trend_paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*stroke="var\(--amber-ink\)"', changed)
+    assert any(path.count("M") == 2 for path in trend_paths)

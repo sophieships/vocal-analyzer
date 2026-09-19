@@ -29,6 +29,19 @@
     { key: "pitch_expressiveness", label: "Expressiveness", unit: "ST", digits: 1, target: "expressiveness" },
   ];
 
+  var METHOD_FIELDS = { f0: "median", formant_dispersion: "formant_dispersion_hz", pitch_expressiveness: "std_dev_semitones" };
+  function methodVersion(session, key) {
+    var versions = session && session.analysis_method_version;
+    if (typeof versions === "string") return versions;
+    return versions && versions[METHOD_FIELDS[key] || key] || "1";
+  }
+  function methodMismatches(a, b) {
+    var av = a && a.analysis_method_version;
+    var bv = b && b.analysis_method_version;
+    var keys = ["*"].concat(typeof av === "object" && av ? Object.keys(av) : [], typeof bv === "object" && bv ? Object.keys(bv) : []);
+    return keys.filter(function (key, i) { return keys.indexOf(key) === i && methodVersion(a, key) !== methodVersion(b, key); });
+  }
+
   // A session's headline scalar for one metric, or null when absent/NaN.
   function headlineValue(session, key) {
     var h = session && session.headlines;
@@ -79,7 +92,8 @@
       var a = headlineValue(sessionA, field.key);
       var b = headlineValue(sessionB, field.key);
       if (a == null && b == null) return;
-      var delta = a != null && b != null ? b - a : null;
+      var methodMismatch = methodVersion(sessionA, field.key) !== methodVersion(sessionB, field.key);
+      var delta = !methodMismatch && a != null && b != null ? b - a : null;
       rows.push({
         key: field.key,
         label: field.label,
@@ -88,6 +102,7 @@
         a: a,
         b: b,
         delta: delta,
+        methodMismatch: methodMismatch,
         direction: delta == null ? "flat" : deltaDirection(a, b, bandFor(targets, field)),
       });
     });
@@ -181,6 +196,8 @@
   }
 
   root.vaCompareLogic = {
+    methodVersion: methodVersion,
+    methodMismatches: methodMismatches,
     COMPARE_FIELDS: COMPARE_FIELDS,
     headlineValue: headlineValue,
     headlineDeltas: headlineDeltas,

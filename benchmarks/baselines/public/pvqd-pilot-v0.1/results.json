@@ -52,6 +52,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 27.4,
         "file_path": "<audio-path>",
@@ -196,6 +197,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 33.75,
         "file_path": "<audio-path>",
@@ -344,6 +346,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 32.94,
         "file_path": "<audio-path>",

@@ -23,6 +23,16 @@ const [p] = process.argv.slice(2);
 global.window = undefined;
 vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
 const C = globalThis.vaCompareLogic;
+const oldMethod = {headlines: {f0: 100}, analysis_method_version: "1"};
+const newMethod = {headlines: {f0: 120}, analysis_method_version: {median: "2"}};
+assert.strictEqual(C.headlineDeltas(oldMethod, newMethod)[0].methodMismatch, true);
+assert.strictEqual(C.headlineDeltas(oldMethod, newMethod)[0].delta, null);
+assert.strictEqual(C.headlineDeltas(newMethod, newMethod)[0].methodMismatch, false);
+assert.deepStrictEqual(C.methodMismatches(oldMethod, newMethod), ["median"]);
+assert.deepStrictEqual(C.methodMismatches({}, {analysis_method_version: {}}), []);
+assert.strictEqual(C.methodVersion(newMethod, "f0"), "2");
+assert.strictEqual(C.methodVersion(newMethod, "formant_dispersion"), "1");
+
 
 // ── parseCompareArg / compareArg: the deep-link grammar ──────────────────────
 assert.deepStrictEqual(C.parseCompareArg('sess-a/vs/sess-b'), { aId: 'sess-a', bId: 'sess-b' });

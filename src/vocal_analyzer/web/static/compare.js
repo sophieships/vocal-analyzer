@@ -249,6 +249,7 @@
   }
 
   function deltaBadge(row) {
+    if (row.methodMismatch) return el("td", { class: "cmp-num text-fog2", text: "Method changed" });
     if (row.delta == null) return el("td", { class: "cmp-num mono text-fog2", text: "—" });
     var sign = row.delta > 0 ? "+" : "";
     // Direction, not arrow shape, colours the badge: mint (.delta-up) = toward
@@ -543,6 +544,10 @@
       takeCard(model, "a"),
       takeCard(model, "b"),
     ] }));
+    var changedMethods = C.methodMismatches(model.a, model.b);
+    if (changedMethods.length) {
+      host.appendChild(el("p", { class: "text-fog text-sm", text: "Analysis method changed: " + changedMethods.join(", ") + ". Affected measurements are not directly comparable." }));
+    }
     host.appendChild(overlayControl(model));
     host.appendChild(el("div", { class: "cmp-deltas mt-7", children: [
       el("p", { class: "kicker mb-3", text: "Headline deltas" }),

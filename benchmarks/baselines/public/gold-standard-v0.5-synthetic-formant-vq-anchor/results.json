@@ -88,6 +88,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.99,
         "file_path": "<audio-path>",
@@ -292,6 +293,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.9,
         "file_path": "<audio-path>",
@@ -496,6 +498,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.88,
         "file_path": "<audio-path>",
@@ -702,6 +705,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.39,
         "file_path": "<audio-path>",
@@ -899,6 +903,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.74,
         "file_path": "<audio-path>",
@@ -1104,6 +1109,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 9.16,
         "file_path": "<audio-path>",
@@ -1308,6 +1314,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.54,
         "file_path": "<audio-path>",
@@ -1512,6 +1519,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 8.06,
         "file_path": "<audio-path>",
@@ -1717,6 +1725,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 8.23,
         "file_path": "<audio-path>",
@@ -1921,6 +1930,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.39,
         "file_path": "<audio-path>",
@@ -2126,6 +2136,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.91,
         "file_path": "<audio-path>",
@@ -2330,6 +2341,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.21,
         "file_path": "<audio-path>",
@@ -2525,6 +2537,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 8.42,
         "file_path": "<audio-path>",
@@ -2726,6 +2739,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.39,
         "file_path": "<audio-path>",
@@ -2927,6 +2941,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.88,
         "file_path": "<audio-path>",
@@ -3129,6 +3144,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.87,
         "file_path": "<audio-path>",
@@ -3331,6 +3347,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 8.01,
         "file_path": "<audio-path>",
@@ -3533,6 +3550,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.18,
         "file_path": "<audio-path>",
@@ -3734,6 +3752,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.98,
         "file_path": "<audio-path>",
@@ -3935,6 +3954,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.87,
         "file_path": "<audio-path>",
@@ -4136,6 +4156,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.92,
         "file_path": "<audio-path>",
@@ -4337,6 +4358,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.46,
         "file_path": "<audio-path>",
@@ -4538,6 +4560,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.15,
         "file_path": "<audio-path>",
@@ -4739,6 +4762,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.63,
         "file_path": "<audio-path>",
@@ -4918,6 +4942,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.68,
         "file_path": "<audio-path>",
@@ -5069,6 +5094,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.06,
         "file_path": "<audio-path>",
@@ -5221,6 +5247,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.5,
         "file_path": "<audio-path>",
@@ -5373,6 +5400,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.04,
         "file_path": "<audio-path>",
@@ -5524,6 +5552,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.15,
         "file_path": "<audio-path>",
@@ -5676,6 +5705,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.59,
         "file_path": "<audio-path>",
@@ -5823,6 +5853,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.04,
         "file_path": "<audio-path>",
@@ -5970,6 +6001,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.14,
         "file_path": "<audio-path>",
@@ -6120,6 +6152,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.14,
         "file_path": "<audio-path>",
@@ -6267,6 +6300,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 7.28,
         "file_path": "<audio-path>",
@@ -6417,6 +6451,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -6564,6 +6599,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -6711,6 +6747,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -6858,6 +6895,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7005,6 +7043,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7152,6 +7191,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7299,6 +7339,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7446,6 +7487,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7593,6 +7635,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7744,6 +7787,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -7895,6 +7939,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -8046,6 +8091,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -8180,6 +8226,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -8309,6 +8356,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",
@@ -8438,6 +8486,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.2,
         "file_path": "<audio-path>",

@@ -59,6 +59,7 @@ class HistorySidebar {
     this._listEl.hidden = false;
     this._listEl.replaceChildren();
 
+    let previous = null;
     for (const session of this._sessions) {
       const li = document.createElement('li');
       li.className = 'history-item';
@@ -79,6 +80,14 @@ class HistorySidebar {
 
       info.appendChild(name);
       info.appendChild(time);
+      const changed = previous ? window.vaCompareLogic.methodMismatches(previous, session) : [];
+      if (changed.length) {
+        const notice = document.createElement('span');
+        notice.className = 'history-item-time';
+        notice.textContent = 'Method changed: ' + changed.join(', ');
+        info.appendChild(notice);
+      }
+      previous = session;
 
       const actions = document.createElement('div');
       actions.className = 'history-item-actions';
