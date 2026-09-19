@@ -102,6 +102,7 @@ def history(
             {
                 "date": date_str,
                 "label": s.label or s.filename or "—",
+                "analysis_method_version": result.analysis_method_version,
                 "pitch_median": result.pitch.median,
                 "formant_dispersion_hz": result.formants.formant_dispersion_hz,
                 "spectral_tilt": result.spectral_tilt,

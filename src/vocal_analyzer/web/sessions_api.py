@@ -113,6 +113,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "filename": session.filename,
                 "duration_seconds": session.duration_seconds,
                 "headlines": session.headlines,
+                "analysis_method_version": session.analysis_method_version,
                 "has_audio": _audio_path_exists(session.audio_path),
             }
         )

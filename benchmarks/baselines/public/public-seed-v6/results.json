@@ -34,6 +34,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.24,
         "file_path": "<audio-path>",
@@ -137,6 +138,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.33,
         "file_path": "<audio-path>",
@@ -240,6 +242,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.29,
         "file_path": "<audio-path>",
@@ -343,6 +346,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
@@ -447,6 +451,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.69,
         "file_path": "<audio-path>",
@@ -553,6 +558,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
@@ -659,6 +665,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.74,
         "file_path": "<audio-path>",
@@ -765,6 +772,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.43,
         "file_path": "<audio-path>",
@@ -872,6 +880,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.01,
         "file_path": "<audio-path>",
@@ -975,6 +984,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.22,
         "file_path": "<audio-path>",
@@ -1078,6 +1088,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.53,
         "file_path": "<audio-path>",
@@ -1181,6 +1192,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.1,
         "file_path": "<audio-path>",
@@ -1285,6 +1297,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.36,
         "file_path": "<audio-path>",
@@ -1391,6 +1404,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.02,
         "file_path": "<audio-path>",
@@ -1497,6 +1511,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.48,
         "file_path": "<audio-path>",
@@ -1603,6 +1618,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.72,
         "file_path": "<audio-path>",
@@ -1710,6 +1726,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.3,
         "file_path": "<audio-path>",
@@ -1813,6 +1830,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.54,
         "file_path": "<audio-path>",
@@ -1916,6 +1934,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.7,
         "file_path": "<audio-path>",
@@ -2019,6 +2038,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.47,
         "file_path": "<audio-path>",
@@ -2122,6 +2142,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.67,
         "file_path": "<audio-path>",
@@ -2228,6 +2249,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
@@ -2331,6 +2353,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.87,
         "file_path": "<audio-path>",
@@ -2434,6 +2457,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.1,
         "file_path": "<audio-path>",
@@ -2541,6 +2565,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.67,
         "file_path": "<audio-path>",
@@ -2644,6 +2669,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.87,
         "file_path": "<audio-path>",
@@ -2747,6 +2773,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.4,
         "file_path": "<audio-path>",
@@ -2851,6 +2878,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.64,
         "file_path": "<audio-path>",
@@ -2958,6 +2986,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
@@ -3065,6 +3094,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.6,
         "file_path": "<audio-path>",
@@ -3172,6 +3202,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.84,
         "file_path": "<audio-path>",
@@ -3279,6 +3310,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.9,
         "file_path": "<audio-path>",
@@ -3387,6 +3419,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.15,
         "file_path": "<audio-path>",
@@ -3493,6 +3526,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.38,
         "file_path": "<audio-path>",
@@ -3600,6 +3634,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.53,
         "file_path": "<audio-path>",
@@ -3708,6 +3743,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.13,
         "file_path": "<audio-path>",
@@ -3814,6 +3850,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.2,
         "file_path": "<audio-path>",
@@ -3921,6 +3958,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.56,
         "file_path": "<audio-path>",
@@ -4029,6 +4067,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 5.38,
         "file_path": "<audio-path>",
@@ -4132,6 +4171,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 6.11,
         "file_path": "<audio-path>",
@@ -4235,6 +4275,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.31,
         "file_path": "<audio-path>",
@@ -4342,6 +4383,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.66,
         "file_path": "<audio-path>",
@@ -4445,6 +4487,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.72,
         "file_path": "<audio-path>",
@@ -4548,6 +4591,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.04,
         "file_path": "<audio-path>",
@@ -4651,6 +4695,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 4.45,
         "file_path": "<audio-path>",
@@ -4754,6 +4799,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 2.75,
         "file_path": "<audio-path>",
@@ -4857,6 +4903,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 2.71,
         "file_path": "<audio-path>",
@@ -4960,6 +5007,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.29,
         "file_path": "<audio-path>",
@@ -5063,6 +5111,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 2.92,
         "file_path": "<audio-path>",
@@ -5166,6 +5215,7 @@
       ]
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.82,
         "file_path": "<audio-path>",
@@ -5257,6 +5307,7 @@
       "output_name": "control-mp3-cmu-slt-a0001.mp3"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.38,
         "file_path": "<audio-path>",
@@ -5351,6 +5402,7 @@
       "output_name": "control-stereo-cmu-bdl-a0010.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.33,
         "file_path": "<audio-path>",
@@ -5442,6 +5494,7 @@
       "output_name": "control-low-sr-cmu-clb-a0010.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.73,
         "file_path": "<audio-path>",
@@ -5536,6 +5589,7 @@
       "output_name": "control-noise-cmu-rms-a0010.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.22,
         "file_path": "<audio-path>",
@@ -5627,6 +5681,7 @@
       "output_name": "control-clipped-ravdess-actor01-neutral.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.3,
         "file_path": "<audio-path>",
@@ -5718,6 +5773,7 @@
       "output_name": "control-short-cmu-slt-a0030.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 1.48,
         "file_path": "<audio-path>",
@@ -5812,6 +5868,7 @@
       "output_name": "control-boundary-cmu-bdl-a0001-165hz.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.23,
         "file_path": "<audio-path>",
@@ -5906,6 +5963,7 @@
       "output_name": "control-boundary-cmu-slt-a0001-170hz.wav"
     },
     "result": {
+      "analysis_method_version": "1",
       "audio_info": {
         "duration_seconds": 3.37,
         "file_path": "<audio-path>",

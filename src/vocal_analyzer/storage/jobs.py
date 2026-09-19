@@ -277,6 +277,7 @@ class SessionHeadline:
     audio_path: str | None
     headlines: dict[str, float]
     duration_seconds: float | None
+    analysis_method_version: str | dict[str, str] = "1"
 
 
 class JobStore:
@@ -339,6 +340,8 @@ class JobStore:
         for column in _HEADLINE_COLUMNS:
             if column not in existing:
                 conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} REAL")
+        if "analysis_method_version" not in existing:
+            conn.execute("ALTER TABLE jobs ADD COLUMN analysis_method_version TEXT")
         conn.commit()
 
     @contextmanager
@@ -414,8 +417,8 @@ class JobStore:
                 id, kind, status, phase, message, created_at, updated_at,
                 label, audio_path, filename, error_code, schema_version,
                 headline_f0, headline_formant_dispersion,
-                headline_pitch_expressiveness, duration_seconds
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                headline_pitch_expressiveness, duration_seconds, analysis_method_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 kind=excluded.kind,
                 status=excluded.status,
@@ -430,7 +433,8 @@ class JobStore:
                 headline_f0=excluded.headline_f0,
                 headline_formant_dispersion=excluded.headline_formant_dispersion,
                 headline_pitch_expressiveness=excluded.headline_pitch_expressiveness,
-                duration_seconds=excluded.duration_seconds
+                duration_seconds=excluded.duration_seconds,
+                analysis_method_version=excluded.analysis_method_version
             """,
             (
                 job.id,
@@ -449,6 +453,7 @@ class JobStore:
                 headline_dispersion,
                 headline_expressiveness,
                 duration_seconds,
+                json.dumps((job.result or {}).get("analysis_method_version", "1")),
             ),
         )
 
@@ -736,6 +741,7 @@ class JobStore:
             audio_path=row["audio_path"],
             headlines=headlines,
             duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
+            analysis_method_version=json.loads(row["analysis_method_version"] or '"1"'),
         )
 
     def list_session_headlines(
@@ -765,7 +771,7 @@ class JobStore:
                 f"""
             SELECT id, created_at, label, filename, audio_path,
                    headline_f0, headline_formant_dispersion,
-                   headline_pitch_expressiveness, duration_seconds
+                   headline_pitch_expressiveness, duration_seconds, analysis_method_version
             FROM jobs
             {where}
             ORDER BY created_at DESC, id DESC
