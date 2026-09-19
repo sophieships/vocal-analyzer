@@ -688,7 +688,7 @@ Core runtime (always installed):
 | `praat-parselmouth` | Praat bindings: `Sound`, pitch, formants, harmonicity, intensity, and spectrum analysis |
 | `typer` | CLI parsing and command composition |
 | `rich` | Terminal formatting, tables, spectrum-style UI |
-| `platformdirs` | OS-appropriate `user_data_dir` for `jobs.db`/`jobs/` and `user_cache_dir` for neural model files |
+| `platformdirs` | OS-appropriate `user_data_dir` for `jobs.db`/`jobs/` and `user_cache_dir` for neural model files; `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` (`storage/paths.py`) override the data and config roots for a whole process |
 | `numpy` | Transitive (via parselmouth) / used across engine numeric paths |
 
 Optional extras (`uv sync --extra <name>`; `make sync` installs `web` + `transcribe` + `neural`):

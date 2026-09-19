@@ -1,8 +1,54 @@
-"""Shared test fixtures — synthetic audio for deterministic testing."""
+"""Shared test fixtures — data-root isolation and synthetic audio."""
 
-import numpy as np
-import parselmouth
-import pytest
+import atexit
+import os
+import shutil
+import tempfile
+from pathlib import Path
+
+# Must run before anything imports ``vocal_analyzer``: DEFAULT_DATA_ROOT is
+# resolved once at import, and tests that build the app without patching the
+# job store would otherwise write into the owner's real sessions (#567).
+# xdist workers inherit the controller's environment, so the whole run shares
+# one directory and only the process that created it removes it.
+_ISOLATION_ENV_VARS = ("VOCAL_ANALYZER_DATA_DIR", "VOCAL_ANALYZER_CONFIG_DIR")
+if not all(os.environ.get(name, "").strip() for name in _ISOLATION_ENV_VARS):
+    _isolated_root = Path(tempfile.mkdtemp(prefix="vocal-analyzer-tests-"))
+    atexit.register(shutil.rmtree, _isolated_root, ignore_errors=True)
+    os.environ.setdefault("VOCAL_ANALYZER_DATA_DIR", str(_isolated_root / "data"))
+    os.environ.setdefault("VOCAL_ANALYZER_CONFIG_DIR", str(_isolated_root / "config"))
+
+import numpy as np  # noqa: E402
+import parselmouth  # noqa: E402
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _refuse_live_data_root() -> None:
+    """Fail the run if any durable store still resolves the real user directories."""
+    from platformdirs import user_config_dir
+
+    from vocal_analyzer.cli.config import get_config_path
+    from vocal_analyzer.storage import paths
+    from vocal_analyzer.web.preferences import get_preferences_path
+
+    live_data = paths.platform_data_root().resolve()
+    live_config = Path(user_config_dir(paths.DATA_APP_NAME)).resolve()
+    resolved = {
+        "DEFAULT_DATA_ROOT": paths.DEFAULT_DATA_ROOT,
+        "config.toml": get_config_path(),
+        "preferences.json": get_preferences_path(),
+    }
+    for label, path in resolved.items():
+        actual = path.resolve()
+        for live in (live_data, live_config):
+            if actual == live or live in actual.parents:
+                pytest.exit(
+                    f"{label} resolves to the live user directory ({actual}); "
+                    "vocal_analyzer was imported before tests/conftest.py set "
+                    "the isolation environment.",
+                    returncode=3,
+                )
 
 
 @pytest.fixture

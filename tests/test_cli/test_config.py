@@ -163,6 +163,7 @@ def test_update_whisper_backend_preserves_file(tmp_path: Path) -> None:
 def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> None:
     """get_config_path should point inside the platform-appropriate dir."""
     fake_dir = "/tmp/fake-config-dir"
+    monkeypatch.delenv("VOCAL_ANALYZER_CONFIG_DIR", raising=False)
     monkeypatch.setattr(
         "vocal_analyzer.cli.config.user_config_dir",
         lambda _app: fake_dir,
