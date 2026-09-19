@@ -832,10 +832,10 @@ def test_config_rejects_equal_pitch_floor_and_ceiling() -> None:
 
 
 def test_config_accepts_packet_duration_equal_to_rolling_window() -> None:
-    config = RealtimeConfig(packet_duration_s=1.5, rolling_window_s=1.5)
+    config = RealtimeConfig(packet_duration_s=1.0, rolling_window_s=1.0)
 
-    assert config.packet_duration_s == pytest.approx(1.5)
-    assert config.rolling_window_s == pytest.approx(1.5)
+    assert config.packet_duration_s == pytest.approx(1.0)
+    assert config.rolling_window_s == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize("window_duration_s", [0.0, -1.0])

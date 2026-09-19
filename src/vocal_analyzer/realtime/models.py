@@ -371,11 +371,10 @@ class RealtimeConfig:
         object.__setattr__(
             self,
             "rolling_window_s",
-            _validate_positive("rolling_window_s", self.rolling_window_s),
+            _validate_duration("rolling_window_s", self.rolling_window_s, 0.1, 30.0),
         )
-        packet_duration_s = _validate_positive(
-            "packet_duration_s",
-            self.packet_duration_s,
+        packet_duration_s = _validate_duration(
+            "packet_duration_s", self.packet_duration_s, 0.01, 1.0
         )
         if packet_duration_s > self.rolling_window_s:
             raise ValueError("packet_duration_s must not exceed rolling_window_s")
@@ -1150,3 +1149,15 @@ class RealtimePacket:
             exercise=(ExerciseFrameScore.from_dict(exercise) if exercise is not None else None),
             status=RealtimeStatus.from_dict(_require_mapping("RealtimePacket", data, "status")),
         )
+
+
+def _validate_duration(name: str, value: float, minimum: float, maximum: float) -> float:
+    """Bound memory and work: UI uses 2 s rolling windows and 20 ms packets.
+
+    Allow 0.1-30 s windows and 10-1000 ms packets for other clients while
+    bounding buffers to 30 s and analysis dispatch to at most 100 Hz.
+    """
+    value = _validate_finite(name, value)
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value

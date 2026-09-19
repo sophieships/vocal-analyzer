@@ -548,3 +548,36 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
 
     with pytest.raises(OSError, match="disk full"):
         asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "field,values",
+    [
+        ("rolling_window_s", [0, 0.001, 31, 1e6, "bad"]),
+        ("packet_duration_s", [0, 0.00001, 1.1, 1e6, "bad"]),
+    ],
+)
+def test_realtime_rejects_unbounded_config_before_allocation(
+    monkeypatch: pytest.MonkeyPatch, field: str, values: list[object]
+) -> None:
+    from vocal_analyzer.realtime import ring_buffer
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        pytest.fail("Allocated ring buffer for rejected configuration")
+
+    monkeypatch.setattr(ring_buffer.MonoRingBuffer, "__init__", forbidden)
+    with TestClient(create_app(shared_secret=None)) as client:
+        for value in values:
+            with client.websocket_connect("/api/v1/realtime/ws") as ws:
+                ws.send_json(
+                    {
+                        "type": "start",
+                        "config": {
+                            **RealtimeConfig(sample_rate_hz=48000).to_dict(),
+                            field: value,
+                        },
+                    }
+                )
+                error = ws.receive_json()
+                assert error["type"] == "error"
+                assert error["error"]["code"] == "validation_failed"

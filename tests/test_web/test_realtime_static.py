@@ -758,7 +758,12 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
         }
 
         // Microtask-driven WebSocket: completes the start handshake without timers.
-        function FakeWebSocket() {
+        function FakeWebSocket(url, protocols) {
+          const expected = 'vocal-auth.' + Buffer.from('secret café').toString('base64url');
+          if (protocols.length !== 2 || protocols[0] !== 'vocal-realtime' ||
+              protocols[1] !== expected) {
+            throw new Error('Socket did not authenticate with the UTF-8 access key');
+          }
           this.readyState = 1;
           this.binaryType = '';
           this.onopen = null;
@@ -796,6 +801,7 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
+            vaAuthFetch: { getKey: () => 'secret café' },
             apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
             setTimeout: (fn, delay) => {
               const id = ++timerSeq;
@@ -994,6 +1000,7 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
+            vaAuthFetch: { getKey: () => '' },
             apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
             setTimeout: () => 0,
             clearTimeout: () => {},
@@ -1100,6 +1107,7 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
+            vaAuthFetch: { getKey: () => '' },
             apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
             setTimeout: () => 0,
             clearTimeout: () => {},
@@ -1233,6 +1241,7 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
+            vaAuthFetch: { getKey: () => '' },
             apiClient: { realtimeWebSocket: () => 'ws://localhost/test' },
             setTimeout: () => 0,
             clearTimeout: () => {},

@@ -242,3 +242,7 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} \
 		/^## / { sub(/^## /, ""); printf "\n%s\n", $$0; next } \
 		/^[a-zA-Z_-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: service-verify
+service-verify: ## Verify the running service rejects unauthenticated writes
+	uv run python scripts/verify_service.py

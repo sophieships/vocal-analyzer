@@ -100,12 +100,26 @@ variable is present:
 
 ```bash
 # Generate a key and install the service with it (native launchd/systemd):
-VOCAL_WEB_SECRET="$(openssl rand -base64 24)" make service-install
+export VOCAL_WEB_SECRET="$(openssl rand -base64 24)"
+make service-install
+make service-verify
 ```
 
 Pass the same variable to `make up` for Docker, or export it before
 `vocal-analyzer serve`. Keep it out of shell history / committed files; it is a
 credential, which is why it lives in an env var rather than `config.toml`.
+The native installer persists it in `~/.config/vocal-analyzer/service.env`
+(mode `0600`, containing directory `0700`); launchd loads it through the service
+wrapper and systemd uses `EnvironmentFile`. Reinstalling without a replacement
+preserves the key. To disable it explicitly, install with `VOCAL_WEB_SECRET=""`.
+Keep the generated key in your password manager for entering on client devices.
+Docker Compose passes the exported variable into the container.
+
+`make service-verify` checks a harmless unauthenticated POST is rejected and the
+same authenticated POST succeeds. It reads the exported key, or the native env
+file when no variable is exported; it fails if the guard is off. Use `VOCAL_PORT`
+for a non-default port. `/api/v1/health` reports only `shared_secret_enabled` as
+a boolean, never the credential.
 
 With the secret set:
 
@@ -113,13 +127,13 @@ With the secret set:
   requires the key in the `X-Vocal-Auth` header, compared in constant time. A
   missing key returns `401 auth_required`; a wrong one `403 auth_invalid`. All
   read-only `GET`s stay open.
-- **The realtime practice WebSocket** accepts a handshake only from a
-  same-origin page. Browsers cannot attach a custom header to a WebSocket, so
-  an origin check is the closest available guard there. Note its limit
-  honestly: it stops cross-site *browser* pages, but a non-browser client on
-  your tailnet can still open the socket (it simply omits the `Origin`
-  header) — consistent with the tailnet-as-trust-boundary model above, where
-  devices you admit to the tailnet are trusted.
+- **The realtime practice WebSocket** requires the same access key in a
+  `vocal-auth.<base64url-encoded UTF-8 key>` subprotocol before the handshake is
+  accepted. The bundled browser client uses the key saved in Settings. Browser
+  origins must match `Host`; `X-Forwarded-Host` is ignored, so proxies must retain
+  the public `Host`. Non-browser clients may omit `Origin` but still need the key.
+  With no secret configured, missing-Origin admission remains unchanged.
+  See [the realtime protocol](../api/realtime.md) for encoding details.
 
 ### Tell each device its key
 
