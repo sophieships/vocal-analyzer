@@ -1038,7 +1038,10 @@ def analyze_workspace(
     if intensity_result.mean_db is None:
         measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
 
+    from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
+
     result = AnalysisResult(
+        analysis_method_version=dict(ANALYSIS_METHOD_VERSIONS),
         audio_info=audio_info,
         pitch=pitch_result,
         formants=formant_result,

@@ -1,0 +1,59 @@
+{
+  "_comment": "Pitch history crosses an analysis method version boundary.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "sess-a",
+          "timestamp": "2026-01-02T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "oldest-session.wav",
+          "headlines": {
+            "f0": 175
+          },
+          "analysis_method_version": {
+            "median": "2"
+          }
+        },
+        {
+          "id": "sess-b",
+          "timestamp": "2026-01-04T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "mid-session.wav",
+          "headlines": {
+            "f0": 178
+          }
+        },
+        {
+          "id": "sess-c",
+          "timestamp": "2026-01-06T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "newer-session.wav",
+          "headlines": {
+            "f0": 181
+          }
+        },
+        {
+          "id": "sess-d",
+          "timestamp": "2026-01-08T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "newest-session.wav",
+          "headlines": {
+            "f0": 184
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    },
+    "practiceRecords": {
+      "items": []
+    }
+  }
+}

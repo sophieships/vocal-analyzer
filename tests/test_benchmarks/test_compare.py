@@ -2789,3 +2789,18 @@ def test_exact_stability_check_threads_the_corridor_into_both_runs(
 
     assert seen == ["on", "on"]
     assert result["corridor"] == "on"
+
+
+@pytest.mark.parametrize("version, mismatch", [("1", False), ({"mean": "2"}, True)])
+def test_method_version_mismatch(tmp_path, monkeypatch, version, mismatch):
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("methods")
+    old = _row("entry-1")
+    current = _row("entry-1", pitch_mean=900 if mismatch else 120)
+    current["result"]["analysis_method_version"] = version
+    _write_json(baseline / "results.json", [old])
+    _write_json(tmp_path / "run" / "results.json", [current])
+    result = compare.compare_to_baseline(tmp_path / "run", "methods")
+    warnings = [w for w in result["warnings"] if w.get("comparator") == "analysis_method_version"]
+    assert bool(warnings) is mismatch
+    assert not any(f.get("metric") == "pitch.mean" for f in result["failures"])

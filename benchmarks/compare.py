@@ -53,6 +53,7 @@ from benchmarks.suites import (
     suite_choices,
 )
 from benchmarks.tolerances import METRIC_TOLERANCES
+from vocal_analyzer.engine.method_versions import method_mismatches, method_version
 
 logger = logging.getLogger(__name__)
 BASELINE_REVIEW_ARTIFACTS: tuple[str, ...] = (
@@ -77,6 +78,7 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     result = payload.get("result")
     if not isinstance(result, dict):
         return payload
+    result.setdefault("analysis_method_version", "1")
     result["timestamp"] = "<timestamp>"
     audio_info = result.get("audio_info")
     if isinstance(audio_info, dict):
@@ -820,7 +822,28 @@ def compare_to_baseline(
             warnings.append(missing_baseline_finding(entry_id=row["entry_id"]))
             continue
 
+        current_method = row.get("result", {}).get("analysis_method_version", "1")
+        baseline_method = baseline_row.get("result", {}).get("analysis_method_version", "1")
+        changed_methods = method_mismatches(current_method, baseline_method)
+        if changed_methods:
+            warnings.append(
+                comparator_skipped_finding(
+                    entry_id=row["entry_id"],
+                    reason="Analysis method version mismatch: " + ", ".join(changed_methods),
+                    comparator="analysis_method_version",
+                    affected_metrics=[
+                        path
+                        for path in tolerances
+                        if method_version(current_method, path)
+                        != method_version(baseline_method, path)
+                    ],
+                )
+            )
         for metric_path, tolerance in tolerances.items():
+            if method_version(current_method, metric_path) != method_version(
+                baseline_method, metric_path
+            ):
+                continue
             if not _has_metric(baseline_row, metric_path):
                 continue
             if not _has_metric(row, metric_path):
