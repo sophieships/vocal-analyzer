@@ -457,25 +457,12 @@ async def rerun_session(
     session = analysis_runtime._load_saved_session(session_id)
     source_audio = analysis_runtime._require_job_audio(session, message="Session audio not found")
 
-    job_id = str(uuid.uuid4())[:8]
+    job_id = uuid.uuid4().hex
     original_filename = session.filename or source_audio.name
     require_audio_suffix(source_audio)
     require_audio_suffix(original_filename)
     store = analysis_runtime._get_job_store()
     rerun_audio = store.artifact_path(job_id, original_filename)
-    rerun_audio.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        shutil.copy2(source_audio, rerun_audio)
-    except OSError as exc:
-        logger.exception("Failed to copy session audio for rerun %s.", session_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to prepare session audio for re-analysis.",
-                status=500,
-            ),
-        ) from exc
-
     try:
         store.create(
             Job.new(
@@ -486,12 +473,24 @@ async def rerun_session(
             )
         )
     except Exception as exc:
-        analysis_runtime._safe_unlink(rerun_audio)
         logger.exception("Failed to persist rerun job for session %s.", session_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to create re-analysis job.",
+                status=500,
+            ),
+        ) from exc
+
+    try:
+        shutil.copy2(source_audio, rerun_audio)
+    except OSError as exc:
+        store.delete(job_id)
+        logger.exception("Failed to copy session audio for rerun %s.", session_id)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to prepare session audio for re-analysis.",
                 status=500,
             ),
         ) from exc

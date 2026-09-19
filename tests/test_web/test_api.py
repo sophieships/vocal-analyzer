@@ -2642,14 +2642,17 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
     def _tracking_open(path: Path, *_args, **_kwargs):
         return _TrackingWriter(path)
 
-    def _tracking_safe_unlink(path: Path) -> None:
+    store = analysis_runtime._get_job_store()
+    original_delete = store.delete
+
+    def _tracking_delete(job_id: str) -> bool:
         writer = writer_state["writer"]
         unlink_closed_states.append(getattr(writer, "closed", False))
-        path.unlink(missing_ok=True)
+        return original_delete(job_id)
 
     monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(store, "delete", _tracking_delete)
 
     resp = _upload(client)
 
@@ -5467,3 +5470,42 @@ def test_local_take_rejects_active_content_suffix(client, tmp_path):
 
     with pytest.raises(RaisedApiError, match="Unsupported audio format"):
         analysis_runtime.submit_analysis_job_from_audio(path, filename=path.name, hold=True)
+
+
+def test_upload_reserves_full_id_before_writing_audio(client, monkeypatch):
+    seen = []
+
+    async def inspect_upload(_file, path):
+        job_id = path.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not path.exists()
+        seen.append(job_id)
+        return True
+
+    monkeypatch.setattr(analysis_runtime, "_save_bounded_upload", inspect_upload)
+    response = _upload(client)
+    assert response.status_code == 413
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
+    _seed_job("rerun-source", status="done", result={})
+    seen = []
+
+    def inspect_copy(_source, destination):
+        job_id = destination.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not destination.exists()
+        seen.append(job_id)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sessions_api.shutil, "copy2", inspect_copy)
+    response = client.post("/api/v1/sessions/rerun-source/jobs")
+    assert response.status_code == 500
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()

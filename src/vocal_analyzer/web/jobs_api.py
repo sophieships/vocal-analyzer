@@ -128,18 +128,25 @@ async def upload_audio(
             ),
         ) from exc
 
-    job_id = str(uuid.uuid4())[:8]
+    job_id = uuid.uuid4().hex
     filename = Path(file.filename).name
     require_audio_suffix(filename)
     store = analysis_runtime._get_job_store()
     audio_path = store.artifact_path(job_id, filename)
-    audio_path.parent.mkdir(parents=True, exist_ok=True)
+    store.create(
+        Job.new(
+            id=job_id,
+            input=settings.model_dump(mode="json", exclude_none=True),
+            audio_path=str(audio_path),
+            filename=filename,
+        )
+    )
 
     try:
         upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
-        analysis_runtime._safe_unlink(audio_path)
+        store.delete(job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
@@ -151,7 +158,7 @@ async def upload_audio(
         await file.close()
 
     if upload_too_large:
-        analysis_runtime._safe_unlink(audio_path)
+        store.delete(job_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_UPLOAD_TOO_LARGE,
@@ -159,15 +166,6 @@ async def upload_audio(
                 status=413,
             ),
         )
-
-    store.create(
-        Job.new(
-            id=job_id,
-            input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=str(audio_path),
-            filename=filename,
-        )
-    )
 
     analysis_runtime._submit_analysis(job_id, audio_path, plan)
 
