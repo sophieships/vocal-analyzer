@@ -104,12 +104,12 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(
   tr._laneBand(ranges, null),
-  { low: 165, high: 255, name: 'feminine' }
+  null
 );
 assert.deepStrictEqual(
   tr._laneBand(ranges, { low: 145, high: null }),
-  { low: 165, high: 255, name: 'feminine' },
-  'half-open target band falls back'
+  null,
+  'incomplete target has no shading'
 );
 assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
 

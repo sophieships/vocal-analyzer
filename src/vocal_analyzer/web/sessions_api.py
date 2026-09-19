@@ -62,7 +62,7 @@ async def get_targets() -> JSONResponse:
         "pitch": results_view._target_band(profile, PITCH_METRIC),
         "resonance": results_view._target_band(profile, RESONANCE_METRIC),
         "expressiveness": results_view._expressiveness_band(profile),
-    }})
+    }, "target_directions": dict(profile.target_directions)})
 
 
 @sessions_router.get("/sessions")
@@ -140,6 +140,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             # headlines (there is no result), just enough to render a quiet row
             # with the failure reason plus retry/delete affordances.
             "errored": _errored_items(cursor, limit),
+            "target_directions": dict(profile.target_directions),
             "targets": {
                 "pitch": results_view._target_band(profile, PITCH_METRIC),
                 "resonance": results_view._target_band(profile, RESONANCE_METRIC),

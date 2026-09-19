@@ -3239,7 +3239,7 @@ def test_get_session_metrics_carry_classification_regardless_of_global_flag(clie
 def test_get_session_metrics_follow_saved_target_overrides(client):
     """Target-band overrides ride the same read-time funnel as the gender
     toggle (the editability keystone): reshaping the pitch target via
-    preferences must reclassify an already-saved session. A recompute that
+    preferences must update targets without reclassifying a saved session. A recompute that
     resolves only the base profile would pass the toggle test and still
     regress this."""
     _upload_with_analysis(client)
@@ -3257,8 +3257,10 @@ def test_get_session_metrics_follow_saved_target_overrides(client):
     )
     assert resp.status_code == 200
 
-    # 205 Hz now sits below the reshaped feminine band.
-    assert f0_classification() != "feminine"
+    # 205 Hz stays feminine in the reference overlay but falls below the personal target.
+    assert f0_classification() == "feminine"
+    served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+    assert served["targets"]["pitch"] == {"low": 220, "high": 280}
 
 
 def test_job_result_includes_resolved_targets(client):
@@ -3332,9 +3334,7 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     """PR #344 rebuilt metrics + evidence_status through the live profile, but
     the stored summary paragraph baked the analysis-time classification
     language. Reading a session now recomputes the summary through the SAME
-    live profile, so a target-band override that reclassifies the pitch value
-    can't leave the summary asserting the stale class the metrics no longer
-    carry (#346)."""
+    live profile. Personal target overrides now preserve reference classes (#517)."""
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
@@ -3345,8 +3345,7 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     # analysis-time summary names the feminine-labeled reference band.
     assert "feminine-labeled reference band" in summary()
 
-    # Reshape the pitch band so 205 Hz no longer reads feminine (same override
-    # the metrics-reclassification test uses).
+    # Move the personal target without changing the reference classification.
     resp = client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
@@ -3354,13 +3353,10 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     assert resp.status_code == 200
 
     after = summary()
-    assert "feminine-labeled reference band" not in after, (
-        "the read-time summary must not keep the stale analysis-time class"
-    )
-    # And it tracks the live metrics: the f0 metric read the same funnel is no
-    # longer feminine either, so the two agree.
+    assert "feminine-labeled reference band" in after
+    # Summary and metric payload retain the same immutable reference classification.
     metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-    assert next(m for m in metrics if m["key"] == "f0")["classification"] != "feminine"
+    assert next(m for m in metrics if m["key"] == "f0")["classification"] == "feminine"
 
 
 def test_get_job_summary_is_the_at_analysis_time_payload(client):
@@ -3459,9 +3455,7 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
-    # Reshape the pitch band so the live rebuild demonstrably differs from the
-    # stored payload (205 Hz leaves the feminine band, same as the sibling
-    # tests) — proving the served metrics are the REBUILT ones.
+    # Move the personal target so the rebuilt target state differs from storage.
     resp = client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
@@ -3480,13 +3474,14 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
 
     # Metrics still rebuilt through the live override — not the stale payload.
     f0 = next(m for m in served["metrics"] if m["key"] == "f0")
-    assert f0["classification"] != "feminine"
+    assert f0["classification"] == "feminine"
+    assert f0["extras"]["target_state"] == "below"
     assert served["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
     # Only the summary degraded, to the stored paragraph.
     assert served["summary"] == stored_summary
-    assert any(
-        "live-profile summary rebuild failed" in rec.message for rec in caplog.records
-    ), "the summary-only fallback must be logged"
+    assert any("live-profile summary rebuild failed" in rec.message for rec in caplog.records), (
+        "the summary-only fallback must be logged"
+    )
 
 
 def test_get_session_audio_returns_file(client, tmp_path):
@@ -4703,9 +4698,7 @@ def test_patch_preferences_merges_display_per_field(client, tmp_path, monkeypatc
 
     path = tmp_path / "preferences.json"
     save_preferences(
-        Preferences(
-            display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")
-        ),
+        Preferences(display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")),
         path,
     )
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4776,8 +4769,8 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     profile = results_view._effective_profile_for_result(result)
 
     # The override reshaped the resonance target band...
-    assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
-    assert profile.metric_targets[RESONANCE_METRIC].feminine.high == 1400.0
+    assert profile.target_bands[RESONANCE_METRIC].low == 1200.0
+    assert profile.target_bands[RESONANCE_METRIC].high == 1400.0
     # ...and the classify set survives the global off-flag.
     assert profile.classify_metrics == get_profile("feminine_reference").classify_metrics
 
@@ -5398,3 +5391,30 @@ def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
     response = client.get("/api/v1/targets")
     assert response.status_code == 200
     assert set(response.json()["targets"]) == {"pitch", "resonance", "expressiveness"}
+    assert response.json()["target_directions"]["pitch"] == "up"
+
+
+@pytest.mark.parametrize("coding", [True, False])
+def test_write_summary_uses_resolved_policy(client, coding):
+    from vocal_analyzer.summaries.interpreter import generate_summary
+
+    client.put("/api/v1/config", json={"show_classification": coding})
+    client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": {"low": 220, "high": 280}}}
+    )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        summary = stack.enter_context(
+            patch(f"{WEB_RUNTIME}.generate_summary", wraps=generate_summary)
+        )
+        response = _upload(client)
+    assert response.status_code == 200
+    policy = summary.call_args.kwargs["profile"]
+    assert policy.target_bands["pitch"].low == 220
+    assert summary.call_args.kwargs["show_classification"] is coding
+    payload = client.get(f"/api/v1/jobs/{response.json()['job_id']}").json()["result"]
+    assert payload is not None
+    pitch = next(m for m in payload["metrics"] if m["key"] == "f0")
+    assert pitch["classification"] == "feminine"
+    assert pitch["extras"]["target_state"] == "below"
+    assert ("feminine-labeled reference band" in payload["summary"]) is coding

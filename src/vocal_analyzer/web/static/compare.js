@@ -439,7 +439,9 @@
 
   function takeCard(model, key) {
     var side = model[key];
-    var verdict = L ? L.verdictText(side.metrics || []) : "";
+    var G = window.vaGenderPrefs;
+    var coding = G && G.effective ? G.effective("studio") : true;
+    var verdict = L ? L.verdictText(side.metrics || [], coding) : "";
     var meta = [key === "a" ? "Take A" : "Take B"];
     if (side.dateLabel) meta.push(side.dateLabel);
     var dur = formatClock(side.durationSeconds);
@@ -559,6 +561,12 @@
     syncSwitchButtons();
     updateTransport();
     return host;
+  }
+
+  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
+    window.vaGenderPrefs.subscribe(function () {
+      if (state) render(state.model);
+    });
   }
 
   window.VocalAnalyzerStudioCompare = {

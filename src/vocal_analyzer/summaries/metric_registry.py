@@ -643,7 +643,11 @@ def build_metric_displays(
             formatted_value=f"{result.pitch.median:.1f} Hz",
             classification=pitch_class,
             tooltip=_TOOLTIPS["f0"],
-            extras=_evidence_extras(result.metric_evidence.get("pitch")),
+            extras={
+                **_evidence_extras(result.metric_evidence.get("pitch")),
+                "target_state": profile.target_state(PITCH_METRIC, result.pitch.median),
+                "target_direction": profile.target_directions.get(PITCH_METRIC),
+            },
         )
     )
 
@@ -665,7 +669,13 @@ def build_metric_displays(
                 formatted_value=f"{whole.formant_dispersion_hz:.1f} Hz",
                 classification=dispersion_class,
                 tooltip=_TOOLTIPS["formant_dispersion"],
-                extras=_evidence_extras(result.metric_evidence.get("resonance")),
+                extras={
+                    **_evidence_extras(result.metric_evidence.get("resonance")),
+                    "target_state": profile.target_state(
+                        RESONANCE_METRIC, whole.formant_dispersion_hz
+                    ),
+                    "target_direction": profile.target_directions.get(RESONANCE_METRIC),
+                },
             )
         )
 
