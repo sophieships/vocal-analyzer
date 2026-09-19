@@ -411,6 +411,10 @@ class JobStore:
         headline_f0, headline_dispersion, headline_expressiveness, duration_seconds = (
             _extract_headline_values(job.result)
         )
+        analysis = (job.result or {}).get("analysis")
+        method_versions = (
+            analysis.get("analysis_method_version", "1") if isinstance(analysis, dict) else "1"
+        )
         conn.execute(
             """
             INSERT INTO jobs (
@@ -453,7 +457,7 @@ class JobStore:
                 headline_dispersion,
                 headline_expressiveness,
                 duration_seconds,
-                json.dumps((job.result or {}).get("analysis_method_version", "1")),
+                json.dumps(method_versions),
             ),
         )
 
