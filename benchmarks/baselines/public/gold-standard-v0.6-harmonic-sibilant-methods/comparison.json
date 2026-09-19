@@ -1,0 +1,33 @@
+{
+  "baseline_name": "gold-standard-v0.6-harmonic-sibilant-methods",
+  "run_dir": "benchmarks/.artifacts/runs/20260919T220212Z-e5b23b3f",
+  "total_files": 49,
+  "failures": [],
+  "warnings": [
+    {
+      "entry_id": "synthetic-vq-breathy-a",
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent",
+      "comparator": "voice_quality_offline",
+      "expected": 1.04955885,
+      "actual": 0.363,
+      "delta": 0.6865588499999999,
+      "allowed": 0.5
+    },
+    {
+      "entry_id": "synthetic-vq-rough-a",
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent",
+      "comparator": "voice_quality_offline",
+      "expected": 2.4147487,
+      "actual": 0.968,
+      "delta": 1.4467487,
+      "allowed": 0.603687175
+    }
+  ],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 2
+  }
+}

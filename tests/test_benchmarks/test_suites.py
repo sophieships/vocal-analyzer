@@ -72,11 +72,16 @@ def test_subset_choices_include_robustness() -> None:
 
 
 def test_latest_blessed_baseline_reads_registry() -> None:
-    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.5-clean-provenance"
-    assert suites.latest_blessed_baseline("pvqd-pilot") == "pvqd-rated-v0.1"
-    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v18-clean-provenance"
     assert (
-        suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v15-clean-provenance"
+        suites.latest_blessed_baseline("gold-standard")
+        == "gold-standard-v0.6-harmonic-sibilant-methods"
+    )
+    assert suites.latest_blessed_baseline("pvqd-pilot") == "pvqd-rated-v0.1"
+    assert (
+        suites.latest_blessed_baseline("public-seed") == "public-seed-v19-harmonic-sibilant-methods"
+    )
+    assert (
+        suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v16-harmonic-methods"
     )
 
 
