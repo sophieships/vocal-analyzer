@@ -31,8 +31,15 @@ Executor submission failures mark only the newly reserved attempt as errored.
 
 Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the
-completion result is serialized once. Blob backups are restored under the
-writer reservation if persistence or the SQLite commit fails.
+completion result is serialized once. Before each blob replacement, an atomic
+undo journal records the prior contents. A commit marker is written in the
+same SQLite transaction as the row. Under the writer reservation, opening a
+store or beginning a transaction restores journals without a committed marker
+and discards committed journals. Unique journal IDs keep cleanup from touching
+a later writer's transaction. Rebuild-index recovers against the old database
+before replacing it. This covers process termination before and after commit;
+it does not claim storage-device power-loss guarantees beyond the filesystem
+and SQLite durability settings.
 
 Migration prefers existing job blobs over legacy history rows and retires
 `history.json` to `history.json.retired` only after a successful index rebuild.

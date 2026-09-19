@@ -2578,6 +2578,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
 
 
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "store"))
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
     _seed_job("evicted1", audio_path=audio_path)

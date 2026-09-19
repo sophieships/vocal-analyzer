@@ -293,6 +293,8 @@ class JobStore:
         self._local = threading.local()
         self.jobs_dir.mkdir(parents=True, exist_ok=True)
         self._ensure_schema()
+        with self._transaction():
+            pass
 
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
@@ -310,6 +312,7 @@ class JobStore:
         conn = self._connect()
         conn.executescript(
             """
+            CREATE TABLE IF NOT EXISTS blob_commits (id TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY,
                 kind TEXT NOT NULL,
@@ -353,28 +356,49 @@ class JobStore:
     def _transaction(self) -> Iterator[sqlite3.Connection]:
         conn = self._connect()
         self._local.blob_backups = {}
+        transaction_id = uuid.uuid4().hex
+        journal = self.root / "job-transactions" / (transaction_id + ".json")
+        self._local.blob_journal = journal
         try:
-            # IMMEDIATE takes SQLite's cross-process writer reservation up
-            # front. Deletes, status transitions, and the orphan sweep all use
-            # this same context, so their row checks and row writes cannot
-            # interleave across threads or processes.
             conn.execute("BEGIN IMMEDIATE")
+            self._recover_blob_transactions(conn)
             yield conn
-        except Exception:
+            if self._local.blob_backups:
+                conn.execute("INSERT INTO blob_commits (id) VALUES (?)", (transaction_id,))
+            conn.commit()
+        except BaseException:
             try:
                 self._restore_blobs()
+                journal.unlink(missing_ok=True)
             finally:
                 conn.rollback()
             raise
         else:
-            try:
-                conn.commit()
-            except Exception:
-                try:
-                    self._restore_blobs()
-                finally:
-                    conn.rollback()
-                raise
+            # A later writer may already have recovered this committed journal.
+            # Each transaction owns a unique filename, never that writer's file.
+            journal.unlink(missing_ok=True)
+
+    def _recover_blob_transactions(self, conn: sqlite3.Connection) -> None:
+        for journal in sorted((self.root / "job-transactions").glob("*.json")):
+            committed = conn.execute(
+                "SELECT 1 FROM blob_commits WHERE id = ?", (journal.stem,)
+            ).fetchone()
+            if committed is None:
+                backups = json.loads(journal.read_text())
+                for relative, payload in backups.items():
+                    path = self.root / relative
+                    if Path(relative).is_absolute() or not path.resolve().is_relative_to(
+                        self.root.resolve()
+                    ):
+                        raise ValueError("Blob recovery path escapes the data root")
+                    if payload is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        atomic_write_text(path, payload)
+            journal.unlink()
+        # The writer reservation prevents a new journal/marker appearing during
+        # recovery. Remove markers only after their journals have been removed.
+        conn.execute("DELETE FROM blob_commits")
 
     def _restore_blobs(self) -> None:
         for path, payload in getattr(self._local, "blob_backups", {}).items():
@@ -387,6 +411,11 @@ class JobStore:
         backups = self._local.blob_backups
         if path not in backups:
             backups[path] = path.read_text() if path.exists() else None
+            atomic_write_text(
+                self._local.blob_journal,
+                json.dumps({str(p.relative_to(self.root)): data for p, data in backups.items()}),
+                file_mode=0o600,
+            )
 
     def _job_dir(self, job_id: str) -> Path:
         return self.jobs_dir / job_id

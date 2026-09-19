@@ -116,9 +116,9 @@ def test_completion_serializes_result_once(tmp_path, monkeypatch):
     original = jobs.atomic_write_text
     written = []
 
-    def capture(path, payload):
+    def capture(path, payload, **kwargs):
         written.append(path.name)
-        original(path, payload)
+        original(path, payload, **kwargs)
 
     monkeypatch.setattr(jobs, "atomic_write_text", capture)
     runtime._mark_job_terminal("once", attempt=job.attempt, status="done", result={"ok": True})
@@ -152,3 +152,66 @@ def test_readers_never_observe_half_completed_result(tmp_path, monkeypatch):
         observed = reader.result(timeout=10)
     assert observed.status == "done"
     assert observed.result == {"complete": True}
+
+
+@pytest.mark.parametrize("operation", ["complete", "error", "committed"])
+def test_process_exit_recovers_blob_and_row_transaction(tmp_path, operation):
+    import subprocess
+    import sys
+    import textwrap
+
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="crash"))
+    attempt = store.submit("crash").attempt
+    store.update("crash", expected_attempt=attempt, status="done", result={"winner": "old"})
+    script = textwrap.dedent('''
+        import os
+        import sys
+        from pathlib import Path
+        from vocal_analyzer.storage.jobs import JobStore
+
+        store = JobStore(Path(sys.argv[1]))
+        operation = sys.argv[2]
+        if operation == "committed":
+            original_unlink = Path.unlink
+            def crash_at_cleanup(path, *args, **kwargs):
+                if path.parent.name == "job-transactions" and path.suffix == ".json":
+                    os._exit(73)
+                return original_unlink(path, *args, **kwargs)
+            Path.unlink = crash_at_cleanup
+        else:
+            original_write = store._write_blob
+            def crash_after_blob(job):
+                original_write(job)
+                os._exit(73)
+            store._write_blob = crash_after_blob
+        if operation == "error":
+            store.update("crash", status="error", error={"code": "injected"})
+        else:
+            store.update("crash", status="done", result={"winner": "new"})
+    ''')
+    process = subprocess.run([sys.executable, "-c", script, str(tmp_path), operation], timeout=15)
+    assert process.returncode == 73
+    reopened = JobStore(tmp_path)
+    job = reopened.get("crash")
+    row = reopened._connect().execute(
+        "SELECT status, attempt FROM jobs WHERE id = ?", ("crash",)
+    ).fetchone()
+    assert job.status == row["status"] == "done"
+    assert job.attempt == row["attempt"] == attempt
+    assert job.result == {"winner": "new" if operation == "committed" else "old"}
+    assert reopened.update("crash", expected_attempt=job.attempt, message="still writable")
+    assert not list((tmp_path / "job-transactions").glob("*.json"))
+
+
+def test_blob_recovery_rejects_paths_outside_data_root(tmp_path):
+    import json
+
+    store = JobStore(tmp_path)
+    journal = tmp_path / "job-transactions" / "invalid.json"
+    journal.parent.mkdir(exist_ok=True)
+    journal.write_text(json.dumps({"../outside.txt": "do not write"}))
+    with pytest.raises(ValueError, match="escapes the data root"):
+        store.get("missing")
+    assert journal.exists()
+    assert not (tmp_path.parent / "outside.txt").exists()
