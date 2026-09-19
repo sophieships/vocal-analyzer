@@ -14,10 +14,10 @@ logger = logging.getLogger(__name__)
 EXERCISE_LIBRARY_SCHEMA_VERSION: Final[str] = "exercise-library-v1"
 SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
 
-# Synthetic cross-estimator calibration: max |live - offline| = 524.7 Hz.
-# Round up to 550 Hz for diagnostics only. Such a broad envelope cannot
+# Synthetic cross-estimator calibration: max |live - offline| = 578.6 Hz.
+# Round up to 600 Hz for diagnostics only. Such a broad envelope cannot
 # justify training success, so the cross-estimator exercise is unscored.
-RESONANCE_TARGET_TOLERANCE_HZ: Final[float] = 550.0
+RESONANCE_TARGET_TOLERANCE_HZ: Final[float] = 600.0
 
 # Neutral reference midpoint (formant-dispersion Hz) used ONLY to pick which
 # drill a guided plan leans toward — never rendered, never scored, never a

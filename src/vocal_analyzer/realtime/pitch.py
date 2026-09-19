@@ -268,8 +268,11 @@ def estimate_f0(
     if len(search) == 0:
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
-    # A boundary flank can exceed the real period peak in a short window.
-    # Rank local maxima only; no peak means no in-range periodic evidence.
+    # Rank only local maxima inside the range. In a short window a flank at a
+    # search boundary can outrank the real period peak, and the raw argmax then
+    # loses a 100 Hz voice in a 30 ms frame whose period sits well inside
+    # [min_lag, max_lag] (#530). No local maximum at all means no in-range
+    # periodic evidence, so the frame stays unvoiced.
     peaks = np.flatnonzero(
         (search >= normalized[min_lag - 1 : max_lag])
         & (search >= normalized[min_lag + 1 : max_lag + 2])
@@ -277,8 +280,10 @@ def estimate_f0(
     if len(peaks) == 0:
         return PitchEstimate(None, 0.0, False, window_duration_s)
     lag_index = min_lag + int(peaks[np.argmax(search[peaks])])
-    # A stronger shorter-period peak above the ceiling must not be aliased
-    # to its second or third period inside the allowed range.
+    # A voice above the ceiling still peaks at two or three times its period,
+    # and those multiples can fall inside the range. Reporting one would clamp
+    # that voice to a submultiple of its real pitch at high confidence, so a
+    # dominant peak shorter than min_lag rejects the frame instead.
     shorter = normalized[1:min_lag]
     shorter_peaks = np.flatnonzero(
         (shorter >= normalized[: min_lag - 1]) & (shorter >= normalized[2 : min_lag + 1])
@@ -297,13 +302,7 @@ def estimate_f0(
         )
         prior_override = preferred != lag_index
         lag_index = preferred
-    # Rank peaks with the tapered autocorrelation (preserving its preference
-    # for the first period), but remove Hann overlap attenuation from voicing
-    # confidence. Otherwise 2-3-period windows penalize low voices by design.
-    window_corr = _autocorrelate_nonnegative(np.hanning(len(mono)))
-    confidence = _clamp_confidence(
-        float(normalized[lag_index] * window_corr[0] / window_corr[lag_index])
-    )
+    confidence = _clamp_confidence(float(normalized[lag_index]))
     lag_estimate = float(lag_index)
     if 1 <= lag_index < len(normalized) - 1:
         denominator = (
@@ -314,41 +313,16 @@ def estimate_f0(
                 0.5 * (normalized[lag_index - 1] - normalized[lag_index + 1]) / denominator
             )
 
-    if lag_estimate > len(mono) / 3:
-        # With fewer than three periods, taper bias also shifts the peak.
-        # Refine locally using overlap-normalized, untapered correlation;
-        # include out-of-range neighbours so a sub-floor voice is rejected.
-        lo = max(1, int(lag_estimate * 0.9))
-        hi = min(len(mono) - 2, int(lag_estimate * 1.1) + 1)
-        correlations = np.array([
-            frame_periodicity_at(mono, sample_rate_hz=sample_rate_hz,
-                                 f0_hz=sample_rate_hz / lag)
-            for lag in range(lo, hi + 1)
-        ])
-        index = int(np.argmax(correlations))
-        lag_estimate = float(lo + index)
-        if 0 < index < len(correlations) - 1:
-            left, middle, right = correlations[index - 1:index + 2]
-            denominator = left - 2 * middle + right
-            if abs(denominator) > 1e-12:
-                lag_estimate += float(0.5 * (left - right) / denominator)
-
     if confidence < min_confidence:
         return PitchEstimate(
             None, confidence, False, window_duration_s, prior_override=prior_override
         )
 
     f0_hz = sample_rate_hz / lag_estimate
-    # Parabolic sub-sample refinement has hundredth-Hz error at the floor
-    # in a 30 ms window. Admit only that numerical boundary uncertainty.
-    boundary_tolerance_hz = 0.02
-    if not (
-        pitch_floor_hz - boundary_tolerance_hz <= f0_hz <= pitch_ceiling_hz + boundary_tolerance_hz
-    ):
+    if not pitch_floor_hz <= f0_hz <= pitch_ceiling_hz:
         return PitchEstimate(
             None, confidence, False, window_duration_s, prior_override=prior_override
         )
     return PitchEstimate(
-        round(float(np.clip(f0_hz, pitch_floor_hz, pitch_ceiling_hz)), 2),
-        confidence, True, window_duration_s, prior_override=prior_override
+        round(float(f0_hz), 2), confidence, True, window_duration_s, prior_override=prior_override
     )
