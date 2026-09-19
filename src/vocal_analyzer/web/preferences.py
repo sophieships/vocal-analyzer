@@ -27,6 +27,7 @@ from types import MappingProxyType
 from platformdirs import user_config_dir
 
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+from vocal_analyzer.storage.paths import config_dir_override
 
 logger = logging.getLogger(__name__)
 
@@ -233,6 +234,9 @@ class Preferences:
 
 def get_preferences_path() -> Path:
     """Return the absolute path to the preferences JSON file."""
+    override = config_dir_override()
+    if override is not None:
+        return override / PREFERENCES_FILENAME
     return Path(user_config_dir(CONFIG_APP_NAME)) / PREFERENCES_FILENAME
 
 

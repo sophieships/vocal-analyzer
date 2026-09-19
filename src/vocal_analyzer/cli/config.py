@@ -30,6 +30,7 @@ from vocal_analyzer.engine.transcription import (
 )
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+from vocal_analyzer.storage.paths import config_dir_override
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,9 @@ class UserConfig:
 
 def get_config_path() -> Path:
     """Return the absolute path to the user config TOML file."""
+    override = config_dir_override()
+    if override is not None:
+        return override / CONFIG_FILENAME
     return Path(user_config_dir(CONFIG_APP_NAME)) / CONFIG_FILENAME
 
 
