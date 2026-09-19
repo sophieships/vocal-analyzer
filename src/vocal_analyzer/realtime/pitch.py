@@ -339,10 +339,14 @@ def estimate_f0(
         )
 
     f0_hz = sample_rate_hz / lag_estimate
-    if not pitch_floor_hz <= f0_hz <= pitch_ceiling_hz:
+    # Parabolic sub-sample refinement has hundredth-Hz error at the floor
+    # in a 30 ms window. Admit only that numerical boundary uncertainty.
+    boundary_tolerance_hz = 0.02
+    if not pitch_floor_hz - boundary_tolerance_hz <= f0_hz <= pitch_ceiling_hz + boundary_tolerance_hz:
         return PitchEstimate(
             None, confidence, False, window_duration_s, prior_override=prior_override
         )
     return PitchEstimate(
-        round(float(f0_hz), 2), confidence, True, window_duration_s, prior_override=prior_override
+        round(float(np.clip(f0_hz, pitch_floor_hz, pitch_ceiling_hz)), 2),
+        confidence, True, window_duration_s, prior_override=prior_override
     )

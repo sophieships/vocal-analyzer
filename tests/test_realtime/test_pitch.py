@@ -484,3 +484,8 @@ def test_short_sine_and_out_of_range_periods():
     for frequency in (60, 650, 800):
         assert not estimate_f0(np.sin(2 * np.pi * frequency * t), sample_rate_hz=16_000).voiced
     assert not estimate_f0(np.random.default_rng(42).normal(size=480), sample_rate_hz=16_000).voiced
+
+
+def test_short_frame_below_floor_exceeds_interpolation_tolerance():
+    fixture = sine_wave(frequency_hz=74.9, sample_rate_hz=16_000, duration_s=0.030)
+    assert not estimate_f0(fixture.samples, sample_rate_hz=16_000).voiced
