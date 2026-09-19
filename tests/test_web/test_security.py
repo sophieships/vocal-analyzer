@@ -83,11 +83,6 @@ def test_is_same_origin_websocket() -> None:
     assert is_same_origin_websocket("null", "host.ts.net") is False
 
 
-def test_is_same_origin_websocket_ignores_forwarded_host() -> None:
-    assert not is_same_origin_websocket("https://evil.example", "host", "evil.example")
-    assert not is_same_origin_websocket("https://evil.example", "host", "evil.example, proxy")
-
-
 @pytest.mark.parametrize("secret", [None, SECRET])
 def test_health_reports_only_guard_boolean(secret: str | None) -> None:
     with TestClient(create_app(shared_secret=secret)) as client:

@@ -119,11 +119,7 @@ def is_mutating_api_request(method: str, path: str) -> bool:
     return method.upper() in MUTATING_METHODS and path.startswith(API_PATH_PREFIX)
 
 
-def is_same_origin_websocket(
-    origin: str | None,
-    host: str | None,
-    forwarded_host: str | None = None,
-) -> bool:
+def is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
     """Whether a WebSocket handshake may proceed under the origin allowlist.
 
     - No ``Origin`` header → allow. Non-browser clients (the CLI, tests,
