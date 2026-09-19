@@ -275,7 +275,7 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "new AudioCtor()" in source
     assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
     assert "new AudioWorkletNode(" in source
-    assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
+    assert "new WebSocket(window.apiClient.realtimeWebSocket(), protocols)" in source
     assert "sendPacket(event.data.buffer)" in source
     assert "STOP_HINT_MS" in source
     assert "STOP_TIMEOUT_MS" in source

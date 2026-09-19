@@ -41,6 +41,11 @@
       "AppConfigView": {
         "additionalProperties": false,
         "properties": {
+          "analysis_settings": {
+            "additionalProperties": true,
+            "title": "Analysis Settings",
+            "type": "object"
+          },
           "capabilities": {
             "additionalProperties": {
               "additionalProperties": {
@@ -83,6 +88,7 @@
           }
         },
         "required": [
+          "analysis_settings",
           "whisper_model",
           "whisper_backend",
           "supported_models",
@@ -691,6 +697,18 @@
         "additionalProperties": false,
         "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
         "properties": {
+          "dispersion_estimator": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispersion Estimator"
+          },
           "duration_seconds": {
             "minimum": 0.0,
             "title": "Duration Seconds",
@@ -706,6 +724,31 @@
               }
             ],
             "title": "Exercise"
+          },
+          "exercise_adherence": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Adherence"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
           },
           "feedback_mode": {
             "anyOf": [
@@ -864,6 +907,17 @@
       "PracticeRecordView": {
         "additionalProperties": false,
         "properties": {
+          "dispersion_estimator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispersion Estimator"
+          },
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "number"
@@ -878,6 +932,28 @@
               }
             ],
             "title": "Exercise"
+          },
+          "exercise_adherence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Adherence"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
           },
           "feedback_mode": {
             "anyOf": [
@@ -937,6 +1013,10 @@
               }
             ],
             "title": "Plan Id"
+          },
+          "retention_dropped_count": {
+            "title": "Retention Dropped Count",
+            "type": "integer"
           },
           "self_rating": {
             "anyOf": [
@@ -1004,6 +1084,10 @@
           "duration_seconds",
           "percent_in_target",
           "exercise",
+          "exercise_id",
+          "exercise_adherence",
+          "dispersion_estimator",
+          "retention_dropped_count",
           "median_pitch_hz",
           "median_dispersion_hz",
           "target_low",
@@ -2768,6 +2852,22 @@
           }
         },
         "summary": "Get Speaker References"
+      }
+    },
+    "/api/v1/targets": {
+      "get": {
+        "operationId": "get_targets_api_v1_targets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Targets"
       }
     },
     "/api/v1/ui/catalog": {
