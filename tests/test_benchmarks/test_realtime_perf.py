@@ -62,3 +62,20 @@ def test_perf_history_record_includes_realtime_summary() -> None:
     assert record["realtime_packet_count"] == 50
     assert record["realtime_exercise_p95_ms"] == 4.5
     assert record["realtime_exercise_packet_count"] == 50
+
+
+def test_default_perf_configs_match_browser() -> None:
+    import ast
+    import inspect
+    import re
+    from pathlib import Path
+
+    from benchmarks.perf.realtime import BROWSER_METRICS, measure_realtime_stream
+    from benchmarks.perf.realtime_websocket import measure_realtime_websocket_loopback
+
+    app_js = (Path(__file__).parents[2] / "src/vocal_analyzer/web/static/app.js").read_text()
+    match = re.search(r"enabled_metrics:\s*(\[[^]]*\])", app_js)
+    assert match is not None
+    assert tuple(ast.literal_eval(match.group(1))) == BROWSER_METRICS
+    for measure in (measure_realtime_stream, measure_realtime_websocket_loopback):
+        assert inspect.signature(measure).parameters["sample_rate_hz"].default == 48_000

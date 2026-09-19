@@ -1,6 +1,6 @@
 """Build the user-facing docs site from Markdown into pre-rendered HTML.
 
-Walks ``docs/user/en/*.md`` and emits ``docs/user/build/en/*.html`` plus a
+Walks ``docs/user/en/*.md`` and emits ``src/vocal_analyzer/web/docs/en/*.html`` plus a
 ``manifest.json`` of slug → title. The FastAPI ``/docs`` route serves the
 built HTML verbatim so no markdown parser runs in the request hot path.
 
@@ -47,7 +47,7 @@ from vocal_analyzer.models.ranges import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ROOT = REPO_ROOT / "docs" / "user" / "en"
-BUILD_ROOT = REPO_ROOT / "docs" / "user" / "build" / "en"
+BUILD_ROOT = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "docs" / "en"
 LAYOUT_PATH = REPO_ROOT / "docs" / "user" / "layout.html"
 NAV_PATH = SOURCE_ROOT / "_nav.yml"
 

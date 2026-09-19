@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 from fastapi.testclient import TestClient
 
+from benchmarks.perf.realtime import BROWSER_METRICS
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
@@ -27,7 +28,7 @@ DEFAULT_RECEIVE_TIMEOUT_S = 5.0
 def measure_realtime_websocket_loopback(
     *,
     runs: int = 3,
-    sample_rate_hz: int = 16_000,
+    sample_rate_hz: int = 48_000,
     duration_s: float = 1.1,
     packet_duration_s: float = 0.020,
     budget_ms: float = 20.0,
@@ -55,7 +56,7 @@ def measure_realtime_websocket_loopback(
     ]
     config = RealtimeConfig(
         sample_rate_hz=sample_rate_hz,
-        enabled_metrics=("levels",),
+        enabled_metrics=BROWSER_METRICS,
         packet_duration_s=packet_duration_s,
     )
 
@@ -115,6 +116,7 @@ def measure_realtime_websocket_loopback(
         "status": "ok",
         "runs": runs,
         "sample_rate_hz": sample_rate_hz,
+        "enabled_metrics": list(BROWSER_METRICS),
         "duration_s": duration_s,
         "packet_duration_s": packet_duration_s,
         "packet_count": len(packet_latencies_ms),
@@ -141,7 +143,7 @@ def measure_realtime_websocket_loopback(
 
 def measure_realtime_websocket_send_calls(
     *,
-    sample_rate_hz: int = 16_000,
+    sample_rate_hz: int = 48_000,
     duration_s: float = 2.0,
     packet_duration_s: float = 0.020,
     idle_timeout_s: float = 0.5,
@@ -172,7 +174,7 @@ def measure_realtime_websocket_send_calls(
     ]
     config = RealtimeConfig(
         sample_rate_hz=sample_rate_hz,
-        enabled_metrics=("levels",),
+        enabled_metrics=BROWSER_METRICS,
         packet_duration_s=packet_duration_s,
     )
 

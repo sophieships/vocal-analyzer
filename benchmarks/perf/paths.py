@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from benchmarks.paths import ARTIFACTS_DIR, BENCHMARKS_DIR
+from benchmarks.paths import ARTIFACTS_DIR, BENCHMARKS_DIR, CACHE_DIR, IS_CHECKOUT
 
 PERF_DIR = BENCHMARKS_DIR / "perf"
-FIXTURES_DIR = PERF_DIR / "fixtures"
+FIXTURES_DIR = (PERF_DIR if IS_CHECKOUT else CACHE_DIR / "perf") / "fixtures"
 PERF_ARTIFACTS_DIR = ARTIFACTS_DIR / "perf"
 PERF_RUNS_DIR = PERF_ARTIFACTS_DIR / "runs"
 PERF_HISTORY_FILE = PERF_ARTIFACTS_DIR / "history.jsonl"

@@ -204,7 +204,8 @@ async def get_config() -> AppConfigView:
 async def update_config(update: ConfigUpdate) -> AppConfigView:
     """Persist user defaults shared by the CLI and dashboard."""
     try:
-        config = persist_config_update(
+        config = await asyncio.to_thread(
+            persist_config_update,
             whisper_model=update.whisper_model,
             whisper_backend=update.whisper_backend,
             goal_profile=update.goal_profile,
@@ -320,7 +321,8 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 for surface, dto in patch.surface_display.items()
             }
 
-        updated = persist_preferences_patch(
+        updated = await asyncio.to_thread(
+            persist_preferences_patch,
             target_overrides=target_overrides,
             layout=layout,
             display=display,
@@ -362,7 +364,8 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
     baseline / benchmarks (decision #10).
     """
     try:
-        saved = append_practice_record(
+        saved = await asyncio.to_thread(
+            append_practice_record,
             duration_seconds=record.duration_seconds,
             percent_in_target=record.percent_in_target,
             exercise=record.exercise,

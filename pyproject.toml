@@ -39,8 +39,11 @@ perception = [
 vocal-analyzer = "vocal_analyzer.cli.app:app"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "mistune>=3.0", "PyYAML>=6.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.hooks.custom]
+path = "scripts/hatch_build.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/vocal_analyzer", "benchmarks"]
@@ -67,6 +70,12 @@ exclude = [
 "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json" = "vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
 # PEP 561 marker so downstream consumers type-check against our annotations.
 "src/vocal_analyzer/py.typed" = "vocal_analyzer/py.typed"
+
+# Wheel force-includes must survive a source-distribution build too.
+[tool.hatch.build.targets.sdist.force-include]
+"benchmarks/perception/pvqd_voice_quality_v1_report.json" = "benchmarks/perception/pvqd_voice_quality_v1_report.json"
+"benchmarks/validation/pvqd_rated_manifest_v1.json" = "benchmarks/validation/pvqd_rated_manifest_v1.json"
+"src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json" = "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

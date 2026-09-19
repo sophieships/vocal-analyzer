@@ -10,11 +10,13 @@ from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
+BROWSER_METRICS = ("levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance")
+
 
 def measure_realtime_stream(
     *,
     runs: int = 5,
-    sample_rate_hz: int = 16_000,
+    sample_rate_hz: int = 48_000,
     duration_s: float = 1.0,
     packet_duration_s: float = 0.020,
     budget_ms: float = 20.0,
@@ -40,6 +42,7 @@ def measure_realtime_stream(
         analyzer = StreamingAnalyzer(
             RealtimeConfig(
                 sample_rate_hz=sample_rate_hz,
+                enabled_metrics=BROWSER_METRICS,
                 packet_duration_s=packet_duration_s,
                 exercise=exercise,
             )
@@ -65,6 +68,7 @@ def measure_realtime_stream(
     return {
         "status": "ok",
         "sample_rate_hz": sample_rate_hz,
+        "enabled_metrics": list(BROWSER_METRICS),
         "duration_s": duration_s,
         "runs": runs,
         "packet_count": packet_count,
@@ -89,7 +93,7 @@ def _synthetic_stream(*, sample_rate_hz: int, duration_s: float) -> np.ndarray:
 def measure_exercise_scoring_latency(
     *,
     runs: int = 5,
-    sample_rate_hz: int = 16_000,
+    sample_rate_hz: int = 48_000,
     duration_s: float = 1.0,
     packet_duration_s: float = 0.020,
     budget_ms: float = 20.0,

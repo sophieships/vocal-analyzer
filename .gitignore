@@ -100,3 +100,5 @@ node_modules/
 !package-lock.json
 !src/vocal_analyzer/web/static/dist/
 !src/vocal_analyzer/web/static/dist/*.css
+
+/src/vocal_analyzer/web/docs/

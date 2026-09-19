@@ -295,3 +295,10 @@ See [BENCHMARKS.md](BENCHMARKS.md) for:
 ## License
 
 MIT
+
+Installed wheels store writable benchmark output under the platform user data
+directory instead of site-packages. Override the output root with
+`VOCAL_ANALYZER_ARTIFACTS_DIR`, or individual directories with
+`VOCAL_ANALYZER_RUNS_DIR` and `VOCAL_ANALYZER_HISTORY_DIR`. Checkout defaults
+remain `benchmarks/.artifacts`. Realtime performance cases use 48 kHz and the
+browser’s six enabled metrics, including resonance.
