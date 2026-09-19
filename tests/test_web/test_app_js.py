@@ -35,6 +35,40 @@ def _extract_function_source(source: str, signature: str) -> str:
 
 
 @pytest.mark.requires_node
+def test_compare_reads_method_versions_from_saved_analysis() -> None:
+    source = APP_JS_PATH.read_text()
+    helpers = "\n".join([
+        _extract_function_source(source, "function metricValue(result, key)"),
+        _extract_function_source(source, "function sessionModel(id, payload)"),
+    ])
+    logic = Path("src/vocal_analyzer/web/static/compare-logic.js").read_text()
+    script = f"""
+      globalThis.window = globalThis;
+      window.vaRecFormat = {{dateLabel: () => 'today'}};
+      window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
+      {helpers}
+      {logic}
+      const old = sessionModel('old', {{result: {{analysis: {{}}}}}});
+      const current = sessionModel('new', {{result: {{analysis: {{
+        analysis_method_version: {{corrected_h1_h2_db: '2'}}
+      }}}}}});
+      console.log(JSON.stringify({{
+        legacy: old.analysis_method_version,
+        current: current.analysis_method_version,
+        changed: vaCompareLogic.methodMismatches(old, current)
+      }}));
+    """
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True
+    )
+    assert json.loads(completed.stdout) == {
+        "legacy": "1",
+        "current": {"corrected_h1_h2_db": "2"},
+        "changed": ["corrected_h1_h2_db"],
+    }
+
+
+@pytest.mark.requires_node
 def test_load_results_preserves_partial_results_when_summary_render_fails() -> None:
     result = _run_load_results_scenario(
         {
