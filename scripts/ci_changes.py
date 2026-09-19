@@ -30,13 +30,11 @@ ARTIFACT_PATHS = (
     ".dockerignore",
     "docker/**",
     "pyproject.toml",
-    "uv.lock",
     "scripts/build_docs.py",
     "scripts/hatch_build.py",
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
-    ".github/workflows/ci.yml",
 )
 
 

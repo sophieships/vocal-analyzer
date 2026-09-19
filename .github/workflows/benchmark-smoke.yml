@@ -2,11 +2,15 @@ name: Benchmark Smoke
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src/**"
-      # The web layer sits on top of the engine and is never exercised by
-      # the benchmark suites, so web-only PRs skip this workflow.
+      # The web, CLI and storage layers sit on top of the engine and are never
+      # exercised by the benchmark suites, so PRs confined to them skip this
+      # workflow.
       - "!src/vocal_analyzer/web/**"
+      - "!src/vocal_analyzer/cli/**"
+      - "!src/vocal_analyzer/storage/**"
       - "benchmarks/**"
       - "tests/test_benchmarks/**"
       - "pyproject.toml"
@@ -21,6 +25,8 @@ on:
     paths:
       - "src/**"
       - "!src/vocal_analyzer/web/**"
+      - "!src/vocal_analyzer/cli/**"
+      - "!src/vocal_analyzer/storage/**"
       - "benchmarks/**"
       - "tests/test_benchmarks/**"
       - "pyproject.toml"
@@ -35,7 +41,9 @@ concurrency:
 
 jobs:
   benchmark-smoke:
-    runs-on: ubuntu-latest
+    # Drafts skip this job; marking the PR ready for review runs it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A cold run downloads 724 MB of third-party corpus archives (94 MB cmu_bdl,
     # 208 MB ravdess, 55 MB emov_sam, plus 130/116/120 MB cmu_clb/rms/slt for the
     # smoke controls) before any analysis happens, and that transfer is the whole
@@ -61,6 +69,7 @@ jobs:
         uses: astral-sh/setup-uv@v8.0.0
 
       - name: Install ffmpeg (cached)
+        if: runner.environment == 'github-hosted'
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           # libblas3/liblapack3 listed explicitly: the cache action skips

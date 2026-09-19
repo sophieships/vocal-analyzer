@@ -7,6 +7,7 @@ Commit style here is small and scoped: `fix(...)`, `test(...)`, `docs(...)`, `fe
 When both formant modes exist, whole-recording stays the continuity baseline for history/benchmarks/comparisons; per-vowel is additive.
 Benchmark normalization intentionally strips raw `vowel_segments`/`vowel_summaries` and compares aggregate metrics only.
 When merging PRs, always use `gh pr merge --merge` (merge commit, not squash or rebase).
+CI runs on the self-hosted `fleet` runner named by the `CI_RUNNER` repository variable (set it to `ubuntu-latest` if the runner host is down); open PRs as drafts, push once per PR after the local gate passes, and mark a PR ready only when it should merge — Benchmark Smoke skips drafts, and in a stacked run only the integration PR is marked ready.
 Benchmark suites (`uv run python -m benchmarks.run`) take 5-10 min; run with `run_in_background` and wait for the completion notification — never poll in a loop.
 The web UI is a buildless vanilla-JS redesign across four hash-routed surfaces — Home (`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`), Settings (`#settings`) — with Home driven by a block registry (`descriptors.js`); the legacy Analyze dashboard shell still uses `app.css`/`summary.js` and is migrated (and cleaned up) last.
 Styling is Tailwind v4 compiled to a committed bundle (`src/vocal_analyzer/web/static/dist/app.css`); after editing `web/ui-src/input.css` or `tokens.css`, run `make css` and commit the rebuilt bundle. Tokens, theming, components, and fonts are documented in `docs/design/design-system.md`.

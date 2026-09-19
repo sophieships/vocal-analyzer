@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   pvqd-pilot-baseline:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A cold run of the 296-file rated cohort (~650 MB at roughly 6 files/min,
     # plus normalization and analysis) needs well over 30 minutes; 120 covers
     # it with margin. Warm-cache runs are far faster.
@@ -32,6 +32,7 @@ jobs:
         uses: astral-sh/setup-uv@v8.0.0
 
       - name: Install ffmpeg (cached)
+        if: runner.environment == 'github-hosted'
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
           # libblas3/liblapack3 listed explicitly: the cache action skips
