@@ -16,6 +16,7 @@ from typing import Final, Literal, NamedTuple, cast
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.audio import preprocess_audio
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.voicing import is_near_voiced_time
 from vocal_analyzer.models.results import SibilantMethodName, SibilantResult
@@ -34,8 +35,8 @@ from vocal_analyzer.models.transcription import TranscriptSegment
 # module's operating parameters, not quantities those papers prescribe, so
 # most are marked empirical and pinned by a boundary test.
 
-# The 8 kHz high band cannot exist below a 16 kHz Nyquist, so inputs under
-# this rate are rejected outright. Pinned by
+# The 8 kHz high band requires a sample rate of at least 16 kHz, so inputs
+# below this rate are rejected outright. Pinned by
 # test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse
 # and exercised by test_sibilants::test_detect_candidate_frames_rejects_low_sample_rate.
 MIN_SAMPLE_RATE_HZ: Final[int] = 16_000
@@ -51,13 +52,11 @@ HOP_DURATION_S: Final[float] = 0.010
 # test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
 HIGH_BAND_LOW_HZ: Final[float] = 4_000.0
 HIGH_BAND_HIGH_HZ: Final[float] = 8_000.0
-# Band over which the four spectral moments are computed. Brackets fricative
-# energy while excluding sub-1 kHz voicing formants; the 11 kHz top follows
-# the spectral-moments literature's use of a broad band but is clipped to
-# Nyquist per input. Pinned by
-# test_streaming_contract::test_sibilant_frame_primitives_remain_available_for_streaming_reuse.
+# Fixed 1-8 kHz analysis band, excluding low-frequency voicing. Batch
+# detection uses the same 16 kHz resampling as preprocessing so the filter,
+# FFT grid and detector are comparable even with --no-preprocess.
 MOMENT_BAND_LOW_HZ: Final[float] = 1_000.0
-MOMENT_BAND_HIGH_HZ: Final[float] = 11_000.0
+MOMENT_BAND_HIGH_HZ: Final[float] = 8_000.0
 # Minimum share of frame power that must fall in the 4-8 kHz high band for
 # the frame to read as frication rather than voicing. Empirically tuned; the
 # gate is exercised by
@@ -263,7 +262,7 @@ def decide_sibilant_candidate_frame(
         view.freqs,
         view.power,
         MOMENT_BAND_LOW_HZ,
-        min(MOMENT_BAND_HIGH_HZ, view.freqs[-1]),
+        MOMENT_BAND_HIGH_HZ,
     )
     if moments is None:
         return None
@@ -293,6 +292,7 @@ def detect_sibilant_candidate_frames(
     voiced_info: VoicedFrameInfo,
 ) -> list[SibilantCandidateFrame]:
     """Return candidate frames for the batch energy detector."""
+    sound = preprocess_audio(sound)
     sample_rate_hz = float(sound.sampling_frequency)
     if sample_rate_hz < MIN_SAMPLE_RATE_HZ:
         return []

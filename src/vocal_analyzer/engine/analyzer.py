@@ -94,6 +94,7 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     PitchResult,
     SpeakerSimilarityResult,
+    VoiceQualityResult,
 )
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
@@ -942,36 +943,45 @@ def analyze_workspace(
             formant=workspace.formant_analysis.formant,
             voiced_times=voiced_info.voiced_times,
         )
-    # These extractors only feed the voice-quality object (CPPS/LTAS/
-    # perturbation are attached via replace()), so when correction failed and
-    # voice_quality is None their results would be discarded — skip them
-    # entirely. voice_quality is only ever set on the high-sample-rate path, so
-    # this guard also implies sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ. The
-    # metric-evidence reason codes below already gate on ``voice_quality is not
-    # None``, so no evidence code is lost by not running these here.
-    if voice_quality is not None:
-        cpps_db = extract_cpps(sound)
-        if cpps_db is not None:
-            voice_quality = replace(voice_quality, cpps_db=cpps_db)
-        ltas_measures = extract_ltas_measures(sound)
-        if ltas_measures is not None:
-            voice_quality = replace(
-                voice_quality,
-                alpha_ratio_db=ltas_measures.alpha_ratio_db,
-                hammarberg_index_db=ltas_measures.hammarberg_index_db,
-                spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
-            )
-        perturbation_measures = extract_perturbation_measures(
-            sound,
-            pitch_floor_hz=workspace.effective_pitch_floor_hz,
-            pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
+    has_harmonic_quality = voice_quality is not None
+    # Complement extractors validate their own inputs independently of H1-H2.
+    voice_quality = voice_quality or VoiceQualityResult(
+        correction_failed=audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
+    )
+    cpps_db = extract_cpps(sound)
+    if cpps_db is not None:
+        voice_quality = replace(voice_quality, cpps_db=cpps_db)
+    ltas_measures = extract_ltas_measures(sound)
+    if ltas_measures is not None:
+        voice_quality = replace(
+            voice_quality,
+            alpha_ratio_db=ltas_measures.alpha_ratio_db,
+            hammarberg_index_db=ltas_measures.hammarberg_index_db,
+            spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
         )
-        if perturbation_measures is not None:
-            voice_quality = replace(
-                voice_quality,
-                jitter_local_percent=perturbation_measures.jitter_local_percent,
-                shimmer_local_percent=perturbation_measures.shimmer_local_percent,
-            )
+    perturbation_measures = extract_perturbation_measures(
+        sound,
+        pitch_floor_hz=workspace.effective_pitch_floor_hz,
+        pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
+    )
+    if perturbation_measures is not None:
+        voice_quality = replace(
+            voice_quality,
+            jitter_local_percent=perturbation_measures.jitter_local_percent,
+            shimmer_local_percent=perturbation_measures.shimmer_local_percent,
+        )
+    if not has_harmonic_quality and all(
+        value is None
+        for value in (
+            voice_quality.cpps_db,
+            voice_quality.alpha_ratio_db,
+            voice_quality.hammarberg_index_db,
+            voice_quality.spectral_slope_db_per_oct,
+            voice_quality.jitter_local_percent,
+            voice_quality.shimmer_local_percent,
+        )
+    ):
+        voice_quality = None
     sibilants = None
     sibilant_word_gated_reason: WordGatedReason | None = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
@@ -1009,7 +1019,7 @@ def analyze_workspace(
     measurement_warnings = _build_measurement_warnings(
         pitch_median_hz=pitch_result.median,
         f1_median_hz=primary_formants.f1_median if primary_formants is not None else None,
-        has_voice_quality=voice_quality is not None,
+        has_voice_quality=has_harmonic_quality,
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
         clipping_fraction=clipping_fraction,
@@ -1023,7 +1033,7 @@ def analyze_workspace(
         sample_rate_hz=audio_info.sample_rate,
         estimated_snr_db=audio_info.estimated_snr_db,
         clipping_fraction=clipping_fraction,
-        has_voice_quality=voice_quality is not None,
+        has_voice_quality=has_harmonic_quality,
         has_formant_dispersion=(formant_result.formant_dispersion_hz is not None),
         voice_quality_correction_failed=(
             voice_quality is not None and voice_quality.correction_failed
@@ -1048,8 +1058,10 @@ def analyze_workspace(
         has_speaker_similarity=speaker_similarity is not None,
         speaker_similarity_reason=speaker_similarity_reason,
     )
-    if voice_quality is None and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        measurement_warnings.append("Voice-quality extraction was unsuccessful for this recording.")
+    if not has_harmonic_quality and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
+        measurement_warnings.append(
+            "Harmonic voice-quality extraction was unsuccessful for this recording."
+        )
     if intensity_result.mean_db is None:
         measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
 

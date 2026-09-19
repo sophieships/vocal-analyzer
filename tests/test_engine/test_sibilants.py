@@ -462,3 +462,32 @@ def test_extract_sibilant_moments_phone_gated_returns_phone_frame_reason() -> No
 
     assert outcome.reason == "no_sibilant_frames_in_phones"
     assert outcome.result is None
+
+
+@pytest.mark.parametrize("sample_rate", [16_000, 22_050, 44_100, 48_000])
+def test_sibilants_use_identical_signal_with_or_without_preprocessing(sample_rate):
+    from vocal_analyzer.engine.audio import preprocess_audio
+
+    # Broad frication spanning the anti-alias transition and the old 8-11 kHz
+    # extra band exposes both bandwidth and resampling differences.
+    rng = np.random.default_rng(532)
+    samples = rng.normal(size=sample_rate)
+    spectrum = np.fft.rfft(samples)
+    freqs = np.fft.rfftfreq(len(samples), 1 / sample_rate)
+    spectrum[(freqs < 4500) | (freqs > 10500)] = 0
+    sound = _sound(np.fft.irfft(spectrum, n=len(samples)), sample_rate)
+    direct = extract_sibilant_moments(sound, _voiced_info())
+    preprocessed = extract_sibilant_moments(preprocess_audio(sound), _voiced_info())
+    assert direct is not None
+    assert direct == preprocessed
+    assert 4500 < direct.center_of_gravity_hz < 8000
+
+
+def test_fixed_moment_band_excludes_energy_above_8khz():
+    from vocal_analyzer.engine.sibilants import MOMENT_BAND_HIGH_HZ, MOMENT_BAND_LOW_HZ
+
+    freqs = np.array([2000.0, 5000.0, 7000.0, 9000.0, 11000.0])
+    power = np.array([1.0, 2.0, 3.0, 100.0, 100.0])
+    assert sibilant_spectral_moments(freqs, power, MOMENT_BAND_LOW_HZ, MOMENT_BAND_HIGH_HZ) == (
+        sibilant_spectral_moments(freqs[:3], power[:3], 1000.0, 8000.0)
+    )

@@ -1,6 +1,11 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
-ANALYSIS_METHOD_VERSIONS: dict[str, str] = {}
+ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
+    "center_of_gravity_hz": "2",
+    "spread_hz": "2",
+    "skewness": "2",
+    "kurtosis": "2",
+}
 
 
 def method_version(value: str | dict[str, str] | None, field: str) -> str:
