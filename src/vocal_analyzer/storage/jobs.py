@@ -395,7 +395,7 @@ class JobStore:
                         path.unlink(missing_ok=True)
                     else:
                         atomic_write_text(path, payload)
-            journal.unlink()
+            journal.unlink(missing_ok=True)
         # The writer reservation prevents a new journal/marker appearing during
         # recovery. Remove markers only after their journals have been removed.
         conn.execute("DELETE FROM blob_commits")
