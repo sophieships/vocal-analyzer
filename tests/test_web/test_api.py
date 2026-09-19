@@ -5383,3 +5383,23 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
+    from vocal_analyzer.models.profiles import get_profile
+
+    result = _FakeAnalysisResult()._result
+    result.harmonicity = HarmonicityResult(None)
+    result.metric_evidence["harmonicity"] = MetricEvidence(
+        confidence="unavailable", reasons=("no_valid_harmonicity_frames",)
+    )
+    monkeypatch.setattr(
+        results_view, "_effective_profile_for_result", lambda _: get_profile(result.goal_profile)
+    )
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+    transported = json.loads(json.dumps(payload, allow_nan=False))
+    assert transported["analysis"]["harmonicity"]["mean_hnr_db"] is None
+    metric = next(m for m in transported["metrics"] if m["key"] == "hnr_db")
+    assert metric["value"] is None
+    assert metric["formatted_value"] == "unavailable"
+    assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]

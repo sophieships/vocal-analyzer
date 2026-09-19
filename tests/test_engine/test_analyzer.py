@@ -2525,3 +2525,47 @@ def test_analyze_workspace_skips_voice_quality_extractors_when_correction_fails(
     # The metric-evidence reason code for a missing voice-quality object is
     # still emitted — the guard doesn't swallow it.
     assert "voice_quality" in result.metric_evidence
+
+
+def test_unavailable_hnr_survives_all_output_surfaces(sine_200hz, monkeypatch):
+    from io import StringIO
+
+    from rich.console import Console
+
+    from vocal_analyzer.cli import display
+    from vocal_analyzer.cli.html_report import render_html
+    from vocal_analyzer.models.results import AnalysisResult, HarmonicityResult
+    from vocal_analyzer.perception.features import export_feature_vector
+    from vocal_analyzer.summaries.metric_registry import (
+        build_metric_displays,
+        metric_display_to_dict,
+    )
+
+    monkeypatch.setattr(analyzer_module, "extract_hnr", lambda *a, **k: HarmonicityResult(None))
+    result = analyze_sound(
+        sine_200hz,
+        config=AnalysisConfig(
+            adaptive_pitch=False,
+            optimize_formant_ceiling=False,
+            enable_voice_quality_perception=False,
+        ),
+    )
+    assert result.harmonicity.mean_hnr_db is None
+    reasons = ("no_valid_harmonicity_frames",)
+    assert result.metric_evidence["harmonicity"].reasons == reasons
+    restored = AnalysisResult.from_dict(result.to_dict())
+    assert restored.harmonicity.mean_hnr_db is None
+    assert restored.metric_evidence["harmonicity"].reasons == reasons
+    metric = next(m for m in build_metric_displays(restored) if m.key == "hnr_db")
+    payload = metric_display_to_dict(metric)
+    assert payload["value"] is None
+    assert payload["formatted_value"] == "unavailable"
+    assert payload["extras"]["confidence_reasons"] == list(reasons)
+    assert "<dt>HNR</dt><dd>unavailable</dd>" in render_html(restored, "summary")
+    assert "**HNR:** unavailable" in display.render_markdown(restored, "summary")
+    output = StringIO()
+    monkeypatch.setattr(display, "console", Console(file=output, width=200))
+    display.render_analysis(restored, "summary")
+    assert "HNR unavailable" in output.getvalue()
+    vector = export_feature_vector(restored)
+    assert np.isnan(vector.values[vector.names.index("hnr_mean_db")])

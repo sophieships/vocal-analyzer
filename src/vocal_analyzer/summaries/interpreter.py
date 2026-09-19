@@ -116,10 +116,8 @@ def _voice_quality_metric_label(result: AnalysisResult) -> str:
     vq = result.voice_quality
     if vq is None:
         return "raw H1-H2"
-    if vq.preferred_metric is not None:
+    if vq.preferred_metric is not None and vq.preferred_metric != "residual_h1":
         return _VOICE_QUALITY_LABELS[vq.preferred_metric]
-    if vq.residual_h1_db is not None:
-        return _VOICE_QUALITY_LABELS["residual_h1"]
     if vq.h1_a3_db is not None:
         return _VOICE_QUALITY_LABELS["h1_a3"]
     if vq.corrected_h1_h2_db is not None:

@@ -1058,6 +1058,10 @@ def analyze_workspace(
         ),
         voiced_times=voiced_info.voiced_times,
     )
+    result.metric_evidence["harmonicity"] = MetricEvidence(
+        confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
+        reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
+    )
     _attach_voice_quality_perception(result, config, audio_info.file_path)
     return result
 
@@ -1112,10 +1116,13 @@ def _attach_voice_quality_perception(
         result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
         return
     if prediction is None:
-        # No artifact is installed — a benign, expected configuration.
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_artifact_missing",),
+        # Preserve specific eligibility refusals from the predictor.
+        result.metric_evidence.setdefault(
+            "voice_quality_perception",
+            MetricEvidence(
+                confidence="unavailable",
+                reasons=("perception_artifact_missing",),
+            ),
         )
         return
     result.voice_quality_perception = prediction

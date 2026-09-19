@@ -212,3 +212,15 @@ def test_estimate_snr_clamps_extreme_studio_ratios_to_upper_bound():
 
     assert snr is not None
     assert snr <= 80.0
+
+
+def test_harmonicity_undefined_frames_are_missing():
+    from vocal_analyzer.engine.harmonicity import extract_hnr
+
+    silent = _make_sound(np.zeros(16000))
+    assert extract_hnr(silent).mean_hnr_db is None
+    # Aperiodic drift supplies no harmonic frames despite nonzero amplitude.
+    unvoiced = _make_sound(np.linspace(0.0, 0.1, 16000))
+    assert extract_hnr(unvoiced).mean_hnr_db is None
+    voiced = _make_sound(0.1 * np.sin(2 * np.pi * 120 * np.arange(16000) / 16000))
+    assert isinstance(extract_hnr(voiced).mean_hnr_db, float)

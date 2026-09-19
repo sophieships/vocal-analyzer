@@ -25,7 +25,8 @@
     f2_median: "Resonance", f3_median: "Resonance", f4_median: "Resonance",
     formant_ceiling_hz: "Resonance", per_vowel_coverage: "Resonance",
     hnr_db: "Weight & quality", cpps_db: "Weight & quality",
-    voice_quality: "Weight & quality", voice_quality_perception: "Weight & quality",
+    voice_quality: "Weight & quality",
+    residual_h1_db: "Weight & quality", voice_quality_perception: "Weight & quality",
     jitter_local: "Weight & quality", shimmer_local: "Weight & quality",
     alpha_ratio: "Spectral & sibilants", hammarberg_index: "Spectral & sibilants",
     spectral_slope: "Spectral & sibilants", sibilant_cog: "Spectral & sibilants",
@@ -244,13 +245,14 @@
       };
     }
     if (metric.key === "voice_quality_perception" && x.severity != null) {
-      var main = [{ text: "severity " + Math.round(x.severity * 10) / 10 }];
+      var main = [{ text: "severity " + Math.round(x.severity * 10) / 10 + " / 100" }];
+      var pvqdCaption = "CAPE-V VAS (predicted) · not a gender score";
       if (x.uncertainty_mae != null) {
-        main.push({ text: " ±" + Math.round(x.uncertainty_mae * 10) / 10, dim: true });
+        pvqdCaption += " · typical held-out error (MAE) on PVQD: " + Math.round(x.uncertainty_mae * 10) / 10;
       }
-      // CAPE-V context + the U3 polarity note, in one line.
-      return { main: main, caption: "CAPE-V VAS (predicted) · 0 = typical — not a gender score" };
+      return { main: main, caption: pvqdCaption };
     }
+
     if (metric.key === "per_vowel_coverage" && x.segment_count != null && x.vowel_class_count != null) {
       var pvCaption = "segments / vowel classes";
       if (x.mean_stability != null) {

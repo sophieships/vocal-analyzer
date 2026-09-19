@@ -39,28 +39,22 @@ The analyzer computes several spectral-tilt variants and picks the
 most reliable one as the **preferred** value shown on the dashboard
 tile. Fall-through order (most preferred first):
 
-1. **Residual H1\*** (Chai & Garellek 2022) — a "clean" H1 estimate
-   obtained by subtracting a formant-based residual. Most robust when
-   computable.
-2. **H1\*-A3\*** — corrected H1 minus corrected A3 (the third
-   formant's amplitude), following the Iseli-Alwan family of
-   corrections. Sensitive to F3 estimation.
-3. **Corrected H1\*-H2\*** — H1 minus H2, each corrected for formant
-   influence (Iseli & Alwan 2004; Simpson 2012).
-4. **Raw H1-H2** — uncorrected H1 minus H2. Historically the standard
-   measure but biased by the first formant even at neutral F0.
+1. **H1\*-A3\*** — corrected H1 minus corrected A3 (the third
+   formant's amplitude). Sensitive to F3 estimation.
+2. **Corrected H1\*-H2\*** — H1 minus H2, each corrected for formant influence.
+3. **Raw H1-H2** — uncorrected H1 minus H2, biased by the first formant.
 
-The dashboard tile label includes the specific variant currently
-selected, so "Voice Quality (Residual H1\*)" means rung 1 was
-available, "Voice Quality (Raw H1-H2)" means only rung 4 was
-reachable.
+The dashboard label identifies the selected variant. Residual H1* remains
+an experimental descriptive detail, never the preferred value: its
+within-recording regression removes level information, so it cannot support
+comparisons of voice-quality level across recordings.
 
 ### High-F0 suppression
 
 Above **175 Hz** (the `HIGH_F0_SUPPRESSION_HZ` constant in
 `engine/voice_quality.py`), raw H1-H2 is suppressed entirely —
 the dashboard shows the tile as unavailable rather than promoting a
-value the pipeline has flagged as unreliable. The rung-1/2/3 metrics
+value the pipeline has flagged as unreliable. The rung-1/2 metrics
 still render when computable because they correct for the factors
 that destabilise raw H1-H2 at high F0, but their confidence badge
 drops to *low*.
@@ -128,7 +122,7 @@ When the bundled `pvqd-perception-v1` artifact is available, the
 dashboard can show a PVQD-validated voice-quality perception tile. It
 predicts CAPE-V severity, roughness, breathiness, and strain on the
 same 0-100 rating scale used by the published PVQD human ratings, and
-shows the held-out MAE as its uncertainty.
+shows the typical held-out error (MAE) on PVQD, not a per-recording interval.
 
 This tile is deliberately narrow. It is validated only against PVQD
 CAPE-V voice-quality ratings, not perceived gender, diagnosis,
@@ -184,3 +178,22 @@ enumeration.
   perception of voice quality variations among female and male
   talkers. *The Journal of the Acoustical Society of America*
   87(2), 820–857.
+
+## PVQD perception limits
+
+The optional model estimates CAPE-V listener ratings within the PVQD recording
+protocol and population. It is not validated as a perceived-gender score,
+diagnosis, treatment outcome, or across arbitrary microphones, recording tasks,
+languages and noise conditions. “Typical held-out error (MAE) on PVQD” is
+population evaluation error, not an uncertainty interval for your recording.
+
+Prediction requires at least 80% finite acoustic features and measured HNR,
+CPPS, local jitter and local shimmer. Missing artifacts, feature-schema mismatch,
+and inadequate feature coverage return an unavailable result with a reason.
+Recordings with estimated SNR below 30 dB, detected clipping, duration below
+one second, or voiced fraction below 20% are also refused. These conservative
+eligibility rules do not establish external validity for other protocols.
+Predictions requiring imputation are marked experimental.
+
+HNR is unavailable when Praat supplies no valid harmonicity frames; unavailable
+values are not zero dB and are exported as missing features.

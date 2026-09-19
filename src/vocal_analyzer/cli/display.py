@@ -11,7 +11,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
+from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
 from vocal_analyzer.models.profiles import get_profile
 from vocal_analyzer.models.ranges import (
@@ -44,7 +44,7 @@ class HistoryRow(TypedDict):
     date: str
     label: str
     pitch_median: float
-    hnr: float
+    hnr: float | None
     formant_dispersion_hz: NotRequired[float | None]
     spectral_tilt: NotRequired[float | None]
 
@@ -284,9 +284,7 @@ def render_analysis(
     if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
         cpps_part = f" | CPPS {result.voice_quality.cpps_db:.1f} dB"
     console.print(
-        f"  {voice_quality_label} {voice_quality_value}"
-        f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
-        f"{cpps_part}"
+        f"  {voice_quality_label} {voice_quality_value} | HNR {format_hnr(result)}{cpps_part}"
     )
     if voice_quality_note is not None:
         console.print(f"  [dim]{voice_quality_note}[/dim]")
@@ -486,7 +484,7 @@ def render_comparison(
                 display_a = f"{val_a:.1f} {unit}"
             if val_b is not None:
                 display_b = f"{val_b:.1f} {unit}"
-            if name == "F3 median":
+            if name in {"F3 median", "HNR"}:
                 if val_a is None:
                     display_a = "unavailable"
                 if val_b is None:
@@ -562,7 +560,7 @@ def render_history(sessions: list[HistoryRow]) -> None:
             Text(f"{session['pitch_median']:.0f} Hz", style=COLORS[pitch_class]),
             dispersion_text,
             spectral_tilt_text,
-            Text(f"{session['hnr']:.1f} dB"),
+            Text(f"{session['hnr']:.1f} dB" if session["hnr"] is not None else "unavailable"),
         )
 
     console.print(table)
@@ -724,7 +722,7 @@ def render_markdown(
             if voice_quality_note is not None
             else []
         ),
-        f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
+        f"- **HNR:** {format_hnr(result)}",
         *(
             [f"- **CPPS:** {result.voice_quality.cpps_db:.1f} dB"]
             if result.voice_quality is not None and result.voice_quality.cpps_db is not None
