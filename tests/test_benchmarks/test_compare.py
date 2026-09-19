@@ -2152,7 +2152,7 @@ def test_get_metric_rejects_non_finite_metric_values() -> None:
     row = _row("entry-1")
     row["result"]["formants"]["formant_dispersion_hz"] = float("nan")
 
-    with pytest.raises(ValueError, match="non-finite value"):
+    with pytest.raises(ValueError, match="Metric lookup failed"):
         compare._get_metric(row, "formants.formant_dispersion_hz")
 
 
@@ -2789,3 +2789,22 @@ def test_exact_stability_check_threads_the_corridor_into_both_runs(
 
     assert seen == ["on", "on"]
     assert result["corridor"] == "on"
+
+
+@pytest.mark.parametrize("pitch_mean, drifts", [(120, False), (900, True)])
+def test_method_version_mismatch_warns_and_still_checks_drift(
+    tmp_path, monkeypatch, pitch_mean, drifts
+):
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("methods")
+    current = _row("entry-1", pitch_mean=pitch_mean)
+    current["result"]["analysis_method_version"] = {"mean": "2"}
+    _write_json(baseline / "results.json", [_row("entry-1")])
+    _write_json(tmp_path / "run" / "results.json", [current])
+    result = compare.compare_to_baseline(tmp_path / "run", "methods")
+    assert [
+        warning["reason"]
+        for warning in result["warnings"]
+        if warning.get("comparator") == "analysis_method_version"
+    ] == ["Analysis method version mismatch: mean"]
+    assert any(f.get("metric") == "pitch.mean" for f in result["failures"]) is drifts

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from itertools import pairwise
 from typing import NotRequired, TypedDict
 
 from rich.console import Console
@@ -11,9 +12,10 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from vocal_analyzer.cli._voice_quality_render import voice_quality_render_parts
+from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
+from vocal_analyzer.engine.method_versions import method_mismatches, method_version
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
-from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.models.profiles import VoiceGoalProfile, get_profile
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -35,6 +37,7 @@ COLORS = {
     "feminine": "magenta",
 }
 
+
 BAR_WIDTH = 40
 
 
@@ -44,7 +47,8 @@ class HistoryRow(TypedDict):
     date: str
     label: str
     pitch_median: float
-    hnr: float
+    hnr: float | None
+    analysis_method_version: NotRequired[str | dict[str, str]]
     formant_dispersion_hz: NotRequired[float | None]
     spectral_tilt: NotRequired[float | None]
 
@@ -146,6 +150,11 @@ def render_analysis(
         recorded_line = ""
     analyzed_str = safe_strftime(result.timestamp, "%Y-%m-%d")
     profile = get_profile(result.goal_profile)
+    goal_label = (
+        profile.display_name
+        if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)
+        else "Personal tracking"
+    )
     console.print(
         Panel(
             f"[bold]Voice Analysis Results[/bold]\n"
@@ -154,7 +163,7 @@ def render_analysis(
             f"Duration: {result.audio_info.duration_seconds:.1f}s | "
             f"Sample rate: {result.audio_info.sample_rate} Hz | "
             f"Voiced: {result.pitch.percentage_voiced:.0%}\n"
-            f"Goal: {profile.display_name}",
+            f"Goal: {goal_label}",
             border_style="bright_cyan",
         )
     )
@@ -284,9 +293,7 @@ def render_analysis(
     if result.voice_quality is not None and result.voice_quality.cpps_db is not None:
         cpps_part = f" | CPPS {result.voice_quality.cpps_db:.1f} dB"
     console.print(
-        f"  {voice_quality_label} {voice_quality_value}"
-        f" | HNR {result.harmonicity.mean_hnr_db:.1f} dB"
-        f"{cpps_part}"
+        f"  {voice_quality_label} {voice_quality_value} | HNR {format_hnr(result)}{cpps_part}"
     )
     if voice_quality_note is not None:
         console.print(f"  [dim]{voice_quality_note}[/dim]")
@@ -400,8 +407,12 @@ def render_comparison(
     result_a: AnalysisResult,
     label_b: str,
     result_b: AnalysisResult,
+    *,
+    goal_profile: VoiceGoalProfile | None = None,
 ) -> None:
     """Render a side-by-side comparison of two analysis results."""
+
+    profile = goal_profile or get_profile(result_b.goal_profile)
 
     def _format_change(delta: float, unit: str) -> str:
         if delta > 0:
@@ -439,10 +450,15 @@ def render_comparison(
     table.add_column("Change", width=14, justify="right")
 
     a, b = result_a, result_b
+    changed_methods = method_mismatches(a.analysis_method_version, b.analysis_method_version)
+    if changed_methods:
+        console.print(
+            "[yellow]Analysis method changed: " + ", ".join(changed_methods) + "[/yellow]"
+        )
     a_f1, a_f2, a_f3 = _comparison_formants(a)
     b_f1, b_f2, b_f3 = _comparison_formants(b)
     comparisons = [
-        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz", True),
+        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz", "pitch"),
         (
             "Pitch Expressiveness",
             a.pitch.std_dev_semitones,
@@ -455,14 +471,14 @@ def render_comparison(
             a.formants.formant_dispersion_hz,
             b.formants.formant_dispersion_hz,
             "Hz",
-            True,
+            "resonance",
         ),
         (
             "Spectral Tilt (H1-H2)",
             a.spectral_tilt,
             b.spectral_tilt,
             "dB",
-            True,
+            None,
         ),
         ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", None),
         ("F1 median", a_f1, b_f1, "Hz", None),
@@ -478,7 +494,19 @@ def render_comparison(
         ),
     ]
 
-    for name, val_a, val_b, unit, higher_is_more_feminine in comparisons:
+    method_fields = {
+        "Pitch (F0 median)": "median",
+        "Pitch Expressiveness": "std_dev_semitones",
+        "Formant Dispersion": "formant_dispersion_hz",
+        "Spectral Tilt (H1-H2)": "raw_h1_h2_db",
+        "Estimated VTL": "vtl_cm",
+        "F1 median": "f1_median",
+        "F2 median": "f2_median",
+        "F3 median": "f3_median",
+        "HNR": "mean_hnr_db",
+        "CPPS": "cpps_db",
+    }
+    for name, val_a, val_b, unit, metric_key in comparisons:
         if val_a is None or val_b is None:
             display_a = "—"
             display_b = "—"
@@ -486,7 +514,7 @@ def render_comparison(
                 display_a = f"{val_a:.1f} {unit}"
             if val_b is not None:
                 display_b = f"{val_b:.1f} {unit}"
-            if name == "F3 median":
+            if name in {"F3 median", "HNR"}:
                 if val_a is None:
                     display_a = "unavailable"
                 if val_b is None:
@@ -496,23 +524,19 @@ def render_comparison(
             delta = val_b - val_a
             display_a = f"{val_a:.1f} {unit}"
             display_b = f"{val_b:.1f} {unit}"
-            if higher_is_more_feminine is None:
-                arrow = _format_change(delta, unit)
-            else:
-                is_progress = delta > 0 if higher_is_more_feminine else delta < 0
-                if is_progress:
-                    if delta > 0:
-                        arrow = f"[green]▲ +{delta:.1f} {unit}[/green]"
-                    else:
-                        arrow = f"[green]▼ {delta:.1f} {unit}[/green]"
-                elif delta != 0:
-                    if delta > 0:
-                        arrow = f"[red]▲ +{delta:.1f} {unit}[/red]"
-                    else:
-                        arrow = f"[red]▼ {delta:.1f} {unit}[/red]"
-                else:
-                    arrow = f"[dim]- 0.0 {unit}[/dim]"
+            band = profile.target_bands.get(metric_key) if metric_key else None
+            arrow = _format_change(delta, unit)
+            if band is not None and profile.classify_metrics:
+                distance_a = max(band.low - val_a, val_a - band.high, 0)
+                distance_b = max(band.low - val_b, val_b - band.high, 0)
+                if distance_a != distance_b:
+                    color = "green" if distance_b < distance_a else "red"
+                    arrow = arrow.replace("[dim]", f"[{color}]").replace("[/dim]", f"[/{color}]")
 
+        if method_version(a.analysis_method_version, method_fields[name]) != method_version(
+            b.analysis_method_version, method_fields[name]
+        ):
+            arrow = "[yellow]Method changed[/yellow]"
         table.add_row(
             name,
             display_a,
@@ -524,7 +548,9 @@ def render_comparison(
     console.print()
 
 
-def render_history(sessions: list[HistoryRow]) -> None:
+def render_history(
+    sessions: list[HistoryRow], *, goal_profile: VoiceGoalProfile | None = None
+) -> None:
     """Render a history table of past sessions.
 
     Required keys: date, label, pitch_median, hnr.
@@ -543,6 +569,13 @@ def render_history(sessions: list[HistoryRow]) -> None:
     table.add_column("Tilt", width=10, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
+    for older, newer in pairwise(sessions):
+        changed = method_mismatches(
+            older.get("analysis_method_version"), newer.get("analysis_method_version")
+        )
+        if changed:
+            console.print("[yellow]Analysis method changed: " + ", ".join(changed) + "[/yellow]")
+    profile = goal_profile or get_profile("feminine_reference")
     for i, session in enumerate(sessions, 1):
         pitch_class = PITCH_RANGES.classify(session["pitch_median"])
         dispersion = session.get("formant_dispersion_hz")
@@ -551,7 +584,10 @@ def render_history(sessions: list[HistoryRow]) -> None:
         spectral_tilt_text = Text("unavailable", style="dim")
         if dispersion is not None:
             dispersion_class = FORMANT_DISPERSION_RANGES.classify(dispersion)
-            dispersion_text = Text(f"{dispersion:.0f} Hz", style=COLORS[dispersion_class])
+            dispersion_text = Text(
+                f"{dispersion:.0f} Hz",
+                style=COLORS[dispersion_class] if "resonance" in profile.classify_metrics else "",
+            )
         if spectral_tilt is not None:
             spectral_tilt_text = Text(f"{spectral_tilt:.1f} dB")
 
@@ -559,10 +595,13 @@ def render_history(sessions: list[HistoryRow]) -> None:
             str(i),
             session["date"],
             session.get("label", "—"),
-            Text(f"{session['pitch_median']:.0f} Hz", style=COLORS[pitch_class]),
+            Text(
+                f"{session['pitch_median']:.0f} Hz",
+                style=COLORS[pitch_class] if "pitch" in profile.classify_metrics else "",
+            ),
             dispersion_text,
             spectral_tilt_text,
-            Text(f"{session['hnr']:.1f} dB"),
+            Text(f"{session['hnr']:.1f} dB" if session["hnr"] is not None else "unavailable"),
         )
 
     console.print(table)
@@ -599,13 +638,18 @@ def render_markdown(
         title += f" {label}"
 
     profile = get_profile(result.goal_profile)
+    goal_label = (
+        profile.display_name
+        if profile.key == "custom_tracking_only" or any(m.classification for m in metrics)
+        else "Personal tracking"
+    )
     lines: list[str] = [
         title,
         "",
         f"**File:** `{result.audio_info.file_path}`  ",
         f"**Recorded:** {recorded_str}  ",
         f"**Analyzed:** {analyzed_str}  ",
-        f"**Goal:** {profile.display_name}  ",
+        f"**Goal:** {goal_label}  ",
         f"**Duration:** {result.audio_info.duration_seconds:.1f}s | "
         f"**Sample rate:** {result.audio_info.sample_rate} Hz | "
         f"**Voiced:** {result.pitch.percentage_voiced:.0%}",
@@ -644,7 +688,7 @@ def render_markdown(
         "### Pitch (F0)",
         f"- **Mean:** {result.pitch.mean:.1f} Hz",
         f"- **Median:** {result.pitch.median:.1f} Hz",
-        f"- **Range:** {result.pitch.min:.1f} - {result.pitch.max:.1f} Hz",
+        f"- **Range:** {next(m.formatted_value for m in metrics if m.key == 'pitch_range')}",
         (
             f"- **Habitual lower limit (5th pct):** {result.pitch.p5_hz:.1f} Hz"
             if result.pitch.p5_hz is not None
@@ -724,7 +768,7 @@ def render_markdown(
             if voice_quality_note is not None
             else []
         ),
-        f"- **HNR:** {result.harmonicity.mean_hnr_db:.1f} dB",
+        f"- **HNR:** {format_hnr(result)}",
         *(
             [f"- **CPPS:** {result.voice_quality.cpps_db:.1f} dB"]
             if result.voice_quality is not None and result.voice_quality.cpps_db is not None

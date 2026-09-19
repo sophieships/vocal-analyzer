@@ -307,30 +307,18 @@
 
   refreshReferences();
 
-  function appendSettingsToFormData(formData) {
-    if (!settingsForm) return;
-    for (const element of settingsForm.elements) {
-      if (!element.name) continue;
-      if (element.type === 'checkbox') {
-        formData.append(element.name, element.checked ? '1' : '0');
-      } else if (element.value !== '') {
-        formData.append(element.name, element.value);
-      }
-    }
+  async function collectSettingsObject() {
+    const response = await fetch(window.apiClient.getConfig(), { cache: 'no-store' });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(readApiError(payload, 'Failed to load analysis settings.'));
+    return payload.analysis_settings;
   }
 
-  function collectSettingsObject() {
-    const settings = {};
-    if (!settingsForm) return settings;
-    for (const element of settingsForm.elements) {
-      if (!element.name || element.disabled) continue;
-      if (element.type === 'checkbox') {
-        settings[element.name] = element.checked;
-      } else if (element.value !== '') {
-        settings[element.name] = element.value;
-      }
+  async function appendSettingsToFormData(formData) {
+    const settings = await collectSettingsObject();
+    for (const [key, value] of Object.entries(settings)) {
+      if (value != null) formData.append(key, String(value));
     }
-    return settings;
   }
 
   // ── transport meta ("5:12 · 44.1 kHz · analyzed May 28") ────────────────
@@ -395,11 +383,12 @@
     return parts.length ? 'Whisper ' + parts.join(' · ') : '';
   }
 
-  function getRealtimeConfig() {
-    const settings = collectSettingsObject();
+  async function getRealtimeConfig() {
+    const settings = await collectSettingsObject();
     const pitchFloor = Number(settings.pitch_floor || 75);
     const pitchCeiling = Number(settings.pitch_ceiling || 600);
     return {
+      ...settings,
       schema_version: 'realtime-config-v1',
       channel_count: 1,
       pitch_floor_hz: Number.isFinite(pitchFloor) ? pitchFloor : 75,
@@ -414,9 +403,7 @@
       ],
       rolling_window_s: 2.0,
       packet_duration_s: 0.02,
-      profile: persistedConfig && persistedConfig.goal_profile
-        ? persistedConfig.goal_profile
-        : undefined,
+      profile: settings.goal_profile,
     };
   }
 
@@ -659,9 +646,8 @@
     eventGeneration += 1;
 
     const formData = new FormData();
-    appendSettingsToFormData(formData);
-
     try {
+      await appendSettingsToFormData(formData);
       const resp = await fetch(window.apiClient.rerunSession(sessionId), {
         method: 'POST',
         body: formData,
@@ -879,9 +865,8 @@
 
     const formData = new FormData();
     formData.append('file', file);
-    appendSettingsToFormData(formData);
-
     try {
+      await appendSettingsToFormData(formData);
       const resp = await fetch(window.apiClient.uploadAnalysis(), { method: 'POST', body: formData });
       const data = await resp.json();
       if (!resp.ok) {
@@ -1041,6 +1026,10 @@
       renderWarnings.push(result.transcript_status.message);
     }
     if (typeof transportMeta !== 'undefined' && transportMeta) {
+      transportMeta.title = result.analysis_settings
+        ? 'Analysis settings used: ' + Object.entries(result.analysis_settings)
+          .map(([key, value]) => key + ': ' + (value == null ? 'none' : value)).join('; ')
+        : 'Analysis settings were not recorded for this result.';
       const transcriptionMeta = formatTranscriptionMeta(result);
       if (transcriptionMeta && !transportMeta.textContent.includes(transcriptionMeta)) {
         transportMeta.textContent = transportMeta.textContent
@@ -1417,6 +1406,7 @@
       id,
       title: (payload && (payload.filename || payload.label)) || 'Recording',
       dateLabel: window.vaRecFormat.dateLabel(payload && payload.timestamp),
+      analysis_method_version: (result.analysis && result.analysis.analysis_method_version) || '1',
       durationSeconds: metricValue(result, 'duration_seconds'),
       headlines: {
         f0: metricValue(result, 'f0'),

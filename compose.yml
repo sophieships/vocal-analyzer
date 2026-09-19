@@ -4,6 +4,8 @@ services:
       context: .
       args:
         EXTRAS: ${VOCAL_EXTRAS:-web}
+    environment:
+      - VOCAL_WEB_SECRET=${VOCAL_WEB_SECRET:-}
     image: vocal-analyzer:local
     container_name: vocal-analyzer
     ports:

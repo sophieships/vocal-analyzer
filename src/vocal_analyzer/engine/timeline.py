@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.formant_analysis import prepare_formant_analysis
 from vocal_analyzer.engine.pitch import PitchFrameTrack
 from vocal_analyzer.engine.voicing import (
@@ -98,18 +99,20 @@ def extract_timeline(
         )
         if voiced_times is None:
             voiced_times = track_voiced_times
-    if formant_obj is None:
-        formant_analysis = prepare_formant_analysis(
-            sound,
-            pitch_median_hz=pitch_median_hz,
-            max_formant=max_formant,
-            optimize_ceiling=False,
+    formant_tracks = []
+    if sound.sampling_frequency >= LOW_SAMPLE_RATE_SKIP_HZ:
+        if formant_obj is None:
+            formant_analysis = prepare_formant_analysis(
+                sound,
+                pitch_median_hz=pitch_median_hz,
+                max_formant=max_formant,
+                optimize_ceiling=False,
+            )
+            formant_obj = formant_analysis.formant
+        formant_tracks = _extract_formant_tracks(
+            formant_obj,
+            voiced_times=voiced_times,
         )
-        formant_obj = formant_analysis.formant
-    formant_tracks = _extract_formant_tracks(
-        formant_obj,
-        voiced_times=voiced_times,
-    )
     intensity_contour = _extract_intensity_contour(sound, pitch_floor)
     waveform_samples, waveform_sr = _extract_waveform(sound)
 

@@ -77,7 +77,7 @@ assert.ok(Math.abs(br[3][1] - 250) < 1e-9);
 // smoothing pipeline (no compare-only math fork).
 assert.deepStrictEqual(
   M.formantDispersion([[0, 500, 1500, 2500], [1, 600, 1600, null], [2, null, null, null]]),
-  [[0, 1000], [1, 1000], [2, null]],
+  [[0, 1000], [1, null], [2, null]],
 );
 const prepared = M.smoothContours({
   pitch_contour: spiky,
@@ -187,3 +187,21 @@ def test_timeline_math(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     assert "OK" in result.stdout
+
+
+def test_three_four_and_two_formant_estimators_share_fixture():
+    import json
+
+    from vocal_analyzer.engine.formants import _compute_formant_dispersion_hz
+
+    formants = [(400, 2000, 2800, None), (400, 2000, 2800, 3300), (400, 2000, None, None)]
+    offline = [_compute_formant_dispersion_hz(f1=a, f2=b, f3=c, f4=d) for a, b, c, d in formants]
+    script = (
+        "require('./" + str(TIMELINE_MATH_JS) + "');"
+        "console.log(JSON.stringify(globalThis.vaTimelineMath.formantDispersion("
+        + json.dumps([[i, *row[:3]] for i, row in enumerate(formants)])
+        + ")));"
+    )
+    contour = json.loads(subprocess.check_output(["node", "-e", script], text=True))
+    assert offline == [1200, 950, None]
+    assert [row[1] for row in contour] == [1200, 1200, None]

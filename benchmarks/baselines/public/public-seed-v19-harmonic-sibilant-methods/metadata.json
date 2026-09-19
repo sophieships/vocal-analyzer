@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0-arm64-arm-64bit-Mach-O",
+    "python_version": "3.14.2"
+  },
+  "git": {
+    "branch": "chore/ar-bless-baselines",
+    "dirty": false,
+    "sha": "8ffe81fe363f77ed73ab0d885d1cf3f358a6c782",
+    "short_sha": "8ffe81fe"
+  },
+  "subset": "all",
+  "suite": "public-seed",
+  "timestamp": "2026-09-19T22:05:58.637823+00:00"
+}

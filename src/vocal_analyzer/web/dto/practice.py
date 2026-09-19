@@ -14,6 +14,10 @@ class PracticeRecordView(BaseDTO):
     duration_seconds: float
     percent_in_target: float | None
     exercise: str | None
+    exercise_id: str | None
+    exercise_adherence: float | None
+    dispersion_estimator: str | None
+    retention_dropped_count: int
     median_pitch_hz: float | None
     median_dispersion_hz: float | None
     target_low: float | None
@@ -32,6 +36,11 @@ class PracticeRecordView(BaseDTO):
             duration_seconds=record.duration_seconds,
             percent_in_target=record.percent_in_target,
             exercise=record.exercise,
+            exercise_id=record.exercise_id,
+            exercise_adherence=record.exercise_adherence,
+            dispersion_estimator=record.dispersion_estimator,
+            retention_dropped_count=record.retention_dropped_count,
+
             median_pitch_hz=record.median_pitch_hz,
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,
@@ -68,6 +77,9 @@ class PracticeRecordCreate(BaseDTO):
     # Free-form display label; intentionally not validated against the exercise
     # library — a stale/unknown label is harmless metadata, never an index key.
     exercise: str | None = None
+    exercise_id: str | None = Field(default=None, max_length=64)
+    exercise_adherence: float | None = Field(default=None, ge=0, le=100)
+    dispersion_estimator: str | None = Field(default=None, max_length=64)
     # The full analysis session saved from this take (a held realtime job the
     # user chose to keep). Not validated against the job store: the analysis
     # may still be queued when the record is written, and a later-deleted

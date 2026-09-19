@@ -55,7 +55,9 @@ def test_migrate_storage_upgrades_versions_and_rebuilds_index(tmp_path: Path) ->
     assert summary.history_upgraded == 1
     assert summary.web_results_upgraded == 1
     assert summary.jobs_indexed == 1
-    assert json.loads(history_path.read_text())[0]["schema_version"] == SESSION_SCHEMA_VERSION
+    assert not history_path.exists()
+    retired = history_path.with_suffix(".json.retired")
+    assert json.loads(retired.read_text())[0]["schema_version"] == SESSION_SCHEMA_VERSION
     assert (
         json.loads((sessions_root / "session-1" / "web_result.json").read_text())["schema_version"]
         == WEB_SCHEMA_VERSION
@@ -529,3 +531,42 @@ def test_rebuild_index_clears_stale_delete_intent_markers(tmp_path: Path) -> Non
     assert summary.errors == ()
     assert JobStore(tmp_path).get("revive01") is not None
     assert not marker.exists()
+
+
+def test_rebuild_after_delete_does_not_reimport_history_or_leave_audio(tmp_path):
+    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
+    kwargs = dict(history_path=history_path, sessions_root=sessions_root,
+                  jobs_root=tmp_path, rebuild_index=True)
+    assert not migrate_storage(**kwargs).errors
+    store = JobStore(tmp_path)
+    assert store.delete("session-1")
+    assert not (sessions_root / "session-1").exists()
+    assert not migrate_storage(**kwargs).errors
+    assert JobStore(tmp_path).get("session-1") is None
+
+
+def test_rebuild_prefers_newer_job_blob_to_legacy_history(tmp_path):
+    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="session-1", label="newer").with_updates(
+        status="done", result={"newer": True},
+    ))
+    summary = migrate_storage(history_path=history_path, sessions_root=sessions_root,
+                              jobs_root=tmp_path, rebuild_index=True)
+    assert not summary.errors
+    restored = JobStore(tmp_path).get("session-1")
+    assert restored.label == "newer"
+    assert restored.result == {"newer": True}
+
+
+def test_rebuild_honors_delete_receipt_with_legacy_history_and_leftover_blob(tmp_path, monkeypatch):
+    history_path, sessions_root = _write_legacy_session_tree(tmp_path)
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="session-1").with_updates(status="done"))
+    monkeypatch.setattr(store, "_remove_job_dir", lambda path: None)
+    assert store.delete("session-1")
+    assert (store.jobs_dir / "session-1/job.json").exists()
+    summary = migrate_storage(history_path=history_path, sessions_root=sessions_root,
+                              jobs_root=tmp_path, rebuild_index=True)
+    assert not summary.errors
+    assert JobStore(tmp_path).get("session-1") is None

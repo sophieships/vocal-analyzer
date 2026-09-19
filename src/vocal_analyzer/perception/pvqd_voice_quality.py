@@ -12,7 +12,13 @@ from typing import cast
 
 import numpy as np
 
-from vocal_analyzer.models.results import AnalysisResult, VoiceQualityPerceptionResult
+from vocal_analyzer.engine.method_versions import method_version
+from vocal_analyzer.engine.quality import SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.models.results import (
+    AnalysisResult,
+    MetricEvidence,
+    VoiceQualityPerceptionResult,
+)
 from vocal_analyzer.perception.features import (
     FEATURE_SCHEMA_VERSION,
     export_feature_vector,
@@ -31,6 +37,14 @@ PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_breathiness",
     "cape_v_strain",
 )
+MIN_FEATURE_COVERAGE = 0.8
+CRITICAL_FEATURE_NAMES = (
+    "hnr_mean_db",
+    "voice_cpps_db",
+    "voice_jitter_local_percent",
+    "voice_shimmer_local_percent",
+)
+
 PVQD_VALIDATION_BOUNDARY = (
     "PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical "
     "diagnosis, or treatment outcome validation."
@@ -169,10 +183,36 @@ def predict_pvqd_voice_quality(
     """Predict PVQD-validated CAPE-V voice-quality ratings for one result."""
     resolved_artifact = artifact if artifact is not None else load_pvqd_voice_quality_artifact()
     if resolved_artifact is None:
+        _refuse(result, "perception_artifact_missing")
         return None
     vector = export_feature_vector(result)
     if vector.names != resolved_artifact.model.feature_names:
-        raise ValueError("PVQD voice-quality feature schema does not match artifact")
+        _refuse(result, "perception_schema_mismatch")
+        return None
+    if any(
+        method_version(result.analysis_method_version, field) != "1"
+        for field in ("corrected_h1_h2_db", "h1_a3_db", "residual_h1_db")
+    ):
+        _refuse(result, "incompatible_model")
+        return None
+    finite = np.isfinite(vector.as_array())
+    if finite.mean() < MIN_FEATURE_COVERAGE or any(
+        not finite[vector.names.index(name)] for name in CRITICAL_FEATURE_NAMES
+    ):
+        _refuse(result, "insufficient_features")
+        return None
+    quality_reasons = {
+        reason for evidence in result.metric_evidence.values() for reason in evidence.reasons
+    }
+    snr = result.audio_info.estimated_snr_db
+    if (
+        (snr is not None and snr < SNR_WARNING_THRESHOLD_DB)
+        or "clipping_detected" in quality_reasons
+        or result.audio_info.duration_seconds < 1.0
+        or result.pitch.percentage_voiced < 0.2
+    ):
+        _refuse(result, "low_signal_quality")
+        return None
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(
@@ -183,7 +223,16 @@ def predict_pvqd_voice_quality(
         uncertainty_mae=resolved_artifact.uncertainty_mae,
         model_name=resolved_artifact.model_name,
         model_version=resolved_artifact.model_version,
+        evidence_status="externally_validated" if finite.all() else "experimental",
     )
+
+
+def _refuse(result: AnalysisResult, reason: str) -> None:
+    result.metric_evidence["voice_quality_perception"] = MetricEvidence(
+        confidence="unavailable",
+        reasons=(reason,),
+    )
+    return None
 
 
 def _required_float(data: dict[str, object], field_name: str) -> float:

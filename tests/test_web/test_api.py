@@ -319,6 +319,7 @@ def client(tmp_path, monkeypatch):
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5250.0,
         formant_analysis=SimpleNamespace(formant=object()),
     )
     monkeypatch.setattr(
@@ -415,6 +416,7 @@ def _analysis_patches(
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5250.0,
         formant_analysis=SimpleNamespace(formant=object()),
     )
     patches = [
@@ -543,6 +545,8 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
                 "adaptive_pitch": "0",
                 "optimize_formant_ceiling": "1",
                 "sibilant_method": "off",
+                "model": "medium",
+                "backend": "faster-whisper",
             },
         )
 
@@ -553,6 +557,14 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert captured["adaptive_pitch"] is False
     assert captured["optimize_formant_ceiling"] is True
     assert captured["sibilant_method"] == "off"
+    stored = analysis_runtime._get_job_store().get(resp.json()["job_id"])
+    assert stored is not None and stored.result is not None
+    settings = stored.result["analysis_settings"]
+    for key, value in captured.items():
+        assert settings[key] == value
+    assert settings["alignment_backend"] == "transcript"
+    assert settings["model"] == "medium"
+    assert settings["backend"] == "faster-whisper"
 
 
 def test_upload_persists_job_record_on_creation(client):
@@ -616,6 +628,31 @@ def test_session_embedding_write_failure_does_not_fail_analysis(client):
         )
         stack.enter_context(
             patch(f"{WEB_RUNTIME}.save_session_embedding", side_effect=OSError("disk full"))
+        )
+        resp = _upload(client)
+
+    job = analysis_runtime._get_job_store().get(resp.json()["job_id"])
+    assert resp.status_code == 200
+    assert job is not None
+    assert job.status == "done"
+
+
+def test_session_embedding_attempt_check_failure_does_not_fail_analysis(client):
+    vector = np.array([0.6, 0.8], dtype=np.float32)
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, include_transcript=False)
+        stack.enter_context(
+            patch(
+                f"{WEB_RUNTIME}.try_compute_speaker_embedding",
+                return_value=((vector, "wespeaker_voxceleb_resnet34", "LM"), None),
+            )
+        )
+        stack.enter_context(
+            patch.object(
+                JobStore,
+                "attempt_is_current",
+                side_effect=sqlite3.OperationalError("database is locked"),
+            )
         )
         resp = _upload(client)
 
@@ -771,7 +808,7 @@ def test_health_endpoint_returns_ok(client):
     """`GET /api/v1/health` is a cheap liveness probe for container HEALTHCHECK."""
     resp = client.get("/api/v1/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json() == {"status": "ok", "shared_secret_enabled": False}
 
 
 def test_evidence_status_endpoint_returns_catalog(client):
@@ -1475,6 +1512,7 @@ def test_sessions_endpoint(client):
             "duration_seconds": None,
             "headlines": {},
             "has_audio": True,
+            "analysis_method_version": "1",
         }
     ]
     # The current target bands accompany the list for Home's strip/chart.
@@ -1849,14 +1887,17 @@ def test_sessions_endpoint_excludes_unlabeled_jobs(client):
     assert data[0]["id"] == "web-session"
 
 
-def test_sessions_endpoint_item_shape_is_unchanged_with_denormalized_headlines(client):
-    """The listing item shape is stable and serves the denormalized headlines."""
+def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
+    """The listing serves cached headlines and their analysis method provenance."""
     _seed_job(
         "session-1",
         status="done",
         filename="voice.wav",
         result={
-            "analysis": {"pitch": {"median": 187.5}},
+            "analysis": {
+                "pitch": {"median": 187.5},
+                "analysis_method_version": {"formant_dispersion_hz": "2"},
+            },
             "metrics": [
                 {"key": "f0", "value": 187.5},
                 {"key": "formant_dispersion", "value": 1180.0},
@@ -1878,6 +1919,7 @@ def test_sessions_endpoint_item_shape_is_unchanged_with_denormalized_headlines(c
         "duration_seconds",
         "headlines",
         "has_audio",
+        "analysis_method_version",
     }
     assert item["id"] == "session-1"
     assert item["label"] == "voice.wav"
@@ -1889,6 +1931,7 @@ def test_sessions_endpoint_item_shape_is_unchanged_with_denormalized_headlines(c
         "pitch_expressiveness": 4.25,
     }
     assert item["has_audio"] is True
+    assert item["analysis_method_version"] == {"formant_dispersion_hz": "2"}
 
 
 def test_sessions_endpoint_handles_bad_cursor(client):
@@ -2562,6 +2605,7 @@ def test_upload_classifies_first_party_importerror_as_error(client):
 
 
 def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp_path):
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "store"))
     audio_path = tmp_path / "voice.wav"
     audio_path.write_bytes(b"audio")
     _seed_job("evicted1", audio_path=audio_path)
@@ -2578,7 +2622,7 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
-        analysis_runtime._run_analysis("evicted1", audio_path)
+        analysis_runtime._run_analysis("evicted1", audio_path, attempt=0)
 
     assert analysis_runtime._get_job_store().get("evicted1") is None
 
@@ -2642,14 +2686,17 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
     def _tracking_open(path: Path, *_args, **_kwargs):
         return _TrackingWriter(path)
 
-    def _tracking_safe_unlink(path: Path) -> None:
+    store = analysis_runtime._get_job_store()
+    original_delete = store.delete
+
+    def _tracking_delete(job_id: str) -> bool:
         writer = writer_state["writer"]
         unlink_closed_states.append(getattr(writer, "closed", False))
-        path.unlink(missing_ok=True)
+        return original_delete(job_id)
 
     monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
-    monkeypatch.setattr(analysis_runtime, "_safe_unlink", _tracking_safe_unlink)
+    monkeypatch.setattr(store, "delete", _tracking_delete)
 
     resp = _upload(client)
 
@@ -2713,7 +2760,7 @@ def test_analysis_failure_sets_error_status(client, monkeypatch):
     assert status_resp.json()["error"]["message"] == "bad audio"
 
 
-def test_audio_endpoint_uses_guessed_mime_type(client):
+def test_audio_endpoint_uses_fixed_audio_mime_type(client):
     """Audio playback should preserve a more specific content type than audio/wav."""
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -3239,7 +3286,7 @@ def test_get_session_metrics_carry_classification_regardless_of_global_flag(clie
 def test_get_session_metrics_follow_saved_target_overrides(client):
     """Target-band overrides ride the same read-time funnel as the gender
     toggle (the editability keystone): reshaping the pitch target via
-    preferences must reclassify an already-saved session. A recompute that
+    preferences must update targets without reclassifying a saved session. A recompute that
     resolves only the base profile would pass the toggle test and still
     regress this."""
     _upload_with_analysis(client)
@@ -3257,8 +3304,10 @@ def test_get_session_metrics_follow_saved_target_overrides(client):
     )
     assert resp.status_code == 200
 
-    # 205 Hz now sits below the reshaped feminine band.
-    assert f0_classification() != "feminine"
+    # 205 Hz stays feminine in the reference overlay but falls below the personal target.
+    assert f0_classification() == "feminine"
+    served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+    assert served["targets"]["pitch"] == {"low": 220, "high": 280}
 
 
 def test_job_result_includes_resolved_targets(client):
@@ -3332,9 +3381,7 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     """PR #344 rebuilt metrics + evidence_status through the live profile, but
     the stored summary paragraph baked the analysis-time classification
     language. Reading a session now recomputes the summary through the SAME
-    live profile, so a target-band override that reclassifies the pitch value
-    can't leave the summary asserting the stale class the metrics no longer
-    carry (#346)."""
+    live profile. Personal target overrides now preserve reference classes (#517)."""
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
@@ -3345,8 +3392,7 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     # analysis-time summary names the feminine-labeled reference band.
     assert "feminine-labeled reference band" in summary()
 
-    # Reshape the pitch band so 205 Hz no longer reads feminine (same override
-    # the metrics-reclassification test uses).
+    # Move the personal target without changing the reference classification.
     resp = client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
@@ -3354,13 +3400,10 @@ def test_get_session_summary_rebuilds_through_the_live_profile(client):
     assert resp.status_code == 200
 
     after = summary()
-    assert "feminine-labeled reference band" not in after, (
-        "the read-time summary must not keep the stale analysis-time class"
-    )
-    # And it tracks the live metrics: the f0 metric read the same funnel is no
-    # longer feminine either, so the two agree.
+    assert "feminine-labeled reference band" in after
+    # Summary and metric payload retain the same immutable reference classification.
     metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-    assert next(m for m in metrics if m["key"] == "f0")["classification"] != "feminine"
+    assert next(m for m in metrics if m["key"] == "f0")["classification"] == "feminine"
 
 
 def test_get_job_summary_is_the_at_analysis_time_payload(client):
@@ -3459,9 +3502,7 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
-    # Reshape the pitch band so the live rebuild demonstrably differs from the
-    # stored payload (205 Hz leaves the feminine band, same as the sibling
-    # tests) — proving the served metrics are the REBUILT ones.
+    # Move the personal target so the rebuilt target state differs from storage.
     resp = client.patch(
         "/api/v1/preferences",
         json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
@@ -3480,13 +3521,14 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
 
     # Metrics still rebuilt through the live override — not the stale payload.
     f0 = next(m for m in served["metrics"] if m["key"] == "f0")
-    assert f0["classification"] != "feminine"
+    assert f0["classification"] == "feminine"
+    assert f0["extras"]["target_state"] == "below"
     assert served["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
     # Only the summary degraded, to the stored paragraph.
     assert served["summary"] == stored_summary
-    assert any(
-        "live-profile summary rebuild failed" in rec.message for rec in caplog.records
-    ), "the summary-only fallback must be logged"
+    assert any("live-profile summary rebuild failed" in rec.message for rec in caplog.records), (
+        "the summary-only fallback must be logged"
+    )
 
 
 def test_get_session_audio_returns_file(client, tmp_path):
@@ -3989,6 +4031,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         whisper_backend,
         alignment_backend,
         alignment_language,
+        *, attempt,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
@@ -4233,6 +4276,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
     workspace = SimpleNamespace(
         sound=object(),
         audio_info=SimpleNamespace(sample_rate=44_100),
+        selected_formant_ceiling_hz=5250.0,
         formant_analysis=SimpleNamespace(formant=formant_obj),
     )
     transcript = SimpleNamespace(
@@ -4703,9 +4747,7 @@ def test_patch_preferences_merges_display_per_field(client, tmp_path, monkeypatc
 
     path = tmp_path / "preferences.json"
     save_preferences(
-        Preferences(
-            display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")
-        ),
+        Preferences(display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")),
         path,
     )
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4776,8 +4818,8 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     profile = results_view._effective_profile_for_result(result)
 
     # The override reshaped the resonance target band...
-    assert profile.metric_targets[RESONANCE_METRIC].feminine.low == 1200.0
-    assert profile.metric_targets[RESONANCE_METRIC].feminine.high == 1400.0
+    assert profile.target_bands[RESONANCE_METRIC].low == 1200.0
+    assert profile.target_bands[RESONANCE_METRIC].high == 1400.0
     # ...and the classify set survives the global off-flag.
     assert profile.classify_metrics == get_profile("feminine_reference").classify_metrics
 
@@ -4810,6 +4852,9 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
             "duration_seconds": 134.0,
             "percent_in_target": 68.0,
             "exercise": "pitch-slides",
+            "exercise_id": "pitch-glide",
+            "exercise_adherence": 75,
+            "dispersion_estimator": "live_lpc_f1_f3_v1",
             "median_pitch_hz": 158.0,
             "target_low": 145.0,
             "target_high": 175.0,
@@ -4830,6 +4875,9 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert len(listing["items"]) == 1
     item = listing["items"][0]
     assert item["exercise"] == "pitch-slides"
+    assert item["exercise_id"] == "pitch-glide"
+    assert item["exercise_adherence"] == 75
+    assert item["dispersion_estimator"] == "live_lpc_f1_f3_v1"
     assert item["target_low"] == 145.0 and item["target_high"] == 175.0
     assert item["median_dispersion_hz"] is None
 
@@ -5383,3 +5431,319 @@ def test_held_label_survives_completion_into_the_session_list(client, monkeypatc
     items = client.get("/api/v1/sessions").json()["items"]
     listed = next(item for item in items if item["id"] == "held-label")
     assert listed["label"] == "Practice — Pitch glide"
+
+
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, method):
+    _upload_with_analysis(client)
+    store = analysis_runtime._get_job_store()
+    session_id = _session_items(client)[0]["id"]
+    outside = tmp_path / "private.wav"
+    outside.write_bytes(b"private")
+    store.update(session_id, audio_path=str(outside))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
+    link = store.jobs_dir / session_id / "escape.wav"
+    link.symlink_to(outside)
+    store.update(session_id, audio_path=str(link))
+    assert getattr(client, method)(f"/api/v1/sessions/{session_id}/audio").status_code == 404
+
+
+@pytest.mark.parametrize("filename", ["x.html", "x.svg"])
+@pytest.mark.parametrize("polyglot", [False, True])
+def test_upload_rejects_active_content_suffix(client, filename, polyglot):
+    import wave
+
+    content = BytesIO()
+    with wave.open(content, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\0\0" * 16000)
+    payload = content.getvalue() if polyglot else b"<svg onload='alert(1)'></svg>"
+    response = _upload(client, filename=filename, content=payload)
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("filename", ["x.html", "x.svg"])
+def test_legacy_active_content_is_download_only(client, route, filename):
+    _seed_job("legacy-content", status="done", filename=filename, result={})
+    response = client.get(f"/api/v1/{route}/legacy-content/audio")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("status", ["queued", "analyzing", "error"])
+def test_undecoded_audio_is_download_only(client, status):
+    _seed_job("undecoded", status=status, error="decode failed" if status == "error" else None)
+    response = client.get("/api/v1/jobs/undecoded/audio")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert response.headers["content-disposition"].startswith("attachment")
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("suffix,media_type", [(".wav", "audio/wav"), (".mp3", "audio/mpeg")])
+def test_audio_range_preserves_inline_transport(client, tmp_path, route, suffix, media_type):
+    import parselmouth
+
+    path = analysis_runtime._get_job_store().artifact_path("range-audio", "voice" + suffix)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sound = parselmouth.Sound(np.sin(np.arange(32000) * 2 * np.pi * 220 / 16000), 16000)
+    sound.scale_peak(0.5)
+    if suffix == ".mp3":
+        import shutil
+        import subprocess
+
+        ffmpeg = shutil.which("ffmpeg")
+        if ffmpeg is None:
+            pytest.skip("ffmpeg is required to generate real MP3 bytes")
+        wav_path = tmp_path / "source.wav"
+        sound.save(str(wav_path), "WAV")
+        subprocess.run([ffmpeg, "-v", "error", "-i", str(wav_path), str(path)], check=True)
+    else:
+        sound.save(str(path), "WAV")
+    assert analysis_runtime.load_audio(path).duration > 1.0
+    _seed_job("range-audio", status="done", filename="voice" + suffix, audio_path=path, result={})
+    response = client.get(f"/api/v1/{route}/range-audio/audio", headers={"Range": "bytes=0-31"})
+    assert response.status_code == 206
+    assert response.content == path.read_bytes()[:32]
+    assert response.headers["content-type"] == media_type
+    assert response.headers["content-disposition"].startswith("inline")
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_rerun_rejects_legacy_active_content(client):
+    _seed_job("legacy-rerun", status="done", filename="x.html", result={})
+    response = client.post("/api/v1/sessions/legacy-rerun/jobs")
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+
+
+def test_local_take_rejects_active_content_suffix(client, tmp_path):
+    path = tmp_path / "x.html"
+    path.write_bytes(b"<html>content</html>")
+    from vocal_analyzer.web.errors import RaisedApiError
+
+    with pytest.raises(RaisedApiError, match="Unsupported audio format"):
+        analysis_runtime.submit_analysis_job_from_audio(path, filename=path.name, hold=True)
+
+
+def test_upload_reserves_full_id_before_writing_audio(client, monkeypatch):
+    seen = []
+
+    async def inspect_upload(_file, path):
+        job_id = path.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not path.exists()
+        seen.append(job_id)
+        return True
+
+    monkeypatch.setattr(analysis_runtime, "_save_bounded_upload", inspect_upload)
+    response = _upload(client)
+    assert response.status_code == 413
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
+    _seed_job("rerun-source", status="done", result={})
+    seen = []
+
+    def inspect_copy(_source, destination):
+        job_id = destination.parent.name
+        assert len(job_id) == 32
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        assert not destination.exists()
+        seen.append(job_id)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(sessions_api.shutil, "copy2", inspect_copy)
+    response = client.post("/api/v1/sessions/rerun-source/jobs")
+    assert response.status_code == 500
+    assert len(seen) == 1
+    assert analysis_runtime._get_job_store().get(seen[0]) is None
+    assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
+    def fail():
+        raise AssertionError("target fetch must not access session store")
+    monkeypatch.setattr(analysis_runtime, "_get_job_store", fail)
+    response = client.get("/api/v1/targets")
+    assert response.status_code == 200
+    assert set(response.json()["targets"]) == {"pitch", "resonance", "expressiveness"}
+    assert response.json()["target_directions"]["pitch"] == "up"
+
+
+@pytest.mark.parametrize("coding", [True, False])
+def test_write_summary_uses_resolved_policy(client, coding):
+    from vocal_analyzer.summaries.interpreter import generate_summary
+
+    client.put("/api/v1/config", json={"show_classification": coding})
+    client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": {"low": 220, "high": 280}}}
+    )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        summary = stack.enter_context(
+            patch(f"{WEB_RUNTIME}.generate_summary", wraps=generate_summary)
+        )
+        response = _upload(client)
+    assert response.status_code == 200
+    policy = summary.call_args.kwargs["profile"]
+    assert policy.target_bands["pitch"].low == 220
+    assert summary.call_args.kwargs["show_classification"] is coding
+    payload = client.get(f"/api/v1/jobs/{response.json()['job_id']}").json()["result"]
+    assert payload is not None
+    pitch = next(m for m in payload["metrics"] if m["key"] == "f0")
+    assert pitch["classification"] == "feminine"
+    assert pitch["extras"]["target_state"] == "below"
+    assert ("feminine-labeled reference band" in payload["summary"]) is coding
+
+
+def test_config_settings_roundtrip_through_realtime_start(client):
+    from vocal_analyzer.web.realtime_api import (
+        _config_from_start_message,
+        _settings_from_start_message,
+    )
+
+    client.put("/api/v1/config", json={"whisper_model": "medium"})
+    settings = client.get("/api/v1/config").json()["analysis_settings"]
+    assert settings["model"] == "medium"
+    message = {
+        "config": {
+            **settings,
+            "schema_version": "realtime-config-v1",
+            "sample_rate_hz": 48000,
+            "pitch_floor_hz": settings["pitch_floor"],
+            "pitch_ceiling_hz": settings["pitch_ceiling"],
+        }
+    }
+    _config_from_start_message(message)
+    parsed = _settings_from_start_message(message)
+    assert parsed.whisper_model == "medium"
+    assert parsed.whisper_backend == settings["backend"]
+    for key, value in settings.items():
+        if key not in {"model", "backend"}:
+            assert getattr(parsed, key) == value
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("range_header,status", [("invalid", 400), ("bytes=100-200", 416)])
+def test_audio_range_errors_keep_security_headers(client, route, range_header, status):
+    _seed_job("invalid-range", status="done", result={})
+    response = client.get(
+        f"/api/v1/{route}/invalid-range/audio", headers={"Range": range_header}
+    )
+    assert response.status_code == status
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.json()["code"] == "validation_failed"
+    assert response.json()["message"] == response.json()["error"]
+    if status == 416:
+        assert response.headers["content-range"] == "bytes */4"
+
+
+@pytest.mark.parametrize(
+    ("handler", "dto", "payload", "persistence"),
+    [
+        ("update_config", "ConfigUpdate", {}, "persist_config_update"),
+        ("update_preferences", "PreferencesPatch", {}, "persist_preferences_patch"),
+        ("create_practice_record", "PracticeRecordCreate",
+         {"duration_seconds": 1, "exercise": "test"},
+         "append_practice_record"),
+    ],
+)
+def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistence, monkeypatch):
+    import asyncio
+    import threading
+
+    from vocal_analyzer.web import api
+
+    class WorkerReachedError(Exception):
+        pass
+
+    loop_thread = threading.get_ident()
+    worker_threads = []
+
+    def persist(**kwargs):
+        worker_threads.append(threading.get_ident())
+        raise WorkerReachedError
+
+    monkeypatch.setattr(api, persistence, persist)
+    with pytest.raises(WorkerReachedError):
+        asyncio.run(getattr(api, handler)(getattr(api, dto)(**payload)))
+    assert worker_threads and worker_threads[0] != loop_thread
+
+
+def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
+    from vocal_analyzer.models.profiles import get_profile
+
+    result = _FakeAnalysisResult()._result
+    result.harmonicity = HarmonicityResult(None)
+    result.metric_evidence["harmonicity"] = MetricEvidence(
+        confidence="unavailable", reasons=("no_valid_harmonicity_frames",)
+    )
+    monkeypatch.setattr(
+        results_view, "_effective_profile_for_result", lambda _: get_profile(result.goal_profile)
+    )
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+    transported = json.loads(json.dumps(payload, allow_nan=False))
+    assert transported["analysis"]["harmonicity"]["mean_hnr_db"] is None
+    metric = next(m for m in transported["metrics"] if m["key"] == "hnr_db")
+    assert metric["value"] is None
+    assert metric["formatted_value"] == "unavailable"
+    assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]
+
+
+@pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
+def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
+    import sqlite3
+    from types import SimpleNamespace
+
+    job_id = "a" * 32
+    _seed_job(job_id, status="done", result={"original": True})
+    store = analysis_runtime._get_job_store()
+    job_dir = store.jobs_dir / job_id
+    before = {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    monkeypatch.setattr(analysis_runtime.uuid, "uuid4", lambda: SimpleNamespace(hex=job_id))
+    if entry == "rerun":
+        assert client.post(f"/api/v1/sessions/{job_id}/jobs").status_code == 500
+    elif entry == "upload":
+        with pytest.raises(sqlite3.IntegrityError):
+            _upload(client)
+    else:
+        source = tmp_path / "source.wav"
+        source.write_bytes(b"new audio")
+        with pytest.raises(sqlite3.IntegrityError):
+            analysis_runtime.submit_analysis_job_from_audio(
+                source, filename="source.wav", hold=True
+            )
+    assert before == {p.name: p.read_bytes() for p in job_dir.iterdir()}
+    assert store.get(job_id).status == "done"
+    assert store.get(job_id).result == {"original": True}
+
+
+def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
+    import uuid
+    source = tmp_path / "source.wav"
+    source.write_bytes(b"audio")
+    original = analysis_runtime.shutil.copy2
+
+    def copy(source, destination):
+        job_id = destination.parent.name
+        assert uuid.UUID(hex=job_id).hex == job_id
+        assert analysis_runtime._get_job_store().get(job_id) is not None
+        return original(source, destination)
+
+    monkeypatch.setattr(analysis_runtime.shutil, "copy2", copy)
+    job_id = analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="source.wav", hold=True
+    )
+    assert len(job_id) == 32

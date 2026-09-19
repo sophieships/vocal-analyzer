@@ -1,0 +1,52 @@
+# Durable job lifecycle
+
+Job IDs use all 128 bits of a UUID. `JobStore.create` reserves an ID with an
+exclusive SQLite INSERT before creating its metadata or any audio sidecar.
+Callers copy/upload audio only after that reservation succeeds, and delete the
+reserved job on rejected uploads or failed copies. Duplicate IDs fail without
+touching the existing job's files.
+
+A new upload or rerun starts queued. A finalized realtime take may start held,
+awaiting Save (submit) or Discard (delete). Submission reserves a new integer
+`attempt` in SQLite before handing the worker to the executor:
+
+```
+held / error → queued → transcribing / analyzing → done / error
+```
+
+Workers carry their submitted attempt throughout execution. Every progress and
+terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`
+writer reservation, then uses an `UPDATE ... WHERE id = ? AND attempt = ?`.
+Missing rows or mismatching attempts are silent no-ops, with no event published
+and no blob written. The reservation serializes these writes against retries and
+deletion across threads and processes; reads take no reservation. The optional
+embedding sidecar checks the attempt with a plain read before writing, so a
+retry can fence its worker in the moment before the write lands — a stale
+sidecar beside a fenced row is ignored by every reader.
+
+The watchdog changes a stale active job to error and invalidates its attempt.
+Startup reconciliation errors abandoned active jobs; subsequent submission
+advances the persisted attempt. A worker that later returns cannot overwrite a
+newer attempt's progress, result, terminal state, or embedding, even if a fresh
+store instance has opened the database. A deleted row cannot be resurrected.
+Executor submission failures mark only the newly reserved attempt as errored.
+
+Completion persists result and done status in one store operation. Progress and
+terminal metadata changes do not load or reserialize an existing result; the
+completion result is serialized once. Each blob goes to disk through
+`atomic_write_text` (temporary file, fsync, rename), and its row commits
+afterwards, so a process that dies mid-write leaves a complete older blob or a
+complete newer one, never a truncated file. A crash between the blob write and
+the row commit leaves a newer blob under an older row; `migrate --rebuild-index`
+reconstructs the row from the blob. Deletes are the other way round: the row
+commits before any filesystem work, so the residue is a directory with no row,
+invisible to readers and reclaimed by the orphan sweep.
+
+Migration prefers existing job blobs over legacy history rows and retires
+`history.json` to `history.json.retired` only after a successful index rebuild.
+Deletion receipts survive index loss and incomplete directory cleanup, so
+later rebuilds cannot reimport deleted legacy sessions. Deletion reclaims both
+the managed job directory and the legacy `sessions/<id>` directory. Audio
+routes resolve paths and serve only files contained in the configured data
+root. CLI analysis keeps a managed copy by default; `--no-save-audio` stores no
+audio reference.

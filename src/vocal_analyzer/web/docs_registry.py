@@ -43,6 +43,7 @@ _RAW: Final[dict[str, str]] = {
     "per_vowel_coverage": "formants#per-vowel-coverage",
     # ── Voice quality ─────────────────────────────────────────────
     "voice_quality": "voice-quality#preferred-metric-ladder",
+    "residual_h1_db": "voice-quality#preferred-metric-ladder",
     "cpps_db": "voice-quality#cpps",
     "alpha_ratio": "voice-quality#ltas-complements",
     "hammarberg_index": "voice-quality#ltas-complements",

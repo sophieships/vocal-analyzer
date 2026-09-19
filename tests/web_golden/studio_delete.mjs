@@ -60,7 +60,7 @@ const dom = new JSDOM(html, {
   virtualConsole,
   url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
   beforeParse(window) {
-    window.apiClient = { listSessions: () => "/api/v1/sessions" };
+    window.apiClient = { listSessions: (cursor) => "/api/v1/sessions" + (cursor ? "?cursor=" + cursor : "") };
     window.fetch = (...args) => fetchImpl(...args);
   },
 });
@@ -175,6 +175,17 @@ async function main() {
     "the stale coalesced snapshot cannot resurrect the deleted row",
   );
 
+  const all = Array.from({length:120}, (_, i) => session("page-" + i));
+  window.vaDedupFetch.invalidate(window.apiClient.listSessions());
+  const cursors = [];
+  fetchImpl = async (url) => {
+    const offset = Number(new URL(url, "http://localhost").searchParams.get("cursor") || 0);
+    cursors.push(offset);
+    return new Response(JSON.stringify({items:all.slice(offset, offset+50), next_cursor:offset+50<120 ? String(offset+50) : null}));
+  };
+  await Lib.refresh();
+  assert.strictEqual(rows().length,120,"all three pages render in Studio");
+  assert.deepStrictEqual(cursors,[0,50,100]);
   process.stdout.write("OK\n");
 }
 

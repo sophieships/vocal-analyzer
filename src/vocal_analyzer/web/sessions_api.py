@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import mimetypes
 import shutil
 import sqlite3
 import uuid
@@ -31,6 +30,7 @@ from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job, SessionHeadl
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
 from vocal_analyzer.web import analysis_runtime, jobs_api, results_view
+from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.similarity_trajectory import (
     SimilarityTrajectoryPointView,
@@ -53,6 +53,16 @@ sessions_router = APIRouter()
 logger = logging.getLogger(__name__)
 
 _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
+
+
+@sessions_router.get("/targets")
+async def get_targets() -> JSONResponse:
+    profile = results_view._current_effective_profile()
+    return JSONResponse({"targets": {
+        "pitch": results_view._target_band(profile, PITCH_METRIC),
+        "resonance": results_view._target_band(profile, RESONANCE_METRIC),
+        "expressiveness": results_view._expressiveness_band(profile),
+    }, "target_directions": dict(profile.target_directions)})
 
 
 @sessions_router.get("/sessions")
@@ -113,6 +123,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "filename": session.filename,
                 "duration_seconds": session.duration_seconds,
                 "headlines": session.headlines,
+                "analysis_method_version": session.analysis_method_version,
                 "has_audio": _audio_path_exists(session.audio_path),
             }
         )
@@ -130,6 +141,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             # headlines (there is no result), just enough to render a quiet row
             # with the failure reason plus retry/delete affordances.
             "errored": _errored_items(cursor, limit),
+            "target_directions": dict(profile.target_directions),
             "targets": {
                 "pitch": results_view._target_band(profile, PITCH_METRIC),
                 "resonance": results_view._target_band(profile, RESONANCE_METRIC),
@@ -420,20 +432,9 @@ def _job_has_audio(job: Job) -> bool:
 
 def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
-    from fastapi.responses import FileResponse
-
     job = analysis_runtime._load_saved_session(session_id)
     audio = analysis_runtime._require_job_audio(job, message="Session audio not found")
-
-    filename = job.filename or audio.name
-    media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    # Inline so browsers will actually play it (see get_audio above).
-    return FileResponse(
-        audio,
-        media_type=media_type,
-        filename=filename,
-        content_disposition_type="inline",
-    )
+    return audio_response(job, audio)
 
 
 @sessions_router.get("/sessions/{session_id}/audio")
@@ -468,23 +469,12 @@ async def rerun_session(
     session = analysis_runtime._load_saved_session(session_id)
     source_audio = analysis_runtime._require_job_audio(session, message="Session audio not found")
 
-    job_id = str(uuid.uuid4())[:8]
+    job_id = uuid.uuid4().hex
     original_filename = session.filename or source_audio.name
+    require_audio_suffix(source_audio)
+    require_audio_suffix(original_filename)
     store = analysis_runtime._get_job_store()
     rerun_audio = store.artifact_path(job_id, original_filename)
-    rerun_audio.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        shutil.copy2(source_audio, rerun_audio)
-    except OSError as exc:
-        logger.exception("Failed to copy session audio for rerun %s.", session_id)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_AUDIO_SAVE_FAILED,
-                message="Failed to prepare session audio for re-analysis.",
-                status=500,
-            ),
-        ) from exc
-
     try:
         store.create(
             Job.new(
@@ -495,12 +485,24 @@ async def rerun_session(
             )
         )
     except Exception as exc:
-        analysis_runtime._safe_unlink(rerun_audio)
         logger.exception("Failed to persist rerun job for session %s.", session_id)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
                 message="Failed to create re-analysis job.",
+                status=500,
+            ),
+        ) from exc
+
+    try:
+        shutil.copy2(source_audio, rerun_audio)
+    except OSError as exc:
+        store.delete(job_id)
+        logger.exception("Failed to copy session audio for rerun %s.", session_id)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to prepare session audio for re-analysis.",
                 status=500,
             ),
         ) from exc

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Annotated
 
@@ -10,6 +11,7 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
+from vocal_analyzer.cli.presentation import load_presentation_profile
 
 # Only the light, always-needed names are imported at module scope: the typer
 # option literals (typer resolves these annotations at registration) and the
@@ -24,8 +26,6 @@ from vocal_analyzer.engine.analysis_types import (
 )
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
-    get_profile,
-    resolve_effective_profile,
     validate_profile_key,
 )
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
@@ -77,6 +77,10 @@ def analyze(
     no_save: Annotated[
         bool,
         typer.Option("--no-save", help="Don't save this analysis to history."),
+    ] = False,
+    no_save_audio: Annotated[
+        bool,
+        typer.Option("--no-save-audio", help="Save results without retaining the recording."),
     ] = False,
     output_format: Annotated[
         str,
@@ -185,6 +189,11 @@ def analyze(
             speaker_similarity_method=resolved_similarity_method,
             speaker_reference_name=speaker_reference,
         )
+    except ValueError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(1) from None
+
+    try:
         if sibilant_method == "word_gated":
             # Transcribe first so the analyzer's word_gated path has
             # segments to gate on. A missing transcribe extra fails fast
@@ -215,6 +224,9 @@ def analyze(
                     "[bold]uv sync --extra transcribe[/bold]"
                 )
                 raise typer.Exit(1) from exc
+            except Exception as exc:
+                console.print(f"[red]Error:[/red] Transcription failed: {exc}")
+                raise typer.Exit(1) from None
             sound = load_audio(audio_file)
             result = analyze_sound(
                 sound,
@@ -242,12 +254,9 @@ def analyze(
         # shared show_classification toggle is off. resolve_effective_profile
         # with show_classification=False empties classify_metrics, so the
         # display builders below render value-only rows and neutral bands.
-        display_profile = resolve_effective_profile(
-            get_profile(resolved_profile),
-            show_classification=user_config.show_classification,
-        )
+        display_profile = load_presentation_profile(resolved_profile, config=user_config)
         metrics = build_metric_displays(result, goal_profile=display_profile)
-        summary = generate_summary(result)
+        summary = generate_summary(result, profile=display_profile)
         if output_format == "md":
             md_content = render_markdown(result, summary, label=label, metrics=metrics)
             out_path = output or _derive_md_path(audio_file)
@@ -284,7 +293,7 @@ def analyze(
             filename = Path(result.audio_info.file_path).name
             session = Job.new(
                 input={},
-                audio_path=result.audio_info.file_path,
+                audio_path=None,
                 filename=filename,
                 label=label or filename,
             ).with_updates(
@@ -294,6 +303,14 @@ def analyze(
                 result={"analysis": result.to_dict()},
             )
             storage.create(session)
+            if not no_save_audio:
+                try:
+                    audio_path = storage.artifact_path(session.id, filename)
+                    shutil.copyfile(audio_file, audio_path)
+                    storage.update(session.id, audio_path=str(audio_path))
+                except OSError:
+                    storage.delete(session.id)
+                    raise
             console.print(
                 f"[dim]Session saved (id: {session.id[:8]}). "
                 f"Run 'vocal-analyzer history' to view past sessions.[/dim]"

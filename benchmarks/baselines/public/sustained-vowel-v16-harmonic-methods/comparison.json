@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-v16-harmonic-methods",
+  "run_dir": "benchmarks/.artifacts/runs/20260919T220144Z-e5b23b3f",
+  "total_files": 10,
+  "failures": [],
+  "warnings": [],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  }
+}

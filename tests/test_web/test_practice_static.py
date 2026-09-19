@@ -33,12 +33,12 @@ def test_practice_start_freezes_bands_after_the_panel_clear() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
     start_body = source[source.index("function start()") : source.index("function stop()")]
 
-    freeze = start_body.index("state.take = {")
+    freeze = start_body.index("freezeTake();")
     clear = start_body.index("clearSessionPanel();")
     assert clear < freeze, "start() must freeze the bands AFTER clearSessionPanel thaws"
     # The freeze carries the bands AND their load provenance: the recap's
     # band-less reason must be the take's own, not the latest refresh's.
-    assert "targetLoadFailed: state.targetLoadFailed," in start_body
+    assert "targetLoadFailed: state.targetLoadFailed," in source
     assert "takeLoadFailed()" in source
     # And the thaw sites the freeze depends on: resolution of the take's story
     # (clearSessionPanel) and recap-less failure paths (resetTransport).
@@ -116,7 +116,7 @@ def test_practice_holds_one_loader_until_targets_ready() -> None:
     assert "ready: false," in source  # the first-paint gate flag
 
     # The awaited loaders return their promises (so allSettled can gate on them).
-    assert "return fetch(api.listSessions())" in source
+    assert "return fetch(api.targets())" in source
     assert "return fetch(api.getConfig())" in source
 
     # The loader toggles the captured chrome handles instead of leaving content up.
@@ -519,8 +519,8 @@ def test_practice_session_stats_are_labelled_per_metric() -> None:
     # Switching gauges refreshes the labels immediately.
     assert "renderSessionStats(); // labels track the active metric" in source
     # The recap headline and cells are pitch-attributed; resonance is additive.
-    assert '"% pitch in band"' in source
-    assert '["pitch in band", Math.round(summary.percentInTarget) + "%"]' in source
+    assert '"pitch in band"' in source
+    assert '[bandLabel, Math.round(summary.percentInTarget) + "%"]' in source
     assert "if (takeBands().resonanceTarget && state.resStableS > 0) {" in source
     assert '"resonance in zone"' in source
 
@@ -933,7 +933,7 @@ def test_practice_never_scores_against_a_phantom_pitch_band() -> None:
     assert "state.target = null;" in source
     # Verdicts and dwell tallies gate on a real band (the take's frozen pair —
     # takeBands falls back to the live profile pair between takes).
-    verdict = "return band ? L.pitchState(v, band.low, band.high) : null;"
+    verdict = "return band ? L.pitchState(v, band.low, band.high, band.direction) : null;"
     assert verdict in source
     handle = source[source.index("function handlePacket") : source.index("function renderLive()")]
     assert "scoringBands.target &&" in handle
@@ -1011,12 +1011,13 @@ def test_practice_client_terminals_are_identity_guarded() -> None:
     # folds its token check into the same guard; stopped/discarded/error/
     # status/catch carry the bare identity form.
     assert "if (state.client !== client || state.cancelStartup) return;" in start_body
-    assert start_body.count("if (state.client !== client) return;") == 5
+    assert start_body.count("if (state.client !== client) return;") == 6
     # The client is captured in the closure and only then published.
     assert "var client = null;" in start_body
     assert "client = window.RealtimeClient.create({" in start_body
     assert "state.client = client;" in start_body
-    assert "Promise.resolve(client.start(" in start_body
+    assert "return client.start(" in start_body
+    assert "return window.VocalAnalyzerApp.getRealtimeConfig();" in start_body
 
 
 def test_practice_empty_take_discard_does_not_complete_a_rung() -> None:
@@ -1054,3 +1055,16 @@ def test_practice_feedback_control_is_labeled() -> None:
     source = (STATIC_DIR / "practice.js").read_text()
 
     assert 'text: "Feedback" }' in source
+
+
+def test_live_surfaces_share_the_adherence_implementation():
+    practice = (STATIC_DIR / "practice.js").read_text()
+    dashboard = (STATIC_DIR / "realtime-dashboard.js").read_text()
+    scoring = Path("src/vocal_analyzer/exercises/scoring.py").read_text()
+    assert "accumulateExerciseScore(c, score, gatedVoiced)" in practice
+    assert "accumulateExerciseScore(exerciseTally, packet.exercise, voiced)" in dashboard
+    assert "exerciseScores.filter" not in dashboard
+    assert "def summarize_exercise_scores" not in scoring
+    assert "exercise_id: s.exerciseId" in practice
+    assert "exercise_adherence: s.exerciseAdherence" in practice
+    assert "fetch(api.listSessions())" not in practice

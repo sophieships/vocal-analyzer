@@ -341,11 +341,14 @@ class PerVowelFormantAnalysis:
     vowel_segments: list[VowelSegment] = field(default_factory=list)
     vowel_summaries: list[VowelClassSummary] = field(default_factory=list)
     evidence: PerVowelEvidence | None = None
+    formant_ceiling_hz: float | None = None
 
     def to_dict(self) -> dict:
         result: dict[str, object] = {
             "aggregate": self.aggregate.to_dict(),
         }
+        if self.formant_ceiling_hz is not None:
+            result["formant_ceiling_hz"] = self.formant_ceiling_hz
         if self.vowel_segments:
             result["vowel_segments"] = [s.to_dict() for s in self.vowel_segments]
         if self.vowel_summaries:
@@ -382,6 +385,7 @@ class PerVowelFormantAnalysis:
             evidence = None
         return cls(
             aggregate=FormantAggregate.from_dict(data["aggregate"]),
+            formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
             vowel_segments=[VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])],
             vowel_summaries=[
                 VowelClassSummary.from_dict(s) for s in data.get("vowel_summaries", [])
@@ -560,10 +564,13 @@ class FormantResult:
 
     @property
     def formant_ceiling_hz(self) -> float | None:
-        return self.whole_recording.formant_ceiling_hz if self.whole_recording else None
+        if self.whole_recording is not None:
+            return self.whole_recording.formant_ceiling_hz
+        return self.per_vowel.formant_ceiling_hz if self.per_vowel else None
 
     @property
     def formant_dispersion_hz(self) -> float | None:
+        """Whole-recording baseline only; per-vowel aggregates are descriptive."""
         return self.whole_recording.formant_dispersion_hz if self.whole_recording else None
 
     @property
@@ -619,6 +626,14 @@ class FormantResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> FormantResult:
+        try:
+            return cls._from_dict(data)
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Invalid stored formants; treating section as unavailable: %s", exc)
+            return cls()
+
+    @classmethod
+    def _from_dict(cls, data: dict) -> FormantResult:
         available_modes = set(data.get("available_modes", []))
         has_flat_aggregate = all(key in data for key in ("f1_median", "f2_median"))
         has_flat_whole = all(
@@ -683,7 +698,7 @@ class FormantResult:
 class HarmonicityResult:
     """Harmonics-to-noise ratio (HNR) analysis results."""
 
-    mean_hnr_db: float
+    mean_hnr_db: float | None
 
     def to_dict(self) -> dict:
         return {"mean_hnr_db": self.mean_hnr_db}
@@ -785,21 +800,18 @@ class VoiceQualityResult:
         ``engine/voice_quality.py``).
 
         Otherwise dispatches on ``preferred_metric``, then falls back to the
-        quality-ordered chain (``residual_h1_db`` → ``h1_a3_db`` →
+        quality-ordered chain (``h1_a3_db`` →
         ``corrected_h1_h2_db`` → ``raw_h1_h2_db``) when ``preferred_metric``
         is ``None``.
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
-        if self.preferred_metric is not None:
+        if self.preferred_metric is not None and self.preferred_metric != "residual_h1":
             return {
-                "residual_h1": self.residual_h1_db,
                 "h1_a3": self.h1_a3_db,
                 "corrected_h1_h2": self.corrected_h1_h2_db,
                 "raw_h1_h2": self.raw_h1_h2_db,
             }[self.preferred_metric]
-        if self.residual_h1_db is not None:
-            return self.residual_h1_db
         if self.h1_a3_db is not None:
             return self.h1_a3_db
         if self.corrected_h1_h2_db is not None:
@@ -1019,8 +1031,8 @@ class VoiceQualityPerceptionResult:
             raise ValueError("model_name must be non-empty")
         if not self.model_version:
             raise ValueError("model_version must be non-empty")
-        if self.evidence_status != "externally_validated":
-            raise ValueError("voice-quality perception evidence_status is fixed")
+        if self.evidence_status not in {"externally_validated", "experimental", "descriptive"}:
+            raise ValueError("unsupported voice-quality perception evidence_status")
 
     def to_dict(self) -> dict:
         return {
@@ -1293,6 +1305,7 @@ class AnalysisResult:
     # field rehydrate with the default. ``from_dict`` degrades unknown
     # keys to the default rather than raising so a renamed/removed
     # profile in stored history does not crash downstream rendering.
+    analysis_method_version: str | dict[str, str] = "1"
     goal_profile: str = DEFAULT_PROFILE_KEY
     f0_tilt_coherence: F0TiltCoherence | None = None
     spectral_tilt: float | None = None
@@ -1336,6 +1349,7 @@ class AnalysisResult:
             "formants": self.formants.to_dict(),
             "harmonicity": self.harmonicity.to_dict(),
             "timestamp": self.timestamp,
+            "analysis_method_version": self.analysis_method_version,
         }
         if self.intensity is not None:
             result["intensity"] = self.intensity.to_dict()
@@ -1502,6 +1516,7 @@ class AnalysisResult:
             measurement_warnings=list(data.get("measurement_warnings", [])),
             metric_evidence=metric_evidence,
             goal_profile=raw_profile,
+            analysis_method_version=data.get("analysis_method_version", "1"),
             f0_tilt_coherence=f0_tilt_coherence,
             spectral_tilt=spectral_tilt,
             timestamp=data["timestamp"],

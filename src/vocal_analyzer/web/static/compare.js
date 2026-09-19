@@ -60,7 +60,7 @@
     // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
     // side's copy covers both takes.
     var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
-    var range = side[rangeKey];
+    var range = laneKey === "pitch" ? side[rangeKey] : null;
     if (range) {
       ["masculine", "androgynous", "feminine"].forEach(function (name) {
         var band = range[name];
@@ -213,8 +213,8 @@
       targetFor(this.model, "pitch"), palette
     );
     this._lane(
-      { key: "dispersion", y: 148, h: 78, label: "RESONANCE · formant dispersion (Hz)" },
-      seriesA, seriesB, targetFor(this.model, "resonance"), palette
+      { key: "dispersion", y: 148, h: 78, label: "RESONANCE · F1–F3 spacing (Hz)" },
+      seriesA, seriesB, null, palette
     );
   };
 
@@ -249,6 +249,7 @@
   }
 
   function deltaBadge(row) {
+    if (row.methodMismatch) return el("td", { class: "cmp-num text-fog2", text: "Method changed" });
     if (row.delta == null) return el("td", { class: "cmp-num mono text-fog2", text: "—" });
     var sign = row.delta > 0 ? "+" : "";
     // Direction, not arrow shape, colours the badge: mint (.delta-up) = toward
@@ -439,7 +440,9 @@
 
   function takeCard(model, key) {
     var side = model[key];
-    var verdict = L ? L.verdictText(side.metrics || []) : "";
+    var G = window.vaGenderPrefs;
+    var coding = G && G.effective ? G.effective("studio") : true;
+    var verdict = L ? L.verdictText(side.metrics || [], coding) : "";
     var meta = [key === "a" ? "Take A" : "Take B"];
     if (side.dateLabel) meta.push(side.dateLabel);
     var dur = formatClock(side.durationSeconds);
@@ -543,6 +546,10 @@
       takeCard(model, "a"),
       takeCard(model, "b"),
     ] }));
+    var changedMethods = C.methodMismatches(model.a, model.b);
+    if (changedMethods.length) {
+      host.appendChild(el("p", { class: "text-fog text-sm", text: "Analysis method changed: " + changedMethods.join(", ") + ". Affected measurements are not directly comparable." }));
+    }
     host.appendChild(overlayControl(model));
     host.appendChild(el("div", { class: "cmp-deltas mt-7", children: [
       el("p", { class: "kicker mb-3", text: "Headline deltas" }),
@@ -559,6 +566,12 @@
     syncSwitchButtons();
     updateTransport();
     return host;
+  }
+
+  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
+    window.vaGenderPrefs.subscribe(function () {
+      if (state) render(state.model);
+    });
   }
 
   window.VocalAnalyzerStudioCompare = {

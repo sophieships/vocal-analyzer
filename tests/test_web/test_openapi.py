@@ -19,3 +19,30 @@ def test_openapi_documents_v1_paths_only() -> None:
     assert "/api/v1/health" in paths
     assert "/api/health" not in paths
     assert all(path.startswith("/api/v1/") for path in paths if path.startswith("/api/"))
+
+
+def test_validation_schema_matches_wire_envelope() -> None:
+    from fastapi.testclient import TestClient
+
+    from vocal_analyzer.web.errors import ApiErrorEnvelope
+
+    app = create_app()
+    schema = app.openapi()
+    declared = schema["components"]["schemas"]["ApiErrorEnvelope"]
+    assert declared == ApiErrorEnvelope.model_json_schema()
+    count = 0
+    for path in schema["paths"].values():
+        for operation in path.values():
+            response = operation.get("responses", {}).get("422")
+            if response:
+                count += 1
+                assert response["content"]["application/json"]["schema"] == {
+                    "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+    assert count > 0
+    response = TestClient(app).get("/api/v1/sessions?limit=invalid")
+    assert response.status_code == 422
+    payload = response.json()
+    assert set(declared["required"]) <= payload.keys()
+    assert payload.keys() <= declared["properties"].keys()
+    assert ApiErrorEnvelope.model_validate(payload).code == "validation_failed"

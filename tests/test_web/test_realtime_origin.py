@@ -1,11 +1,13 @@
 """The realtime WebSocket origin allowlist (remote-exposure hardening).
 
 When the shared secret is configured, the realtime WebSocket accepts a
-handshake only from a same-origin page (or a header-less non-browser client).
+handshake only with the access key, from a same-origin page or non-browser client.
 With no secret it stays wide open, preserving the zero-config localhost path.
 """
 
 from __future__ import annotations
+
+import base64
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,26 +19,39 @@ WS_PATH = "/api/v1/realtime/ws"
 SECRET = "correct horse battery staple"
 # TestClient's default base_url is http://testserver, so the request Host is
 # "testserver" and a same-origin page would send Origin: http://testserver.
+AUTH = "vocal-auth." + base64.urlsafe_b64encode(SECRET.encode()).decode().rstrip("=")
 SAME_ORIGIN = "http://testserver"
 CROSS_ORIGIN = "https://evil.example"
 
 
 def _connect_ok(client: TestClient, headers: dict[str, str] | None) -> None:
     """A handshake that must be accepted — enter the context, then close."""
-    with client.websocket_connect(WS_PATH, headers=headers or {}) as ws:
+    with client.websocket_connect(
+        WS_PATH, headers=headers or {}, subprotocols=["vocal-realtime", AUTH]
+    ) as ws:
+        assert ws.accepted_subprotocol == "vocal-realtime"
         ws.close()
 
 
-def _connect_rejected(client: TestClient, headers: dict[str, str]) -> None:
-    """A refused handshake is accepted then closed with 1008 (policy violation).
+def _connect_rejected(
+    client: TestClient,
+    headers: dict[str, str] | None = None,
+    subprotocols: list[str] | None = None,
+) -> None:
+    """A refused handshake is accepted, then closed with policy code 1008.
 
-    Accept-then-close (rather than rejecting the handshake outright) is what
-    delivers the 1008 code to a browser's ``onclose`` — a pre-accept rejection
-    surfaces as an opaque 1006 the client cannot attribute to origin policy.
+    Only an accepted socket delivers a close code to a browser, so the connect
+    has to succeed: it is entered before ``pytest.raises`` — a handshake refused
+    ahead of the accept would raise there and fail the test — and the first
+    receive is what raises with 1008.
     """
     with (
+        client.websocket_connect(
+            WS_PATH,
+            headers=headers or {},
+            subprotocols=["vocal-realtime", AUTH] if subprotocols is None else subprotocols,
+        ) as ws,
         pytest.raises(WebSocketDisconnect) as excinfo,
-        client.websocket_connect(WS_PATH, headers=headers) as ws,
     ):
         ws.receive_text()
     assert excinfo.value.code == 1008
@@ -55,8 +70,7 @@ def test_secret_enabled_allows_same_origin() -> None:
 
 
 def test_secret_enabled_allows_missing_origin() -> None:
-    # Non-browser clients (the CLI, python-websockets, the other realtime tests)
-    # send no Origin header and must stay allowed.
+    # Non-browser clients omit Origin but must still offer the credential.
     with TestClient(create_app(shared_secret=SECRET)) as client:
         _connect_ok(client, headers=None)
 
@@ -71,11 +85,10 @@ def test_secret_enabled_rejects_opaque_origin() -> None:
         _connect_rejected(client, {"origin": "null"})
 
 
-def test_secret_enabled_allows_forwarded_host_match() -> None:
-    # A proxy that rewrites Host but forwards the browser-facing host in
-    # X-Forwarded-Host must not break a legitimate same-origin handshake.
+def test_secret_enabled_rejects_forged_forwarded_host_match() -> None:
+    # An attacker-controlled forwarded header must not bypass the real Host.
     with TestClient(create_app(shared_secret=SECRET)) as client:
-        _connect_ok(
+        _connect_rejected(
             client,
             {"origin": "https://phone.tail.ts.net", "x-forwarded-host": "phone.tail.ts.net"},
         )
@@ -87,3 +100,17 @@ def test_secret_enabled_forwarded_host_does_not_admit_cross_origin() -> None:
             client,
             {"origin": CROSS_ORIGIN, "x-forwarded-host": "phone.tail.ts.net"},
         )
+
+
+@pytest.mark.parametrize("protocols", [[], ["vocal-realtime"], ["vocal-auth.wrong"]])
+def test_secret_enabled_rejects_missing_or_wrong_credential(protocols: list[str]) -> None:
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        _connect_rejected(client, subprotocols=protocols)
+
+
+def test_secret_disabled_allows_missing_key_and_origin() -> None:
+    with (
+        TestClient(create_app(shared_secret=None)) as client,
+        client.websocket_connect(WS_PATH) as ws,
+    ):
+        ws.close()

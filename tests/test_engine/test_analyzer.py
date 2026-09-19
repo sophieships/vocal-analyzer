@@ -1,6 +1,7 @@
 """Tests for the analysis orchestrator."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1309,7 +1310,7 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
 
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
-    assert any("Voice-quality extraction" in w for w in result.measurement_warnings)
+    assert any("Harmonic voice-quality extraction" in w for w in result.measurement_warnings)
     assert any("Intensity measurement" in w for w in result.measurement_warnings)
 
 
@@ -1713,7 +1714,8 @@ def test_analyze_sound_tolerates_missing_spectral_tilt(
     result = analyze_sound(sine_200hz, file_path="test.wav")
 
     assert result.spectral_tilt is None
-    assert result.voice_quality is None
+    assert result.voice_quality is not None
+    assert result.voice_quality.preferred_value() is None
 
 
 def test_analyze_sound_nulls_spectral_tilt_when_raw_h1_h2_suppressed(
@@ -1738,11 +1740,11 @@ def test_analyze_sound_nulls_spectral_tilt_when_raw_h1_h2_suppressed(
     assert result.spectral_tilt is None
 
 
-def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
+def test_analyze_sound_skips_resonance_and_harmonics_below_16khz(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sample rates below 16 kHz must skip formant + voice-quality extraction."""
+    """Sample rates below 16 kHz skip formants and harmonics, but not complements."""
     monkeypatch.setattr(
         analyzer_module,
         "validate_audio",
@@ -1771,7 +1773,9 @@ def test_analyze_sound_skips_resonance_and_voice_quality_below_16khz(
     assert sentinel == {"formant_called": False, "voice_quality_called": False}
     assert result.formants.whole_recording is None
     assert result.formants.per_vowel is None
-    assert result.voice_quality is None
+    assert result.voice_quality is not None
+    assert result.voice_quality.preferred_value() is None
+    assert result.voice_quality.correction_failed is False
     assert result.spectral_tilt is None
     assert result.pitch.median > 0  # pitch still computed
     assert any("below 16 kHz" in w for w in result.measurement_warnings)
@@ -2497,31 +2501,140 @@ def test_evidence_speaker_similarity_defaults_to_disabled_when_no_reason() -> No
     assert evidence["speaker_similarity"].reasons == ("speaker_similarity_disabled",)
 
 
-def test_analyze_workspace_skips_voice_quality_extractors_when_correction_fails(
-    sine_200hz_workspace, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """When voice-quality correction returns None, the dependent extractors
-    (CPPS/LTAS/perturbation) must not run — their output would only be
-    discarded, so running them wastes work."""
-    calls: list[str] = []
+@pytest.mark.parametrize("median", [0.0, 9_000.0])
+def test_complements_survive_invalid_harmonic_pitch(sine_200hz_workspace, median) -> None:
+    workspace = replace(
+        sine_200hz_workspace,
+        pitch_result=replace(sine_200hz_workspace.pitch_result, median=median),
+    )
+    result = analyze_workspace(workspace)
+    quality = result.voice_quality
+    assert quality is not None
+    assert quality.raw_h1_h2_db is None
+    assert quality.corrected_h1_h2_db is None
+    assert quality.preferred_value() is None
+    for field in (
+        "cpps_db",
+        "alpha_ratio_db",
+        "hammarberg_index_db",
+        "spectral_slope_db_per_oct",
+        "jitter_local_percent",
+        "shimmer_local_percent",
+    ):
+        assert getattr(quality, field) is not None, field
+    assert result.metric_evidence["voice_quality"].confidence == "unavailable"
+    assert VoiceQualityResult.from_dict(quality.to_dict()) == quality
+    for field in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"):
+        assert result.analysis_method_version[field] == "2"
 
-    monkeypatch.setattr(analyzer_module, "extract_corrected_voice_quality", lambda *a, **k: None)
 
-    def _record(name):
-        def _fn(*_args, **_kwargs):
-            calls.append(name)
-            return None
 
-        return _fn
+def test_complements_keep_individual_failures_missing(sine_200hz_workspace, monkeypatch) -> None:
+    workspace = replace(
+        sine_200hz_workspace,
+        pitch_result=replace(sine_200hz_workspace.pitch_result, median=0.0),
+        effective_pitch_ceiling_hz=sine_200hz_workspace.effective_pitch_floor_hz,
+    )
+    monkeypatch.setattr(analyzer_module, "extract_cpps", lambda *_: None)
+    result = analyze_workspace(workspace)
+    quality = result.voice_quality
+    assert quality is not None
+    assert quality.cpps_db is None
+    assert quality.jitter_local_percent is None
+    assert quality.shimmer_local_percent is None
+    assert quality.alpha_ratio_db is not None
 
-    monkeypatch.setattr(analyzer_module, "extract_cpps", _record("cpps"))
-    monkeypatch.setattr(analyzer_module, "extract_ltas_measures", _record("ltas"))
-    monkeypatch.setattr(analyzer_module, "extract_perturbation_measures", _record("perturbation"))
 
-    result = analyze_workspace(sine_200hz_workspace, config=AnalysisConfig())
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("pitch_floor", 0),
+        ("pitch_floor", 39),
+        ("pitch_floor", 601),
+        ("pitch_ceiling", 99),
+        ("pitch_ceiling", 1201),
+        ("pitch_floor", float("nan")),
+        ("pitch_ceiling", float("inf")),
+    ],
+)
+def test_config_rejects_unsupported_pitch_bounds(field, value):
+    with pytest.raises(ValueError, match=field):
+        AnalysisConfig(**{field: value})
 
-    assert result.voice_quality is None
-    assert calls == []
-    # The metric-evidence reason code for a missing voice-quality object is
-    # still emitted — the guard doesn't swallow it.
-    assert "voice_quality" in result.metric_evidence
+
+def test_config_rejects_inverted_pitch_window():
+    with pytest.raises(ValueError, match="greater than"):
+        AnalysisConfig(pitch_floor=300, pitch_ceiling=300)
+
+
+def test_completely_unavailable_voice_quality_stays_missing(sine_200hz_workspace, monkeypatch):
+    for name in (
+        "extract_corrected_voice_quality",
+        "extract_cpps",
+        "extract_ltas_measures",
+        "extract_perturbation_measures",
+    ):
+        monkeypatch.setattr(analyzer_module, name, lambda *args, **kwargs: None)
+    assert analyze_workspace(sine_200hz_workspace).voice_quality is None
+
+
+def test_unavailable_hnr_survives_all_output_surfaces(sine_200hz, monkeypatch):
+    from io import StringIO
+
+    from rich.console import Console
+
+    from vocal_analyzer.cli import display
+    from vocal_analyzer.cli.html_report import render_html
+    from vocal_analyzer.models.results import AnalysisResult, HarmonicityResult
+    from vocal_analyzer.perception.features import export_feature_vector
+    from vocal_analyzer.summaries.metric_registry import (
+        build_metric_displays,
+        metric_display_to_dict,
+    )
+
+    monkeypatch.setattr(analyzer_module, "extract_hnr", lambda *a, **k: HarmonicityResult(None))
+    result = analyze_sound(
+        sine_200hz,
+        config=AnalysisConfig(
+            adaptive_pitch=False,
+            optimize_formant_ceiling=False,
+            enable_voice_quality_perception=False,
+        ),
+    )
+    assert result.harmonicity.mean_hnr_db is None
+    reasons = ("no_valid_harmonicity_frames",)
+    assert result.metric_evidence["harmonicity"].reasons == reasons
+    restored = AnalysisResult.from_dict(result.to_dict())
+    assert restored.harmonicity.mean_hnr_db is None
+    assert restored.metric_evidence["harmonicity"].reasons == reasons
+    metric = next(m for m in build_metric_displays(restored) if m.key == "hnr_db")
+    payload = metric_display_to_dict(metric)
+    assert payload["value"] is None
+    assert payload["formatted_value"] == "unavailable"
+    assert payload["extras"]["confidence_reasons"] == list(reasons)
+    assert "<dt>HNR</dt><dd>unavailable</dd>" in render_html(restored, "summary")
+    assert "**HNR:** unavailable" in display.render_markdown(restored, "summary")
+    output = StringIO()
+    monkeypatch.setattr(display, "console", Console(file=output, width=200))
+    display.render_analysis(restored, "summary")
+    assert "HNR unavailable" in output.getvalue()
+    vector = export_feature_vector(restored)
+    assert np.isnan(vector.values[vector.names.index("hnr_mean_db")])
+
+@pytest.mark.parametrize("whole", [True, False])
+def test_per_vowel_method_version_does_not_relabel_whole_recording(
+    sine_200hz, monkeypatch, whole
+):
+    from vocal_analyzer.engine.method_versions import method_version
+    from vocal_analyzer.models.results import FormantAggregate, PerVowelFormantAnalysis
+
+    formants = FormantResult(
+        whole_recording=WholeRecordingFormantAnalysis(400, 1500, 2500, 10) if whole else None,
+        per_vowel=PerVowelFormantAnalysis(FormantAggregate(450, 1550, 2550)),
+    )
+    monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
+    result = analyze_sound(sine_200hz, file_path="test.wav")
+    versions = result.analysis_method_version
+    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    assert method_version(versions, "formants.f1_median") == ("1" if whole else "2")
+    assert method_version(versions, "formant_dispersion_hz") == "1"

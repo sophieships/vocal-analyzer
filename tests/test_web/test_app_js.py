@@ -35,6 +35,40 @@ def _extract_function_source(source: str, signature: str) -> str:
 
 
 @pytest.mark.requires_node
+def test_compare_reads_method_versions_from_saved_analysis() -> None:
+    source = APP_JS_PATH.read_text()
+    helpers = "\n".join([
+        _extract_function_source(source, "function metricValue(result, key)"),
+        _extract_function_source(source, "function sessionModel(id, payload)"),
+    ])
+    logic = Path("src/vocal_analyzer/web/static/compare-logic.js").read_text()
+    script = f"""
+      globalThis.window = globalThis;
+      window.vaRecFormat = {{dateLabel: () => 'today'}};
+      window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
+      {helpers}
+      {logic}
+      const old = sessionModel('old', {{result: {{analysis: {{}}}}}});
+      const current = sessionModel('new', {{result: {{analysis: {{
+        analysis_method_version: {{corrected_h1_h2_db: '2'}}
+      }}}}}});
+      console.log(JSON.stringify({{
+        legacy: old.analysis_method_version,
+        current: current.analysis_method_version,
+        changed: vaCompareLogic.methodMismatches(old, current)
+      }}));
+    """
+    completed = subprocess.run(
+        ["node", "-e", script], check=True, capture_output=True, text=True
+    )
+    assert json.loads(completed.stdout) == {
+        "legacy": "1",
+        "current": {"corrected_h1_h2_db": "2"},
+        "changed": ["corrected_h1_h2_db"],
+    }
+
+
+@pytest.mark.requires_node
 def test_load_results_preserves_partial_results_when_summary_render_fails() -> None:
     result = _run_load_results_scenario(
         {
@@ -241,7 +275,7 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "new AudioCtor()" in source
     assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
     assert "new AudioWorkletNode(" in source
-    assert "new WebSocket(window.apiClient.realtimeWebSocket())" in source
+    assert "new WebSocket(window.apiClient.realtimeWebSocket(), protocols)" in source
     assert "sendPacket(event.data.buffer)" in source
     assert "STOP_HINT_MS" in source
     assert "STOP_TIMEOUT_MS" in source
@@ -1052,3 +1086,49 @@ def test_transport_meta_built_from_stored_result() -> None:
     assert result["integerKhz"] == "48 kHz"
     assert result["listDuration"] == "1:01"
     assert result["empty"] == "analyzed locally"
+
+
+@pytest.mark.requires_node
+def test_submissions_read_fresh_shared_settings() -> None:
+    source = APP_JS_PATH.read_text()
+    functions = "\n".join(
+        _extract_function_source(source, signature)
+        for signature in (
+            "async function collectSettingsObject()",
+            "async function appendSettingsToFormData(formData)",
+            "async function getRealtimeConfig()",
+        )
+    )
+    script = (
+        functions
+        + r"""
+const assert = require('node:assert/strict');
+let settings = {pitch_floor: 80, pitch_ceiling: 500, formant_mode: 'per_vowel',
+  adaptive_pitch: false, optimize_formant_ceiling: true, model: 'small', backend: 'auto',
+  goal_profile: 'androgynous_reference', sibilant_method: 'off', alignment_backend: 'mfa',
+  alignment_language: 'en', speaker_similarity_method: 'cosine', speaker_reference: 'voice'};
+global.window = {apiClient: {getConfig: () => '/config'}};
+global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {...settings}})});
+(async () => {
+  const upload = new FormData();
+  await appendSettingsToFormData(upload);
+  const rerun = new FormData();
+  await appendSettingsToFormData(rerun);
+  assert.deepEqual([...upload], [...rerun]);
+  const live = await getRealtimeConfig();
+  for (const [key, value] of Object.entries(settings)) {
+    assert.equal(live[key], value);
+    assert.equal(upload.get(key), String(value));
+  }
+  settings.model = 'medium';
+  const next = new FormData();
+  await appendSettingsToFormData(next);
+  assert.equal(next.get('model'), 'medium');
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+    )
+    subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
+    for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
+        assert "await appendSettingsToFormData(formData)" in _extract_function_source(
+            source, signature
+        )

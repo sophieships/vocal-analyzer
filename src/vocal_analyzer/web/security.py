@@ -15,10 +15,8 @@ Two cheap, independent defences, both gated on the secret being configured:
   header forces a CORS preflight the app never satisfies, and the secret
   authenticates non-browser callers on the tailnet. Read-only routes stay open.
 
-- **The realtime WebSocket** enforces a same-origin check (see
-  ``is_same_origin_websocket``) — browsers cannot attach custom headers to a
-  ``WebSocket`` handshake, so the header guard cannot cover it; an origin
-  allowlist blocks cross-site WebSocket hijacking instead.
+- **The realtime WebSocket** requires the key in a credential subprotocol
+  and enforces same-origin admission for browser clients.
 
 The secret is read from the ``VOCAL_WEB_SECRET`` environment variable rather
 than ``config.toml``: it is a credential, and the deployment already installs
@@ -31,6 +29,7 @@ API payload.
 
 from __future__ import annotations
 
+import base64
 import hmac
 import logging
 import os
@@ -95,7 +94,7 @@ def log_guard_posture(secret: str | None) -> None:
         logger.info(
             "Shared-secret write guard ENABLED — mutating /api/ routes "
             "require the %s header; the realtime WebSocket is same-origin "
-            "only.",
+            "only and requires the access key.",
             AUTH_HEADER,
         )
 
@@ -108,7 +107,7 @@ def secret_matches(provided: str | None, expected: str) -> bool:
     """
     if provided is None:
         return False
-    return hmac.compare_digest(provided, expected)
+    return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
 def is_mutating_api_request(method: str, path: str) -> bool:
@@ -120,11 +119,7 @@ def is_mutating_api_request(method: str, path: str) -> bool:
     return method.upper() in MUTATING_METHODS and path.startswith(API_PATH_PREFIX)
 
 
-def is_same_origin_websocket(
-    origin: str | None,
-    host: str | None,
-    forwarded_host: str | None = None,
-) -> bool:
+def is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
     """Whether a WebSocket handshake may proceed under the origin allowlist.
 
     - No ``Origin`` header → allow. Non-browser clients (the CLI, tests,
@@ -132,13 +127,6 @@ def is_same_origin_websocket(
       only a first-party page reaches the equality branches.
     - ``Origin`` host:port equals the request ``Host`` → allow (same-origin,
       including behind ``tailscale serve`` which forwards the tailnet Host).
-    - ``Origin`` host:port equals the first ``X-Forwarded-Host`` value → allow.
-      Some proxies (a Docker port-map, reverse-proxy setups that pin
-      ``proxy_set_header Host`` to the upstream) rewrite ``Host`` to the
-      backend's own address while preserving the browser-facing host in
-      ``X-Forwarded-Host`` — without this fallback those legitimate
-      same-origin handshakes would be rejected. The header can carry a
-      comma-separated chain; the first entry is the client-facing host.
     - Anything else (a cross-site page, or an opaque ``"null"`` origin) → deny.
     """
     if not origin:
@@ -146,13 +134,7 @@ def is_same_origin_websocket(
     origin_netloc = urlsplit(origin).netloc
     if not origin_netloc:
         return False
-    if host and origin_netloc == host:
-        return True
-    if forwarded_host:
-        first = forwarded_host.split(",", 1)[0].strip()
-        if first and origin_netloc == first:
-            return True
-    return False
+    return bool(host and origin_netloc == host)
 
 
 def add_shared_secret_middleware(app: FastAPI, secret: str) -> None:
@@ -192,3 +174,10 @@ def add_shared_secret_middleware(app: FastAPI, secret: str) -> None:
                     )
                 )
         return await call_next(request)
+
+
+def websocket_secret_matches(protocols: list[str], expected: str) -> bool:
+    """Compare a base64url UTF-8 credential without echoing it to the client."""
+    token = base64.urlsafe_b64encode(expected.encode("utf-8")).decode("ascii").rstrip("=")
+    expected_protocol = "vocal-auth." + token
+    return any(secret_matches(protocol, expected_protocol) for protocol in protocols)

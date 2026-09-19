@@ -819,3 +819,55 @@ def test_sweep_quietly_removes_an_empty_legacy_queue(tmp_path: Path) -> None:
     store.sweep_orphan_job_dirs()
 
     assert not (tmp_path / "jobs" / ".delete-tombstones").exists()
+
+
+def test_session_headlines_preserve_method_version(tmp_path):
+    store = JobStore(tmp_path)
+    job = store.create(Job.new(id="methods", input={}, label="Methods"))
+    version = {"corrected_h1_h2_db": "2"}
+    result = {**_HEADLINE_RESULT, "analysis": {"analysis_method_version": version}}
+    store.update(job.id, status="done", phase="done", result=result)
+    sessions, _ = store.list_session_headlines(kind="analyze", status="done", label_set=True)
+    assert sessions[0].analysis_method_version == version
+    assert store.get(job.id).result["analysis"]["analysis_method_version"] == version
+    assert JobStore(tmp_path).list_session_headlines(
+        kind="analyze", status="done", label_set=True
+    )[0][0].analysis_method_version == version
+
+
+def test_create_collision_preserves_all_original_artifacts(tmp_path):
+    store = JobStore(tmp_path)
+    job = _done_session(store, "collision")
+    audio = store.artifact_path(job.id, "voice.wav")
+    audio.write_bytes(b"original audio")
+    before = {p.name: p.read_bytes() for p in audio.parent.iterdir()}
+    with pytest.raises(sqlite3.IntegrityError):
+        store.create(Job.new(id=job.id).with_updates(result={"replacement": True}))
+    assert store.get(job.id).label == job.label
+    assert before == {p.name: p.read_bytes() for p in audio.parent.iterdir()}
+
+
+def test_job_ids_use_full_uuid():
+    import uuid
+    job = Job.new()
+    assert len(job.id) == 32
+    assert uuid.UUID(hex=job.id).hex == job.id
+
+
+def test_reads_do_not_wait_on_a_held_write_transaction(tmp_path: Path) -> None:
+    """A reader must not need SQLite's writer reservation.
+
+    A single held write transaction would otherwise stall every read past
+    busy_timeout and raise "database is locked".
+    """
+    store = JobStore(tmp_path)
+    _done_session(store, "readable")
+    writer = sqlite3.connect(tmp_path / "jobs.db")
+    writer.execute("BEGIN IMMEDIATE")
+    writer.execute("UPDATE jobs SET message = ? WHERE id = ?", ("in flight", "readable"))
+    try:
+        assert store.get("readable").label == "voice.wav"
+        assert [job.id for job in store.list()[0]] == ["readable"]
+    finally:
+        writer.rollback()
+        writer.close()

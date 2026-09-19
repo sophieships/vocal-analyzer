@@ -267,7 +267,7 @@ def test_summary_tracking_only_profile_emits_value_only_lead() -> None:
     summary = generate_summary(result)
     assert "None-labeled" not in summary
     assert "Your median F0 is 180 Hz." in summary
-    assert "tracking-only profile is active" in summary.lower()
+    assert "values are shown without a reference-band overlay" in summary.lower()
     assert "without a reference-band overlay" in summary
     # Classification phrasing must be absent from the lead paragraph.
     assert "falls within the current" not in summary
@@ -287,7 +287,7 @@ def test_summary_tracking_only_profile_omits_dispersion_when_absent() -> None:
     summary = generate_summary(result)
     assert "Your median F0 is 180 Hz." in summary
     assert "formant dispersion" not in summary.lower()
-    assert "tracking-only profile is active" in summary.lower()
+    assert "values are shown without a reference-band overlay" in summary.lower()
 
 
 def test_summary_masculine_reference_uses_classification_lead() -> None:
@@ -296,7 +296,7 @@ def test_summary_masculine_reference_uses_classification_lead() -> None:
     result.goal_profile = "masculine_reference"
     summary = generate_summary(result)
     assert "falls within the current" in summary
-    assert "tracking-only profile is active" not in summary.lower()
+    assert "values are shown without a reference-band overlay" not in summary.lower()
 
 
 def test_summary_profile_override_drives_classification_language() -> None:

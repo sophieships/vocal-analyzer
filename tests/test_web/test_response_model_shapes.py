@@ -1,8 +1,8 @@
 """Golden parsed-JSON shapes for routes gaining response models in #398.
 
-These literals deliberately describe the pre-migration wire contract. Keep them
-unchanged while response models are introduced: a model that adds, omits, or
-renames a key must fail here even if its generated schema looks plausible.
+These literals pin the wire contract, including deliberate additive fields for
+resolved analysis settings and persisted Practice scoring. Unintended added,
+omitted, or renamed keys must fail even if the schema looks plausible.
 """
 
 from __future__ import annotations
@@ -68,6 +68,21 @@ CONFIG_BODY = {
     "goal_profile": "androgynous_reference",
     "show_classification": False,
     "capabilities": {"transcription": {"mlx": True}},
+    "analysis_settings": {
+        "pitch_floor": 75.0,
+        "pitch_ceiling": 600.0,
+        "formant_mode": "both",
+        "adaptive_pitch": True,
+        "optimize_formant_ceiling": True,
+        "goal_profile": "androgynous_reference",
+        "sibilant_method": "energy",
+        "speaker_similarity_method": "off",
+        "speaker_reference": None,
+        "model": "small",
+        "backend": "mlx",
+        "alignment_backend": "transcript",
+        "alignment_language": "en",
+    },
 }
 
 
@@ -196,6 +211,10 @@ PRACTICE_BODY = {
     "duration_seconds": 12.5,
     "percent_in_target": 72.0,
     "exercise": None,
+    "exercise_id": None,
+    "exercise_adherence": None,
+    "dispersion_estimator": None,
+    "retention_dropped_count": 0,
     "median_pitch_hz": None,
     "median_dispersion_hz": None,
     "target_low": None,

@@ -104,12 +104,12 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(
   tr._laneBand(ranges, null),
-  { low: 165, high: 255, name: 'feminine' }
+  null
 );
 assert.deepStrictEqual(
   tr._laneBand(ranges, { low: 145, high: null }),
-  { low: 165, high: 255, name: 'feminine' },
-  'half-open target band falls back'
+  null,
+  'incomplete target has no shading'
 );
 assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
 
@@ -164,6 +164,61 @@ assert.notDeepStrictEqual([tr2.viewStart, tr2.viewEnd], viewAt20, 'pan moves the
 canvas2.getBoundingClientRect = () => ({ width: 800, height: 0, left: 0, top: 0 });
 tr2._resize();
 assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samples');
+
+// The resonance lane paints: its contour rides the dispersion range's scale and
+// its axis reads as neutral round numbers, because the reference bands set the
+// scale only and never judge this estimator (#520). Render into a recording
+// context (gender coding resolves ON here — no resolver is installed) and read
+// back what landed in the lane.
+const drawn = [];
+const recordingCtx = new Proxy({}, {
+  get: (_t, name) => (...args) => { drawn.push([name, args]); },
+  set: () => true,
+});
+const dispRange = {
+  masculine: { low: 800, high: 1000 },
+  androgynous: { low: 1000, high: 1050 },
+  feminine: { low: 1050, high: 1300 },
+};
+const trDisp = new TimelineRenderer({
+  getContext: () => recordingCtx,
+  getBoundingClientRect: () => ({ width: 400, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+trDisp.setData(
+  {
+    duration: 12,
+    pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
+    // (F3 - F1) / 2 = 1000 Hz throughout, so every contour vertex shares one y.
+    formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
+  },
+  { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
+    formant_dispersion: dispRange }
+);
+const disp = trDisp.tracks.disp;
+const pad = (dispRange.feminine.high - dispRange.masculine.low) * 0.08;
+const scaleLo = dispRange.masculine.low - pad, scaleHi = dispRange.feminine.high + pad;
+const dispY = disp.y + disp.h - ((1000 - scaleLo) / (scaleHi - scaleLo)) * disp.h;
+const contourYs = drawn.filter(([n]) => n === 'quadraticCurveTo').map(([, a]) => a[3]);
+assert.ok(
+  contourYs.filter((y) => Math.abs(y - dispY) < 1e-9).length > 1,
+  'the resonance lane strokes its contour on the dispersion range scale'
+);
+const dispLabels = drawn
+  .filter(([n, a]) => n === 'fillText' && a[1] === trDisp.plotX0 - 4
+    && a[2] >= disp.y && a[2] <= disp.y + disp.h)
+  .map(([, a]) => Number(a[0]));
+assert.deepStrictEqual(
+  dispLabels.sort((a, b) => a - b),
+  [800, 900, 1000, 1100, 1200, 1300],
+  'the resonance axis is labelled with round numbers, not the band edges'
+);
+assert.strictEqual(
+  drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= disp.y && a[1] < disp.y + disp.h).length,
+  0,
+  'the resonance lane shades no band'
+);
 
 // _codingOn: the axis follows the shared gender-coding resolver. Unknown
 // (resolver absent or /config unanswered) stays ON so the reference-edge ticks

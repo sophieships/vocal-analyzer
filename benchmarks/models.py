@@ -274,6 +274,7 @@ class VoiceQualityPayload(TypedDict, total=False):
 class AnalysisPayload(TypedDict):
     """Serialized analysis result payload stored in benchmark rows."""
 
+    analysis_method_version: NotRequired[str | dict[str, str]]
     audio_info: AudioInfoPayload
     pitch: PitchPayload
     formants: FormantPayload

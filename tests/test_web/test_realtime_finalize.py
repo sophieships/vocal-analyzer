@@ -41,7 +41,7 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
     store = JobStore(tmp_path / "jobs")
     submitted: list[tuple[object, tuple]] = []
 
-    def submit_spy(fn, *args):
+    def submit_spy(fn, *args, **kwargs):
         submitted.append((fn, args))
         return SimpleNamespace(result=lambda: None)
 
@@ -153,7 +153,7 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
     store = JobStore(tmp_path / "jobs")
     submitted: list[tuple[object, tuple]] = []
 
-    def submit_spy(fn, *args):
+    def submit_spy(fn, *args, **kwargs):
         submitted.append((fn, args))
         return SimpleNamespace(result=lambda: None)
 

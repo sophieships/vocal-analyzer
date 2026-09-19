@@ -6,6 +6,7 @@ from vocal_analyzer.web.dto._base import BaseDTO
 
 
 class AppConfigView(BaseDTO):
+    analysis_settings: dict[str, object]
     whisper_model: str
     whisper_backend: str
     supported_models: tuple[str, ...]

@@ -3,6 +3,8 @@
 import dataclasses
 from pathlib import Path
 
+import pytest
+
 from vocal_analyzer.cli.analyze_cmd import _derive_md_path
 from vocal_analyzer.cli.display import (
     BAR_WIDTH,
@@ -14,7 +16,13 @@ from vocal_analyzer.cli.display import (
     render_markdown,
     safe_strftime,
 )
-from vocal_analyzer.models.ranges import MetricRanges, Range
+from vocal_analyzer.models.profiles import (
+    BUILTIN_PROFILES,
+    BandOverride,
+    get_profile,
+    resolve_effective_profile,
+)
+from vocal_analyzer.models.ranges import PITCH_RANGES, MetricRanges, Range
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -32,7 +40,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.summaries.interpreter import generate_summary
-from vocal_analyzer.summaries.metric_registry import build_metric_displays
+from vocal_analyzer.summaries.metric_registry import build_metric_displays, metric_display_to_dict
 
 
 def _make_result(
@@ -975,9 +983,7 @@ def test_render_range_bar_stays_bar_width_on_real_ranges() -> None:
     assert len(bar.plain) == BAR_WIDTH
 
 
-def test_render_analysis_hides_band_language_when_classification_off(
-    capsys, monkeypatch
-) -> None:
+def test_render_analysis_hides_band_language_when_classification_off(capsys, monkeypatch) -> None:
     """Hidden-classification metrics render values but no band legend/labels."""
     from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 
@@ -1004,3 +1010,62 @@ def test_render_analysis_shows_band_legend_when_classification_on(capsys) -> Non
     render_analysis(result, "summary text", metrics=build_metric_displays(result))
 
     assert "Reference bands" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("key", BUILTIN_PROFILES)
+@pytest.mark.parametrize("coding", [True, False])
+@pytest.mark.parametrize("custom", [True, False])
+def test_presentation_matrix_across_cli_and_json(key, coding, custom):
+    profile = resolve_effective_profile(
+        get_profile(key),
+        {"pitch": BandOverride(150, 220)} if custom else {},
+        show_classification=coding,
+    )
+    band = profile.target_bands.get("pitch")
+    values = [152] if band is None else [band.low - 0.01, band.low, band.high, band.high + 0.01]
+    for value in values:
+        result = _make_result(pitch_median=value)
+        result.goal_profile = key
+        metrics = build_metric_displays(result, goal_profile=profile)
+        pitch = next(m for m in metrics if m.key == "f0")
+        payload = metric_display_to_dict(pitch)
+        assert payload["classification"] == (
+            PITCH_RANGES.classify(value) if profile.classify_metrics else ""
+        )
+        assert pitch.extras["target_state"] == profile.target_state("pitch", value)
+        summary = generate_summary(result, profile=profile)
+        with console.capture() as capture:
+            render_analysis(result, summary, metrics=metrics)
+            render_comparison("before", _make_result(250), "after", result, goal_profile=profile)
+            render_history(
+                [{"date": "2026-09-19", "pitch_median": value, "hnr": 20}], goal_profile=profile
+            )
+        if not profile.classify_metrics:
+            output = capture.get().lower()
+            assert all(word not in output for word in ("masculine", "feminine", "androgynous"))
+
+
+def test_masculine_comparison_progress_is_green(monkeypatch):
+    printed = []
+    monkeypatch.setattr(console, "print", lambda value=None: printed.append(value))
+    render_comparison(
+        "before",
+        _make_result(200),
+        "after",
+        _make_result(120),
+        goal_profile=get_profile("masculine_reference"),
+    )
+    table = next(item for item in printed if hasattr(item, "columns"))
+    assert "[green]▼" in next(iter(table.columns[3]._cells))
+
+
+def test_pitch_range_matches_registry_in_all_reports():
+    from vocal_analyzer.cli.html_report import render_html
+
+    result = _make_result()
+    result.pitch.min = 123.45
+    result.pitch.max = 234.56
+    value = next(m.formatted_value for m in build_metric_displays(result) if m.key == "pitch_range")
+    assert value == "123-235 Hz"
+    assert f"**Range:** {value}" in render_markdown(result, "summary")
+    assert f"<dt>Range</dt><dd>{value}</dd>" in render_html(result, "summary")

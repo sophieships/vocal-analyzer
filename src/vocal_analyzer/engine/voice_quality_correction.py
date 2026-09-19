@@ -1,34 +1,14 @@
-"""Correction-stage helpers and the public voice-quality extraction API.
+"""Formant-corrected harmonic differences and preferred-metric selection.
 
-Formant-corrected H1-H2 / H1-A3 assembly, residual H1* wiring (Chai &
-Garellek 2022), and the preferred-metric selection that composes them into a
-``VoiceQualityResult`` live here, split out of :mod:`voice_quality` to keep
-that module focused on the low-level harmonic-correction/FFT-peak primitives
-it still owns, plus CPPS and whole-recording spectral tilt.
+Correction primitives are resolved lazily from voice_quality to avoid a circular
+import and keep the established test patch points. Residual H1* is retired:
+there are no validated population coefficients, and a within-recording refit
+cannot preserve the source-level information the original measure requires.
 
-This module reaches back to :mod:`voice_quality` for the formant-correction
-primitives (``_peak_amplitude_db``, ``_extract_median_formants``,
-``_extract_median_bandwidths``, ``_correct_harmonic_amplitude``) and the
-residual-H1* per-frame helpers (``_extract_per_frame_h1_star_and_rms``,
-``_compute_residual_h1_star``), each via a lazy, function-body-local import.
-That lazy edge is load-bearing for two reasons. Structurally it avoids an
-import-time cycle: :mod:`voice_quality` eagerly imports this module, so a
-top-level import back would be circular (the same reason
-:mod:`voice_quality_spectra` imports lazily). Additionally, the test suite
-monkeypatches most of these names by string target on :mod:`voice_quality`
-(e.g. ``"vocal_analyzer.engine.voice_quality._peak_amplitude_db"``), so
-resolving them lazily against that module at call time keeps the patch
-observable regardless of which module defines the caller.
-``_compute_residual_h1_star`` is the exception -- the tests import and call
-it directly rather than patching it -- but it is grouped with
-``_extract_per_frame_h1_star_and_rms`` in the same lazy import for
-consistency and to stay patch-safe if that ever changes.
-
-:mod:`voice_quality` imports ``extract_corrected_voice_quality`` from this
-module normally (higher-level -> helpers) and re-imports it at the top to
-keep its own public/test-facing surface unchanged. This module's only
-references back to :mod:`voice_quality` are the lazy imports described above,
-so the import edge stays one-directional at load time.
+The Iseli resonator gain depends on the sample rate it is evaluated at, so the
+correction always uses ``PREPROCESS_TARGET_HZ``. At a recording's own rate,
+typical formants and bandwidths move the H1*-A3 correction by 1.7-2.5 dB
+between 16 and 44.1 kHz, well past the 1.0 dB benchmark tolerance.
 """
 
 from __future__ import annotations
@@ -39,6 +19,7 @@ from math import isfinite
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
 from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 logger = logging.getLogger(__name__)
@@ -119,6 +100,7 @@ def _compute_h1_a3(
                     (f2_median, b2_median),
                     (f3_median, b3_median),
                 ],
+                sample_rate_hz=PREPROCESS_TARGET_HZ,
             )
             if corrected_a3_amplitude_db is not None:
                 h1_a3_db = round(
@@ -139,13 +121,11 @@ def _compute_corrected_h1_h2_and_h1_a3(
     search_radius_hz: float,
     raw_h1_amplitude_db: float | None,
     raw_h2_amplitude_db: float | None,
-) -> tuple[list[tuple[float | None, float | None]], float | None, float | None]:
+) -> tuple[float | None, float | None]:
     """Apply Iseli-Alwan formant correction to H1/H2 (and derive H1-A3).
 
-    Returns ``(formant_pairs, corrected_h1_h2_db, h1_a3_db)`` where
-    ``formant_pairs`` is the median F1/F2 (frequency, bandwidth) list that the
-    residual-H1* stage reuses. Propagates ``parselmouth.PraatError`` from the
-    underlying Praat formant/spectrum calls.
+    Returns ``(corrected_h1_h2_db, h1_a3_db)``. Propagates
+    ``parselmouth.PraatError`` from the underlying Praat formant/spectrum calls.
     """
     # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import (
@@ -162,11 +142,13 @@ def _compute_corrected_h1_h2_and_h1_a3(
         raw_h1_amplitude_db,
         pitch_median_hz,
         formant_pairs,
+        sample_rate_hz=PREPROCESS_TARGET_HZ,
     )
     corrected_h2_amplitude_db = _correct_harmonic_amplitude(
         raw_h2_amplitude_db,
         second_harmonic_hz,
         formant_pairs,
+        sample_rate_hz=PREPROCESS_TARGET_HZ,
     )
     corrected_h1_h2_db = (
         round(corrected_h1_amplitude_db - corrected_h2_amplitude_db, 2)
@@ -183,30 +165,7 @@ def _compute_corrected_h1_h2_and_h1_a3(
         nyquist_hz=nyquist_hz,
         search_radius_hz=search_radius_hz,
     )
-    return formant_pairs, corrected_h1_h2_db, h1_a3_db
-
-
-def _extract_residual_h1(
-    sound: parselmouth.Sound,
-    voiced_times: np.ndarray,
-    formant_pairs: list[tuple[float | None, float | None]],
-    *,
-    pitch_median_hz: float,
-) -> float | None:
-    """Return the residual H1* speaker summary (Chai & Garellek 2022) or None."""
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import (
-        _compute_residual_h1_star,
-        _extract_per_frame_h1_star_and_rms,
-    )
-
-    h1_star_frames, rms_frames = _extract_per_frame_h1_star_and_rms(
-        sound,
-        pitch_median_hz,
-        voiced_times,
-        formant_pairs,
-    )
-    return _compute_residual_h1_star(h1_star_frames, rms_frames)
+    return corrected_h1_h2_db, h1_a3_db
 
 
 def _raw_only_result(
@@ -243,21 +202,18 @@ def _assemble_corrected_result(
     raw_h1_h2_db: float | None,
     corrected_h1_h2_db: float | None,
     h1_a3_db: float | None,
-    residual_h1_db: float | None,
     pitch_median_hz: float,
 ) -> VoiceQualityResult | None:
     """Pick the preferred metric and assemble the full VoiceQualityResult.
 
-    Preference ladder: ``residual_h1`` -> ``h1_a3`` -> ``corrected_h1_h2`` ->
+    Preference ladder: ``h1_a3`` -> ``corrected_h1_h2`` ->
     ``raw_h1_h2`` (the last only at or below the high-F0 suppression threshold).
     """
     # Imported lazily; see module docstring.
     from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 
     preferred_metric: PreferredMetricName | None = None
-    if residual_h1_db is not None:
-        preferred_metric = "residual_h1"
-    elif h1_a3_db is not None:
+    if h1_a3_db is not None:
         preferred_metric = "h1_a3"
     elif corrected_h1_h2_db is not None:
         preferred_metric = "corrected_h1_h2"
@@ -270,7 +226,6 @@ def _assemble_corrected_result(
         raw_h1_h2_db=raw_h1_h2_db,
         corrected_h1_h2_db=corrected_h1_h2_db,
         h1_a3_db=h1_a3_db,
-        residual_h1_db=residual_h1_db,
         preferred_metric=preferred_metric,
         raw_h1_h2_suppressed_at_high_f0=(
             raw_h1_h2_db is not None
@@ -290,7 +245,7 @@ def extract_corrected_voice_quality(
     """Extract voice-quality measures (raw and, where possible, corrected) from one spectrum.
 
     Composes the per-stage helpers: raw H1-H2 extraction -> formant correction
-    (H1-H2, H1-A3) -> residual H1* -> preferred-metric assembly. A Praat failure
+    (H1-H2, H1-A3) -> preferred-metric assembly. A Praat failure
     at the correction stage falls back to a raw-H1-H2-only result flagged
     ``correction_failed``.
     """
@@ -338,7 +293,7 @@ def extract_corrected_voice_quality(
         )
 
     try:
-        formant_pairs, corrected_h1_h2_db, h1_a3_db = _compute_corrected_h1_h2_and_h1_a3(
+        corrected_h1_h2_db, h1_a3_db = _compute_corrected_h1_h2_and_h1_a3(
             spectrum,
             formant,
             voiced_times,
@@ -349,17 +304,10 @@ def extract_corrected_voice_quality(
             raw_h1_amplitude_db=raw_h1_amplitude_db,
             raw_h2_amplitude_db=raw_h2_amplitude_db,
         )
-        residual_h1_db = _extract_residual_h1(
-            sound,
-            voiced_times,
-            formant_pairs,
-            pitch_median_hz=pitch_median_hz,
-        )
         return _assemble_corrected_result(
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
-            residual_h1_db=residual_h1_db,
             pitch_median_hz=pitch_median_hz,
         )
     except parselmouth.PraatError:

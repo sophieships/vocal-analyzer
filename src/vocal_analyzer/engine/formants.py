@@ -208,8 +208,8 @@ def extract_whole_recording_formants(
         # path — the continuity/benchmark baseline, computed in the default
         # "both" and "whole" modes — flags a defective Praat/BLAS build rather
         # than ordinary sparse voicing (see issue #421 and the VTL-discard
-        # precedent below). "per_vowel"-only mode skips this path, so the
-        # per-word extractor carries its own equivalent warning.
+        # precedent below). The per-word extractor independently counts and
+        # warns about discarded readings using the selected analysis ceiling.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
             "a nonzero count can indicate a defective Praat/BLAS build (see issue #421).",
@@ -297,4 +297,5 @@ def extract_per_vowel_formants(
         vowel_segments=segments,
         vowel_summaries=summaries,
         evidence=evidence,
+        formant_ceiling_hz=analysis.formant_ceiling_hz,
     )

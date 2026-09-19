@@ -28,6 +28,7 @@ from vocal_analyzer.summaries.metric_registry import (
 )
 from vocal_analyzer.web import analysis_runtime, results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import (
@@ -66,8 +67,11 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health(request: Request) -> dict[str, str | bool]:
+    return {
+        "status": "ok",
+        "shared_secret_enabled": getattr(request.app.state, "shared_secret", None) is not None,
+    }
 
 
 @router.get("/auth")
@@ -176,6 +180,11 @@ def _config_view_response(config: UserConfig) -> AppConfigView:
         goal_profile=config.goal_profile,
         show_classification=config.show_classification,
         capabilities=capabilities(),
+        analysis_settings=analysis_settings_payload(
+            AnalysisSettings().to_analysis_config(default_goal_profile=config.goal_profile),
+            model=config.whisper_model,
+            backend=config.whisper_backend,
+        ),
     )
     return view
 
@@ -195,7 +204,8 @@ async def get_config() -> AppConfigView:
 async def update_config(update: ConfigUpdate) -> AppConfigView:
     """Persist user defaults shared by the CLI and dashboard."""
     try:
-        config = persist_config_update(
+        config = await asyncio.to_thread(
+            persist_config_update,
             whisper_model=update.whisper_model,
             whisper_backend=update.whisper_backend,
             goal_profile=update.goal_profile,
@@ -311,7 +321,8 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 for surface, dto in patch.surface_display.items()
             }
 
-        updated = persist_preferences_patch(
+        updated = await asyncio.to_thread(
+            persist_preferences_patch,
             target_overrides=target_overrides,
             layout=layout,
             display=display,
@@ -353,10 +364,14 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
     baseline / benchmarks (decision #10).
     """
     try:
-        saved = append_practice_record(
+        saved = await asyncio.to_thread(
+            append_practice_record,
             duration_seconds=record.duration_seconds,
             percent_in_target=record.percent_in_target,
             exercise=record.exercise,
+            exercise_id=record.exercise_id,
+            exercise_adherence=record.exercise_adherence,
+            dispersion_estimator=record.dispersion_estimator,
             median_pitch_hz=record.median_pitch_hz,
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,

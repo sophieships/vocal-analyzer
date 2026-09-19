@@ -6,7 +6,6 @@
   const LIVE_ERROR_CLASS = 'realtime-panel-error';
   const LIVE_ACTIVE_CLASS = 'realtime-panel-active';
   const LIVE_WARN_CLASS = 'realtime-panel-warn';
-  const MAX_EXERCISE_SCORE_FRAMES = 3000;
 
   function byId(id) {
     return document.getElementById(id);
@@ -62,7 +61,8 @@
     // 2.0 s — a session started with a different window used to lie here.
     let rollingWindowS = 2.0;
     let exercisesById = new Map();
-    let exerciseScores = [];
+    let exerciseTally = { scored: 0, within: 0 };
+    const exerciseGate = window.vaPracticeLogic.createVoicingGate(2);
     let activeExercise = null;
     let exerciseLoadFailed = false;
     let sessionRunning = false;
@@ -127,7 +127,8 @@
       elements.f1Value.textContent = '-- Hz';
       elements.f2Value.textContent = '-- Hz';
       elements.dispersionValue.textContent = '-- Hz';
-      exerciseScores = [];
+      exerciseTally = { scored: 0, within: 0 };
+      exerciseGate.reset();
       if (elements.exerciseScore) elements.exerciseScore.textContent = '--';
       if (elements.exerciseDetail) {
         elements.exerciseDetail.textContent = exerciseIdleDetail();
@@ -184,6 +185,10 @@
     }
 
     function scheduleRender(packet) {
+      const frame = packet.frame || {};
+      const voiced = exerciseGate.accept(!!frame.voiced) && frame.f0_hz != null
+        && !window.vaPracticeLogic.pitchAmbiguous(frame);
+      window.vaPracticeLogic.accumulateExerciseScore(exerciseTally, packet.exercise, voiced);
       latestPacket = packet;
       if (renderPending) return;
       renderPending = true;
@@ -250,10 +255,7 @@
         elements.exerciseDetail.textContent = exerciseIdleDetail();
         return;
       }
-      exerciseScores.push(exercise);
-      if (exerciseScores.length > MAX_EXERCISE_SCORE_FRAMES) {
-        exerciseScores.splice(0, exerciseScores.length - MAX_EXERCISE_SCORE_FRAMES);
-      }
+
       if (exercise.observed_value === null || exercise.observed_value === undefined) {
         elements.exerciseScore.textContent = '--';
         elements.exerciseDetail.textContent = (exercise.reasons || []).join(', ');
@@ -266,25 +268,11 @@
     }
 
     function renderExerciseSessionSummary() {
-      if (!elements.exerciseScore || !elements.exerciseDetail || !exerciseScores.length) {
-        return;
-      }
-      const scored = exerciseScores.filter((score) => (
-        score.observed_value !== null && score.observed_value !== undefined
-      ));
-      if (!scored.length) return;
-      const hits = scored.filter((score) => score.within_target).length;
-      const errors = scored
-        .filter((score) => Number.isFinite(score.error))
-        .map((score) => Math.abs(score.error));
-      const adherence = hits / scored.length;
-      const meanError = errors.length
-        ? errors.reduce((sum, value) => sum + value, 0) / errors.length
-        : null;
-      elements.exerciseScore.textContent = Math.round(adherence * 100) + '%';
-      elements.exerciseDetail.textContent = meanError === null
-        ? scored.length + ' frames'
-        : scored.length + ' frames · mean error ' + meanError.toFixed(1);
+      if (!elements.exerciseScore || !elements.exerciseDetail || !exerciseTally.scored) return;
+      const meanError = exerciseTally.errorCount ? exerciseTally.errorSum / exerciseTally.errorCount : null;
+      elements.exerciseScore.textContent = window.vaPracticeLogic.onContourPercent(exerciseTally.within, exerciseTally.scored) + '%';
+      elements.exerciseDetail.textContent = exerciseTally.scored + ' frames'
+        + (meanError == null ? '' : ' · mean error ' + meanError.toFixed(1));
     }
 
     async function start() {
@@ -349,11 +337,12 @@
           }
         },
       });
-      const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
-        ? window.VocalAnalyzerApp.getRealtimeConfig()
-        : {};
-      if (activeExercise) config.exercise = activeExercise;
       try {
+        const config = window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig
+          ? await window.VocalAnalyzerApp.getRealtimeConfig()
+          : {};
+        if (activeExercise) config.exercise = activeExercise;
+        if (!isCurrent(token)) return;
         await client.start({ config });
       } catch (error) {
         if (!isCurrent(token)) return;

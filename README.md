@@ -148,6 +148,7 @@ Options:
 - `--pitch-floor` - Pitch floor in Hz (default: 75.0)
 - `--pitch-ceiling` - Pitch ceiling in Hz (default: 600.0)
 - `--no-save` - Don't save to history
+- `--no-save-audio` - Save results without copying the recording into managed history storage
 - `--format, -f` - Output format: `rich` (default), `json`, `md`, or `html`
 - `--output, -o` - Output file path for `md` or `html` format (defaults to a sibling of the input file)
 - `--goal-profile` - Voice goal profile to overlay (see below)
@@ -294,3 +295,10 @@ See [BENCHMARKS.md](BENCHMARKS.md) for:
 ## License
 
 MIT
+
+Installed wheels store writable benchmark output under the platform user data
+directory instead of site-packages. Override the output root with
+`VOCAL_ANALYZER_ARTIFACTS_DIR`, or individual directories with
+`VOCAL_ANALYZER_RUNS_DIR` and `VOCAL_ANALYZER_HISTORY_DIR`. Checkout defaults
+remain `benchmarks/.artifacts`. Realtime performance cases use 48 kHz and the
+browser’s six enabled metrics, including resonance.

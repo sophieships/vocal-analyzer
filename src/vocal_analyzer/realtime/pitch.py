@@ -268,7 +268,28 @@ def estimate_f0(
     if len(search) == 0:
         return PitchEstimate(None, 0.0, False, window_duration_s)
 
-    lag_index = min_lag + int(np.argmax(search))
+    # Rank only local maxima inside the range. In a short window a flank at a
+    # search boundary can outrank the real period peak, and the raw argmax then
+    # loses a 100 Hz voice in a 30 ms frame whose period sits well inside
+    # [min_lag, max_lag] (#530). No local maximum at all means no in-range
+    # periodic evidence, so the frame stays unvoiced.
+    peaks = np.flatnonzero(
+        (search >= normalized[min_lag - 1 : max_lag])
+        & (search >= normalized[min_lag + 1 : max_lag + 2])
+    )
+    if len(peaks) == 0:
+        return PitchEstimate(None, 0.0, False, window_duration_s)
+    lag_index = min_lag + int(peaks[np.argmax(search[peaks])])
+    # A voice above the ceiling still peaks at two or three times its period,
+    # and those multiples can fall inside the range. Reporting one would clamp
+    # that voice to a submultiple of its real pitch at high confidence, so a
+    # dominant peak shorter than min_lag rejects the frame instead.
+    shorter = normalized[1:min_lag]
+    shorter_peaks = np.flatnonzero(
+        (shorter >= normalized[: min_lag - 1]) & (shorter >= normalized[2 : min_lag + 1])
+    )
+    if len(shorter_peaks) and np.max(shorter[shorter_peaks]) > max(0.8, normalized[lag_index]):
+        return PitchEstimate(None, 0.0, False, window_duration_s)
     prior_override = False
     if previous_f0_hz is not None and isfinite(previous_f0_hz) and previous_f0_hz > 0:
         preferred = _prefer_prior_lag(
@@ -282,22 +303,6 @@ def estimate_f0(
         prior_override = preferred != lag_index
         lag_index = preferred
     confidence = _clamp_confidence(float(normalized[lag_index]))
-    # The winner must be a true local maximum. A non-peak winner can only
-    # happen at a search-range edge (an interior argmax beats both neighbours
-    # by construction): the argmax rode the flank of a period peak OUTSIDE
-    # [min_lag, max_lag], i.e. the voice itself is out of bounds. Reporting
-    # the edge lag would clamp that voice exactly TO the bound — at high
-    # confidence, for as long as it holds (sr/bound divides evenly at common
-    # rates, so the range check below cannot catch it). main rejected these
-    # frames by accident: its unconditional parabola extrapolated the edge
-    # lag out of range. Reject the flank on purpose instead.
-    if not (
-        normalized[lag_index] >= normalized[lag_index - 1]
-        and normalized[lag_index] >= normalized[lag_index + 1]
-    ):
-        return PitchEstimate(
-            None, confidence, False, window_duration_s, prior_override=prior_override
-        )
     lag_estimate = float(lag_index)
     if 1 <= lag_index < len(normalized) - 1:
         denominator = (

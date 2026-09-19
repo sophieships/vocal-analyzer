@@ -34,6 +34,26 @@ assert.strictEqual(L.pitchState(132, 145, 175), 'out', 'one past NEAR_MARGIN bel
 assert.strictEqual(L.pitchState(120, 145, 175), 'out', 'far below is out');
 assert.strictEqual(L.pitchState(null, 145, 175), 'out', 'null is out');
 
+// Bounded near states are valid in every goal direction.
+for (const direction of ['up', 'down', 'center']) {
+  assert.strictEqual(L.pitchState(200, 85, 155, direction), 'out');
+  assert.strictEqual(L.pitchState(165, 85, 155, direction), 'near');
+}
+const range = L.pitchRange({low: 380, high: 420});
+assert(L.pitchFraction(400, range.min, range.max) < 1);
+assert(L.pitchFraction(700, 0, L.pitchRange({low:650, high:700}).max) < 1);
+assert.deepStrictEqual(
+  L.exerciseBand({targets:[{value:380},{value:420}],tolerance:10}), {low:370,high:430});
+const tally = {scored:0, within:0};
+const hit = {metric:'pitch_hz',observed_value:400,within_target:true,error:2};
+L.accumulateExerciseScore(tally, hit, false);
+L.accumulateExerciseScore(tally, hit, true);
+L.accumulateExerciseScore(tally, {...hit, within_target:false}, true);
+L.accumulateExerciseScore(tally, {...hit, observed_value:null}, true);
+L.accumulateExerciseScore(tally, {...hit, within_target:undefined}, true);
+L.accumulateExerciseScore(tally, {...hit, metric:'formant_dispersion_hz'}, false);
+assert.strictEqual(tally.scored,3);
+assert.strictEqual(L.onContourPercent(tally.within,tally.scored),67);
 // median
 assert.strictEqual(L.median([]), null);
 assert.strictEqual(L.median([3, 1, 2]), 2, 'odd');
@@ -75,12 +95,12 @@ v = fb.update(40, 210);
 assert.strictEqual(v.value, 160, 'still inside the refresh window');
 v = fb.update(160, 220);
 assert.strictEqual(v.value, 210, 'refresh shows the median of pending frames');
-assert.strictEqual(v.state, 'near', 'state follows the smoothed value');
+assert.strictEqual(v.state, 'out', 'state follows the smoothed value');
 // short unvoiced gap -> hold the last reading
 v = fb.update(300, null);
 assert.strictEqual(v.phase, 'hold', 'short gap holds');
 assert.strictEqual(v.value, 210, 'held value is the last shown one');
-assert.strictEqual(v.state, 'near', 'held state frozen');
+assert.strictEqual(v.state, 'out', 'held state frozen');
 assert.strictEqual(v.raw, null);
 v = fb.update(700, null);
 assert.strictEqual(v.phase, 'hold', 'still inside holdMs of last voiced');

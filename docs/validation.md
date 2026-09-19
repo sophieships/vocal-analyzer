@@ -9,7 +9,19 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ## Evidence tiers
 
+Metric-key tables are checked against `summaries/evidence_tiers.py` in CI.
+Evidence reflects the documented corpus scope, never tolerance membership.
+
 ### Externally anchored
+
+| Metric key | Evidence tier |
+| --- | --- |
+| `f0` | externally anchored |
+| `f1_median` | externally anchored |
+| `f2_median` | externally anchored |
+| `f3_median` | externally anchored |
+| `jitter_local` | externally anchored |
+| `shimmer_local` | externally anchored |
 
 - Pitch has a gold-standard acoustic anchor through PTDB-TUG: selected
   microphone recordings across female and male speaker partitions are compared
@@ -42,6 +54,10 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ### Externally validated perception
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `voice_quality_perception` | externally validated perception |
+
 - PVQD v4 supplies published human CAPE-V and GRBAS ratings for 296
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
@@ -56,6 +72,25 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   screening, clinical, or outcome validation.
 
 ### Continuity-tested
+
+| Metric key | Evidence tier |
+| --- | --- |
+| `cpps_db` | continuity-tested |
+| `f4_median` | continuity-tested |
+| `formant_ceiling_hz` | continuity-tested |
+| `formant_dispersion` | continuity-tested |
+| `hnr_db` | continuity-tested |
+| `intensity` | continuity-tested |
+| `per_vowel_formants` | continuity-tested |
+| `percentage_voiced` | continuity-tested |
+| `pitch_expressiveness` | continuity-tested |
+| `pitch_range` | continuity-tested |
+| `sibilant_cog` | continuity-tested |
+| `sibilant_kurtosis` | continuity-tested |
+| `sibilant_skewness` | continuity-tested |
+| `sibilant_spread` | continuity-tested |
+| `voice_quality` | continuity-tested |
+| `vtl_cm` | continuity-tested |
 
 - Whole-recording pitch, formants, HNR, voice-quality fields, sibilants, and
   derived controls are compared against blessed benchmark baselines.
@@ -72,7 +107,7 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
   population robustness.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
-  variants. Validation reports aggregate CPPS, HNR, residual H1*, corrected/raw
+  variants. Validation reports aggregate CPPS, HNR, historical residual H1*, corrected/raw
   H1-H2, H1-A3, alpha ratio, Hammarberg index, spectral slope, local
   jitter/shimmer, evidence tiers, confidence counts, warning counts, and
   missing rates for those rows. These are seeded-noise smoke checks, not
@@ -96,12 +131,32 @@ is not a perceived-gender, clinical, diagnosis, or treatment outcome model.
 
 ### Descriptive only
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `alpha_ratio` | descriptive only |
+| `duration_seconds` | descriptive only |
+| `f0_distribution` | descriptive only |
+| `f0_tilt_coherence` | descriptive only |
+| `hammarberg_index` | descriptive only |
+| `num_voiced_frames` | descriptive only |
+| `per_vowel_coverage` | descriptive only |
+| `pitch_dynamism_quotient` | descriptive only |
+| `sample_rate` | descriptive only |
+| `spectral_slope` | descriptive only |
+
 - F0 / spectral-tilt coherence and distribution summaries are contextual
   acoustic cues, not validated gender-perception predictors.
-- CPPS, alpha ratio, Hammarberg index, and spectral slope are descriptive
+- Alpha ratio, Hammarberg index, and spectral slope are descriptive
   timbre cues unless a future comparator lane explicitly anchors them.
 ### Experimental
 
+| Metric key | Evidence tier |
+| --- | --- |
+| `residual_h1_db` | experimental |
+| `speaker_similarity` | experimental |
+
+- Residual H1 is an experimental descriptive cue; a drift tolerance does not
+  establish external validity.
 - Speaker similarity is a user-enrolled tracking cue, not speaker verification.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
@@ -152,3 +207,40 @@ agreement, bias/drift, missing-rate, warning-behavior, confidence-downgrade,
 and stability signals rather than correlation alone; they are not population
 accuracy, perceptual, listener-outcome, device-fairness, pathology,
 diagnostic, clinical, or outcome validation.
+
+
+### Harmonic correction revision (issues #526–528)
+
+The corrected H1–H2 and H1–A3 methods now use the DC-normalized digital
+conjugate-pole response in Iseli, Shue & Alwan (2007), Eq. 1
+([primary paper](https://www.seas.ucla.edu/spapl/paper/Iseli_JASA_07.pdf),
+DOI 10.1121/1.2697522), evaluated at the 16 kHz preprocessing target rate for
+every recording because the response is sample-rate dependent. Numerical
+tests compare against an independently evaluated polynomial transfer function
+at 16, 22.05, 44.1 and 48 kHz, including narrow/wide bandwidths and harmonics
+on/off the resonance. These validate the correction mathematics, not the
+accuracy of estimated formants or the clinical interpretation of the metric.
+
+Residual H1* is retired (option 3 of #527). We do not have validated fixed
+population regression coefficients, and analysis does not receive speaker
+history. A within-recording OLS fit with an intercept removes every constant
+H1* level shift: the residual mean is zero by construction, while its median
+need not be zero but is equally level-insensitive. Tests pin that distinction
+and verify that new results emit no residual for any level shift. This is
+not an implementation of Chai & Garellek's population-reference measure.
+The nullable historical schema remains readable; no new population measure
+or substitute coefficients are claimed.
+
+The retained experimental frame helper accepts aligned reliable pitch
+candidates, skips zero/nonfinite F0, and scales its window/search radius to
+each frame. It reads formant frequencies/bandwidths at that frame time when
+a track is supplied, skips unavailable track measurements, and uses median
+pairs only when no track exists. Each accepted frame records its F0, time
+and `frame`/`median` source. Glide and steady-tone tests cover that contract.
+It no longer feeds a production residual summary. Whole-recording harmonic
+differences keep their existing aggregation policy.
+
+The committed PVQD v1 ridge artifact was trained on the former correction
+and residual semantics; its validation does not transfer to these methods.
+It must not produce predictions on method-v2 inputs until a new model has
+passed corpus evaluation. No baseline or model is blanket re-blessed.

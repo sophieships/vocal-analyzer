@@ -208,7 +208,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert report["baseline_drift"][0]["kind"] == "metric_delta"
     assert report["evidence_tiers"]["formants.f1_median"] == "externally anchored"
     assert report["evidence_tiers"]["formants.whole_recording.f1_median"] == "externally anchored"
-    assert report["evidence_tiers"]["pitch.median"] == "continuity-tested"
+    assert report["evidence_tiers"]["pitch.median"] == "externally anchored"
     assert report["pitch_reference_aggregate"]["fine_pitch_mae_hz"]["n"] == 1
     assert report["pitch_reference_aggregate"]["gross_pitch_error_rate"]["mean"] == 0.02
     assert report["evidence_tiers"]["speaker_similarity.score"] == "experimental"

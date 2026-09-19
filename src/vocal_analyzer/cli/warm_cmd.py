@@ -1,6 +1,6 @@
-"""The 'warm-whisper' CLI command — prefetch faster-whisper weights.
+"""The 'warm-whisper' CLI command — prefetch Whisper weights.
 
-Downloads faster-whisper weights into the local HF cache ahead of first use,
+Downloads Whisper weights into the local HF cache ahead of first use,
 so native, offline, and Docker installs share one warmup path (Docker's
 ``make warm-whisper`` runs this code).
 """
@@ -11,8 +11,13 @@ from typing import Annotated
 
 import typer
 
+from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
-from vocal_analyzer.engine.transcription import DEFAULT_MODEL, WhisperModelName
+from vocal_analyzer.engine.transcription import (
+    DEFAULT_MODEL,
+    WhisperModelName,
+    resolve_whisper_backend,
+)
 
 
 def warm_whisper(
@@ -21,7 +26,7 @@ def warm_whisper(
         typer.Option("--model", "-m", help="Whisper model size to prefetch."),
     ] = DEFAULT_MODEL,
 ) -> None:
-    """Download the faster-whisper weights for MODEL into the local HF cache.
+    """Download the configured backend's weights for MODEL into the local HF cache.
 
     Requires the optional whisper dependency:  uv sync --extra transcribe
     """
@@ -34,7 +39,13 @@ def warm_whisper(
         )
         raise typer.Exit(1) from exc
 
-    repo_id = f"Systran/faster-whisper-{model}"
+    backend = resolve_whisper_backend(load_config().whisper_backend)
+    if backend == "mlx":
+        from vocal_analyzer.engine._whisper_mlx import _model_repo_for_size
+
+        repo_id = _model_repo_for_size(model)
+    else:
+        repo_id = f"Systran/faster-whisper-{model}"
     console.print(f"Prefetching [bold]{repo_id}[/bold] (this downloads once) ...")
     path = huggingface_hub.snapshot_download(repo_id)
     console.print(f"[green]Cached[/green] {repo_id} at: {path}", soft_wrap=True)

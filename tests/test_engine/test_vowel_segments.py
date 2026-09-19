@@ -570,3 +570,42 @@ def test_formant_result_without_segments_backward_compat():
     assert restored.f1_median == 500.0
     assert restored.vowel_segments == []
     assert restored.vowel_summaries == []
+
+
+@pytest.mark.parametrize("f0", [80, 95, 130, 210])
+def test_real_pitch_grid_covers_voiced_span_without_bridging_missing_frame(f0):
+    from vocal_analyzer.engine.vowel_segments import _voicing_lookup
+
+    step = 0.75 / max(60, 0.75 * f0)
+    times = 0.05 + np.arange(80) * step
+    mask = np.ones(80, dtype=bool)
+    lookup = _voicing_lookup(VoicedFrameInfo(times, mask, 80))
+    assert all(lookup(t) for t in np.arange(times[0], times[-1], 0.001))
+    mask[40] = False
+    lookup = _voicing_lookup(VoicedFrameInfo(times[mask], mask, 80))
+    assert not lookup(times[40])
+    assert not lookup(times[40] + step * 0.4)
+    assert lookup(times[39]) and lookup(times[41])
+
+
+@pytest.mark.parametrize("f0", [80, 95, 130, 210])
+def test_low_pitch_aligned_vowel_keeps_full_interval(f0):
+    from tests.helpers.streaming_audio import vowel_like_harmonic
+
+    fixture = vowel_like_harmonic(f0_hz=f0, duration_s=1)
+    sound = parselmouth.Sound(fixture.samples, 16000)
+    _, voiced = extract_pitch(sound)
+
+    class StableFormant:
+        def get_value_at_time(self, index, time):
+            return [500, 1500, 2500][index - 1]
+
+    segments = measure_aligned_vowel_segments(
+        [AlignedVowelSegment(label="AA", start=0.2, end=0.8, vowel_class="open")],
+        voiced,
+        StableFormant(),
+        sound_duration=1,
+        ceiling_hz=5000,
+    )
+    assert len(segments) == 1
+    assert segments[0].duration == pytest.approx(0.6)

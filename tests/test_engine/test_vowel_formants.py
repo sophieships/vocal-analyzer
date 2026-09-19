@@ -128,6 +128,8 @@ def test_extract_segment_formants_uses_none_for_missing_formants():
             return values[formant_index]
 
     class _FakeSound:
+        sampling_frequency = 16000
+
         def to_formant_burg(self, **_kwargs):
             return _FakeFormant()
 
@@ -188,6 +190,8 @@ def test_extract_segment_formants_gates_samples_to_voiced_times() -> None:
             return values[formant_index]
 
     class _FakeSound:
+        sampling_frequency = 16000
+
         def get_total_duration(self) -> float:
             return 1.0
 
@@ -222,6 +226,8 @@ def test_extract_segment_formants_drops_out_of_band_f3_with_ceiling() -> None:
             return {1: 500.0, 2: 1500.0, 3: 14050.9}[formant_index]
 
     class _FakeSound:
+        sampling_frequency = 16000
+
         def get_total_duration(self) -> float:
             return 1.0
 
@@ -261,6 +267,8 @@ def test_extract_segment_formants_warns_on_out_of_band(
             return {1: 500.0, 2: 1500.0, 3: 14050.9}[formant_index]
 
     class _FakeSound:
+        sampling_frequency = 16000
+
         def get_total_duration(self) -> float:
             return 1.0
 
@@ -309,6 +317,8 @@ def test_extract_segment_formants_emits_placeholder_for_fully_unvoiced_segments(
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
     class _FakeSound:
+        sampling_frequency = 16000
+
         def get_total_duration(self) -> float:
             return 1.0
 

@@ -282,6 +282,15 @@
           return r.json();
         });
     return listing
+      .then(async function (data) {
+        while (data.next_cursor) {
+          var response = await fetch(window.apiClient.listSessions(data.next_cursor));
+          if (!response.ok) throw new Error("session page fetch failed (" + response.status + ")");
+          var page = await response.json();
+          data = Object.assign({}, data, { items: data.items.concat(page.items), next_cursor: page.next_cursor });
+        }
+        return data;
+      })
       .then(function (data) {
         state.sessions = (data && data.items) || [];
         state.errored = (data && data.errored) || [];

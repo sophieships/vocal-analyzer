@@ -1221,7 +1221,7 @@ def test_voice_quality_round_trip_with_residual_h1_db() -> None:
 
 
 def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
-    # Residual H1* at the top of the fallback chain
+    # Residual H1* is descriptive only, even in legacy preferred payloads
     assert (
         VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -1229,7 +1229,7 @@ def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
             h1_a3_db=2.7,
             residual_h1_db=1.3,
         ).preferred_value()
-        == 1.3
+        == 2.7
     )
     # When residual is None, falls through to h1_a3
     assert (
@@ -1250,7 +1250,7 @@ def test_voice_quality_preferred_value_dispatches_on_residual_h1() -> None:
             h1_a3_db=2.7,
             preferred_metric="residual_h1",
         ).preferred_value()
-        == 1.3
+        == 2.7
     )
 
 
@@ -2226,3 +2226,38 @@ def test_vowel_class_literal_matches_allowed_names() -> None:
 
 def test_preferred_metric_literal_matches_valid_tuple() -> None:
     assert set(get_args(PreferredMetricName)) == set(VALID_PREFERRED_METRICS)
+
+
+@pytest.mark.parametrize("version", ["2", {"corrected_h1_h2_db": "2"}])
+def test_analysis_method_version_round_trip_and_legacy(version):
+    original = _make_result()
+    original.analysis_method_version = version
+    payload = original.to_dict()
+    assert AnalysisResult.from_dict(payload).analysis_method_version == version
+    del payload["analysis_method_version"]
+    assert AnalysisResult.from_dict(payload).analysis_method_version == "1"
+
+
+def test_method_version_distinguishes_estimator_paths():
+    from vocal_analyzer.engine.method_versions import method_version
+
+    versions = {"formants.per_vowel.aggregate.f1_median": "2"}
+    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    assert method_version(versions, "formants.whole_recording.f1_median") == "1"
+    assert method_version(versions, "f1_median") == "1"
+
+
+@pytest.mark.parametrize("vtl_cm", [17500.0, 17.0])
+def test_invalid_persisted_formants_degrade_with_warning(vtl_cm, caplog):
+    result = FormantResult.from_dict({
+        "whole_recording": {"f1_median": 500.0, "f2_median": 1500.0,
+                            "f3_median": 2500.0, "num_voiced_frames": 12,
+                            "formant_dispersion_hz": 1125.0, "vtl_cm": vtl_cm},
+    })
+    assert result.primary_source() == "unavailable"
+    assert "Invalid stored formants" in caplog.text
+    payload = _make_result().to_dict()
+    payload["formants"]["whole_recording"]["vtl_cm"] = vtl_cm
+    restored = AnalysisResult.from_dict(payload)
+    assert restored.pitch.median == payload["pitch"]["median"]
+    assert restored.formants.primary_source() == "unavailable"

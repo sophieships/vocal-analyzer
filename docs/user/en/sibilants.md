@@ -52,6 +52,12 @@ is. Higher values mean a sharper, more concentrated peak.
 
 ## Detector details
 
+All four moments use a fixed **1–8 kHz** band. Batch sibilant analysis
+resamples higher-rate input to 16 kHz with the same anti-alias filter used
+by preprocessing, including when `--no-preprocess` is selected. Thus the
+same recording uses the same filter and FFT grid on the web and CLI paths.
+Historical results computed over 1–11 kHz use a different measurement method.
+
 The sibilant detector works on high-frequency energy above roughly
 4.5 kHz, looking for segments with a characteristic spectral shape
 consistent with `/s/`-like frication. Because the detector does not
@@ -125,9 +131,8 @@ evidence, not pronunciation scoring.
 
 ## Caveats
 
-- **Sample rate.** Below 16 kHz the whole voice-quality pipeline is
-  skipped; sibilants follow the same rule because the 4.5 kHz floor
-  sits too close to the Nyquist ceiling to be reliable.
+- **Sample rate.** Sibilants require at least 16 kHz input to cover the
+  full analysis band. Lower-rate input is not upsampled.
 - **Short recordings.** A handful of detected segments is not enough
   to produce a stable CoG. The segment count is reported as part of
   the tile's tooltip.

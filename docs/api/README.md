@@ -58,6 +58,15 @@ session is available through `GET /api/v1/sessions/{session_id}/audio`.
 `DELETE /api/v1/sessions/{session_id}` removes the job record and its
 per-job artifacts.
 
+Audio uploads and reruns accept `.wav`, `.mp3`, `.aif`, and `.aiff` suffixes
+(case-insensitive); other suffixes return `422 validation_failed`. Both audio
+routes derive their content type from this fixed allowlist using the stored
+artifact suffix. Completed analyses and finalized held PCM takes play inline;
+pending or errored jobs, and legacy artifacts with other suffixes, are served
+as `application/octet-stream` attachments. The audio responses include
+`Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` and
+preserve HTTP byte-range playback.
+
 When the optional WeSpeaker model is available, completed web sessions also
 store a private embedding sidecar. `GET
 /api/v1/sessions/similarity-trajectory?reference=earliest` returns derived
@@ -111,3 +120,14 @@ microphone, room, codec, accent, or population robustness.
 `GET /api/v1/evidence-status` returns the static tier catalog and the shared
 validation-boundary text for API clients that want to render the labels before
 an analysis has completed.
+
+### Analysis settings provenance
+
+`GET /api/v1/config` includes `analysis_settings`: the fully resolved submission
+fields, combining engine defaults with the saved profile and Whisper model/backend.
+The web client reads this object afresh for uploads, reruns, and live starts;
+unsaved Settings edits and the legacy hidden sidebar do not change a submission.
+Live starts include these fields alongside the streaming configuration. Final
+job/session results include `analysis_settings` with the resolved inputs passed to
+the worker. Transcription and alignment status continue to report runtime
+availability and resolved backends. Older results may lack provenance.

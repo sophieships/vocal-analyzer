@@ -35,6 +35,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY src ./src
 COPY benchmarks ./benchmarks
+COPY scripts/build_docs.py scripts/hatch_build.py ./scripts/
+COPY docs/user ./docs/user
 
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \

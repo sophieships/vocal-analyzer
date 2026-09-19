@@ -28,6 +28,8 @@ from vocal_analyzer.realtime.models import RealtimeReasonCode, RealtimeResonance
 from vocal_analyzer.realtime.pitch import estimate_f0
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
 
+LIVE_RESONANCE_ESTIMATOR = "live_lpc_f1_f3_v1"
+
 MIN_RESONANCE_WINDOW_S = 0.120
 FRAME_DURATION_S = 0.030
 HOP_DURATION_S = 0.020

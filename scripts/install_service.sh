@@ -16,6 +16,8 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 UNIT_NAME="vocal-analyzer.service"
 UNIT_PATH="$HOME/.config/systemd/user/$UNIT_NAME"
 LOG_DIR="$HOME/Library/Logs/vocal-analyzer"
+SERVICE_CONFIG_DIR="$HOME/.config/vocal-analyzer"
+ENV_FILE="$SERVICE_CONFIG_DIR/service.env"
 PORT="${VOCAL_PORT:-8642}"
 HEALTH_URL="http://127.0.0.1:$PORT/api/v1/health"
 
@@ -67,6 +69,35 @@ if ! import_err="$("$REPO_ROOT/.venv/bin/python" -c "import uvicorn, fastapi" 2>
     exit 1
 fi
 
+# Keep a previously configured key on reinstall when no replacement is supplied.
+mkdir -p "$SERVICE_CONFIG_DIR"
+chmod 700 "$SERVICE_CONFIG_DIR"
+"$REPO_ROOT/.venv/bin/python" - "$ENV_FILE" <<'PYENV'
+import json
+import os
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+if "VOCAL_WEB_SECRET" in os.environ or not path.exists():
+    secret = os.environ.get("VOCAL_WEB_SECRET", "")
+    if any(ord(c) < 32 or ord(c) == 127 for c in secret):
+        sys.exit("VOCAL_WEB_SECRET must not contain control characters")
+    # An empty VOCAL_WEB_SECRET is the documented way to disable the guard, and
+    # a stale empty export looks the same — say which key is being cleared.
+    if not secret and path.exists() and json.loads(path.read_text().split("=", 1)[1]):
+        print(
+            f"VOCAL_WEB_SECRET is empty — clearing the key in {path}; "
+            "the write guard will be off."
+        )
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        stream.write("VOCAL_WEB_SECRET=" + json.dumps(secret, ensure_ascii=False) + "\n")
+else:
+    path.chmod(0o600)
+PYENV
+
 # --- Install (macOS launchd) ---
 
 install_macos() {
@@ -102,6 +133,9 @@ install_macos() {
     <string>$LABEL</string>
     <key>ProgramArguments</key>
     <array>
+        <string>$REPO_ROOT/.venv/bin/python</string>
+        <string>$REPO_ROOT/scripts/run_service.py</string>
+        <string>$ENV_FILE</string>
         <string>$BINARY</string>
         <string>serve</string>
         <string>--port</string>
@@ -163,6 +197,9 @@ install_linux() {
 
     # No PATH override here: a systemd --user unit inherits the user manager's
     # environment, which already includes the distro's ffmpeg on PATH.
+    # EnvironmentFile= takes the rest of the line verbatim, so the path is
+    # unquoted: systemd would read a leading quote as part of the filename,
+    # reject it as not absolute, and start the server without the secret.
     cat > "$UNIT_PATH" <<UNIT
 [Unit]
 Description=vocal-analyzer web server
@@ -170,6 +207,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+EnvironmentFile=$ENV_FILE
 ExecStart=$BINARY serve --host 127.0.0.1 --port $PORT --no-open
 WorkingDirectory=$REPO_ROOT
 Restart=on-failure

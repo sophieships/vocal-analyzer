@@ -160,6 +160,20 @@
   // is live or its recap pends, the live profile bands otherwise. state.take
   // is cleared only when the take's story fully resolves (clearSessionPanel),
   // so a recap still narrates the bands its samples were scored against.
+  function freezeTake() {
+    var armedExercise = state.exercisesById[state.exercise];
+    var exerciseTarget = L.exerciseBand(armedExercise);
+    state.take = {
+      exercise: armedExercise || null,
+      target: armedExercise && armedExercise.metric === "pitch_hz" ? exerciseTarget : state.target,
+      resonanceTarget: armedExercise && armedExercise.metric === "formant_dispersion_hz"
+        ? exerciseTarget : state.resonanceTarget,
+      targetLoadFailed: state.targetLoadFailed,
+    };
+    updateBands();
+    renderTargetAside();
+  }
+
   function takeBands() {
     return state.take || { target: state.target, resonanceTarget: state.resonanceTarget };
   }
@@ -205,7 +219,7 @@
     // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
     stateFor: function (v) {
       var band = takeBands().target;
-      return band ? L.pitchState(v, band.low, band.high) : null;
+      return band ? L.pitchState(v, band.low, band.high, band.direction) : null;
     },
   });
   // A faint "centre" marker alongside the live pitch needle: the running median
@@ -246,8 +260,7 @@
         + "The solid needle is the live value (watch it move with your intonation); the faint "
         + "hollow tick is your running median over the last few seconds, and keeping that median "
         + "inside the band is the real goal. The arc reads green inside your target band and amber "
-        + "just outside; dropping well below the band reads blue. Overshooting above the band stays "
-        + "amber — raising pitch is the goal, so it isn't penalised.",
+        + "just outside; values far outside either edge read blue.",
       min: PITCH_MIN,
       max: PITCH_MAX,
       band: function () { return takeBands().target; },
@@ -255,7 +268,7 @@
     },
     formant_dispersion: {
       key: "formant_dispersion",
-      title: "Resonance · dispersion",
+      title: "Live resonance · dispersion",
       unit: "Hz",
       // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
       // so single-Hz digits would imply precision it doesn't have.
@@ -367,7 +380,10 @@
   // ── gauges ──────────────────────────────────────────────────────────────────
   function makeGauge(def) {
     var g = { def: def };
-    function ang(v) { return A0 + L.pitchFraction(v, def.min, def.max) * (A1 - A0); }
+    function ang(v) {
+      var range = def.key === "f0" ? L.pitchRange(takeBands().target) : { min: def.min, max: def.max };
+      return A0 + L.pitchFraction(v, range.min, range.max) * (A1 - A0);
+    }
     // No inline max-width: .practice-ring (app.css) owns the size so short
     // viewports can shrink the ring (width: min(360px, 34vh)).
     var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
@@ -946,9 +962,11 @@
     ui.recapPanel = buildRecap();
     // Post-save confirmation that says where the session went (it reads as
     // lost otherwise — the practice log lives on Home, not on this surface).
+    ui.retentionNote = el("span", { attrs: { role: "status" } });
     ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
     ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
       ui.savedNoteText,
+      ui.retentionNote,
       el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
     ] });
 
@@ -1183,6 +1201,9 @@
     ui.exerciseCopy.textContent = exercise
       ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
       : FREE_PRACTICE_COPY;
+    if (exercise && exercise.scoring_enabled === false) {
+      ui.exerciseCopy.textContent += " Live resonance is not calibrated to the offline target, so no target band or score is shown.";
+    }
     // External-focus cue card: shown when the exercise carries a cue, hidden
     // for free practice (or an exercise without one).
     if (ui.cueCard) {
@@ -1319,7 +1340,7 @@
   function contourMetricRange(exercise) {
     return exercise && exercise.metric === "formant_dispersion_hz"
       ? { min: RES_MIN, max: RES_MAX }
-      : { min: PITCH_MIN, max: PITCH_MAX };
+      : L.pitchRange(L.exerciseBand(exercise) || takeBands().target);
   }
 
   // Only drill/phrase exercises with target points carry a live contour STRIP.
@@ -1342,7 +1363,7 @@
   function setupExerciseContour() {
     if (!ui.contourStrip) return;
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
-    if (!exerciseHasContour(exercise)) {
+    if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
       state.contour.active = false;
       ui.contourStrip.style.display = "none";
       return;
@@ -1367,7 +1388,7 @@
     ui.contourDot.setAttribute("visibility", "hidden");
     ui.contourLabel.textContent = exercise.title + " contour";
     ui.contourPct.textContent = "—";
-    ui.contourStrip.style.display = "";
+    ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
   }
 
   // Fold one streamed exercise-frame score into the live contour tally + trace
@@ -1392,10 +1413,7 @@
     }
     // Tally only frames with a real verdict: a malformed score frame (observed
     // value but no boolean within_target) must not silently count as a miss.
-    if (score.observed_value != null && typeof score.within_target === "boolean") {
-      c.scored += 1;
-      if (score.within_target) c.within += 1;
-    }
+    L.accumulateExerciseScore(c, score, gatedVoiced);
     var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
     // A null (unvoiced / missing metric) breaks the trace so a gap shows.
     c.points.push(pt);
@@ -1547,7 +1565,8 @@
 
   // ── readout updates ────────────────────────────────────────────────────────
   function renderTrace(color) {
-    ui.trace.setAttribute("d", L.tracePath(state.trace, PITCH_MIN, PITCH_MAX, 600, 140));
+    var range = L.pitchRange(takeBands().target);
+    ui.trace.setAttribute("d", L.tracePath(state.trace, range.min, range.max, 600, 140));
     if (color) ui.trace.setAttribute("stroke", color);
   }
 
@@ -1616,11 +1635,7 @@
     // refresh resolving mid-take — activate() fires one on every revisit —
     // must not switch the band under samples already scored against
     // another, and the recap must narrate the take's own load story.
-    state.take = {
-      target: state.target,
-      resonanceTarget: state.resonanceTarget,
-      targetLoadFailed: state.targetLoadFailed,
-    };
+    freezeTake();
     setupExerciseContour(); // redraw the target contour and clear the on-contour tally
     showGauges();
     ui.savedNote.style.display = "none";
@@ -1693,21 +1708,25 @@
       },
     });
     state.client = client;
-    var config = (window.VocalAnalyzerApp && window.VocalAnalyzerApp.getRealtimeConfig)
-      ? window.VocalAnalyzerApp.getRealtimeConfig() : {};
-    // The server wants the full exercise definition object (RealtimeConfig
-    // rejects a bare id string), so resolve the selected id through the
-    // library map — same contract realtime-dashboard.js uses.
-    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
-    if (exercise) config.exercise = exercise;
-    // Hold the finalized WAV for the Save decision instead of auto-running
-    // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold",
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
-    setStatus("Requesting microphone…");
-    Promise.resolve(client.start({ config: config, finalize: finalize })).catch(function (err) {
+    Promise.resolve().then(function () {
+      return window.VocalAnalyzerApp.getRealtimeConfig();
+    }).then(function (config) {
+      if (state.client !== client) return;
+      if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
+      // The server wants the full exercise definition object (RealtimeConfig
+      // rejects a bare id string), so resolve the selected id through the
+      // library map — same contract realtime-dashboard.js uses.
+      var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+      if (exercise) config.exercise = exercise;
+      // Hold the finalized WAV for the Save decision instead of auto-running
+      // analysis; the label pre-names the eventual session after the exercise.
+      var finalize = {
+        mode: "hold",
+        label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
+      };
+      setStatus("Requesting microphone…");
+      return client.start({ config: config, finalize: finalize });
+    }).catch(function (err) {
       // Same identity guard as the callbacks: a superseded startup's late
       // rejection (see the closure comment above) is not ours to act on.
       if (state.client !== client) return;
@@ -1934,19 +1953,23 @@
     // back null and every banded readout below degrades to the medians. The
     // band is the take's frozen pair (takeBands) — the same one every packet
     // was tallied against — not whatever the profile says by Stop time.
-    var takeTarget = takeBands().target;
+    var takeExercise = state.take && state.take.exercise;
+    var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands().target;
     var summary = L.summarize(
       state.pitchSamples,
       state.dispersionSamples,
       takeTarget ? takeTarget.low : null,
       takeTarget ? takeTarget.high : null
     );
+    if (takeTarget && takeExercise && takeExercise.metric === "formant_dispersion_hz") {
+      summary.percentInTarget = L.summarize(state.dispersionSamples, [], takeTarget.low, takeTarget.high).percentInTarget;
+    }
     // Snapshot the exercise label now — resetTransport re-enables the select
     // while the recap is up, and a save must record what was practiced, not
     // whatever the dropdown says by the time Save is clicked. The record's
     // exercise field is a display label (PracticeRecordCreate), so store the
     // human title, not the library id the select carries.
-    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    var exercise = state.take ? state.take.exercise : (state.exercise ? state.exercisesById[state.exercise] : null);
     // Snapshot the guided-session context the take was practiced under, so Save
     // records what was actually done even though resetTransport re-enables the
     // controls (and a stage advance may move on) before Save is clicked.
@@ -1955,6 +1978,8 @@
       duration: durationS,
       summary: summary,
       exerciseTitle: exercise ? exercise.title : null,
+      exerciseId: exercise ? exercise.id : null,
+      exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
       // Mint the record id once, here, so every Save attempt for THIS recap
       // (the first plus any network-blip retry) carries the same id and the
       // server dedupes them into one row (#341). Minting it in saveSummary
@@ -2001,9 +2026,10 @@
       ui.recapPlayer.style.display = "none";
     }
 
+    var bandLabel = takeExercise && takeExercise.metric === "formant_dispersion_hz" ? "live resonance in band" : "pitch in band";
     ui.summaryHeadline.textContent = summary.percentInTarget == null
       ? clock(durationS) + " practiced"
-      : clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% pitch in band";
+      : clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% " + bandLabel;
     while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
     var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
     var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
@@ -2012,7 +2038,10 @@
     // the estimate settled. A band-less take keeps the medians only.
     var stats = [["median pitch", medP], ["formant disp.", medD]];
     if (summary.percentInTarget != null) {
-      stats.push(["pitch in band", Math.round(summary.percentInTarget) + "%"]);
+      stats.push([bandLabel, Math.round(summary.percentInTarget) + "%"]);
+    }
+    if (state.lastSummary.exerciseAdherence != null) {
+      stats.push(["exercise adherence", state.lastSummary.exerciseAdherence + "%"]);
     }
     if (takeBands().resonanceTarget && state.resStableS > 0) {
       stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
@@ -2037,7 +2066,9 @@
     // history); a genuinely empty log.
     ui.recapDelta.textContent = delta
       ? recapDeltaText(delta)
-      : (summary.percentInTarget == null
+      : (takeExercise && takeExercise.scoring_enabled === false
+        ? "Live resonance is experimental and is not calibrated to this offline target; this exercise is not scored."
+        : summary.percentInTarget == null
         ? (takeLoadFailed()
           ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."
           : "No pitch band is targeted, so there's no in-band score — the medians tell the story.")
@@ -2276,6 +2307,9 @@
           // accepts and stores the absence rather than a fabricated 0%).
           percent_in_target: s.summary.percentInTarget,
           exercise: s.exerciseTitle,
+          exercise_id: s.exerciseId,
+          exercise_adherence: s.exerciseAdherence,
+          dispersion_estimator: "live_lpc_f1_f3_v1",
           median_pitch_hz: s.summary.medianPitch,
           median_dispersion_hz: s.summary.medianDispersion,
           // The band snapshotted when the take FINISHED (null when none was
@@ -2304,7 +2338,10 @@
           throw e;
         });
       }
-      setStatus("Saved to your practice log.");
+      return r.json();
+    }).then(function (saved) {
+      var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
+      setStatus("Saved to your practice log." + retentionNote);
       // Hand the bay back to the gauges, ready for the next take, with a
       // quiet confirmation under the transport that says where the save went.
       ui.savedNoteText.textContent = outcome.linked
@@ -2312,6 +2349,7 @@
         : (outcome.expired
           ? "Saved the summary — the take's audio had expired, so no full analysis. "
           : "Saved to your practice log. ");
+      ui.retentionNote.textContent = retentionNote;
       if (outcome.linked) watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
       clearSessionPanel(); // the take lives in the log/saved note now, not the panel
@@ -2340,7 +2378,7 @@
 
   // ── target bands from the effective profile (the loop) ─────────────────────
   function loadTarget() {
-    return fetch(api.listSessions()).then(function (r) {
+    return fetch(api.targets()).then(function (r) {
       if (!r.ok) throw new Error("targets fetch failed (" + r.status + ")");
       return r.json();
     }).then(function (data) {
@@ -2348,7 +2386,7 @@
       state.targetLoaded = true;
       var t = data && data.targets && data.targets.pitch;
       if (t && t.low != null && t.high != null) {
-        state.target = { low: t.low, high: t.high };
+        state.target = { low: t.low, high: t.high, direction: data.target_directions && data.target_directions.pitch };
       } else {
         // A tracking-only profile targets no pitch band: say so, the same way
         // resonance does, AND clear the band itself so no arc, verdict, tally,
@@ -2571,6 +2609,7 @@
     applyFeedbackMode: applyFeedbackMode,
     watchSavedAnalysis: watchSavedAnalysis,
     renderTargetAside: renderTargetAside,
+    freezeTake: freezeTake,
     state: state,
     ui: ui,
   };

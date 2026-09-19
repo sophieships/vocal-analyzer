@@ -150,10 +150,17 @@ async function render(scenario) {
     capabilities: scenario.capabilities,
   };
   window.apiClient = { getConfig: () => '/api/v1/config', listProfiles: () => '/api/v1/profiles' };
+  const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
+  localPrefs.surface_display = {studio: {gender_coding: 'off'}};
+  const globalCalls = [];
+  let notifications = 0;
   window.vaPrefs = {
-    get: () => null,
+    get: () => localPrefs,
     load: () => Promise.resolve(prefsDoc),
-    patch: () => Promise.resolve(prefsDoc),
+    patch: (body) => {
+      Object.assign(localPrefs, body);
+      return Promise.resolve(localPrefs);
+    },
   };
   window.fetch = (url) => {
     let body = prefsDoc;
@@ -168,6 +175,10 @@ async function render(scenario) {
   };
   inject(domHelpersPath);
   inject(logicPath);
+  inject(require('path').join(require('path').dirname(settingsPath), 'gender-prefs.js'));
+  const setGlobal = window.vaGenderPrefs.setGlobal;
+  window.vaGenderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
+  window.vaGenderPrefs.subscribe(() => { notifications++; });
   inject(settingsPath);
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   const select = window.document.querySelector('select[aria-label="Whisper backend"]');
@@ -183,7 +194,19 @@ async function render(scenario) {
   const saveBtn = Array.from(window.document.querySelectorAll('button'))
     .find((b) => b.textContent === 'Save changes');
   if (!saveBtn) throw new Error('Save changes button not found');
+  if (scenario.reset) {
+    Array.from(window.document.querySelectorAll('button'))
+      .find(b => b.textContent === 'Reset to defaults').click();
+    for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
+  }
+  if (scenario.save || scenario.reset) {
+    saveBtn.click();
+    for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
+  }
   return {
+    globalCalls,
+    notifications,
+    surfaceDisplay: localPrefs.surface_display,
     value: select.value,
     status: statusEl ? statusEl.textContent : null,
     saveDisabled: saveBtn.disabled,
@@ -206,6 +229,17 @@ _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": F
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
 
 _DOM_SCENARIOS = {
+    "save_gender": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "mlx",
+        "select_backend": "auto",
+        "save": True,
+    },
+    "reset_gender": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "mlx",
+        "reset": True,
+    },
     # mlx not installed, but the saved backend (auto) still resolves.
     "mlx_missing_saved_auto": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
@@ -412,3 +446,14 @@ def test_picking_an_available_backend_clears_the_warning_and_enables_save(
     # selection moved.
     mlx = _option(rendered, "mlx")
     assert mlx["disabled"] is True and "not installed" in mlx["text"]
+
+
+def test_save_and_reset_clear_gender_overrides_via_resolver(backend_selector):
+    for name, expected_calls in (("save_gender", [True]), ("reset_gender", [True, True])):
+        rendered = backend_selector[name]
+        assert rendered["globalCalls"] == expected_calls
+        assert rendered["notifications"] >= len(expected_calls)
+        assert all(
+            prefs["gender_coding"] == "inherit"
+            for prefs in rendered["surfaceDisplay"].values()
+        )

@@ -450,17 +450,47 @@ def test_frame_periodicity_separates_voiced_from_frication(f0_hz: float) -> None
     ).samples
 
     voiced_r = frame_periodicity_at(voiced, sample_rate_hz=sample_rate_hz, f0_hz=f0_hz)
-    frication_r = frame_periodicity_at(
-        frication, sample_rate_hz=sample_rate_hz, f0_hz=f0_hz
-    )
+    frication_r = frame_periodicity_at(frication, sample_rate_hz=sample_rate_hz, f0_hz=f0_hz)
 
     assert voiced_r >= FRAME_PERIODICITY_VOICED_THRESHOLD
     assert frication_r < FRAME_PERIODICITY_VOICED_THRESHOLD
 
 
 def test_frame_periodicity_is_zero_when_the_frame_cannot_hold_one_period() -> None:
-    short = vowel_like_harmonic(
-        f0_hz=180.0, sample_rate_hz=44_100, duration_s=0.004
-    ).samples
+    short = vowel_like_harmonic(f0_hz=180.0, sample_rate_hz=44_100, duration_s=0.004).samples
     assert frame_periodicity_at(short, sample_rate_hz=44_100, f0_hz=60.0) == 0.0
     assert frame_periodicity_at(short, sample_rate_hz=44_100, f0_hz=float("inf")) == 0.0
+
+
+@pytest.mark.parametrize("frequency_hz", [95, 100, 120])
+@pytest.mark.parametrize("phase", np.linspace(0, 2 * np.pi, 5, endpoint=False))
+@pytest.mark.parametrize("shape", ["sawtooth", "pulse"])
+def test_short_low_pitch_frames_select_period_peak(frequency_hz, phase, shape):
+    """A 30 ms frame holds enough periods at these pitches for the period peak
+    to clear the confidence floor, so the only thing that could reject them is
+    a boundary flank outranking that peak (#530). At 75-80 Hz the same window
+    holds under 2.5 periods and the tapered correlation at that lag falls below
+    the confidence floor on its own, which stays an honest rejection."""
+    t = np.arange(480) / 16_000
+    samples = sum(
+        np.sin(h * (2 * np.pi * frequency_hz * t + phase)) / (h if shape == "sawtooth" else h * h)
+        for h in range(1, 20)
+    )
+    estimate = estimate_f0(samples, sample_rate_hz=16_000)
+    assert estimate.voiced
+    assert estimate.f0_hz == pytest.approx(frequency_hz, abs=6)
+
+
+def test_short_sine_and_out_of_range_periods():
+    t = np.arange(480) / 16_000
+    estimate = estimate_f0(np.sin(2 * np.pi * 100 * t), sample_rate_hz=16_000)
+    assert estimate.voiced
+    assert estimate.f0_hz == pytest.approx(100, abs=5)
+    for frequency in (60, 650, 800):
+        assert not estimate_f0(np.sin(2 * np.pi * frequency * t), sample_rate_hz=16_000).voiced
+    assert not estimate_f0(np.random.default_rng(42).normal(size=480), sample_rate_hz=16_000).voiced
+
+
+def test_short_frame_just_below_the_pitch_floor_is_unvoiced():
+    fixture = sine_wave(frequency_hz=74.9, sample_rate_hz=16_000, duration_s=0.030)
+    assert not estimate_f0(fixture.samples, sample_rate_hz=16_000).voiced

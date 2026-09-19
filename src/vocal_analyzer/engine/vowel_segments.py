@@ -54,6 +54,26 @@ REJECTION_CV = 0.30  # segments above this CV are rejected entirely
 logger = logging.getLogger(__name__)
 
 
+def _voicing_lookup(info: VoicedFrameInfo) -> Callable[[float], bool]:
+    times = info.voiced_times
+    indices = np.flatnonzero(info.voiced_mask)
+    # Divide by frame-index separation so true unvoiced frames do not inflate
+    # the pitch step. Half a step covers each voiced frame's own cell only:
+    # even one missing pitch frame retains a full unvoiced cell between them.
+    step = float(np.median(np.diff(times) / np.diff(indices))) if len(times) > 1 else 0.0
+    maximum_gap = step / 2.0
+
+    def is_voiced(time: float) -> bool:
+        index = int(np.searchsorted(times, time))
+        return any(
+            0 <= candidate < len(times)
+            and abs(float(times[candidate]) - time) <= maximum_gap + 1e-12
+            for candidate in (index - 1, index)
+        )
+
+    return is_voiced
+
+
 def detect_vowel_segments(
     sound: parselmouth.Sound,
     voiced_info: VoicedFrameInfo,
@@ -110,12 +130,7 @@ def detect_vowel_segments(
     if not nuclei:
         return []
 
-    # Build a fast lookup set for voiced times (10ms resolution)
-    time_step = 0.01
-    voiced_set = {round(t / time_step) for t in voiced_info.voiced_times}
-
-    def is_voiced(t: float) -> bool:
-        return round(t / time_step) in voiced_set
+    is_voiced = _voicing_lookup(voiced_info)
 
     segments = []
     for nucleus_time in nuclei:
@@ -154,10 +169,7 @@ def measure_aligned_vowel_segments(
     plausibility_ceiling = math.inf if ceiling_hz is None else ceiling_hz
 
     time_step = 0.005
-    voiced_set = {round(t / 0.01) for t in voiced_info.voiced_times}
-
-    def is_voiced(t: float) -> bool:
-        return round(t / 0.01) in voiced_set
+    is_voiced = _voicing_lookup(voiced_info)
 
     measured: list[VowelSegment] = []
     for segment in aligned_segments:

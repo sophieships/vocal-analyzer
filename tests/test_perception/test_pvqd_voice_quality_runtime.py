@@ -180,10 +180,7 @@ def test_load_default_artifact_raises_on_schema_drift(
     assert isinstance(excinfo.value.__cause__, ValueError)
 
 
-def test_predict_pvqd_voice_quality_raises_on_feature_schema_mismatch() -> None:
-    # The real domain prediction failure that perception_prediction_failed
-    # surfaces: an artifact whose model feature names no longer match the
-    # exported feature vector must raise rather than silently mispredict.
+def test_predict_pvqd_voice_quality_refuses_feature_schema_mismatch() -> None:
     payload = _artifact_payload()
     model_payload = payload["model"]
     assert isinstance(model_payload, dict)
@@ -193,8 +190,10 @@ def test_predict_pvqd_voice_quality_raises_on_feature_schema_mismatch() -> None:
     artifact = PVQDVoiceQualityArtifact.from_dict(payload)
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
 
-    with pytest.raises(ValueError, match="feature schema does not match artifact"):
-        predict_pvqd_voice_quality(result, artifact)
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == (
+        "perception_schema_mismatch",
+    )
 
 
 def test_predict_pvqd_voice_quality_clips_to_cape_v_scale() -> None:
@@ -210,3 +209,79 @@ def test_predict_pvqd_voice_quality_clips_to_cape_v_scale() -> None:
     assert prediction is not None
     assert prediction.severity == 0.0
     assert prediction.breathiness == 100.0
+
+
+@pytest.mark.parametrize("missing", ["all", "critical"])
+def test_pvqd_refuses_unusable_features(monkeypatch, missing):
+    from vocal_analyzer.perception.features import FeatureVector
+
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    values = tuple(
+        float("nan") if missing == "all" or name in pvqd_module.CRITICAL_FEATURE_NAMES else 1.0
+        for name in FEATURE_NAMES
+    )
+    monkeypatch.setattr(
+        pvqd_module, "export_feature_vector", lambda _: FeatureVector(FEATURE_NAMES, values)
+    )
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("insufficient_features",)
+
+
+@pytest.mark.parametrize("condition", ["snr", "clipping", "duration", "voiced"])
+def test_pvqd_refuses_low_signal_quality(condition):
+    from dataclasses import replace
+
+    from vocal_analyzer.models.results import MetricEvidence
+
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    if condition == "snr":
+        result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
+    elif condition == "duration":
+        result.audio_info = replace(result.audio_info, duration_seconds=0.5)
+    elif condition == "voiced":
+        result.pitch = replace(result.pitch, percentage_voiced=0.1)
+    else:
+        result.metric_evidence["voice_quality"] = MetricEvidence(
+            confidence="low", reasons=("clipping_detected",)
+        )
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("low_signal_quality",)
+
+
+def test_pvqd_missing_artifact_has_distinct_reason(monkeypatch):
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    monkeypatch.setattr(pvqd_module, "load_pvqd_voice_quality_artifact", lambda: None)
+    assert predict_pvqd_voice_quality(result) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == (
+        "perception_artifact_missing",
+    )
+
+
+def test_pvqd_partial_coverage_downgrades_evidence():
+    from dataclasses import replace
+
+    from vocal_analyzer.summaries.metric_registry import (
+        build_metric_displays,
+        metric_display_to_dict,
+    )
+
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.voice_quality = replace(result.voice_quality, alpha_ratio_db=None)
+    result.voice_quality_perception = predict_pvqd_voice_quality(
+        result, PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    )
+    assert result.voice_quality_perception.evidence_status == "experimental"
+    restored = AnalysisResult.from_dict(result.to_dict())
+    assert restored.voice_quality_perception.evidence_status == "experimental"
+    metric = next(m for m in build_metric_displays(result) if m.key == "voice_quality_perception")
+    assert metric_display_to_dict(metric)["extras"]["evidence_status"]["tier"] == "experimental"
+
+@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
+def test_v1_artifact_refuses_changed_measurement_definition(field):
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = {field: "2"}
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)

@@ -14,6 +14,26 @@ documents HTTP routes.
 The server accepts one realtime session per WebSocket connection. A connection
 must send a JSON `start` message before any binary audio frame.
 
+## Authentication and resource limits
+
+When `VOCAL_WEB_SECRET` is configured, offer the subprotocols
+`vocal-realtime` and `vocal-auth.<token>`, where `token` is the key's UTF-8 bytes encoded with base64url
+(`-` and `_`, without trailing `=` padding). The browser uses its Settings access
+key. The server checks this credential before reading any message or allocating
+recording buffers. It selects `vocal-realtime`, never the credential subprotocol. A
+handshake with missing or invalid credentials is accepted and then closed with
+policy code 1008, so browsers receive the code. Do not put the key in the URL.
+
+Browser `Origin` must match the request `Host`. Reverse proxies must preserve
+`Host`; `X-Forwarded-Host` is not trusted. Non-browser clients may omit `Origin`
+but must supply the credential when configured. Without a configured secret,
+no credential is needed and missing-Origin connections remain permitted.
+
+`rolling_window_s` must be between 0.1 and 30 seconds; `packet_duration_s` must
+be between 0.01 and 1 second and no greater than the rolling window. The browser
+uses 2 seconds and 0.02 seconds respectively. Invalid values yield the existing
+structured `error` message with `validation_failed` before buffer allocation.
+
 ## Client Messages
 
 ### `start`

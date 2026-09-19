@@ -33,6 +33,10 @@ function metrics(pitchClass, resClass) {
 }
 
 // verdictText branch matrix (gender-off + masc/andro/fem, both/one classified)
+assert.strictEqual(
+  L.verdictText(metrics('feminine', 'masculine'), false),
+  'Tracking your voice — gender coding is off.'
+);
 var GENDER_OFF = 'Tracking your voice — gender coding is off.';
 [
   [['feminine', 'feminine'], 'Feminine-leaning pitch, feminine-leaning resonance.'],
@@ -337,8 +341,9 @@ assert.deepStrictEqual(
     extras: { severity: 100.04, uncertainty_mae: 11.52 },
   }),
   {
-    main: [{ text: 'severity 100' }, { text: ' ±11.5', dim: true }],
-    caption: 'CAPE-V VAS (predicted) · 0 = typical — not a gender score',
+    main: [{ text: 'severity 100 / 100' }],
+    caption: 'CAPE-V VAS (predicted) · not a gender score' +
+      ' · typical held-out error (MAE) on PVQD: 11.5',
   }
 );
 assert.deepStrictEqual(
