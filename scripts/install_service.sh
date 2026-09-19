@@ -83,6 +83,13 @@ if "VOCAL_WEB_SECRET" in os.environ or not path.exists():
     secret = os.environ.get("VOCAL_WEB_SECRET", "")
     if any(ord(c) < 32 or ord(c) == 127 for c in secret):
         sys.exit("VOCAL_WEB_SECRET must not contain control characters")
+    # An empty VOCAL_WEB_SECRET is the documented way to disable the guard, and
+    # a stale empty export looks the same — say which key is being cleared.
+    if not secret and path.exists() and json.loads(path.read_text().split("=", 1)[1]):
+        print(
+            f"VOCAL_WEB_SECRET is empty — clearing the key in {path}; "
+            "the write guard will be off."
+        )
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.fchmod(fd, 0o600)
     with os.fdopen(fd, "w") as stream:
@@ -190,6 +197,9 @@ install_linux() {
 
     # No PATH override here: a systemd --user unit inherits the user manager's
     # environment, which already includes the distro's ffmpeg on PATH.
+    # EnvironmentFile= takes the rest of the line verbatim, so the path is
+    # unquoted: systemd would read a leading quote as part of the filename,
+    # reject it as not absolute, and start the server without the secret.
     cat > "$UNIT_PATH" <<UNIT
 [Unit]
 Description=vocal-analyzer web server
@@ -197,7 +207,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-EnvironmentFile="$ENV_FILE"
+EnvironmentFile=$ENV_FILE
 ExecStart=$BINARY serve --host 127.0.0.1 --port $PORT --no-open
 WorkingDirectory=$REPO_ROOT
 Restart=on-failure
