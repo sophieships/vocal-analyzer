@@ -13,7 +13,7 @@ def check(base):
             with urlopen(base + "/docs/", timeout=2) as response:
                 html = response.read().decode()
             break
-        except URLError:
+        except (URLError, ConnectionError):
             if attempt == 59:
                 raise
             time.sleep(1)
