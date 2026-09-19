@@ -128,8 +128,8 @@ With the secret set:
   missing key returns `401 auth_required`; a wrong one `403 auth_invalid`. All
   read-only `GET`s stay open.
 - **The realtime practice WebSocket** requires the same access key in a
-  `vocal-auth.<base64url-encoded UTF-8 key>` subprotocol before the handshake is
-  accepted. The bundled browser client uses the key saved in Settings. Browser
+  `vocal-auth.<base64url-encoded UTF-8 key>` subprotocol, checked before it reads
+  any message. The bundled browser client uses the key saved in Settings. Browser
   origins must match `Host`; `X-Forwarded-Host` is ignored, so proxies must retain
   the public `Host`. Non-browser clients may omit `Origin` but still need the key.
   With no secret configured, missing-Origin admission remains unchanged.

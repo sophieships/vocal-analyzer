@@ -33,13 +33,25 @@ def _connect_ok(client: TestClient, headers: dict[str, str] | None) -> None:
         ws.close()
 
 
-def _connect_rejected(client: TestClient, headers: dict[str, str]) -> None:
-    """A refused handshake is closed before acceptance with policy code 1008."""
+def _connect_rejected(
+    client: TestClient,
+    headers: dict[str, str] | None = None,
+    subprotocols: list[str] | None = None,
+) -> None:
+    """A refused handshake is accepted, then closed with policy code 1008.
+
+    Only an accepted socket delivers a close code to a browser, so the connect
+    has to succeed: it is entered before ``pytest.raises`` — a handshake refused
+    ahead of the accept would raise there and fail the test — and the first
+    receive is what raises with 1008.
+    """
     with (
-        pytest.raises(WebSocketDisconnect) as excinfo,
         client.websocket_connect(
-            WS_PATH, headers=headers, subprotocols=["vocal-realtime", AUTH]
+            WS_PATH,
+            headers=headers or {},
+            subprotocols=["vocal-realtime", AUTH] if subprotocols is None else subprotocols,
         ) as ws,
+        pytest.raises(WebSocketDisconnect) as excinfo,
     ):
         ws.receive_text()
     assert excinfo.value.code == 1008
@@ -90,15 +102,10 @@ def test_secret_enabled_forwarded_host_does_not_admit_cross_origin() -> None:
         )
 
 
-@pytest.mark.parametrize("protocols", [[], ["vocal-auth.wrong"]])
-def test_secret_requires_credential_before_accept(protocols: list[str]) -> None:
+@pytest.mark.parametrize("protocols", [[], ["vocal-realtime"], ["vocal-auth.wrong"]])
+def test_secret_enabled_rejects_missing_or_wrong_credential(protocols: list[str]) -> None:
     with TestClient(create_app(shared_secret=SECRET)) as client:
-        with (
-            pytest.raises(WebSocketDisconnect) as exc,
-            client.websocket_connect(WS_PATH, subprotocols=protocols),
-        ):
-            pytest.fail("Unauthenticated handshake accepted")
-        assert exc.value.code == 1008
+        _connect_rejected(client, subprotocols=protocols)
 
 
 def test_secret_disabled_allows_missing_key_and_origin() -> None:

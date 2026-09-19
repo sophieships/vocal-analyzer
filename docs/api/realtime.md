@@ -19,10 +19,10 @@ must send a JSON `start` message before any binary audio frame.
 When `VOCAL_WEB_SECRET` is configured, offer the subprotocols
 `vocal-realtime` and `vocal-auth.<token>`, where `token` is the key's UTF-8 bytes encoded with base64url
 (`-` and `_`, without trailing `=` padding). The browser uses its Settings access
-key. The server checks this credential before accepting the socket or allocating
-recording buffers. It selects `vocal-realtime`, never the credential subprotocol. Missing
-or invalid credentials close with policy code 1008 before acceptance (browsers
-may surface this as a failed handshake/1006). Do not put the key in the URL.
+key. The server checks this credential before reading any message or allocating
+recording buffers. It selects `vocal-realtime`, never the credential subprotocol. A
+handshake with missing or invalid credentials is accepted and then closed with
+policy code 1008, so browsers receive the code. Do not put the key in the URL.
 
 Browser `Origin` must match the request `Host`. Reverse proxies must preserve
 `Host`; `X-Forwarded-Host` is not trusted. Non-browser clients may omit `Origin`
