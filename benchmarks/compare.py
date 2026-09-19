@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal, cast
 
 from benchmarks.history import append_history, build_history_record
+from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
 from benchmarks.models import (
     BenchmarkFailureRow,
     BenchmarkResultRow,
@@ -454,31 +455,15 @@ def bless_run(
 
 
 def _get_metric(row: BenchmarkResultRow, path: str) -> float:
-    value: object = row.get("result")
-    for part in path.split("."):
-        if not isinstance(value, Mapping) or part not in value:
-            entry_id = row.get("entry_id", "<unknown-entry>")
-            raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
-        value = value[part]
-    if value is None:
+    metric = numeric_metric(row.get("result"), path)
+    if metric is None:
         entry_id = row.get("entry_id", "<unknown-entry>")
         raise ValueError(f"Metric lookup failed for entry '{entry_id}' at '{path}'")
-    metric = float(value)
-    if not isfinite(metric):
-        entry_id = row.get("entry_id", "<unknown-entry>")
-        raise ValueError(
-            f"Metric lookup failed for entry '{entry_id}' at '{path}': non-finite value"
-        )
     return metric
 
 
 def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
-    value: object = row["result"]
-    for part in path.split("."):
-        if not isinstance(value, dict) or part not in value:
-            return False
-        value = value[part]
-    return value is not None
+    return numeric_metric(row.get("result"), path) is not None
 
 
 def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
@@ -493,17 +478,6 @@ def _allowed_delta(tolerance: object, expected: float) -> float:
     return float(allowed_delta(expected))
 
 
-def _flatten_expected_values(payload: object, prefix: str = "") -> dict[str, float]:
-    if not isinstance(payload, Mapping):
-        return {}
-    flattened: dict[str, float] = {}
-    for key, value in payload.items():
-        path = f"{prefix}.{key}" if prefix else str(key)
-        if isinstance(value, Mapping):
-            flattened.update(_flatten_expected_values(value, path))
-        elif isinstance(value, (int, float)) and isfinite(float(value)):
-            flattened[path] = float(value)
-    return flattened
 
 
 def _collect_metric_evidence_reasons(row: BenchmarkResultRow) -> set[str]:
@@ -874,7 +848,7 @@ def compare_to_baseline(
                 )
 
         expected_values = row.get("metadata", {}).get("expected_values")
-        for metric_path, expected in _flatten_expected_values(expected_values).items():
+        for metric_path, expected in flatten_numeric_metrics(expected_values).items():
             if not _has_metric(row, metric_path):
                 failures.append(
                     missing_metric_finding(

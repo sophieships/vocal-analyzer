@@ -2152,7 +2152,7 @@ def test_get_metric_rejects_non_finite_metric_values() -> None:
     row = _row("entry-1")
     row["result"]["formants"]["formant_dispersion_hz"] = float("nan")
 
-    with pytest.raises(ValueError, match="non-finite value"):
+    with pytest.raises(ValueError, match="Metric lookup failed"):
         compare._get_metric(row, "formants.formant_dispersion_hz")
 
 

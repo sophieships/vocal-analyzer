@@ -26,6 +26,7 @@ from vocal_analyzer.models.profiles import (
     get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
+from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
 
 
 class MetricCategory(StrEnum):
@@ -295,45 +296,9 @@ EVIDENCE_TIER_DEFINITIONS: Final[dict[str, dict[str, str]]] = {
     },
 }
 
-# Import-time guard (defined below the tier map it checks): every short label
+# Import-time guard: every short label
 # must name a real display key — a typo'd key would silently fall back to the
 # truncating full label, re-introducing the bug the map exists to fix.
-_DISPLAY_METRIC_EVIDENCE_TIERS: Final[dict[str, str]] = {
-    "f0": "externally anchored",
-    "f1_median": "externally anchored",
-    "f2_median": "externally anchored",
-    "f3_median": "externally anchored",
-    "formant_dispersion": "continuity-tested",
-    "pitch_expressiveness": "continuity-tested",
-    "pitch_range": "continuity-tested",
-    "percentage_voiced": "continuity-tested",
-    "vtl_cm": "continuity-tested",
-    "hnr_db": "continuity-tested",
-    "voice_quality": "continuity-tested",
-    "voice_quality_perception": "externally validated perception",
-    "cpps_db": "continuity-tested",
-    "sibilant_cog": "continuity-tested",
-    "sibilant_spread": "continuity-tested",
-    "sibilant_skewness": "continuity-tested",
-    "sibilant_kurtosis": "continuity-tested",
-    "f4_median": "continuity-tested",
-    "formant_ceiling_hz": "continuity-tested",
-    "f0_distribution": "descriptive only",
-    "f0_tilt_coherence": "descriptive only",
-    "pitch_dynamism_quotient": "descriptive only",
-    "alpha_ratio": "descriptive only",
-    "hammarberg_index": "descriptive only",
-    "spectral_slope": "descriptive only",
-    "jitter_local": "descriptive only",
-    "shimmer_local": "descriptive only",
-    "num_voiced_frames": "descriptive only",
-    "per_vowel_coverage": "descriptive only",
-    "duration_seconds": "descriptive only",
-    "sample_rate": "descriptive only",
-    "speaker_similarity": "experimental",
-}
-
-
 assert set(_SHORT_LABELS) <= set(_DISPLAY_METRIC_EVIDENCE_TIERS), (
     "_SHORT_LABELS names keys outside the display registry: "
     f"{sorted(set(_SHORT_LABELS) - set(_DISPLAY_METRIC_EVIDENCE_TIERS))}"

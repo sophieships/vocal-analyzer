@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import cast
 
+from benchmarks.metric_lookup import numeric_metric
 from benchmarks.models import BenchmarkResultRow
 from benchmarks.suites import baseline_root
 from benchmarks.tolerances import METRIC_TOLERANCES
@@ -37,16 +38,7 @@ def _read_results(path: Path) -> list[BenchmarkResultRow]:
 
 
 def _get_metric(row: BenchmarkResultRow, path: str) -> float | None:
-    value: object = row["result"]
-    for part in path.split("."):
-        if not isinstance(value, dict) or part not in value:
-            return None
-        value = value[part]
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    return None
+    return numeric_metric(row.get("result"), path)
 
 
 def _metric_shift_rows(

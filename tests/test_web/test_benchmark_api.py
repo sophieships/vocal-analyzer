@@ -524,10 +524,8 @@ class TestCorruptArtifacts:
         run_dir = benchmark_tree / "runs" / RUN_ID
         (run_dir / "failures.json").write_text("{bad")
         resp = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["failures_corrupt"] is True
-        assert data["failures"] == []
+        assert resp.status_code == 500
+        assert "could not be evaluated" in resp.json()["error"]
 
 
 class TestPerfRunDetailEndpoint:
@@ -560,3 +558,51 @@ class TestTolerancesEndpoint:
         data = resp.json()
         assert "pitch.median" in data["tolerances"]
         assert data["tolerances"]["pitch.median"]["absolute"] == 5.0
+
+
+@pytest.mark.parametrize("suite", ["public-seed", "sustained-vowel", "gold-standard", "pvqd-pilot"])
+@pytest.mark.parametrize("value", [None, "absent", 106.0])
+def test_dashboard_uses_pinned_comparator(
+    benchmark_tree: Path,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    suite: str,
+    value: object,
+) -> None:
+    from types import SimpleNamespace
+
+    from benchmarks.compare import compare_to_baseline
+    from benchmarks.suites import latest_blessed_baseline
+    from benchmarks.tolerances import MetricTolerance
+
+    baseline_id = latest_blessed_baseline(suite)
+    assert baseline_id is not None
+    root = benchmark_tree / "baselines"
+    baseline = root / baseline_id
+    baseline.mkdir(parents=True)
+    row = {**SAMPLE_RESULTS[0], "result": {"pitch": {"median": 100.0}}}
+    (baseline / "results.json").write_text(json.dumps([row]))
+    # A larger-looking directory must never replace the registry pin.
+    (root / f"{suite}-v999").mkdir()
+    run = benchmark_tree / "runs" / RUN_ID
+    actual = {} if value == "absent" else {"median": value}
+    (run / "results.json").write_text(json.dumps([{**row, "result": {"pitch": actual}}]))
+    (run / "metadata.json").write_text(json.dumps({"suite": suite}))
+    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    manifest = SimpleNamespace(metric_tolerances={"pitch.median": MetricTolerance(absolute=10.0)})
+    monkeypatch.setattr("benchmarks.compare.get_suite_manifest", lambda _: manifest)
+    monkeypatch.setattr("vocal_analyzer.web.benchmark_api.get_suite_manifest", lambda _: manifest)
+
+    expected = compare_to_baseline(run, baseline_id, suite_name=suite)
+    response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["baseline_id"] == baseline_id
+    assert data["comparison"] == expected
+    assert data["comparison"]["passed"] is (value == 106.0)
+    assert data["results"][0]["metric_details"]["pitch.median"]["status"] == (
+        "pass" if expected["passed"] else "fail"
+    )
+    assert data["tolerance_provenance"]["pitch.median"] == "manifest override"
+    assert data["tolerance_provenance"]["pitch.mean"] == "global"
+    assert "Required unavailable run metrics fail" in data["missing_value_policy"]
