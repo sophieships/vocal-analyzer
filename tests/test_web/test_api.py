@@ -5509,3 +5509,19 @@ def test_rerun_reserves_full_id_before_copying_audio(client, monkeypatch):
     assert len(seen) == 1
     assert analysis_runtime._get_job_store().get(seen[0]) is None
     assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
+
+
+@pytest.mark.parametrize("route", ["jobs", "sessions"])
+@pytest.mark.parametrize("range_header,status", [("invalid", 400), ("bytes=100-200", 416)])
+def test_audio_range_errors_keep_security_headers(client, route, range_header, status):
+    _seed_job("invalid-range", status="done", result={})
+    response = client.get(
+        f"/api/v1/{route}/invalid-range/audio", headers={"Range": range_header}
+    )
+    assert response.status_code == status
+    assert response.headers["content-security-policy"] == "sandbox"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.json()["code"] == "validation_failed"
+    assert response.json()["message"] == response.json()["error"]
+    if status == 416:
+        assert response.headers["content-range"] == "bytes */4"
