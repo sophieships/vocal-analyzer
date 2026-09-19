@@ -959,3 +959,10 @@ def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
     html = rendered_scenarios["practice_exercise_saved.json"]
     assert "exercise adherence" in html
     assert "100%" in html
+
+
+def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
+    html = rendered_scenarios["practice_uncalibrated.json"]
+    assert "this exercise is not scored" in html
+    assert "exercise adherence" not in html
+    assert "% live resonance in band" not in html
