@@ -184,3 +184,12 @@ enumeration.
   perception of voice quality variations among female and male
   talkers. *The Journal of the Acoustical Society of America*
   87(2), 820–857.
+
+### Independent availability
+
+CPPS, LTAS, jitter, and shimmer are measured independently of harmonic
+correction. An unavailable H1-H2 measurement (including an invalid median
+pitch or a second harmonic above Nyquist) does not suppress these complements.
+Each still needs its own valid inputs: LTAS needs the relevant frequency
+bands, CPPS needs a valid cepstral measurement, and jitter/shimmer need a
+usable periodic point process. Unavailable values stay missing.
