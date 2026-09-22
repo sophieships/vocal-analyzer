@@ -77,10 +77,11 @@ flowchart LR
 
 **External runtime:** Praat is used through `praat-parselmouth`; the CLI and the
 web process each load audio into a `parselmouth.Sound` and run Praat-backed
-algorithms in-process. In the server build, the browser only ever talks to the **local** FastAPI app
-over same-origin HTTP, Server-Sent Events (job progress), and a WebSocket (live
-mic preview) — there is no remote service. Whisper transcription models and the
-WeSpeaker ONNX embedding are optional, user-provided, and loaded on demand.
+algorithms in-process. In the server build, the browser only ever talks to the
+**local** FastAPI app over same-origin HTTP, Server-Sent Events (job progress),
+and a WebSocket (live mic preview) — there is no remote service. Whisper
+transcription models and the WeSpeaker ONNX embedding are optional,
+user-provided, and loaded on demand.
 
 ---
 
@@ -493,14 +494,14 @@ a sandbox CSP; unverified artifacts download as attachments. See
 **Static UI (the `§7b` anchor referenced in §4).** The front-end is strict
 TypeScript under the repository's top-level `web/app/`, built by Vite
 (`vite.config.ts`, `make web-build`) from the page shell in
-`src/vocal_analyzer/web/static/index.html` into
-`src/vocal_analyzer/web/build/`, which is the directory FastAPI serves. It has four hash-routed surfaces — Home (`#home`),
-Analyze/Studio (`#analyze`), Practice (`#practice`), Settings (`#settings`) —
-plus a developer benchmark dashboard and the realtime dashboard. Studio code is
-in `web/app/studio/`; pure UI logic lives in ES modules (`*-logic.ts`,
-`*-math.ts`) that are tested without a DOM. Rendering builds nodes with
-`createElement`/`textContent` (not raw-HTML setters). Styling is Tailwind v4
-compiled to the committed `web/static/dist/app.css` bundle.
+`src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`,
+which is the directory FastAPI serves. It has four hash-routed surfaces — Home
+(`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`), Settings
+(`#settings`) — plus a developer benchmark dashboard and the realtime dashboard.
+Studio code is in `web/app/studio/`; pure UI logic lives in ES modules
+(`*-logic.ts`, `*-math.ts`) that are tested without a DOM. Rendering builds
+nodes with `createElement`/`textContent` (not raw-HTML setters). Styling is
+Tailwind v4 compiled to the committed `web/static/dist/app.css` bundle.
 
 The UI calls one `ApplicationOperations` interface
 (`web/app/application/`). The build-time `VITE_APPLICATION_MODE` selects its
