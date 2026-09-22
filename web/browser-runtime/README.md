@@ -82,7 +82,9 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 
 ## Validation boundary
 
-The CI fixture gate exercises production report paths in a real Chromium worker.
+The CI fixture gate exercises production report paths in a real Chromium worker
+and compares them with a native oracle on the reference architecture declared in
+`runtime.lock.json`.
 The operation inventory, missingness/error checks, timings, memory observations
 and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
 mobile memory limits and broader acoustic parity remain release gates in #581.

@@ -13,6 +13,9 @@
     "platformdirs": "4.11.12"
   },
   "abi": "cp313-cp313-pyemscripten_2025_0_wasm32",
+  "parity": {
+    "reference_architecture": "x86_64"
+  },
   "sources": {
     "parselmouth": {
       "url": "https://files.pythonhosted.org/packages/4f/28/2c1204fe3e7aeb6942051ff6776e31da52c7ab5b7df2ca438f371bd60d8a/praat_parselmouth-0.4.7.tar.gz",

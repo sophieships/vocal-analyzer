@@ -34,10 +34,21 @@ The matrix writes browser reports, network requests, screenshots, execution logs
 comparisons, and a compact `matrix.json`. A timeout preserves observed stages in
 `progress.json`. It exits unsuccessfully when a browser cannot complete, an
 expected rejection changes, versions differ, an existing aggregate metric
-tolerance is exceeded, timeline missingness differs, or evidence, warnings,
-summary, settings, or method versions differ. Track-value deltas remain diagnostic;
-this work introduces no new numerical acceptance thresholds. Timestamp and
-measurement deltas have separate fields to avoid mixing seconds and Hz.
+tolerance is exceeded, aggregate or timeline missingness differs, frame counts
+differ, or displayed metrics, evidence, warnings, summary, settings, or method
+versions differ. Track-value deltas remain diagnostic; this work introduces no new
+numerical acceptance thresholds. Timestamp and measurement deltas have separate
+fields to avoid mixing seconds and Hz.
+
+The native oracle must run on the reference architecture declared as
+`parity.reference_architecture` in `web/browser-runtime/runtime.lock.json`
+(x86_64). Native x86_64 matches the WASM build exactly, while the arm64 macOS
+Parselmouth wheel uses fused multiply-add and differs
+([#616](https://github.com/sophieships/vocal-analyzer/issues/616)). Each
+`comparison.json` records the oracle's architecture and Python, NumPy, Parselmouth
+and Praat versions under `gate.native_oracle`, with the gate result and its
+failures under `gate`. On another architecture, such as an arm64 Mac, the
+comparison is still written but the gate fails.
 
 Positive fixtures require populated finite pitch, HNR, CPPS, jitter, and shimmer,
 plus nonempty pitch, formant, and intensity tracks. Repeated speech must reproduce

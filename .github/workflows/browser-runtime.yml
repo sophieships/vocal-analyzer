@@ -54,6 +54,12 @@ jobs:
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/suite.py "$RUNNER_TEMP/browser-site" > "$RUNNER_TEMP/native-suite.json"
           CHROME="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
           node spikes/praat_browser/run.cjs "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/browser-evidence" "$CHROME"
+      # This step is the browser release gate. comparison.json records its result and
+      # the native oracle's architecture and versions; the Pages release requires it.
+      - name: Release gate - compare against the reference-architecture native oracle
+        env:
+          PYTHONPATH: src:.
+        run: |
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/compare.py "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence/browser.json" > "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
         if: always()

@@ -44,6 +44,7 @@ def run_report(path, config_overrides=None):
         "numpy": np.__version__,
         "parselmouth": parselmouth.__version__,
         "praat": parselmouth.PRAAT_VERSION,
+        "architecture": platform.machine(),
         "elapsed_seconds": time.perf_counter() - start,
     }
     return report

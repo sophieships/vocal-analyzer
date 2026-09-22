@@ -78,5 +78,9 @@ Cross-browser and physical-device coverage, longer recordings, interruption,
 cancellation, storage, offline installation and optional inference extend this
 proof as their owning product issues land. The comparator rejects mismatched
 versions, aggregate regressions, structural/missingness differences, and changed
-evidence, warnings, summaries, settings or method versions. Raw-track deltas remain
+displayed metrics, evidence, warnings, summaries, settings or method versions. It
+also rejects a native oracle that does not run on the reference architecture declared
+in `web/browser-runtime/runtime.lock.json`, so a comparison run on an arm64 Mac
+records its deltas but fails. Its output's `gate` object records the result, the
+failures and the oracle's architecture and versions. Raw-track deltas remain
 visible evidence for the scientific release gate.
