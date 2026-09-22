@@ -24,7 +24,10 @@ def check(base):
     assets = re.findall(r'(?:src|href)="([^"#]+)"', shell)
     assert any(path.endswith(".js") and "/assets/" in path for path in assets)
     assert any(path.endswith(".css") and "/assets/" in path for path in assets)
-    for path in [*assets, "/sw.js", "/sw-logic.js", "/mic-capture-worklet.js"]:
+    with urlopen(base + "/shell-manifest.json", timeout=5) as response:
+        inventory = [entry["path"] for entry in json.load(response)["files"]]
+    assert any("/mic-capture-worklet-" in path for path in inventory)
+    for path in [*assets, *inventory, "/package-service-worker.js"]:
         with urlopen(urljoin(base + "/", path), timeout=5) as response:
             assert response.status == 200, path
     with urlopen(base + "/manifest.json", timeout=5) as response:
