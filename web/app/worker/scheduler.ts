@@ -141,7 +141,13 @@ export class BrowserAnalysisRuntime {
   private finish(report?: AnalysisReport, error?: unknown): void {
     const pending = this.active;
     this.active = undefined;
-    if (this.worker) this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null;
+    if (this.worker) {
+      const idleWorker = this.worker;
+      idleWorker.onmessage = null;
+      idleWorker.onerror = idleWorker.onmessageerror = () => {
+        if (this.worker === idleWorker) this.resetWorker();
+      };
+    }
     if (pending) {
       pending.detach();
       if (error) pending.reject(error);

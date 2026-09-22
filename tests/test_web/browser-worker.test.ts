@@ -93,6 +93,12 @@ test('crashed workers fail active jobs and queued work restarts lazily', async (
   assert.equal(workers[0].terminated, true);
   workers[1].event({ type: 'result', result: report, artifacts: [] });
   await b;
+  workers[1].onerror!({ message: 'idle crash' } as ErrorEvent);
+  const c = runtime.analyze(task('three'));
+  await flush();
+  assert.equal(workers.length, 3);
+  workers[2].event({ type: 'result', result: report, artifacts: [] });
+  await c;
   runtime.dispose();
 });
 
