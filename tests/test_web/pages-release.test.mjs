@@ -54,7 +54,7 @@ test('static assembly verifies runtime and reconstructs source parts without cha
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
-test('a release keeps the previous release runtime, and its source parts, verified', async () => {
+test('a release keeps the previous release runtime, its source parts and its revocations', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
     const first = await fixtures(resolve(directory, 'first'));
@@ -76,6 +76,13 @@ test('a release keeps the previous release runtime, and its source parts, verifi
       assert.equal(notices.headers.get('content-type'), 'text/plain; charset=utf-8');
       assert.match(await (await fetch(`${preview.url}/sources`)).text(), new RegExp(old.source.parts[0].sha256));
     } finally { await preview.close(); }
+    const revoked = 'a'.repeat(64);
+    const third = { ...await fixtures(resolve(directory, 'third')), previous: second.output, revoke: [revoked] };
+    assert.equal(assemble(third).status, 0);
+    const fourth = { ...await fixtures(resolve(directory, 'fourth')), previous: third.output };
+    assert.equal(assemble(fourth).status, 0);
+    assert.deepEqual(JSON.parse(await readFile(resolve(fourth.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    assert.match(assemble({ ...await fixtures(resolve(directory, 'fifth')), revoke: ['latest'] }).stderr, /Invalid revoked shell version/);
     await writeFile(resolve(first.output, old.runtimeManifestUrl.replace('manifest.json', 'wheel.whl').slice(1)), 'tampered');
     const rejected = assemble({ ...second, output: resolve(directory, 'tampered') });
     assert.notEqual(rejected.status, 0);

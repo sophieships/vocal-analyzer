@@ -56,8 +56,8 @@ export function buildBrowserApp(app) {
   if (build.status !== 0) throw new Error(`vite build failed:\n${build.stdout}${build.stderr}`);
 }
 
-export function assemble({ app, runtime, docs, output, previous }) {
+export function assemble({ app, runtime, docs, output, previous, revoke = [] }) {
   return spawnSync(process.execPath, [resolve(ROOT, 'web/deploy/assemble.mjs'),
     '--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output,
-    ...previous ? ['--previous-release', previous] : []], { encoding: 'utf8' });
+    ...previous ? ['--previous-release', previous] : [], ...revoke.flatMap(version => ['--revoke', version])], { encoding: 'utf8' });
 }

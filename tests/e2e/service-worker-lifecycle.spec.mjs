@@ -3,7 +3,7 @@
 // Opening Practice loads the targets, which installs the release's runtime package and runs one
 // operation with it; the fixture runtime has no Pyodide, so the operation itself fails.
 import { expect, test } from '@playwright/test';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { assemble, writeRuntimeFixture } from './release-fixture.mjs';
@@ -14,9 +14,9 @@ import { assemble, writeRuntimeFixture } from './release-fixture.mjs';
 const skipWithoutRuntime = browserName => test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
 
 // Assembles a release from the build that global-setup made, with its own fixture runtime.
-async function assembleRelease(runtimeOptions, { app = process.env.E2E_APP_DIR, previous } = {}) {
+async function assembleRelease(runtimeOptions, { app = process.env.E2E_APP_DIR, previous, revoke } = {}) {
   const directory = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'release-'));
-  const paths = { app, docs: process.env.E2E_DOCS_DIR, runtime: resolve(directory, 'runtime'), output: resolve(directory, 'release'), previous };
+  const paths = { app, docs: process.env.E2E_DOCS_DIR, runtime: resolve(directory, 'runtime'), output: resolve(directory, 'release'), previous, revoke };
   await writeRuntimeFixture(paths.runtime, runtimeOptions);
   const assembled = assemble(paths);
   if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
@@ -179,6 +179,40 @@ test('a page of release N installs its runtime after release N+1 replaces the de
     await server.deploy(second);
     await openPractice(page);
     await expect.poll(() => installedManifestSha256(page, 'runtime-n')).toBe(first.release.runtimeManifestSha256);
+  } finally {
+    await server.close();
+  }
+});
+
+// The build with every script removed from index.html: a release whose page code never runs.
+async function brokenApplication() {
+  const app = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'broken-app-'));
+  await cp(process.env.E2E_APP_DIR, app, { recursive: true });
+  const index = resolve(app, 'index.html');
+  await writeFile(index, (await readFile(index, 'utf8')).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ''));
+  return app;
+}
+
+test('revoking a release whose page code fails unregisters its worker, and the deployed release takes over', async ({ context, page }) => {
+  const good = await assembleRelease({ runtimeId: 'runtime-good', fill: 9 });
+  const broken = await assembleRelease({ runtimeId: 'runtime-broken', fill: 10 }, { app: await brokenApplication() });
+  const unrevoked = await assembleRelease({ runtimeId: 'runtime-fixed', fill: 11 }, { previous: broken.dir });
+  const fixed = await assembleRelease({ runtimeId: 'runtime-fixed', fill: 11 }, { previous: broken.dir, revoke: [broken.shell.version] });
+  const server = await site(good);
+  const releaseId = async current => {
+    await current.goto(server.url);
+    return current.evaluate(() => fetch('/release.json').then(response => response.json()).then(release => release.releaseId));
+  };
+  try {
+    await openInstalledApplication(page, server.url);
+    const stranded = await update(context, page, server, broken);
+    // Without a revocation, the broken release's worker keeps serving its shell.
+    await server.deploy(unrevoked);
+    for (let load = 0; load < 3; load++) expect(await releaseId(stranded)).toBe(broken.release.releaseId);
+    await server.deploy(fixed);
+    // The worker reloads open pages while the test may be reading one, so a read can fail.
+    await expect(async () => expect(await releaseId(stranded)).toBe(fixed.release.releaseId)).toPass();
+    await expect.poll(() => shellCaches(stranded)).toEqual([`vocal-shell-v2:${fixed.shell.version}`]);
   } finally {
     await server.close();
   }

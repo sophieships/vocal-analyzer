@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -6,10 +7,10 @@ import { checkLimits, digest, inventory, localPath, readJson, shellVersion, veri
 
 const { values } = parseArgs({ options: {
   'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, 'docs-dir': { type: 'string' }, output: { type: 'string' },
-  'previous-release': { type: 'string' },
+  'previous-release': { type: 'string' }, revoke: { type: 'string', multiple: true, default: [] },
 } });
 if (!values['app-dir'] || !values['runtime-dir'] || !values['docs-dir'] || !values.output) {
-  throw new Error('Usage: node web/deploy/assemble.mjs --app-dir BUILD --runtime-dir DISTRIBUTION --docs-dir GENERATED_DOCS --output NEW_DIRECTORY [--previous-release ASSEMBLED_DIRECTORY]');
+  throw new Error('Usage: node web/deploy/assemble.mjs --app-dir BUILD --runtime-dir DISTRIBUTION --docs-dir GENERATED_DOCS --output NEW_DIRECTORY [--previous-release ASSEMBLED_DIRECTORY] [--revoke SHELL_VERSION ...]');
 }
 const app = resolve(values['app-dir']);
 const runtime = resolve(values['runtime-dir']);
@@ -54,7 +55,7 @@ if (applicationMode !== 'browser') {
 }
 if (!appFiles.some(file => file.path.startsWith(`${PYODIDE_WORKERS}/`))) throw new Error(`App build has no Pyodide worker in ${PYODIDE_WORKERS}/`);
 for (const file of appFiles) {
-  if (['release.json', 'delivery.json', '_headers', '_worker.js', '_redirects', 'sources.html', 'sources.js', '404.html'].includes(file.path) || /^(runtime|sources|functions|docs)\//.test(file.path)) {
+  if (['release.json', 'delivery.json', 'revoked-releases.json', '_headers', '_worker.js', '_redirects', 'sources.html', 'sources.js', '404.html'].includes(file.path) || /^(runtime|sources|functions|docs)\//.test(file.path)) {
     throw new Error(`App build contains reserved deployment path: ${file.path}`);
   }
 }
@@ -86,6 +87,17 @@ if (values['previous-release']) {
     }
   }
   if (base !== runtimeBase) previous = { directory, base, files, release: descriptor };
+}
+// Installed workers of these shell versions unregister (service-worker.ts). A revocation stays
+// listed in every later release assembled with --previous-release.
+const revoked = new Set(values.revoke);
+if (values['previous-release']) {
+  // Releases assembled before revocation existed have no list.
+  const list = resolve(values['previous-release'], 'revoked-releases.json');
+  if (existsSync(list)) for (const shellVersion of (await readJson(list)).shellVersions) revoked.add(shellVersion);
+}
+for (const shellVersion of revoked) {
+  if (!/^[a-f0-9]{64}$/.test(shellVersion)) throw new Error(`Invalid revoked shell version: ${shellVersion}`);
 }
 const releaseId = createHash('sha256').update(JSON.stringify({ appFiles, runtimeFiles, docsFiles, ...previous && { previousRuntimeFiles: previous.files } })).digest('hex');
 await mkdir(output); // An existing output is never overwritten.
@@ -142,6 +154,7 @@ ${commands}
 cat ${parts.map(part => part.url.split('/').at(-1)).join(' ')} &gt; corresponding-source.tar.gz
 printf '%s  %s\\n' '${manifest.source.sha256}' corresponding-source.tar.gz | shasum -a 256 -c -
 tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul>${previousSources}<script src="/sources.js"></script></html>\n`);
+await writeFile(resolve(output, 'revoked-releases.json'), `${JSON.stringify({ schema_version: 1, shellVersions: [...revoked].sort() }, null, 2)}\n`);
 await writeFile(resolve(output, 'sources.js'), "document.getElementById('origin').textContent = location.origin;\n");
 await writeFile(resolve(output, '404.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found</title><h1>Page not found</h1><p>There is no page at this address. <a href="/">Open Vocal Analyzer</a> · <a href="/sources">Source and licenses</a></p></html>\n`);
 // Only the Pyodide worker imports blob: modules (runtime.ts loads the verified Pyodide loader
@@ -163,6 +176,8 @@ await writeFile(resolve(output, '_headers'), `/*
 /release.json
   Cache-Control: no-cache
 /delivery.json
+  Cache-Control: no-cache
+/revoked-releases.json
   Cache-Control: no-cache
 /docs/*
   Cache-Control: no-cache

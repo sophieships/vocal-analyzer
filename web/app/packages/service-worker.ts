@@ -7,6 +7,24 @@ const version = new URL(scope.location.href).searchParams.get('version');
 const SHELL_PREFIX = 'vocal-shell-v2:';
 const shellName = `${SHELL_PREFIX}${version}`;
 const inventoryUrl = new URL('/shell-manifest.json', scope.location.origin).href;
+const revokedUrl = new URL('/revoked-releases.json', scope.location.origin).href;
+
+// A deployment lists the shell versions of broken releases in /revoked-releases.json. A worker
+// installed from a listed release unregisters and reloads its pages, which then load the
+// deployed release from the network and register its worker. This recovery does not depend
+// on the revoked release's page code, which may fail before it can register an update. The
+// navigation has already been answered from the installed shell; when the list cannot be
+// fetched (offline) or is absent, nothing changes.
+async function leaveIfRevoked(): Promise<void> {
+  const response = await fetch(revokedUrl, { cache: 'no-store' });
+  if (response.status === 404) return;
+  if (!response.ok) throw new Error(`Revoked release list unavailable (${response.status})`);
+  const revoked = (await response.json() as { shellVersions?: unknown }).shellVersions;
+  if (!Array.isArray(revoked)) throw new Error('Invalid revoked release list');
+  if (!revoked.includes(version)) return;
+  await scope.registration.unregister();
+  for (const client of await scope.clients.matchAll({ type: 'window' })) await client.navigate(client.url);
+}
 
 scope.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -63,6 +81,8 @@ scope.addEventListener('fetch', event => {
     })());
     return;
   }
+  const entryPoint = request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html');
+  if (entryPoint) event.waitUntil(leaveIfRevoked());
   event.respondWith((async () => {
     const cache = await caches.open(shellName);
     if (url.pathname === '/release.json') {
@@ -80,7 +100,7 @@ scope.addEventListener('fetch', event => {
     if (request.mode === 'navigate') {
       // Only the application's own entry points open the shell. Source, notice, license and
       // unknown paths go to the network, so they show their own content or the site's 404 page.
-      if (url.pathname === '/' || url.pathname === '/index.html') {
+      if (entryPoint) {
         return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
       }
       if (url.pathname === '/docs' || url.pathname.startsWith('/docs/')) {
