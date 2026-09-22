@@ -7,6 +7,7 @@ import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { PackageInstaller } from '../packages/installer';
 import type { PackageLease } from '../packages/installer';
 import { registerPackageWorker } from '../packages/register';
+import { showReleaseLinks } from './release-links';
 
 interface BrowserRelease {
   schema_version: 1;
@@ -14,17 +15,22 @@ interface BrowserRelease {
   runtimeManifestUrl: string;
   runtimeManifestSha256: string;
   runtimeId: string;
+  noticesUrl: string;
+  sourcesUrl: string;
 }
 function releaseDescriptor(value: unknown): BrowserRelease {
   if (!value || typeof value !== 'object') throw new ApplicationError('RELEASE_INVALID', 'Browser release metadata is missing.');
   const entry = value as Partial<BrowserRelease>;
   if (entry.schema_version !== 1 || !entry.releaseId || !entry.runtimeId || !entry.runtimeManifestUrl
-    || !entry.runtimeManifestSha256 || !/^[a-f0-9]{64}$/.test(entry.runtimeManifestSha256)) {
+    || !entry.runtimeManifestSha256 || !/^[a-f0-9]{64}$/.test(entry.runtimeManifestSha256)
+    || !entry.noticesUrl || !entry.sourcesUrl) {
     throw new ApplicationError('RELEASE_INVALID', 'Browser release metadata is invalid.');
   }
-  const url = new URL(entry.runtimeManifestUrl, location.href);
-  if (url.origin !== location.origin) throw new ApplicationError('RELEASE_INVALID', 'The acoustic runtime must be hosted on this origin.');
-  return {...entry, runtimeManifestUrl: url.href} as BrowserRelease;
+  const [runtimeManifestUrl, noticesUrl, sourcesUrl] = [entry.runtimeManifestUrl, entry.noticesUrl, entry.sourcesUrl].map(value => new URL(value, location.href));
+  if ([runtimeManifestUrl, noticesUrl, sourcesUrl].some(url => url.origin !== location.origin)) {
+    throw new ApplicationError('RELEASE_INVALID', 'The acoustic runtime and its source must be hosted on this origin.');
+  }
+  return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href} as BrowserRelease;
 }
 
 export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string) => Promise<{job_id: string}>): Promise<BrowserContext> {
@@ -32,6 +38,9 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   const response = await fetch('/release.json', {cache: 'no-cache'});
   if (!response.ok) throw new ApplicationError('RELEASE_UNAVAILABLE', `Browser release metadata could not be loaded (${response.status}).`);
   const release = releaseDescriptor(await response.json());
+  const footer = document.querySelector('body > footer');
+  if (!footer) throw new Error('The page has no footer for the source and license links.');
+  showReleaseLinks(footer, release);
   const packages = new PackageInstaller();
   let lease: PackageLease | undefined;
   let engine: BrowserAnalysisRuntime | undefined;
