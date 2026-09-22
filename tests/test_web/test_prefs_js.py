@@ -2,7 +2,7 @@
 
 The descriptor reducers (reorder/move/hide/add/swap) and the store's optimistic
 update + reconcile/revert logic are pure and DOM-free, so they run under Node
-with a stubbed fetch — no jsdom needed. Skips when node is unavailable.
+with injected application operations — no jsdom needed. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -12,26 +12,17 @@ from pathlib import Path
 
 import pytest
 
-STATIC = Path("src/vocal_analyzer/web/static")
-DESCRIPTORS_JS = STATIC / "descriptors.js"
-PREFS_JS = STATIC / "prefs.js"
+MODULES = Path("web/app")
+DESCRIPTORS_JS = MODULES / "descriptors.ts"
+PREFS_JS = MODULES / "prefs.ts"
 
-# The buildless static JS files are browser IIFEs that attach to globalThis;
-# vm.runInThisContext evaluates them in the harness's global scope so their
-# exports become available without a build step or jsdom.
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
+const { resolve: resolvePath } = require('path');
 const assert = require('assert');
 const [descPath, prefsPath] = process.argv.slice(2);
-global.window = undefined; // force root = globalThis in the IIFEs
-
-function loadGlobal(path) {
-  vm.runInThisContext(fs.readFileSync(path, 'utf8'), { filename: path });
-}
-
-loadGlobal(descPath);
-const D = globalThis.vaDescriptors;
+global.window = { location: { origin: 'http://localhost' } };
+const D = require(resolvePath(descPath));
+const { createStore: makeStore } = require(resolvePath(prefsPath));
 
 const base = [
   { id: 'a', type: 'x', fields: ['f0'] },
@@ -73,20 +64,9 @@ assert.deepStrictEqual(
 );
 assert.strictEqual(JSON.stringify(base), snapshot, 'reorder/move stay pure');
 
-loadGlobal(prefsPath);
-const makeStore = globalThis.vaCreatePrefsStore;
-
-function resp(ok, payload, status) {
-  return Promise.resolve({
-    ok: ok,
-    status: status || (ok ? 200 : 422),
-    json: () => Promise.resolve(payload),
-  });
-}
-
 (async () => {
   const loaded = {
-    schema_version: 1,
+    schema_version: 2,
     target_overrides: {},
     layout: {},
     display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
@@ -94,7 +74,7 @@ function resp(ok, payload, status) {
 
   // load() caches and notifies
   const seen = [];
-  const store = makeStore({ fetch: () => resp(true, loaded), url: (p) => p });
+  const store = makeStore({ operations: { getPreferences: async () => loaded } });
   const unsub = store.subscribe((s) => seen.push(s));
   await store.load();
   assert.deepStrictEqual(store.get(), loaded, 'load caches');
@@ -108,19 +88,19 @@ function resp(ok, payload, status) {
 
   // optimistic patch: optimistic applied, then reconciled to server response
   const server = {
-    schema_version: 1,
+    schema_version: 2,
     target_overrides: { pitch: { low: 145, high: 175 } },
     layout: {},
     display: loaded.display,
   };
   const optimistic = {
-    schema_version: 1,
+    schema_version: 2,
     target_overrides: { pitch: { low: 140, high: 170 } },
     layout: {},
     display: loaded.display,
   };
   const notes = [];
-  const store2 = makeStore({ fetch: () => resp(true, server), url: (p) => p });
+  const store2 = makeStore({ operations: { patchPreferences: async () => server } });
   store2.subscribe((s) => notes.push(s));
   const result = await store2.patch(
     { target_overrides: { pitch: { low: 145, high: 175 } } },
@@ -133,13 +113,12 @@ function resp(ok, payload, status) {
 
   // patch failure reverts to prior state and reports the error
   const errs = [];
-  const prior = { schema_version: 1, target_overrides: {}, layout: {}, display: loaded.display };
+  const prior = { schema_version: 2, target_overrides: {}, layout: {}, display: loaded.display };
   const store3 = makeStore({
-    fetch: (u, opts) =>
-      opts && opts.method === 'PATCH'
-        ? resp(false, { code: 'preferences_validation', error: 'bad' }, 422)
-        : resp(true, prior),
-    url: (p) => p,
+    operations: {
+      getPreferences: async () => prior,
+      patchPreferences: async () => { throw new Error('bad'); },
+    },
     onError: (e) => errs.push(e),
   });
   await store3.load();
@@ -148,7 +127,7 @@ function resp(ok, payload, status) {
     await store3.patch(
       { display: { resonance_unit: 'furlongs' } },
       {
-        schema_version: 1,
+        schema_version: 2,
         target_overrides: {},
         layout: {},
         display: { resonance_unit: 'vtl_cm', default_timeline_zoom: 'phrase' },
@@ -161,39 +140,40 @@ function resp(ok, payload, status) {
   assert.deepStrictEqual(store3.get(), prior, 'failed patch reverts to prior state');
   assert.strictEqual(errs.length, 1, 'onError called once on failure');
 
-  // load() rejects on a non-ok response (no silent default)
-  const store4 = makeStore({ fetch: () => resp(false, {}, 500), url: (p) => p });
+  // load() rejects on a failed operation (no silent default)
+  const store4 = makeStore({ operations: {
+    getPreferences: async () => { throw new Error('unavailable'); },
+  } });
   let loadThrew = false;
   try {
     await store4.load();
   } catch (e) {
     loadThrew = true;
   }
-  assert.ok(loadThrew, 'load rejects on non-ok response');
+  assert.ok(loadThrew, 'load rejects on failed operation');
   assert.strictEqual(store4.get(), null, 'failed load leaves state unset');
 
   // load() is idempotent: concurrent/repeat calls share ONE request so the
   // boot surfaces that each await prefs don't multiply GET /preferences.
   let loadCalls = 0;
   const store6 = makeStore({
-    fetch: () => { loadCalls += 1; return resp(true, loaded); },
-    url: (p) => p,
+    operations: { getPreferences: async () => { loadCalls += 1; return loaded; } },
   });
   const p1 = store6.load();
   const p2 = store6.load();
   assert.strictEqual(p1, p2, 'concurrent load() calls share one promise');
   await Promise.all([p1, p2]);
   await store6.load(); // already resolved -> still no new request
-  assert.strictEqual(loadCalls, 1, 'load() fetches once and caches');
+  assert.strictEqual(loadCalls, 1, 'load() requests once and caches');
 
   // A failed load resets the cache so a later call actually retries.
   let retryCalls = 0;
   const store7 = makeStore({
-    fetch: () => {
+    operations: { getPreferences: async () => {
       retryCalls += 1;
-      return retryCalls === 1 ? resp(false, {}, 500) : resp(true, loaded);
-    },
-    url: (p) => p,
+      if (retryCalls === 1) throw new Error('unavailable');
+      return loaded;
+    } },
   });
   let firstFailed = false;
   try { await store7.load(); } catch (e) { firstFailed = true; }
@@ -204,10 +184,10 @@ function resp(ok, payload, status) {
 
   // patch with no optimistic value: no pre-notify, cache jumps straight to server
   const serverOnly = {
-    schema_version: 1, target_overrides: {}, layout: {}, display: loaded.display,
+    schema_version: 2, target_overrides: {}, layout: {}, display: loaded.display,
   };
   const store5notes = [];
-  const store5 = makeStore({ fetch: () => resp(true, serverOnly), url: (p) => p });
+  const store5 = makeStore({ operations: { patchPreferences: async () => serverOnly } });
   store5.subscribe((s) => store5notes.push(s));
   await store5.patch({ display: serverOnly.display });
   assert.strictEqual(store5notes.length, 1, 'no-optimistic patch notifies once (server only)');
@@ -226,7 +206,7 @@ def test_descriptor_reducers_and_prefs_store(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(DESCRIPTORS_JS), str(PREFS_JS)],
+        ["node", "--import", "tsx", str(harness), str(DESCRIPTORS_JS), str(PREFS_JS)],
         capture_output=True,
         text=True,
         timeout=60,

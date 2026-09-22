@@ -1,13 +1,12 @@
-"""Node-driven unit tests for home-logic.js (the Home activity delete/merge
+"""Node-driven unit tests for home-logic.ts (the Home activity delete/merge
 chain). These pin the branchy behavior that used to be inlined in home.js and
 was only reachable through source assertions (#345): the two-step delete
 (record then linked session), 404 tolerance on both legs, which-half failure
 messaging, the auth-refusal routing (#446: 401/403 through the shared
 vaAuthFetch copy pointing at Settings → Remote access), and the
 orphaned-session edge (a practice record whose session_id isn't in the loaded
-list resolves to null, so only the record is deleted). auth-fetch.js is loaded
-first so the auth legs exercise the real shared copy, not a stub. Skips when
-node is unavailable.
+list resolves to null, so only the record is deleted). The auth legs import
+the shared auth helper. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -17,22 +16,17 @@ from pathlib import Path
 
 import pytest
 
-HOME_LOGIC_JS = Path("src/vocal_analyzer/web/static/home-logic.js")
-AUTH_FETCH_JS = Path("src/vocal_analyzer/web/static/auth-fetch.js")
+HOME_LOGIC_JS = Path("web/app/home-logic.ts")
+AUTH_FETCH_JS = Path("web/app/auth-fetch.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
+const { resolve: resolvePath } = require('path');
 const assert = require('assert');
 const [logicPath, authPath] = process.argv.slice(2);
-global.window = undefined;
-// Same load order as index.html: auth-fetch.js first, so home-logic's
-// deleteErrorMessage routes through the REAL shared auth copy.
-vm.runInThisContext(fs.readFileSync(authPath, 'utf8'), { filename: authPath });
-vm.runInThisContext(fs.readFileSync(logicPath, 'utf8'), { filename: logicPath });
-const HL = globalThis.vaHomeLogic;
-const AUTH_401 = globalThis.vaAuthFetch.authErrorMessage(401);
-const AUTH_403 = globalThis.vaAuthFetch.authErrorMessage(403);
+const HL = require(resolvePath(logicPath));
+const { authErrorMessage } = require(resolvePath(authPath));
+const AUTH_401 = authErrorMessage(401);
+const AUTH_403 = authErrorMessage(403);
 assert.ok(AUTH_401.includes('Settings → Remote access'), '401 copy points at Settings');
 assert.ok(AUTH_403.includes('Settings → Remote access'), '403 copy points at Settings');
 
@@ -76,66 +70,63 @@ assert.ok(
   'non-auth statuses keep the generic copy'
 );
 
-// ── deletePracticeChain: injected fetchFn records calls; responses configurable
-const api = {
-  deletePracticeRecord: function (id) { return '/practice-records/' + id; },
-  deleteSession: function (id) { return '/sessions/' + id; },
-};
-function resp(status) { return Promise.resolve({ ok: status < 400, status: status }); }
-function rejectingFetch() { return Promise.reject(new Error('network down')); }
+// ── deletePracticeChain: injected operations record calls and outcomes.
 function recorder(plan) {
-  // plan: array of responses (or 'reject') to return in call order.
-  var calls = [];
-  var i = 0;
-  function fetchFn(url, opts) {
-    calls.push({ url: url, method: opts.method });
-    var next = plan[i++];
-    return next === 'reject' ? rejectingFetch() : resp(next);
+  const calls = [];
+  let i = 0;
+  async function remove(operation, id) {
+    calls.push({ operation, id });
+    const next = plan[i++];
+    if (next === 'reject') throw new Error('network down');
+    if (next >= 400) throw HL.httpError(next);
   }
-  fetchFn.calls = calls;
-  return fetchFn;
+  return {
+    calls,
+    deletePracticeRecord: id => remove('deletePracticeRecord', id),
+    deleteSession: id => remove('deleteSession', id),
+  };
 }
 const rec = { id: 'r1' };
 
 (async function () {
   // both-succeed: record 200 then session 200 -> two DELETEs, resolves
   var f1 = recorder([200, 200]);
-  var out1 = await HL.deletePracticeChain(f1, api, rec, 's1');
+  var out1 = await HL.deletePracticeChain(f1, rec, 's1');
   assert.deepStrictEqual(out1, { recordDeleted: true }, 'both-succeed resolves');
   assert.deepStrictEqual(
     f1.calls,
     [
-      { url: '/practice-records/r1', method: 'DELETE' },
-      { url: '/sessions/s1', method: 'DELETE' },
+      { operation: 'deletePracticeRecord', id: 'r1' },
+      { operation: 'deleteSession', id: 's1' },
     ],
     'record first, then linked session'
   );
 
   // record-404-tolerated: 404 on the record is success, chain proceeds
   var f2 = recorder([404, 200]);
-  var out2 = await HL.deletePracticeChain(f2, api, rec, 's1');
+  var out2 = await HL.deletePracticeChain(f2, rec, 's1');
   assert.deepStrictEqual(out2, { recordDeleted: true }, 'record 404 tolerated');
   assert.strictEqual(f2.calls.length, 2, 'still deletes the linked session');
 
   // session-404-tolerated: 404 on the session leg is success
   var f3 = recorder([200, 404]);
-  var out3 = await HL.deletePracticeChain(f3, api, rec, 's1');
+  var out3 = await HL.deletePracticeChain(f3, rec, 's1');
   assert.deepStrictEqual(out3, { recordDeleted: true }, 'session 404 tolerated');
 
   // orphaned-session edge: sessionId=null -> ONLY the record is deleted, the
   // session leg never runs (the unloaded session is left untouched).
   var f4 = recorder([200]);
-  var out4 = await HL.deletePracticeChain(f4, api, rec, null);
+  var out4 = await HL.deletePracticeChain(f4, rec, null);
   assert.deepStrictEqual(out4, { recordDeleted: true }, 'orphan: record-only succeeds');
   assert.deepStrictEqual(
-    f4.calls, [{ url: '/practice-records/r1', method: 'DELETE' }],
+    f4.calls, [{ operation: 'deletePracticeRecord', id: 'r1' }],
     'orphan: no session DELETE is issued'
   );
 
   // record-fails-stop: a non-404 error on the record leg stops the chain
   // (no session DELETE) and reports the entry failure (recordDeleted false).
   var f5 = recorder([500, 200]);
-  var err5 = await HL.deletePracticeChain(f5, api, rec, 's1').then(
+  var err5 = await HL.deletePracticeChain(f5, rec, 's1').then(
     function () { throw new Error('should have rejected'); },
     function (e) { return e; }
   );
@@ -148,14 +139,14 @@ const rec = { id: 'r1' };
 
   // record-fails via network rejection is treated the same (no status)
   var f5b = recorder(['reject']);
-  var err5b = await HL.deletePracticeChain(f5b, api, rec, 's1').catch(function (e) { return e; });
+  var err5b = await HL.deletePracticeChain(f5b, rec, 's1').catch(function (e) { return e; });
   assert.strictEqual(err5b.recordDeleted, false, 'network reject on record -> entry failure');
   assert.strictEqual(err5b.status, undefined, 'network error carries no HTTP status');
 
   // session-fails-partial-message: record ok, session non-404 error -> the
   // partial-failure message (the entry IS gone; blame the analysis leg).
   var f6 = recorder([200, 500]);
-  var err6 = await HL.deletePracticeChain(f6, api, rec, 's1').catch(function (e) { return e; });
+  var err6 = await HL.deletePracticeChain(f6, rec, 's1').catch(function (e) { return e; });
   assert.strictEqual(err6.recordDeleted, true, 'record gone -> recordDeleted true');
   assert.strictEqual(err6.status, 500, 'session-leg status rides on the rejection');
   assert.ok(
@@ -168,7 +159,7 @@ const rec = { id: 'r1' };
   // Settings → Remote access instead of a doomed "try again" (#446). The
   // caller must NOT prune the row: recordDeleted is false.
   var f7 = recorder([401]);
-  var err7 = await HL.deletePracticeChain(f7, api, rec, 's1').catch(function (e) { return e; });
+  var err7 = await HL.deletePracticeChain(f7, rec, 's1').catch(function (e) { return e; });
   assert.strictEqual(err7.recordDeleted, false, '401: nothing deleted, no prune');
   assert.strictEqual(err7.status, 401, '401 rides on the rejection');
   assert.strictEqual(err7.message, AUTH_401, '401 uses the shared Settings-pointing copy');
@@ -178,7 +169,7 @@ const rec = { id: 'r1' };
   // still routes to the shared auth copy — the analysis leg failed because the
   // key was refused, and only fixing the key can complete the delete.
   var f8 = recorder([200, 403]);
-  var err8 = await HL.deletePracticeChain(f8, api, rec, 's1').catch(function (e) { return e; });
+  var err8 = await HL.deletePracticeChain(f8, rec, 's1').catch(function (e) { return e; });
   assert.strictEqual(err8.recordDeleted, true, '403 mid-chain: the record leg DID run');
   assert.strictEqual(err8.status, 403, '403 rides on the rejection');
   assert.strictEqual(err8.message, AUTH_403, '403 uses the shared Settings-pointing copy');
@@ -217,7 +208,7 @@ def test_home_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(HOME_LOGIC_JS), str(AUTH_FETCH_JS)],
+        ["node", "--import", "tsx", str(harness), str(HOME_LOGIC_JS), str(AUTH_FETCH_JS)],
         capture_output=True,
         text=True,
         timeout=60,

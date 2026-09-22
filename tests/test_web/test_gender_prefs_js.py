@@ -2,7 +2,7 @@
 
 vaGenderPrefs resolves the effective per-surface gender-coding flag from the
 per-surface override (preferences.json surface_display) layered over the
-global default (config.toml show_classification). Pure + fetch-stubbed, so it
+global default (config.toml show_classification). Pure + operation-stubbed, so it
 runs under Node without jsdom. Skips when node is unavailable.
 """
 
@@ -13,36 +13,19 @@ from pathlib import Path
 
 import pytest
 
-STATIC = Path("src/vocal_analyzer/web/static")
-PREFS_JS = STATIC / "prefs.js"
-GENDER_PREFS_JS = STATIC / "gender-prefs.js"
+MODULES = Path("web/app")
+PREFS_JS = MODULES / "prefs.ts"
+GENDER_PREFS_JS = MODULES / "gender-prefs.ts"
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
+const { resolve: resolvePath } = require('path');
 const assert = require('assert');
 const [prefsPath, genderPath] = process.argv.slice(2);
-global.window = undefined; // force root = globalThis in the IIFEs
-
-function loadGlobal(path) {
-  vm.runInThisContext(fs.readFileSync(path, 'utf8'), { filename: path });
-}
-loadGlobal(prefsPath);
-loadGlobal(genderPath);
-
-const makePrefs = globalThis.vaCreatePrefsStore;
-const makeGender = globalThis.vaCreateGenderPrefs;
-
-function resp(ok, payload, status) {
-  return Promise.resolve({
-    ok: ok,
-    status: status || (ok ? 200 : 500),
-    json: () => Promise.resolve(payload),
-  });
-}
+global.window = { location: { origin: 'http://localhost' } };
+const { createStore: makePrefs } = require(resolvePath(prefsPath));
+const { createResolver: makeGender, resolve } = require(resolvePath(genderPath));
 
 // resolve(): override wins; inherit follows the global; unknown global -> null.
-const resolve = makeGender({ fetch: null, prefs: null }).resolve;
 assert.strictEqual(resolve('on', false), true, 'pinned on beats global off');
 assert.strictEqual(resolve('off', true), false, 'pinned off beats global on');
 assert.strictEqual(resolve('inherit', true), true);
@@ -64,31 +47,30 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
 
   // effective(): per-surface override over the /config global.
   const calls = [];
-  const fetchStub = (url, opts) => {
-    calls.push({ url, opts });
-    if (url === '/config' && (!opts || !opts.method)) {
-      return resp(true, { show_classification: true });
-    }
-    if (url === '/config') {
-      return resp(true, { show_classification: JSON.parse(opts.body).show_classification });
-    }
-    if (opts && opts.method === 'PATCH') {
-      const body = JSON.parse(opts.body);
-      const next = JSON.parse(JSON.stringify(prefsDoc));
+  const operations = {
+    getConfig: async () => {
+      calls.push({ operation: 'getConfig' });
+      return { show_classification: true };
+    },
+    updateConfig: async (update) => {
+      calls.push({ operation: 'updateConfig', update });
+      return update;
+    },
+    getPreferences: async () => prefsDoc,
+    patchPreferences: async (update) => {
+      calls.push({ operation: 'patchPreferences', update });
+      const next = structuredClone(prefsDoc);
       next.surface_display = next.surface_display || {};
-      Object.keys(body.surface_display || {}).forEach((s) => {
-        // Mimic the server's per-FIELD merge: a patch names only the fields it
-        // sets; the surface's other stored fields survive. null clears the entry.
-        if (body.surface_display[s] === null) delete next.surface_display[s];
-        else next.surface_display[s] = Object.assign(
-          {}, next.surface_display[s], body.surface_display[s]);
+      Object.keys(update.surface_display || {}).forEach((surface) => {
+        if (update.surface_display[surface] === null) delete next.surface_display[surface];
+        else next.surface_display[surface] = Object.assign(
+          {}, next.surface_display[surface], update.surface_display[surface]);
       });
-      return resp(true, next);
-    }
-    return resp(true, prefsDoc);
+      return next;
+    },
   };
-  const prefs = makePrefs({ fetch: fetchStub, url: (p) => p });
-  const G = makeGender({ fetch: fetchStub, prefs, configUrl: () => '/config' });
+  const prefs = makePrefs({ operations });
+  const G = makeGender({ operations, prefs });
 
   assert.strictEqual(G.effective('studio'), null, 'nothing loaded -> unknown');
   await G.ready();
@@ -98,38 +80,38 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   assert.strictEqual(G.overrideMode('studio'), 'off');
   assert.strictEqual(G.overrideMode('home'), 'inherit');
 
-  // ready() is cached: no duplicate /config fetches.
+  // ready() is cached: no duplicate /config requests.
   const configCalls = () =>
-    calls.filter((c) => c.url === '/config' && (!c.opts || !c.opts.method)).length;
+    calls.filter((c) => c.operation === 'getConfig').length;
   const before = configCalls();
   await G.ready();
-  assert.strictEqual(configCalls(), before, 'ready() shares one config fetch');
+  assert.strictEqual(configCalls(), before, 'ready() shares one config request');
 
   // setSurface(): pins an exception (optimistic), inherit clears it.
   await G.setSurface('home', 'off');
   assert.strictEqual(G.effective('home'), false, 'home pinned off');
   const patchBodies = calls
-    .filter((c) => c.opts && c.opts.method === 'PATCH')
-    .map((c) => JSON.parse(c.opts.body));
+    .filter((c) => c.operation === 'patchPreferences')
+    .map((c) => c.update);
   assert.deepStrictEqual(patchBodies[patchBodies.length - 1],
     { surface_display: { home: { gender_coding: 'off' } } });
   await G.setSurface('home', 'inherit');
   assert.strictEqual(G.effective('home'), true, 'cleared back to inherit');
   // The inherit reset is per-field, never a null entry-clear (a null would
   // wipe the surface's other stored fields, e.g. Practice's feedback_mode).
-  const inheritPatch = calls.filter((c) => c.opts && c.opts.method === 'PATCH').pop();
-  assert.deepStrictEqual(JSON.parse(inheritPatch.opts.body),
+  const inheritPatch = calls.filter((c) => c.operation === 'patchPreferences').pop();
+  assert.deepStrictEqual(inheritPatch.update,
     { surface_display: { home: { gender_coding: 'inherit' } } },
     'inherit reset names only gender_coding');
 
-  // setGlobal(): PUTs config AND resets every surface override to inherit.
+  // setGlobal(): updates config AND resets every surface override to inherit.
   await G.setGlobal(false);
   assert.strictEqual(G.globalDefault(), false, 'global flipped');
   assert.strictEqual(G.effective('studio'), false, 'studio override cleared -> inherits off');
-  const putCall = calls.find((c) => c.opts && c.opts.method === 'PUT');
-  assert.deepStrictEqual(JSON.parse(putCall.opts.body), { show_classification: false });
-  const lastPatch = calls.filter((c) => c.opts && c.opts.method === 'PATCH').pop();
-  assert.deepStrictEqual(JSON.parse(lastPatch.opts.body),
+  const putCall = calls.find((c) => c.operation === 'updateConfig');
+  assert.deepStrictEqual(putCall.update, { show_classification: false });
+  const lastPatch = calls.filter((c) => c.operation === 'patchPreferences').pop();
+  assert.deepStrictEqual(lastPatch.update,
     {
       surface_display: {
         home: { gender_coding: 'inherit' },
@@ -153,16 +135,16 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
 
   // A failing /config leaves the global unknown and retries on the next ready().
   let configAttempts = 0;
-  const flakyFetch = (url, opts) => {
-    if (url === '/config') {
+  const flakyOperations = {
+    ...operations,
+    getConfig: async () => {
       configAttempts += 1;
-      if (configAttempts === 1) return resp(false, {}, 500);
-      return resp(true, { show_classification: false });
-    }
-    return resp(true, prefsDoc);
+      if (configAttempts === 1) throw new Error('unavailable');
+      return { show_classification: false };
+    },
   };
-  const prefs2 = makePrefs({ fetch: flakyFetch, url: (p) => p });
-  const G2 = makeGender({ fetch: flakyFetch, prefs: prefs2, configUrl: () => '/config' });
+  const prefs2 = makePrefs({ operations: flakyOperations });
+  const G2 = makeGender({ operations: flakyOperations, prefs: prefs2 });
   await G2.ready();
   assert.strictEqual(G2.effective('home'), null, 'failed config -> unknown, not guessed');
   await G2.ready();
@@ -181,7 +163,7 @@ def test_gender_prefs_resolver(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(PREFS_JS), str(GENDER_PREFS_JS)],
+        ["node", "--import", "tsx", str(harness), str(PREFS_JS), str(GENDER_PREFS_JS)],
         capture_output=True,
         text=True,
         timeout=60,
