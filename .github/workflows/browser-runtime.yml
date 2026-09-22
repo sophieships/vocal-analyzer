@@ -20,8 +20,6 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
-      VOCAL_ANALYZER_DATA_DIR: ${{ runner.temp }}/browser-runtime-data
-      VOCAL_ANALYZER_CONFIG_DIR: ${{ runner.temp }}/browser-runtime-config
       CMAKE_BUILD_PARALLEL_LEVEL: '4'
     steps:
       - uses: actions/checkout@v6
@@ -29,6 +27,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
+      - name: Isolate application data
+        run: |
+          echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/browser-runtime-data" >> "$GITHUB_ENV"
+          echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/browser-runtime-config" >> "$GITHUB_ENV"
       - name: Install pinned cross-build tools
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
