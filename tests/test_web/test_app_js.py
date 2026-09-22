@@ -13,7 +13,6 @@ import pytest
 from tests.test_web.ts_source import javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
-API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
 SETTINGS_JS_PATH = Path("web/app/settings.ts")
 REALTIME_CLIENT_JS_PATH = Path("web/app/realtime-client.ts")
 REALTIME_DASHBOARD_JS_PATH = Path("web/app/realtime-dashboard.ts")
