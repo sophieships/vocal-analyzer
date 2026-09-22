@@ -14,30 +14,6 @@ STATIC_DIR = Path("web/app")
 
 
 
-def test_home_recordings_renders_the_clustered_activity_stream() -> None:
-    """The recordings list is the only surface saved practice appears on (the
-    recent_practice block is retired). Practice takes now group into per-day,
-    per-exercise sessions via the node-tested clusterPractice, and analysis
-    sessions interleave by time; a renamed key or dropped branch would
-    silently hide every saved session. The clustering/ordering itself is
-    covered in test_home_math_js.py."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "M.clusterPractice(records)" in source
-    # A single-take session still renders as one practice row; a multi-take
-    # session renders as an expandable cluster row.
-    assert "practiceRow(c.takes[0], r.sessionId, r.analyzing)" in source
-    assert "clusterRow(c, resolve, ctx)" in source
-    # Expanded cluster rows render each take through practiceRow (Open in
-    # Studio / delete preserved per take).
-    assert "cluster.takes.map(function (t) {" in source
-    assert "practiceRow(t, r.sessionId, r.analyzing)" in source
-    # Practice rows keep their metadata and read as practice, not recordings.
-    assert 'rec.exercise || "Free practice"' in source
-    assert 'text: "Practice"' in source
-    # Expansion is transient per-visit state, reset on activate like the cap.
-    assert "state.expandedClusters = {}" in source
-
 
 def test_home_hero_hear_progress_entry_is_gated() -> None:
     """The "Hear your progress" hero entry is a deep link into Studio's A/B
@@ -74,37 +50,6 @@ def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
     assert "genderPrefs.subscribe(onPrefsChange)" in source
 
 
-def test_home_linked_practice_rows_open_in_studio() -> None:
-    """A practice take that saved a full analysis opens in Studio from its
-    own row (mergedActivity folds the bare session row away); unlinked rows
-    render no dead Open button."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    start = source.index("function practiceRow")
-    practice_fn = source[start : source.index("function inflightRow")]
-    assert "var open = !sessionId ? null :" in practice_fn
-    assert 'text: "Open in Studio"' in practice_fn
-    assert "app.openSession(sessionId)" in practice_fn
-
-
-def test_home_activity_stream_is_capped_with_an_expander() -> None:
-    """Dozens of saved practice takes must not bury real recordings: the merged
-    stream renders at most ACTIVITY_CAP rows by default, with an explicit
-    "Show all N recordings" expander that flips a transient per-visit flag
-    (reset on every activation so Home always opens compact)."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    # The cap counts rows (clusters + sessions), not individual takes.
-    assert "items.slice(0, ACTIVITY_CAP)" in source
-    assert '"Show all " + total + " recordings' in source
-    assert "state.showAllActivity = !state.showAllActivity" in source
-    # The reset must live in activate() so every visit re-opens compact and
-    # with every clustered session collapsed.
-    activate_body = source[
-        source.index("function activate()") : source.index("function isHomeActive()")
-    ]
-    assert "state.showAllActivity = false" in activate_body
-    assert "state.expandedClusters = {}" in activate_body
 
 
 def test_home_holds_one_loader_until_data_is_ready() -> None:
@@ -157,31 +102,6 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert '"Preferences unavailable"' in source
     assert 'text: "Reload and try again"' in source
 
-
-def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
-    """The default layout must carry suggested_focus (the "Suggested focus →
-    Practice this" loop, which was registered but reachable only via a manual
-    Customize add) and the new this_month stats block."""
-    source = (STATIC_DIR / "home.ts").read_text()
-    layout_start = source.index("var DEFAULT_HOME_LAYOUT")
-    layout = source[layout_start : source.index("];", layout_start)]
-
-    assert 'type: "suggested_focus"' in layout
-    assert 'type: "this_month"' in layout
-
-
-def test_home_reload_refreshes_sessions_and_practice_together() -> None:
-    """A merged practice row's linked/analyzing state derives from sessions
-    AND practice records; the public reload hook used to refresh sessions
-    only, so a practice-initiated analysis finishing could repaint the card
-    from half-fresh inputs (the stale 'no Open in Studio' bug). It now IS the
-    coalesced refresh(), which reloads both lists with per-fetch renders
-    suppressed and repaints at most once."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    start = source.index("export const home = {")
-    hook = source[start:]
-    assert "reload: refresh," in hook
 
 
 def test_home_counts_and_marks_practice_linked_analyses() -> None:

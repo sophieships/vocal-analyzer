@@ -665,6 +665,73 @@ def test_home_only_the_newest_overlapping_refresh_paints(
     assert "New humming" in dom
 
 
+def test_home_show_all_expander_reveals_every_row(rendered_scenarios: dict[str, str]) -> None:
+    """Clicking "Show all N recordings" renders the whole stream and turns the
+    expander into "Show fewer"."""
+    dom = _render(rendered_scenarios, "home_capped_show_all.json")
+    assert dom.count('class="row-rec') == _merged_entry_count("home_capped_show_all.json")
+    assert "Show fewer" in dom
+    assert "oldest-session.wav" in dom
+
+
+def test_home_revisit_reopens_the_capped_list(rendered_scenarios: dict[str, str]) -> None:
+    """After expanding the full list, leaving Home and coming back reopens it
+    capped."""
+    dom = _render(rendered_scenarios, "home_capped_show_all_revisit.json")
+    total = _merged_entry_count("home_capped_show_all_revisit.json")
+    assert dom.count('class="row-rec') == ACTIVITY_CAP
+    assert f"Show all {total} recordings" in dom
+
+
+def test_home_revisit_reopens_clusters_collapsed(rendered_scenarios: dict[str, str]) -> None:
+    """After expanding a practice cluster, leaving Home and coming back
+    reopens it collapsed (the same two rows as home_clustered.json)."""
+    dom = _render(rendered_scenarios, "home_clustered_revisit.json")
+    assert dom.count('class="row-rec') == 2
+    assert 'aria-expanded="true"' not in dom
+
+
+def test_home_unlinked_practice_rows_offer_no_open_action(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Practice takes without a saved analysis render no Open in Studio
+    button."""
+    dom = _render(rendered_scenarios, "home_clustered_expanded.json")
+    assert "Open in Studio" not in dom
+
+
+def test_home_linked_practice_open_navigates_to_studio(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Clicking a linked practice row's Open in Studio leaves Home for the
+    Studio route, which hides the Home view."""
+    dom = _render(rendered_scenarios, "home_linked_open.json")
+    assert dom.startswith('<div class="hidden" id="home-view">')
+
+
+def test_home_reload_refreshes_sessions_and_practice_together(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A reload that brings both a practice record's new session link and the
+    session itself shows one linked practice row with Open in Studio, so
+    reload must refresh both lists."""
+    dom = _render(rendered_scenarios, "home_reload_links_practice.json")
+    assert dom.count('class="row-rec') == 1
+    assert "Linked humming" in dom
+    assert "Open in Studio" in dom
+
+
+def test_home_practice_row_without_exercise_reads_free_practice(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice record with no exercise name is labelled "Free practice",
+    on the row and on its delete button."""
+    dom = _render(rendered_scenarios, "home_free_practice.json")
+    assert dom.count('class="row-rec') == 1
+    assert ">Free practice<" in dom
+    assert 'aria-label="Delete Free practice"' in dom
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
