@@ -153,8 +153,10 @@ def test_default_practice_layout_validates_against_the_catalog() -> None:
 def test_default_home_layout_blocks_are_in_catalog() -> None:
     """Every block type in home.js's DEFAULT_HOME_LAYOUT must be catalog-known,
     so the default layout always validates against the catalog contract."""
-    home_js = (STATIC_DIR / "home.js").read_text()
-    layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
+    home_js = Path("web/app/home.ts").read_text()
+    layout = re.search(
+        r"DEFAULT_HOME_LAYOUT(?:\s*:\s*D\.Block\[\])?\s*=\s*\[(.*?)\];", home_js, re.S
+    )
     assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
     types = set(re.findall(r'type:\s*"(\w+)"', layout.group(1)))
     # The Home catalog offers exactly these block types — adding or removing
@@ -176,7 +178,7 @@ def test_default_home_layout_blocks_are_in_catalog() -> None:
 def test_every_home_catalog_block_has_a_renderer() -> None:
     """Every home catalog block type must have a registered renderer in home.js,
     so the catalog can't offer (or reconcile can't keep) an unrenderable block."""
-    home_js = (STATIC_DIR / "home.js").read_text()
+    home_js = Path("web/app/home.ts").read_text()
     registered = set(re.findall(r'registerBlock\("(\w+)"', home_js))
     assert registered, "expected home.js to register block renderers"
     orphans = _catalog_block_types("home") - registered
@@ -188,8 +190,10 @@ def test_default_home_layout_validates_against_the_catalog() -> None:
     DEFAULT_HOME_LAYOUT literal as a whole layout — ids, fields, cap,
     singletons — not just types-in-catalog, so a drifted default can't make
     reconcile/PATCH paths fail for users with no saved layout."""
-    home_js = (STATIC_DIR / "home.js").read_text()
-    layout = re.search(r"DEFAULT_HOME_LAYOUT\s*=\s*\[(.*?)\];", home_js, re.S)
+    home_js = Path("web/app/home.ts").read_text()
+    layout = re.search(
+        r"DEFAULT_HOME_LAYOUT(?:\s*:\s*D\.Block\[\])?\s*=\s*\[(.*?)\];", home_js, re.S
+    )
     assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.js"
     entries = re.findall(
         r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',

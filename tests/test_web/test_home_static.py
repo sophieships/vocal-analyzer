@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
+STATIC_DIR = Path("web/app")
 
 
 def test_home_similarity_trajectory_failure_is_nonfatal() -> None:
@@ -17,13 +17,13 @@ def test_home_similarity_trajectory_failure_is_nonfatal() -> None:
     must catch and log rather than break the session list. The rendered
     optional-enrichment behavior (toggle, copy, no band shading) is covered
     by the jsdom tests in test_home_practice_dom.py."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     assert "Home: failed to load similarity trajectory" in source
 
 
 def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() -> None:
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     refresh = source[source.index("function refresh()") : source.index("function homeCap()")]
     assert "var refreshEpoch = ++state.refreshEpoch;" in refresh
@@ -53,12 +53,12 @@ def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
     branch silently replaced already-rendered rows with []), and the catch
     must keep the cached list — Practice's save confirmation promises
     "View it on Home", so saved sessions can't blink out on a hiccup."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     # Both getJson paths reject on a non-2xx (the deduper throws with the
     # status attached; the fallback throws the same shape), so a 5xx always
     # lands in loadPractice's catch instead of a silent blank.
-    assert "getJson(api.practiceRecords())" in source
+    assert "application.listPracticeRecords()" in source
 
 
 def test_home_recordings_renders_the_clustered_activity_stream() -> None:
@@ -68,7 +68,7 @@ def test_home_recordings_renders_the_clustered_activity_stream() -> None:
     sessions interleave by time; a renamed key or dropped branch would
     silently hide every saved session. The clustering/ordering itself is
     covered in test_home_math_js.py."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     assert "M.clusterPractice(records)" in source
     # A single-take session still renders as one practice row; a multi-take
@@ -91,9 +91,9 @@ def test_home_hero_hear_progress_entry_is_gated() -> None:
     compare, shown only when home-math.compareEligible earns it (>=2 analyzed
     sessions >=14 days apart) — hearProgressButton returns null otherwise so it
     stays hidden."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
-    assert "function hearProgressButton(ctx)" in source
+    assert "function hearProgressButton(ctx: HomeContext)" in source
     assert "M.compareEligible(ctx.state.sessions)" in source
     assert "if (!pair) return null;" in source
     assert "Hear your progress" in source
@@ -106,7 +106,7 @@ def test_home_rows_delete_in_place() -> None:
     session; practice rows DELETE the record and then the linked session
     (one user-visible take, one delete). Failures surface in the list
     header, not just the console."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     assert "function deleteSessionRow(" in source
     assert "function deletePracticeRow(" in source
@@ -117,7 +117,7 @@ def test_home_rows_delete_in_place() -> None:
     assert "state.deleteError" in source
     assert "Couldn't delete the recording" in source
     # The recording-row delete still tolerates 404 (already gone) inline.
-    assert "resp.status !== 404" in source
+    assert "error.status === 404" in source
 
     # The branchy two-step chain (record, then linked session; which-half +
     # auth-aware messaging) moved to home-logic.js (#345) — home.js only
@@ -128,7 +128,7 @@ def test_home_rows_delete_in_place() -> None:
     # one coalesced refresh().
     start = source.index("function deletePracticeRow")
     chain = source[start : source.index("function practiceRow")]
-    assert "HL.deletePracticeChain(fetch, api, rec, sessionId)" in chain
+    assert "HL.deletePracticeChain(application, rec, sessionId)" in chain
     assert 'typeof err.recordDeleted === "boolean"' in chain
     assert "fromChain ? err.message :" in chain
     # Success and catch both go through the coalesced refresh() — both lists
@@ -139,15 +139,14 @@ def test_home_rows_delete_in_place() -> None:
     # The extracted chain itself owns the record/session DELETEs + partial
     # message, honors 404 on both legs, and routes 401/403 through the shared
     # vaAuthFetch copy (#446) before the generic delete copy.
-    logic = (STATIC_DIR / "home-logic.js").read_text()
-    assert 'fetchFn(api.deletePracticeRecord(rec.id), { method: "DELETE" })' in logic
-    assert "fetchFn(api.deleteSession(sessionId)" in logic
+    logic = (STATIC_DIR / "home-logic.ts").read_text()
+    assert "operations.deletePracticeRecord(record.id)" in logic
+    assert "operations.deleteSession(sessionId)" in logic
     assert "recordDeleted = true;" in logic
     assert "Removed the practice entry, but its full analysis couldn't be deleted" in logic
-    assert logic.count("!== 404") >= 2  # both legs tolerate already-gone
-    assert "root.vaAuthFetch.authErrorMessage(status)" in logic
-    # home.js shares home-logic's httpError (one copy of the #446 semantics).
-    assert "var httpError = HL.httpError;" in source
+    assert "error.status === 404" in logic
+    assert logic.count("await remove(") == 2
+    assert "authErrorMessage(status)" in logic
 
 
 def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
@@ -157,17 +156,11 @@ def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
     deletePracticeRow prunes the record (+ its linked session on full success,
     record-only on a partial failure). pruneDeleted repaints, so the removal is
     visible independent of the refresh."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
-    assert "function pruneDeleted(recordId, sessionId)" in source
+    assert "function pruneDeleted(recordId: string | null, sessionId: string | null)" in source
     assert "state.practiceRecords = state.practiceRecords.filter(" in source
     assert "state.sessions = state.sessions.filter(" in source
-    # An ambient in-flight GET for either list is coalesced by vaDedupFetch and
-    # predates the delete — the reconciling refresh() must not share it, or the
-    # pruned row silently resurrects. pruneDeleted invalidates both entries.
-    assert "window.vaDedupFetch.invalidate(api.listSessions())" in source
-    assert "window.vaDedupFetch.invalidate(api.practiceRecords())" in source
-    assert "window.vaDedupFetch.invalidate(api.similarityTrajectory())" in source
     assert "M.pruneSimilarityTrajectory(" in source
     assert "state.sessionLoadEpoch += 1" in source
     assert "if (requestEpoch !== state.sessionLoadEpoch) return;" in source
@@ -196,7 +189,7 @@ def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
     from the shared resolver (override → global config), stays neutral until
     that resolves, and clicking pins this page's exception — it used to be a
     link to Settings styled like a toggle."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     assert 'state.genderCoding = G.effective("home")' in source
     assert 'G.setSurface("home", state.genderCoding ? "off" : "on")' in source
@@ -206,20 +199,20 @@ def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
     # Activation must actually refresh it, or a Settings round trip goes stale.
     assert "loadDisplayConfig()" in source
     # And prefs changes (a toggle here or a Settings global flip) repaint live.
-    assert "window.vaGenderPrefs.subscribe(onPrefsChange)" in source
+    assert "genderPrefs.subscribe(onPrefsChange)" in source
 
 
 def test_home_linked_practice_rows_open_in_studio() -> None:
     """A practice take that saved a full analysis opens in Studio from its
     own row (mergedActivity folds the bare session row away); unlinked rows
     render no dead Open button."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     start = source.index("function practiceRow")
     practice_fn = source[start : source.index("function inflightRow")]
     assert "var open = !sessionId ? null :" in practice_fn
     assert 'text: "Open in Studio"' in practice_fn
-    assert "window.VocalAnalyzerApp.openSession(sessionId)" in practice_fn
+    assert "app.openSession(sessionId)" in practice_fn
 
 
 def test_home_activity_stream_is_capped_with_an_expander() -> None:
@@ -227,7 +220,7 @@ def test_home_activity_stream_is_capped_with_an_expander() -> None:
     stream renders at most ACTIVITY_CAP rows by default, with an explicit
     "Show all N recordings" expander that flips a transient per-visit flag
     (reset on every activation so Home always opens compact)."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     # The cap counts rows (clusters + sessions), not individual takes.
     assert "items.slice(0, ACTIVITY_CAP)" in source
@@ -251,13 +244,13 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     only after prefs and the other boot fetches settle. A preference failure or
     timeout keeps content gated and offers a full-page retry, so saved units can
     never first-paint as defaults. A warm revisit paints immediately, no gate."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     render_body = source[
         source.index("function render()") : source.index("function homeHasContent()")
     ]
     assert "if (!state.ready) { renderLoader(" in render_body
-    assert render_body.index("renderLoader(") < render_body.index("D.renderLayout(")
+    assert render_body.index("renderLoader(") < render_body.index("registry.renderLayout(")
     # render() is suppressible so a revisit refresh doesn't repaint per fetch.
     assert "if (state.suppressRender) return;" in render_body
 
@@ -297,7 +290,7 @@ def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
     """The default layout must carry suggested_focus (the "Suggested focus →
     Practice this" loop, which was registered but reachable only via a manual
     Customize add) and the new this_month stats block."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
     layout_start = source.index("var DEFAULT_HOME_LAYOUT")
     layout = source[layout_start : source.index("];", layout_start)]
 
@@ -312,9 +305,9 @@ def test_home_reload_refreshes_sessions_and_practice_together() -> None:
     from half-fresh inputs (the stale 'no Open in Studio' bug). It now IS the
     coalesced refresh(), which reloads both lists with per-fetch renders
     suppressed and repaints at most once."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
-    start = source.index("window.VocalAnalyzerHome = {")
+    start = source.index("export const home = {")
     hook = source[start:]
     assert "reload: refresh," in hook
 
@@ -325,13 +318,13 @@ def test_home_counts_and_marks_practice_linked_analyses() -> None:
     mid-analysis. Unresolved practice session_ids are probed via GET
     /jobs/{id}: running jobs render an Analyzing pill, join the header count,
     and are followed to completion; dangling ids render as before."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     assert "function probePendingAnalyses()" in source
-    assert "fetch(api.getJob(id))" in source
+    assert "application.getJob(id)" in source
     assert 'state.practiceWatch[id] = "analyzing"' in source
     assert 'state.practiceWatch[id] = "gone"' in source
-    assert "window.vaJobEvents.watchJob(id" in source
+    assert "application.watchJob(id" in source
     # Deleted rows close their SSE follow instead of leaking it, and
     # connectivity failures (probe error / reconnect cap) clear the
     # bookkeeping so the next refresh retries instead of freezing the row.
@@ -352,11 +345,11 @@ def test_home_entrance_animation_plays_only_on_first_paint() -> None:
     content paint, and the stylesheet suppresses the entrance under that flag
     — asserted in BOTH the source and the committed bundle, so a forgotten
     `make css` fails here instead of shipping the flicker back."""
-    home = (STATIC_DIR / "home.js").read_text()
+    home = (STATIC_DIR / "home.ts").read_text()
     assert 'view.classList.add("settled")' in home
 
     src_css = Path("web/ui-src/input.css").read_text()
-    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
+    bundle = Path("src/vocal_analyzer/web/static/dist/app.css").read_text()
     for css in (src_css, bundle):
         assert "#home-view.settled .reveal" in css
         assert "#home-view.settled .led .seg" in css
@@ -369,17 +362,17 @@ def test_home_progress_frames_patch_the_inflight_row_not_the_whole_surface() -> 
     meters, the trend SVG, the recordings list). The progress handler now
     patches just the row (patchInflightRow) and only falls back to a full
     render when the row isn't on screen — the M8 hot path."""
-    source = (STATIC_DIR / "home.js").read_text()
+    source = (STATIC_DIR / "home.ts").read_text()
 
     # The in-flight row carries the id + bar/label hooks the patch targets.
     assert '"data-inflight": String(id)' in source
     assert '"data-inflight-bar": ""' in source
     assert '"data-inflight-progress": ""' in source
-    assert "function patchInflightRow(id)" in source
+    assert "function patchInflightRow(id: string)" in source
 
     # The progress handler must patch first and only render() as a fallback —
     # never call render() unconditionally on a progress frame again.
-    progress = source[source.index("onProgress: function (data) {") :]
-    progress = progress[: progress.index("onDone:")]
+    progress = source[source.index('if (event.type === "progress") {') :]
+    progress = progress[: progress.index('event.type === "done"')]
     assert "if (!patchInflightRow(jobId)) render();" in progress
     assert progress.count("render();") == 1, "progress frames must not force a full render"

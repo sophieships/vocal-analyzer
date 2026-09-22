@@ -3,7 +3,7 @@ import "../../src/vocal_analyzer/web/static/api-client.js";
 import "../../src/vocal_analyzer/web/static/dedup-fetch.js";
 import "../../src/vocal_analyzer/web/static/job-events.js";
 import "../../src/vocal_analyzer/web/static/compare-logic.js";
-import "../../src/vocal_analyzer/web/static/home.js";
+import "./home";
 import "../../src/vocal_analyzer/web/static/bench-charts.js";
 import "../../src/vocal_analyzer/web/static/benchmarks.js";
 import "../../src/vocal_analyzer/web/static/audio.js";
