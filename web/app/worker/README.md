@@ -8,8 +8,8 @@ from that worker even when a retry reuses a store generation.
 The application adapter saves the source `File` in the local store before calling
 `analyze`, renews its durable claim while running, and commits the result through
 `completeJob` with the original owner and generation. A false completion result
-means the claim was lost or cancelled, or its session was deleted. The adapter
-must discard that result. The scheduler transfers a fresh `ArrayBuffer`; callers
+means another claimant took over the job, the job was cancelled, or its session
+was deleted. The adapter discards that result and reports the job's stored state. The scheduler transfers a fresh `ArrayBuffer`; callers
 retain their original source for retries.
 
 `cancel` terminates active native computation. Queued work is removed before audio

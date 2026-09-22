@@ -8,12 +8,15 @@ import { validatePreferences, validatePreferencesPatch } from './preferences';
 import { validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
+import { holdLock } from '../web-locks';
 
 export interface StoreOptions {
   name?: string;
   indexedDB?: IDBFactory;
   blobs?: BlobRepository;
   channel?: BroadcastChannel | null;
+  /** Null keeps lease-only claim liveness; the default is `navigator.locks` when the browser has it. */
+  locks?: LockManager | null;
   now?: () => number;
 }
 interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
@@ -29,7 +32,8 @@ export async function openBrowserStore(options: StoreOptions = {}): Promise<Brow
   const blobs = options.blobs ?? await openOpfsBlobs(name);
   const db = await openDatabase(factory, name);
   const channel = options.channel === undefined ? new BroadcastChannel(`${name}:changes`) : options.channel;
-  const store = new BrowserStore(db, blobs, channel, options.now ?? Date.now);
+  const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
+  const store = new BrowserStore(db, blobs, channel, options.now ?? Date.now, locks);
   await store.recover();
   return store;
 }
@@ -43,6 +47,7 @@ export class BrowserStore {
     readonly blobs: BlobRepository,
     private readonly channel: BroadcastChannel | null,
     private readonly now: () => number,
+    private readonly locks: LockManager | null = null,
   ) {
     if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
       if (event.data && ['sessions', 'jobs', 'preferences', 'settings', 'models'].includes(event.data.kind)) {
@@ -142,27 +147,52 @@ export class BrowserStore {
     });
     this.changed({ kind: 'jobs', id });
   }
-  async claimJob(id: string, owner: string, leaseMs = 60_000): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance } | null> {
+  /**
+   * A claimant holds the job's Web Lock from claim until it calls `release`, so a claim whose lease
+   * lapsed while its tab was throttled or frozen is still alive; only a lapsed lease with no held
+   * lock is taken over. Without Web Locks, liveness is the lease alone.
+   */
+  async claimJob(id: string, owner: string, leaseMs = 60_000): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance; release: () => Promise<void> } | null> {
     if (!owner || !Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs an owner and positive lease duration.');
-    const row = await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
-      const jobs = tx.objectStore('jobs');
-      const current: StoredJob | undefined = await request(jobs.get(id));
-      if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
-        || (current.owner && current.leaseUntil > this.now())
-        || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
-      current.generation += 1;
-      current.owner = owner;
-      current.leaseUntil = this.now() + leaseMs;
-      current.job.status = 'analyzing';
-      await request(jobs.put(current, id));
-      return current;
-    });
-    if (!row) return null;
+    const release = this.locks ? await holdLock(this.locks, this.jobLock(id), { mode: 'exclusive', ifAvailable: true }) : async () => {};
+    if (!release) return null;
+    let row: StoredJob | null;
+    try {
+      row = await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
+        const jobs = tx.objectStore('jobs');
+        const current: StoredJob | undefined = await request(jobs.get(id));
+        if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
+          || (current.owner && current.leaseUntil > this.now())
+          || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
+        current.generation += 1;
+        current.owner = owner;
+        current.leaseUntil = this.now() + leaseMs;
+        current.job.status = 'analyzing';
+        await request(jobs.put(current, id));
+        return current;
+      });
+    } catch (error) { await release(); throw error; }
+    if (!row) { await release(); return null; }
     this.changed({ kind: 'jobs', id });
-    return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance) };
+    try {
+      return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance), release };
+    } catch (cause) {
+      const error = cause instanceof ApplicationError ? cause
+        : new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.', undefined, { reason: String(cause) });
+      try { await this.failJob(id, row.generation, owner, { code: error.code, message: error.message, details: error.details ?? null }); }
+      catch (failError) { console.error(`Could not mark job ${id} failed after its recording read failed.`, failError); }
+      finally { await release(); }
+      throw error;
+    }
   }
+  private jobLock(id: string): string { return `${this.database.name}:job:${id}`; }
+  private async heldJobLocks(): Promise<Set<string>> {
+    if (!this.locks) return new Set();
+    return new Set(((await this.locks.query()).held ?? []).map(lock => lock.name ?? ''));
+  }
+  /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
   private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
-    return !!row && row.generation === generation && row.owner === owner && row.leaseUntil > this.now()
+    return !!row && row.generation === generation && row.owner === owner
       && ['analyzing', 'transcribing'].includes(row.job.status);
   }
   async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
@@ -183,7 +213,7 @@ export class BrowserStore {
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
-      if (await request(tx.objectStore('sessions').get(session.id))) return false;
+      if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
       row.job = { ...row.job, status: 'done', result: session.result };
@@ -420,11 +450,12 @@ export class BrowserStore {
     await this.removeGarbage(ids);
   }
   async recover(): Promise<void> {
+    const held = await this.heldJobLocks();
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const rows: StoredJob[] = await request(jobs.getAll());
       for (const row of rows) {
-        if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now()) {
+        if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now() && !held.has(this.jobLock(row.job.id))) {
           row.generation += 1; row.owner = null; row.leaseUntil = 0;
           row.job = { ...row.job, status: 'error', error: { code: 'INTERRUPTED', message: 'Analysis was interrupted. The recording is saved and can be analyzed again.' } };
           await request(jobs.put(row, row.job.id));
