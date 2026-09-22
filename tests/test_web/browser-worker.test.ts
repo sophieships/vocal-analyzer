@@ -186,3 +186,52 @@ test('incompatible runtime fails before fetching or executing application assets
     assert.deepEqual(calls, ['https://example.test/manifest.json']);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
+  const { build } = await import('esbuild');
+  const { runInNewContext } = await import('node:vm');
+  const bundled = await build({
+    entryPoints: ['web/app/worker/acoustic.worker.ts'], bundle: true, write: false,
+    format: 'iife', logLevel: 'silent', plugins: [{
+      name: 'runtime-test', setup(builder) {
+        builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
+        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;' }));
+      },
+    }],
+  });
+  const events: any[] = [];
+  const files = new Map<string, Uint8Array>();
+  const globals = new Map<string, unknown>();
+  let finishCleanup: (() => void) | undefined;
+  const context: Record<string, any> = {
+    ArrayBuffer, Uint8Array, URL, crypto,
+    testPython: {
+      FS: { writeFile: (name: string, value: Uint8Array) => files.set(name, value), unlink: (name: string) => files.delete(name) },
+      globals,
+      runPythonAsync: async (code: string) => code.includes('gc.collect')
+        ? new Promise<void>(resolve => { finishCleanup = resolve; }) : JSON.stringify({ report }),
+    },
+    postMessage: (event: unknown) => events.push(event),
+  };
+  runInNewContext(bundled.outputFiles[0].text, context);
+  const send = (id: string) => {
+    const { file, ...input } = task(id);
+    context.onmessage({ data: { request: { ...input, version: 1, type: 'analyze', filename: file.name,
+      audio: { id, kind: 'audio', byteLength: 6 } }, bytes: new ArrayBuffer(6), manifestUrl: 'https://example.test/runtime.json' } });
+  };
+  send('first');
+  await flush();
+  assert.ok(finishCleanup);
+  assert.equal(events.filter(event => event.type === 'result').length, 0);
+  assert.equal(files.size, 0);
+  assert.equal(globals.size, 0);
+  finishCleanup();
+  await flush();
+  assert.equal(events.filter(event => event.type === 'result').length, 1);
+  send('second');
+  await flush();
+  finishCleanup!();
+  await flush();
+  assert.equal(events.filter(event => event.type === 'error').length, 0);
+  assert.equal(events.filter(event => event.type === 'result').length, 2);
+});
