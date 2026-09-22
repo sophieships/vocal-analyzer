@@ -426,3 +426,14 @@ test('selective export carries only the selected recordings and their speaker ve
   assert.deepEqual((await target.store.getPreferences()).value, { schema_version: 2 });
   source.store.close(); target.store.close();
 });
+
+test('a connection replaced by a newer database version asks the user to reload', async () => {
+  const { store, options } = await setup();
+  const upgrade = options.indexedDB.open('vocal-analyzer', 3);
+  await new Promise<void>((resolve, reject) => {
+    upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
+    upgrade.onerror = () => reject(upgrade.error);
+  });
+  await assert.rejects(store.listSessions(), { code: 'STORAGE_UPGRADED', message: /Reload this page/ });
+  store.close();
+});
