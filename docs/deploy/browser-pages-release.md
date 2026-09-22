@@ -94,6 +94,25 @@ which Pages otherwise joins. [Cloudflare header rules](https://developers.cloudf
 
 ## Preview, smoke, and production
 
+Use Cloudflare's local Pages runtime to apply the assembled `_headers` rules and
+its static routing behavior before deployment:
+
+```sh
+CI=1 WRANGLER_SEND_METRICS=false npx --yes wrangler@4.136.1 pages dev \
+  /tmp/vocal-pages-release --ip 127.0.0.1 --port 8789 \
+  --compatibility-date 2026-09-21 --persist-to /tmp/vocal-pages-state
+```
+
+Run the transport audit and browser smoke against `http://127.0.0.1:8789`. Loopback
+HTTP is a browser secure context for the local microphone/service-worker tests; the
+delivery checker requires HTTPS for all other origins. Wrangler serves the actual
+Pages rules, including the `.html` redirect behavior. Keep preview persistence and
+logs outside the checkout. [Cloudflare local development](https://developers.cloudflare.com/pages/functions/local-development/).
+
+```sh
+node web/deploy/check.mjs --url http://127.0.0.1:8789
+```
+
 No project or custom hostname is selected in this checkout. Select an owned Pages
 project and production hostname before public launch. Keep a preview branch distinct
 from the project's configured production branch. Use a private preview during release

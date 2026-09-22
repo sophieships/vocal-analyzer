@@ -6,11 +6,12 @@ import { parseArgs } from 'node:util';
 import { checkLimits, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
 const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
-if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url HTTPS_ORIGIN');
+if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url ORIGIN');
 const root = values.dir && resolve(values.dir);
 const origin = values.url && new URL(values.url);
-if (origin && (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.hash)) {
-  throw new Error('Deployment URL must be an HTTPS origin');
+const localPreview = origin?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+if (origin && ((!localPreview && origin.protocol !== 'https:') || origin.pathname !== '/' || origin.search || origin.hash)) {
+  throw new Error('Deployment URL must be an HTTPS origin or a loopback HTTP preview');
 }
 async function response(path) {
   const result = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'follow' });
