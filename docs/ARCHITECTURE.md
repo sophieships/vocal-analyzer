@@ -27,7 +27,7 @@ Diagram design rule:
 
 | Aspect | Choice |
 |--------|--------|
-| **Product shape** | Single-user CLI plus a local FastAPI dashboard (upload analysis, live-mic practice, history/comparison, and a developer benchmark view); no hosted multi-user service |
+| **Product shape** | Single-user CLI plus a local FastAPI dashboard (upload analysis, live-mic practice, history/comparison, and a developer benchmark view), and a static browser build of the same UI that runs the analysis on the visitor's device (§7b); no hosted multi-user service |
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, intensity, and spectral measures, plus NumPy-only sibilant heuristics and optional ONNX (speaker embedding) / Whisper (transcription) tiers |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + a **metric display registry** (`summaries/metric_registry.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
 | **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`); structured web preferences in `preferences.json` |
@@ -77,7 +77,7 @@ flowchart LR
 
 **External runtime:** Praat is used through `praat-parselmouth`; the CLI and the
 web process each load audio into a `parselmouth.Sound` and run Praat-backed
-algorithms in-process. The browser only ever talks to the **local** FastAPI app
+algorithms in-process. In the server build, the browser only ever talks to the **local** FastAPI app
 over same-origin HTTP, Server-Sent Events (job progress), and a WebSocket (live
 mic preview) — there is no remote service. Whisper transcription models and the
 WeSpeaker ONNX embedding are optional, user-provided, and loaded on demand.
@@ -104,7 +104,7 @@ flowchart TB
         Bench[Benchmark router /api/v1/benchmarks]
         RT[Realtime WebSocket /api/v1/realtime/ws]
         DocsR[User-docs router /docs]
-        Static[Static vanilla-JS UI]
+        Static[Vite-built TypeScript UI]
         Prefs[(config.toml + preferences.json)]
     end
 
@@ -164,7 +164,7 @@ baselines for the developer dashboard; it never drives analysis.
 | `vocal_analyzer.perception` | Optional PVQD CAPE-V voice-quality perception model (feature export, ridge model, prediction, validation) gated behind the `[perception]` extra |
 | `vocal_analyzer.visualizations` | Shared vowel-space / per-vowel SVG chart builders consumed by the HTML report and the web dashboard |
 | `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars; **`enrollments`** stores user speaker references |
-| `vocal_analyzer.web` | FastAPI app factory, REST/benchmark/realtime/docs routers, request/response DTOs (`web/dto`), structured error envelope, SSE job events, preferences/UI-catalog/practice-record stores, and the buildless static UI under `web/static` (see §7b) |
+| `vocal_analyzer.web` | FastAPI app factory, REST/benchmark/realtime/docs routers, request/response DTOs (`web/dto`), structured error envelope, SSE job events, preferences/UI-catalog/practice-record stores, and the static mount that serves the Vite build of the TypeScript UI (see §7b) |
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
 
@@ -490,15 +490,30 @@ Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and
 a sandbox CSP; unverified artifacts download as attachments. See
 [the realtime API](api/realtime.md) for the wire contract.
 
-**Static UI (the `§7b` anchor referenced in §4).** The front-end under
-`web/static` is a **buildless vanilla-JS** redesign across four hash-routed
-surfaces — Home (`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`),
-Settings (`#settings`) — plus a developer benchmark dashboard and the realtime
-dashboard. Pure UI logic lives in window-attached IIFE modules
-(`descriptors.js`, `*-logic.js`, `*-math.js`) that are node-tested without a
-DOM; rendering builds nodes with `createElement`/`textContent` (not raw-HTML
-setters). Styling is Tailwind v4 compiled to the committed
-`web/static/dist/app.css` bundle.
+**Static UI (the `§7b` anchor referenced in §4).** The front-end is strict
+TypeScript under the repository's top-level `web/app/`, built by Vite
+(`vite.config.ts`, `make web-build`) from the page shell in
+`src/vocal_analyzer/web/static/index.html` into
+`src/vocal_analyzer/web/build/`, which is the directory FastAPI serves. It has four hash-routed surfaces — Home (`#home`),
+Analyze/Studio (`#analyze`), Practice (`#practice`), Settings (`#settings`) —
+plus a developer benchmark dashboard and the realtime dashboard. Studio code is
+in `web/app/studio/`; pure UI logic lives in ES modules (`*-logic.ts`,
+`*-math.ts`) that are tested without a DOM. Rendering builds nodes with
+`createElement`/`textContent` (not raw-HTML setters). Styling is Tailwind v4
+compiled to the committed `web/static/dist/app.css` bundle.
+
+The UI calls one `ApplicationOperations` interface
+(`web/app/application/`). The build-time `VITE_APPLICATION_MODE` selects its
+implementation:
+
+- `http` (default): calls the FastAPI routers above.
+- `browser`: the static browser product. Analysis runs in a Web Worker
+  (`web/app/worker/`) on Pyodide with a pinned WASM build of Parselmouth
+  (`web/browser-runtime/`); sessions, recordings and preferences are stored in
+  IndexedDB and OPFS (`web/app/storage/`); optional speaker and transcription
+  models are downloaded packages (`web/app/inference/`, `web/app/packages/`).
+  Releases are assembled by `web/deploy/` and published to Cloudflare Pages; see
+  [the Pages release guide](deploy/browser-pages-release.md).
 
 ## 7c. Realtime live-preview subsystem
 
