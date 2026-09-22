@@ -732,6 +732,43 @@ def test_home_practice_row_without_exercise_reads_free_practice(
     assert 'aria-label="Delete Free practice"' in dom
 
 
+def test_home_hero_offers_hear_your_progress_for_a_distant_pair(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Two analyzed sessions far enough apart earn a hero link to Studio's
+    compare of the earliest and latest take; a single session gets none."""
+    dom = _render(rendered_scenarios, "home_hear_progress.json")
+    assert "Hear your progress" in dom
+    assert 'href="#analyze/early/vs/late"' in dom
+    assert "Hear your progress" not in _render(rendered_scenarios, "home_linked.json")
+
+
+def _gender_pill(dom: str) -> str:
+    match = re.search(r"Gender coding · (on|off)", dom)
+    assert match, "gender-coding pill has no resolved state"
+    return match.group(1)
+
+
+def test_home_gender_pill_reads_this_pages_override(rendered_scenarios: dict[str, str]) -> None:
+    """A saved Home override (off) wins over the global default (on)."""
+    dom = _render(rendered_scenarios, "home_gender_coding_page_override.json")
+    assert _gender_pill(dom) == "off"
+    assert _gender_pill(_render(rendered_scenarios, "home_populated.json")) == "on"
+
+
+def test_home_gender_pill_click_saves_an_override(rendered_scenarios: dict[str, str]) -> None:
+    """Clicking the pill saves an override for Home (the harness answers the
+    PATCH) and the pill reads the new state."""
+    assert _gender_pill(_render(rendered_scenarios, "home_gender_coding_toggle.json")) == "off"
+
+
+def test_home_gender_pill_reverts_when_the_save_fails(rendered_scenarios: dict[str, str]) -> None:
+    """A refused override save logs the failure and the pill returns to its
+    previous state."""
+    dom = _render(rendered_scenarios, "home_gender_coding_toggle_failure.json")
+    assert _gender_pill(dom) == "on"
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 

@@ -261,6 +261,9 @@ async function buildJsdom(bodies, options = {}) {
 
       installFetchClasses(window);
       window.fetch = makeFetchStub(bodies, controls);
+      // jsdom has no structuredClone; the preferences store clones the
+      // document for optimistic writes (the gender-coding toggle).
+      window.structuredClone = structuredClone;
       if ("confirm" in options) window.confirm = () => options.confirm;
 
       // The delayed-preferences scenario advances both Home's 4s data timer

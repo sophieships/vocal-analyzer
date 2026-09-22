@@ -15,41 +15,6 @@ STATIC_DIR = Path("web/app")
 
 
 
-def test_home_hero_hear_progress_entry_is_gated() -> None:
-    """The "Hear your progress" hero entry is a deep link into Studio's A/B
-    compare, shown only when home-math.compareEligible earns it (>=2 analyzed
-    sessions >=14 days apart) — hearProgressButton returns null otherwise so it
-    stays hidden."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "function hearProgressButton(ctx: HomeContext)" in source
-    assert "M.compareEligible(ctx.state.sessions)" in source
-    assert "if (!pair) return null;" in source
-    assert "Hear your progress" in source
-    # The button is placed in the hero action group.
-    assert "hearProgressButton(ctx)," in source
-
-
-
-
-def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
-    """The pill is a real switch now: it reads the effective per-surface flag
-    from the shared resolver (override → global config), stays neutral until
-    that resolves, and clicking pins this page's exception — it used to be a
-    link to Settings styled like a toggle."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert 'state.genderCoding = G.effective("home")' in source
-    assert 'G.setSurface("home", state.genderCoding ? "off" : "on")' in source
-    assert 'ctx.state.genderCoding === false ? " off" : ""' in source
-    assert '"Gender coding · " + (ctx.state.genderCoding ? "on" : "off")' in source
-    assert 'on: { click: toggleGenderCoding }' in source
-    # Activation must actually refresh it, or a Settings round trip goes stale.
-    assert "loadDisplayConfig()" in source
-    # And prefs changes (a toggle here or a Settings global flip) repaint live.
-    assert "genderPrefs.subscribe(onPrefsChange)" in source
-
-
 
 
 def test_home_holds_one_loader_until_data_is_ready() -> None:
