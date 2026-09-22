@@ -1,0 +1,93 @@
+// Routing through the real service worker (web/app/packages/service-worker.ts) in the assembled
+// release, served with Cloudflare Pages semantics by web/deploy/preview.mjs.
+import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { startPreview } from '../../web/deploy/preview.mjs';
+import { LICENSE, NOTICES } from './release-fixture.mjs';
+
+test.use({ baseURL: process.env.E2E_ORIGIN });
+
+const releaseFile = path => resolve(process.env.E2E_RELEASE_DIR, path);
+const release = async () => JSON.parse(await readFile(releaseFile('release.json'), 'utf8'));
+
+// Opens the application and waits until its service worker controls the page, which means the
+// worker has installed the verified shell and activated.
+async function openInstalledApplication(page, url = '/') {
+  await page.goto(url);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+}
+
+const controlled = page => page.evaluate(() => navigator.serviceWorker.controller !== null);
+
+test('source, notice and license pages bypass the installed application shell', async ({ page }) => {
+  await openInstalledApplication(page);
+  const { noticesUrl } = await release();
+  const pages = [
+    ['/sources.html', /Source and licenses/],
+    ['/sources', /Source and licenses/],
+    [noticesUrl, NOTICES],
+    [noticesUrl.replace('NOTICES.md', 'LICENSES/fixture/COPYING'), LICENSE],
+  ];
+  for (const [path, text] of pages) {
+    const response = await page.goto(path);
+    expect(response.status(), path).toBe(200);
+    expect(await controlled(page), path).toBe(true);
+    await expect(page.locator('body'), path).toContainText(text);
+  }
+  const pinned = await page.goto('/release.json');
+  expect(await pinned.json()).toEqual(await release());
+});
+
+test('unknown paths return the 404 page, never the application', async ({ page }) => {
+  await openInstalledApplication(page);
+  for (const path of ['/studio', '/api/v1/sessions', '/runtime/unknown/NOTICES.md']) {
+    const response = await page.goto(path);
+    expect(response.status(), path).toBe(404);
+    await expect(page, path).toHaveTitle('Page not found');
+  }
+});
+
+test('offline, the installed shell opens the application and its help, but not other pages', async ({ page }) => {
+  // A server of its own, stopped to take the site offline. Its port gives it a separate origin,
+  // so the worker it installs is independent of the other tests.
+  const preview = await startPreview({ dir: process.env.E2E_RELEASE_DIR });
+  try {
+    await openInstalledApplication(page, preview.url);
+    const title = await page.title();
+    await preview.close();
+    await page.goto(preview.url);
+    await expect(page).toHaveTitle(title);
+    await page.goto(`${preview.url}/docs/pitch`);
+    await expect(page).toHaveTitle('Pitch');
+    await expect(page.goto(`${preview.url}/sources`)).rejects.toThrow();
+  } finally {
+    await preview.close();
+  }
+});
+
+test('the sources page gives this site as the download origin', async ({ page, baseURL }) => {
+  await page.goto('/sources');
+  await expect(page.locator('#origin')).toHaveText(new URL(baseURL).origin);
+});
+
+test('only the Pyodide worker may evaluate generated code', async ({ page }) => {
+  await openInstalledApplication(page);
+  const probe = '/assets/pyodide-worker/pyodide-policy-probe.js';
+  // runtime.ts imports the Pyodide loader from a blob: URL; the loader evaluates generated
+  // JavaScript and compiles WebAssembly.
+  expect(await page.evaluate(url => new Promise((resolve, reject) => {
+    const worker = new Worker(url, { type: 'module' });
+    worker.onmessage = event => resolve(event.data);
+    worker.onerror = event => reject(new Error(event.message));
+  }), probe)).toEqual({ eval: true, blobModule: 'evaluates', webAssembly: true });
+  // The same module run by the page gets the page's policy.
+  expect(await page.evaluate(url => new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = url;
+    script.onload = () => resolve(globalThis.pyodidePolicyProbe);
+    script.onerror = () => reject(new Error('probe did not load'));
+    document.head.append(script);
+  }), probe)).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
+});

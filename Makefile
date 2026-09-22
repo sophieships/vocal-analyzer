@@ -98,6 +98,14 @@ web-typecheck: ## Strict-check migrated TypeScript modules
 web-test: ## Run TypeScript application, storage and worker tests
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts
 
+.PHONY: web-e2e-install
+web-e2e-install: ## Install the Playwright browsers that web-e2e uses
+	node_modules/.bin/playwright install chromium firefox webkit
+
+.PHONY: web-e2e
+web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E2E_ARGS=--project=chromium)
+	node_modules/.bin/playwright test -c tests/e2e $(E2E_ARGS)
+
 .PHONY: web-dev
 web-dev: ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev
