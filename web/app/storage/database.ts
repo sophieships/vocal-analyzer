@@ -43,13 +43,16 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
       reject(new ApplicationError('STORAGE_BLOCKED', 'Close other Vocal Analyzer tabs, then reload to upgrade storage.'));
     };
   });
-  db.onversionchange = () => db.close();
+  db.onversionchange = () => { replaced.add(db); db.close(); };
   return db;
 }
+/** Connections closed because another tab opened a newer database version. */
+const replaced = new WeakSet<IDBDatabase>();
 export async function transaction<T>(
   db: IDBDatabase, names: StoreName[], mode: IDBTransactionMode,
   operation: (tx: IDBTransaction) => Promise<T>,
 ): Promise<T> {
+  if (replaced.has(db)) throw new ApplicationError('STORAGE_UPGRADED', 'Vocal Analyzer was updated in another tab. Reload this page to continue.');
   const tx = db.transaction(names, mode, { durability: mode === 'readwrite' ? 'strict' : 'default' });
   const finished = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();

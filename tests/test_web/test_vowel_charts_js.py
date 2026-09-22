@@ -1,4 +1,4 @@
-"""Node-driven unit tests for vowel-charts.js (pure layout models).
+"""Node-driven unit tests for vowel-charts.ts (pure layout models).
 
 Pins the geometry contracts of the client-rendered vowel panels: class
 ordering (u·o·a·e·i·ə), the per-class point cap (most stable segments win),

@@ -1,4 +1,4 @@
-"""Node-driven unit tests for the descriptor layout reducers (descriptors.js).
+"""Node-driven unit tests for the descriptor layout reducers (descriptors.ts).
 
 The Customize edit mode (PR 9) is built from these pure array transforms, so
 they are tested in isolation without a DOM: reorder / move / hide / addBlock /

@@ -354,7 +354,7 @@ def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
     actions off-screen behind a horizontal scroll nothing signposts — and, on
     any engine that lets that overflow escape, showed up as Home's
     document-level horizontal scrollbar (#463; Home tips over where Settings
-    does not because app.js shows Customize on Home alone).
+    does not because studio/app.ts shows Customize on Home alone).
 
     So the rail must *shrink* below the `sm` breakpoint rather than lean on the
     scroller: no wordmark (the waveform mark keeps the Home link), tighter gaps
@@ -531,26 +531,40 @@ def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
     )
 
 
-def test_static_assets_demand_revalidation() -> None:
-    """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
-    apply heuristic freshness and keep serving stale bundles across plain
-    reloads — shipped fixes looked unshipped until a manual hard refresh.
-    ETag/Last-Modified make the forced revalidation a cheap 304."""
+def test_unhashed_shell_files_demand_revalidation() -> None:
+    """Files whose URL stays the same across builds must carry
+    Cache-Control: no-cache. Without it, browsers apply heuristic freshness
+    and keep serving a stale shell across plain reloads. ETag/Last-Modified
+    make the forced revalidation a 304."""
+    with TestClient(create_app()) as client:
+        for path in ["/", "/index.html", "/manifest.json", "/package-service-worker.js"]:
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers.get("cache-control") == "no-cache", path
+            revalidated = client.get(path, headers={"If-None-Match": response.headers["etag"]})
+            assert revalidated.status_code == 304, path
+            assert revalidated.headers.get("cache-control") == "no-cache", path
+
+
+def test_content_hashed_assets_are_cached_as_immutable() -> None:
+    """The JS/CSS the shell loads have content-hashed names, so a new build
+    changes their URLs and browsers may keep each one permanently."""
     with TestClient(create_app()) as client:
         shell = client.get("/").text
         assets = re.findall(r'(?:src|href)="(/assets/[^"?#]+\.(?:js|css))"', shell)
         assert any(path.endswith(".js") for path in assets)
         assert any(path.endswith(".css") for path in assets)
-        for path in ["/", *assets]:
+        for path in assets:
             response = client.get(path)
             assert response.status_code == 200, path
-            assert response.headers.get("cache-control") == "no-cache", path
-            assert "etag" in response.headers, path
+            assert (
+                response.headers.get("cache-control") == "public, max-age=31536000, immutable"
+            ), path
 
 
 def test_canvas_surfaces_repaint_on_theme_change() -> None:
     """The timeline canvas can't react to a CSS variable flip on its own:
-    theme.js must broadcast the change and timeline.js must re-resolve its
+    theme.ts must broadcast the change and timeline.ts must re-resolve its
     palette and repaint. If either end of the event drifts, the canvas
     silently keeps the previous theme's colors after a toggle."""
     theme = Path("web/app/theme.ts").read_text()
@@ -562,7 +576,7 @@ def test_canvas_surfaces_repaint_on_theme_change() -> None:
 
 
 def test_headline_metric_list_has_one_source() -> None:
-    """descriptors.js HEADLINE_METRICS is the client's canonical headline
+    """descriptors.ts HEADLINE_METRICS is the client's canonical headline
     list; it must mirror the server's _HEADLINE_METRIC_KEYS (what GET
     /sessions serves headlines for), and Home channels / Studio key numbers
     must derive from it rather than hardcoding their own sets (three copies

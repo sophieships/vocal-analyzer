@@ -115,6 +115,8 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # row stability should not fail just because a legacy baseline predates
     # the perception field or because a model artifact is installed locally.
     result.pop("voice_quality_perception", None)
+    # Exact-row stability regresses the aggregate formant medians. Per-segment
+    # timing and formant values add noise without adding regression coverage.
     formants = result.get("formants")
     if isinstance(formants, dict):
         formants.pop("vowel_segments", None)

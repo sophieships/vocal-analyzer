@@ -1171,16 +1171,20 @@
             </p>
           </div>
           <div class="model-card">
-            <strong>Static UI — <code>web/static</code> (buildless vanilla JS)</strong>
+            <strong>Static UI — <code>web/app/</code> (TypeScript, built by Vite)</strong>
             <p>
-              Four hash-routed surfaces — Home (<code>#home</code>),
-              Analyze/Studio (<code>#analyze</code>), Practice
-              (<code>#practice</code>), Settings (<code>#settings</code>) — plus
-              a developer benchmark dashboard and the realtime dashboard. Pure
-              logic lives in node-tested IIFE modules
-              (<code>descriptors.js</code>, <code>*-logic.js</code>,
-              <code>*-math.js</code>); Tailwind compiles to the committed
-              <code>dist/app.css</code>.
+              Strict TypeScript modules built by Vite into
+              <code>src/vocal_analyzer/web/build/</code>, which FastAPI serves. Four hash-routed
+              surfaces — Home (<code>#home</code>), Analyze/Studio
+              (<code>#analyze</code>), Practice (<code>#practice</code>),
+              Settings (<code>#settings</code>) — plus a developer benchmark
+              dashboard and the realtime dashboard. Pure logic lives in ES
+              modules (<code>*-logic.ts</code>, <code>*-math.ts</code>) tested
+              without a DOM; Tailwind compiles to the committed
+              <code>dist/app.css</code>. A <code>browser</code> build mode
+              replaces the HTTP calls with in-browser analysis (Pyodide +
+              Parselmouth WASM in a Web Worker) and IndexedDB/OPFS storage,
+              published as a static site on Cloudflare Pages.
             </p>
           </div>
           <div class="model-card">

@@ -1,4 +1,4 @@
-"""Node-driven unit tests for session-plan-logic.js (the guided-ladder math).
+"""Node-driven unit tests for session-plan-logic.ts (the guided-ladder math).
 
 Covers plan normalization, the per-visit stage state machine (advance / select
 / switch-to-free / completion), and the pure stageStatus helper — without a DOM.

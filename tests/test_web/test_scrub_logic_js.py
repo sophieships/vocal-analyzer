@@ -1,4 +1,4 @@
-"""Node-driven unit tests for scrub-logic.js (the transport scrubber's keyboard
+"""Node-driven unit tests for scrub-logic.ts (the transport scrubber's keyboard
 step/clamp math). Pins the seek behavior the role="slider" scrubber exposes to
 keyboard users: arrows nudge ±1 s (±5 s with Shift), Home/End jump to the
 bounds, every result is clamped to [0, duration], and a non-seek key returns

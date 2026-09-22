@@ -944,7 +944,7 @@
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
     color: var(--amber-ink);
   }
-  /* — Studio A/B compare view (compare.js) — */
+  /* — Studio A/B compare view (studio/compare.ts) — */
   .studio-compare {
     border: 1px solid var(--line);
     border-radius: 0.9rem;
@@ -1041,7 +1041,7 @@
     }
   }
 
-  /* — phrase-consistency chips over the transcript (phrase-consistency.js) — */
+  /* — phrase-consistency chips over the transcript (studio/phrase-consistency.ts) — */
   .pc-chip {
     display: inline-flex;
     align-items: center;

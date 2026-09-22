@@ -443,7 +443,7 @@ export function buildSummary(input: AnalysisReport) {
   // The dashboard is fully driven by `result.metrics`. Empty array is a
   // valid "this recording produced no metrics" state, but a missing or
   // non-array `metrics` field means the backend payload doesn't match the
-  // frontend contract. Throwing here lets app.js surface the message in
+  // frontend contract. Throwing here lets studio/app.ts surface the message in
   // the dashboard cards instead of silently showing the per-category "no
   // data" placeholders that mask the real problem.
   //
@@ -501,7 +501,7 @@ export function buildSummary(input: AnalysisReport) {
 
 /**
  * In-memory cache of /api/v1/docs-links. Populated by ``_fetchDocsLinks``
- * (primed at boot from app.js) and reused for the lifetime of the page.
+ * (primed at boot from studio/app.ts) and reused for the lifetime of the page.
  * ``buildSummary`` only reads this cache. A single fetch per session is
  * plenty — the map is small and static per server boot.
  */
@@ -540,5 +540,5 @@ export function applyDocsLinks(metrics: Metric[] | undefined, docsLinks: DocsLin
   }
 }
 
-// Exposed so the redesigned Studio (studio.js) can reuse the security-safe
+// Exposed so the redesigned Studio (studio.ts) can reuse the security-safe
 // server-SVG vowel-chart injection without re-running the legacy buildSummary.

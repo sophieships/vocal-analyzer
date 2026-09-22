@@ -27,7 +27,7 @@ export function createStore(options: {
   function notify() {
     for (const listener of listeners) {
       try { listener(state); }
-      catch (error) { console.error('vaPrefs subscriber threw; continuing', error); }
+      catch (error) { console.error('prefs subscriber threw; continuing', error); }
     }
   }
 

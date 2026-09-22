@@ -1,4 +1,4 @@
-"""Node-driven unit tests for studio-logic.js (the Studio's pure logic).
+"""Node-driven unit tests for studio-logic.ts (the Studio's pure logic).
 
 Covers the branch matrix the DOM golden can't reach with its single fixture:
 the verdict phrasing across classifications + the gender-off fallback, the
@@ -424,7 +424,7 @@ def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
     js_map = json.loads(out.stdout)
     py_map = {key: family.value for key, family in _METRIC_FAMILIES.items()}
     assert js_map == py_map, (
-        "studio-logic.js FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
+        "studio-logic.ts FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
     )
 
 
@@ -447,5 +447,5 @@ def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
     assert out.returncode == 0, out.stderr
     js_map = json.loads(out.stdout)
     assert js_map == dict(_SHORT_LABELS), (
-        "studio-logic.js FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
+        "studio-logic.ts FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
     )

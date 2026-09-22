@@ -1,8 +1,9 @@
 # API v1
 
 The HTTP API is mounted under `/api/v1`. Legacy `/api/*` paths are not
-mounted; the dashboard ships with the server and uses `static/api-client.js`
-as the single URL-construction point for API calls.
+mounted; the dashboard ships with the server and uses
+`web/app/application/http.ts` as the single URL-construction point for API
+calls.
 
 Errors use the structured envelope from `vocal_analyzer.web.errors.ApiError`:
 

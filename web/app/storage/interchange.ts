@@ -16,6 +16,8 @@ interface Manifest {
   settings: Array<{ key: string; value: unknown }>;
   artifacts: Artifact[];
 }
+const EMBEDDINGS_KEY = 'speaker-embeddings';
+const REFERENCES_KEY = 'speaker-references';
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
 export async function sha256(blob: Blob): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -39,10 +41,19 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
     const selected = ids ? sessions.filter(row => ids.includes(row.session.id)) : sessions;
     if (ids && new Set(ids).size !== selected.length) throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
-    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
     const settingsStore = tx.objectStore('settings');
+    const settings: Manifest['settings'] = [];
+    if (ids) {
+      // A selective export carries only data about the selected recordings: their rows, audio and
+      // speaker vectors. Preferences, app config, speaker references and practice history belong to
+      // the whole profile and are exported only by a full backup.
+      const embeddings: unknown = await request(settingsStore.get(EMBEDDINGS_KEY));
+      const rows = Array.isArray(embeddings) ? embeddings.filter(row => ids.includes(row?.session_id)) : [];
+      if (rows.length) settings.push({ key: EMBEDDINGS_KEY, value: rows });
+      return { sessions: selected, preferences: { schema_version: 2 as const }, settings };
+    }
+    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
     const keys = await request(settingsStore.getAllKeys());
-    const settings = [];
     for (const key of keys) settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
     return { sessions: selected, preferences: preferences?.value ?? { schema_version: 2 as const }, settings };
   });
@@ -123,12 +134,54 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     settingsKeys.add(item.key);
     validateJson(item.value);
     if (item.key === 'app-config') validate('AppConfig', item.value);
+    if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
+      || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith('practice-record:')) {
       const record = validate('PracticeRecord', item.value);
       if (item.key !== `practice-record:${record.id}`) invalid('Practice record identity does not match its storage key.');
     }
   }
   return { manifest, artifacts: artifactBlobs };
+}
+
+/*
+ * Import merge rules. The browser keeps no modification time per field, so data already saved here
+ * may be newer than the backup, and an import never replaces it:
+ * - Preferences: a field the destination already has keeps its value. The backup fills only absent
+ *   display fields, layout surfaces, per-surface display fields and per-metric target overrides.
+ * - Speaker vectors: only rows for sessions this import publishes. Vectors for skipped, deleted or
+ *   absent sessions are dropped, so an import never brings back data of a deleted recording.
+ * - Speaker references: a backup reference is added when no local reference has the same name.
+ * - Any other setting (app config, practice records): written only when the key is absent here.
+ */
+type Preferences = PreferencesSnapshot['value'];
+function mergePreferences(local: Preferences, imported: Preferences): Preferences {
+  const value: Preferences = structuredClone(local);
+  for (const section of ['display', 'layout', 'target_overrides'] as const) {
+    if (imported[section]) Object.assign(value, { [section]: { ...imported[section], ...local[section] } });
+  }
+  if (imported.surface_display) {
+    const surfaces = { ...imported.surface_display, ...local.surface_display };
+    for (const surface of Object.keys(surfaces)) surfaces[surface] = { ...imported.surface_display[surface], ...local.surface_display?.[surface] };
+    value.surface_display = surfaces;
+  }
+  return value;
+}
+function mergeSetting(key: string, local: unknown, imported: unknown, published: Set<string>): unknown {
+  if (key === EMBEDDINGS_KEY) {
+    if (local !== undefined && !Array.isArray(local)) return undefined;
+    const rows = (local ?? []) as Array<{ session_id: string }>;
+    const additions = (imported as Array<{ session_id: string }>)
+      .filter(row => published.has(row.session_id) && !rows.some(existing => existing.session_id === row.session_id));
+    return additions.length ? [...rows, ...additions] : undefined;
+  }
+  if (local === undefined) return imported;
+  if (key === REFERENCES_KEY && Array.isArray(local) && Array.isArray(imported)) {
+    const names = new Set(local.map(row => row?.name));
+    const additions = imported.filter(row => typeof row?.name === 'string' && !names.has(row.name));
+    return additions.length ? [...local, ...additions] : undefined;
+  }
+  return undefined;
 }
 
 export async function importArchive(
@@ -165,8 +218,16 @@ export async function importArchive(
       for (const row of accepted) {
         await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
       }
-      await request(preferences.put({ revision: before.revision + 1, value: manifest.preferences } satisfies PreferencesSnapshot, 'current'));
-      for (const setting of manifest.settings) await request(tx.objectStore('settings').put(setting.value, setting.key));
+      const merged = validatePreferences(mergePreferences(before.value, manifest.preferences));
+      if (JSON.stringify(merged) !== JSON.stringify(before.value)) {
+        await request(preferences.put({ revision: before.revision + 1, value: merged } satisfies PreferencesSnapshot, 'current'));
+      }
+      const settings = tx.objectStore('settings');
+      const published = new Set(accepted.map(row => row.session.id));
+      for (const setting of manifest.settings) {
+        const value = mergeSetting(setting.key, await request(settings.get(setting.key)), setting.value, published);
+        if (value !== undefined) await request(settings.put(value, setting.key));
+      }
       for (const [original, id] of staged) {
         if (!used.has(original)) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
       }
