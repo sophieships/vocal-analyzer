@@ -68,8 +68,11 @@ Successful execution still requires the native/browser comparison gate.
 Build twice in separate directories with the same checkout and pinned host Python.
 Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
 timestamps, sorts paths and normalizes source permissions; compiler file paths map
-to `/build`. `build-record.json` records host/compiler identity, actual compiler
-flags and the input lock hash. Host identity and absolute diagnostic flag paths in
+to `/build`. `build-record.json` records host/compiler identity, the input lock
+hash, and the compile and link flags read from the generated `build.ninja`.
+Pyodide-build rewrites `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so the record does not
+list the requested values. The build fails unless the inventory has compile lines
+and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping. Host identity and absolute diagnostic flag paths in
 that record can differ across machines; its hash also changes the manifest and
 checksum inventory. Explain any wheel-content differences before release.
 
