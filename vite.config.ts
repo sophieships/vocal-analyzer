@@ -113,7 +113,12 @@ export default defineConfig({
   root: source,
   base: "/",
   publicDir,
-  plugins: [shellManifest(), sourceFingerprint()],
+  // Only the native server checks the fingerprint; the static browser release
+  // would publish repository paths for nothing.
+  plugins: [
+    shellManifest(),
+    ...(process.env.VITE_APPLICATION_MODE === "browser" ? [] : [sourceFingerprint()]),
+  ],
   worker: {
     format: "es",
     rollupOptions: {
