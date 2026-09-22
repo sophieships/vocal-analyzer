@@ -23,6 +23,11 @@ export function createStore(options: {
   let state: Preferences | null = null;
   const listeners: Array<(state: Preferences | null) => void> = [];
   let loadPromise: Promise<Preferences> | null = null;
+  // `writes` counts successful patches. A read issued before a patch succeeded holds older
+  // preferences than the patch response, so it is not applied. While a patch is pending, a read
+  // does not replace the optimistic state; it becomes the state that a failed patch restores.
+  let writes = 0;
+  const pending = new Set<{ previous: Preferences | null }>();
 
   function notify() {
     for (const listener of listeners) {
@@ -40,35 +45,47 @@ export function createStore(options: {
     };
   }
 
-  function load(): Promise<Preferences> {
-    if (loadPromise) return loadPromise;
-    loadPromise = operations.getPreferences().then((data) => {
+  function fetchPreferences(): Promise<Preferences> {
+    const writesAtRequest = writes;
+    const request = operations.getPreferences().then((data) => {
+      if (writes !== writesAtRequest) return state ?? data;
+      for (const write of pending) write.previous = data;
+      if (pending.size && state !== null) return state;
       state = data;
       notify();
       return data;
     }).catch((error: unknown) => {
-      loadPromise = null;
+      if (loadPromise === request) loadPromise = null;
       throw error;
     });
-    return loadPromise;
+    loadPromise = request;
+    return request;
+  }
+
+  function load(): Promise<Preferences> {
+    return loadPromise || fetchPreferences();
   }
 
   async function patch(body: PreferencesPatch, optimisticNext?: Preferences | null) {
-    const previous = state;
+    const write = { previous: state };
+    pending.add(write);
     if (optimisticNext != null) {
       state = optimisticNext;
       notify();
     }
     try {
       const server = await operations.patchPreferences(body);
+      writes += 1;
       state = server;
       notify();
       return server;
     } catch (error) {
-      state = previous;
+      state = write.previous;
       notify();
       options.onError?.(error);
       throw error;
+    } finally {
+      pending.delete(write);
     }
   }
 

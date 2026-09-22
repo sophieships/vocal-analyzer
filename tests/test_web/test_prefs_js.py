@@ -25,6 +25,21 @@ global.window = { location: { origin: 'http://localhost' } };
 const D = require(resolvePath(descPath));
 const { createStore: makeStore } = require(resolvePath(prefsPath));
 
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+function withMode(mode) {
+  return {
+    schema_version: 2, target_overrides: {}, layout: {},
+    display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
+    surface_display: { practice: { feedback_mode: mode } },
+  };
+}
+const silent = { surface_display: { practice: { feedback_mode: 'silent' } } };
+
 const base = [
   { id: 'a', type: 'x', fields: ['f0'] },
   { id: 'b', type: 'y' },
@@ -193,6 +208,62 @@ assert.strictEqual(JSON.stringify(base), snapshot, 'reorder/move stay pure');
   await store5.patch({ display: serverOnly.display });
   assert.strictEqual(store5notes.length, 1, 'no-optimistic patch notifies once (server only)');
   assert.deepStrictEqual(store5.get(), serverOnly, 'no-optimistic patch reconciles');
+
+
+  // A GET issued before a PATCH but answered after it does not revert the patched state.
+  {
+    const staleGet = deferred();
+    const notes = [];
+    const store = makeStore({ operations: {
+      getPreferences: () => staleGet.promise,
+      patchPreferences: async () => withMode('silent'),
+    } });
+    store.subscribe((s) => notes.push(s));
+    const loading = store.load();
+    await store.patch(silent, withMode('silent'));
+    staleGet.resolve(withMode('live'));
+    assert.deepStrictEqual(
+      await loading, withMode('silent'), 'stale load resolves to the patched state',
+    );
+    assert.deepStrictEqual(store.get(), withMode('silent'), 'stale load keeps the patched state');
+    assert.ok(notes.every((s) => s.surface_display.practice.feedback_mode === 'silent'),
+      'subscribers never see the stale body');
+  }
+
+  // A GET answered while a PATCH is pending keeps the optimistic state on screen; if the
+  // PATCH then fails, the store shows the GET body rather than the empty pre-load state.
+  {
+    const get = deferred();
+    const write = deferred();
+    const store = makeStore({ operations: {
+      getPreferences: () => get.promise,
+      patchPreferences: () => write.promise,
+    } });
+    const loading = store.load();
+    const patching = store.patch(silent, withMode('silent'));
+    get.resolve(withMode('live'));
+    await loading;
+    assert.deepStrictEqual(store.get(), withMode('silent'), 'optimistic state survives a load');
+    write.reject(new Error('offline'));
+    await patching.catch(() => {});
+    assert.deepStrictEqual(
+      store.get(), withMode('live'), 'failed patch falls back to the loaded body',
+    );
+  }
+
+  // A pessimistic patch that fails before the load answers does not block the load.
+  {
+    const get = deferred();
+    const store = makeStore({ operations: {
+      getPreferences: () => get.promise,
+      patchPreferences: async () => { throw new Error('bad'); },
+    } });
+    const loading = store.load();
+    await store.patch({ display: { resonance_unit: 'vtl_cm' } }).catch(() => {});
+    get.resolve(withMode('live'));
+    await loading;
+    assert.deepStrictEqual(store.get(), withMode('live'), 'load after a failed patch applies');
+  }
 
   console.log('OK');
 })().catch((e) => {
