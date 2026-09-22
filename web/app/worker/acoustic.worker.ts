@@ -3,10 +3,11 @@ import type { Contracts } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime } from './runtime';
+import { handleLiveRequest } from './live-worker';
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<unknown>) => void;
-  postMessage(message: WorkerEvent): void;
+  postMessage(message: unknown): void;
 };
 let busy = false;
 let active: WorkerRequest | undefined;
@@ -22,6 +23,10 @@ function mappedError(error: unknown): Contracts['OperationError'] {
 scope.onmessage = ({ data }) => { void handle(data); };
 
 async function handle(data: unknown): Promise<void> {
+  if (data && typeof data === 'object' && 'kind' in data && data.kind === 'live') {
+    await handleLiveRequest(data, message => scope.postMessage(message));
+    return;
+  }
   let request: WorkerRequest | undefined;
   let terminal: WorkerEvent | undefined;
   try {

@@ -25,6 +25,7 @@ from vocal_analyzer.realtime.models import (
     RealtimeConfig,
 )
 from vocal_analyzer.realtime.recorder import PcmRecorder
+from vocal_analyzer.realtime.transport import decode_pcm_frame
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -41,7 +42,6 @@ from vocal_analyzer.web.realtime_sessions import (
     RealtimeSessionClosedError,
     RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
-    decode_pcm_frame,
 )
 from vocal_analyzer.web.security import is_same_origin_websocket, websocket_secret_matches
 
