@@ -130,3 +130,20 @@ test('speaker capabilities distinguish absent, incompatible, failed, available, 
     else Reflect.deleteProperty(globalThis, 'Worker');
   }
 });
+
+test('cancellation during the scheduler reservation surfaces AbortError', async () => {
+  const controller = new AbortController();
+  let released = false;
+  const inference = new BrowserSpeakerInference({
+    manifestUrl: 'https://test.invalid/runtime/manifest.json',
+    runtime: { async reserveLive() { controller.abort(); throw new Error('Analysis cancelled.'); } },
+    packages: {
+      async status() { return { manifest }; },
+      async acquire() { return { manifest: manifest as any, readAsset: async () => new Uint8Array(), release() { released = true; } }; },
+      async remove() {},
+    },
+  });
+  await assert.rejects(inference.infer(new File(['audio'], 'test.wav'), controller.signal),
+    error => error instanceof DOMException && error.name === 'AbortError');
+  assert.equal(released, true);
+});

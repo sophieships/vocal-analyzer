@@ -87,7 +87,8 @@ export class BrowserSpeakerInference {
       this.failure = undefined;
       return result.embedding;
     } catch (error) {
-      if (!controller.signal.aborted) this.failure = error instanceof Error ? error.message : String(error);
+      if (controller.signal.aborted) throw abortError();
+      this.failure = error instanceof Error ? error.message : String(error);
       throw error;
     } finally {
       worker?.terminate();
@@ -118,9 +119,13 @@ export class BrowserSpeakerInference {
     } finally { lease.release(); }
   }
 
-  async remove(): Promise<void> {
+  async unload(): Promise<void> {
     this.cancel();
     await Promise.all(this.active.values());
+  }
+
+  async remove(): Promise<void> {
+    await this.unload();
     await this.dependencies.packages.remove(SPEAKER_PACKAGE_ID);
     this.failure = undefined;
   }

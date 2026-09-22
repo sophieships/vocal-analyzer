@@ -8,6 +8,7 @@ export interface PackageControlsOptions {
   expectedManifestSha256?: string;
   title: string;
   installer?: PackageInstaller;
+  beforeRemove?: () => Promise<void>;
 }
 
 export function createPackageControls(options: PackageControlsOptions): HTMLElement {
@@ -70,7 +71,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   cancel.addEventListener('click', () => controller?.abort());
   remove.addEventListener('click', () => {
     remove.disabled = true;
-    void installer.remove(options.id).then(refresh).catch(error => { status.textContent = String(error); }).finally(() => { remove.disabled = false; });
+    void (async () => { await options.beforeRemove?.(); await installer.remove(options.id); })().then(refresh).catch(error => { status.textContent = String(error); }).finally(() => { remove.disabled = false; });
   });
   void refresh().catch(error => { status.textContent = String(error); });
   return section;
