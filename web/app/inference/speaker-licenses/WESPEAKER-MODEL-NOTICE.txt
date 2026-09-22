@@ -1,0 +1,27 @@
+WeSpeaker VoxCeleb ResNet34-LM speaker embedding model
+
+File: voxceleb_resnet34_LM.onnx
+SHA-256: 7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068
+Source: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/tree/f0c48c298fd835726c27956a5d617bad7115627e
+
+Creator: the WeSpeaker project (https://github.com/wenet-e2e/wespeaker).
+The model was trained on the VoxCeleb2 dev set (A. Nagrani, J. S. Chung,
+A. Zisserman et al., https://mm.kaist.ac.kr/datasets/voxceleb/).
+
+Copyright: the WeSpeaker model card supplies no copyright notice for the model.
+The VoxCeleb dataset states that copyright in its source videos remains with the
+original owners.
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/legalcode. The full license text is
+in CC-BY-4.0.txt in this package. The model card declares license cc-by-4.0, and
+WeSpeaker's pretrained-model documentation states that models trained on VoxCeleb
+follow the VoxCeleb dataset's CC BY 4.0 license.
+
+Disclaimer: the model is provided as-is, without warranties of any kind, as set
+out in Section 5 of the license (Disclaimer of Warranties and Limitation of
+Liability).
+
+Changes: the model weights are not modified. For delivery the file is split into
+parts of at most 24 MiB; the browser reassembles them and verifies the SHA-256
+above before use.
