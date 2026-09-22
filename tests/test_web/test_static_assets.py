@@ -189,19 +189,6 @@ def test_global_loading_bar_uses_theme_aware_tokens() -> None:
     assert signal and "background: var(--amber-fill)" in signal.group(1)
 
 
-def test_practice_transport_lives_in_the_sticky_bar() -> None:
-    """Start must never land below the fold — a Start you must scroll to is a
-    Start that doesn't get pressed. The transport (status · Stop · Start) sits
-    inside the sticky practice bar, so no viewport needs a reorder hack."""
-    practice_js = Path("web/app/practice.ts").read_text()
-
-    assert "practice-transport" in practice_js
-    bar = practice_js[practice_js.index('class: "practice-bar') :]
-    bar = bar[: bar.index("main.appendChild")]
-    assert "practice-transport" in bar, "the transport cluster must render inside the bar"
-    assert "ui.stopBtn" in bar and "ui.startBtn" in bar
-
-
 def test_static_index_has_settings_affordance() -> None:
     """The top rail exposes a Settings gear routing to the #settings surface."""
     source = (STATIC_DIR / "index.html").read_text()

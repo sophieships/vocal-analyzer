@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -991,3 +992,49 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     assert "this exercise is not scored" in html
     assert "exercise adherence" not in html
     assert "% live resonance in band" not in html
+
+
+class _BarButtons(HTMLParser):
+    """Collect each rendered button's text and whether it sits in the practice bar."""
+
+    _VOID = frozenset(
+        {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+    )
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._stack: list[bool] = []
+        self._button: list[str] | None = None
+        self._button_in_bar = False
+        self.buttons: list[tuple[str, bool]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self._VOID:
+            return
+        classes = (dict(attrs).get("class") or "").split()
+        in_bar = "practice-bar" in classes or (bool(self._stack) and self._stack[-1])
+        self._stack.append(in_bar)
+        if tag == "button":
+            self._button, self._button_in_bar = [], in_bar
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._VOID:
+            return
+        self._stack.pop()
+        if tag == "button" and self._button is not None:
+            self.buttons.append((" ".join("".join(self._button).split()), self._button_in_bar))
+            self._button = None
+
+    def handle_data(self, data: str) -> None:
+        if self._button is not None:
+            self._button.append(data)
+
+
+def test_practice_transport_renders_inside_the_sticky_bar(rendered_scenarios):
+    """Start and Stop render inside the sticky practice bar, so Start is on
+    screen without scrolling on every viewport."""
+    parser = _BarButtons()
+    parser.feed(_render(rendered_scenarios, "practice_summary.json"))
+    placement = dict(parser.buttons)
+    assert placement.get("Start") is True
+    assert placement.get("Stop") is True
