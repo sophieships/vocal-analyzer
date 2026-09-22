@@ -23,22 +23,45 @@ export interface BrowserLiveOptions {
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<{ job_id: string }>;
 }
 
+// Saved takes use the native recorder's format (realtime/recorder.py): mono
+// 16-bit PCM, samples clipped to [-1, 1], scaled by 32767 in float32 and
+// rounded half to even, so a take is the same input on both platforms.
+const INT16_MAX = 32767;
+const BYTES_PER_SAMPLE = 2;
+
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const fraction = value - floor;
+  if (fraction !== 0.5) return Math.round(value);
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+export function pcm16(samples: Float32Array): Int16Array<ArrayBuffer> {
+  const out = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i++)
+    out[i] = roundHalfEven(Math.fround(Math.min(1, Math.max(-1, samples[i])) * INT16_MAX));
+  return out;
+}
+
 export function recordingFile(chunks: ArrayBuffer[], sampleCount: number, sampleRate: number): File {
   const header = new ArrayBuffer(WAV_HEADER_BYTES);
   const view = new DataView(header);
   const word = (offset: number, value: string) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
-  word(0, 'RIFF'); view.setUint32(4, 36 + sampleCount * 4, true); word(8, 'WAVE');
-  word(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 3, true);
+  const dataBytes = sampleCount * BYTES_PER_SAMPLE;
+  word(0, 'RIFF'); view.setUint32(4, 36 + dataBytes, true); word(8, 'WAVE');
+  word(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
   view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 32, true);
-  word(36, 'data'); view.setUint32(40, sampleCount * 4, true);
+  view.setUint32(28, sampleRate * BYTES_PER_SAMPLE, true); view.setUint16(32, BYTES_PER_SAMPLE, true);
+  view.setUint16(34, 8 * BYTES_PER_SAMPLE, true);
+  word(36, 'data'); view.setUint32(40, dataBytes, true);
   return new File([header, ...chunks], 'realtime-session.wav', { type: 'audio/wav' });
 }
 
 // A take is limited to MAX_RECORDING_SECONDS, and to what fits in one backup
-// archive artifact, which only matters above 48 kHz.
+// archive artifact, which only matters above 96 kHz.
 export function maxRecordingSamples(sampleRate: number): number {
-  return Math.min(MAX_RECORDING_SECONDS * sampleRate, Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / 4));
+  return Math.min(MAX_RECORDING_SECONDS * sampleRate,
+    Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / BYTES_PER_SAMPLE));
 }
 
 function durationLabel(seconds: number): string {
@@ -176,12 +199,12 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
             throw new ApplicationError('INVALID_AUDIO', 'Captured PCM is invalid.');
           const room = maxSamples - sampleCount;
           if (samples.byteLength / 4 >= room) {
-            chunks.push(samples.slice(0, room * 4)); sampleCount = maxSamples;
+            chunks.push(pcm16(new Float32Array(samples, 0, room)).buffer); sampleCount = maxSamples;
             interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the ${durationLabel(maxSamples / sampleRate)} limit.`));
             return;
           }
           const timestamp = sampleCount / sampleRate;
-          chunks.push(samples); sampleCount += samples.byteLength / 4;
+          chunks.push(pcm16(new Float32Array(samples)).buffer); sampleCount += samples.byteLength / 4;
           if (queue.length === MAX_PREVIEW_CHUNKS) {
             const dropped = queue.shift()!; droppedPackets += 1; droppedSamples += dropped.samples.byteLength / 4;
           }
