@@ -36,6 +36,8 @@ export async function openBrowserStore(options: StoreOptions = {}): Promise<Brow
 
 export class BrowserStore {
   private listeners = new Set<(change: StoreChange) => void>();
+  /** OPFS files found by the last garbage collection with no database row or staging record. */
+  unindexedFiles: string[] = [];
   constructor(
     readonly database: IDBDatabase,
     readonly blobs: BlobRepository,
@@ -389,31 +391,32 @@ export class BrowserStore {
       });
     }
   }
+  /**
+   * Removes only files that this database recorded an intent to delete: a garbage staging record
+   * (deletion, discarded or replaced writes) or an expired writing record (an abandoned write).
+   * A file with neither a row nor a staging record is kept, because it is what remains of every
+   * recording when IndexedDB is lost while OPFS survives. `unindexedFiles` lists those files.
+   */
   async collectGarbage(): Promise<void> {
     const files = await this.blobs.keys();
-    const ids = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
+    const { ids, unindexed } = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
       const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
       const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
       const referenced = new Set([...sessions.map(row => row.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
       const staging = tx.objectStore('staging');
       const keys = new Set((await request(staging.getAllKeys())).map(String));
-      for (const file of files) {
-        if (!referenced.has(file) && !keys.has(file)) {
-          await request(staging.put({ state: 'garbage', expiresAt: 0 } satisfies Staging, file));
-          keys.add(file);
-        }
-      }
       const result: string[] = [];
       for (const key of keys) {
         const entry: Staging = await request(staging.get(key));
-        if (!referenced.has(String(key)) && (entry.state === 'garbage' || entry.expiresAt < this.now())) {
+        if (!referenced.has(key) && (entry.state === 'garbage' || entry.expiresAt < this.now())) {
           await request(staging.put({ state: 'garbage', expiresAt: 0 } satisfies Staging, key));
-          result.push(String(key));
+          result.push(key);
         }
       }
-      return result;
+      return { ids: result, unindexed: files.filter(file => !referenced.has(file) && !keys.has(file)) };
     });
+    this.unindexedFiles = unindexed;
     await this.removeGarbage(ids);
   }
   async recover(): Promise<void> {

@@ -117,10 +117,6 @@ test('recovery expires abandoned jobs and staged blobs while keeping live writes
   await store.recover();
   assert.ok(!blobs.files.has(staged));
   assert.equal((await store.all('staging')).length, 0);
-  await blobs.put(staged, new Blob(['writer resumed after cleanup']));
-  await store.recover();
-  assert.ok(!blobs.files.has(staged));
-  assert.equal((await store.all('staging')).length, 0);
   assert.equal((await store.getJob('pending')).error?.code, 'INTERRUPTED');
   assert.equal(await (await store.jobAudio('pending')).text(), 'pending');
   assert.equal(await (await store.sessionAudio('one')).text(), 'recording');
@@ -353,4 +349,37 @@ test('completed analysis atomically records the models that produced its report'
   assert.deepEqual((await store.getSessionRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
   assert.deepEqual((await store.getJobRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
   store.close();
+});
+
+test('a write that resumes after its staging lease expired removes its own file', async () => {
+  const { store, blobs, advance } = await setup();
+  const put = blobs.put.bind(blobs);
+  let resume!: () => void;
+  let writing!: () => void;
+  const started = new Promise<void>(resolve => { writing = resolve; });
+  blobs.put = async (id, blob) => { writing(); await new Promise<void>(resolve => { resume = resolve; }); await put(id, blob); };
+  const created = store.createJob({ id: 'late', status: 'queued' }, new Blob(['late write']), provenance);
+  await started;
+  advance(3_600_001);
+  await store.recover();
+  resume();
+  await assert.rejects(created, { code: 'WRITE_INTERRUPTED' });
+  assert.equal(blobs.files.size, 0);
+  assert.equal((await store.all('staging')).length, 0);
+  store.close();
+});
+
+test('losing IndexedDB while OPFS survives keeps every recording file and lists it as unindexed', async () => {
+  const { store, blobs } = await setup();
+  await saved(store);
+  await saved(store, 'two');
+  const files = [...blobs.files.keys()].sort();
+  store.close();
+  const rebuilt = await openBrowserStore({ indexedDB: new IDBFactory(), blobs, channel: null });
+  assert.deepEqual([...blobs.files.keys()].sort(), files);
+  assert.deepEqual([...rebuilt.unindexedFiles].sort(), files);
+  await saved(rebuilt, 'three');
+  await rebuilt.deleteSession('three');
+  assert.deepEqual([...blobs.files.keys()].sort(), files);
+  rebuilt.close();
 });
