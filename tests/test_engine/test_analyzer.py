@@ -19,6 +19,7 @@ from vocal_analyzer.engine.analyzer import (
     prepare_analysis_workspace,
 )
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
+from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
 from vocal_analyzer.models.results import (
@@ -2526,7 +2527,7 @@ def test_complements_survive_invalid_harmonic_pitch(sine_200hz_workspace, median
     assert result.metric_evidence["voice_quality"].confidence == "unavailable"
     assert VoiceQualityResult.from_dict(quality.to_dict()) == quality
     for field in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis"):
-        assert result.analysis_method_version[field] == "2"
+        assert result.analysis_method_version[field] == ANALYSIS_METHOD_VERSIONS[field]
 
 
 
@@ -2636,6 +2637,7 @@ def test_per_vowel_method_version_does_not_relabel_whole_recording(
     monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
     result = analyze_sound(sine_200hz, file_path="test.wav")
     versions = result.analysis_method_version
-    assert method_version(versions, "formants.per_vowel.aggregate.f1_median") == "2"
+    per_vowel_f1 = "formants.per_vowel.aggregate.f1_median"
+    assert method_version(versions, per_vowel_f1) == ANALYSIS_METHOD_VERSIONS[per_vowel_f1]
     assert method_version(versions, "formants.f1_median") == ("1" if whole else "2")
     assert method_version(versions, "formant_dispersion_hz") == "1"
