@@ -37,6 +37,10 @@ CASES = [
     "retry-then-done",
     "retry-benign-conflicts",
     "retry-failures",
+    # A/B compare routing
+    "compare-from-rail-then-delete-half",
+    "compare-route-away",
+    "load-generations",
 ]
 
 

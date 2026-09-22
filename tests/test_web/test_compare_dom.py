@@ -12,7 +12,9 @@ What it pins:
     - two audio elements, one per take, with the right src;
     - the headline delta table renders one row per shared metric with a
       band-relative direction colour (mint toward / amber away);
-    - the A/B switcher toggles aria-pressed on click;
+    - the A/B switcher toggles aria-pressed, seeks the other take to the same
+      position fraction, and resumes playback only if the current take was
+      playing;
     - the overlay toggle is accessible, lazy, theme-aware, and delegates its
       axis ticks and palette to the shared timeline modules while labeling current targets;
     - involves()/clear() answer the delete-half + teardown bookkeeping.

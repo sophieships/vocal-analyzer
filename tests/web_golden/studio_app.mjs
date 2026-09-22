@@ -442,6 +442,95 @@ async function retryFailures() {
   }
 }
 
+// The rail's Compare button deep-links to #analyze/<a>/vs/<b>; the route opens
+// the compare view from one fetch per take, and the view carries each take's
+// stored contour. Deleting one of the two takes tears the view down.
+async function compareFromRailThenDeleteHalf() {
+  const server = new FakeServer(TWO);
+  const { window, doc, canvasCalls } = await boot(server);
+  const button = Array.from(doc.querySelectorAll("#studio-library .lib-compare-slot button"))[0];
+  assert.ok(button, "two takes offer a Compare button");
+  button.click();
+  await drain();
+  const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#analyze\//, ""));
+  assert.ok(pair, `the Compare button routes to a compare deep link (${window.location.hash})`);
+  assert.deepStrictEqual([pair.aId, pair.bId].sort(), ["s1", "s2"]);
+  assert.ok(doc.getElementById("studio-compare"), "the compare view mounts");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "one fetch per take");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "one fetch per take");
+  assert.deepStrictEqual(pressedRows(doc), [], "no single session is marked open during compare");
+
+  const overlayButton = doc.querySelector('#studio-compare [aria-controls="cmp-overlay-panel"]');
+  const before = canvasCalls.lineTo || 0;
+  const textsBefore = canvasCalls.texts.length;
+  overlayButton.click();
+  await drain();
+  assert.ok((canvasCalls.lineTo || 0) > before, "the overlay draws");
+  // Pitch-axis ticks (resonance ticks sit above 1000 Hz here): the axis must
+  // reach down to the stored reference ranges (lowest 90 Hz) and up to the
+  // stored contour (peak 320 Hz, above every range).
+  const ticks = canvasCalls.texts.slice(textsBefore).map(Number).filter((n) => Number.isFinite(n) && n < 1000);
+  assert.ok(ticks.some((t) => t <= 100), `the pitch axis spans the stored reference ranges: ${ticks}`);
+  assert.ok(ticks.some((t) => t >= 300), `the pitch axis spans the stored contour: ${ticks}`);
+
+  libRow(doc, pair.aId).querySelector(".lib-row-del").click();
+  await drain();
+  assert.strictEqual(doc.getElementById("studio-compare"), null, "deleting a compared take closes compare");
+  assert.strictEqual(window.location.hash, "#analyze", "the dangling compare link is dropped");
+  assert.ok(!statusIsError(doc), "the surface does not report an error");
+}
+
+// Leaving the compare route tears the view down; a plain #analyze/<id> after
+// it opens a single session.
+async function compareRouteAway() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  await setHash(window, compareLogic.compareArg("s2", "s1"));
+  assert.ok(doc.getElementById("studio-compare"), "the compare deep link opens compare");
+  await setHash(window, "home");
+  assert.strictEqual(doc.getElementById("studio-compare"), null, "leaving the route tears compare down");
+  await setHash(window, "analyze/s2");
+  assert.strictEqual(doc.getElementById("studio-compare"), null);
+  assert.deepStrictEqual(pressedRows(doc), ["s2"], "a plain session link opens that session");
+}
+
+// Route changes and session loads share one load generation: only a real
+// supersession cancels an in-flight load.
+async function loadGenerations() {
+  // A bare route change with no compare open must not cancel a pending load.
+  let server = new FakeServer(TWO);
+  let booted = await boot(server);
+  server.hold("s1");
+  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, "home");
+  server.release("s1");
+  await drain();
+  assert.deepStrictEqual(pressedRows(booted.doc), ["s1"], "a bare route change keeps the pending load");
+
+  // A -> B -> A before B resolves: B's late response must not replace A.
+  server = new FakeServer(TWO);
+  booted = await boot(server);
+  await setHash(booted.window, "analyze/s1");
+  server.hold("s2");
+  await setHash(booted.window, "analyze/s2");
+  await setHash(booted.window, "analyze/s1");
+  server.release("s2");
+  await drain();
+  assert.deepStrictEqual(pressedRows(booted.doc), ["s1"], "returning to the open session cancels the pending one");
+
+  // Opening compare supersedes a pending single-session load.
+  server = new FakeServer(TWO);
+  booted = await boot(server);
+  server.hold("s1");
+  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, compareLogic.compareArg("s2", "s1"));
+  server.release("s1");
+  await drain();
+  assert.ok(booted.doc.getElementById("studio-compare"), "compare stays open");
+  assert.deepStrictEqual(pressedRows(booted.doc), [], "the superseded session does not load");
+}
+
+
 function rail(doc) {
   return doc.getElementById("studio-library");
 }
@@ -584,6 +673,9 @@ const CASES = {
   "retry-then-done": retryThenDone,
   "retry-benign-conflicts": retryBenignConflicts,
   "retry-failures": retryFailures,
+  "compare-from-rail-then-delete-half": compareFromRailThenDeleteHalf,
+  "compare-route-away": compareRouteAway,
+  "load-generations": loadGenerations,
 };
 
 const name = process.argv[2];
