@@ -318,12 +318,12 @@ function analyzedDateLabel(timestamp: string | undefined) {
   return when ? 'analyzed ' + when : null;
 }
 
-function buildTransportMeta(payload: Contracts["Job"] | Contracts["Session"]) {
+function buildTransportMeta(payload: Pick<Contracts["Job"], "result" | "timestamp"> & {duration_seconds?: number | null}) {
   const result = payload && payload.result;
   const parts = [];
   const durationSeconds = metricValue(result, 'duration_seconds');
   const duration = clockTime(
-    durationSeconds != null ? durationSeconds : payload.result?.analysis.audio_info.duration_seconds
+    durationSeconds != null ? durationSeconds : payload.duration_seconds
   );
   if (duration) parts.push(duration);
   const sampleRate = formatSampleRate(metricValue(result, 'sample_rate'));
@@ -742,13 +742,13 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
   const handlers: JobHandlers = {
     onProgress(data) {
       if (!isEventCurrent(jobId, eventState)) {
-        watcher.close();
+        watcher?.close();
         return;
       }
       setStatus(data.message || data.phase || 'Analyzing...');
     },
     onDone: async () => {
-      watcher.close();
+      watcher?.close();
       if (studioLibrary) studioLibrary.refresh();
       if (home && typeof home.reload === 'function') {
         home.reload();
@@ -765,7 +765,7 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
         if (isEventCurrent(jobId, eventState)) setStatus('Connection interrupted. Reconnecting...');
         return;
       }
-      watcher.close();
+      watcher?.close();
       if (studioLibrary) studioLibrary.refresh();
       if (!isEventCurrent(jobId, eventState)) return;
       let message = info.exhausted

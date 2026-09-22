@@ -1,4 +1,4 @@
-import { application } from './application/bootstrap';
+import { application, applicationMode } from './application/bootstrap';
 import type { Contracts, ErrorInfo } from './application/contracts';
 export interface JobWatchError {transient?: boolean; exhausted?: boolean; message?: string; payload?: ErrorInfo}
 export interface JobHandlers {
@@ -8,6 +8,7 @@ export interface JobHandlers {
   maxReconnects?: number;
 }
 export function watchJob(jobId: string, handlers: JobHandlers = {}) {
+  if (applicationMode === 'http' && typeof EventSource === 'undefined') return null;
   return application.watchJob(jobId, event => {
     if (event.type === 'progress') handlers.onProgress?.(event.progress);
     else if (event.type === 'done') handlers.onDone?.();

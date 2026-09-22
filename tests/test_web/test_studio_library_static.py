@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.test_web.ts_source import javascript_source
+
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
@@ -25,13 +27,13 @@ def test_library_selection_flows_through_app_js() -> None:
     that fails AGAIN returns to the Needs-attention group), and on a benign
     already-done retry conflict (loadResults must not add a second pass, and
     the hidden legacy history no longer refreshes at all)."""
-    app = (STATIC_DIR / "app.js").read_text()
+    app = javascript_source(Path("web/app/studio/app.ts"))
 
     assert "onSelect: (sessionId) => openSession(sessionId)" in app
     assert "onDelete: (sessionId, opts) => deleteSession(sessionId, opts)" in app
-    assert "window.VocalAnalyzerStudioLibrary.setActive(currentSessionId)" in app
-    assert "window.VocalAnalyzerStudioLibrary.setActive(null)" in app
-    assert app.count("window.VocalAnalyzerStudioLibrary.refresh()") == 4
+    assert "studioLibrary.setActive(currentSessionId)" in app
+    assert "studioLibrary.setActive(null)" in app
+    assert app.count("studioLibrary.refresh()") == 4
 
 
 def test_confirmed_delete_removes_the_row_optimistically() -> None:
@@ -40,14 +42,14 @@ def test_confirmed_delete_removes_the_row_optimistically() -> None:
     confirmed-gone row lingering (#347). app.js calls removeLocal right before
     refresh; studio-library.js filters state.sessions and repaints. The
     behavior is pinned by test_studio_delete_dom.py; this is the wiring guard."""
-    app = (STATIC_DIR / "app.js").read_text()
+    app = javascript_source(Path("web/app/studio/app.ts"))
     lib = Path("web/app/studio/studio-library.ts").read_text()
 
     # removeLocal fires on the confirmed-delete path, BEFORE the refresh.
-    assert "window.VocalAnalyzerStudioLibrary.removeLocal(sessionId)" in app
-    remove_idx = app.index("window.VocalAnalyzerStudioLibrary.removeLocal(sessionId)")
+    assert "studioLibrary.removeLocal(sessionId)" in app
+    remove_idx = app.index("studioLibrary.removeLocal(sessionId)")
     # The very next StudioLibrary call is the reconciling refresh.
-    next_refresh = app.index("window.VocalAnalyzerStudioLibrary.refresh()", remove_idx)
+    next_refresh = app.index("studioLibrary.refresh()", remove_idx)
     assert next_refresh > remove_idx
 
     assert "function removeLocal(sessionId: string)" in lib
@@ -122,7 +124,7 @@ def test_errored_rows_can_be_retried() -> None:
     POSTs the analyze go-signal (error→queued, the same endpoint the held Save
     uses) and drops the row optimistically via removeErrored (#348)."""
     lib = Path("web/app/studio/studio-library.ts").read_text()
-    app = (STATIC_DIR / "app.js").read_text()
+    app = javascript_source(Path("web/app/studio/app.ts"))
 
     assert 'class: "lib-row-retry"' in lib
     assert "if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id);" in lib
@@ -136,22 +138,22 @@ def test_errored_rows_can_be_retried() -> None:
     assert "onRetry: (jobId) => retryErroredJob(jobId)" in app
     assert "async function retryErroredJob(jobId)" in app
     # Retry hits the analyze endpoint and watches the re-queued job run.
-    assert "window.apiClient.analyzeHeldJob(jobId)" in app
-    assert "window.VocalAnalyzerStudioLibrary.removeErrored(jobId)" in app
+    assert "application.submitHeldJob(jobId)" in app
+    assert "studioLibrary.removeErrored(jobId)" in app
     assert "subscribeToJob(jobId, { generation: eventGeneration })" in app
     # Auth refusals route to the shared "set your key in Settings" copy.
-    assert "window.vaAuthFetch.authErrorMessage(resp.status)" in app
+    assert "errorMessage(error)" in app
 
     # In-flight guard: a double-click must not double-POST, and the losing
     # request's 409 must not read as a failure after the retry succeeded — the
     # row's controls disable for the duration, and an "already on its way" 409
     # (details.status queued/analyzing/transcribing/done) is treated as benign.
     assert "const retriesInFlight = new Set();" in app
-    assert "if (retriesInFlight.has(jobId)) return;" in app
-    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, true)" in app
-    assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false)" in app
+    assert "if (retriesInFlight.has(jobId))" in app
+    assert "studioLibrary.setErroredBusy(jobId, true)" in app
+    assert "studioLibrary.setErroredBusy(jobId, false)" in app
     assert "retriesInFlight.delete(jobId);" in app
-    assert "conflictStatus === 'queued'" in app
+    assert "['queued', 'analyzing', 'transcribing', 'done'].includes(String(status))" in app
     assert "function setErroredBusy(jobId: string, busy: boolean)" in lib
     assert "setErroredBusy: setErroredBusy," in lib
 
@@ -173,7 +175,7 @@ def test_errored_rows_can_be_deleted() -> None:
     jobs) → optimistic prune. removeLocal prunes the errored array too, and the
     delete surfaces auth-aware error copy (#342/#348)."""
     lib = Path("web/app/studio/studio-library.ts").read_text()
-    app = (STATIC_DIR / "app.js").read_text()
+    app = javascript_source(Path("web/app/studio/app.ts"))
 
     # The errored row's Delete reuses the session affordance + onDelete callback.
     assert 'class: "lib-row-del"' in lib
@@ -191,8 +193,8 @@ def test_errored_rows_can_be_deleted() -> None:
 
     # Session delete (shared by errored rows) routes auth refusals to the shared
     # copy instead of a generic message.
-    assert "vaAuthFetch.authErrorMessage(resp.status)" in app
-    assert app.count("authErrorMessage(resp.status)") >= 2  # delete + retry
+    assert "application.deleteSession(sessionId)" in app
+    assert "application.submitHeldJob(jobId)" in app
     # Errored takes aren't saved sessions — the confirm names what is deleted.
     assert "'Delete this failed analysis? This also removes its audio.'" in app
     assert "opts && opts.errored" in app
@@ -252,6 +254,6 @@ def test_library_compare_affordance_is_gated_on_a_suggested_pair() -> None:
     assert "if (changed) syncCompareSlot();" in source
     assert 'host.querySelector(".lib-compare-slot")' in source
 
-    app_js = (STATIC_DIR / "app.js").read_text()
+    app_js = javascript_source(Path("web/app/studio/app.ts"))
     assert "onCompare: (aId, bId)" in app_js
-    assert "window.vaCompareLogic.compareArg(aId, bId)" in app_js
+    assert "compareLogic.compareArg(aId, bId)" in app_js

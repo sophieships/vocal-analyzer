@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-JOB_EVENTS_JS = Path("src/vocal_analyzer/web/static/job-events.js")
+JOB_EVENTS_JS = Path("web/app/job-events.ts")
 
 HARNESS = r"""
 const vm = require('vm');
@@ -37,11 +37,10 @@ class FakeEventSource {
 globalThis.EventSource = FakeEventSource;
 global.window = globalThis;
 globalThis.location = { origin: 'http://localhost' };
-const { buildSync } = require(process.cwd() + '/node_modules/esbuild');
-
-vm.runInThisContext(buildSync({ entryPoints: [p], bundle: true, format: 'iife',
-  platform: 'browser', write: false }).outputFiles[0].text, { filename: p });
-const J = globalThis.vaJobEvents;
+(async () => {
+const {bundleModule} = await import(process.cwd() + '/tests/web_golden/module-entry.mjs');
+vm.runInThisContext((await bundleModule(p, 'JobModule')).toString(), {filename: p});
+const J = JobModule.jobEvents;
 
 // Progress frames: JSON parses through; keepalive/non-JSON is IGNORED (the
 // unguarded copy threw here and froze the Studio status line mid-analysis).
@@ -121,6 +120,7 @@ const J = globalThis.vaJobEvents;
 }
 
 console.log('OK');
+})().catch(error => {console.error(error); process.exitCode = 1;});
 """
 
 
