@@ -385,7 +385,7 @@ async function driveSupersededLive() {
 
   // A late "done" on A's stream must be a no-op: the stream is closed, and even
   // if it were delivered the generation guard drops the note write.
-  sourceA.emit("done", "");
+  sourceA.emit("done", JSON.stringify({ job_id: "liveA" }));
   await drainMicrotasks(4);
   return { note: note.textContent, sourceAClosed: sourceA.closed };
 }
@@ -441,7 +441,7 @@ async function main() {
   try {
     const results = {};
     // Direct SSE terminal frames — the common case (no exhaustion / probe).
-    results.sse_done = await driveDirectFrame("sdone", "done", "");
+    results.sse_done = await driveDirectFrame("sdone", "done", JSON.stringify({ job_id: "sdone" }));
     results.sse_error = await driveDirectFrame(
       "serr",
       "error",
