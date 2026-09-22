@@ -106,10 +106,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       };
       const saved = await store.completeJob(id, generation, owner, session);
       if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
-      if (!saved && !controller.signal.aborted) emit(id, {type: 'error', error: {code: 'CLAIM_EXPIRED', message: 'This analysis no longer owns the recording. Retry the saved recording.'}});
+      if (!saved) await publish(id);
     } catch (error) {
       if (ctx && claim) {
-        try { await ctx.store.failJob(id, claim.generation, owner, failure(error)); }
+        try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }
         catch (saveError) { emit(id, { type: 'error', error: failure(saveError) }); }
       } else emit(id, { type: 'error', error: failure(error) });
     } finally {

@@ -90,6 +90,19 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   store.close(); other.close();
 });
 
+test('a claim whose lease lapsed without a takeover still renews and completes', async () => {
+  const { store, advance } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  const claim = await store.claimJob('one', 'hidden-tab', 100);
+  advance(10_000);
+  assert.equal(await store.renewClaim('one', claim!.generation, 'hidden-tab', 100), true);
+  advance(10_000);
+  assert.equal(await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')), true);
+  assert.equal((await store.getJob('one')).status, 'done');
+  assert.deepEqual(await store.getSession('one'), session('one'));
+  store.close();
+});
+
 test('stale preferences reject, merge per field, and preserve nullable scientific targets', async () => {
   const { store, options } = await setup();
   const other = await openBrowserStore(options);

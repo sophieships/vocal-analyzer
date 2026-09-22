@@ -97,7 +97,7 @@ export class BrowserStore {
         if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
         const existing: StoredJob[] = await request(tx.objectStore('jobs').getAll());
         if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
-          throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
+          return false;
         }
         await this.publishStaged(tx, [audioId]);
         await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
@@ -159,8 +159,9 @@ export class BrowserStore {
     this.changed({ kind: 'jobs', id });
     return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance) };
   }
+  /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
   private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
-    return !!row && row.generation === generation && row.owner === owner && row.leaseUntil > this.now()
+    return !!row && row.generation === generation && row.owner === owner
       && ['analyzing', 'transcribing'].includes(row.job.status);
   }
   async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {

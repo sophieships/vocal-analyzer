@@ -19,13 +19,14 @@ async function setup() {
     async remove(id) {files.delete(id);},
     async keys() {return [...files.keys()];},
   };
-  const options = {indexedDB: new IDBFactory(), blobs, channel: null};
+  let now = 1000;
+  const options = {indexedDB: new IDBFactory(), blobs, channel: null, now: () => now};
   const store = await openBrowserStore(options);
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
   }, metadata: async () => ({targets: {targets: {}, target_directions: {}}, exercises: validate('ExerciseLibrary', catalog.exercises)})};
-  return {context, options, files};
+  return {context, options, files, advance: (delta: number) => { now += delta; }};
 }
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
   return new Promise(resolve => {
@@ -95,4 +96,37 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   await first.deletePracticeRecord('stable');
   assert.equal((await first.listPracticeRecords()).items.length, 0);
   first.dispose(); second.dispose(); context.store.close();
+});
+
+test('an analysis whose lease lapsed without a takeover saves its result', async () => {
+  const {context, advance} = await setup();
+  context.runtime.analyze = async () => { advance(10 * 60_000); return report; };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  assert.equal((await app.getJob(id)).status, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+});
+
+test('an analysis taken over by another tab reports the stored outcome instead of an expired claim', async () => {
+  const {context, options, advance} = await setup();
+  const other = await openBrowserStore(options);
+  let finish!: () => void;
+  const started = new Promise<void>(resolve => {
+    context.runtime.analyze = () => { resolve(); return new Promise(done => { finish = () => done(report); }); };
+  });
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  const outcome = terminal(app, id);
+  await started;
+  advance(10 * 60_000);
+  const takeover = await other.claimJob(id, 'other-tab');
+  assert.ok(takeover);
+  const session = {id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report};
+  assert.equal(await other.completeJob(id, takeover.generation, 'other-tab', session), true);
+  finish();
+  assert.equal(await outcome, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); other.close(); context.store.close();
 });
