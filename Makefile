@@ -94,6 +94,10 @@ web-build: ## Build the frontend for FastAPI and root-hosted static delivery
 web-typecheck: ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
+.PHONY: web-test
+web-test: ## Run TypeScript application, storage and worker tests
+	node_modules/.bin/tsx --test tests/test_web/*.test.ts
+
 .PHONY: web-dev
 web-dev: ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev

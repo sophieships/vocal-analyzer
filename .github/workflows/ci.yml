@@ -104,6 +104,9 @@ jobs:
       - name: Build and type-check frontend
         run: make web-typecheck web-build
 
+      - name: Test browser application modules
+        run: make web-test
+
       - name: Check committed CSS bundle
         if: matrix.python-version == '3.11'
         run: make css-check
