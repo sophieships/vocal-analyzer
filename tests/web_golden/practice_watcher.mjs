@@ -56,7 +56,7 @@ const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
     const entry = appScript(url);
-    if (entry) return Promise.resolve(entry);
+    if (entry) return entry;
     if (url.startsWith("http://") || url.startsWith("https://")) {
       return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
     }
@@ -76,11 +76,16 @@ class HarnessResourceLoader extends ResourceLoader {
 // canned shapes home_render.mjs uses.
 function defaultFetchBodies() {
   return {
-    config: { models: [], default_model: "", show_classification: true },
+    config: {
+      analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference",
+      show_classification: true, supported_backends: [], supported_models: [],
+      whisper_backend: "auto", whisper_model: "tiny",
+    },
     docsLinks: {},
     sessions: {
       items: [],
       next_cursor: null,
+      target_directions: {},
       targets: {
         pitch: { low: 165, high: 255 },
         resonance: { low: 1175, high: 1300 },
@@ -89,13 +94,18 @@ function defaultFetchBodies() {
     references: { references: [] },
     practiceRecords: { items: [] },
     preferences: {
-      schema_version: 1,
+      schema_version: 2,
       target_overrides: {},
       layout: {},
       display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
     },
-    exercises: { exercises: [] },
-    uiCatalog: { surfaces: [] },
+    exercises: {
+      items: [],
+      profile: { history_count: 0, pitch_anchor_hz: 200, pitch_low_hz: 165,
+        pitch_high_hz: 255, resonance_anchor_hz: 1200 },
+      session_plan: { plan_id: "", title: "", rationale: "", stages: [] },
+    },
+    uiCatalog: { fields: [], surfaces: [] },
   };
 }
 
@@ -127,7 +137,9 @@ function makeFetchStub(bodies, probeResponders) {
       if (!responder) {
         throw new Error(`no probe responder installed for job ${jobId} (${url})`);
       }
-      return responder(init || {});
+      const response = await responder(init || {});
+      if (!response.ok) return response;
+      return jsonResponse({ id: jobId, ...await response.json() });
     }
     for (const [pattern, key] of routes) {
       if (pattern.test(url)) {
@@ -165,6 +177,7 @@ async function buildPractice(sources, probeResponders) {
     pretendToBeVisual: true,
     virtualConsole,
     beforeParse(window) {
+      Object.assign(window, { Request, Response, Headers });
       window.Chart = class ChartStub {
         constructor() {}
         update() {}
@@ -220,14 +233,14 @@ async function buildPractice(sources, probeResponders) {
 
   const { window } = dom;
   window.location.hash = "practice";
-  window.VocalAnalyzerPractice.activate();
+  window.vaTestModules.practice.activate();
   await drainMicrotasks(8);
 
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.watchSavedAnalysis !== "function" || !hooks.ui) {
     throw new Error(
-      "window._practiceTestHooks.watchSavedAnalysis / ui not exposed — the " +
-        "test hook at the end of practice.js' IIFE must expose them.",
+      "window.vaTestModules.practiceTestHooks.watchSavedAnalysis / ui not exposed — the " +
+        "test hook at the end of practice module must export them.",
     );
   }
   return { window, hooks };
@@ -318,27 +331,13 @@ async function driveSuperseded() {
   return note.textContent;
 }
 
-// The shared watcher module is absent entirely: the note must degrade from the
-// caller's non-terminal "running" to the refresh hint, not stay pinned.
-async function driveNoJobEvents() {
-  const sources = [];
-  const { window, hooks } = await buildPractice(sources, {});
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "RUNNING"; // stands in for the caller's "…is running." note
-  window.vaJobEvents = null;
-  hooks.watchSavedAnalysis("noje");
-  await drainMicrotasks(2);
-  return note.textContent;
-}
-
-// watchJob returns null (no EventSource support): the attach-fallback must also
-// degrade the note to the refresh hint rather than leave it non-terminal.
-async function driveWatchJobNull() {
+// An unavailable watcher transport reports the existing refresh hint.
+async function driveWatchJobFailure() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {});
   const note = hooks.ui.savedNoteText;
   note.textContent = "RUNNING";
-  window.EventSource = undefined; // watchJob short-circuits to null
+  window.vaTestModules.application.watchJob = () => { throw new Error("Watcher unavailable"); };
   hooks.watchSavedAnalysis("nowatch");
   await drainMicrotasks(2);
   return note.textContent;
@@ -354,11 +353,7 @@ async function driveReadyThrowingRefresh() {
   });
   const note = hooks.ui.savedNoteText;
   note.textContent = "PENDING";
-  window.VocalAnalyzerHome = {
-    reload() {
-      throw new Error("home repaint boom");
-    },
-  };
+  window.vaTestModules.home.reload = () => { throw new Error("home repaint boom"); };
   hooks.watchSavedAnalysis("thrower");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);
@@ -391,22 +386,10 @@ async function driveSupersededLive() {
 }
 
 // A hung probe: the responder never resolves except on abort. Intercept the
-// probe's abort timer (setTimeout) and fire it by hand, so the 10s
-// AbortController fires deterministically — no dependence on a real timer
-// racing the microtask drain. The probe then rejects (AbortError) and degrades
-// to the refresh hint instead of leaving "checking…" forever.
+// probe's deadline deterministically, so no real timer races the microtask drain.
 async function driveHung() {
   const sources = [];
-  const probeResponders = {
-    hung: (init) =>
-      new Promise((_res, reject) => {
-        init.signal.addEventListener("abort", () => {
-          const err = new Error("aborted");
-          err.name = "AbortError";
-          reject(err);
-        });
-      }),
-  };
+  const probeResponders = { hung: () => new Promise(() => {}) };
   const { window, hooks } = await buildPractice(sources, probeResponders);
   const note = hooks.ui.savedNoteText;
   note.textContent = "PENDING";
@@ -426,9 +409,9 @@ async function driveHung() {
     exhaust(findSource(sources, "hung"));
     await drainMicrotasks(2); // let the probe fetch start and hang
     if (typeof abortTimer !== "function") {
-      throw new Error("the saved-analysis probe did not arm a 10s abort timer");
+      throw new Error("the saved-analysis probe did not arm a 10s timeout timer");
     }
-    abortTimer(); // fire the timeout -> controller.abort()
+    abortTimer(); // fire the timeout -> the probe deadline
     await drainMicrotasks(8);
   } finally {
     window.setTimeout = realSetTimeout;
@@ -454,17 +437,16 @@ async function main() {
       jsonResponse({ status: "analyzing" }),
     );
     results.http_500 = await driveOutcome("srverr", () =>
-      jsonResponse({ detail: "boom" }, 500),
+      jsonResponse({ code: "INTERNAL_ERROR", message: "boom" }, 500),
     );
     results.probe_error = await driveOutcome("neterr", () =>
       Promise.reject(new Error("network down")),
     );
     results.gone_404 = await driveOutcome("gone", () =>
-      jsonResponse({ detail: "not found" }, 404),
+      jsonResponse({ code: "NOT_FOUND", message: "not found" }, 404),
     );
     results.hung_timeout = await driveHung();
-    results.no_job_events = await driveNoJobEvents();
-    results.watchjob_null = await driveWatchJobNull();
+    results.watchjob_failure = await driveWatchJobFailure();
     results.ready_throwing_refresh = await driveReadyThrowingRefresh();
     results.superseded = await driveSuperseded();
     results.superseded_live = await driveSupersededLive();

@@ -17,7 +17,7 @@ Covered (the #408 follow-up gaps):
     - exhaustion -> probe outcomes: ready (done) / failed (error) /
       needs-refresh (still running) / non-404 HTTP error / probe-error
       (network failure).
-    - the AbortController timeout: a hung probe resolves to a terminal note
+    - the status-probe timeout: a hung probe resolves to a terminal note
       instead of staying on "checking…" forever.
     - a 404 probe: the job is gone/expired -> an accurate terminal note, not
       the "refresh Home or Studio" hint.
@@ -153,31 +153,19 @@ def test_probe_404_shows_gone(outcomes: dict[str, object]) -> None:
 
 
 def test_hung_probe_times_out_to_terminal_note(outcomes: dict[str, object]) -> None:
-    """A hung probe is aborted by the timeout and lands on a terminal note.
+    """A hung probe reaches the timeout and lands on a terminal note.
 
-    Without the AbortController the note would stay on "checking…" forever;
-    the timeout fires, the fetch rejects (AbortError), and the catch degrades
-    to the refresh hint.
+    The deadline rejects the pending status check and reports the refresh hint.
     """
     assert outcomes["hung_timeout"] == NEEDS_REFRESH
     assert outcomes["hung_timeout"] != CHECKING
 
 
-def test_missing_job_events_module_degrades_to_refresh_hint(
+def test_watchjob_transport_failure_degrades_to_refresh_hint(
     outcomes: dict[str, object],
 ) -> None:
-    """If the shared watcher module is absent, the note must not stay pinned on
-    the caller's non-terminal "running" text — it degrades to the refresh hint
-    so the status stays honest with no follow to resolve it."""
-    assert outcomes["no_job_events"] == NEEDS_REFRESH
-
-
-def test_watchjob_null_attach_failure_degrades_to_refresh_hint(
-    outcomes: dict[str, object],
-) -> None:
-    """When watchJob returns null (no EventSource support), the attach-fallback
-    degrades the note to the refresh hint rather than leaving it non-terminal."""
-    assert outcomes["watchjob_null"] == NEEDS_REFRESH
+    """An unavailable watcher transport tells the user to refresh the status."""
+    assert outcomes["watchjob_failure"] == NEEDS_REFRESH
 
 
 def test_ready_note_survives_a_throwing_list_refresh(outcomes: dict[str, object]) -> None:
