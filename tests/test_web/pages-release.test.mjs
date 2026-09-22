@@ -33,6 +33,8 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     await writeFile(resolve(docs, 'pitch.html'), '<!doctype html><title>Pitch</title>');
     await mkdir(resolve(runtime, 'LICENSES'), { recursive: true });
     await writeFile(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
+    await mkdir(resolve(app, 'licenses'));
+    await writeFile(resolve(app, 'licenses/ajv-LICENSE.txt'), 'ajv license');
     await writeFile(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', files: ['/index.html'] }));
     await writeFile(resolve(runtime, 'LICENSES/COPYING'), 'license');
     await writeFile(resolve(runtime, 'NOTICES.md'), 'notices');
@@ -56,7 +58,12 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     assert.equal(shell.files.find(file => file.path === '/release.json').sha256, await digest(resolve(output, 'release.json')));
     assert.equal(shell.files.find(file => file.path === '/docs/pitch.html').sha256, await digest(resolve(docs, 'pitch.html')));
     assert.match(await readFile(resolve(output, 'docs/index.html'), 'utf8'), /href="\/docs\/pitch"/);
-    assert.equal(await digest(resolve(output, release.runtimeManifestUrl.slice(1))), await digest(resolve(runtime, 'manifest.json')));
+    const sources = await readFile(resolve(output, 'sources.html'), 'utf8');
+    const runtimeBase = release.runtimeManifestUrl.slice(0, -'/manifest.json'.length);
+    for (const [href, content] of [[release.noticesUrl, 'notices'], [`${runtimeBase}/LICENSES/COPYING`, 'license'], ['/licenses/ajv-LICENSE.txt', 'ajv license']]) {
+      assert.ok(sources.includes(`href="${href}"`), `sources.html links ${href}`);
+      assert.equal(await readFile(resolve(output, href.slice(1)), 'utf8'), content);
+    }
     const checked = command('check.mjs', ['--dir', output]);
     assert.equal(checked.status, 0, checked.stderr);
     assert.notEqual(command('assemble.mjs', args).status, 0, 'existing output must survive');
