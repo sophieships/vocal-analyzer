@@ -14,11 +14,7 @@ from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.pipeline import analysis_settings_payload
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.exercises.library import (
-    build_exercise_library,
-    build_session_plan,
-)
-from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
@@ -164,12 +160,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
                 exc_info=True,
             )
             continue
-    profile = derive_exercise_target_profile(results)
-    exercises = build_exercise_library(profile)
-    session_plan = build_session_plan(profile, exercises)
-    return ExerciseLibraryView.from_domain(
-        profile=profile, exercises=exercises, session_plan=session_plan
-    )
+    return ExerciseLibraryView.model_validate(present_exercise_library(results))
 
 
 def _config_view_response(config: UserConfig) -> AppConfigView:

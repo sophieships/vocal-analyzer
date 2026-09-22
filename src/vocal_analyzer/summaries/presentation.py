@@ -94,3 +94,12 @@ def present_report(
         **present_metrics(result, profile),
         "summary": present_summary(result, profile, show_classification=show_classification),
     }
+
+
+def present_targets(profile: VoiceGoalProfile) -> dict[str, Any]:
+    """Resolve practice targets for an explicit effective profile."""
+    return {"targets": {
+        "pitch": target_band(profile, PITCH_METRIC),
+        "resonance": target_band(profile, RESONANCE_METRIC),
+        "expressiveness": expressiveness_band(profile),
+    }, "target_directions": dict(profile.target_directions)}

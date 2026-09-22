@@ -59,11 +59,7 @@ _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 @sessions_router.get("/targets")
 async def get_targets() -> JSONResponse:
     profile = results_view._current_effective_profile()
-    return JSONResponse({"targets": {
-        "pitch": presentation.target_band(profile, PITCH_METRIC),
-        "resonance": presentation.target_band(profile, RESONANCE_METRIC),
-        "expressiveness": presentation.expressiveness_band(profile),
-    }, "target_directions": dict(profile.target_directions)})
+    return JSONResponse(presentation.present_targets(profile))
 
 
 @sessions_router.get("/sessions")

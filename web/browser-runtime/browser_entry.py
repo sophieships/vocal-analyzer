@@ -16,8 +16,10 @@ from vocal_analyzer.engine.pipeline import (
     resolve_analysis_config,
     run_analysis_pipeline,
 )
+from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
-from vocal_analyzer.summaries.presentation import present_report
+from vocal_analyzer.summaries.presentation import present_report, present_targets
 
 
 def _profile(key, preferences):
@@ -85,3 +87,12 @@ def analyze_json(encoded, progress, cancelled):
         return json.dumps({"error": {
             "code": "RESOURCE_EXHAUSTED", "message": "Recording exceeds browser memory.",
         }})
+
+
+def practice_json(encoded):
+    request = json.loads(encoded)
+    results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
+    return json.dumps({
+        "targets": present_targets(_profile(request["config"]["goal_profile"], request["preferences"])),
+        "exercises": present_exercise_library(results),
+    }, allow_nan=False)

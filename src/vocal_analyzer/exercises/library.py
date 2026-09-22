@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.models.results import AnalysisResult
 
 logger = logging.getLogger(__name__)
 
@@ -284,3 +286,15 @@ def build_session_plan(
         )
     plan_id = "guided-bright" if leans_bright else "guided-balanced"
     return SessionPlan(plan_id=plan_id, title=title, rationale=rationale, stages=tuple(stages))
+
+
+def present_exercise_library(results: Iterable[AnalysisResult]) -> dict[str, object]:
+    """Materialize the public exercise library from explicit saved analysis history."""
+    profile = derive_exercise_target_profile(results)
+    exercises = build_exercise_library(profile)
+    return {
+        "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
+        "profile": profile.to_dict(),
+        "items": [exercise.to_dict() for exercise in exercises],
+        "session_plan": build_session_plan(profile, exercises).to_dict(),
+    }
