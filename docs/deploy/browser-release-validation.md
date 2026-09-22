@@ -46,13 +46,26 @@ also run against the same owned runtime.
 
 ## Observed gate and numerical boundary
 
-The expanded 17-result suite completed in installed desktop Chrome 153 and
-Playwright WebKit 26.5 on macOS arm64. Both fail the exact missingness gate at one
-fixed-pitch speech frame. All aggregate metrics remain within existing benchmark
-tolerances, and evidence, warnings, summaries, settings, and method versions match.
-Firefox exceeded the original 180-second harness timeout; that run establishes no
-Firefox compatibility claim. The matrix supports an explicitly longer timeout.
-See `spikes/praat_browser/release-evidence.json` for the compact observed result.
+The expanded 17-result suite completed in all three desktop engines on macOS
+arm64. Each produced 15 full reports, rejected the two expected invalid inputs,
+and passed all six binding-operation checks.
+
+| Engine | Observed version | Execution exit | Parity gate exit |
+| --- | --- | --- | --- |
+| Installed Chrome | 153.0.8010.53 | 0 | 1 |
+| Playwright Firefox | 153.0 | 0 | 1 |
+| Playwright WebKit | 26.5 | 0 | 1 |
+
+All three fail the exact missingness gate at the same fixed-pitch speech frame.
+All aggregate metrics remain within existing benchmark tolerances. Evidence,
+warnings, summaries, settings, and method versions match native results. The
+complete browser report payloads are identical across the three engines after
+excluding the analysis timestamp and elapsed-time provenance. The longer Firefox run completed with the
+explicit 900000 ms harness deadline; its earlier timeout was a runner deadline.
+See `spikes/praat_browser/release-evidence.json` for per-metric maximum deltas,
+separate timestamp/measurement deltas, exact versions, runtime hashes, and gate
+results. Recorded WASM linear-memory capacity reached 238223360 bytes in each
+engine; this value describes the linear-memory buffer rather than process RSS.
 
 With `adaptive_pitch=false`, zero-based formant frame 396 is serialized at 2.5025 s.
 Native Praat evaluates its raw timestamp as 2.5025; WASM evaluates it as
