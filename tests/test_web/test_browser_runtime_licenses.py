@@ -126,3 +126,16 @@ def test_shipped_component_without_notices_fails_the_build(
 
     with pytest.raises(ValueError, match="Components without license notices: libsndfile"):
         build.verify_notices(output)
+
+
+def test_committed_license_files_listed_in_the_lock_exist() -> None:
+    committed = committed_licenses()
+    directories = {path.split("/")[0] for path in committed}
+    listed = {
+        path
+        for paths in build.LOCK["notices"].values()
+        for path in paths
+        if path.split("/")[0] in directories
+    }
+    assert listed
+    assert listed <= committed

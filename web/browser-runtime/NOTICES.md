@@ -10,14 +10,34 @@ application source. `/sources.html` on the deployed site links to it.
 
 Each component keeps its own license. The license texts are in `LICENSES/`:
 
-- Parselmouth 0.4.7: GPL-3.0-or-later, `LICENSES/parselmouth/LICENSE`.
+- Parselmouth 0.4.7: GPL-3.0-or-later, `LICENSES/parselmouth/LICENSE`. It
+  compiles in the {fmt} library (MIT), `LICENSES/parselmouth/extern/fmt/LICENSE.rst`.
 - Praat 6.1.38, bundled in Parselmouth: GPL-2.0-or-later,
-  `LICENSES/parselmouth/praat/main/GNU_General_Public_License.txt`. Praat's
-  bundled Opus and Vorbis decoders use BSD-style licenses,
-  `LICENSES/parselmouth/praat/external/opusfile/OPUS_LICENCE` and
-  `LICENSES/parselmouth/praat/external/vorbis/COPYING`. The notices for Praat's
-  other bundled numerical and codec libraries are in their source file headers
-  and `READ_ME.TXT` files inside the corresponding source.
+  `LICENSES/parselmouth/praat/main/GNU_General_Public_License.txt`. Praat's build
+  compiles every library in its `external/` directory into the WebAssembly:
+  - GSL (GPL-3.0-or-later), GLPK 4.44 (GPL-3.0-or-later), eSpeak NG
+    (GPL-3.0-or-later) and libmad (GPL-2.0-or-later). The GPL texts above cover them.
+  - AMD 2.2 and COLAMD/SYMAMD 2.7, bundled with GLPK: LGPL-2.1-or-later, used by
+    permission, with their copyright, license and availability notes in
+    `LICENSES/praat/amd-colamd.txt`.
+  - CLAPACK 3.2.1 LAPACK routines: modified BSD license,
+    `LICENSES/praat/clapack-COPYING`; the f2c support code carries the AT&T,
+    Lucent and Bellcore notice in `LICENSES/praat/libf2c-Notice`. Praat's source
+    does not include these two files; they are copied from
+    https://www.netlib.org/clapack/clapack.tgz (`COPYING` and
+    `F2CLIBS/libf2c/Notice`).
+  - FLAC 1.2.1: BSD 3-Clause, `LICENSES/praat/flac.txt`.
+  - PortAudio: MIT, `LICENSES/praat/portaudio.txt`.
+  - Opus 1.3.1 and libopusfile 0.12: BSD licenses,
+    `LICENSES/parselmouth/praat/external/opusfile/OPUS_LICENCE` and
+    `LICENSES/praat/opus.txt`.
+  - libvorbis and libogg: BSD 3-Clause,
+    `LICENSES/parselmouth/praat/external/vorbis/COPYING`, and the Degener and
+    Bormann notice for the linear prediction code in `LICENSES/praat/vorbis-lpc.txt`.
+
+  The files under `LICENSES/praat/` list the copyright lines of each library's
+  bundled sources and quote their license text verbatim, naming the source file
+  and lines each quote comes from.
 - pybind11 2.13.6: BSD 3-Clause, `LICENSES/pybind11/LICENSE`. It replaces the
   copy in the Parselmouth archive to support Python 3.13 without changing the
   pinned Praat acoustic source.

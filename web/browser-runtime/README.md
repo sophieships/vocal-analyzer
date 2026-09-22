@@ -47,8 +47,10 @@ disabled. The source archive includes the exact patch and binding replacement.
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
 `LICENSES/` holds the license files from every source archive, the Emscripten
-system libraries linked into the WASM and the committed `licenses/` texts for
-libraries Pyodide links without a pinned source archive. The `notices` section of
+system libraries linked into the WASM and the committed `licenses/` texts. Those
+cover the libraries Pyodide links without a pinned source archive and, under
+`licenses/praat/`, the notices of Praat's bundled permissively licensed libraries,
+which live only in source file headers upstream. The `notices` section of
 `runtime.lock.json` names the license files of each shipped component; packaging
 fails if one is missing or `NOTICES.md` does not reference it.
 `SHA256SUMS` covers every distributed file, including the generated manifest.

@@ -237,7 +237,8 @@ def is_license(name):
 
 def collect_licenses(archives, emscripten, destination):
     """Copy license files from source archives, the Emscripten system libraries and
-    the committed notices of libraries Pyodide links statically without a source archive."""
+    the committed notices (libraries Pyodide links without a source archive, and
+    Praat's bundled libraries whose notices live only in source headers)."""
     for source in archives:
         with tarfile.open(source) as archive:
             for entry in archive:

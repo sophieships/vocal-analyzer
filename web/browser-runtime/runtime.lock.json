@@ -84,12 +84,20 @@
       "numpy_source/LICENSES_bundled.txt"
     ],
     "parselmouth": [
-      "parselmouth/LICENSE"
+      "parselmouth/LICENSE",
+      "parselmouth/extern/fmt/LICENSE.rst"
     ],
     "praat": [
       "parselmouth/praat/main/GNU_General_Public_License.txt",
       "parselmouth/praat/external/opusfile/OPUS_LICENCE",
-      "parselmouth/praat/external/vorbis/COPYING"
+      "parselmouth/praat/external/vorbis/COPYING",
+      "praat/flac.txt",
+      "praat/portaudio.txt",
+      "praat/opus.txt",
+      "praat/vorbis-lpc.txt",
+      "praat/clapack-COPYING",
+      "praat/libf2c-Notice",
+      "praat/amd-colamd.txt"
     ],
     "pybind11": [
       "pybind11/LICENSE"
