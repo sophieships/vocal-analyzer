@@ -96,3 +96,18 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   assert.equal((await first.listPracticeRecords()).items.length, 0);
   first.dispose(); second.dispose(); context.store.close();
 });
+
+test('reading targets or exercises does not make a stale preference edit current', async () => {
+  const {context, options} = await setup();
+  const tab = createBrowserApplication(context);
+  const store = await openBrowserStore(options);
+  const other = createBrowserApplication({...context, store});
+  await tab.getPreferences();
+  await other.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
+  await tab.getTargets();
+  await tab.getExercises();
+  await assert.rejects(tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
+  assert.equal((await tab.getPreferences()).display?.resonance_unit, 'vtl_cm');
+  assert.equal((await tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}})).display?.resonance_unit, 'dispersion_hz');
+  tab.dispose(); other.dispose(); context.store.close(); store.close();
+});
