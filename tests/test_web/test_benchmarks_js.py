@@ -20,8 +20,11 @@ BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
 MODULE_SETUP = """
 import vm from 'node:vm';
 import { bundleModule } from './tests/web_golden/module-entry.mjs';
-global.window = {location: {origin: 'http://localhost'}, vaAuthFetch: {authErrorMessage: () => null}};
-vm.runInThisContext(bundleModule('web/app/benchmarks.ts', 'Benchmarks').toString());
+global.window = {
+  location: {origin: 'http://localhost'},
+  vaAuthFetch: {authErrorMessage: () => null},
+};
+vm.runInThisContext((await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString());
 """
 
 
@@ -179,10 +182,12 @@ def test_benchmark_capability_state_and_typed_payloads() -> None:
         }}), {{status: 501}});
         Benchmarks.createBenchmarkDashboard().activate();
         await new Promise(resolve => setImmediate(resolve));
-        vm.runInThisContext(bundleModule('web/app/benchmark-data.ts', 'Data').toString());
+        vm.runInThisContext((await bundleModule('web/app/benchmark-data.ts', 'Data')).toString());
         const missing = Data.benchmarkResults({{has_baseline: true, results: [{{
           entry_id: 'missing', classifications: {{}},
-          metric_details: {{pitch: {{value: null, status: 'fail', expected: 200, allowed: 5, delta: null}}}},
+          metric_details: {{pitch: {{
+            value: null, status: 'fail', expected: 200, allowed: 5, delta: null,
+          }}}},
         }}]}});
         let malformed = false;
         try {{ Data.benchmarkRecords({{records: [{{pass_count: 'many'}}]}}); }}
