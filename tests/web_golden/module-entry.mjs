@@ -1,18 +1,29 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
+import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-export function bundleModule(entryPoint, globalName) {
-  return Buffer.from(buildSync({
+export async function bundleModule(entryPoint, globalName) {
+  const result = await build({
     entryPoints: [resolve(root, entryPoint)],
     bundle: true,
     format: "iife",
     globalName,
     write: false,
     target: "es2022",
-  }).outputFiles[0].contents);
+    define: {"import.meta.env.VITE_APPLICATION_MODE": '"http"'},
+    plugins: [{
+      name: "fixture-worker-url",
+      setup(builder) {
+        builder.onResolve({filter: /\?worker&url$/}, args => ({path: args.path, namespace: "fixture-worker"}));
+        builder.onLoad({filter: /.*/, namespace: "fixture-worker"}, () => ({
+          contents: 'export default "/__fixture-worker.js";', loader: "js",
+        }));
+      },
+    }],
+  });
+  return Buffer.from(result.outputFiles[0].contents);
 }
 
 let bundle;
@@ -30,5 +41,5 @@ export function appHtml() {
 export function appScript(url) {
   if (url.endsWith("/theme.js")) return theme ??= bundleModule("web/app/theme-init.ts");
   if (!url.endsWith("/__app-entry.js")) return undefined;
-  return bundle ??= bundleModule("web/app/main.ts");
+  return bundle ??= bundleModule("tests/web_golden/app-entry.ts", "vaTestModules");
 }

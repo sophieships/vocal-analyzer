@@ -362,12 +362,12 @@ async function setHashAndWait(window, hash) {
 // the un-unit-testable live-mic streaming. Reads the same test hooks the
 // surface attaches at the end of its IIFE.
 function renderPracticeSummary(window, seed) {
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
     throw new Error(
-      "window._practiceTestHooks is not exposed — the test hook at the " +
+      "window.vaTestModules.practiceTestHooks is not exposed — the test hook at the " +
         "end of practice.js' IIFE failed to attach. Check that it still " +
-        "reads `window._practiceTestHooks = { finishSession, state };`.",
+        "reads `window.vaTestModules.practiceTestHooks = { finishSession, state };`.",
     );
   }
   const state = hooks.state;
@@ -405,10 +405,10 @@ function renderPracticeSummary(window, seed) {
 // asserted so a patch that reports failure (falling back to a full render in
 // production) fails the scenario loudly.
 function driveHomeInflight(window, seed) {
-  const hooks = window._homeTestHooks;
+  const hooks = window.vaTestModules.homeTestHooks;
   if (!hooks || typeof hooks.patchInflightRow !== "function" || !hooks.state) {
     throw new Error(
-      "window._homeTestHooks is not exposed — the test hook at the end of " +
+      "window.vaTestModules.homeTestHooks is not exposed — the test hook at the end of " +
         "home.js' IIFE must expose { state, render, patchInflightRow }.",
     );
   }
@@ -440,10 +440,10 @@ function driveHomeInflight(window, seed) {
 // prove stats accumulate under a faded feedback mode (glance/blind) without any
 // microphone. Skips finishSession: this is the *live* half, not the recap.
 function drivePracticePackets(window, seed) {
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
     throw new Error(
-      "window._practiceTestHooks.handlePacket is not exposed — the test hook " +
+      "window.vaTestModules.practiceTestHooks.handlePacket is not exposed — the test hook " +
         "at the end of practice.js' IIFE must expose { handlePacket, state }.",
     );
   }
@@ -540,7 +540,7 @@ async function renderScenario(scenarioPath) {
       // Home boots on the default (empty) hash; re-activate so the seeded
       // fetch bodies repaint deterministically regardless of boot timing.
       await setHashAndWait(window, "home");
-      window.VocalAnalyzerHome.activate();
+      window.vaTestModules.home.activate();
       await drainMicrotasks(8);
       // Optional: seed in-flight uploads and drive the SSE-progress row patch.
       if (scenario.homeInflight) {

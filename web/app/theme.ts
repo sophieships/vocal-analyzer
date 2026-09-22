@@ -33,7 +33,7 @@ export function apply(theme: Theme) {
 }
 
 export function set(theme: Theme) {
-  var next = theme === "light" ? "light" : "dark";
+  const next: Theme = theme === "light" ? "light" : "dark";
   apply(next);
   try {
     localStorage.setItem(STORAGE_KEY, next);
