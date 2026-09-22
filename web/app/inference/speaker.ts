@@ -61,8 +61,8 @@ export class BrowserSpeakerInference {
     let runtimeLease: Awaited<ReturnType<SpeakerDependencies['runtime']['reserveLive']>> | undefined;
     let worker: WorkerPort | undefined;
     try {
-      packageLease = await this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID);
-      this.validatePackage(packageLease.manifest);
+      const lease = packageLease = await this.fromPackage(() => this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID));
+      await this.fromPackage(async () => this.validatePackage(lease.manifest));
       runtimeLease = await this.dependencies.runtime.reserveLive(controller.signal);
       controller.signal.throwIfAborted();
       const fileBytes = await file.arrayBuffer();
@@ -75,9 +75,11 @@ export class BrowserSpeakerInference {
       );
       // The acoustic heap is freed while its scheduler lease still blocks queued analysis.
       runtimeLease.worker.terminate();
-      const model = await readPackageFile(packageLease, SPEAKER_MODEL_FILE);
-      const wasm = await packageLease.readAsset(SPEAKER_WASM_FILE);
-      const module = await packageLease.readAsset(SPEAKER_MODULE_FILE);
+      const { model, wasm, module } = await this.fromPackage(async () => ({
+        model: await readPackageFile(lease, SPEAKER_MODEL_FILE),
+        wasm: await lease.readAsset(SPEAKER_WASM_FILE),
+        module: await lease.readAsset(SPEAKER_MODULE_FILE),
+      }));
       controller.signal.throwIfAborted();
       worker = this.dependencies.createWorker?.() ?? new Worker(new URL('./speaker.worker.ts', import.meta.url), { type: 'module' });
       const result = await this.request<{ type: string; embedding: SpeakerEmbedding }>(worker,
@@ -88,7 +90,6 @@ export class BrowserSpeakerInference {
       return result.embedding;
     } catch (error) {
       if (controller.signal.aborted) throw abortError();
-      this.failure = error instanceof Error ? error.message : String(error);
       throw error;
     } finally {
       worker?.terminate();
@@ -131,6 +132,19 @@ export class BrowserSpeakerInference {
   }
 
   cancel(): void { for (const controller of this.active.keys()) controller.abort(); }
+
+  /**
+   * Records a failure to open, validate or read the installed package, which repeats on every
+   * inference until the package is replaced. Other failures (a busy scheduler, unusable audio)
+   * affect only the current inference and leave the capability available.
+   */
+  private async fromPackage<T>(step: () => Promise<T>): Promise<T> {
+    try { return await step(); }
+    catch (error) {
+      this.failure = error instanceof Error ? error.message : String(error);
+      throw error;
+    }
+  }
 
   private validatePackage(value: unknown): void {
     const manifest = value as { package_id?: string; version?: string; versions?: Record<string, string>; assets?: { path: string; sha256: string }[]; files?: { path: string; sha256: string }[] };
