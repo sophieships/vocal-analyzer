@@ -19,11 +19,11 @@ scope.addEventListener('install', event => {
       for (const asset of inventory.files) {
         const url = new URL(asset.path, scope.location.origin);
         if (url.origin !== scope.location.origin) throw new Error('Shell assets must share the application origin');
-        const data = await fetchVerifiedAsset(inventoryUrl, asset);
-        const contentType = /\.m?js$/.test(url.pathname) ? 'text/javascript' :
-          url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.html') ? 'text/html' :
-          url.pathname.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
-        await cache.put(url, new Response(data as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': contentType } }));
+        let headers = new Headers();
+        const data = await fetchVerifiedAsset(inventoryUrl, asset, { onHeaders: value => { headers = value; } });
+        headers.delete('Content-Encoding');
+        headers.set('Content-Length', String(data.byteLength));
+        await cache.put(url, new Response(data as Uint8Array<ArrayBuffer>, { headers }));
       }
       await cache.put(inventoryUrl, new Response(JSON.stringify(inventory), { headers: { 'Content-Type': 'application/json' } }));
     } catch (error) {

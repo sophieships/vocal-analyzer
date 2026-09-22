@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import { PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
+import { packageCache } from '../../web/app/packages/cache';
+import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
+
+class MemoryCache {
+  entries = new Map<string, Response>();
+  async put(input: RequestInfo | URL, response: Response) { this.entries.set(String(input), response.clone()); }
+  async match(input: RequestInfo | URL) { return this.entries.get(String(input))?.clone(); }
+}
+
+function environment(quota = 1_000_000): PackageEnvironment {
+  const caches = new Map<string, MemoryCache>();
+  const held = new Map<string, number>();
+  return {
+    origin: 'https://app.test', capabilities: new Set(['cache-storage', 'crypto-subtle', 'web-locks', 'webassembly', 'worker']),
+    estimate: async () => ({ usage: 0, quota }),
+    caches: {
+      has: async (name: string) => caches.has(name),
+      keys: async () => [...caches.keys()],
+      delete: async (name: string) => caches.delete(name),
+      open: async (name: string) => {
+        if (!caches.has(name)) caches.set(name, new MemoryCache());
+        return caches.get(name);
+      },
+    } as unknown as CacheStorage,
+    locks: {
+      request: async (name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) => {
+        if (options.ifAvailable && held.has(name)) return callback(null);
+        assert.ok(!held.has(name) || options.mode === 'shared', 'Test must not deadlock its own lease');
+        held.set(name, (held.get(name) ?? 0) + 1);
+        try { return await callback({ name, mode: options.mode ?? 'exclusive' }); }
+        finally {
+          const count = (held.get(name) ?? 1) - 1;
+          if (count) held.set(name, count); else held.delete(name);
+        }
+      },
+    } as unknown as LockManager,
+  };
+}
+
+const contents = new TextEncoder().encode('verified model bytes');
+const manifest: ModelManifest = {
+  schema_version: 1, kind: 'model', package_id: 'voice-model', version: '1',
+  versions: { model: '1' }, required_capabilities: ['webassembly'],
+  assets: [{ path: 'model.bin', sha256: createHash('sha256').update(contents).digest('hex'), size_bytes: contents.byteLength }],
+};
+const remote = 'https://app.test/models/manifest.json';
+
+function server(t: { after(fn: () => void): void }, model = manifest, payload = contents) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async input => String(input).endsWith('manifest.json')
+    ? new Response(JSON.stringify(model)) : new Response(payload);
+  t.after(() => { globalThis.fetch = original; });
+}
+
+test('verified install is readable offline and removal preserves unrelated user storage', async t => {
+  server(t);
+  const env = environment();
+  await env.caches.open('user-session-sentinel');
+  const installer = new PackageInstaller(env);
+  const progress: string[] = [];
+  const installed = await installer.install(remote, { onProgress: item => progress.push(item.state) });
+  assert.equal(installed.id, 'voice-model@1');
+  assert.equal(progress.at(-1), 'installed');
+  globalThis.fetch = async () => { throw new Error('Airplane mode'); };
+  const lease = await installer.acquire(installed.id);
+  assert.deepEqual(await lease.readAsset('model.bin'), contents);
+  await assert.rejects(installer.remove(installed.id), /in use/);
+  lease.release();
+  await new Promise(resolve => setImmediate(resolve));
+  await installer.remove(installed.id);
+  assert.equal(await installer.status(installed.id), null);
+  assert.equal(await env.caches.has('user-session-sentinel'), true);
+});
+
+test('corrupt and interrupted downloads never publish an installed package', async t => {
+  server(t, manifest, new Uint8Array(contents.length));
+  const installer = new PackageInstaller(environment());
+  await assert.rejects(installer.install(remote, { expectedManifestSha256: '0'.repeat(64) }), /integrity/);
+  assert.equal(await installer.status('voice-model@1'), null);
+  await assert.rejects(installer.install(remote), /integrity/);
+  assert.equal(await installer.status('voice-model@1'), null);
+  globalThis.fetch = async input => String(input).endsWith('manifest.json')
+    ? new Response(JSON.stringify(manifest)) : new Response(contents);
+  const abort = new AbortController();
+  await assert.rejects(installer.install(remote, { signal: abort.signal, onProgress: progress => {
+    if (progress.receivedBytes) abort.abort();
+  } }), { name: 'AbortError' });
+  assert.equal(await installer.status('voice-model@1'), null);
+  await installer.install(remote);
+  assert.ok(await installer.status('voice-model@1'));
+});
+
+test('corrupted cache is detected and a retry repairs the package', async t => {
+  server(t);
+  const env = environment();
+  const installer = new PackageInstaller(env);
+  const installed = await installer.install(remote);
+  const cache = await env.caches.open(packageCache(installed.id));
+  await cache.put(new URL('model.bin', installed.manifestUrl), new Response('corruption'));
+  assert.equal(await installer.status(installed.id), null);
+  await installer.install(remote);
+  const lease = await installer.acquire(installed.id);
+  assert.deepEqual(await lease.readAsset('model.bin'), contents);
+  lease.release();
+});
+
+test('quota failure and failed upgrade preserve the previous installed version', async t => {
+  server(t);
+  const env = environment();
+  const installer = new PackageInstaller(env);
+  await installer.install(remote);
+  env.estimate = async () => ({ usage: 10, quota: 10 });
+  globalThis.fetch = async input => String(input).endsWith('manifest.json')
+    ? new Response(JSON.stringify({ ...manifest, version: '2' })) : new Response(contents);
+  await assert.rejects(installer.install(remote), { name: 'QuotaExceededError' });
+  assert.ok(await installer.status('voice-model@1'));
+  assert.equal(await installer.status('voice-model@2'), null);
+});
+
+test('an immutable package identity rejects different contents', async t => {
+  server(t);
+  const installer = new PackageInstaller(environment());
+  await installer.install(remote);
+  globalThis.fetch = async () => new Response(JSON.stringify({ ...manifest, versions: { model: 'changed' } }));
+  await assert.rejects(installer.install(remote), /different contents/);
+  assert.ok(await installer.status('voice-model@1'));
+});
+
+test('manifest validation rejects unsafe paths and allocation sizes', () => {
+  assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], path: '../outside' }] }), /path/);
+  assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], size_bytes: Infinity }] }), /size/);
+  assert.throws(() => parseShellManifest({ version: 'a'.repeat(64), files: [{ ...manifest.assets[0], path: '/app.js', size_bytes: -1 }] }), /size/);
+});

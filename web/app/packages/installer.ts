@@ -15,6 +15,7 @@ export interface InstallProgress {
 }
 export interface InstallOptions {
   signal?: AbortSignal;
+  expectedManifestSha256?: string;
   onProgress?: (progress: InstallProgress) => void;
 }
 export interface InstalledPackage {
@@ -96,7 +97,11 @@ export class PackageInstaller {
     const remote = new URL(manifestUrl, this.environment.origin).href;
     const response = await fetch(remote, { signal: options.signal, cache: 'no-store' });
     if (!response.ok) throw new Error(`Package manifest download failed (${response.status})`);
-    const manifest = parsePackageManifest(await response.json());
+    const manifestBytes = new Uint8Array(await response.arrayBuffer());
+    if (options.expectedManifestSha256) {
+      await verifyAsset(manifestBytes, { path: 'manifest.json', sha256: options.expectedManifestSha256, size_bytes: manifestBytes.byteLength });
+    }
+    const manifest = parsePackageManifest(JSON.parse(new TextDecoder().decode(manifestBytes)));
     for (const name of manifest.required_capabilities ?? []) {
       if (!this.environment.capabilities.has(name)) throw new Error(`Package requires ${name}`);
     }
@@ -130,7 +135,7 @@ export class PackageInstaller {
           receivedBytes += asset.size_bytes;
         }
         options.signal?.throwIfAborted();
-        await cache.put(local, new Response(JSON.stringify(manifest), { headers: { 'Content-Type': 'application/json' } }));
+        await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
         publish('installed');
         return { id, manifestUrl: local, manifest };
       } catch (error) {

@@ -37,6 +37,7 @@ export interface ShellManifest { version: string; files: Asset[] }
 export interface DownloadOptions {
   signal?: AbortSignal;
   onProgress?: (received: number, total: number) => void;
+  onHeaders?: (headers: Headers) => void;
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -162,6 +163,7 @@ export async function verifyAsset(data: Uint8Array, asset: Asset): Promise<void>
 export async function fetchVerifiedAsset(manifestUrl: string, asset: Asset, options: DownloadOptions = {}): Promise<Uint8Array> {
   const response = await fetch(new URL(asset.path, manifestUrl), { signal: options.signal });
   if (!response.ok || !response.body) throw new Error(`Package download failed: ${asset.path} (${response.status})`);
+  options.onHeaders?.(new Headers(response.headers));
   const data = new Uint8Array(asset.size_bytes);
   const reader = response.body.getReader();
   let received = 0;
