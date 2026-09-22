@@ -1,0 +1,70 @@
+"""Record empirical deltas using the repository's aggregate metric tolerances."""
+
+import json
+import sys
+from pathlib import Path
+
+from benchmarks.metric_lookup import numeric_metric
+from benchmarks.tolerances import METRIC_TOLERANCES
+
+native = json.loads(Path(sys.argv[1]).read_text())
+browser = json.loads(Path(sys.argv[2]).read_text())["result"]
+summary = {}
+for fixture, expected in native.items():
+    actual = browser[fixture]
+    if expected["status"] == "rejected":
+        summary[fixture] = {"native": expected, "browser": actual, "equal": expected == actual}
+        continue
+    a, b = expected["report"], actual["report"]
+    metrics = {}
+    for name, tolerance in METRIC_TOLERANCES.items():
+        x, y = numeric_metric(a["analysis"], name), numeric_metric(b["analysis"], name)
+        metrics[name] = {
+            "native": x,
+            "browser": y,
+            "absolute_delta": abs(x - y) if x is not None and y is not None else None,
+            "within_existing_tolerance": (
+                abs(x - y) <= tolerance.allowed_delta(x)
+                if x is not None and y is not None
+                else x == y
+            ),
+        }
+    tracks = {}
+    for key in ["pitch_contour", "formant_tracks", "intensity_contour", "waveform_samples"]:
+        x, y = a["timeline"][key], b["timeline"][key]
+        differences, missingness = [], 0
+        for left, right in zip(x, y, strict=True):
+            pairs = zip(left, right, strict=True) if isinstance(left, list) else [(left, right)]
+            for v1, v2 in pairs:
+                if v1 is None or v2 is None:
+                    missingness += v1 != v2
+                elif isinstance(v1, (float, int)):
+                    differences.append(abs(v1 - v2))
+        tracks[key] = {
+            "native_count": len(x),
+            "browser_count": len(y),
+            "max_absolute_delta": max(differences, default=0),
+            "missingness_mismatches": missingness,
+        }
+    summary[fixture] = {
+        "provenance": {"native": a["provenance"], "browser": b["provenance"]},
+        "metrics": metrics,
+        "tracks": tracks,
+        "metric_displays_equal": a["metrics"] == b["metrics"],
+        "evidence_equal": a["metric_evidence"] == b["metric_evidence"],
+        "summary_equal": a["summary"] == b["summary"],
+        "warnings_equal": a["analysis"].get("measurement_warnings")
+        == b["analysis"].get("measurement_warnings"),
+    }
+print(json.dumps(summary, indent=2))
+for fixture, result in summary.items():
+    if "metrics" not in result:
+        if not result["equal"]:
+            raise SystemExit(f"{fixture}: expected rejection differs")
+        continue
+    for metric, comparison in result["metrics"].items():
+        if not comparison["within_existing_tolerance"]:
+            raise SystemExit(f"{fixture}: {metric} exceeds the existing aggregate tolerance")
+    for track, comparison in result["tracks"].items():
+        if comparison["missingness_mismatches"]:
+            raise SystemExit(f"{fixture}: {track} missingness differs")

@@ -1,0 +1,48 @@
+{
+  "source_commit": "c3082b95",
+  "browser": {
+    "version": "153.0.8010.53",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "wheel": {
+    "name": "praat_parselmouth-0.5.0.dev0-cp312-cp312-pyodide_2024_0_wasm32.whl",
+    "sha256": "641e4607cd2dd7478085a000fc1b1602c026cafee7cac01800450b88ec018471",
+    "compressed_bytes": 9750002,
+    "extension_bytes": 122268369
+  },
+  "artifacts": {
+    "cmu-slt-a0001.wav": {
+      "bytes": 107404,
+      "sha256": "7862eb2cccb56875910f6bf46f9b8d26dac36e7672829aabe3956b0837ae122e"
+    },
+    "vowel-120.wav": {
+      "bytes": 32044,
+      "sha256": "86dd87102e9df72383115c5d66091784c360e98c3944ecd8220ef2672374ae07"
+    },
+    "vowel-250-stereo-44100.wav": {
+      "bytes": 176444,
+      "sha256": "6f0f19b509767ae902583b28ef0da4baf66d690723bb13df6869be4d1b2b5e9e"
+    },
+    "silence.wav": {
+      "bytes": 32044,
+      "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc"
+    },
+    "source.zip": {
+      "bytes": 389339,
+      "sha256": "98317ca90cbe8cb72a413493e7be86c4abd1cd94ff690b0c42e4e920b77d26bd"
+    }
+  },
+  "network": {
+    "total_requests": 17,
+    "methods": [
+      "GET"
+    ],
+    "remote_hosts": [
+      "cdn.jsdelivr.net"
+    ],
+    "remote_assets": "Pyodide 0.26.2 runtime and NumPy 1.26.4 only"
+  },
+  "raw_evidence_directory": "tmp/praat-browser-evidence",
+  "scope": "Scientific report subset through unchanged production engine; no server storage/jobs or optional inference models"
+}
