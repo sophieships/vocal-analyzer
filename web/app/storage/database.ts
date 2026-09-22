@@ -10,10 +10,25 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 1);
-  opening.onupgradeneeded = () => {
+  const opening = factory.open(name, 2);
+  opening.onupgradeneeded = event => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
+    }
+    if (event.oldVersion < 2) {
+      for (const name of ['sessions', 'jobs']) {
+        const cursor = opening.transaction!.objectStore(name).openCursor();
+        cursor.onsuccess = () => {
+          const entry = cursor.result;
+          if (!entry) return;
+          const row = entry.value;
+          if (!Object.hasOwn(row, 'audioType')) {
+            row.audioType = row.audioId === null ? null : '';
+            entry.update(row);
+          }
+          entry.continue();
+        };
+      }
     }
   };
   const db = await new Promise<IDBDatabase>((resolve, reject) => {

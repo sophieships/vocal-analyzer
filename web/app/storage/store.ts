@@ -4,6 +4,7 @@ import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
+import { validatePreferences, validatePreferencesPatch } from './preferences';
 import { validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
@@ -83,11 +84,12 @@ export class BrowserStore {
     await transaction(this.database, ['staging'], 'readwrite', async tx => {
       for (const id of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, id));
     });
-    for (const id of ids) await this.blobs.remove(id);
+    await this.removeGarbage(ids);
   }
   async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<void> {
     job = structuredClone(validate('Job', job));
     const snapshot = validateProvenance(provenance);
+    validateJson(snapshot);
     if (!['queued', 'held'].includes(job.status)) throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
     const audioId = await this.stageBlob(audio);
     try {
@@ -98,7 +100,7 @@ export class BrowserStore {
           throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
         }
         await this.publishStaged(tx, [audioId]);
-        await request(tx.objectStore('jobs').add({ job, audioId, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
+        await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
       });
     } catch (error) { await this.discardStaged([audioId]); throw error; }
     this.changed({ kind: 'jobs', id: job.id });
@@ -106,6 +108,22 @@ export class BrowserStore {
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
     return validate('Job', row?.job ?? missing('Job', id));
+  }
+  async listJobs(): Promise<Contracts['Job'][]> {
+    return (await this.all<StoredJob>('jobs')).map(row => validate('Job', row.job));
+  }
+  async retryJob(id: string): Promise<void> {
+    await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
+      if (!['held', 'error'].includes(row.job.status)) throw new ApplicationError('JOB_STATE', 'Only held or failed recordings can be queued.');
+      if (await request(tx.objectStore('tombstones').get(row.sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+      row.generation += 1; row.owner = null; row.leaseUntil = 0;
+      const { error: _error, ...job } = row.job;
+      row.job = { ...job, status: 'queued' };
+      await request(jobs.put(row, id));
+    });
+    this.changed({ kind: 'jobs', id });
   }
   async getJobRecord(id: string): Promise<StoredJob> {
     const row = await this.read<StoredJob>('jobs', id) ?? missing('Job', id);
@@ -139,7 +157,7 @@ export class BrowserStore {
     });
     if (!row) return null;
     this.changed({ kind: 'jobs', id });
-    return { job: validate('Job', row.job), generation: row.generation, audio: await this.blobs.get(row.audioId), provenance: validateProvenance(row.provenance) };
+    return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance) };
   }
   private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
     return !!row && row.generation === generation && row.owner === owner && row.leaseUntil > this.now()
@@ -164,7 +182,7 @@ export class BrowserStore {
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) return false;
-      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, provenance: row.provenance } satisfies StoredSession, session.id));
+      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
       row.job = { ...row.job, status: 'done', result: session.result };
       row.owner = null; row.leaseUntil = 0;
       await request(jobs.put(row, id));
@@ -211,9 +229,12 @@ export class BrowserStore {
   async sessionAudio(id: string): Promise<Blob> {
     const row = await this.getSessionRecord(id);
     if (!row.audioId) missing('Audio', id);
-    return this.blobs.get(row.audioId!);
+    return new Blob([await this.blobs.get(row.audioId!)], { type: row.audioType ?? '' });
   }
-  async jobAudio(id: string): Promise<Blob> { return this.blobs.get((await this.getJobRecord(id)).audioId); }
+  async jobAudio(id: string): Promise<Blob> {
+    const row = await this.getJobRecord(id);
+    return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
+  }
   async deleteSession(id: string): Promise<void> {
     await transaction(this.database, ['sessions', 'jobs', 'tombstones', 'staging'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
@@ -231,11 +252,11 @@ export class BrowserStore {
   }
   async getPreferences(): Promise<PreferencesSnapshot> {
     const snapshot = await this.read<PreferencesSnapshot>('preferences', 'current') ?? defaults();
-    validate('Preferences', snapshot.value);
+    validatePreferences(snapshot.value);
     return snapshot;
   }
   async patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> {
-    validate('PreferencesPatch', patch);
+    validatePreferencesPatch(patch);
     validateJson(patch);
     const result = await transaction(this.database, ['preferences'], 'readwrite', async tx => {
       const prefs = tx.objectStore('preferences');
@@ -250,20 +271,49 @@ export class BrowserStore {
         const target = { ...value[section] } as Record<string, Record<string, unknown>>;
         for (const [key, update] of Object.entries(updates)) {
           if (update === null) delete target[key];
-          else target[key] = { ...target[key], ...update };
+          else target[key] = section === 'surface_display' ? { ...target[key], ...update } : { ...update };
         }
         Object.assign(value, { [section]: target });
       }
-      for (const band of Object.values(value.target_overrides ?? {})) {
-        if (band.low != null && band.high != null && band.low >= band.high) throw new ApplicationError('PREFERENCES_INVALID', 'Target lower bounds must be smaller than upper bounds.');
-      }
-      validate('Preferences', value);
+      validatePreferences(value);
       const next = { revision: snapshot.revision + 1, value };
       await request(prefs.put(next, 'current'));
       return next;
     });
     this.changed({ kind: 'preferences' });
     return result;
+  }
+  async createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
+    record = structuredClone(validate('PracticeRecord', record));
+    const saved = await transaction(this.database, ['settings'], 'readwrite', async tx => {
+      const settings = tx.objectStore('settings');
+      const key = `practice-record:${record.id}`;
+      const existing = await request(settings.get(key));
+      if (existing) return validate('PracticeRecord', existing);
+      await request(settings.add(record, key));
+      return record;
+    });
+    this.changed({ kind: 'settings', id: `practice-record:${record.id}` });
+    return saved;
+  }
+  async listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> {
+    return transaction(this.database, ['settings'], 'readonly', async tx => {
+      const settings = tx.objectStore('settings');
+      const keys = await request(settings.getAllKeys());
+      const records: Contracts['PracticeRecord'][] = [];
+      for (const key of keys) {
+        if (typeof key === 'string' && key.startsWith('practice-record:')) {
+          records.push(validate('PracticeRecord', await request(settings.get(key))));
+        }
+      }
+      return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
+    });
+  }
+  async deletePracticeRecord(id: string): Promise<void> {
+    await transaction(this.database, ['settings'], 'readwrite', async tx => {
+      await request(tx.objectStore('settings').delete(`practice-record:${id}`));
+    });
+    this.changed({ kind: 'settings', id: `practice-record:${id}` });
   }
   async getSetting<T>(key: string): Promise<T | undefined> { return this.read<T>('settings', key); }
   async putSetting(key: string, value: unknown): Promise<void> {
@@ -291,7 +341,7 @@ export class BrowserStore {
   }
   async getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> {
     const metadata = await this.read<ModelArtifact>('models', id) ?? missing('Model', id);
-    return { metadata, blob: await this.blobs.get(metadata.blobId) };
+    return { metadata, blob: new Blob([await this.blobs.get(metadata.blobId)], { type: metadata.mediaType }) };
   }
   async deleteModel(id: string): Promise<void> {
     await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
@@ -304,14 +354,31 @@ export class BrowserStore {
     this.changed({ kind: 'models', id });
     await this.collectGarbage();
   }
+  private async removeGarbage(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      await this.blobs.remove(id);
+      await transaction(this.database, ['staging'], 'readwrite', async tx => {
+        const staging = tx.objectStore('staging');
+        const row: Staging | undefined = await request(staging.get(id));
+        if (row?.state === 'garbage') await request(staging.delete(id));
+      });
+    }
+  }
   async collectGarbage(): Promise<void> {
+    const files = await this.blobs.keys();
     const ids = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
       const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
       const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
       const referenced = new Set([...sessions.map(row => row.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
       const staging = tx.objectStore('staging');
-      const keys = await request(staging.getAllKeys());
+      const keys = new Set((await request(staging.getAllKeys())).map(String));
+      for (const file of files) {
+        if (!referenced.has(file) && !keys.has(file)) {
+          await request(staging.put({ state: 'garbage', expiresAt: 0 } satisfies Staging, file));
+          keys.add(file);
+        }
+      }
       const result: string[] = [];
       for (const key of keys) {
         const entry: Staging = await request(staging.get(key));
@@ -322,7 +389,7 @@ export class BrowserStore {
       }
       return result;
     });
-    for (const id of ids) await this.blobs.remove(id);
+    await this.removeGarbage(ids);
   }
   async recover(): Promise<void> {
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {

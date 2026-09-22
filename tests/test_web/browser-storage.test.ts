@@ -12,7 +12,7 @@ class MemoryBlobs implements BlobRepository {
   quota = Infinity;
   async put(id: string, blob: Blob) {
     if (blob.size > this.quota) throw new DOMException('Full', 'QuotaExceededError');
-    this.files.set(id, blob);
+    this.files.set(id, new Blob([blob]));
   }
   async get(id: string) { return this.files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError')); }
   async remove(id: string) { this.files.delete(id); }
@@ -51,6 +51,7 @@ test('save, reload, audio, immutable provenance, and deletion survive database r
   const reopened = await openBrowserStore(options);
   assert.deepEqual(await reopened.getSession('one'), session('one'));
   assert.equal(await (await reopened.sessionAudio('one')).text(), 'recording');
+  assert.equal((await reopened.sessionAudio('one')).type, 'audio/wav');
   assert.deepEqual((await reopened.getSessionRecord('one')).provenance, provenance);
   await reopened.deleteSession('one');
   assert.equal(blobs.files.size, 0);
@@ -74,6 +75,12 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   await store.cancelJob('one');
   assert.equal(await other.completeJob('one', newer.generation, 'new', session('one')), false);
   assert.equal((await other.getJob('one')).error?.code, 'CANCELLED');
+  await other.retryJob('one');
+  assert.equal((await other.getJob('one')).status, 'queued');
+  assert.equal((await other.listJobs()).length, 1);
+  const retried = await store.claimJob('one', 'retry');
+  assert.ok(retried!.generation > newer.generation);
+  await store.cancelJob('one');
   assert.equal(await (await other.jobAudio('one')).text(), 'recording');
   await store.createJob({ id: 'two', status: 'queued' }, new Blob(['recording']), provenance);
   const claim = await store.claimJob('two', 'a');
@@ -92,8 +99,8 @@ test('stale preferences reject, merge per field, and preserve nullable scientifi
   const fresh = await other.getPreferences();
   const next = await other.patchPreferences({ display: { default_timeline_zoom: 'full' }, target_overrides: { f0: { low: null } } }, fresh.revision);
   assert.deepEqual(next.value.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
-  assert.deepEqual(next.value.target_overrides, { f0: { low: null, high: 200 } });
-  await assert.rejects(store.patchPreferences({ target_overrides: { f0: { low: 300 } } }, next.revision), { code: 'PREFERENCES_INVALID' });
+  assert.deepEqual(next.value.target_overrides, { f0: { low: null } });
+  await assert.rejects(store.patchPreferences({ target_overrides: { f0: { low: 300, high: 200 } } }, next.revision), { code: 'PREFERENCES_INVALID' });
   assert.equal((await store.getPreferences()).revision, next.revision);
   store.close(); other.close();
 });
@@ -109,6 +116,11 @@ test('recovery expires abandoned jobs and staged blobs while keeping live writes
   advance(3_600_001);
   await store.recover();
   assert.ok(!blobs.files.has(staged));
+  assert.equal((await store.all('staging')).length, 0);
+  await blobs.put(staged, new Blob(['writer resumed after cleanup']));
+  await store.recover();
+  assert.ok(!blobs.files.has(staged));
+  assert.equal((await store.all('staging')).length, 0);
   assert.equal((await store.getJob('pending')).error?.code, 'INTERRUPTED');
   assert.equal(await (await store.jobAudio('pending')).text(), 'pending');
   assert.equal(await (await store.sessionAudio('one')).text(), 'recording');
@@ -143,6 +155,7 @@ test('archive transfer preserves recording/report/provenance/references/preferen
   assert.deepEqual((await target.store.getPreferences()).value, (await source.store.getPreferences()).value);
   await assert.rejects(target.store.importArchive(archive), { code: 'ARCHIVE_DUPLICATE' });
   assert.deepEqual(await target.store.importArchive(archive, { duplicates: 'skip' }), { imported: 0, skipped: 1 });
+  await target.store.recover();
   assert.equal(target.blobs.files.size, 1);
   source.store.close(); target.store.close();
 });
@@ -202,4 +215,114 @@ test('BroadcastChannel announces changes and authoritative revision rejects stal
   await received;
   await assert.rejects(b.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0), ApplicationError);
   a.close(); b.close();
+});
+
+test('practice records use independent transactional keys across tabs and survive backup', async () => {
+  const { store, options } = await setup();
+  const other = await openBrowserStore(options);
+  const record = {
+    id: 'practice-one', timestamp: '2026-09-22T00:00:00Z', duration_seconds: 5,
+    median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
+    feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
+    stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
+    dispersion_estimator: null, retention_dropped_count: 0,
+  };
+  await Promise.all([
+    store.createPracticeRecord(validate('PracticeRecord', record)),
+    other.createPracticeRecord(validate('PracticeRecord', { ...record, id: 'practice-two' })),
+  ]);
+  assert.equal((await store.listPracticeRecords()).length, 2);
+  const target = await setup();
+  await target.store.importArchive(await store.exportArchive());
+  assert.deepEqual(await target.store.listPracticeRecords(), await store.listPracticeRecords());
+  await other.deletePracticeRecord('practice-one');
+  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
+  store.close(); other.close(); target.store.close();
+});
+
+async function rewriteArchive(blob: Blob, change: (manifest: any) => void): Promise<Blob> {
+  const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
+  const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
+  const manifest = JSON.parse(envelope.body);
+  change(manifest);
+  const body = JSON.stringify(manifest);
+  const next = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, next.size, false);
+  return new Blob(['VABAK001', length, next, blob.slice(12 + size)]);
+}
+
+test('shared imported audio stays readable until its final recording is deleted', async () => {
+  const source = await setup();
+  await saved(source.store);
+  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
+    manifest.sessions.push({ ...manifest.sessions[0], session: { ...manifest.sessions[0].session, id: 'shared' } });
+  });
+  const target = await setup();
+  await target.store.importArchive(archive);
+  await target.store.deleteSession('one');
+  assert.equal(await (await target.store.sessionAudio('shared')).text(), 'recording');
+  assert.equal(target.blobs.files.size, 1);
+  await target.store.deleteSession('shared');
+  assert.equal(target.blobs.files.size, 0);
+  assert.equal((await target.store.all('staging')).length, 0);
+  source.store.close(); target.store.close();
+});
+
+test('garbage collection preserves a new write registered after its file inventory', async () => {
+  const { store, blobs } = await setup();
+  const keys = blobs.keys.bind(blobs);
+  let active = '';
+  blobs.keys = async () => {
+    const snapshot = await keys();
+    blobs.keys = keys;
+    active = await store.stageBlob(new Blob(['concurrent write']));
+    return snapshot;
+  };
+  await store.collectGarbage();
+  assert.ok(blobs.files.has(active));
+  assert.equal((await store.all('staging')).length, 1);
+  store.close();
+});
+
+test('unsupported manifest versions and invalid practice metadata fail before staging', async () => {
+  const source = await setup();
+  await saved(source.store);
+  const archive = await source.store.exportArchive();
+  const target = await setup();
+  for (const change of [
+    (manifest: any) => { manifest.version = 999; },
+    (manifest: any) => { manifest.preferences.target_overrides = { f0: { low: 300, high: 100 } }; },
+    (manifest: any) => { manifest.preferences.layout = { home: [{ id: 'bad', type: 'unknown' }] }; },
+    (manifest: any) => { manifest.preferences.display = { resonance_unit: 'invalid' }; },
+    (manifest: any) => { manifest.settings.push({ key: 'practice-record:invalid', value: { id: 'other' } }); },
+    (manifest: any) => { manifest.sessions[0].audioId = 'missing'; },
+  ]) {
+    await assert.rejects(target.store.importArchive(await rewriteArchive(archive, change)), ApplicationError);
+    assert.equal(target.blobs.files.size, 0);
+    assert.deepEqual(await target.store.listSessions(), []);
+  }
+  source.store.close(); target.store.close();
+});
+
+test('version-one metadata upgrades without losing saved recordings or preferences', async () => {
+  const indexedDB = new IDBFactory();
+  const blobs = new MemoryBlobs();
+  await blobs.put('audio', new Blob(['older audio']));
+  const legacy = indexedDB.open('vocal-analyzer', 1);
+  legacy.onupgradeneeded = () => {
+    for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
+    legacy.transaction!.objectStore('sessions').put({ session: session('one'), audioId: 'audio', provenance }, 'one');
+    legacy.transaction!.objectStore('preferences').put({ revision: 3, value: { schema_version: 2 } }, 'current');
+  };
+  await new Promise<void>((resolve, reject) => {
+    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
+    legacy.onerror = () => reject(legacy.error);
+  });
+  const store = await openBrowserStore({ indexedDB, blobs, channel: null });
+  assert.equal(store.database.version, 2);
+  assert.equal((await store.getSessionRecord('one')).audioType, '');
+  assert.equal(await (await store.sessionAudio('one')).text(), 'older audio');
+  assert.equal((await store.getPreferences()).revision, 3);
+  store.close();
 });

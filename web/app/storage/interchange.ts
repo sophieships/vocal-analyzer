@@ -1,11 +1,12 @@
 import { ApplicationError, validate } from '../application/contracts';
+import { validatePreferences } from './preferences';
 import { request, transaction } from './database';
 import type { BrowserStore } from './store';
 import { validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
-export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 512 * 1024 ** 2 };
+export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 128 * 1024 ** 2 };
 interface Artifact { id: string; byteLength: number; mediaType: string; sha256: string }
 interface Manifest {
   format: 'vocal-analyzer-backup';
@@ -53,7 +54,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
     const blob = await store.blobs.get(row.audioId);
     if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A recording exceeds the archive artifact limit.');
-    artifacts.push({ id: row.audioId, byteLength: blob.size, mediaType: blob.type, sha256: await sha256(blob) });
+    artifacts.push({ id: row.audioId, byteLength: blob.size, mediaType: row.audioType ?? '', sha256: await sha256(blob) });
     parts.push(blob);
   }
   const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 1, ...snapshot, artifacts };
@@ -87,7 +88,7 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   if (!Array.isArray(manifest.sessions) || manifest.sessions.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.artifacts) || manifest.artifacts.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.settings) || manifest.settings.length > ARCHIVE_LIMITS.artifacts) invalid('Backup collection limits exceeded.');
-  validate('Preferences', manifest.preferences);
+  validatePreferences(manifest.preferences);
   const artifactBlobs = new Map<string, Blob>();
   let offset = 12 + length;
   for (const artifact of manifest.artifacts) {
@@ -110,7 +111,8 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     validate('Session', row.session); validateProvenance(row.provenance);
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);
-    if (row.session.has_audio !== (typeof row.audioId === 'string')
+    if ((row.audioId === null ? row.audioType !== null : typeof row.audioType !== 'string' || row.audioType.length > 200)
+      || row.session.has_audio !== (typeof row.audioId === 'string')
       || (row.audioId !== null && !artifactBlobs.has(row.audioId))) invalid('Backup recording references are incomplete.');
     if (row.audioId) used.add(row.audioId);
   }
@@ -120,6 +122,11 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     if (!item || typeof item.key !== 'string' || !item.key || item.key.length > 200 || settingsKeys.has(item.key)) invalid('Backup settings keys are invalid or duplicated.');
     settingsKeys.add(item.key);
     validateJson(item.value);
+    if (item.key === 'app-config') validate('AppConfig', item.value);
+    if (item.key.startsWith('practice-record:')) {
+      const record = validate('PracticeRecord', item.value);
+      if (item.key !== `practice-record:${record.id}`) invalid('Practice record identity does not match its storage key.');
+    }
   }
   return { manifest, artifacts: artifactBlobs };
 }
@@ -160,10 +167,12 @@ export async function importArchive(
       }
       await request(preferences.put({ revision: before.revision + 1, value: manifest.preferences } satisfies PreferencesSnapshot, 'current'));
       for (const setting of manifest.settings) await request(tx.objectStore('settings').put(setting.value, setting.key));
-      return { imported: accepted.length, skipped, unused: [...staged].filter(([id]) => !used.has(id)).map(([, id]) => id) };
+      for (const [original, id] of staged) {
+        if (!used.has(original)) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
+      }
+      return { imported: accepted.length, skipped };
     });
     published = true;
-    await store.discardStaged(result.unused);
     store.changed({ kind: 'sessions' }); store.changed({ kind: 'preferences' }); store.changed({ kind: 'settings' });
     return { imported: result.imported, skipped: result.skipped };
   } catch (error) {

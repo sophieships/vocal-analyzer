@@ -11,11 +11,13 @@ export interface AnalysisProvenance {
 export interface StoredSession {
   session: Contracts['Session'];
   audioId: string | null;
+  audioType: string | null;
   provenance: AnalysisProvenance;
 }
 export interface StoredJob {
   job: Contracts['Job'];
   audioId: string;
+  audioType: string;
   provenance: AnalysisProvenance;
   generation: number;
   owner: string | null;
