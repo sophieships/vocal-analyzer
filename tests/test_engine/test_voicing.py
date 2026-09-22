@@ -1,6 +1,6 @@
 """Tests for voiced-time gating helpers."""
 
-import math
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -59,13 +59,18 @@ def _voicing_mask(frame_time, formant_x1: float) -> list[bool]:
     ]
 
 
+def _fused_multiply_add(i: int, dx: float, x1: float) -> float:
+    # x1 + i * dx with a single rounding, as math.fma (Python 3.13+) computes it.
+    return float(Fraction(i) * Fraction(dx) + Fraction(x1))
+
+
 def test_voicing_gate_is_the_same_for_fused_and_separate_grid_arithmetic() -> None:
     # Praat computes frame times as x1 + i * dx. Native arm64 fuses that into
     # one rounding; x86_64 and WASM round the product and the sum separately,
     # and Praat's x1 itself differs in the last bits between them.
     masks = [
         _voicing_mask(frame_time, x1)
-        for frame_time in (lambda i, dx, x1: x1 + i * dx, lambda i, dx, x1: math.fma(i, dx, x1))
+        for frame_time in (lambda i, dx, x1: x1 + i * dx, _fused_multiply_add)
         for x1 in (0.0275, 0.027499999999999677, 0.027499999999999636)
     ]
 
