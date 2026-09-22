@@ -1,0 +1,70 @@
+/// <reference lib="webworker" />
+import { packageCache, packageRequest } from './cache';
+import { fetchVerifiedAsset, type Asset } from './manifest';
+
+const scope = globalThis as unknown as ServiceWorkerGlobalScope;
+const version = new URL(scope.location.href).searchParams.get('version');
+const shellName = `vocal-shell-v2:${version}`;
+const inventoryUrl = new URL('/shell-manifest.json', scope.location.origin).href;
+
+scope.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    if (!version) throw new Error('Missing application shell version');
+    const response = await fetch(inventoryUrl, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Application shell inventory unavailable');
+    const inventory = await response.json() as { version: string; files: Asset[] };
+    if (inventory.version !== version || !Array.isArray(inventory.files)) throw new Error('Application shell changed during installation');
+    const cache = await caches.open(shellName);
+    try {
+      for (const asset of inventory.files) {
+        const url = new URL(asset.path, scope.location.origin);
+        if (url.origin !== scope.location.origin) throw new Error('Shell assets must share the application origin');
+        const data = await fetchVerifiedAsset(inventoryUrl, asset);
+        const contentType = /\.m?js$/.test(url.pathname) ? 'text/javascript' :
+          url.pathname.endsWith('.css') ? 'text/css' : url.pathname.endsWith('.html') ? 'text/html' :
+          url.pathname.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
+        await cache.put(url, new Response(data as Uint8Array<ArrayBuffer>, { headers: { 'Content-Type': contentType } }));
+      }
+      await cache.put(inventoryUrl, new Response(JSON.stringify(inventory), { headers: { 'Content-Type': 'application/json' } }));
+    } catch (error) {
+      await caches.delete(shellName);
+      throw error;
+    }
+  })());
+});
+
+scope.addEventListener('activate', event => {
+  // Activation waits for the previous application's tabs to close.
+  event.waitUntil(scope.clients.claim());
+});
+
+scope.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== scope.location.origin || url.pathname.startsWith('/api/')) return;
+  const installed = packageRequest(url);
+  if (installed) {
+    event.respondWith((async () => {
+      if (!(await caches.has(packageCache(installed.id)))) return new Response('Package is not installed', { status: 404 });
+      const cache = await caches.open(packageCache(installed.id));
+      if (!(await cache.match(new URL('manifest.json', installed.base)))) return new Response('Package installation is incomplete', { status: 404 });
+      return (await cache.match(request)) ?? new Response('Package asset is missing', { status: 404 });
+    })());
+    return;
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(shellName);
+    if (url.href === inventoryUrl || url.pathname === '/release.json') {
+      try {
+        const response = await fetch(request);
+        if (response.ok) {
+          await cache.put(request, response.clone());
+          return response;
+        }
+      } catch { /* Offline startup uses the last successfully received release. */ }
+      return (await cache.match(request)) ?? new Response('Offline release unavailable', { status: 503 });
+    }
+    if (request.mode === 'navigate') return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
+    return (await cache.match(request)) ?? fetch(request);
+  })());
+});
