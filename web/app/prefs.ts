@@ -1,5 +1,5 @@
 import { application } from './application/bootstrap';
-import type { Contracts } from './application/contracts';
+import { ApplicationError, type Contracts } from './application/contracts';
 import type { ApplicationOperations } from './application/operations';
 
 export type Preferences = Contracts['Preferences'];
@@ -8,6 +8,7 @@ type PreferencesOperations = Pick<ApplicationOperations, 'getPreferences' | 'pat
 export interface PrefsStore {
   get(): Preferences | null;
   load(): Promise<Preferences>;
+  reload(): Promise<Preferences>;
   subscribe(listener: (state: Preferences | null) => void): () => void;
   patch(update: PreferencesPatch, optimisticNext?: Preferences | null): Promise<Preferences>;
 }
@@ -66,6 +67,11 @@ export function createStore(options: {
     return loadPromise || fetchPreferences();
   }
 
+  /** Reads preferences again, for when they changed outside this store (another tab, an import). */
+  function reload(): Promise<Preferences> {
+    return fetchPreferences();
+  }
+
   async function patch(body: PreferencesPatch, optimisticNext?: Preferences | null) {
     const write = { previous: state };
     pending.add(write);
@@ -83,13 +89,19 @@ export function createStore(options: {
       state = write.previous;
       notify();
       options.onError?.(error);
+      // The write was refused because the stored preferences changed after this page read them.
+      if (error instanceof ApplicationError && error.code === 'PREFERENCES_CONFLICT') {
+        reload().catch((reloadError: unknown) => {
+          console.warn('prefs: preferences could not be read after a write conflict', reloadError);
+        });
+      }
       throw error;
     } finally {
       pending.delete(write);
     }
   }
 
-  return { load, get: () => state, subscribe, patch };
+  return { load, reload, get: () => state, subscribe, patch };
 }
 
 export const prefs = createStore();

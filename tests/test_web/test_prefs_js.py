@@ -24,6 +24,7 @@ const [descPath, prefsPath] = process.argv.slice(2);
 global.window = { location: { origin: 'http://localhost' } };
 const D = require(resolvePath(descPath));
 const { createStore: makeStore } = require(resolvePath(prefsPath));
+const { ApplicationError } = require(resolvePath(prefsPath, '../application/contracts.ts'));
 
 function deferred() {
   let resolve;
@@ -263,6 +264,61 @@ assert.strictEqual(JSON.stringify(base), snapshot, 'reorder/move stay pure');
     get.resolve(withMode('live'));
     await loading;
     assert.deepStrictEqual(store.get(), withMode('live'), 'load after a failed patch applies');
+  }
+
+  // reload() reads again and notifies; a reload answered after a later patch is ignored.
+  {
+    let body = withMode('live');
+    let gets = 0;
+    const notes = [];
+    const store = makeStore({ operations: {
+      getPreferences: async () => { gets += 1; return body; },
+      patchPreferences: async () => withMode('silent'),
+    } });
+    await store.load();
+    store.subscribe((s) => notes.push(s));
+    body = withMode('recap');
+    assert.deepStrictEqual(await store.reload(), withMode('recap'), 'reload returns the new body');
+    assert.strictEqual(gets, 2, 'reload issues a new request');
+    assert.deepStrictEqual(store.get(), withMode('recap'), 'reload replaces the state');
+    assert.deepStrictEqual(
+      await store.load(), withMode('recap'), 'load returns the reloaded state',
+    );
+    assert.strictEqual(gets, 2, 'load after reload does not request again');
+
+    const staleReload = deferred();
+    const store2 = makeStore({ operations: {
+      getPreferences: () => staleReload.promise,
+      patchPreferences: async () => withMode('silent'),
+    } });
+    const reloading = store2.reload();
+    await store2.patch(silent);
+    staleReload.resolve(withMode('live'));
+    await reloading;
+    assert.deepStrictEqual(
+      store2.get(), withMode('silent'), 'stale reload keeps the patched state',
+    );
+  }
+
+  // A patch refused with PREFERENCES_CONFLICT reads the preferences again.
+  {
+    let gets = 0;
+    const store = makeStore({ operations: {
+      getPreferences: async () => {
+        gets += 1;
+        return gets === 1 ? withMode('live') : withMode('recap');
+      },
+      patchPreferences: async () => {
+        throw new ApplicationError('PREFERENCES_CONFLICT', 'changed in another tab', 409);
+      },
+    } });
+    await store.load();
+    await store.patch({ display: { resonance_unit: 'vtl_cm' } }).catch(() => {});
+    await store.load();
+    assert.strictEqual(gets, 2, 'a conflict triggers a second read');
+    assert.deepStrictEqual(
+      store.get(), withMode('recap'), 'the store shows the preferences after the conflict',
+    );
   }
 
   console.log('OK');
