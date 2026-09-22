@@ -62,15 +62,16 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
   }
   let unsubscribe: (() => void) | undefined;
-  void ready.then(({store}) => {
+  // Operations reject with the same context error; this reports failures of the startup work itself.
+  ready.then(async ({store}) => {
     if (closed) return;
-    void store.listJobs().then(jobs => {for (const job of jobs) if (job.status === 'queued') void run(job.id);});
     unsubscribe = store.subscribe(change => {
       if (change.kind === 'jobs') {
         for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
       }
     });
-  }, () => {});
+    for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
+  }).catch(error => console.error('The browser application could not start its saved analysis queue.', error));
 
   async function run(id: string): Promise<void> {
     if (active.has(id) || closed) return;

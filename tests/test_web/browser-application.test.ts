@@ -158,3 +158,25 @@ test('a result whose session identity is already taken ends the job in an error 
   assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
   app.dispose(); context.store.close();
 });
+
+async function logged(errors: {mock: {callCount(): number}}, count: number) {
+  for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));
+}
+
+test('startup failures are logged and later operations report the storage error', async t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const unavailable = new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  const failed = createBrowserApplication(Promise.reject(unavailable));
+  await logged(errors, 1);
+  assert.equal(errors.mock.calls[0]?.arguments[1], unavailable);
+  await assert.rejects(failed.getJob('any'), {code: 'STORAGE_UNAVAILABLE'});
+  failed.dispose();
+
+  const {context} = await setup();
+  const broken = new ApplicationError('CONTRACT_INVALID', 'A saved job is unreadable.');
+  context.store.listJobs = async () => { throw broken; };
+  const app = createBrowserApplication(context);
+  await logged(errors, 2);
+  assert.equal(errors.mock.calls[1]?.arguments[1], broken);
+  app.dispose(); context.store.close();
+});
