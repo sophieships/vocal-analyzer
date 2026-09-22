@@ -41,7 +41,7 @@ async function microphone({ autoStart = true } = {}) {
     connect(target) { return target; } disconnect() {}
   }
   const sandbox = {
-    console, ArrayBuffer, Float32Array, AudioContext: Context, AudioWorkletNode: Worklet,
+    console, Error, ArrayBuffer, Float32Array, AudioContext: Context, AudioWorkletNode: Worklet,
     document: { ...listeners(), visibilityState: 'visible' },
     navigator: { mediaDevices: { ...listeners(), getUserMedia: async () => stream, enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'mic' }] } },
     location: { hostname: 'localhost' }, isSecureContext: true,
@@ -171,4 +171,15 @@ test('dashboard preserves exercise selection, gated scores, source window labels
   dashboard.renderPacket({ ...packet(false), exercise: { observed_value: null, reasons: ['unvoiced'] } });
   assert.equal(element('realtime-exercise-score').textContent, '--');
   assert.equal(element('realtime-exercise-detail').textContent, 'unvoiced');
+});
+
+test('permission denial leaves capture idle and a later start can recover', async () => {
+  const h = await microphone(); const allowed = h.sandbox.navigator.mediaDevices.getUserMedia;
+  h.sandbox.navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); };
+  const client = h.api.create();
+  await assert.rejects(client.start(), /permission was denied/);
+  assert.equal(client.getState(), 'idle');
+  h.sandbox.navigator.mediaDevices.getUserMedia = allowed;
+  await client.start(); assert.equal(client.getState(), 'running');
+  client.discard(); assert.equal(client.getState(), 'idle');
 });
