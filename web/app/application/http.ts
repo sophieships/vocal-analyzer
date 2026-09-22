@@ -1,3 +1,4 @@
+import { createRequestCache } from './request-cache';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import type { ApplicationOperations, AudioArtifact } from './operations';
@@ -17,10 +18,14 @@ const segment = (id: string) => {
 };
 export function createHttpApplication(env: HttpEnvironment): ApplicationOperations {
   const url = (path: string) => '/api/v1' + path;
+  const reads = createRequestCache();
   async function request(path: string, init?: RequestInit): Promise<Response> {
+    const mutates = init?.method != null && init.method !== "GET";
+    if (mutates) reads.clear();
     let response: Response;
     try {
       response = await env.fetch(url(path), init);
+      if (mutates) reads.clear();
     } catch (error) {
       throw new ApplicationError(
         'NETWORK_ERROR',
@@ -53,14 +58,17 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     name: K,
     init?: RequestInit,
   ): Promise<Contracts[K]> {
-    const response = await request(path, init);
-    let payload: unknown;
-    try {
-      payload = await response.json();
-    } catch {
-      throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.');
-    }
-    return validate(name, payload);
+    const load = async (): Promise<unknown> => {
+      const response = await request(path, init);
+      let payload: unknown;
+      try { payload = await response.json(); }
+      catch { throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.'); }
+      return validate(name, payload);
+    };
+    const payload = !init?.method || init.method === 'GET'
+      ? await reads.read(path, load, path === '/config' ? 5000 : 0)
+      : await load();
+    return payload as Contracts[K];
   }
   const body = (data: unknown, method: string): RequestInit => ({
     method,
