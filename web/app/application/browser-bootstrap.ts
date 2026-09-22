@@ -150,7 +150,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       }
       return task;
     },
-    onSessionSaved: async (session, task) => {
+    beforeSessionSaved: async (session, task) => {
       const speaker = embeddings.get(task);
       if (speaker) await history.saveSession({ session_id: session.id, label: session.label ?? session.filename ?? session.id, timestamp: session.timestamp, speaker });
     },

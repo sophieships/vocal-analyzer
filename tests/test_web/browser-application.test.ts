@@ -171,6 +171,30 @@ test('the saved session records the models the analysis used', async () => {
   app.dispose(); context.store.close();
 });
 
+test('a failure saving session data fails the job, keeps the recording and succeeds on retry', async () => {
+  const {context} = await setup();
+  const saved: string[] = [];
+  let fail = true;
+  context.beforeSessionSaved = async session => {
+    if (fail) throw new ApplicationError('STORAGE_FAILURE', 'Speaker history could not be saved.');
+    saved.push(session.id);
+  };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  const {error} = await app.getJob(id);
+  assert.equal(error?.code, 'STORAGE_FAILURE');
+  assert.equal(error?.message, 'Speaker history could not be saved.');
+  assert.equal((await app.listSessions()).items.length, 0);
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
+  fail = false;
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'done');
+  assert.deepEqual(saved, [id]);
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+});
+
 async function logged(errors: {mock: {callCount(): number}}, count: number) {
   for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));
 }
