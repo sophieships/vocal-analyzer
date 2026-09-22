@@ -50,6 +50,14 @@ and Praat versions under `gate.native_oracle`, with the gate result and its
 failures under `gate`. On another architecture, such as an arm64 Mac, the
 comparison is still written but the gate fails.
 
+The **Browser acoustic runtime** workflow is the release gate. It runs Chromium
+against a native oracle on the x86_64 CI runner whenever the runtime recipe, the
+parity harness, the analysis modules bundled into `application.zip`, or the
+aggregate tolerances change, and fails when `compare.py` fails. The Pages release
+workflow accepts only a run whose `comparison.json` reports a passed gate for the
+declared reference architecture. Firefox and WebKit parity are not yet part of CI
+([#603](https://github.com/sophieships/vocal-analyzer/issues/603)).
+
 Positive fixtures require populated finite pitch, HNR, CPPS, jitter, and shimmer,
 plus nonempty pitch, formant, and intensity tracks. Repeated speech must reproduce
 its complete timeline within one interpreter. The six binding-operation checks
@@ -73,9 +81,8 @@ warnings, summaries, settings, and method versions match native results. The
 complete browser report payloads are identical across the three engines after
 excluding the analysis timestamp and elapsed-time provenance. The longer Firefox run completed with the
 explicit 900000 ms harness deadline; its earlier timeout was a runner deadline.
-See `spikes/praat_browser/release-evidence.json` for per-metric maximum deltas,
-separate timestamp/measurement deltas, exact versions, runtime hashes, and gate
-results. Recorded WASM linear-memory capacity reached 238223360 bytes in each
+The generated comparison files of this macOS run were not kept. Recorded WASM
+linear-memory capacity reached 238223360 bytes in each
 engine; this value describes the linear-memory buffer rather than process RSS.
 
 With `adaptive_pitch=false`, zero-based formant frame 396 is serialized at 2.5025 s.
