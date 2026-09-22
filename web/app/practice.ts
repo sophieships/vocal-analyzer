@@ -5,7 +5,7 @@ import * as L from './practice-logic';
 import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el } from './dom-helpers';
+import { el, recordingDownloadButton } from './dom-helpers';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
@@ -1711,7 +1711,10 @@ function start() {
     // practiced, and a recap would demand a Save/Discard decision about
     // nothing while locking Start behind it. Drop whatever job the server
     // minted and reset instead.
-    onStopped: function (jobId) {
+    // `notice` is set when capture ended early (size limit, live preview
+    // failure, tab hidden, microphone lost) and the audio recorded so far was
+    // saved as the held take.
+    onStopped: function (jobId, notice) {
       if (state.client !== client) return;
       if (state.starting || state.cancelStartup) {
         if (jobId) deleteHeldJob(jobId);
@@ -1719,6 +1722,7 @@ function start() {
         return;
       }
       state.heldJobId = jobId || null; finishSession();
+      if (notice) setStatus(notice + " The take up to that point was kept — save or discard it.");
     },
     onDiscarded: function () {
       if (state.client !== client) return;
@@ -1731,15 +1735,18 @@ function start() {
     // startup that terminates via an error frame (a zero-audio stop makes
     // the server refuse finalization as too short) is still a cancel — the
     // user asked to leave, not a recording that failed.
-    onError: function (msg) {
+    // A take whose audio could not be saved arrives as `recording` and is
+    // offered for download next to the message.
+    onError: function (msg, recording) {
       if (state.client !== client) return;
       if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
       if (state.running && state.pitchSamples.length) {
         finishSession();
-        setStatus((msg || "Connection lost.") + " The take was kept — save or discard it.");
+        setStatus((msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
       } else {
         resetTransport(msg || "Microphone error.");
       }
+      if (recording) ui.status.append(" ", recordingDownloadButton(recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
     },
     // The client's status hints ("Live preview running.", "Discarding live
     // preview…") describe the Studio preview panel, not a practice take —
