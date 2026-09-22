@@ -28,12 +28,56 @@ vm.runInThisContext((await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).
 """
 
 
-def test_benchmark_run_meta_surfaces_subset() -> None:
-    source = BENCHMARKS_JS_PATH.read_text()
-
-    # The meta panel is now built with createElement via metaItem(); the
-    # subset label + its 'all' fallback still surface, just without raw HTML.
-    assert "metaItem('Subset:', data.metadata.subset || 'all')" in source
+@pytest.mark.requires_node
+def test_run_detail_shows_the_subset_or_all() -> None:
+    """Clicking a recent run shows its metadata; a run without a subset
+    reads as the full suite."""
+    script = textwrap.dedent(
+        """
+        import { createRequire } from 'node:module';
+        import { bundleModule } from './tests/web_golden/module-entry.mjs';
+        const { JSDOM } = createRequire(process.cwd() + '/tests/web_golden/')('jsdom');
+        const dom = new JSDOM(`<!doctype html><body>
+          <p id="bench-history-empty"></p><canvas id="bench-history-chart"></canvas>
+          <table><tbody id="bench-runs-body"></tbody></table>
+          <section id="bench-run-detail" hidden><div id="bench-run-meta"></div></section>
+        </body>`, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true });
+        const { window } = dom;
+        window.Chart = class { update() {} destroy() {} };
+        window.HTMLCanvasElement.prototype.getContext = () =>
+          new Proxy({}, { get: () => () => undefined });
+        const script = window.document.createElement('script');
+        script.textContent = (await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString();
+        window.document.body.appendChild(script);
+        const runs = { full: { metadata: { suite: 'smoke' } },
+          subset: { metadata: { suite: 'smoke', subset: 'pvqd' } } };
+        const application = {
+          getBenchmarkHistory: async () => ({ records: [
+            { run_id: 'full', timestamp: '2026-01-01T00:00:00Z', suite: 'smoke' },
+            { run_id: 'subset', timestamp: '2026-01-02T00:00:00Z', suite: 'smoke' },
+          ] }),
+          getBenchmarkTolerances: async () => ({}),
+          getBenchmarkRun: async (id) => runs[id],
+          getBenchmarkResults: async () => ({ results: [] }),
+        };
+        window.Benchmarks.createBenchmarkDashboard(() => application).activate();
+        const settle = async () => {
+          for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+        };
+        await settle();
+        const meta = [];
+        for (const row of window.document.querySelectorAll('#bench-runs-body tr')) {
+          row.click();
+          await settle();
+          meta.push(window.document.getElementById('bench-run-meta').textContent);
+        }
+        window.close();
+        console.log(JSON.stringify(meta));
+        """
+    )
+    newest, oldest = _run_node(script)
+    assert "Subset: pvqd" in newest
+    assert "Subset: all" in oldest
 
 
 # Every API that parses a string as HTML — the whole XSS class the refactor
