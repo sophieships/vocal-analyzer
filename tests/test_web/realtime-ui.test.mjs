@@ -88,19 +88,51 @@ test('cancelled startup ignores late acknowledgement and microphone permission r
   assert.ok(h.stopped() > 0);
 });
 
-for (const interruption of ['hidden', 'device', 'sequence', 'capture-error', 'audio-context']) {
-  test(`capture interruption is explicit and never finalizes a partial take: ${interruption}`, async () => {
-    const h = await microphone(); const errors = []; let discards = 0;
-    const client = h.api.create({ onError: error => errors.push(error), onDiscarded() { discards++; } });
+const interruptions = {
+  hidden: [h => { h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange'); }, /tab became inactive/],
+  'device-disconnect': [h => { h.sandbox.navigator.mediaDevices.enumerateDevices = async () => []; h.sandbox.navigator.mediaDevices.emit('devicechange'); }, /microphone disconnected/],
+  'track-ended': [h => h.track.onended(), /Microphone access ended/],
+  sequence: [h => h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array(20).buffer, sequence: 1 } }), /lost samples/],
+  'capture-error': [h => h.worklet().port.onmessage({ data: { type: 'capture-error' } }), /fell behind/],
+  'audio-context': [h => { h.context().state = 'suspended'; h.context().onstatechange(); }, /Audio capture was interrupted/],
+};
+for (const [name, [interrupt, reason]] of Object.entries(interruptions)) {
+  test(`a microphone interruption keeps the take recorded so far: ${name}`, async () => {
+    const h = await microphone(); const stops = []; const errors = []; let discards = 0;
+    const client = h.api.create({ onStopped: (jobId, notice) => stops.push([jobId, notice]), onError: error => errors.push(error), onDiscarded() { discards++; } });
     await client.start();
-    if (interruption === 'hidden') { h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange'); }
-    else if (interruption === 'device') h.track.onended();
-    else if (interruption === 'audio-context') { h.context().state = 'suspended'; h.context().onstatechange(); }
-    else h.worklet().port.onmessage({ data: interruption === 'sequence' ? { type: 'pcm', buffer: new Float32Array(20).buffer, sequence: 1 } : { type: 'capture-error' } });
-    assert.equal(client.getState(), 'idle'); assert.equal(errors.length, 1); assert.match(errors[0], /not saved/);
-    assert.equal(discards, 0); assert.equal(h.controls.includes('stop'), false);
+    h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array([.1, .2]).buffer, sequence: 0, startFrame: 0, frameCount: 2, sampleRate: 48000 } });
+    interrupt(h); await tick();
+    assert.equal(client.getState(), 'stopping'); assert.ok(h.stopped() > 0); assert.equal(h.context().state, 'closed');
+    assert.equal(h.controls.filter(control => control === 'stop').length, 1);
+    assert.equal(h.sent.length, 1);
+    h.event({ type: 'stopped', jobId: 'held' });
+    assert.equal(client.getState(), 'idle'); assert.equal(discards, 0); assert.deepEqual(errors, []);
+    assert.equal(stops.length, 1); assert.equal(stops[0][0], 'held'); assert.match(stops[0][1], reason);
   });
 }
+
+test('an interruption before capture runs keeps nothing', async () => {
+  const h = await microphone({ autoStart: false }); const errors = [];
+  const client = h.api.create({ onError: error => errors.push(error) });
+  const starting = client.start(); await tick();
+  h.track.onended(); await assert.rejects(starting, /cancelled/);
+  assert.equal(client.getState(), 'idle'); assert.equal(h.controls.includes('stop'), false);
+  assert.match(errors[0], /not saved/);
+});
+
+test('discard is ignored while an interrupted take is being saved', async () => {
+  const h = await microphone(); let saving = 0; let discards = 0; const errors = [];
+  const client = h.api.create({ onSaving() { saving++; }, onDiscarded() { discards++; }, onError: (message, recording) => errors.push([message, recording]) });
+  await client.start();
+  h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange');
+  assert.equal(saving, 1);
+  client.discard();
+  assert.equal(client.getState(), 'stopping'); assert.equal(discards, 0); assert.equal(h.controls.includes('close'), false);
+  const recording = { name: 'realtime-session.wav' };
+  h.event({ type: 'error', error: { code: 'STORAGE_QUOTA', message: 'The recording could not be saved.' }, recording });
+  assert.deepEqual(errors, [['Recording stopped when the tab became inactive. The recording could not be saved.', recording]]);
+});
 
 test('an interrupted take releases the microphone, waits for the save and reports why it ended', async () => {
   const h = await microphone(); const stops = []; const statuses = [];
@@ -206,9 +238,13 @@ test('dashboard preserves exercise selection, gated scores, source window labels
   assert.equal(element('realtime-exercise-detail').textContent, 'unvoiced');
 });
 
-test('dashboard explains an interrupted take and offers an unsaved take for download', async () => {
+test('dashboard blocks discard while a take is saved, explains an interrupted take and offers an unsaved take for download', async () => {
   const h = await dashboardHarness({ id: 'none', title: 'None' });
   await h.dashboard.start();
+  assert.equal(h.element('realtime-discard-btn').disabled, false);
+  h.callbacks.onSaving();
+  assert.equal(h.element('realtime-discard-btn').disabled, true);
+  assert.equal(h.element('realtime-stop-btn').disabled, true);
   h.callbacks.onStopped('held', 'Live analysis stopped responding.');
   assert.match(h.element('realtime-status').textContent, /stopped responding\. The take up to that point was saved/);
   await h.dashboard.start();

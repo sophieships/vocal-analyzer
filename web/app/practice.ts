@@ -1712,7 +1712,8 @@ function start() {
     // nothing while locking Start behind it. Drop whatever job the server
     // minted and reset instead.
     // `notice` is set when capture ended early (size limit, live preview
-    // failure) and the audio recorded so far was saved as the held take.
+    // failure, tab hidden, microphone lost) and the audio recorded so far was
+    // saved as the held take.
     onStopped: function (jobId, notice) {
       if (state.client !== client) return;
       if (state.starting || state.cancelStartup) {

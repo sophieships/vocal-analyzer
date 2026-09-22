@@ -294,6 +294,13 @@ function createDashboard() {
         if (!isCurrent(token)) return;
         scheduleRender(packet);
       },
+      // A take that is being saved cannot be discarded, so it is never left
+      // half-removed.
+      onSaving: () => {
+        if (!isCurrent(token)) return;
+        elements.stopBtn.disabled = true;
+        elements.discardBtn.disabled = true;
+      },
       onError: (message, recording) => {
         if (!isCurrent(token)) return;
         client = null;
