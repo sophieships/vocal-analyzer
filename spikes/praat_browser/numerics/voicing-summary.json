@@ -1,0 +1,39 @@
+{
+  "fixture": "cmu-slt-a0001.wav",
+  "settings": {
+    "adaptive_pitch": false
+  },
+  "runtime_id": "parselmouth-0.4.7-pyodide-0.29.5-r1",
+  "wheel_sha256": "9818b10bb872258bc9103a4c8c7fcd7eaaedeb518e86e9d4bf4fa28ee4998b80",
+  "native": {
+    "frame": 396,
+    "t": 2.5025,
+    "t_hex": "0x1.4051eb851eb85p+1",
+    "nearest": 2.4825,
+    "nearest_hex": "0x1.3dc28f5c28f5cp+1",
+    "distance": 0.020000000000000018,
+    "distance_hex": "0x1.47ae147ae1480p-6",
+    "tolerance_hex": "0x1.47ae147ae147bp-6",
+    "gated_in": false,
+    "fma": 2.5025,
+    "separate": 2.5025,
+    "x1": 0.027499999999999677,
+    "dx": 0.00625
+  },
+  "browser": {
+    "frame": 396,
+    "t": 2.5024999999999995,
+    "t_hex": "0x1.4051eb851eb84p+1",
+    "nearest": 2.4825,
+    "nearest_hex": "0x1.3dc28f5c28f5cp+1",
+    "distance": 0.019999999999999574,
+    "distance_hex": "0x1.47ae147ae1400p-6",
+    "tolerance_hex": "0x1.47ae147ae147bp-6",
+    "gated_in": true,
+    "fma": 2.5025,
+    "separate": 2.5024999999999995,
+    "x1": 0.027499999999999636,
+    "dx": 0.00625
+  },
+  "interpretation": "Praat timestamp arithmetic changes the existing <=20ms voiced-time decision at one timeline frame."
+}

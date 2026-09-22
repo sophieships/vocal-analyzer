@@ -9,12 +9,18 @@ from benchmarks.tolerances import METRIC_TOLERANCES
 
 native = json.loads(Path(sys.argv[1]).read_text())
 browser = json.loads(Path(sys.argv[2]).read_text())["result"]
+if native.keys() != browser.keys():
+    raise SystemExit("Native/browser fixture identities differ")
 summary = {}
 for fixture, expected in native.items():
     actual = browser[fixture]
     if expected["status"] == "rejected":
         summary[fixture] = {"native": expected, "browser": actual, "equal": expected == actual}
         continue
+    if actual["status"] != "complete":
+        raise SystemExit(f"{fixture}: browser did not complete")
+    if expected["config"] != actual["config"]:
+        raise SystemExit(f"{fixture}: native/browser input settings differ")
     a, b = expected["report"], actual["report"]
     for component in ("python", "numpy", "parselmouth", "praat"):
         if a["provenance"][component] != b["provenance"][component]:
@@ -35,22 +41,32 @@ for fixture, expected in native.items():
     tracks = {}
     for key in ["pitch_contour", "formant_tracks", "intensity_contour", "waveform_samples"]:
         x, y = a["timeline"][key], b["timeline"][key]
-        differences, missingness = [], 0
+        differences, time_differences, value_differences, missingness = [], [], [], 0
         for left, right in zip(x, y, strict=True):
             pairs = zip(left, right, strict=True) if isinstance(left, list) else [(left, right)]
-            for v1, v2 in pairs:
+            for column, (v1, v2) in enumerate(pairs):
                 if v1 is None or v2 is None:
                     missingness += v1 != v2
                 elif isinstance(v1, (float, int)):
-                    differences.append(abs(v1 - v2))
+                    delta = abs(v1 - v2)
+                    differences.append(delta)
+                    target = (
+                        time_differences
+                        if isinstance(left, list) and column == 0
+                        else value_differences
+                    )
+                    target.append(delta)
         tracks[key] = {
             "native_count": len(x),
             "browser_count": len(y),
             "max_absolute_delta": max(differences, default=0),
+            "max_timestamp_delta_seconds": max(time_differences, default=0),
+            "max_measurement_delta": max(value_differences, default=0),
             "missingness_mismatches": missingness,
         }
     summary[fixture] = {
         "provenance": {"native": a["provenance"], "browser": b["provenance"]},
+        "input_settings": expected["config"],
         "metrics": metrics,
         "tracks": tracks,
         "metric_displays_equal": a["metrics"] == b["metrics"],

@@ -20,9 +20,9 @@ from vocal_analyzer.engine.pipeline import (
 from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 
 
-def run_report(path):
+def run_report(path, config_overrides=None):
     start = time.perf_counter()
-    config = AnalysisConfig()
+    config = AnalysisConfig(**(config_overrides or {}))
     sound = parselmouth.Sound(str(path))
     profile = resolve_effective_profile(
         get_profile(config.goal_profile), {}, show_classification=True

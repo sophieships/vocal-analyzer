@@ -7,10 +7,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-import numpy as np
-import parselmouth
-
-from tests.helpers.streaming_audio import silence, vowel_like_harmonic
+from fixtures import write_fixtures
 
 parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
@@ -38,28 +35,7 @@ for name in ["index.html", "worker.js", "report.py", "suite.py"]:
     shutil.copyfile(Path(__file__).parent / name, args.output / name)
 shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "operations.py")
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
-shutil.copyfile(root / "spikes/fixtures/cmu-slt-a0001.wav", args.output / "cmu-slt-a0001.wav")
-fixtures = ["cmu-slt-a0001.wav"]
-for name, audio in [
-    ("vowel-120.wav", vowel_like_harmonic(f0_hz=120, duration_s=1)),
-    (
-        "vowel-250-stereo-44100.wav",
-        vowel_like_harmonic(
-            f0_hz=250,
-            sample_rate_hz=44100,
-            duration_s=1,
-        ),
-    ),
-    ("silence.wav", silence()),
-]:
-    samples = audio.samples
-    if "stereo" in name:
-        samples = np.stack([samples, samples * 0.8])
-    parselmouth.Sound(samples, sampling_frequency=audio.sample_rate_hz).save(
-        str(args.output / name),
-        "WAV",
-    )
-    fixtures.append(name)
+fixtures = write_fixtures(args.output, root / "spikes/fixtures/cmu-slt-a0001.wav")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
 with zipfile.ZipFile(args.runtime_dir / manifest["parselmouth"]["path"]) as wheel:
     (args.output / "package-sizes.json").write_text(

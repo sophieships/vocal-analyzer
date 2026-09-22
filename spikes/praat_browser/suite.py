@@ -6,22 +6,30 @@ from pathlib import Path
 
 from report import run_report
 
-from vocal_analyzer.engine.audio import UnusableAudioError
+from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 
 
-def run_suite(directory):
+def run_suite(directory, progress=None):
     directory = Path(directory)
     results = {}
-    for filename in json.loads((directory / "fixtures.json").read_text()):
+    for case in json.loads((directory / "fixtures.json").read_text()):
+        filename = case["file"]
+        case_id = case["id"]
+        if progress is not None:
+            progress(case_id)
         try:
-            report = run_report(directory / filename)
-        except UnusableAudioError as error:
-            if filename != "silence.wav":
+            report = run_report(directory / filename, case["config"])
+        except (AudioTooShortError, UnusableAudioError) as error:
+            if case["expected"] != "rejected" or type(error).__name__ != case["error_type"]:
                 raise
-            results[filename] = {"status": "rejected", "error": str(error)}
+            results[case_id] = {
+                "status": "rejected",
+                "error": str(error),
+                "error_type": type(error).__name__,
+            }
             continue
-        if filename == "silence.wav":
-            raise AssertionError("Silence unexpectedly produced a report")
+        if case["expected"] == "rejected":
+            raise AssertionError(f"{case_id}: expected input rejection")
         analysis = report["analysis"]
         required = {
             "pitch": analysis["pitch"]["median"],
@@ -36,12 +44,14 @@ def run_suite(directory):
         for name in ["pitch_contour", "formant_tracks", "intensity_contour"]:
             if not report["timeline"][name]:
                 raise AssertionError(f"{filename}: {name} is empty")
-        results[filename] = {"status": "complete", "report": report}
+        results[case_id] = {"status": "complete", "config": case["config"], "report": report}
+    if progress is not None:
+        progress("speech_repeat.wav")
     repeated = run_report(directory / "cmu-slt-a0001.wav")
     original = results["cmu-slt-a0001.wav"]["report"]
     if repeated["timeline"] != original["timeline"]:
         raise AssertionError("Repeated speech changed its timeline in the same interpreter")
-    results["speech_repeat.wav"] = {"status": "complete", "report": repeated}
+    results["speech_repeat.wav"] = {"status": "complete", "config": {}, "report": repeated}
     return results
 
 

@@ -1,0 +1,82 @@
+{
+  "runtime_id": "parselmouth-0.4.7-pyodide-0.29.5-r1",
+  "runtime_versions": {
+    "pyodide": "0.29.5",
+    "python": "3.13.2",
+    "numpy": "2.2.5",
+    "parselmouth": "0.4.7",
+    "praat": "6.1.38",
+    "emscripten": "4.0.9",
+    "pyodide_build": "0.39.0",
+    "pybind11": "2.13.6",
+    "platformdirs": "4.11.12"
+  },
+  "wheel_sha256": "9818b10bb872258bc9103a4c8c7fcd7eaaedeb518e86e9d4bf4fa28ee4998b80",
+  "application_sha256": "a25ee2d4011040806e090d390263f341ae86f6266ef5b0b6babc45d3c8ee8966",
+  "fixture_count_including_repeat": 17,
+  "physical_mobile_devices_tested": false,
+  "release_gate": "failed",
+  "engines": {
+    "chromium": {
+      "browser": {
+        "engine": "chromium",
+        "version": "153.0.8010.53",
+        "platform": "darwin",
+        "architecture": "arm64",
+        "product": "chromium",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+        "physicalMobileDevice": false
+      },
+      "execution_status": "complete",
+      "case_count": 17,
+      "existing_aggregate_tolerances_pass": true,
+      "exact_missingness_gate": "failed",
+      "failed_fixture": "speech-fixed-pitch",
+      "failed_track": "formant_tracks",
+      "missingness_mismatches": 3,
+      "frame_index": 396,
+      "time_seconds": 2.5025,
+      "binding_operations": {
+        "array_ownership": "passed",
+        "stereo_resample": "passed",
+        "direct_and_command_dispatch": "passed",
+        "spectral_and_multi_object": "passed",
+        "file_roundtrips": "passed",
+        "exceptions_and_recovery": "passed"
+      }
+    },
+    "webkit": {
+      "browser": {
+        "engine": "webkit",
+        "version": "26.5",
+        "platform": "darwin",
+        "architecture": "arm64",
+        "product": "Playwright WebKit desktop harness",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15",
+        "physicalMobileDevice": false
+      },
+      "execution_status": "complete",
+      "case_count": 17,
+      "existing_aggregate_tolerances_pass": true,
+      "exact_missingness_gate": "failed",
+      "failed_fixture": "speech-fixed-pitch",
+      "failed_track": "formant_tracks",
+      "missingness_mismatches": 3,
+      "frame_index": 396,
+      "time_seconds": 2.5025,
+      "binding_operations": {
+        "array_ownership": "passed",
+        "stereo_resample": "passed",
+        "direct_and_command_dispatch": "passed",
+        "spectral_and_multi_object": "passed",
+        "file_roundtrips": "passed",
+        "exceptions_and_recovery": "passed"
+      }
+    },
+    "firefox": {
+      "execution_status": "timeout",
+      "timeout_ms": 180000,
+      "compatibility_verified": false
+    }
+  }
+}

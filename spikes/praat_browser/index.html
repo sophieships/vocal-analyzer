@@ -15,8 +15,10 @@ button {font: inherit; padding: .65rem 1rem} pre {white-space: pre-wrap; overflo
 const button = document.querySelector('#run');
 button.onclick = () => {
  button.disabled = true;
+ window.probeProgress = [];
  const worker = new Worker('./worker.js');
  worker.onmessage = ({data}) => {
+  window.probeProgress.push({status: data.status, elapsed_ms: performance.now()});
   document.querySelector('#status').textContent = data.status;
   if (data.result || data.error) {
    window.probeResult = data;
