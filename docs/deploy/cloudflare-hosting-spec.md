@@ -7,7 +7,7 @@ Container deployment and browser engine compatibility require the validation gat
 The selected implementation direction is now the browser-local Pages port, tracked
 in [epic #569](https://github.com/sophieships/vocal-analyzer/issues/569). A browser
 worker has executed the existing acoustic report functions on speech and synthetic
-fixtures using a historical WASM wheel. The linked browser specification contains
+fixtures using an owned source-built WASM runtime and matched native versions. The linked browser specification contains
 the current TypeScript migration sequence and remaining reproducibility/parity
 gates. The container comparison below describes the earlier deployment alternative.
 

@@ -5,8 +5,10 @@ This document specifies a static-hosted product whose processing and personal da
 live on the visitor's device. Browser compatibility and performance are acceptance
 gates. A Chrome Web Worker now runs the existing acoustic engine, timelines,
 summaries, metric/evidence builders, and vowel SVG renderers on real speech and
-synthetic fixtures. The proof uses a historical wheel with different Praat/Python/
-NumPy versions; reproducible builds and matched-version parity remain release gates.
+synthetic fixtures. The owned Parselmouth 0.4.7 / Praat 6.1.38 source build now
+passes matched Python/NumPy fixture comparisons and binding-operation probes.
+[Recorded evidence](../../spikes/praat_browser/README.md) preserves numerical
+residuals and the remaining reproducibility and device validation gates.
 Implementation is tracked in [GitHub epic #569](https://github.com/sophieships/vocal-analyzer/issues/569).
 
 **Decision and intended product**

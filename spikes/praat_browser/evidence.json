@@ -2,18 +2,18 @@
   "cmu-slt-a0001.wav": {
     "provenance": {
       "native": {
-        "python": "3.14.2",
-        "numpy": "2.4.4",
+        "python": "3.13.2",
+        "numpy": "2.2.5",
         "parselmouth": "0.4.7",
         "praat": "6.1.38",
-        "elapsed_seconds": 0.3789374170009978
+        "elapsed_seconds": 0.40581033402122557
       },
       "browser": {
-        "python": "3.12.1",
-        "numpy": "1.26.4",
-        "parselmouth": "0.5.0.dev0",
-        "praat": "6.3.14",
-        "elapsed_seconds": 2.2145
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 2.2203
       }
     },
     "metrics": {
@@ -163,8 +163,8 @@
       },
       "voice_quality.cpps_db": {
         "native": 7.49,
-        "browser": 7.51,
-        "absolute_delta": 0.019999999999999574,
+        "browser": 7.5,
+        "absolute_delta": 0.009999999999999787,
         "within_existing_tolerance": true
       },
       "voice_quality.jitter_local_percent": {
@@ -233,23 +233,25 @@
     "metric_displays_equal": false,
     "evidence_equal": true,
     "summary_equal": true,
-    "warnings_equal": true
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
   },
   "vowel-120.wav": {
     "provenance": {
       "native": {
-        "python": "3.14.2",
-        "numpy": "2.4.4",
+        "python": "3.13.2",
+        "numpy": "2.2.5",
         "parselmouth": "0.4.7",
         "praat": "6.1.38",
-        "elapsed_seconds": 0.10844199999701232
+        "elapsed_seconds": 0.11572779202833772
       },
       "browser": {
-        "python": "3.12.1",
-        "numpy": "1.26.4",
-        "parselmouth": "0.5.0.dev0",
-        "praat": "6.3.14",
-        "elapsed_seconds": 0.6388000000000007
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.5926999999999998
       }
     },
     "metrics": {
@@ -469,23 +471,25 @@
     "metric_displays_equal": true,
     "evidence_equal": true,
     "summary_equal": true,
-    "warnings_equal": true
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
   },
   "vowel-250-stereo-44100.wav": {
     "provenance": {
       "native": {
-        "python": "3.14.2",
-        "numpy": "2.4.4",
+        "python": "3.13.2",
+        "numpy": "2.2.5",
         "parselmouth": "0.4.7",
         "praat": "6.1.38",
-        "elapsed_seconds": 0.14318791695404798
+        "elapsed_seconds": 0.1490683329757303
       },
       "browser": {
-        "python": "3.12.1",
-        "numpy": "1.26.4",
-        "parselmouth": "0.5.0.dev0",
-        "praat": "6.3.14",
-        "elapsed_seconds": 0.6834999999999996
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.6482000000000001
       }
     },
     "metrics": {
@@ -705,7 +709,9 @@
     "metric_displays_equal": false,
     "evidence_equal": true,
     "summary_equal": true,
-    "warnings_equal": true
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
   },
   "silence.wav": {
     "native": {
@@ -721,18 +727,18 @@
   "speech_repeat.wav": {
     "provenance": {
       "native": {
-        "python": "3.14.2",
-        "numpy": "2.4.4",
+        "python": "3.13.2",
+        "numpy": "2.2.5",
         "parselmouth": "0.4.7",
         "praat": "6.1.38",
-        "elapsed_seconds": 0.36905695899622515
+        "elapsed_seconds": 0.38000299996929243
       },
       "browser": {
-        "python": "3.12.1",
-        "numpy": "1.26.4",
-        "parselmouth": "0.5.0.dev0",
-        "praat": "6.3.14",
-        "elapsed_seconds": 2.1795999999999998
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 2.099
       }
     },
     "metrics": {
@@ -882,8 +888,8 @@
       },
       "voice_quality.cpps_db": {
         "native": 7.49,
-        "browser": 7.51,
-        "absolute_delta": 0.019999999999999574,
+        "browser": 7.5,
+        "absolute_delta": 0.009999999999999787,
         "within_existing_tolerance": true
       },
       "voice_quality.jitter_local_percent": {
@@ -952,6 +958,8 @@
     "metric_displays_equal": false,
     "evidence_equal": true,
     "summary_equal": true,
-    "warnings_equal": true
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
   }
 }

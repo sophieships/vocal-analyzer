@@ -19,7 +19,7 @@ export VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-wasm-config
 python web/browser-runtime/build.py /tmp/vocal-wasm-build
 ```
 
-Compilation can take several minutes. In agent sessions, run this command through
+In agent sessions, run this command through
 `notify-when-done` and continue other work until the completion notification.
 Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
 Its artifact contains the distribution, native/browser fixture output and comparison.
@@ -72,7 +72,7 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 The CI fixture gate exercises production report paths in a real Chromium worker.
 The operation inventory, missingness/error checks, timings, memory observations
 and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
-mobile memory limits and broader acoustic parity remain release gates in #571.
+mobile memory limits and broader acoustic parity remain release gates in #581.
 
 `operations.py FIXTURE.wav` runs focused direct-binding, command-dispatch,
 array-lifetime, resampling, spectrum/CPPS/perturbation, WAV/AIFF/FLAC roundtrip,
