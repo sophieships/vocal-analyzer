@@ -24,8 +24,13 @@ test('static assembly verifies runtime and reconstructs source parts without cha
   try {
     const app = resolve(directory, 'app');
     const runtime = resolve(directory, 'runtime');
+    const docs = resolve(directory, 'docs');
     const output = resolve(directory, 'release');
     await mkdir(app);
+    await mkdir(docs);
+    await writeFile(resolve(docs, 'manifest.json'), JSON.stringify({ index: 'Help', pitch: 'Pitch' }));
+    await writeFile(resolve(docs, 'index.html'), '<!doctype html><a href="/docs/pitch">Pitch</a>');
+    await writeFile(resolve(docs, 'pitch.html'), '<!doctype html><title>Pitch</title>');
     await mkdir(resolve(runtime, 'LICENSES'), { recursive: true });
     await writeFile(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
     await writeFile(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', files: ['/index.html'] }));
@@ -42,13 +47,15 @@ test('static assembly verifies runtime and reconstructs source parts without cha
       source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
     await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
     await writeFile(resolve(runtime, 'SHA256SUMS'), (await inventory(runtime)).map(file => `${file.sha256}  ${file.path}\n`).join(''));
-    const args = ['--app-dir', app, '--runtime-dir', runtime, '--output', output];
+    const args = ['--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output];
     const assembled = command('assemble.mjs', args);
     assert.equal(assembled.status, 0, assembled.stderr);
     const release = JSON.parse(await readFile(resolve(output, 'release.json')));
     assert.equal(release.source.parts.length, 2);
     const shell = JSON.parse(await readFile(resolve(output, 'shell-manifest.json')));
     assert.equal(shell.files.find(file => file.path === '/release.json').sha256, await digest(resolve(output, 'release.json')));
+    assert.equal(shell.files.find(file => file.path === '/docs/pitch.html').sha256, await digest(resolve(docs, 'pitch.html')));
+    assert.match(await readFile(resolve(output, 'docs/index.html'), 'utf8'), /href="\/docs\/pitch"/);
     assert.equal(await digest(resolve(output, release.runtimeManifestUrl.slice(1))), await digest(resolve(runtime, 'manifest.json')));
     const checked = command('check.mjs', ['--dir', output]);
     assert.equal(checked.status, 0, checked.stderr);

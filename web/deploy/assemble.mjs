@@ -5,13 +5,14 @@ import { parseArgs } from 'node:util';
 import { checkLimits, digest, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
 const { values } = parseArgs({ options: {
-  'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, output: { type: 'string' },
+  'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, 'docs-dir': { type: 'string' }, output: { type: 'string' },
 } });
-if (!values['app-dir'] || !values['runtime-dir'] || !values.output) {
-  throw new Error('Usage: node web/deploy/assemble.mjs --app-dir BUILD --runtime-dir DISTRIBUTION --output NEW_DIRECTORY');
+if (!values['app-dir'] || !values['runtime-dir'] || !values['docs-dir'] || !values.output) {
+  throw new Error('Usage: node web/deploy/assemble.mjs --app-dir BUILD --runtime-dir DISTRIBUTION --docs-dir GENERATED_DOCS --output NEW_DIRECTORY');
 }
 const app = resolve(values['app-dir']);
 const runtime = resolve(values['runtime-dir']);
+const docs = resolve(values['docs-dir']);
 const output = resolve(values.output);
 const manifest = await readJson(resolve(runtime, 'manifest.json'));
 if (manifest.schema_version !== 1) throw new Error('Unsupported runtime manifest');
@@ -36,16 +37,23 @@ const appFiles = await inventory(app);
 if (!appFiles.some(file => file.path === 'index.html')) throw new Error('App build has no index.html');
 if (!appFiles.some(file => file.path === 'shell-manifest.json')) throw new Error('App build has no offline shell inventory');
 for (const file of appFiles) {
-  if (['release.json', 'delivery.json', '_headers', '_worker.js', '_redirects', 'sources.html'].includes(file.path) || /^(runtime|sources|functions)\//.test(file.path)) {
+  if (['release.json', 'delivery.json', '_headers', '_worker.js', '_redirects', 'sources.html'].includes(file.path) || /^(runtime|sources|functions|docs)\//.test(file.path)) {
     throw new Error(`App build contains reserved deployment path: ${file.path}`);
   }
 }
-checkLimits(appFiles);
+const docsFiles = (await inventory(docs)).map(file => ({ ...file, path: 'docs/' + file.path }));
+const docsManifest = await readJson(resolve(docs, 'manifest.json'));
+if (!Object.hasOwn(docsManifest, 'index')) throw new Error('Generated docs lack an index page');
+for (const slug of Object.keys(docsManifest)) {
+  if (!/^[a-z0-9-]+$/.test(slug) || !docsFiles.some(file => file.path === `docs/${slug}.html`)) throw new Error(`Missing or invalid generated docs page: ${slug}`);
+}
+checkLimits([...appFiles, ...docsFiles]);
 const runtimeHash = await digest(resolve(runtime, 'manifest.json'));
 const runtimeBase = `runtime/${runtimeHash}`;
-const releaseId = createHash('sha256').update(JSON.stringify({ appFiles, runtimeFiles })).digest('hex');
+const releaseId = createHash('sha256').update(JSON.stringify({ appFiles, runtimeFiles, docsFiles })).digest('hex');
 await mkdir(output); // An existing output is never overwritten.
 await cp(app, output, { recursive: true });
+await cp(docs, resolve(output, 'docs'), { recursive: true });
 for (const file of runtimeFiles) {
   if (file.path === manifest.source.path) continue;
   const destination = localPath(output, `${runtimeBase}/${file.path}`);
@@ -77,7 +85,8 @@ const release = {
 };
 await writeFile(resolve(output, 'release.json'), `${JSON.stringify(release, null, 2)}\n`);
 const releaseAsset = { path: '/release.json', size_bytes: (await stat(resolve(output, 'release.json'))).size, sha256: await digest(resolve(output, 'release.json')) };
-const shellFiles = [...appFiles.filter(file => file.path !== 'shell-manifest.json').map(file => ({ ...file, path: '/' + file.path })), releaseAsset];
+const shellFiles = [...appFiles, ...docsFiles].filter(file => file.path !== 'shell-manifest.json').map(file => ({ ...file, path: '/' + file.path }));
+shellFiles.push(releaseAsset);
 await writeFile(resolve(output, 'shell-manifest.json'), JSON.stringify({ version: shellVersion(shellFiles), files: shellFiles }) + '\n');
 const links = parts.map(part => `<li><a href="${part.url}" download>${part.url.split('/').at(-1)}</a> — ${part.size_bytes} bytes; SHA-256 <code>${part.sha256}</code></li>`).join('\n');
 const commands = parts.map(part => `curl --fail --retry 3 --continue-at - -O "$ORIGIN${part.url}"`).join('\n');
@@ -102,6 +111,8 @@ await writeFile(resolve(output, '_headers'), `/*
 /release.json
   Cache-Control: no-cache
 /delivery.json
+  Cache-Control: no-cache
+/docs/*
   Cache-Control: no-cache
 /sources
   Cache-Control: no-cache

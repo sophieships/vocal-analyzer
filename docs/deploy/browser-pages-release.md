@@ -18,14 +18,19 @@ npm run typecheck
 npm run contracts:test
 node --test tests/test_web/pages-release.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
+VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs
 node web/deploy/assemble.mjs \
   --app-dir src/vocal_analyzer/web/build \
   --runtime-dir /tmp/vocal-wasm-build/distribution \
+  --docs-dir src/vocal_analyzer/web/docs/en \
   --output /tmp/vocal-pages-release
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release
 ```
 
-The output directory must be new. The assembler checks every runtime file against
+The output directory must be new. The existing docs builder renders the help pages
+with the canonical reference bands. Assembly copies them under `/docs/`, preserving
+the report and sidebar links at `/docs/{slug}`; Pages resolves the generated HTML
+using those extensionless URLs. Help pages join the verified offline shell inventory. The assembler checks every runtime file against
 `SHA256SUMS` and every manifest descriptor against its hash and size. Application
 assets retain Vite's fingerprinted names. `/release.json` selects an exact immutable
 `/runtime/<manifest-sha256>/manifest.json`; `releaseId` hashes both input inventories.
