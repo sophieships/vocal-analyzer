@@ -1,6 +1,7 @@
 """Shared native/browser report contracts."""
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -193,3 +194,20 @@ def test_presentation_resolves_leaf_and_dotted_method_versions(sine_200hz):
         "formant_dispersion": "1",
         "pitch_expressiveness": "5",
     }
+
+
+def test_supplied_reference_of_another_size_is_unusable_and_logged(
+    sine_200hz, caplog: pytest.LogCaptureFixture
+):
+    config = AnalysisConfig(speaker_similarity_method="cosine", speaker_reference_name="me")
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    with caplog.at_level(logging.ERROR):
+        report = pipeline.run_analysis_pipeline(
+            sine_200hz,
+            **_inputs(config),
+            speaker_embedding=(np.ones(3), manifest.name, manifest.version),
+            reference_embedding=(np.ones(2), manifest.name, manifest.version),
+        ).report
+    assert report["analysis"].get("speaker_similarity") is None
+    assert report["metric_evidence"]["speaker_similarity"]["reasons"] == ["embedding_unusable"]
+    assert "enrolled dim=2, live dim=3" in caplog.text

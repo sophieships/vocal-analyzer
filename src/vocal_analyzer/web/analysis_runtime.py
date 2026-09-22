@@ -31,8 +31,8 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.engine.native_inference import (
-    _try_compute_speaker_similarity,
     try_compute_speaker_embedding,
+    try_compute_speaker_similarity,
 )
 from vocal_analyzer.engine.pipeline import (
     PipelineCancelledError,
@@ -885,7 +885,7 @@ def _run_analysis(
             )
             if embedding is None:
                 logger.info("Session embedding unavailable for job %s (%s).", job_id, reason)
-            return embedding, _try_compute_speaker_similarity(
+            return embedding, try_compute_speaker_similarity(
                 workspace.sound, workspace.audio_info.sample_rate, config,
                 speaker_embedding=embedding,
             )
