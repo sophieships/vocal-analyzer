@@ -15,7 +15,7 @@ async function setup() {
   const files = new Map<string, Blob>();
   const blobs: BlobRepository = {
     async put(id, blob) {files.set(id, blob);},
-    async get(id) {return files.get(id)!;},
+    async get(id) {return files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));},
     async remove(id) {files.delete(id);},
     async keys() {return [...files.keys()];},
   };
@@ -129,4 +129,15 @@ test('an analysis taken over by another tab reports the stored outcome instead o
   assert.equal(await outcome, 'done');
   assert.equal((await app.listSessions()).items.length, 1);
   app.dispose(); other.close(); context.store.close();
+});
+
+test('an unreadable recording ends its job in an error state', async () => {
+  const {context, files} = await setup();
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.finalizeRecording(new File(['source'], 'lost.wav'), {}, 'hold');
+  files.delete((await context.store.getJobRecord(id)).audioId);
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'RECORDING_UNREADABLE');
+  app.dispose(); context.store.close();
 });

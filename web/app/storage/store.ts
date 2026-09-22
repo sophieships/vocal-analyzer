@@ -157,7 +157,14 @@ export class BrowserStore {
     });
     if (!row) return null;
     this.changed({ kind: 'jobs', id });
-    return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance) };
+    try {
+      return { job: validate('Job', row.job), generation: row.generation, audio: new Blob([await this.blobs.get(row.audioId)], { type: row.audioType }), provenance: validateProvenance(row.provenance) };
+    } catch (cause) {
+      const error = cause instanceof ApplicationError ? cause
+        : new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.', undefined, { reason: String(cause) });
+      await this.failJob(id, row.generation, owner, { code: error.code, message: error.message, details: error.details ?? null });
+      throw error;
+    }
   }
   /** Every takeover (claim, cancel, retry, recovery) increments the generation, so the lease only decides when another claimant may take over. */
   private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
