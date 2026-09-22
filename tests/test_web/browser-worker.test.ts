@@ -165,6 +165,26 @@ test('queued live reservation can be cancelled without interrupting the active b
   runtime.dispose();
 });
 
+test('live reservations made while the worker is leased wait their turn; an aborted one is withdrawn', async () => {
+  const { runtime, workers } = setup();
+  const first = await runtime.reserveLive();
+  const abort = new AbortController();
+  const withdrawn = runtime.reserveLive(abort.signal);
+  const rejected = assert.rejects(withdrawn, cancelled);
+  let granted = false;
+  const second = runtime.reserveLive().then(lease => { granted = true; return lease; });
+  abort.abort();
+  await rejected;
+  await flush();
+  assert.equal(granted, false);
+  first.release();
+  const lease = await second;
+  assert.equal(workers.length, 2);
+  assert.equal(lease.worker, workers[1]);
+  lease.release();
+  runtime.dispose();
+});
+
 test('incompatible runtime fails before fetching or executing application assets', async () => {
   const { getRuntime } = await import('../../web/app/worker/runtime');
   const originalFetch = globalThis.fetch;

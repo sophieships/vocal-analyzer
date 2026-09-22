@@ -57,7 +57,7 @@ export class BrowserAnalysisRuntime {
   private worker?: WorkerPort;
   private epoch = 0;
   private closed = false;
-  private live?: LivePending;
+  private live: LivePending[] = [];
   private liveActive = false;
 
   constructor(private readonly options: RuntimeOptions) {}
@@ -113,16 +113,16 @@ export class BrowserAnalysisRuntime {
   reserveLive(signal?: AbortSignal): Promise<LiveLease> {
     if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
-    if (this.live || this.liveActive) return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Live capture already owns the worker.'));
     return new Promise((resolve, reject) => {
       const abort = () => {
-        if (this.live !== pending) return;
-        this.live = undefined;
+        const index = this.live.indexOf(pending);
+        if (index === -1) return;
+        this.live.splice(index, 1);
         pending.detach();
         reject(cancelled());
       };
       const pending = { resolve, reject, detach: () => signal?.removeEventListener('abort', abort) };
-      this.live = pending;
+      this.live.push(pending);
       signal?.addEventListener('abort', abort, { once: true });
       void this.pump();
     });
@@ -131,9 +131,10 @@ export class BrowserAnalysisRuntime {
   dispose(): void {
     this.closed = true;
     this.resetWorker();
-    this.live?.reject(cancelled());
-    this.live?.detach();
-    this.live = undefined;
+    for (const live of this.live.splice(0)) {
+      live.detach();
+      live.reject(cancelled());
+    }
     this.liveActive = false;
     for (const pending of this.queue.splice(0)) {
       pending.detach();
@@ -176,9 +177,8 @@ export class BrowserAnalysisRuntime {
 
   private async pump(): Promise<void> {
     if (this.closed || this.active || this.liveActive) return;
-    if (this.live) {
-      const live = this.live;
-      this.live = undefined;
+    const live = this.live.shift();
+    if (live) {
       live.detach();
       this.liveActive = true;
       try {
