@@ -82,36 +82,43 @@ tailnet-off: ## Stop exposing the server to the tailnet
 
 ## Front-end assets (Vite modules + committed Tailwind CSS)
 
+# Targets that run the front-end toolchain install it first, and again whenever
+# package-lock.json changes. `npm ci` rewrites node_modules/.package-lock.json.
+NODE_DEPS := node_modules/.package-lock.json
+
+$(NODE_DEPS): package-lock.json
+	npm ci
+
 .PHONY: web-install
 web-install: ## Install front-end build dependencies
 	npm ci
 
 .PHONY: web-build
-web-build: ## Build the frontend for FastAPI and root-hosted static delivery
+web-build: $(NODE_DEPS) ## Build the frontend for FastAPI and root-hosted static delivery
 	npm run build
 
 .PHONY: web-typecheck
-web-typecheck: ## Strict-check migrated TypeScript modules
+web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
 .PHONY: web-test
-web-test: ## Run TypeScript application, storage and worker tests
+web-test: $(NODE_DEPS) ## Run TypeScript application, storage and worker tests
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts
 
 .PHONY: web-dev
-web-dev: ## Run Vite with API/docs proxy to the local server on port 8642
+web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev
 
 .PHONY: web-preview
-web-preview: ## Preview the static production bundle
+web-preview: $(NODE_DEPS) ## Preview the static production bundle
 	npm run preview
 
 .PHONY: css
-css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
+css: $(NODE_DEPS) ## Rebuild the committed CSS bundle from web/ui-src
 	npm run css
 
 .PHONY: css-check
-css-check: ## Verify the committed CSS bundle matches web/ui-src
+css-check: $(NODE_DEPS) ## Verify the committed CSS bundle matches web/ui-src
 	npm run css
 	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
 
@@ -126,11 +133,11 @@ css-check-auto: ## Verify the committed CSS bundle only if the toolchain is inst
 	fi
 
 .PHONY: css-watch
-css-watch: ## Rebuild the CSS bundle on every change (dev loop)
+css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
 
 .PHONY: fonts
-fonts: ## Re-copy self-hosted fonts from node_modules into static/fonts
+fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
 
 .PHONY: css-auto
