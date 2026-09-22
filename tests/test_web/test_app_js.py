@@ -620,7 +620,11 @@ def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
         """
     )
     completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     return json.loads(completed.stdout.strip())
 
@@ -711,7 +715,11 @@ def _run_load_audio_scenario(
         """
     )
     completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     return json.loads(completed.stdout.strip())
 
@@ -1024,7 +1032,11 @@ def test_transport_meta_built_from_stored_result() -> None:
         """
     )
     completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     result = json.loads(completed.stdout.strip())
     assert result["full"].startswith("5:12 · 44.1 kHz · analyzed ")
@@ -1068,7 +1080,9 @@ global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {.
 })().catch(error => { console.error(error); process.exit(1); });
 """
     )
-    subprocess.run(["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True)
+    subprocess.run(
+        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
+    )
     for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
         assert "await collectSettingsObject()" in _extract_function_source(
             source, signature
