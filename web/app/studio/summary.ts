@@ -1,3 +1,6 @@
+import {application} from '../application/bootstrap';
+import type {AnalysisReport, DocsLinks} from '../application/generated';
+import type {Metric, SpectrumRange, EvidenceStatus, StudioReport} from './types';
 /**
  * Summary cards: spectrum bars, secondary metric tile grid, and detail list.
  *
@@ -16,7 +19,7 @@ const BG_DARK = '#0F1117';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Compute position 0-1 across the full range. */
-function rangePosition(value, range) {
+function rangePosition(value: number, range: SpectrumRange) {
   const low = range.masculine.low;
   const high = range.feminine.high;
   if (high === low) return 0.5;
@@ -33,7 +36,7 @@ function rangePosition(value, range) {
  * the DOM nodes directly removes that future risk and makes the SVG
  * structure easier to read than escaped string templates.
  */
-function buildSpectrumBar(label, value, unit, range) {
+function buildSpectrumBar(label: string, value: number, unit: string, range: SpectrumRange) {
   const w = 320, h = 24;
   const fullLow = range.masculine.low;
   const fullHigh = range.feminine.high;
@@ -107,7 +110,7 @@ let _tileTooltipCounter = 0;
  * link; absent ``docsUrl`` the slot is omitted so the link is purely
  * additive and never required for the tile to render.
  */
-function renderTileGrid(container, metrics) {
+function renderTileGrid(container: HTMLElement | null, metrics: Metric[] | undefined) {
   if (!container) return;
   container.replaceChildren();
 
@@ -155,7 +158,7 @@ function renderTileGrid(container, metrics) {
       chip.className =
         'metric-tile-evidence '
         + `metric-tile-evidence-${tierSlug}`;
-      chip.textContent = status.label;
+      chip.textContent = status.label || "";
       chip.setAttribute('aria-label', `Evidence status: ${status.label}`);
       if (status.description) chip.title = status.description;
       tile.appendChild(chip);
@@ -204,7 +207,7 @@ function renderTileGrid(container, metrics) {
 }
 
 /** Render the analysis-level acoustic evidence status card. */
-function renderEvidenceStatus(container, evidenceStatus) {
+export function renderEvidenceStatus(container: HTMLElement | null, evidenceStatus: EvidenceStatus | undefined) {
   const card = document.getElementById('evidence-status-card');
   if (!container) return;
   container.replaceChildren();
@@ -217,13 +220,13 @@ function renderEvidenceStatus(container, evidenceStatus) {
 
   const boundary = document.createElement('p');
   boundary.className = 'evidence-boundary';
-  boundary.textContent = evidenceStatus.validation_boundary || '';
+  boundary.textContent = evidenceStatus?.validation_boundary || '';
   container.appendChild(boundary);
 
   const list = document.createElement('dl');
   list.className = 'evidence-tier-list';
-  const counts = evidenceStatus.counts || {};
-  const tierEntries = Object.entries(evidenceStatus.tiers || {});
+  const counts = evidenceStatus?.counts || {};
+  const tierEntries = Object.entries(evidenceStatus?.tiers || {});
   for (const [tier, definition] of tierEntries) {
     const count = counts[tier] || 0;
     if (!count) continue;
@@ -249,7 +252,7 @@ function renderEvidenceStatus(container, evidenceStatus) {
  * malformed payloads as a real <parsererror> we can detect, instead of
  * silently rendering nothing.
  */
-function injectSvg(host, svgString) {
+export function injectSvg(host: HTMLElement | null, svgString: string) {
   if (!host) return;
   host.replaceChildren();
   if (!svgString) return;
@@ -298,7 +301,7 @@ function injectSvg(host, svgString) {
 }
 
 /** Show or hide the vowel chart cards depending on whether the SVG exists. */
-function renderVowelCharts(result) {
+export function renderVowelCharts(result: AnalysisReport) {
   const spaceCard = document.getElementById('vowel-space-card');
   const spaceHost = document.getElementById('vowel-space-host');
   const barsCard = document.getElementById('vowel-bars-card');
@@ -333,7 +336,7 @@ function renderVowelCharts(result) {
  * frequency rows the analyzer already produces — F1/F2/F3 medians, formant
  * ceiling, voiced frame count, recording duration, sample rate.
  */
-function renderDetailList(container, metrics) {
+function renderDetailList(container: HTMLElement | null, metrics: Metric[] | undefined) {
   if (!container) return;
   container.replaceChildren();
 
@@ -394,7 +397,8 @@ const PRIMARY_METRIC_TARGETS = [
  * dashboard value from every other surface — the registry contract is
  * what prevents that drift.
  */
-function buildSummary(result) {
+export function buildSummary(input: AnalysisReport) {
+  const result = input as StudioReport;
   const ranges = result.ranges || {};
 
   // The dashboard is fully driven by `result.metrics`. Empty array is a
@@ -417,7 +421,7 @@ function buildSummary(result) {
   }
   const metrics = result.metrics;
 
-  const metricsByKey = {};
+  const metricsByKey: Record<string, Metric> = {};
   for (const metric of metrics) {
     if (metric && metric.key) {
       metricsByKey[metric.key] = metric;
@@ -446,7 +450,7 @@ function buildSummary(result) {
     applyDocsLinks(metrics, _docsLinksCache);
   }
 
-  document.getElementById('spectrum-bars').replaceChildren(...barNodes);
+  document.getElementById('spectrum-bars')?.replaceChildren(...barNodes);
   renderTileGrid(document.getElementById('secondary-metrics'), metrics);
   renderEvidenceStatus(
     document.getElementById('evidence-status'),
@@ -462,20 +466,13 @@ function buildSummary(result) {
  * ``buildSummary`` only reads this cache. A single fetch per session is
  * plenty — the map is small and static per server boot.
  */
-let _docsLinksCache = null;
-let _docsLinksInFlight = null;
+let _docsLinksCache: DocsLinks | null = null;
+let _docsLinksInFlight: Promise<DocsLinks> | null = null;
 
-async function _fetchDocsLinks() {
+export async function _fetchDocsLinks(): Promise<DocsLinks> {
   if (_docsLinksCache !== null) return _docsLinksCache;
   if (_docsLinksInFlight) return _docsLinksInFlight;
-  _docsLinksInFlight = fetch(window.apiClient.getDocsLinks())
-    .then((res) => {
-      if (!res.ok) {
-        console.warn('/api/v1/docs-links returned non-OK status:', res.status);
-        return {};
-      }
-      return res.json();
-    })
+  _docsLinksInFlight = application.getDocsLinks()
     .catch((err) => {
       console.warn('/api/v1/docs-links fetch failed:', err);
       return {};
@@ -495,7 +492,7 @@ async function _fetchDocsLinks() {
  * registry pointer (warnings, some legacy keys) simply carry no
  * docsUrl and the slot stays hidden.
  */
-function applyDocsLinks(metrics, docsLinks) {
+export function applyDocsLinks(metrics: Metric[] | undefined, docsLinks: DocsLinks | null) {
   if (!Array.isArray(metrics) || !docsLinks) return;
   for (const metric of metrics) {
     if (!metric || !metric.key) continue;
@@ -504,10 +501,5 @@ function applyDocsLinks(metrics, docsLinks) {
   }
 }
 
-window.buildSummary = buildSummary;
-window.renderEvidenceStatus = renderEvidenceStatus;
 // Exposed so the redesigned Studio (studio.js) can reuse the security-safe
 // server-SVG vowel-chart injection without re-running the legacy buildSummary.
-window.renderVowelCharts = renderVowelCharts;
-window._fetchDocsLinks = _fetchDocsLinks;
-window._applyDocsLinks = applyDocsLinks;

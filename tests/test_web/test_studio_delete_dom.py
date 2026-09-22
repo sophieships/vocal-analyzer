@@ -48,7 +48,7 @@ def _require_runtime() -> None:
 def test_confirmed_delete_survives_a_failed_refresh() -> None:
     _require_runtime()
     proc = subprocess.run(
-        ["node", str(HARNESS)],
+        ["node", "--import", "tsx", str(HARNESS)],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,

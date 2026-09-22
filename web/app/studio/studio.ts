@@ -1,3 +1,12 @@
+import * as L from './studio-logic';
+import {el} from '../dom-helpers';
+import {HEADLINE_METRICS as KEY_NUMBERS} from '../descriptors';
+import {prefs as P} from '../prefs';
+import {genderPrefs as G} from '../gender-prefs';
+import * as SL from '../settings-logic';
+import * as vowels from './vowel-charts';
+import type {AnalysisReport} from '../application/generated';
+import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types';
 /*
  * Studio (Analyze) results renderer — the verdict-first redesign.
  *
@@ -11,18 +20,14 @@
  * "derived from dispersion", and F1/F2/F3 are detail — matching the metric
  * policy (§4). DOM is built with createElement/textContent (security hook).
  * The branchy pure logic (verdict / family fallback / evidence tier) lives in
- * studio-logic.js (window.vaStudioLogic) so it is unit-testable without a DOM.
+ * studio-logic.ts so it is unit-testable without a DOM.
  */
-(function () {
-  "use strict";
 
-  var L = window.vaStudioLogic;
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
   // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
   // so the call sites below stay untouched.
-  var el = window.vaDom.el;
-  function clear(node) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
+  function clear(node: HTMLElement | null) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
   // The .reveal entrance animation must never leave a block translucent: if
   // a section animates while the view is hidden (deep-link load, route
@@ -31,17 +36,17 @@
   // animation completes — with a timeout fallback for the cases where
   // animationend never fires. After removal the natural styles apply
   // (opacity 1), so a replayed render can't get stuck.
-  function settleReveals(root) {
+  function settleReveals(root: HTMLElement | null) {
     if (!root || !root.querySelectorAll) return;
     var nodes = root.querySelectorAll(".reveal");
-    Array.prototype.forEach.call(nodes, function (node) {
+    nodes.forEach(function (node) {
       var settle = function () { node.classList.remove("reveal"); };
       node.addEventListener("animationend", settle, { once: true });
       setTimeout(settle, 900);
     });
   }
 
-  function evidenceDot(metric) {
+  function evidenceDot(metric: Metric) {
     var info = L.evidenceInfo(metric);
     if (!info) return null;
     // role/aria-label + title: the tier is not conveyed by colour alone
@@ -56,12 +61,11 @@
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
   // The shared headline list (descriptors.js) — same metric set and labels as
   // Home's standing-strip channels, mirroring the server's headline keys.
-  var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS;
 
   // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz
   // stays the source of truth; vtl_cm only reshapes the readout's presentation.
   function resonanceUnit() {
-    var prefs = window.vaPrefs && window.vaPrefs.get ? window.vaPrefs.get() : null;
+    var prefs = P.get();
     return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
   }
 
@@ -70,10 +74,9 @@
   // the verdict sentence above already says where each lead sits. The resonance
   // headline honors display.resonance_unit: dispersion Hz by default, VTL cm
   // (derived, via vaSettingsLogic) when the user picks it.
-  function keyNumber(metric, label, key) {
+  function keyNumber(metric: Metric | null | undefined, label: string, key: string) {
     var vu = L.splitValueUnit(metric);
-    var SL = window.vaSettingsLogic;
-    if (key === "formant_dispersion" && resonanceUnit() === "vtl_cm" && SL && metric && metric.value != null) {
+      if (key === "formant_dispersion" && resonanceUnit() === "vtl_cm" && SL && metric && metric.value != null) {
       var r = SL.resonanceReading(metric.value, "vtl_cm");
       if (r.value != null) vu = { value: r.value.toFixed(r.digits), unit: r.unit };
     }
@@ -91,14 +94,14 @@
   }
 
   // ── anchored perception spectrum (pitch + dispersion) ──────────────────────
-  function hasBands(range) {
+  function hasBands(range: SpectrumRange | undefined): range is SpectrumRange {
     return !!(range && range.masculine && range.androgynous && range.feminine);
   }
 
-  function spectrumRow(label, metric, range) {
+  function spectrumRow(label: string, metric: Metric | null, range: SpectrumRange) {
     var lo = range.masculine.low, hi = range.feminine.high;
     var span = hi - lo || 1;
-    function pos(v) { return Math.max(0, Math.min(100, ((v - lo) / span) * 100)); }
+    function pos(v: number) { return Math.max(0, Math.min(100, ((v - lo) / span) * 100)); }
     var value = metric ? metric.value : null;
 
     var track = el("div", { class: "spec", style: "position:relative" });
@@ -108,7 +111,7 @@
     });
     if (value != null) {
       wrap.appendChild(el("div", { class: "spec-mark", style: "left:" + pos(value) + "%" }));
-      wrap.appendChild(el("div", { class: "spec-cap", style: "left:" + pos(value) + "%", text: metric.formatted_value }));
+      wrap.appendChild(el("div", { class: "spec-cap", style: "left:" + pos(value) + "%", text: metric?.formatted_value }));
     }
     return el("div", {
       class: "mb-7",
@@ -131,7 +134,7 @@
   // target bands when available (L.verdictDetail), with inline mono numbers
   // and a ✎ link to Settings targets; the generic practice-loop sentence is
   // the no-targets fallback (tracking-only profile, legacy payloads).
-  function verdictSubline(metrics, targets) {
+  function verdictSubline(metrics: Metric[], targets?: Targets) {
     var parts = L.verdictDetail(metrics, targets);
     if (!parts) {
       return el("p", {
@@ -151,7 +154,7 @@
           attrs: { href: "#settings", "aria-label": "Edit your target band in Settings" },
         }));
       } else {
-        p.appendChild(document.createTextNode(part.text));
+        p.appendChild(document.createTextNode(part.text || ""));
       }
     });
     return p;
@@ -159,16 +162,16 @@
 
   // Headline with the off-target phrase emphasized in amber (works in both
   // themes via --amber-ink), so the lever reads first.
-  function verdictHeadline(metrics, targets) {
+  function verdictHeadline(metrics: Metric[], targets?: Targets) {
     var p = el("p", { class: "text-[1.4rem] leading-snug font-600" });
     L.verdictParts(metrics, targets).forEach(function (part) {
       if (part.emphasis) p.appendChild(el("span", { class: "text-amber", text: part.text }));
-      else p.appendChild(document.createTextNode(part.text));
+      else p.appendChild(document.createTextNode(part.text || ""));
     });
     return p;
   }
 
-  function renderTop(result) {
+  function renderTop(result: StudioReport) {
     var top = document.getElementById("studio-top");
     if (!top) return;
     clear(top);
@@ -243,9 +246,9 @@
   }
 
   // ── family patch-bays ──────────────────────────────────────────────────────
-  var CATEGORY_RANK = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
+  var CATEGORY_RANK: Record<string, number> = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
 
-  function metricCell(metric, lead, targets, ranges) {
+  function metricCell(metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges) {
     // Status caption: target-band deltas / descriptive context from the
     // pure logic. The renderer-side notes below cover vtl_cm and legacy
     // PVQD payloads; compactCell's caption wins whenever structured extras
@@ -266,8 +269,8 @@
     // The plain-language explanation used to hide in a native title tooltip —
     // undiscoverable and untouchable on mobile (UX review U2). A visible ⓘ
     // toggles it inline; the hover title stays for mouse users.
-    var help = null;
-    var infoBtn = null;
+    var help: HTMLDivElement | null = null;
+    var infoBtn: HTMLButtonElement | null = null;
     if (metric.tooltip) {
       help = el("div", {
         class: "cell-help text-[.62rem] text-fog2 mt-1.5",
@@ -285,10 +288,10 @@
         },
       });
       infoBtn.addEventListener("click", function () {
-        var opening = help.hasAttribute("hidden");
-        if (opening) help.removeAttribute("hidden");
-        else help.setAttribute("hidden", "");
-        infoBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+        var opening = help!.hasAttribute("hidden");
+        if (opening) help!.removeAttribute("hidden");
+        else help!.setAttribute("hidden", "");
+        infoBtn!.setAttribute("aria-expanded", opening ? "true" : "false");
       });
     }
 
@@ -296,12 +299,12 @@
     // as smaller mono pieces with dim separators; ordinary metrics get the
     // big mono value + small unit split.
     var compact = L.compactCell(metric);
-    var valueRow;
+    var valueRow: HTMLDivElement;
     if (compact) {
       valueRow = el("div", { class: "mt-1.5 mono text-sm font-600" });
       compact.main.forEach(function (piece) {
         if (piece.dim) valueRow.appendChild(el("span", { class: "text-fog2 text-xs", text: piece.text }));
-        else valueRow.appendChild(document.createTextNode(piece.text));
+        else valueRow.appendChild(document.createTextNode(piece.text || ""));
       });
       if (compact.caption) note = compact.caption;
     } else {
@@ -352,7 +355,7 @@
     return el("div", { class: "cell", children: children });
   }
 
-  function familyMetrics(metrics, family) {
+  function familyMetrics(metrics: Metric[], family: string) {
     return metrics
       .filter(function (m) { return L.familyOf(m) === family && m.category !== "warning"; })
       .sort(function (a, b) {
@@ -383,8 +386,8 @@
     });
   }
 
-  function renderBays(result) {
-    var host = document.getElementById("studio-bays");
+  function renderBays(result: StudioReport) {
+    const host = document.getElementById("studio-bays");
     if (!host) return;
     clear(host);
     var metrics = (result.metrics || []).filter(Boolean);
@@ -397,9 +400,9 @@
       var fm = familyMetrics(metrics, family);
       if (!fm.length) return;
       // Jitter + shimmer fold into one cell when both are present.
-      var byKey = {};
+      var byKey: Record<string, Metric> = {};
       fm.forEach(function (m) { byKey[m.key] = m; });
-      var cells = [];
+      var cells: HTMLElement[] = [];
       fm.forEach(function (m) {
         if (m.key === "shimmer_local" && byKey.jitter_local) return;
         if (m.key === "jitter_local" && byKey.shimmer_local) {
@@ -428,31 +431,29 @@
   // (per-surface override → global config) when it has an answer; the legacy
   // payload inference otherwise, so an unreachable /config degrades to the
   // pre-toggle behavior instead of guessing.
-  function codingOnFor(metrics) {
-    var G = window.vaGenderPrefs;
-    var resolved = G && G.effective ? G.effective("studio") : null;
+  function codingOnFor(metrics: Metric[]) {
+      var resolved = G && G.effective ? G.effective("studio") : null;
     return resolved == null ? L.genderCodingOn(metrics) : resolved;
   }
 
   // The last UNSTRIPPED result + its rendered coding state, so the pill (and
   // a Settings change on another surface) can re-render this take with
   // classifications restored, not just removed.
-  var lastResult = null;
-  var lastCodingOn = null;
-  var lastResonanceUnit = null;
+  var lastResult: StudioReport | null = null;
+  var lastCodingOn: boolean | null = null;
+  var lastResonanceUnit: string | null = null;
 
   // Pin/flip this page's gender coding. The optimistic prefs write notifies
   // the subscription below, which re-renders (and reverts on failure).
-  function toggleGenderCoding(currentlyOn) {
-    var G = window.vaGenderPrefs;
-    if (!G) return;
+  function toggleGenderCoding(currentlyOn: boolean) {
+      if (!G) return;
     G.setSurface("studio", currentlyOn ? "off" : "on").catch(function (err) {
       console.warn("Studio gender-coding toggle failed; reverted.", err);
     });
   }
 
-  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
-    window.vaGenderPrefs.subscribe(function () {
+  {
+    G.subscribe(function () {
       if (!lastResult) return;
       if (codingOnFor(lastResult.metrics || []) === lastCodingOn) return;
       renderStudio(lastResult);
@@ -463,15 +464,16 @@
   // the headline swaps between dispersion Hz and VTL cm without a reload. Guard
   // on the unit changing so the shared vaPrefs notification (which also fires
   // for unrelated prefs and gender-coding flips) can't loop or double-render.
-  if (window.vaPrefs && window.vaPrefs.subscribe) {
-    window.vaPrefs.subscribe(function () {
+  {
+    P.subscribe(function () {
       if (!lastResult) return;
       if (resonanceUnit() === lastResonanceUnit) return;
       renderStudio(lastResult);
     });
   }
 
-  function renderStudio(result) {
+  export function renderStudio(input: AnalysisReport) {
+    let result = input as StudioReport;
     lastResult = result;
     lastCodingOn = codingOnFor(result.metrics || []);
     lastResonanceUnit = resonanceUnit();
@@ -486,18 +488,16 @@
     }
     renderTop(result);
     renderBays(result);
-    if (window.VocalAnalyzerVowelCharts) {
+    if (vowels) {
       try {
-        window.VocalAnalyzerVowelCharts.render(result);
+        vowels.render(result);
       } catch (e) {
         // Degrade to honestly-absent panels (never the previous take's
         // charts) and tell the user — silently-missing panels would read
         // as "this recording produced no vowel data".
         console.warn("vowel charts failed", e);
-        try { window.VocalAnalyzerVowelCharts.clear(); } catch (_e) { /* already absent */ }
-        if (window.VocalAnalyzerApp && window.VocalAnalyzerApp.setStatus) {
-          window.VocalAnalyzerApp.setStatus("Vowel charts unavailable: " + e.message, true);
-        }
+        try { vowels.clear(); } catch (_e) { /* already absent */ }
+        onStatus?.("Vowel charts unavailable: " + (e instanceof Error ? e.message : String(e)), true);
       }
     }
     settleReveals(document.getElementById("studio-top"));
@@ -505,15 +505,17 @@
     settleReveals(document.getElementById("vowel-charts-grid"));
   }
 
-  function clearStudio() {
+  export function clearStudio() {
     lastResult = null;
     lastCodingOn = null;
     lastResonanceUnit = null;
     var top = document.getElementById("studio-top");
     if (top) { clear(top); top.classList.add("hidden"); }
     clear(document.getElementById("studio-bays"));
-    if (window.VocalAnalyzerVowelCharts) window.VocalAnalyzerVowelCharts.clear();
+    if (vowels) vowels.clear();
   }
 
-  window.VocalAnalyzerStudio = { render: renderStudio, clear: clearStudio };
-})();
+  export const studio = { render: renderStudio, clear: clearStudio, setStatusHandler };
+
+let onStatus: ((message: string, error: boolean) => void) | undefined;
+function setStatusHandler(handler: (message: string, error: boolean) => void) { onStatus = handler; }

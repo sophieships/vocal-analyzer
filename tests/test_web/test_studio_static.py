@@ -33,7 +33,7 @@ def test_perception_spectrum_honors_the_gender_coding_toggle() -> None:
     that overlay. The rows must be gated on codingOn (they used to render
     from `ranges` unconditionally, so the toggle never touched them), with
     the footnote saying where the target band still shows."""
-    source = (STATIC_DIR / "studio.js").read_text()
+    source = Path("web/app/studio/studio.ts").read_text()
 
     assert "if (codingOn && hasBands(ranges.pitch))" in source
     assert "if (codingOn && hasBands(ranges.formant_dispersion))" in source
@@ -47,9 +47,9 @@ def test_reveal_animation_settles_after_render() -> None:
     re-render/navigation). Every rendered .reveal block drops the class on
     animationend, with a timeout fallback for the paths where the animation
     is interrupted and the event never fires."""
-    source = (STATIC_DIR / "studio.js").read_text()
+    source = Path("web/app/studio/studio.ts").read_text()
 
-    assert "function settleReveals(root)" in source
+    assert "function settleReveals(root: HTMLElement | null)" in source
     assert 'node.addEventListener("animationend", settle, { once: true })' in source
     assert "setTimeout(settle, 900)" in source
     assert source.count("settleReveals(document.getElementById(") == 3
@@ -99,6 +99,11 @@ const dom = new JSDOM(
   { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+const {prefs} = require(appDir + '/prefs.ts');
 
 // Recording stub for the shared per-surface gender-prefs resolver: effective()
 // serves the current flag, setSurface() records the write, flips the flag and
@@ -106,7 +111,7 @@ const { window } = dom;
 const state = { on: true };
 const calls = [];
 const subscribers = [];
-window.vaGenderPrefs = {
+Object.assign(genderPrefs, {
   effective: () => state.on,
   setSurface: (surface, mode) => {
     calls.push([surface, mode]);
@@ -115,20 +120,16 @@ window.vaGenderPrefs = {
     return Promise.resolve();
   },
   subscribe: (fn) => subscribers.push(fn),
-};
+});
 
-for (const p of paths) {
-  const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
-  window.document.body.appendChild(s);
-}
+const {studio} = require(appDir + '/studio/studio.ts');
 
 const metric = (key, label, value, unit) => ({
   key, label, category: 'primary', value, unit,
   formatted_value: value + ' ' + unit, classification: 'feminine',
   tooltip: '', extras: {},
 });
-window.VocalAnalyzerStudio.render({
+studio.render({
   metrics: [
     metric('f0', 'Median pitch', 200, 'Hz'),
     metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
@@ -171,14 +172,8 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     harness.write_text(_PILL_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    scripts = [
-        STATIC_DIR / "dom-helpers.js",
-        STATIC_DIR / "descriptors.js",
-        STATIC_DIR / "studio-logic.js",
-        STATIC_DIR / "studio.js",
-    ]
     result = subprocess.run(
-        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        ["node", "--import", "tsx", str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -220,33 +215,34 @@ const dom = new JSDOM(
   { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+const {prefs} = require(appDir + '/prefs.ts');
 
 // Mutable resonance-unit pref + a manual subscriber list (the shared prefs
 // store contract: get() returns the cached prefs, subscribe(fn) registers a
 // change listener). studio.js subscribes at load and re-renders on a unit flip.
 const prefState = { unit: 'vtl_cm' };
 const prefsSubs = [];
-window.vaPrefs = {
+Object.assign(prefs, {
   get: () => ({ display: { resonance_unit: prefState.unit } }),
   subscribe: (fn) => { prefsSubs.push(fn); return () => {}; },
-};
+});
 function firePrefs() { prefsSubs.slice().forEach((fn) => fn()); }
 
 // Gender coding holds ON and unchanging so it never triggers its own re-render.
-window.vaGenderPrefs = { effective: () => true, subscribe: () => () => {} };
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
 
-for (const p of paths) {
-  const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
-  window.document.body.appendChild(s);
-}
+const {studio} = require(appDir + '/studio/studio.ts');
 
 const metric = (key, label, value, unit) => ({
   key, label, category: 'primary', value, unit,
   formatted_value: value + ' ' + unit, classification: 'feminine',
   tooltip: '', extras: {},
 });
-window.VocalAnalyzerStudio.render({
+studio.render({
   metrics: [
     metric('f0', 'Median pitch', 200, 'Hz'),
     metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
@@ -293,15 +289,8 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     harness.write_text(_RESONANCE_UNIT_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    scripts = [
-        STATIC_DIR / "dom-helpers.js",
-        STATIC_DIR / "descriptors.js",
-        STATIC_DIR / "settings-logic.js",
-        STATIC_DIR / "studio-logic.js",
-        STATIC_DIR / "studio.js",
-    ]
     result = subprocess.run(
-        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        ["node", "--import", "tsx", str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -324,4 +313,3 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
         "a same-unit prefs notification rebuilt Studio — the lastResonanceUnit "
         "guard is not short-circuiting the re-render"
     )
-

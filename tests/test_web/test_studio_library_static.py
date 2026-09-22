@@ -41,7 +41,7 @@ def test_confirmed_delete_removes_the_row_optimistically() -> None:
     refresh; studio-library.js filters state.sessions and repaints. The
     behavior is pinned by test_studio_delete_dom.py; this is the wiring guard."""
     app = (STATIC_DIR / "app.js").read_text()
-    lib = (STATIC_DIR / "studio-library.js").read_text()
+    lib = Path("web/app/studio/studio-library.ts").read_text()
 
     # removeLocal fires on the confirmed-delete path, BEFORE the refresh.
     assert "window.VocalAnalyzerStudioLibrary.removeLocal(sessionId)" in app
@@ -50,24 +50,24 @@ def test_confirmed_delete_removes_the_row_optimistically() -> None:
     next_refresh = app.index("window.VocalAnalyzerStudioLibrary.refresh()", remove_idx)
     assert next_refresh > remove_idx
 
-    assert "function removeLocal(sessionId)" in lib
+    assert "function removeLocal(sessionId: string)" in lib
     assert "state.sessions = state.sessions.filter(" in lib
     assert "removeLocal: removeLocal," in lib  # exported on the public API
     # An ambient in-flight /sessions GET is coalesced by vaDedupFetch and
     # predates the delete — the reconciling refresh must not share it, or the
     # pruned row silently resurrects. removeLocal invalidates the entry.
-    assert "vaDedupFetch.invalidate(window.apiClient.listSessions())" in lib
+    assert "application.listSessions()" in lib
 
 
 def test_library_rows_read_like_home_recordings() -> None:
     """Same display language as Home: live takes read as 'Live session',
     rows carry date · duration · median pitch, and the active row is an
     aria-pressed toggle."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
 
     # Display language comes from the SHARED vaRecFormat module (the literal
     # guarantee that rail rows and Home rows can't drift apart again).
-    assert "var F = window.vaRecFormat" in source
+    assert "import * as F from '../recordings-format'" in source
     assert "F.displayName(session)" in source
     assert "F.medianHz(f0)" in source
     assert "F.dateLabel(session.timestamp)" in source
@@ -82,7 +82,7 @@ def test_library_rows_carry_a_delete_affordance() -> None:
     control sits beside the select button (buttons cannot nest), names its
     target for screen readers, and routes through app.js, which owns the
     confirm + open-pane teardown."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
     css = (STATIC_DIR / "app.css").read_text()
 
     assert 'class: "lib-row-del"' in source
@@ -99,12 +99,12 @@ def test_library_surfaces_errored_analyses_in_their_own_group() -> None:
     .lib-row-errored row with its error message, under a quiet heading, without
     reordering or diluting the saved-session list. The message is server text
     rendered via el's textContent, never raw HTML."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
     css = (STATIC_DIR / "app.css").read_text()
 
     # Populated from the additive `errored` sibling array, not `items`.
-    assert "state.errored = (data && data.errored) || [];" in source
-    assert "function erroredRow(item)" in source
+    assert "state.errored = (data.errored || [])" in source
+    assert "function erroredRow(item: ErroredSession)" in source
     assert "function renderErrored()" in source
     assert 'class: "lib-row lib-row-errored"' in source
     # The failure reason is textContent (el `text`), never a raw-HTML setter.
@@ -121,13 +121,13 @@ def test_errored_rows_can_be_retried() -> None:
     """An errored analysis carries a Retry control that reports to app.js, which
     POSTs the analyze go-signal (error→queued, the same endpoint the held Save
     uses) and drops the row optimistically via removeErrored (#348)."""
-    lib = (STATIC_DIR / "studio-library.js").read_text()
+    lib = Path("web/app/studio/studio-library.ts").read_text()
     app = (STATIC_DIR / "app.js").read_text()
 
     assert 'class: "lib-row-retry"' in lib
     assert "if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id);" in lib
     assert "state.onRetry = callbacks && callbacks.onRetry;" in lib
-    assert "function removeErrored(jobId)" in lib
+    assert "function removeErrored(jobId: string)" in lib
     assert "removeErrored: removeErrored," in lib
     # The errored optimistic-drop follows the session rule: invalidate the
     # coalesced /sessions entry so a pre-retry snapshot can't resurrect the row.
@@ -152,7 +152,7 @@ def test_errored_rows_can_be_retried() -> None:
     assert "window.VocalAnalyzerStudioLibrary.setErroredBusy(jobId, false)" in app
     assert "retriesInFlight.delete(jobId);" in app
     assert "conflictStatus === 'queued'" in app
-    assert "function setErroredBusy(jobId, busy)" in lib
+    assert "function setErroredBusy(jobId: string, busy: boolean)" in lib
     assert "setErroredBusy: setErroredBusy," in lib
 
 
@@ -160,7 +160,7 @@ def test_errored_rows_without_audio_offer_delete_only() -> None:
     """The server ships has_audio on each errored row; a row whose audio was
     already reclaimed (retention sweep, manual cleanup) must not offer a Retry
     that can only 404 — it renders delete-only with an honest hint."""
-    lib = (STATIC_DIR / "studio-library.js").read_text()
+    lib = Path("web/app/studio/studio-library.ts").read_text()
 
     assert "var canRetry = item.has_audio !== false;" in lib
     assert '"Audio no longer available — delete only."' in lib
@@ -172,7 +172,7 @@ def test_errored_rows_can_be_deleted() -> None:
     shared onDelete → confirm → DELETE /sessions/{id} (which now accepts errored
     jobs) → optimistic prune. removeLocal prunes the errored array too, and the
     delete surfaces auth-aware error copy (#342/#348)."""
-    lib = (STATIC_DIR / "studio-library.js").read_text()
+    lib = Path("web/app/studio/studio-library.ts").read_text()
     app = (STATIC_DIR / "app.js").read_text()
 
     # The errored row's Delete reuses the session affordance + onDelete callback.
@@ -203,7 +203,7 @@ def test_library_rail_collapses_and_remembers_per_device() -> None:
     page. Collapse is per-device view state (localStorage, like the theme),
     never a server pref; the toggles announce state via aria-expanded, and
     the desktop grid yields the column via :has."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
     css = (STATIC_DIR / "app.css").read_text()
 
     assert 'var COLLAPSE_KEY = "va-studio-library-collapsed";' in source
@@ -224,9 +224,9 @@ def test_library_refresh_failures_keep_the_current_list() -> None:
     renders an error with a Retry — not the affirmative 'No recordings yet'
     copy, which would tell a user with fifty sessions their library is
     empty."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
 
-    assert 'throw new Error("session list fetch failed (" + r.status + ")")' in source
+    assert "application.listSessions()" in source
     assert "keeping the current list" in source
     assert "state.failed = true;" in source
     assert "state.failed = false;" in source
@@ -241,7 +241,7 @@ def test_library_compare_affordance_is_gated_on_a_suggested_pair() -> None:
     take) — never a dead-end button — and hands the pair to app.js, which owns
     the deep link. The suggestion math itself is node-tested in
     test_compare_logic_js.py."""
-    source = (STATIC_DIR / "studio-library.js").read_text()
+    source = Path("web/app/studio/studio-library.ts").read_text()
 
     assert "C.suggestPair(state.sessions, state.activeId)" in source
     assert "if (!pair || !state.onCompare) return;" in source

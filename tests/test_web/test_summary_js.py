@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-SUMMARY_JS_PATH = Path("src/vocal_analyzer/web/static/summary.js")
+from .ts_source import javascript_source
+
+SUMMARY_JS_PATH = Path("web/app/studio/summary.ts")
 
 # Every API that parses a string as HTML — the whole XSS class, not just the
 # one spelling of it. Kept in sync with the equivalent guard in
@@ -142,8 +144,8 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
 
 def _run_build_summary(payload_literal: str) -> dict:
-    source = SUMMARY_JS_PATH.read_text()
-    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    source = javascript_source(SUMMARY_JS_PATH)
+    build_summary_source = _extract_function_source(source, "function buildSummary(input)")
     # PRIMARY_METRIC_TARGETS lives at module scope; pull it in alongside
     # buildSummary so the harness has the same lookup table the production
     # script uses.
@@ -172,8 +174,8 @@ def _run_build_summary_capturing_error(payload_literal: str) -> str:
     the production code stopped throwing, both of which deserve a
     visible diagnostic instead of an opaque downstream assertion.
     """
-    source = SUMMARY_JS_PATH.read_text()
-    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    source = javascript_source(SUMMARY_JS_PATH)
+    build_summary_source = _extract_function_source(source, "function buildSummary(input)")
     metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
     harness = _build_summary_test_harness(
         f"{metrics_decl}\n{build_summary_source}",
@@ -262,7 +264,7 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
 
 @pytest.mark.requires_node
 def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -391,7 +393,7 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     so switching sibilant methods changed the numbers with no visible
     signal that the method or confidence changed.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -501,7 +503,7 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
     metric sits at full ``high`` with no caveats; the chip must only
     appear when extras opt in to it.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -573,7 +575,7 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
 
 @pytest.mark.requires_node
 def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(
         source,
         "function renderEvidenceStatus(container, evidenceStatus)",
@@ -671,7 +673,7 @@ def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
 
 @pytest.mark.requires_node
 def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
 
     script = textwrap.dedent(
@@ -738,7 +740,7 @@ def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> Non
     DOMParser keeps the injection scoped to actual SVG nodes — it's the
     safer pattern even though SVG content from the server is trusted.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
 
     # The helper must use DOMParser, never any string-parsed-as-HTML sink.
@@ -768,7 +770,7 @@ def test_inject_svg_logs_every_failure_path() -> None:
     Both failure paths must now log to console.error so a regression is
     one devtools-open away from being diagnosed.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
 
     # Both the parser-error path and the thrown-exception path must log.
@@ -779,7 +781,7 @@ def test_inject_svg_logs_every_failure_path() -> None:
 
 @pytest.mark.requires_node
 def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderDetailList(container, metrics)")
 
     script = textwrap.dedent(
@@ -950,7 +952,7 @@ def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> Non
     link to the corresponding docs page; absent ``docsUrl`` the tile
     must render as before without the link.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
 
     script = textwrap.dedent(

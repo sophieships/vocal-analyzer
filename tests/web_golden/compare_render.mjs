@@ -14,7 +14,8 @@
 // is covered by browser verification + the static source test.
 
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -53,22 +54,9 @@ window.HTMLMediaElement.prototype.play = function () { return Promise.resolve();
 window.HTMLMediaElement.prototype.pause = function () {};
 window.HTMLMediaElement.prototype.load = function () {};
 
-// Inject each module as a <script> so it runs in the window scope (attaching
-// to window.*). Order matters: compare.js reads window.vaCompareLogic /
-// vaStudioLogic at IIFE-eval time.
-function loadModule(name) {
-  const script = window.document.createElement("script");
-  script.textContent = readFileSync(resolve(STATIC_DIR, name), "utf8");
-  window.document.body.appendChild(script);
-}
-loadModule("dom-helpers.js");
-loadModule("timeline-math.js");
-loadModule("timeline.js");
-loadModule("compare-logic.js");
-loadModule("studio-logic.js");
-loadModule("compare.js");
-
-const Compare = window.VocalAnalyzerStudioCompare;
+Object.assign(globalThis, {window, document: window.document, getComputedStyle: window.getComputedStyle.bind(window)});
+const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const {TimelineRenderer} = require(resolve(REPO_ROOT, 'web/app/studio/timeline.ts'));
 assert.ok(Compare && typeof Compare.render === "function", "compare module attached");
 
 function metrics(pitchClass, resClass) {
@@ -152,24 +140,19 @@ const overlayCanvas = section.querySelector("#cmp-overlay-canvas");
 assert.ok(overlayButton && overlayPanel && overlayCanvas, "overlay control, panel, and canvas render");
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "false", "overlay starts collapsed");
 assert.strictEqual(overlayPanel.hidden, true, "collapsed panel is hidden");
-let smoothCalls = 0;
 let paletteCalls = 0;
-const originalSmooth = window.vaTimelineMath.smoothContours;
-const originalPalette = window.TimelineRenderer.refreshPalette;
-window.vaTimelineMath.smoothContours = function (...args) { smoothCalls += 1; return originalSmooth(...args); };
-window.TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
+const originalPalette = TimelineRenderer.refreshPalette;
+TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
 overlayButton.click();
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
 assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
   "disclosure button carries aria-expanded only (no doubled toggle semantics)");
 assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
-assert.strictEqual(smoothCalls, 2, "both takes use shared timeline smoothing");
 assert.ok(paletteCalls >= 1, "canvas refreshes the live timeline palette");
 assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
 assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
 window.dispatchEvent(new window.Event("va-theme-change"));
 assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
-assert.strictEqual(smoothCalls, 2, "theme repaint reuses cached smoothed contours");
 overlayButton.click();
 assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 

@@ -13,7 +13,8 @@
 //
 // Usage: node studio_errored.mjs   (no args; prints "OK" on success)
 
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert";
@@ -24,16 +25,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
-function readStatic(name) {
-  return readFileSync(resolve(STATIC_DIR, name), "utf8");
-}
 
 const html = `<!doctype html><html><body>
   <div id="studio-library"></div>
-  <script>${readStatic("dedup-fetch.js")}</script>
-  <script>${readStatic("dom-helpers.js")}</script>
-  <script>${readStatic("recordings-format.js")}</script>
-  <script>${readStatic("studio-library.js")}</script>
 </body></html>`;
 
 const virtualConsole = new VirtualConsole();
@@ -62,6 +56,15 @@ const dom = new JSDOM(html, {
 });
 
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
+console.warn = (...args) => warnings.push(args.map(String).join(' '));
+const {installApplication, application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.ts'));
+installApplication({...application, listSessions: async (cursor) => {
+  const response = await fetchImpl('/api/v1/sessions' + (cursor ? '?cursor=' + cursor : ''));
+  if (!response.ok) throw new Error('Session list failed');
+  return response.json();
+}});
+const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function erroredRows() {
   return Array.from(window.document.querySelectorAll(".lib-row-errored")).map((r) =>
@@ -102,7 +105,6 @@ function errored(id, message) {
 }
 
 async function main() {
-  const Lib = window.VocalAnalyzerStudioLibrary;
   assert.ok(Lib, "library module booted");
 
   const retried = [];

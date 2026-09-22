@@ -1,10 +1,22 @@
+import {application} from '../application/bootstrap';
+import {methodMismatches} from './compare-logic';
+import type {SessionSummary} from '../application/generated';
+interface HistoryCallbacks {onLoad: (id: string) => void; onRerun: (id: string) => void; onExportJson: (id: string, name: string) => void; onDownloadAudio: (id: string, name: string) => void; onDelete: (id: string) => void}
 /**
  * Sidebar history panel — lists persisted sessions with load / rerun / delete.
  */
 
 // eslint-disable-next-line no-unused-vars
 export class HistorySidebar {
-  constructor(listEl, emptyEl, callbacks) {
+  private _listEl: HTMLElement;
+  private _emptyEl: HTMLElement;
+  private _sessions: SessionSummary[];
+  private _onLoad: HistoryCallbacks["onLoad"];
+  private _onRerun: HistoryCallbacks["onRerun"];
+  private _onExportJson: HistoryCallbacks["onExportJson"];
+  private _onDownloadAudio: HistoryCallbacks["onDownloadAudio"];
+  private _onDelete: HistoryCallbacks["onDelete"];
+  constructor(listEl: HTMLElement, emptyEl: HTMLElement, callbacks: HistoryCallbacks) {
     this._listEl = listEl;
     this._emptyEl = emptyEl;
     this._onLoad = callbacks.onLoad;
@@ -18,15 +30,9 @@ export class HistorySidebar {
   async refresh() {
     try {
       const sessions = [];
-      let cursor = null;
+      let cursor: string | null = null;
       do {
-        const resp = await fetch(window.apiClient.listSessions(cursor));
-        if (!resp.ok) {
-          console.warn('History refresh failed:', resp.status, resp.statusText);
-          this._showUnavailable();
-          return;
-        }
-        const payload = await resp.json();
+        const payload = await application.listSessions(cursor || undefined);
         const items = Array.isArray(payload) ? payload : payload.items;
         sessions.push(...(items || []));
         cursor = Array.isArray(payload) ? null : payload.next_cursor;
@@ -80,7 +86,7 @@ export class HistorySidebar {
 
       info.appendChild(name);
       info.appendChild(time);
-      const changed = previous ? window.vaCompareLogic.methodMismatches(previous, session) : [];
+      const changed = previous ? methodMismatches(previous, session) : [];
       if (changed.length) {
         const notice = document.createElement('span');
         notice.className = 'history-item-time';
@@ -139,11 +145,11 @@ export class HistorySidebar {
     }
   }
 
-  _formatTime(iso) {
+  _formatTime(iso: string) {
     try {
       const d = new Date(iso);
       const now = new Date();
-      const diff = now - d;
+      const diff = now.getTime() - d.getTime();
       if (diff < 60000) return 'just now';
       if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
       if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';

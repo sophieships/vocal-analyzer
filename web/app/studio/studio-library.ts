@@ -1,3 +1,11 @@
+import {application} from '../application/bootstrap';
+import type {SessionSummary} from '../application/generated';
+import {el} from '../dom-helpers';
+import * as F from '../recordings-format';
+import * as C from './compare-logic';
+interface ErroredSession { id: string; timestamp?: string; filename?: string; label?: string; error?: string; has_audio?: boolean }
+export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void }
+interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
 /*
  * Studio library rail — the scrollable session list beside the analysis pane.
  *
@@ -7,11 +15,8 @@
  * DOM is built with createElement/textContent (security hook). app.js calls
  * init() once at boot and refresh()/setActive() as sessions change.
  */
-(function () {
-  "use strict";
 
   var host = document.getElementById("studio-library");
-  if (!host) return;
 
   // Collapse is per-device view state (like the theme), not a server pref.
   var COLLAPSE_KEY = "va-studio-library-collapsed";
@@ -24,23 +29,23 @@
     }
   }
 
-  var state = {
+  var state: LibraryState = {
     sessions: [],
     errored: [],
     // job id -> true while a retry/delete request for that errored row is in
     // flight; the row's controls disable so a double-click can't double-submit.
     busy: {},
     activeId: null,
-    onSelect: null,
-    onDelete: null,
-    onCompare: null,
-    onRetry: null,
+    onSelect: undefined,
+    onDelete: undefined,
+    onCompare: undefined,
+    onRetry: undefined,
     loaded: false,
     failed: false,
     collapsed: readCollapsed(),
   };
 
-  function setCollapsed(next) {
+  function setCollapsed(next: boolean) {
     state.collapsed = !!next;
     try {
       localStorage.setItem(COLLAPSE_KEY, state.collapsed ? "1" : "0");
@@ -52,13 +57,11 @@
 
   // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
   // so the call sites below stay untouched.
-  var el = window.vaDom.el;
 
   // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
   // comes from the shared vaRecFormat module — same words as Home's rows.
-  var F = window.vaRecFormat;
 
-  function row(session) {
+  function row(session: SessionSummary) {
     var meta = [];
     var when = F.dateLabel(session.timestamp);
     if (when) meta.push(when);
@@ -101,7 +104,7 @@
   // Home's inflight map is page-session-only and the done-list excludes it,
   // #348) instead of a selectable session. The message is server text rendered
   // via textContent (el's `text`), never raw HTML.
-  function erroredRow(item) {
+  function erroredRow(item: ErroredSession) {
     var name = F.displayName(item);
     var when = F.dateLabel(item.timestamp);
     // A retry needs the stored audio; the server says up front when it is gone
@@ -169,6 +172,7 @@
   // quiet heading, so errored takes are visible without reordering or diluting
   // the saved-session list (#348).
   function renderErrored() {
+    if (!host) return;
     if (!state.errored.length) return;
     host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
     var list = el("div", { class: "lib-list", attrs: { role: "list" } });
@@ -179,6 +183,7 @@
   }
 
   function render() {
+    if (!host) return;
     while (host.firstChild) host.removeChild(host.firstChild);
     host.classList.toggle("collapsed", state.collapsed);
     if (state.collapsed) {
@@ -255,11 +260,11 @@
   // node-tested) and hand it to app.js, which owns the deep link. The button
   // only renders when a pair actually exists, so it can't offer a dead end.
   function syncCompareSlot() {
+    if (!host) return;
     var slot = host.querySelector(".lib-compare-slot");
     if (!slot) return; // collapsed / placeholder states carry no slot
     while (slot.firstChild) slot.removeChild(slot.firstChild);
-    var C = window.vaCompareLogic;
-    var pair = C ? C.suggestPair(state.sessions, state.activeId) : null;
+    const pair = C.suggestPair(state.sessions, state.activeId);
     if (!pair || !state.onCompare) return;
     slot.appendChild(el("button", {
       class: "btn-ghost rounded-lg px-3 h-8 text-xs mb-3 w-full",
@@ -268,32 +273,22 @@
         type: "button",
         title: "Hear two takes side by side — the open (or newest) take vs a similar earlier one",
       },
-      on: { click: function () { state.onCompare(pair.aId, pair.bId); } },
+      on: { click: function () { state.onCompare?.(pair.aId, pair.bId); } },
     }));
   }
 
   function refresh() {
-    // Shared with Home's loadSessions through the deduper: both refresh from
-    // the same events (boot, job done, delete), so one request serves both.
-    var listing = window.vaDedupFetch
-      ? window.vaDedupFetch.json(window.apiClient.listSessions())
-      : fetch(window.apiClient.listSessions()).then(function (r) {
-          if (!r.ok) throw new Error("session list fetch failed (" + r.status + ")");
-          return r.json();
-        });
-    return listing
+    return application.listSessions()
       .then(async function (data) {
         while (data.next_cursor) {
-          var response = await fetch(window.apiClient.listSessions(data.next_cursor));
-          if (!response.ok) throw new Error("session page fetch failed (" + response.status + ")");
-          var page = await response.json();
+          var page = await application.listSessions(data.next_cursor);
           data = Object.assign({}, data, { items: data.items.concat(page.items), next_cursor: page.next_cursor });
         }
         return data;
       })
       .then(function (data) {
         state.sessions = (data && data.items) || [];
-        state.errored = (data && data.errored) || [];
+        state.errored = (data.errored || []) as unknown as ErroredSession[];
         state.loaded = true;
         state.failed = false;
         render();
@@ -314,13 +309,8 @@
   // confirmed-gone row on screen (the keep-the-cache policy is for ambient
   // refreshes, not right after a destructive action the server acknowledged).
   // #347. A no-op if the id wasn't loaded here.
-  function removeLocal(sessionId) {
+  function removeLocal(sessionId: string) {
     if (!sessionId) return;
-    // An ambient /sessions GET already in flight is coalesced by vaDedupFetch;
-    // its response predates the delete, and the reconciling refresh() would
-    // SHARE that stale promise and resurrect this row. Invalidate the entry so
-    // post-delete reconciliation always fetches fresh.
-    if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
     delete state.busy[sessionId];
     var before = state.sessions.length + state.errored.length;
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
@@ -333,12 +323,9 @@
 
   // Optimistically drop an errored row the user just retried (the job is
   // re-queued and no longer errored), so it leaves the group immediately; the
-  // reconciling refresh() then agrees. Invalidate the coalesced /sessions entry
-  // so that reconciliation can't SHARE a pre-retry snapshot and resurrect the
-  // row (#347, same rule as the session removeLocal). A no-op for unknown ids.
-  function removeErrored(jobId) {
+  // reconciling refresh() then agrees. A no-op for unknown ids.
+  function removeErrored(jobId: string) {
     if (!jobId) return;
-    if (window.vaDedupFetch) window.vaDedupFetch.invalidate(window.apiClient.listSessions());
     delete state.busy[jobId];
     var before = state.errored.length;
     state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
@@ -348,14 +335,15 @@
   // Mark an errored row's controls busy (disabled) while its retry/delete
   // request is outstanding; app.js clears the flag on failure, and success
   // paths clear it via removeErrored/removeLocal.
-  function setErroredBusy(jobId, busy) {
+  function setErroredBusy(jobId: string, busy: boolean) {
     if (!jobId) return;
     if (busy) state.busy[jobId] = true;
     else delete state.busy[jobId];
     render();
   }
 
-  function setActive(sessionId) {
+  function setActive(sessionId: string | null) {
+    if (!host) return;
     var changed = state.activeId !== (sessionId || null);
     state.activeId = sessionId || null;
     var rows = host.querySelectorAll(".lib-row");
@@ -372,8 +360,8 @@
     if (changed) syncCompareSlot();
   }
 
-  window.VocalAnalyzerStudioLibrary = {
-    init: function (callbacks) {
+  export const studioLibrary = {
+    init: function (callbacks: LibraryCallbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
       state.onDelete = callbacks && callbacks.onDelete;
       state.onCompare = callbacks && callbacks.onCompare;
@@ -387,4 +375,3 @@
     setErroredBusy: setErroredBusy,
     setActive: setActive,
   };
-})();

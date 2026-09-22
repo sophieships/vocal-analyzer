@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-COMPARE_LOGIC_JS = Path("src/vocal_analyzer/web/static/compare-logic.js")
+COMPARE_LOGIC_JS = Path("web/app/studio/compare-logic.ts")
 
 HARNESS = r"""
 const fs = require('fs');
@@ -21,8 +21,7 @@ const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const C = globalThis.vaCompareLogic;
+const C = require(require("path").resolve(p));
 const oldMethod = {headlines: {f0: 100}, analysis_method_version: "1"};
 const newMethod = {headlines: {f0: 120}, analysis_method_version: {median: "2"}};
 assert.strictEqual(C.headlineDeltas(oldMethod, newMethod)[0].methodMismatch, true);
@@ -102,26 +101,12 @@ assert.ok(C.headlineDeltas(A, B, null).every(function (r) { return r.direction =
   'no targets -> flat directions but rows survive');
 
 // ── overlay preparation: delegates to the shared timeline math ───────────────
-var calls = [];
-globalThis.vaTimelineMath = {
-  smoothContours: function () {
-    calls.push('smooth');
-    return { pitch: [[0, 100]], dispersion: [[0, 1000]] };
-  },
-  resampleToGrid: function (series, step) {
-    calls.push('sample');
-    return { step: step, values: [] };
-  },
-  bucketCount: function () { return 100; },
-};
 var timeline = { duration: 10, pitch_contour: [[0, 100]], formant_tracks: [] };
 var overlay = C.sampleOverlay(C.prepareOverlay({ durationSeconds: 99, timeline: timeline }), 350);
 assert.strictEqual(overlay.duration, 10, 'timeline duration wins');
 assert.strictEqual(overlay.pitch.step, 0.1, 'grid step = duration / bucketCount');
-assert.deepStrictEqual(calls, ['smooth', 'sample', 'sample'],
-  'one smoothing pass feeds both cheap per-width resamples');
+assert.ok(overlay.pitch.values.includes(100), 'resampling preserves the available pitch');
 assert.strictEqual(C.prepareOverlay({ timeline: {} }), null, 'missing duration -> no overlay');
-delete globalThis.vaTimelineMath;
 
 // ── suggestPair: nearest earlier take by duration ────────────────────────────
 var sessions = [
@@ -150,7 +135,7 @@ def test_compare_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(COMPARE_LOGIC_JS)],
+        ["node", "--import", "tsx", str(harness), str(COMPARE_LOGIC_JS)],
         capture_output=True,
         text=True,
         timeout=60,

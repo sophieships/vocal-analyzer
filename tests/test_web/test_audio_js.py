@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-AUDIO_JS_PATH = Path("src/vocal_analyzer/web/static/audio.js")
+from .ts_source import javascript_source
+
+AUDIO_JS_PATH = Path("web/app/studio/audio.ts")
 
 
 def _extract_class_source(source: str, class_name: str) -> str:
@@ -47,7 +49,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
     supported), fires the error event, and asserts the rejection message
     is the format-specific string, not the timeout fallback.
     """
-    source = AUDIO_JS_PATH.read_text()
+    source = javascript_source(AUDIO_JS_PATH)
     class_source = _extract_class_source(source, "AudioController")
 
     script = textwrap.dedent(
@@ -161,7 +163,7 @@ def test_audio_load_error_preserves_format_specific_message_across_teardown() ->
 @pytest.mark.requires_node
 def test_audio_load_resolves_on_loadedmetadata_without_waiting_for_canplay() -> None:
     """Metadata is enough for duration/seeking; canplay can lag on long WAVs."""
-    source = AUDIO_JS_PATH.read_text()
+    source = javascript_source(AUDIO_JS_PATH)
     class_source = _extract_class_source(source, "AudioController")
 
     script = textwrap.dedent(

@@ -5,7 +5,14 @@
  * for synchronising the timeline cursor.
  */
 
-class AudioController {
+export class AudioController {
+  private _audio: HTMLAudioElement;
+  private _playing: boolean;
+  private _speed: number;
+  private _duration: number;
+  private _onTimeUpdate: ((time: number) => void) | null;
+  private _onEnded: (() => void) | null;
+  private _rafId: number | null;
   constructor() {
     this._audio = new Audio();
     this._audio.crossOrigin = 'anonymous';
@@ -28,10 +35,10 @@ class AudioController {
   }
 
   /** Load audio metadata from a URL (e.g. /api/v1/jobs/{jobId}). */
-  load(url, timeoutMs = 10000) {
-    return new Promise((resolve, reject) => {
+  load(url: string, timeoutMs = 10000) {
+    return new Promise<void>((resolve, reject) => {
       let settled = false;
-      let timeoutId = null;
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
       const cleanup = () => {
         this._audio.removeEventListener('loadedmetadata', onReady);
@@ -39,7 +46,7 @@ class AudioController {
         if (timeoutId !== null) clearTimeout(timeoutId);
       };
 
-      const finish = (fn) => {
+      const finish = (fn: () => void) => {
         if (settled) return;
         settled = true;
         cleanup();
@@ -121,12 +128,12 @@ class AudioController {
     return true;
   }
 
-  seek(time) {
+  seek(time: number) {
     this._audio.currentTime = Math.max(0, Math.min(time, this._duration));
     if (this._onTimeUpdate) this._onTimeUpdate(this._audio.currentTime);
   }
 
-  setSpeed(speed) {
+  setSpeed(speed: number) {
     this._speed = speed;
     this._audio.playbackRate = speed;
   }
@@ -139,8 +146,8 @@ class AudioController {
     return next;
   }
 
-  onTimeUpdate(fn) { this._onTimeUpdate = fn; }
-  onEnded(fn) { this._onEnded = fn; }
+  onTimeUpdate(fn: (time: number) => void) { this._onTimeUpdate = fn; }
+  onEnded(fn: () => void) { this._onEnded = fn; }
 
   _startAnimationLoop() {
     const loop = () => {
@@ -162,7 +169,7 @@ class AudioController {
     const error = this._audio.error;
     if (!error) return 'Audio loading timed out.';
 
-    const messages = {
+    const messages: Record<number, string> = {
       1: 'Audio loading was aborted.',
       2: 'A network error interrupted audio loading.',
       3: 'Audio decoding failed.',
@@ -173,5 +180,4 @@ class AudioController {
   }
 }
 
-// Export as global
-window.AudioController = AudioController;
+

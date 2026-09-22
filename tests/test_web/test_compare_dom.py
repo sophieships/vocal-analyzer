@@ -62,7 +62,7 @@ def _require_runtime() -> None:
 def test_compare_view_renders() -> None:
     _require_runtime()
     proc = subprocess.run(
-        ["node", str(HARNESS_ENTRYPOINT)],
+        ["node", "--import", "tsx", str(HARNESS_ENTRYPOINT)],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,

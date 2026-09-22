@@ -1,3 +1,19 @@
+import * as C from './compare-logic';
+import * as L from './studio-logic';
+import {el} from '../dom-helpers';
+import {genderPrefs as G} from '../gender-prefs';
+import {niceTicks} from './timeline-math';
+import {TimelineRenderer as TR} from './timeline';
+import type {Band, CompareModel} from './types';
+type TakeKey = 'a' | 'b';
+type OverlaySeries = ReturnType<typeof C.sampleOverlay>;
+type OverlayGrid = NonNullable<OverlaySeries>['pitch'];
+type OverlayPalette = typeof TR.TL;
+interface CompareState {
+  model: CompareModel; audios: Record<TakeKey, HTMLAudioElement>; activeKey: TakeKey;
+  overlay?: CompareOverlay; playBtn?: HTMLButtonElement; timeEl?: HTMLElement; fillEl?: HTMLElement;
+  switchBtns?: Partial<Record<TakeKey, HTMLButtonElement>>;
+}
 /*
  * Studio A/B compare view — the "make progress audible" surface.
  *
@@ -15,25 +31,20 @@
  * overlay, and each take's verdict line.
  *
  * DOM is built with createElement/textContent/setAttribute (security hook);
- * the pure pairing + delta math lives in compare-logic.js (window.vaCompareLogic)
+ * the pure pairing + delta math lives in compare-logic.ts
  * and is node-tested without a DOM.
  */
-(function () {
-  "use strict";
 
-  var C = window.vaCompareLogic;
-  var L = window.vaStudioLogic;
 
   // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
   // so the call sites below stay untouched.
-  var el = window.vaDom.el;
 
-  function fmt(value, digits) {
+  function fmt(value: number | null | undefined, digits?: number) {
     if (value == null || isNaN(value)) return "—";
     return Number(value).toFixed(digits == null ? 0 : digits);
   }
 
-  function formatClock(seconds) {
+  function formatClock(seconds: number | null | undefined) {
     if (seconds == null || isNaN(seconds)) return "00:00";
     var m = Math.floor(seconds / 60);
     var s = Math.floor(seconds % 60);
@@ -42,27 +53,27 @@
 
   // Module state: the mounted container + the active model, so isActive()/
   // involves() can answer app.js's delete + route bookkeeping.
-  var host = null;
-  var state = null; // { model, audios: {a, b}, activeKey, ... }
+  var host: HTMLElement | null = null;
+  var state: CompareState | null = null; // { model, audios: {a, b}, activeKey, ... }
 
-  function valuesFromGrid(grid) {
-    return grid && grid.values ? grid.values.filter(function (v) { return v != null && !isNaN(v); }) : [];
+  function valuesFromGrid(grid: OverlayGrid | null | undefined) {
+    return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
   }
 
-  function targetFor(model, key) {
+  function targetFor(model: CompareModel, key: string) {
     var band = model && model.targets && model.targets[key];
     return band && band.low != null && band.high != null ? band : null;
   }
 
-  function boundsFor(model, laneKey, gridA, gridB, target) {
+  function boundsFor(model: CompareModel, laneKey: string, gridA: OverlayGrid | null | undefined, gridB: OverlayGrid | null | undefined, target: Band | null | undefined) {
     var rangeKey = laneKey === "pitch" ? "pitch" : "formant_dispersion";
     var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
     // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
     // side's copy covers both takes.
     var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
-    var range = laneKey === "pitch" ? side[rangeKey] : null;
+    const range = laneKey === "pitch" ? side[rangeKey] : null;
     if (range) {
-      ["masculine", "androgynous", "feminine"].forEach(function (name) {
+      (["masculine", "androgynous", "feminine"] as const).forEach(function (name) {
         var band = range[name];
         if (band && band.low != null) vals.push(Number(band.low));
         if (band && band.high != null) vals.push(Number(band.high));
@@ -77,7 +88,18 @@
     return { low: lo - pad, high: hi + pad };
   }
 
-  function CompareOverlay(canvas, model) {
+  class CompareOverlay {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+  model: CompareModel;
+  height: number;
+  plotX: number;
+  width = 0;
+  _resizePending: boolean;
+  _destroyed: boolean;
+  prepared: {a: ReturnType<typeof C.prepareOverlay>; b: ReturnType<typeof C.prepareOverlay>};
+  _onWindowChange: () => void;
+  constructor(canvas: HTMLCanvasElement, model: CompareModel) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.model = model;
@@ -94,7 +116,7 @@
     window.addEventListener("va-theme-change", this._onWindowChange);
   }
 
-  CompareOverlay.prototype.destroy = function () {
+  destroy() {
     // No cancel bookkeeping: a frame already scheduled sees _destroyed and
     // no-ops (the single-session renderer handles teardown the same way).
     this._destroyed = true;
@@ -103,21 +125,22 @@
     window.removeEventListener("va-theme-change", this._onWindowChange);
   };
 
-  CompareOverlay.prototype._scheduleDraw = function () {
+  _scheduleDraw() {
     if (this._destroyed || this._resizePending) return;
     this._resizePending = true;
     var self = this;
     var schedule = typeof window.requestAnimationFrame === "function"
-      ? window.requestAnimationFrame.bind(window) : function (cb) { setTimeout(cb, 16); };
+      ? window.requestAnimationFrame.bind(window) : function (cb: FrameRequestCallback) { setTimeout(cb, 16); };
     schedule(function () {
       self._resizePending = false;
       if (!self._destroyed) self.draw();
     });
   };
 
-  CompareOverlay.prototype._stroke = function (grid, duration, scaleY, color) {
+  _stroke(grid: OverlayGrid | null | undefined, duration: number, scaleY: (value: number) => number, color: string) {
     if (!grid || !grid.values || !(duration > 0)) return;
-    var ctx = this.ctx;
+    const ctx = this.ctx;
+    if (!ctx) return;
     var plotW = this.width - this.plotX;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
@@ -137,12 +160,13 @@
     ctx.stroke();
   };
 
-  CompareOverlay.prototype._lane = function (lane, seriesA, seriesB, target, palette) {
-    var ctx = this.ctx;
-    var bounds = boundsFor(this.model, lane.key, seriesA && seriesA[lane.key], seriesB && seriesB[lane.key], target);
+  _lane(lane: {key: "pitch" | "dispersion"; y: number; h: number; label: string}, seriesA: OverlaySeries, seriesB: OverlaySeries, target: Band | null | undefined, palette: OverlayPalette) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const bounds = boundsFor(this.model, lane.key, seriesA && seriesA[lane.key], seriesB && seriesB[lane.key], target);
     if (!bounds) return;
     var self = this;
-    var scaleY = function (value) {
+    var scaleY = function (value: number) {
       return lane.y + lane.h - ((value - bounds.low) / (bounds.high - bounds.low)) * lane.h;
     };
 
@@ -165,7 +189,7 @@
       ctx.fillText("TARGET " + fmt(target.low) + "–" + fmt(target.high) + " Hz", this.width - 8, top + 4);
     }
 
-    var ticks = window.vaTimelineMath.niceTicks(bounds.low, bounds.high, 3);
+    var ticks = niceTicks(bounds.low, bounds.high, 3);
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
@@ -187,7 +211,7 @@
     if (seriesB) this._stroke(seriesB[lane.key], seriesB.duration, scaleY, palette.takeB);
   };
 
-  CompareOverlay.prototype.draw = function () {
+  draw() {
     if (!this.ctx || !this.canvas || this.canvas.hidden) return;
     var rect = this.canvas.getBoundingClientRect();
     var width = Math.max(280, Math.round(rect.width || this.canvas.clientWidth || 720));
@@ -198,7 +222,6 @@
     this.canvas.style.height = this.height + "px";
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    var TR = window.TimelineRenderer;
     if (TR && typeof TR.refreshPalette === "function") TR.refreshPalette();
     var palette = TR && TR.TL;
     if (!palette) return;
@@ -218,17 +241,19 @@
     );
   };
 
+  }
+
   function teardownAudio() {
     if (!state || !state.audios) return;
-    ["a", "b"].forEach(function (key) {
-      var au = state.audios[key];
+    (["a", "b"] as const).forEach(function (key) {
+      var au = state!.audios[key];
       if (!au) return;
       try { au.pause(); } catch (_e) { /* already gone */ }
       au.src = "";
     });
   }
 
-  function clear() {
+export function clear() {
     if (state && state.overlay) state.overlay.destroy();
     teardownAudio();
     if (host && host.parentNode) host.parentNode.removeChild(host);
@@ -236,19 +261,19 @@
     state = null;
   }
 
-  function isActive() { return !!state; }
+export function isActive() { return !!state; }
 
-  function involves(sessionId) {
+export function involves(sessionId: string) {
     if (!state || !state.model) return false;
     return state.model.a.id === sessionId || state.model.b.id === sessionId;
   }
 
   // ── one row of the headline delta table ─────────────────────────────────────
-  function deltaCell(value, digits) {
+  function deltaCell(value: number | null | undefined, digits?: number) {
     return el("td", { class: "cmp-num mono", text: value == null ? "—" : fmt(value, digits) });
   }
 
-  function deltaBadge(row) {
+  function deltaBadge(row: ReturnType<typeof C.headlineDeltas>[number]) {
     if (row.methodMismatch) return el("td", { class: "cmp-num text-fog2", text: "Method changed" });
     if (row.delta == null) return el("td", { class: "cmp-num mono text-fog2", text: "—" });
     var sign = row.delta > 0 ? "+" : "";
@@ -263,7 +288,7 @@
     });
   }
 
-  function deltaTable(model) {
+  function deltaTable(model: CompareModel) {
     var rows = C.headlineDeltas(model.a, model.b, model.targets);
     var body = el("tbody");
     rows.forEach(function (row) {
@@ -311,7 +336,7 @@
     }
   }
 
-  function setPlayIcon(playing) {
+  function setPlayIcon(playing: boolean) {
     if (state && state.playBtn) state.playBtn.textContent = playing ? "❙❙" : "▶";
   }
 
@@ -338,10 +363,10 @@
   // fraction of the take's duration, pause it, then seek the other take to the
   // same fraction and resume iff we were playing. Hearing the same *moment* in
   // both takes is the whole point of the switcher.
-  function switchTo(key) {
-    if (!state || key === state.activeKey) return;
+  function switchTo(key: TakeKey) {
+    if (!state || key === state!.activeKey) return;
     var cur = activeAudio();
-    var next = state.audios[key];
+    var next = state!.audios[key];
     var wasPlaying = !!(cur && !cur.paused);
     var frac = 0;
     if (cur && cur.duration > 0) frac = cur.currentTime / cur.duration;
@@ -358,30 +383,30 @@
 
   function syncSwitchButtons() {
     if (!state || !state.switchBtns) return;
-    ["a", "b"].forEach(function (key) {
-      var btn = state.switchBtns[key];
+    (["a", "b"] as const).forEach(function (key) {
+      var btn = state!.switchBtns![key];
       if (!btn) return;
-      var on = key === state.activeKey;
+      var on = key === state!.activeKey;
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
 
-  function buildAudio(model, key) {
+  function buildAudio(model: CompareModel, key: TakeKey) {
     var side = model[key];
     var au = document.createElement("audio");
     au.preload = "metadata";
     au.setAttribute("data-compare-audio", key);
     if (side.hasAudio && side.audioUrl) au.src = side.audioUrl;
-    au.addEventListener("timeupdate", function () { if (state && key === state.activeKey) updateTransport(); });
-    au.addEventListener("loadedmetadata", function () { if (state && key === state.activeKey) updateTransport(); });
-    au.addEventListener("ended", function () { if (state && key === state.activeKey) setPlayIcon(false); });
+    au.addEventListener("timeupdate", function () { if (state && key === state!.activeKey) updateTransport(); });
+    au.addEventListener("loadedmetadata", function () { if (state && key === state!.activeKey) updateTransport(); });
+    au.addEventListener("ended", function () { if (state && key === state!.activeKey) setPlayIcon(false); });
     return au;
   }
 
-  function transport(model) {
-    var switchBtns = {};
-    function switchButton(key, label) {
+  function transport(model: CompareModel) {
+    var switchBtns: Partial<Record<TakeKey, HTMLButtonElement>> = {};
+    function switchButton(key: TakeKey, label: string) {
       // Plain `.seg` buttons (like the timeline zoom control): the shared
       // `.seg button.on` styling marks the active take, toggled below.
       var btn = el("button", {
@@ -417,10 +442,10 @@
         },
       },
     });
-    state.playBtn = playBtn;
-    state.timeEl = timeEl;
-    state.fillEl = fillEl;
-    state.switchBtns = switchBtns;
+    state!.playBtn = playBtn;
+    state!.timeEl = timeEl;
+    state!.fillEl = fillEl;
+    state!.switchBtns = switchBtns;
     var noAudio = !model.a.hasAudio && !model.b.hasAudio;
     var bar = el("div", { class: "cmp-transport flex items-center gap-4", children: [
       playBtn,
@@ -438,9 +463,8 @@
     return bar;
   }
 
-  function takeCard(model, key) {
+  function takeCard(model: CompareModel, key: TakeKey) {
     var side = model[key];
-    var G = window.vaGenderPrefs;
     var coding = G && G.effective ? G.effective("studio") : true;
     var verdict = L ? L.verdictText(side.metrics || [], coding) : "";
     var meta = [key === "a" ? "Take A" : "Take B"];
@@ -454,11 +478,11 @@
     ] });
   }
 
-  function targetLabel(label, band) {
+  function targetLabel(label: string, band: Band | null | undefined) {
     return label + ": " + (band ? fmt(band.low) + "–" + fmt(band.high) + " Hz" : "not set");
   }
 
-  function overlayControl(model) {
+  function overlayControl(model: CompareModel) {
     var canvas = el("canvas", {
       class: "cmp-overlay-canvas w-full",
       attrs: {
@@ -501,7 +525,7 @@
         canvas.hidden = !opening;
         button.setAttribute("aria-expanded", opening ? "true" : "false");
         button.textContent = opening ? "Hide contour overlay" : "Show contour overlay";
-        if (opening) {
+        if (opening && state) {
           if (!state.overlay) state.overlay = new CompareOverlay(canvas, model);
           state.overlay.draw();
         }
@@ -519,7 +543,7 @@
     ] });
   }
 
-  function render(model) {
+export function render(model: CompareModel) {
     clear();
     host = el("section", {
       class: "reveal studio-compare pt-8 pb-8",
@@ -568,16 +592,15 @@
     return host;
   }
 
-  if (window.vaGenderPrefs && window.vaGenderPrefs.subscribe) {
-    window.vaGenderPrefs.subscribe(function () {
+  {
+    G.subscribe(function () {
       if (state) render(state.model);
     });
   }
 
-  window.VocalAnalyzerStudioCompare = {
+  export const compare = {
     render: render,
     clear: clear,
     isActive: isActive,
     involves: involves,
   };
-})();

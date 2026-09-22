@@ -1,23 +1,21 @@
+import type { Metric, Band, Targets, Ranges } from './types';
 /*
  * Pure logic for the Studio renderer — extracted from studio.js so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
  * evidence-tier mapping) is unit-testable without a DOM, and so the fallback
- * family map can be drift-checked against the Python registry. Attaches to
- * window in the browser / globalThis under Node (like descriptors.js).
+ * family map can be drift-checked against the Python registry.
  */
-(function (root) {
-  "use strict";
 
   // Recording metadata (the "Other" family) isn't shown as a metric bay; only
   // the four vocal families are, in this order.
-  var FAMILY_ORDER = ["Pitch", "Resonance", "Weight & quality", "Spectral & sibilants"];
+export const FAMILY_ORDER = ["Pitch", "Resonance", "Weight & quality", "Spectral & sibilants"];
 
   // Fallback family/default-by-key, mirroring the registry taxonomy
   // (_METRIC_FAMILIES / _FAMILY_DEFAULT_KEYS), used when a metric lacks the
   // server-supplied `family` field — i.e. sessions analyzed before the registry
   // started tagging families. A Python test drift-checks this against the
   // registry, so keep them in sync.
-  var FALLBACK_FAMILY = {
+export const FALLBACK_FAMILY: Record<string, string> = {
     f0: "Pitch", f0_tilt_coherence: "Pitch", pitch_expressiveness: "Pitch",
     f0_distribution: "Pitch", pitch_range: "Pitch", pitch_dynamism_quotient: "Pitch",
     percentage_voiced: "Pitch",
@@ -33,7 +31,7 @@
     sibilant_spread: "Spectral & sibilants", sibilant_skewness: "Spectral & sibilants",
     sibilant_kurtosis: "Spectral & sibilants",
   };
-  var FALLBACK_DEFAULT = {
+export const FALLBACK_DEFAULT: Record<string, string> = {
     Pitch: "f0", Resonance: "formant_dispersion",
     "Weight & quality": "hnr_db", "Spectral & sibilants": "alpha_ratio",
   };
@@ -41,7 +39,7 @@
   // Compact cell labels for sessions whose payloads predate the registry's
   // `short_label` field. Mirrors _SHORT_LABELS in metric_registry.py and is
   // drift-checked by a Python test, like FALLBACK_FAMILY.
-  var FALLBACK_SHORT_LABEL = {
+export const FALLBACK_SHORT_LABEL: Record<string, string> = {
     f0: "Median F0", f0_tilt_coherence: "F0 / tilt coherence",
     pitch_expressiveness: "Expressiveness", f0_distribution: "Distribution",
     pitch_range: "Pitch range", pitch_dynamism_quotient: "Dynamism (PDQ)",
@@ -59,12 +57,12 @@
     duration_seconds: "Duration", sample_rate: "Sample rate",
   };
 
-  function shortLabelOf(m) {
+export function shortLabelOf(m: Metric) {
     return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
   }
 
   // Evidence tier -> dot class + legend label.
-  var EVIDENCE = {
+export const EVIDENCE: Record<string, {cls: string; label: string}> = {
     "externally anchored": { cls: "ev-anchored", label: "Externally anchored" },
     "continuity-tested": { cls: "ev-continuity", label: "Continuity-tested" },
     "descriptive only": { cls: "ev-descriptive", label: "Descriptive" },
@@ -72,30 +70,31 @@
     "externally validated perception": { cls: "ev-perception", label: "Validated perception" },
   };
 
-  function byKey(metrics, key) {
+export function byKey(metrics: Metric[] | undefined, key: string) {
+    metrics = metrics || [];
     for (var i = 0; i < (metrics || []).length; i++) {
       if (metrics[i] && metrics[i].key === key) return metrics[i];
     }
     return null;
   }
 
-  function familyOf(m) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
-  function isLead(m) {
+export function familyOf(m: Metric) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
+export function isLead(m: Metric) {
     return m.is_family_default || FALLBACK_DEFAULT[familyOf(m)] === m.key;
   }
 
-  function lean(c) {
+export function lean(c: string | null | undefined) {
     if (c === "masculine") return "masculine-leaning";
     if (c === "feminine") return "feminine-leaning";
     if (c === "androgynous") return "androgynous";
     return null;
   }
-  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+export function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  function verdictText(metrics, codingOn) {
+export function verdictText(metrics: Metric[] | undefined, codingOn?: boolean | null) {
     if (codingOn === false) return "Tracking your voice — gender coding is off.";
-    var pc = (byKey(metrics, "f0") || {}).classification;
-    var rc = (byKey(metrics, "formant_dispersion") || {}).classification;
+    var pc = byKey(metrics, "f0")?.classification;
+    var rc = byKey(metrics, "formant_dispersion")?.classification;
     var parts = [];
     if (lean(pc)) parts.push(lean(pc) + " pitch");
     if (lean(rc)) parts.push(lean(rc) + " resonance");
@@ -107,15 +106,15 @@
   // target band is emphasized (amber in the renderer) — the eye lands on the
   // lever first. Without targets nothing is emphasized; without
   // classifications it falls back to the gender-off line, like verdictText.
-  function verdictParts(metrics, targets) {
+export function verdictParts(metrics: Metric[] | undefined, targets: Targets = {}) {
     targets = targets || {};
     var pitch = byKey(metrics, "f0");
     var disp = byKey(metrics, "formant_dispersion");
     var ps = pitch ? bandState(pitch.value, targets.pitch) : null;
     var rs = disp ? bandState(disp.value, targets.resonance) : null;
     var phrases = [];
-    var pc = lean((pitch || {}).classification);
-    var rc = lean((disp || {}).classification);
+    var pc = lean(pitch?.classification);
+    var rc = lean(disp?.classification);
     if (pc) phrases.push({ text: pc + " pitch", emphasis: !!(ps && ps.state !== "in") });
     if (rc) phrases.push({ text: rc + " resonance", emphasis: !!(rs && rs.state !== "in") });
     if (!phrases.length) {
@@ -138,7 +137,7 @@
   // meaning at display size); compound values (distributions, ranges) and
   // other units reuse the registry's formatted_value with the unit peeled
   // off, so the displayed precision can't drift from the other renderers.
-  function splitValueUnit(metric) {
+export function splitValueUnit(metric: Metric | null | undefined) {
     if (!metric) return null;
     var unit = metric.unit || "";
     var fv = metric.formatted_value || "";
@@ -156,16 +155,16 @@
 
   // Legacy payloads predate served expressiveness targets; keep the profile's
   // 3-6 ST default as a display-only fallback. Current payloads always win.
-  var EXPRESSIVENESS_FALLBACK = { low: 3, high: 6 };
+export const EXPRESSIVENESS_FALLBACK = { low: 3, high: 6 };
 
-  function targetOrLegacyFallback(targets, key, fallback) {
+export function targetOrLegacyFallback(targets: Targets | undefined, key: string, fallback: Band) {
     targets = targets || {};
     return Object.prototype.hasOwnProperty.call(targets, key) ? targets[key] : fallback;
   }
 
   // One-line cell captions for metrics without a target band — descriptive
   // context only (what the number is), never an invented threshold.
-  var CELL_CAPTIONS = {
+export const CELL_CAPTIONS: Record<string, string> = {
     percentage_voiced: "of frames",
     pitch_dynamism_quotient: "descriptive",
     pitch_range: "descriptive",
@@ -185,9 +184,9 @@
     num_voiced_frames: "frame count",
     speaker_similarity: "tracking cue",
   };
-  var FORMANT_TONES = { f1_median: "f1", f2_median: "f2", f3_median: "f3" };
+export const FORMANT_TONES: Record<string, string> = { f1_median: "f1", f2_median: "f2", f3_median: "f3" };
 
-  function describeDelta(st) {
+export function describeDelta(st: {state: string; delta: number}) {
     if (st.state === "in") return "in your target band";
     // A sub-half-Hz miss must not read "0 Hz below target" — say "just".
     var rounded = Math.round(st.delta);
@@ -198,7 +197,7 @@
   // Status caption for one bay cell -> {caption, tone?} or null (no caption).
   // Target-band deltas for the leads, including the editable expressiveness
   // continuity target; descriptive context for the rest.
-  function cellStatus(metric, targets) {
+export function cellStatus(metric: Metric, targets: Targets = {}) {
     targets = targets || {};
     if (metric.key === "f0") {
       var ps = bandState(metric.value, targets.pitch);
@@ -229,7 +228,7 @@
   // instead of one wrapping string -> {main: [{text, dim?}], caption} or null
   // for ordinary single-value metrics. Uses the structured extras when
   // present; without them the cell falls back to the formatted string.
-  function compactCell(metric) {
+export function compactCell(metric: Metric) {
     var x = metric.extras || {};
     if (metric.key === "f0_distribution" && x.p5_hz != null && x.p95_hz != null && metric.value != null) {
       var caption = "p5 · median · p95";
@@ -284,7 +283,7 @@
   // Fold jitter + shimmer into one display entry (prototype: a single
   // "JITTER / SHIMMER" cell). Evidence/tooltip ride on jitter's; both carry
   // the same descriptive tier.
-  function mergedJitterShimmer(jitter, shimmer) {
+export function mergedJitterShimmer(jitter: Metric, shimmer: Metric) {
     return {
       key: "jitter_shimmer",
       short_label: "Jitter / Shimmer",
@@ -303,7 +302,7 @@
   // percentages, or null when the metric has no band to draw. The display
   // span is the full reference range (same scale as the spectrum) so the
   // dot's position means the same thing everywhere.
-  function cellMeter(metric, targets, ranges) {
+export function cellMeter(metric: Metric | null | undefined, targets: Targets = {}, ranges: Ranges = {}) {
     if (!metric || metric.value == null) return null;
     targets = targets || {};
     ranges = ranges || {};
@@ -332,23 +331,23 @@
     if (!spec) return null;
     var span = spec.span.high - spec.span.low;
     if (!(span > 0) || spec.band.low == null || spec.band.high == null) return null;
-    function pct(v) {
-      return Math.max(0, Math.min(100, ((v - spec.span.low) / span) * 100));
+    function pct(v: number) {
+      return Math.max(0, Math.min(100, ((v - spec!.span.low) / span) * 100));
     }
     return { bandLeft: pct(spec.band.low), bandRight: pct(spec.band.high), val: pct(metric.value) };
   }
 
   // Where a value sits relative to a {low, high} target band.
   // -> {state: 'below'|'in'|'above', delta: Hz-to-the-nearest-edge} or null.
-  function bandState(value, band) {
+export function bandState(value: number | null | undefined, band: Band | null | undefined) {
     if (value == null || !band || band.low == null || band.high == null) return null;
     if (value < band.low) return { state: "below", delta: band.low - value };
     if (value > band.high) return { state: "above", delta: value - band.high };
     return { state: "in", delta: 0 };
   }
 
-  function fmtHz(v) { return Math.round(v) + " Hz"; }
-  function fmtBand(band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
+export function fmtHz(v: number) { return Math.round(v) + " Hz"; }
+export function fmtBand(band: Band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
 
   // Data-driven verdict subline (prototype: "Median 126 Hz — 19 Hz below your
   // 145–175 Hz target band ✎. Resonance is tracking well; pitch height is the
@@ -356,7 +355,7 @@
   // {text}, {mono} (inline number), {edit: true} (✎ link to Settings) — or
   // null when no target band applies (tracking-only profile, missing leads),
   // in which case the caller keeps its generic practice-loop sentence.
-  function verdictDetail(metrics, targets) {
+export function verdictDetail(metrics: Metric[] | undefined, targets: Targets = {}) {
     targets = targets || {};
     var pitch = byKey(metrics, "f0");
     var disp = byKey(metrics, "formant_dispersion");
@@ -368,10 +367,10 @@
     // stronger perceptual cue); with everything in band, pitch leads.
     var leadPitch = ps && ps.state !== "in" ? true : !(rs && rs.state !== "in") && !!ps;
     var lead = leadPitch
-      ? { name: "Median", value: pitch.value, st: ps, band: targets.pitch }
-      : { name: "Formant dispersion", value: disp.value, st: rs, band: targets.resonance };
+      ? { name: "Median", value: pitch!.value!, st: ps!, band: targets.pitch! }
+      : { name: "Formant dispersion", value: disp!.value!, st: rs!, band: targets.resonance! };
 
-    var parts = [{ text: lead.name + " " }, { mono: fmtHz(lead.value) }];
+    var parts: Array<{text?: string; mono?: string; edit?: boolean}> = [{ text: lead.name + " " }, { mono: fmtHz(lead.value) }];
     if (lead.st.state === "in") {
       parts.push({ text: " sits inside your " + fmtBand(lead.band) + " target band " });
     } else if (Math.round(lead.st.delta) === 0) {
@@ -400,10 +399,10 @@
     return parts;
   }
 
-  function genderCodingOn(metrics) {
+export function genderCodingOn(metrics: Metric[] | undefined) {
     return !!(
-      (byKey(metrics, "f0") || {}).classification ||
-      (byKey(metrics, "formant_dispersion") || {}).classification
+      byKey(metrics, "f0")?.classification ||
+      byKey(metrics, "formant_dispersion")?.classification
     );
   }
 
@@ -411,43 +410,18 @@
   // downstream renderer behaves exactly as it does for a coding-off payload:
   // their "no classification = coding off" semantics predate the per-surface
   // toggle and stay valid unchanged.
-  function stripClassifications(metrics) {
+export function stripClassifications(metrics: Metric[] | undefined) {
     return (metrics || []).map(function (m) {
       if (!m || m.classification == null) return m;
-      var copy = {};
-      Object.keys(m).forEach(function (k) { if (k !== "classification") copy[k] = m[k]; });
+      const { classification, ...copy } = m;
       return copy;
     });
   }
 
   // Evidence info ({cls, label}) for a metric's tier, or null.
-  function evidenceInfo(metric) {
+export function evidenceInfo(metric: Metric) {
     var status = metric.extras && metric.extras.evidence_status;
     var tier = status && status.tier;
     return (tier && EVIDENCE[tier]) || null;
   }
 
-  root.vaStudioLogic = {
-    FAMILY_ORDER: FAMILY_ORDER,
-    FALLBACK_FAMILY: FALLBACK_FAMILY,
-    FALLBACK_DEFAULT: FALLBACK_DEFAULT,
-    FALLBACK_SHORT_LABEL: FALLBACK_SHORT_LABEL,
-    shortLabelOf: shortLabelOf,
-    EVIDENCE: EVIDENCE,
-    byKey: byKey,
-    familyOf: familyOf,
-    isLead: isLead,
-    verdictText: verdictText,
-    verdictParts: verdictParts,
-    splitValueUnit: splitValueUnit,
-    bandState: bandState,
-    cellStatus: cellStatus,
-    cellMeter: cellMeter,
-    compactCell: compactCell,
-    mergedJitterShimmer: mergedJitterShimmer,
-    verdictDetail: verdictDetail,
-    genderCodingOn: genderCodingOn,
-    stripClassifications: stripClassifications,
-    evidenceInfo: evidenceInfo,
-  };
-})(typeof window !== "undefined" ? window : globalThis);

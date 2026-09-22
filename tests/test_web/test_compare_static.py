@@ -17,7 +17,7 @@ def test_compare_view_is_additive_dom() -> None:
     """The compare view must mount as its own section inside the Studio main
     column — never a rewrite of the single-session detail pane — so the golden
     DOM snapshot of that render is unaffected."""
-    source = (STATIC_DIR / "compare.js").read_text()
+    source = Path("web/app/studio/compare.ts").read_text()
 
     assert 'document.getElementById("dashboard-main")' in source
     assert "main.insertBefore(host, main.firstChild)" in source
@@ -28,9 +28,9 @@ def test_ab_switch_preserves_position_fraction() -> None:
     """Switching takes must seek the other take to the same position fraction
     (hearing the same *moment* in both takes is the point) and resume only if
     the current take was playing."""
-    source = (STATIC_DIR / "compare.js").read_text()
+    source = Path("web/app/studio/compare.ts").read_text()
 
-    assert "function switchTo(key)" in source
+    assert "function switchTo(key: TakeKey)" in source
     assert "frac = cur.currentTime / cur.duration" in source
     assert "next.currentTime = frac * next.duration" in source
     assert "if (wasPlaying) playActive()" in source

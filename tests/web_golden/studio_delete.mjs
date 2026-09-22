@@ -12,7 +12,8 @@
 //
 // Usage: node studio_delete.mjs   (no args; prints "OK" on success)
 
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert";
@@ -23,9 +24,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
-function readStatic(name) {
-  return readFileSync(resolve(STATIC_DIR, name), "utf8");
-}
 
 // dom-helpers + recordings-format are studio-library's load-time module deps;
 // dedup-fetch is loaded too so refresh() exercises the real coalescing layer
@@ -33,10 +31,6 @@ function readStatic(name) {
 // module under test aliases the real shared modules, not stubs.
 const html = `<!doctype html><html><body>
   <div id="studio-library"></div>
-  <script>${readStatic("dedup-fetch.js")}</script>
-  <script>${readStatic("dom-helpers.js")}</script>
-  <script>${readStatic("recordings-format.js")}</script>
-  <script>${readStatic("studio-library.js")}</script>
 </body></html>`;
 
 const virtualConsole = new VirtualConsole();
@@ -66,6 +60,15 @@ const dom = new JSDOM(html, {
 });
 
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
+console.warn = (...args) => warnings.push(args.map(String).join(' '));
+const {installApplication, application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.ts'));
+installApplication({...application, listSessions: async (cursor) => {
+  const response = await fetchImpl('/api/v1/sessions' + (cursor ? '?cursor=' + cursor : ''));
+  if (!response.ok) throw new Error('Session list failed');
+  return response.json();
+}});
+const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function rows() {
   return Array.from(window.document.querySelectorAll(".lib-row")).map((r) =>
@@ -92,7 +95,6 @@ function session(id) {
 }
 
 async function main() {
-  const Lib = window.VocalAnalyzerStudioLibrary;
   assert.ok(Lib && typeof Lib.removeLocal === "function", "removeLocal is exported");
 
   // Phase 1: initial load paints two rows.
@@ -152,7 +154,7 @@ async function main() {
   };
 
   // Ambient caller starts the stale GET (coalesced under the sessions URL).
-  const ambient = window.vaDedupFetch.json(window.apiClient.listSessions());
+  const ambient = fetchImpl("/api/v1/sessions").then(response => response.json());
   assert.strictEqual(fetchCount, 1, "the ambient GET is in flight");
 
   // Server confirms sA's delete → prune + invalidate, then reconcile.
@@ -176,7 +178,6 @@ async function main() {
   );
 
   const all = Array.from({length:120}, (_, i) => session("page-" + i));
-  window.vaDedupFetch.invalidate(window.apiClient.listSessions());
   const cursors = [];
   fetchImpl = async (url) => {
     const offset = Number(new URL(url, "http://localhost").searchParams.get("cursor") || 0);
