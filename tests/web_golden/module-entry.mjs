@@ -4,13 +4,18 @@ import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const bundle = buildSync({
-  entryPoints: [resolve(root, "web/app/main.ts")],
-  bundle: true,
-  format: "iife",
-  write: false,
-  target: "es2022",
-}).outputFiles[0].contents;
+export function bundleModule(entryPoint, globalName) {
+  return Buffer.from(buildSync({
+    entryPoints: [resolve(root, entryPoint)],
+    bundle: true,
+    format: "iife",
+    globalName,
+    write: false,
+    target: "es2022",
+  }).outputFiles[0].contents);
+}
+
+let bundle;
 
 // jsdom executes classic scripts; esbuild evaluates the real module graph in
 // that environment while the browser smoke exercises Vite's production output.
@@ -22,5 +27,6 @@ export function appHtml() {
 }
 
 export function appScript(url) {
-  return url.endsWith("/__app-entry.js") ? Buffer.from(bundle) : undefined;
+  if (!url.endsWith("/__app-entry.js")) return undefined;
+  return bundle ??= bundleModule("web/app/main.ts");
 }
