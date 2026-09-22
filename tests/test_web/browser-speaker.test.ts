@@ -3,25 +3,10 @@ import { test } from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { BrowserSpeakerInference, type SpeakerDependencies } from '../../web/app/inference/speaker';
-import { asPipelineEmbedding, compatibleSpeakerEmbedding, normalizeSpeakerEmbedding, SPEAKER_IDENTITY, SPEAKER_MODEL_FILE, SPEAKER_PACKAGE_ID, SPEAKER_RUNTIME_HASHES } from '../../web/app/inference/speaker-identity';
+import { asPipelineEmbedding, compatibleSpeakerEmbedding, normalizeSpeakerEmbedding } from '../../web/app/inference/speaker-identity';
+import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
-const embedding = normalizeSpeakerEmbedding(Array.from({ length: 256 }, (_, index) => index + 1));
-const manifest = {
-  package_id: 'wespeaker_voxceleb_resnet34', version: SPEAKER_PACKAGE_ID.split('@')[1],
-  versions: { preprocessing: SPEAKER_IDENTITY.preprocessing_id, 'onnxruntime-web': '1.24.3' },
-  assets: [{ path: SPEAKER_MODEL_FILE, sha256: SPEAKER_IDENTITY.artifact_sha256 },
-    ...Object.entries(SPEAKER_RUNTIME_HASHES).map(([path, sha256]) => ({ path, sha256 }))],
-};
-class FakeWorker {
-  onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-  onerror = null;
-  onmessageerror = null;
-  terminated = false;
-  constructor(readonly act: (worker: FakeWorker, message: any) => void) {}
-  postMessage(message: unknown) { this.act(this, message); }
-  terminate() { this.terminated = true; }
-  reply(data: unknown) { this.onmessage?.({ data } as MessageEvent<unknown>); }
-}
+
 function setup(stall = false) {
   const order: string[] = [];
   const acoustic = new FakeWorker((worker, message) => {
@@ -157,16 +142,6 @@ test('embeddings that are not 256-dimensional are rejected where they enter', ()
   assert.equal(compatibleSpeakerEmbedding(short), false);
   assert.throws(() => asPipelineEmbedding(short), { code: 'EMBEDDING_MODEL_MISMATCH' });
 });
-
-async function withWorkerGlobal(run: () => Promise<void>) {
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
-  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: FakeWorker });
-  try { await run(); }
-  finally {
-    if (original) Object.defineProperty(globalThis, 'Worker', original);
-    else Reflect.deleteProperty(globalThis, 'Worker');
-  }
-}
 
 test('a failure of one inference leaves the model available for the next', () => withWorkerGlobal(async () => {
   for (const failure of [
