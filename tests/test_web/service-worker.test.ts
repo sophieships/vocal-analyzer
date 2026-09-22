@@ -32,9 +32,10 @@ test('offline shell preserves isolation headers and pins release during a newer 
   const version = '1'.repeat(64);
   const html = '<!doctype html><title>Installed application</title>';
   const release = JSON.stringify({ runtimeId: 'runtime-v1' });
-  const inventory = { version, files: [descriptor('/index.html', html), descriptor('/release.json', release)] };
+  const help = '<!doctype html><title>Pitch documentation</title>';
+  const inventory = { version, files: [descriptor('/index.html', html), descriptor('/release.json', release), descriptor('/docs/pitch.html', help)] };
   const responses = new Map([
-    ['/index.html', html], ['/release.json', release], ['/shell-manifest.json', JSON.stringify(inventory)],
+    ['/docs/pitch.html', help], ['/index.html', html], ['/release.json', release], ['/shell-manifest.json', JSON.stringify(inventory)],
   ]);
   let offline = false;
   const fetcher: typeof fetch = async input => {
@@ -51,6 +52,7 @@ test('offline shell preserves isolation headers and pins release during a newer 
   responses.set('/release.json', JSON.stringify({ runtimeId: 'runtime-v2' }));
   assert.equal(await (await active.fetch('/release.json')!).text(), release);
   offline = true;
+  assert.equal(await (await active.fetch('/docs/pitch', 'navigate')!).text(), help);
   const page = await active.fetch('/studio', 'navigate')!;
   assert.equal(await page.text(), html);
   assert.equal(page.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');

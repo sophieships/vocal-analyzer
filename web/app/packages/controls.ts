@@ -54,7 +54,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
     void (async () => {
       try {
         await registerPackageWorker();
-        await installer.install(options.manifestUrl, { signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
+        await installer.install(options.manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
         await refresh();
       } catch (error) {
         status.textContent = controller?.signal.aborted ? 'Download cancelled' : String(error);

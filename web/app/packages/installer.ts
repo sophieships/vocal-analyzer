@@ -14,6 +14,7 @@ export interface InstallProgress {
   error?: string;
 }
 export interface InstallOptions {
+  packageId?: string;
   signal?: AbortSignal;
   expectedManifestSha256?: string;
   onProgress?: (progress: InstallProgress) => void;
@@ -98,6 +99,22 @@ export class PackageInstaller {
   async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
     const required = ['cache-storage', 'crypto-subtle', 'web-locks'];
     if (required.some(name => !this.environment.capabilities.has(name))) throw new Error('Package installation requires secure browser storage and Web Locks');
+    options.signal?.throwIfAborted();
+    if (options.packageId) {
+      const cached = await this.status(options.packageId);
+      if (cached) {
+        if (options.expectedManifestSha256) {
+          const cache = await this.environment.caches.open(packageCache(cached.id));
+          const response = await cache.match(cached.manifestUrl);
+          if (!response) throw new Error('Installed package manifest is missing');
+          const bytes = new Uint8Array(await response.arrayBuffer());
+          await verifyAsset(bytes, { path: 'manifest.json', sha256: options.expectedManifestSha256, size_bytes: bytes.byteLength });
+        }
+        const totalBytes = packageAssets(cached.manifest).reduce((sum, asset) => sum + asset.size_bytes, 0);
+        options.onProgress?.({ state: 'installed', id: cached.id, receivedBytes: totalBytes, totalBytes });
+        return cached;
+      }
+    }
     const remote = new URL(manifestUrl, this.environment.origin).href;
     const response = await fetch(remote, { signal: options.signal, cache: 'no-store' });
     if (!response.ok) throw new Error(`Package manifest download failed (${response.status})`);
@@ -110,6 +127,7 @@ export class PackageInstaller {
       if (!this.environment.capabilities.has(name)) throw new Error(`Package requires ${name}`);
     }
     const id = packageId(manifest);
+    if (options.packageId && id !== options.packageId) throw new Error('Package manifest identity does not match the release');
     const assets = packageAssets(manifest);
     const totalBytes = assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
     let receivedBytes = 0;

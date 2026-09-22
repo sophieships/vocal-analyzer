@@ -66,7 +66,14 @@ scope.addEventListener('fetch', event => {
       } catch { /* Offline startup uses the active shell's verified inventory. */ }
       return (await cache.match(request)) ?? new Response('Offline release unavailable', { status: 503 });
     }
-    if (request.mode === 'navigate') return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
+    if (request.mode === 'navigate') {
+      if (url.pathname === '/docs' || url.pathname.startsWith('/docs/')) {
+        const path = url.pathname.replace(/\/$/, '');
+        const document = path === '/docs' ? '/docs/index.html' : path.endsWith('.html') ? path : `${path}.html`;
+        return (await cache.match(new URL(document, url))) ?? fetch(request);
+      }
+      return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
+    }
     return (await cache.match(request)) ?? fetch(request);
   })());
 });

@@ -66,6 +66,17 @@ test('verified install is readable offline and removal preserves unrelated user 
   assert.equal(await env.caches.has('user-session-sentinel'), true);
 });
 
+test('pinned installed manifests can be reused after an offline reload', async t => {
+  server(t);
+  const installer = new PackageInstaller(environment());
+  const options = { packageId: 'voice-model@1', expectedManifestSha256: createHash('sha256').update(JSON.stringify(manifest)).digest('hex') };
+  await assert.rejects(installer.install(remote, { ...options, packageId: 'unexpected@1' }), /identity/);
+  await installer.install(remote, options);
+  globalThis.fetch = async () => { throw new Error('Airplane mode'); };
+  assert.equal((await installer.install(remote, options)).id, options.packageId);
+  await assert.rejects(installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }), /integrity/);
+});
+
 test('corrupt and interrupted downloads never publish an installed package', async t => {
   server(t, manifest, new Uint8Array(contents.length));
   const installer = new PackageInstaller(environment());
