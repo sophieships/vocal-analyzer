@@ -1,0 +1,58 @@
+name: Browser Pages release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      runtime_run_id:
+        description: Successful Browser acoustic runtime run for this exact commit
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUNTIME_RUN_ID: ${{ inputs.runtime_run_id }}
+      VITE_APPLICATION_MODE: browser
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Require successful runtime evidence from this commit
+        run: |
+          [[ "$RUNTIME_RUN_ID" =~ ^[0-9]+$ ]]
+          gh run view "$RUNTIME_RUN_ID" --json conclusion,headSha,workflowName > "$RUNNER_TEMP/runtime-run.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/runtime-run.json"));
+            assert.equal(run.conclusion, "success");
+            assert.equal(run.headSha, process.env.GITHUB_SHA);
+            assert.equal(run.workflowName, "Browser acoustic runtime");'
+          gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
+      - name: Build and check browser application
+        run: |
+          npm ci
+          npm run typecheck
+          npm run contracts:test
+          node --test tests/test_web/pages-release.test.mjs
+          npm run build
+      - name: Assemble and validate the immutable release
+        run: |
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --output "$RUNNER_TEMP/pages-release"
+          node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-pages-${{ github.sha }}
+          path: ${{ runner.temp }}/pages-release
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

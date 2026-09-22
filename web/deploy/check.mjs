@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { checkLimits, inventory, localPath, readJson, verifyFile } from './release.mjs';
+
+const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
+if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url HTTPS_ORIGIN');
+const root = values.dir && resolve(values.dir);
+const origin = values.url && new URL(values.url);
+if (origin && (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.search || origin.hash)) {
+  throw new Error('Deployment URL must be an HTTPS origin');
+}
+async function response(path) {
+  const result = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'follow' });
+  assert.equal(result.status, 200, `${path}: HTTP ${result.status}`);
+  assert.equal(new URL(result.url).origin, origin.origin, `${path}: unexpected external redirect`);
+  assert.equal(result.headers.get('cross-origin-opener-policy'), 'same-origin', `${path}: COOP`);
+  assert.equal(result.headers.get('cross-origin-embedder-policy'), 'require-corp', `${path}: COEP`);
+  assert.equal(result.headers.get('cross-origin-resource-policy'), 'same-origin', `${path}: CORP`);
+  assert.equal(result.headers.get('x-content-type-options'), 'nosniff', `${path}: nosniff`);
+  if (path.endsWith('.wasm')) assert.match(result.headers.get('content-type') || '', /^application\/wasm/);
+  if (/^\/(runtime|sources|assets)\//.test(path)) assert.match(result.headers.get('cache-control') || '', /immutable/);
+  if (['/', '/release.json', '/sw.js', '/delivery.json'].includes(path)) assert.match(result.headers.get('cache-control') || '', /no-cache/);
+  return result;
+}
+async function json(path) {
+  return root ? readJson(localPath(root, path.slice(1))) : (await response(path)).json();
+}
+const release = await json('/release.json');
+const delivery = await json('/delivery.json');
+assert.equal(release.schema_version, 1);
+assert.equal(delivery.schema_version, 1);
+assert.equal(release.releaseId, delivery.releaseId);
+checkLimits(delivery.files);
+const manifest = await json(release.runtimeManifestUrl);
+assert.equal(manifest.runtime_id, release.runtimeId);
+assert.equal(manifest.application.source_revision, release.applicationSourceRevision);
+assert.equal(manifest.source.sha256, release.source.sha256);
+assert.equal(manifest.source.size_bytes, release.source.size_bytes);
+assert.equal(release.runtimeManifestSha256, delivery.files.find(file => `/${file.path}` === release.runtimeManifestUrl)?.sha256);
+if (root) {
+  const actual = await inventory(root);
+  checkLimits(actual);
+  assert.deepEqual(actual.filter(file => file.path !== 'delivery.json'), delivery.files, 'Release inventory differs');
+} else {
+  const entry = await response('/');
+  const csp = entry.headers.get('content-security-policy') || '';
+  assert.match(csp, /script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'/);
+  assert.match(csp, /connect-src 'self';/);
+  assert.match(entry.headers.get('content-type') || '', /^text\/html/);
+  await entry.body.cancel();
+}
+for (const file of delivery.files) {
+  if (root) await verifyFile(root, file);
+  else if (file.path !== '_headers') {
+    const result = await response(`/${file.path}`);
+    const hash = createHash('sha256');
+    let size = 0;
+    for await (const chunk of result.body) { hash.update(chunk); size += chunk.length; }
+    assert.equal(size, file.size_bytes, `${file.path}: size mismatch`);
+    assert.equal(hash.digest('hex'), file.sha256, `${file.path}: checksum mismatch`);
+  }
+}
+const sourceHash = createHash('sha256');
+let sourceBytes = 0;
+for (const part of release.source.parts) {
+  const expected = delivery.files.find(file => `/${file.path}` === part.url);
+  assert.ok(expected, `Source part missing: ${part.url}`);
+  assert.equal(expected.sha256, part.sha256);
+  assert.equal(expected.size_bytes, part.size_bytes);
+  const chunks = root ? createReadStream(localPath(root, part.url.slice(1))) : (await response(part.url)).body;
+  for await (const chunk of chunks) { sourceHash.update(chunk); sourceBytes += chunk.length; }
+}
+assert.equal(sourceHash.digest('hex'), release.source.sha256, 'Reconstructed source hash');
+assert.equal(sourceBytes, release.source.size_bytes, 'Reconstructed source size');
+console.log(`Verified ${delivery.files.length} assets and corresponding source for ${release.releaseId}`);
