@@ -46,12 +46,14 @@ async function handle(data: unknown): Promise<void> {
     active = request;
     cancelled = false;
     let stage = 0;
-    const progress = (message: string) => emit({ ...identity, type: 'progress', progress: {
-      filename: request?.type === 'analyze' ? request.filename : null, phase: stage < 2 ? 'loading' : 'analyzing', fraction: Math.min(0.95, stage++ / 6), message,
+    const notifyProgress = (message: string, phase: string, fraction: number) => emit({ ...identity, type: 'progress', progress: {
+      filename: request?.type === 'analyze' ? request.filename : null, phase, fraction, message,
     } });
+    const progress = (message: string) => notifyProgress(message, 'analyzing', Math.min(0.95, 0.25 + stage++ * 0.25));
     let py;
     try {
-      py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined, progress);
+      py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined,
+        message => notifyProgress(message, 'loading', 0));
     } catch (error) {
       const mapped = mappedError(error);
       throw error instanceof ApplicationError ? error : new ApplicationError(
