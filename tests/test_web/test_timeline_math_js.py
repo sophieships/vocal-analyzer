@@ -1,4 +1,4 @@
-"""Node-driven unit tests for timeline-math.js (pure contour smoothing).
+"""Node-driven unit tests for timeline-math.ts (pure contour smoothing).
 
 Pins the behavior that makes the Studio timeline legible: time-windowed
 moving-median smoothing (a spike flattens, nulls never gain voicing) and

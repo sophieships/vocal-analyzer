@@ -3279,7 +3279,7 @@ def test_get_session_returns_full_blob(client):
 
 def test_get_session_metrics_carry_classification_regardless_of_global_flag(client):
     """Classification is a display decision the CLIENT gates per surface
-    (vaGenderPrefs: surface_display override → global default). The web read
+    (gender-prefs.ts: surface_display override → global default). The web read
     path therefore always attaches it — a surface pinned "on" needs the data
     even while the global default is off. Config isolation comes from the
     client fixture."""
@@ -4605,8 +4605,8 @@ def test_patch_preferences_persists_practice_feedback_mode(client, tmp_path, mon
 
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
     """A PATCH that names one surface_display field must not reset the others:
-    gender-coding writes (gender-prefs.js) and feedback-mode writes
-    (practice.js) are independent controls that share the storage object."""
+    gender-coding writes (gender-prefs.ts) and feedback-mode writes
+    (practice.ts) are independent controls that share the storage object."""
     from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"

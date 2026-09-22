@@ -5,7 +5,7 @@ per-frame formant-dispersion derivation, the fixed-grid sample caches that
 keep long recordings cheap AND phrase-mode panning flicker-free (panning must
 translate precomputed points, never re-bucket them), and the view/axis/band
 helpers. Instantiates TimelineRenderer with canvas/window stubs (no jsdom),
-loading the real timeline-math.js alongside. Skips without node.
+loading the real timeline-math.ts alongside. Skips without node.
 """
 
 from __future__ import annotations
@@ -319,9 +319,9 @@ resizeHandler();
 assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
 
 // A gender-coding flip repaints the canvas WITHOUT re-analyzing (#351): the
-// renderer subscribes to vaGenderPrefs at construction and calls render() on
-// notify (render() is cheap — no re-bucket). Capture that subscriber via a
-// window whose vaGenderPrefs.subscribe records the callback, then fire it.
+// renderer subscribes to gender-prefs.ts at construction and calls render() on
+// notify (render() is cheap — no re-bucket). Capture that subscriber by
+// replacing genderPrefs.subscribe, then fire it.
 let genderCb = null;
 const prevWindowG = global.window;
 global.window = {
@@ -406,6 +406,6 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
         for block, label in ((dark_block, "dark"), (light_block, "light")):
             declarations = re.findall(re.escape(name) + r":\s*([^;]+);", block)
             assert declarations and declarations[0].strip(), (
-                f"{name} (used by timeline.js refreshPalette) is missing from the "
+                f"{name} (used by timeline.ts refreshPalette) is missing from the "
                 f"{label} theme tokens"
             )

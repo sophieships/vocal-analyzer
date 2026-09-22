@@ -46,7 +46,6 @@ def test_compare_reads_method_versions_from_saved_analysis() -> None:
     script = f"""
       globalThis.window = globalThis;
       const recFormat = {{dateLabel: () => 'today'}};
-      window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
       {logic}
       const old = sessionModel('old', {{result: {{analysis: {{}}}}}});
@@ -122,7 +121,7 @@ def test_studio_sessions_deep_link_via_analyze_hash() -> None:
 
 
 def test_customize_button_shows_on_home_only() -> None:
-    """The header Customize button drives layout editing, which only home.js
+    """The header Customize button drives layout editing, which only home.ts
     wires (header-customize-btn). On Studio/Practice it rendered but did
     nothing, so applyRoute must hide it on every non-Home route: Customize
     shows on Home and nowhere else — one route check, so a new surface can't
@@ -268,8 +267,8 @@ def test_realtime_handoff_uses_existing_job_event_stream() -> None:
 
 def test_eventsource_transport_error_does_not_stop_job() -> None:
     """Transient (payload-less) SSE errors are reconnect attempts, not job
-    failures. The distinction lives in the shared watcher now (vaJobEvents
-    reports {transient: true}); app.js must keep treating it as a wait."""
+    failures. The distinction lives in the shared watcher now (job-events.ts
+    reports {transient: true}); studio/app.ts must keep treating it as a wait."""
     app_js = javascript_source(APP_JS_PATH)
 
     assert "jobEvents.watchJob(jobId" in app_js
@@ -282,7 +281,7 @@ def test_sidebar_collapse_state_persists_to_local_storage() -> None:
     source = javascript_source(APP_JS_PATH)
 
     storage_key_match = re.search(r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source)
-    assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in app.js"
+    assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in studio/app.ts"
     assert storage_key_match.group(1) == "vocal-analyzer.sidebar.collapsed"
 
     # The set helper must guard against missing localStorage and the
@@ -485,18 +484,10 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
 
-        const window = {{
-          apiClient: {{
-            getJob(jobId) {{ return '/api/v1/jobs/' + jobId; }},
-            getJobAudio(jobId) {{ return '/api/v1/jobs/' + jobId + '/audio'; }},
-            getJobEvents(jobId) {{ return '/api/v1/jobs/' + jobId + '/events'; }},
-          }},
-          VocalAnalyzerStudio: {{
-            render() {{ if (config.buildSummaryThrows) throw new Error('summary boom'); }},
-            clear() {{}},
-          }},
+        const studio = {{
+          render() {{ if (config.buildSummaryThrows) throw new Error('summary boom'); }},
+          clear() {{}},
         }};
-        const studio = window.VocalAnalyzerStudio;
         const phraseChips = {{render() {{}}, clear() {{}}}};
         const genderPrefs = {{async ready() {{}}}};
         function element(id) {{return document.getElementById(id);}}
@@ -998,7 +989,7 @@ def test_transport_meta_built_from_stored_result() -> None:
     still gets a complete line (it used to carry only the duration plus a
     "loaded from history" tag); with nothing available it falls back."""
     source = javascript_source(APP_JS_PATH)
-    # clockTime/analyzedDateLabel delegate to the shared vaRecFormat module —
+    # clockTime/analyzedDateLabel delegate to the shared recordings-format.ts module —
     # load it for real so the harness exercises the same formatter the app does.
     rec_format = "const recFormat = require('./web/app/recordings-format.ts');"
     helpers = "\n".join(
