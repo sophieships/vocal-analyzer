@@ -21,14 +21,18 @@ const output = path.resolve(outputArgument);
         response.writeHead(403); response.end(); return;
       }
       const data = await fs.readFile(filename);
-      const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+      const types = {
+        '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
+        '.json': 'application/json', '.wasm': 'application/wasm',
+      };
       response.setHeader('Content-Type', types[path.extname(filename)] || 'application/octet-stream');
       response.end(data);
     } catch (error) { response.writeHead(404); response.end(String(error)); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ executablePath, headless: true });
+  let browser;
   try {
+    browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage();
     const network = [];
     page.on('request', request => network.push({ method: request.method(), url: request.url() }));
@@ -45,5 +49,8 @@ const output = path.resolve(outputArgument);
     await page.screenshot({ path: path.join(output, 'mobile-layout.png') });
     console.log(JSON.stringify({ status: result.status, error: result.error, browser: result.browser }));
     if (result.status !== 'complete') process.exitCode = 1;
-  } finally { await browser.close(); server.close(); }
+  } finally {
+    if (browser) await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
 })().catch(error => { console.error(error); process.exitCode = 1; });

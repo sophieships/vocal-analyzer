@@ -1,4 +1,4 @@
-from scripts.ci_changes import needs_full_suite
+from scripts.ci_changes import needs_full_suite, needs_packaged_artifacts
 
 
 def test_docs_only_skips_full_suite() -> None:
@@ -8,3 +8,16 @@ def test_docs_only_skips_full_suite() -> None:
 def test_runtime_and_tooling_changes_run_full_suite() -> None:
     for path in ("Dockerfile", "compose.yml", "scripts/install_service.sh", "src/app.py"):
         assert needs_full_suite([path]), path
+
+
+def test_frontend_changes_verify_built_and_packaged_app() -> None:
+    for path in (
+        "web/app/main.ts",
+        "vite.config.ts",
+        "tsconfig.json",
+        "package-lock.json",
+        "src/vocal_analyzer/web/static/index.html",
+    ):
+        assert needs_full_suite([path]), path
+        assert needs_packaged_artifacts([path]), path
+    assert not needs_packaged_artifacts(["docs/deploy/pages-browser-port-spec.md"])
