@@ -41,6 +41,17 @@ CASES = [
     "compare-from-rail-then-delete-half",
     "compare-route-away",
     "load-generations",
+    # Shell wiring in app.ts
+    "routes-and-customize",
+    "deep-link-boot",
+    "close-cancels-pending-load",
+    "phrase-chips",
+    "whisper-defaults",
+    "upload-follows-job-events",
+    "reference-panel",
+    "sidebar-collapse",
+    "realtime-final-job",
+    "live-socket-origin",
 ]
 
 

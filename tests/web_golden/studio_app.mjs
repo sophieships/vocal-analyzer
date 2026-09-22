@@ -1,8 +1,10 @@
 import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Studio surface's app.ts wiring: the library rail, the
-// single-session detail pane, the errored-job Retry/Delete flows and the A/B
-// compare view, driven through the booted shell the way a user drives them
-// (row clicks, hash routes, confirm dialogs) against a controllable fetch.
+// single-session detail pane, the errored-job Retry/Delete flows, the A/B
+// compare view, and the shell around them (routes, uploads and job events,
+// Whisper defaults, references, the sidebar, the live-take handoff), driven
+// through the booted shell the way a user drives them (row clicks, hash
+// routes, form input, confirm dialogs) against a controllable fetch.
 //
 // Usage: node studio_app.mjs <case>   (prints "OK" on success)
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
@@ -92,6 +94,16 @@ function sessionPayload(id) {
   };
 }
 
+// A request body as the server would read it: JSON parsed, form fields as
+// strings with files reduced to their names.
+function requestBody(body) {
+  if (body == null) return null;
+  if (typeof body === "string") return JSON.parse(body);
+  return Object.fromEntries(
+    [...body.entries()].map(([key, value]) => [key, typeof value === "string" ? value : value.name]),
+  );
+}
+
 function operationError(status, code, message, details) {
   return jsonResponse({ code, message, details: details || null }, status);
 }
@@ -118,6 +130,10 @@ class FakeServer {
     this.gates[id].open();
   }
 
+  bodies(method, path) {
+    return this.calls.filter((c) => c.method === method && c.path === path).map((c) => c.body);
+  }
+
   count(method, path) {
     return this.calls.filter((c) => c.method === method && c.path === path).length;
   }
@@ -126,9 +142,9 @@ class FakeServer {
     const url = typeof input === "string" ? input : input.url;
     const method = (init && init.method) || "GET";
     const path = new URL(url, "http://localhost").pathname;
-    this.calls.push({ method, path });
+    this.calls.push({ method, path, body: requestBody(init && init.body) });
     for (const handler of this.handlers) {
-      const answer = await handler(method, path);
+      const answer = await handler(method, path, init);
       if (answer !== undefined) return answer;
     }
     if (method === "GET" && path === "/api/v1/sessions") {
@@ -170,16 +186,17 @@ async function drain(rounds = 10) {
 
 // `storage`: entries to seed into localStorage before the app runs, or
 // "throws" for a browser whose storage access throws (private mode).
-async function boot(server, storage = {}) {
+async function boot(server, storage = {}, hash = "analyze") {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
   const confirms = [];
   const sources = [];
+  const sockets = [];
   const canvasCalls = { texts: [] };
   const dom = new JSDOM(appHtml(), {
     // An http origin: jsdom refuses history.replaceState on file: URLs.
-    url: "http://localhost/index.html#analyze",
+    url: "http://localhost/index.html#" + hash,
     runScripts: "dangerously",
     resources: new HarnessResourceLoader(),
     pretendToBeVisual: true,
@@ -213,7 +230,9 @@ async function boot(server, storage = {}) {
       };
       window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
       window.HTMLMediaElement.prototype.pause = function () {};
-      window.HTMLMediaElement.prototype.load = function () {};
+      window.HTMLMediaElement.prototype.load = function () {
+        window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
+      };
       window.requestAnimationFrame = (cb) => {
         window.queueMicrotask(() => cb(window.performance.now()));
         return 0;
@@ -222,6 +241,14 @@ async function boot(server, storage = {}) {
       window.confirm = (message) => {
         confirms.push(message);
         return window.__confirmAnswer !== false;
+      };
+      window.WebSocket = class {
+        constructor(url) {
+          this.url = url;
+          sockets.push(this);
+        }
+        send() {}
+        close() {}
       };
       window.EventSource = class {
         constructor(url) {
@@ -241,7 +268,7 @@ async function boot(server, storage = {}) {
     else dom.window.addEventListener("load", () => r(), { once: true });
   });
   await drain();
-  return { window: dom.window, doc: dom.window.document, confirms, sources, canvasCalls };
+  return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls };
 }
 
 async function setHash(window, hash) {
@@ -661,6 +688,263 @@ async function railCompareGating() {
     "Compare routes to the suggested pair for the open take");
 }
 
+// ── app.ts shell wiring ─────────────────────────────────────────────────────
+
+function hidden(element) {
+  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+    if (node.hidden || node.classList.contains("hidden") || node.style.display === "none") return true;
+  }
+  return false;
+}
+
+// #analyze alone shows the library default state; a session loads only when
+// the route names one. Customize shows on Home only. Closing a session drops
+// the deep link without adding a history entry.
+async function routesAndCustomize() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  const customize = doc.getElementById("header-customize-btn");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0,
+    "#analyze alone loads no session");
+  assert.ok(!hidden(doc.getElementById("empty-state")), "the default state shows");
+  assert.ok(hidden(customize), "Customize is hidden on Studio");
+
+  await setHash(window, "analyze/s1");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
+  assert.ok(!hidden(doc.getElementById("main-content")), "the session renders");
+  const entries = window.history.length;
+  doc.getElementById("close-session-btn").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze");
+  assert.strictEqual(window.history.length, entries, "closing adds no history entry");
+  assert.ok(hidden(doc.getElementById("main-content")), "closing hides the session");
+  assert.ok(!hidden(doc.getElementById("empty-state")), "closing shows the default state");
+
+  await setHash(window, "home");
+  assert.ok(!hidden(customize), "Customize shows on Home");
+  await setHash(window, "practice");
+  assert.ok(hidden(customize), "Customize is hidden on Practice");
+}
+
+// A page opened at #analyze/<id> loads that session once.
+async function deepLinkBoot() {
+  const server = new FakeServer(TWO);
+  const { doc } = await boot(server, {}, "analyze/s1");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
+  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+}
+
+// A load that resolves after the user closed the session does not paint.
+async function closeCancelsPendingLoad() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  server.hold("s1");
+  await setHash(window, "analyze/s1");
+  doc.getElementById("close-session-btn").click();
+  await drain();
+  server.release("s1");
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze");
+  assert.ok(hidden(doc.getElementById("main-content")), "the late session stays hidden");
+  assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
+  assert.deepStrictEqual(pressedRows(doc), []);
+}
+
+// Phrase-consistency chips render with a banded result and clear on close.
+async function phraseChips() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method !== "GET" || path !== "/api/v1/sessions/s1") return undefined;
+    const contour = [[0, 200], [0.01, 200], [0.02, 150], [0.03, 140], [2, 200], [2.01, 210]];
+    return jsonResponse({
+      ...sessionPayload("s1"),
+      result: {
+        ...RESULT,
+        timeline: { ...RESULT.timeline, pitch_contour: contour },
+        targets: { pitch: { low: 165, high: 255 } },
+      },
+    });
+  });
+  const { window, doc } = await boot(server);
+  await setHash(window, "analyze/s1");
+  const card = doc.getElementById("phrase-consistency-card");
+  assert.ok(card, "the chips render for a result with a target band");
+  assert.strictEqual(card.querySelectorAll(".pc-chip").length, 2);
+  doc.getElementById("close-session-btn").click();
+  await drain();
+  assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the chips");
+}
+
+// The Whisper selectors are filled from GET /config; Save defaults is enabled
+// only after a change and PUTs the chosen model and backend.
+async function whisperDefaults() {
+  const server = new FakeServer(TWO);
+  const config = {
+    ...defaultBootBodies().config,
+    supported_models: ["tiny", "small"], supported_backends: ["auto", "faster-whisper"],
+    whisper_model: "tiny", whisper_backend: "auto",
+  };
+  server.handlers.push(async (method, path, init) => {
+    if (path !== "/api/v1/config") return undefined;
+    if (method === "PUT") Object.assign(config, JSON.parse(init.body));
+    return jsonResponse(config);
+  });
+  const { window, doc } = await boot(server);
+  const model = doc.getElementById("settings-whisper-model");
+  const save = doc.getElementById("settings-save-defaults");
+  assert.deepStrictEqual([...model.options].map((o) => o.value), ["tiny", "small"]);
+  assert.strictEqual(model.value, "tiny");
+  assert.deepStrictEqual([...doc.getElementById("settings-whisper-backend").options].map((o) => o.value),
+    ["auto", "faster-whisper"]);
+  assert.strictEqual(save.disabled, true, "nothing to save before a change");
+  model.value = "small";
+  model.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.strictEqual(save.disabled, false);
+  save.click();
+  await drain();
+  assert.deepStrictEqual(server.bodies("PUT", "/api/v1/config"),
+    [{ whisper_model: "small", whisper_backend: "auto" }]);
+  assert.strictEqual(statusText(doc), "Defaults saved.");
+  assert.strictEqual(save.disabled, true);
+}
+
+function chooseFile(window, input, name) {
+  const file = new window.File(["RIFF"], name, { type: "audio/wav" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+}
+
+// An upload sends the saved analysis settings with the file, follows the job's
+// event stream through a transient drop, loads the finished result, and
+// Re-analyze sends the same settings.
+async function uploadFollowsJobEvents() {
+  const server = new FakeServer(TWO);
+  const settings = { pitch_floor: 90, pitch_ceiling: 400 };
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/config") {
+      return jsonResponse({ ...defaultBootBodies().config, analysis_settings: settings });
+    }
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
+    if (method === "GET" && path === "/api/v1/jobs/up1") {
+      return jsonResponse({ id: "up1", status: "done", filename: "take.wav", result: RESULT });
+    }
+    if (method === "POST" && path === "/api/v1/sessions/up1/jobs") return jsonResponse({ job_id: "up2" });
+    return undefined;
+  });
+  const { window, doc, sources } = await boot(server, {}, "home");
+  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze", "an upload opens Studio");
+  assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
+    [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
+
+  sources[0].emit("error", undefined);
+  await drain();
+  assert.strictEqual(statusText(doc), "Connection interrupted. Reconnecting...");
+  assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream");
+
+  sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+  await drain();
+  assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "take.wav");
+
+  doc.getElementById("reanalyze-btn").click();
+  await drain();
+  assert.deepStrictEqual(server.bodies("POST", "/api/v1/sessions/up1/jobs"),
+    [{ pitch_floor: "90", pitch_ceiling: "400" }]);
+  assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
+}
+
+// The reference panel enrolls a named recording and deletes a reference; both
+// refresh the list and the speaker-reference selector.
+async function referencePanel() {
+  const server = new FakeServer(TWO);
+  const reference = (name) => ({
+    name, embedding_model_name: "wespeaker", embedding_model_version: "1", created_at: "2026-01-01T00:00:00Z",
+  });
+  let references = [reference("voice")];
+  server.handlers.push(async (method, path, init) => {
+    if (method === "GET" && path === "/api/v1/references") return jsonResponse({ references });
+    if (method === "POST" && path === "/api/v1/references") {
+      const created = reference(init.body.get("name"));
+      references = [...references, created];
+      return jsonResponse(created);
+    }
+    if (method === "DELETE" && path.startsWith("/api/v1/references/")) {
+      const name = decodeURIComponent(path.slice("/api/v1/references/".length));
+      references = references.filter((r) => r.name !== name);
+      return new Response(null, { status: 204 });
+    }
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  const speakerOptions = () => [...doc.getElementById("settings-speaker-reference").options].map((o) => o.value);
+  const status = () => doc.getElementById("reference-status").textContent;
+  assert.deepStrictEqual(speakerOptions(), ["", "voice"]);
+
+  doc.getElementById("reference-name").value = "alto";
+  chooseFile(window, doc.getElementById("reference-file"), "alto.wav");
+  doc.getElementById("reference-form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+  await drain();
+  assert.deepStrictEqual(server.bodies("POST", "/api/v1/references"), [{ name: "alto", file: "alto.wav" }]);
+  assert.strictEqual(status(), "Reference enrolled.");
+  assert.deepStrictEqual(speakerOptions(), ["", "voice", "alto"]);
+
+  doc.querySelector("#reference-list li button").click();
+  await drain();
+  assert.strictEqual(server.count("DELETE", "/api/v1/references/voice"), 1);
+  assert.strictEqual(status(), "Reference deleted.");
+  assert.deepStrictEqual(speakerOptions(), ["", "alto"]);
+}
+
+// The analysis sidebar collapses and expands from its toggle, and the choice
+// survives a reload.
+async function sidebarCollapse() {
+  const first = await boot(new FakeServer(TWO));
+  const dashboard = () => first.doc.querySelector(".dashboard");
+  const toggle = first.doc.getElementById("sidebar-toggle");
+  assert.ok(!dashboard().classList.contains("sidebar-collapsed"));
+  toggle.click();
+  assert.ok(dashboard().classList.contains("sidebar-collapsed"));
+  assert.strictEqual(toggle.getAttribute("aria-expanded"), "false");
+
+  const reloaded = await boot(new FakeServer(TWO), storageEntries(first.window));
+  assert.ok(reloaded.doc.querySelector(".dashboard").classList.contains("sidebar-collapsed"),
+    "the collapse survives a reload");
+  assert.strictEqual(reloaded.doc.getElementById("sidebar-toggle").getAttribute("aria-expanded"), "false");
+  reloaded.doc.getElementById("sidebar-toggle").click();
+  const again = await boot(new FakeServer(TWO), storageEntries(reloaded.window));
+  assert.ok(!again.doc.querySelector(".dashboard").classList.contains("sidebar-collapsed"),
+    "expanding is remembered too");
+}
+
+// A finished live take hands its final job to Studio, which follows the job's
+// event stream, loads the report and tells the live panel it is ready.
+async function realtimeFinalJob() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/jobs/live1"
+    ? jsonResponse({ id: "live1", status: "done", filename: "live.wav", result: RESULT })
+    : undefined));
+  const { window, doc, sources } = await boot(server);
+  window.vaTestModules.app.handleRealtimeFinalJob("live1");
+  await drain();
+  assert.strictEqual(statusText(doc), "Final analysis running...");
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/live1/events"]);
+  sources[0].emit("done", JSON.stringify({ job_id: "live1" }));
+  await drain();
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "live.wav");
+  assert.strictEqual(doc.getElementById("realtime-status").textContent, "Final report ready.");
+}
+
+// A live take's socket opens on the page's own origin.
+async function liveSocketOrigin() {
+  const { window, sockets } = await boot(new FakeServer(TWO));
+  window.vaTestModules.application.startLive({ schema_version: "realtime-config-v1", model: "small" }, () => {});
+  assert.deepStrictEqual(sockets.map((s) => s.url), ["ws://localhost/api/v1/realtime/ws"]);
+}
+
 const CASES = {
   "rail-rows-read-like-home": railRowsReadLikeHome,
   "rail-collapse": railCollapse,
@@ -676,6 +960,16 @@ const CASES = {
   "compare-from-rail-then-delete-half": compareFromRailThenDeleteHalf,
   "compare-route-away": compareRouteAway,
   "load-generations": loadGenerations,
+  "routes-and-customize": routesAndCustomize,
+  "deep-link-boot": deepLinkBoot,
+  "close-cancels-pending-load": closeCancelsPendingLoad,
+  "phrase-chips": phraseChips,
+  "whisper-defaults": whisperDefaults,
+  "upload-follows-job-events": uploadFollowsJobEvents,
+  "reference-panel": referencePanel,
+  "sidebar-collapse": sidebarCollapse,
+  "realtime-final-job": realtimeFinalJob,
+  "live-socket-origin": liveSocketOrigin,
 };
 
 const name = process.argv[2];

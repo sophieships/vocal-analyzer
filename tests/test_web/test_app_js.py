@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import textwrap
 from pathlib import Path
@@ -13,10 +12,6 @@ import pytest
 from tests.test_web.ts_source import javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
-API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
-SETTINGS_JS_PATH = Path("web/app/settings.ts")
-REALTIME_CLIENT_JS_PATH = Path("web/app/realtime-client.ts")
-REALTIME_DASHBOARD_JS_PATH = Path("web/app/realtime-dashboard.ts")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -90,207 +85,6 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
         "Results loaded with warnings. Summary unavailable: summary boom"
     ]
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
-
-
-def test_studio_loads_a_session_only_when_the_route_names_one() -> None:
-    """Landing on #analyze must show the library default state, not silently
-    jump into whichever session happens to be newest — selection is always
-    explicit (a library click, an upload, or a deep link), and every one of
-    those routes through the hash."""
-    source = javascript_source(APP_JS_PATH)
-    apply_route = _extract_function_source(source, "function applyRoute(route, arg)")
-
-    # Every session load the router performs passes the route argument...
-    load_calls = re.findall(r"\bload(?:Session|Job)\(([^)]*)\)", apply_route)
-    assert load_calls, "applyRoute no longer loads sessions — update this test"
-    assert all(call.split(",")[0].strip() == "arg" for call in load_calls), load_calls
-    # ...and lives under the guard that requires the route to name one.
-    assert "if (route === 'analyze' && arg) {" in apply_route
-
-
-def test_studio_sessions_deep_link_via_analyze_hash() -> None:
-    """#analyze/<id> is the canonical way to open a session: openSession
-    writes it (so selection survives reloads and the URL is shareable), the
-    router parses the arg segment, and applyRoute loads it exactly once
-    (guarded against the already-loaded session)."""
-    source = javascript_source(APP_JS_PATH)
-
-    assert "function parseRoute()" in source
-    # Deleting the open session drops its dead deep link without a new entry.
-    assert "window.history.replaceState(null, '', '#analyze')" in source
-    # Boot honors a deep link, not just the bare route.
-    assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
-
-
-def test_customize_button_shows_on_home_only() -> None:
-    """The header Customize button drives layout editing, which only home.js
-    wires (header-customize-btn). On Studio/Practice it rendered but did
-    nothing, so applyRoute must hide it on every non-Home route: Customize
-    shows on Home and nowhere else — one route check, so a new surface can't
-    silently re-expose it."""
-    source = javascript_source(APP_JS_PATH)
-
-    apply_route = _extract_function_source(source, "function applyRoute")
-    # Show on Home, hide everywhere else — a single route check, not an
-    # allow/deny list that silently re-exposes it on a future surface.
-    assert "headerCustomizeBtn.classList.toggle('hidden', route !== 'home')" in apply_route
-    # Only Home references the button in JS — Studio/Practice never wire it, so
-    # hiding it there strands no functionality.
-    assert "route !== 'home'" in apply_route
-
-
-def test_close_control_returns_to_the_library_not_home() -> None:
-    """The transport's back control used to be a hard #home link — closing a
-    recording threw the user off the Studio surface entirely. With the
-    library rail always visible, "back" means "put the recording down":
-    clear the pane, show the default state, stay on #analyze."""
-    source = javascript_source(APP_JS_PATH)
-
-    close_fn = _extract_function_source(source, "function closeSession")
-    # The deep link is dropped in place — no #home, no new history entry.
-    assert "window.history.replaceState(null, '', '#analyze')" in close_fn
-    # An in-flight load must not paint the pane after close.
-    increment = "studioLoadGeneration = (studioLoadGeneration || 0) + 1;"
-    assert increment in close_fn
-
-    assert "element('close-session-btn')" in source
-    assert "closeSessionBtn.addEventListener('click', closeSession)" in source
-
-
-def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
-    """Rapid library picks race their fetches; the loser must not paint the
-    pane (the deep-linked URL would say B while the pane shows A). loadJob
-    takes a generation token and bails when superseded."""
-    source = javascript_source(APP_JS_PATH)
-
-    load_job = _extract_function_source(source, "async function loadJob")
-    assert "studioLoadGeneration = loadToken;" in load_job
-    assert "if (loadToken !== studioLoadGeneration)" in load_job
-    # The check sits after the fetch resolves, before any state mutation.
-    fetch_at = load_job.index("await application.getJob(jobId)")
-    check_at = load_job.index("loadToken !== studioLoadGeneration")
-    mutate_at = load_job.index("currentJobId = jobId")
-    assert fetch_at < check_at < mutate_at
-
-
-def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
-    source = javascript_source(APP_JS_PATH)
-
-    assert "application.getConfig()" in source
-    assert "application.updateConfig(body)" in source
-    # The upload path must thread settings into the FormData.
-    assert "application.startAnalysis(file, await collectSettingsObject())" in source
-
-
-def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
-    """The dashboard ships Whisper dropdowns seeded from /api/v1/config."""
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-    app_js = javascript_source(APP_JS_PATH)
-    http_source = Path("web/app/application/http.ts").read_text()
-
-    # The select element must exist with name="model" so the existing
-    # appendSettingsToFormData helper threads it into the upload payload.
-    assert 'id="settings-whisper-model"' in index_html
-    assert 'name="model"' in index_html
-    assert 'id="settings-whisper-backend"' in index_html
-    assert 'name="backend"' in index_html
-
-    # The init helper must fetch /api/v1/config and populate options.
-    assert "initWhisperModelOptions" in app_js
-    assert "getConfig: () => json('/config'" in http_source
-    assert "settings-save-defaults" in index_html
-
-
-def test_settings_surface_persists_whisper_defaults() -> None:
-    """The redesigned Settings surface owns persistent Whisper defaults."""
-    settings_js = SETTINGS_JS_PATH.read_text()
-
-    assert "cfg.supported_models" in settings_js
-    assert "cfg.supported_backends" in settings_js
-    assert "state.whisperModel" in settings_js
-    assert "state.whisperBackend" in settings_js
-    assert "whisper_model: state.whisperModel" in settings_js
-    assert "whisper_backend: state.whisperBackend" in settings_js
-
-
-def test_reference_management_panel_is_wired_to_api_client() -> None:
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-    app_js = javascript_source(APP_JS_PATH)
-    http_source = Path("web/app/application/http.ts").read_text()
-
-    assert 'id="reference-form"' in index_html
-    assert 'id="reference-list"' in index_html
-    assert "application.createReference(referenceName.value, referenceFile.files[0])" in app_js
-    assert "application.deleteReference(name)" in app_js
-    assert "createReference(name, file)" in http_source
-
-
-def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
-    app_js = javascript_source(APP_JS_PATH)
-    job_events_js = Path("web/app/job-events.ts").read_text()
-
-    # The SSE subscription goes through the shared watcher, which owns the
-    # single EventSource construction.
-    assert "jobEvents.watchJob(jobId" in app_js
-    assert "application.watchJob(jobId" in job_events_js
-
-
-def test_realtime_dashboard_panel_is_present_and_scripts_load_before_app() -> None:
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-
-    assert 'id="live-mode-btn"' in index_html
-    assert 'id="realtime-panel"' in index_html
-    assert 'id="realtime-start-btn"' in index_html
-    assert 'id="realtime-stop-btn"' in index_html
-    assert 'id="realtime-discard-btn"' in index_html
-    assert 'id="realtime-resonance-panel"' in index_html
-
-
-def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
-    app_js = javascript_source(APP_JS_PATH)
-
-    assert "function getRealtimeConfig()" in app_js
-    assert "function beginRealtimePreview()" in app_js
-    assert "export const app = {" in app_js
-    assert "realtimeModule.init()" in app_js
-    assert "application.startAnalysis(file" in app_js
-
-
-def test_realtime_handoff_uses_existing_job_event_stream() -> None:
-    app_js = javascript_source(APP_JS_PATH)
-    dashboard_js = javascript_source(REALTIME_DASHBOARD_JS_PATH)
-
-    assert "function handleRealtimeFinalJob(jobId)" in app_js
-    assert "realtimeDashboard.markFinalComplete()" in app_js
-    assert "handleRealtimeFinalJob(jobId)" in dashboard_js
-    assert "markFinalComplete" in dashboard_js
-    assert "app.handleRealtimeFinalJob" in dashboard_js
-
-
-def test_eventsource_transport_error_does_not_stop_job() -> None:
-    """Transient (payload-less) SSE errors are reconnect attempts, not job
-    failures. The distinction lives in the shared watcher now (vaJobEvents
-    reports {transient: true}); app.js must keep treating it as a wait."""
-    app_js = javascript_source(APP_JS_PATH)
-
-    assert "jobEvents.watchJob(jobId" in app_js
-    assert "if (info.transient)" in app_js
-    assert "Connection interrupted. Reconnecting..." in app_js
-
-
-def test_sidebar_collapse_state_persists_to_local_storage() -> None:
-    """The collapse helper should write '1' to localStorage when collapsing."""
-    source = javascript_source(APP_JS_PATH)
-
-    storage_key_match = re.search(r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source)
-    assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in app.js"
-    assert storage_key_match.group(1) == "vocal-analyzer.sidebar.collapsed"
-
-    # The set helper must guard against missing localStorage and the
-    # collapse helper must call it with the persisted state.
-    assert "setSidebarCollapsed" in source
-    assert "safeStorageSet(SIDEBAR_STORAGE_KEY" in source
-    assert "sidebar-collapsed" in source  # CSS class toggled on .dashboard
 
 
 @pytest.mark.requires_node
@@ -1083,10 +877,6 @@ global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {.
     subprocess.run(
         ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
     )
-    for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
-        assert "await collectSettingsObject()" in _extract_function_source(
-            source, signature
-        )
 
 
 @pytest.mark.requires_node
