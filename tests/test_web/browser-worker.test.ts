@@ -131,3 +131,52 @@ test('queued cancellation removes input before dispatch and abort signals termin
   assert.equal(workers[0].messages.length, 1);
   runtime.dispose();
 });
+
+test('malformed responses fail the job and clear worker-owned references', async () => {
+  const { runtime, workers } = setup();
+  const result = runtime.analyze(task('one'));
+  const rejected = assert.rejects(result, /Invalid WorkerEvent/);
+  await flush();
+  workers[0].event({ type: 'result', result: { broken: true }, artifacts: [] });
+  await rejected;
+  assert.equal(workers[0].terminated, true);
+  runtime.dispose();
+});
+
+test('queued live reservation can be cancelled without interrupting the active batch', async () => {
+  const { runtime, workers } = setup();
+  const result = runtime.analyze(task('one'));
+  const abort = new AbortController();
+  const lease = runtime.reserveLive(abort.signal);
+  const rejected = assert.rejects(lease, cancelled);
+  abort.abort();
+  await rejected;
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await result;
+  assert.equal(workers[0].terminated, false);
+  assert.equal(workers[0].onmessage, null);
+  runtime.dispose();
+});
+
+test('incompatible runtime fails before fetching or executing application assets', async () => {
+  const { getRuntime } = await import('../../web/app/worker/runtime');
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return Response.json({
+      schema_version: 1, runtime_id: 'incompatible',
+      versions: { pyodide: '0.1', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' },
+      pyodide: { index_url: 'pyodide/', files: [asset('pyodide/pyodide.mjs')] },
+      parselmouth: asset('parselmouth.whl'),
+      application: { ...asset('application.zip'), source_revision: 'test', worker_protocol_version: 1 },
+      source: asset('source.tar.gz'), build_record: asset('build.json'),
+    });
+  };
+  try {
+    await assert.rejects(getRuntime('https://example.test/manifest.json'), error => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE');
+    assert.deepEqual(calls, ['https://example.test/manifest.json']);
+  } finally { globalThis.fetch = originalFetch; }
+});
