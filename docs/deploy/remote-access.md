@@ -23,14 +23,20 @@ Docker Desktop, and — on Apple Silicon — so transcription can use the
 
 ```bash
 make sync             # install all extras into .venv
-make service-install  # writes + loads a launchd user agent
+make service-install  # npm ci, builds the frontend, writes + loads a launchd user agent
 ```
 
+`make service-install` needs Node.js 22.12+ and npm: the frontend bundle in
+`src/vocal_analyzer/web/build/` is not committed, so the target installs the
+npm packages and builds it before installing the service.
+
 The service binds `127.0.0.1:8642` only, restarts on crash, starts at
-login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. After a
-`git pull` or dependency change, run `make sync && make service-install`
-again (the installer is idempotent). Remove it with
-`make service-uninstall`.
+login, and logs to `~/Library/Logs/vocal-analyzer/serve.log`. The server
+refuses to start when the frontend bundle is missing or was built from
+different frontend sources, so restarting the service after a `git pull` is
+not enough. After a `git pull` or dependency change, run
+`make sync && make service-install` again (the installer is idempotent).
+Remove it with `make service-uninstall`.
 
 On Linux, `make service-install` writes a systemd `--user` unit to
 `~/.config/systemd/user/vocal-analyzer.service` and runs
