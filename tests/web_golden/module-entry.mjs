@@ -16,6 +16,7 @@ export function bundleModule(entryPoint, globalName) {
 }
 
 let bundle;
+let theme;
 
 // jsdom executes classic scripts; esbuild evaluates the real module graph in
 // that environment while the browser smoke exercises Vite's production output.
@@ -27,6 +28,7 @@ export function appHtml() {
 }
 
 export function appScript(url) {
+  if (url.endsWith("/theme.js")) return theme ??= bundleModule("web/app/theme-init.ts");
   if (!url.endsWith("/__app-entry.js")) return undefined;
   return bundle ??= bundleModule("web/app/main.ts");
 }
