@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -304,3 +304,21 @@ def analysis_settings_payload(
         "alignment_backend": alignment_backend,
         "alignment_language": alignment_language,
     }
+
+
+def resolve_analysis_config(
+    settings: Mapping[str, Any], *, default_goal_profile: str,
+) -> AnalysisConfig:
+    """Resolve validated application settings against an explicit profile default."""
+    fields = (
+        "pitch_floor", "pitch_ceiling", "formant_mode", "adaptive_pitch",
+        "optimize_formant_ceiling", "sibilant_method", "speaker_similarity_method",
+    )
+    values = {key: settings[key] for key in fields if settings.get(key) is not None}
+    values["goal_profile"] = settings.get("goal_profile") or default_goal_profile
+    reference = settings.get("speaker_reference")
+    if reference is not None:
+        values["speaker_reference_name"] = reference
+        if settings.get("speaker_similarity_method") is None:
+            values["speaker_similarity_method"] = "cosine"
+    return AnalysisConfig(**values)

@@ -12,7 +12,7 @@ sent an empty input, please use the default").
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
@@ -21,8 +21,6 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
     VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
-    SibilantAnalysisMethod,
-    SpeakerSimilarityMethod,
 )
 from vocal_analyzer.engine.constants import (
     PITCH_CEILING_MAX,
@@ -30,6 +28,7 @@ from vocal_analyzer.engine.constants import (
     PITCH_FLOOR_MAX,
     PITCH_FLOOR_MIN,
 )
+from vocal_analyzer.engine.pipeline import resolve_analysis_config
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
 from vocal_analyzer.models.speaker import sanitize_name
@@ -219,52 +218,10 @@ class AnalysisSettings(BaseDTO):
         *,
         default_goal_profile: str,
     ) -> AnalysisConfig:
-        """Merge these settings into a fully-formed ``AnalysisConfig``.
-
-        Unset fields fall through to dataclass defaults; ``goal_profile``
-        falls back to the persisted user-config default supplied by the
-        caller (the route handler reads ``cli.config.load_config``).
-        Supplying ``speaker_reference`` without an explicit
-        ``speaker_similarity_method`` defaults the method to ``cosine``,
-        matching the CLI behaviour.
-        """
-        resolved_profile = self.goal_profile or default_goal_profile
-        config = AnalysisConfig(goal_profile=resolved_profile)
-
-        if self.pitch_floor is not None:
-            config.pitch_floor = self.pitch_floor
-        if self.pitch_ceiling is not None:
-            config.pitch_ceiling = self.pitch_ceiling
-        if config.pitch_ceiling <= config.pitch_floor:
-            # Catches the case where one side defaulted from the
-            # dataclass and the other came from the form, producing
-            # an inverted window the model_validator could not see.
-            raise ValueError(
-                "pitch_ceiling must be greater than pitch_floor",
-            )
-
-        if self.formant_mode is not None:
-            config.formant_mode = self.formant_mode
-        if self.adaptive_pitch is not None:
-            config.adaptive_pitch = self.adaptive_pitch
-        if self.optimize_formant_ceiling is not None:
-            config.optimize_formant_ceiling = self.optimize_formant_ceiling
-        if self.sibilant_method is not None:
-            # The field_validator above guarantees membership in
-            # VALID_SIBILANT_ANALYSIS_METHODS, so this str -> Literal cast is safe.
-            config.sibilant_method = cast("SibilantAnalysisMethod", self.sibilant_method)
-
-        if self.speaker_reference is not None:
-            config.speaker_reference_name = self.speaker_reference
-
-        if self.speaker_similarity_method is not None:
-            config.speaker_similarity_method = cast(
-                "SpeakerSimilarityMethod", self.speaker_similarity_method
-            )
-        elif config.speaker_reference_name is not None:
-            config.speaker_similarity_method = "cosine"
-
-        return config
+        """Resolve the validated sidebar settings through the shared pipeline contract."""
+        return resolve_analysis_config(
+            self.model_dump(), default_goal_profile=default_goal_profile,
+        )
 
     def resolved_whisper_model(self, *, default: str) -> str:
         """Return the explicitly-requested model or the persisted default."""

@@ -82,3 +82,15 @@ def present_summary(
 ) -> str:
     """Build prose using the display preference while retaining metric classifications."""
     return generate_summary(result, profile=profile, show_classification=show_classification)
+
+
+def present_report(
+    stored: dict[str, Any], *, profile: VoiceGoalProfile, show_classification: bool,
+) -> dict[str, Any]:
+    """Refresh a saved report's display from explicit current preferences."""
+    result = AnalysisResult.from_dict(stored["analysis"])
+    return {
+        **stored,
+        **present_metrics(result, profile),
+        "summary": present_summary(result, profile, show_classification=show_classification),
+    }
