@@ -97,6 +97,18 @@ def build(work, source):
     prefix_flags = shlex.join(
         f"-ffile-prefix-map={prefix}=/build" for prefix in sorted({str(work), str(work.resolve())})
     )
+    release_flags = {
+        language: LOCK["build"][key] + " -DNDEBUG " + prefix_flags
+        for language, key in (("C", "cflags"), ("CXX", "cxxflags"))
+    }
+    cmake_args = [
+        argument
+        for argument in LOCK["build"]["cmake_args"]
+        if not argument.startswith(("-DCMAKE_C_FLAGS_RELEASE=", "-DCMAKE_CXX_FLAGS_RELEASE="))
+    ]
+    cmake_args.extend(
+        f"-DCMAKE_{language}_FLAGS_RELEASE={flags}" for language, flags in release_flags.items()
+    )
     env.update(
         {
             "PYODIDE_XBUILDENV_PATH": str(work / "xbuildenv"),
@@ -104,7 +116,7 @@ def build(work, source):
             "CFLAGS": LOCK["build"]["cflags"] + " " + prefix_flags,
             "CXXFLAGS": LOCK["build"]["cxxflags"] + " " + prefix_flags,
             "LDFLAGS": LOCK["build"]["ldflags"],
-            "PARSELMOUTH_EXTRA_CMAKE_ARGS": shlex.join(LOCK["build"]["cmake_args"]),
+            "PARSELMOUTH_EXTRA_CMAKE_ARGS": shlex.join(cmake_args),
         }
     )
     run(
@@ -117,7 +129,24 @@ def build(work, source):
         str(work / "wheel"),
         env=env,
     )
+    ninja_files = list((source / "_skbuild").glob("*/cmake-build/build.ninja"))
+    if len(ninja_files) != 1:
+        raise ValueError("Expected one generated compiler command inventory")
+    compile_flags = sorted(
+        {
+            line.strip().removeprefix("FLAGS = ")
+            for line in ninja_files[0].read_text().splitlines()
+            if line.strip().startswith("FLAGS = ")
+        }
+    )
+    for flags in compile_flags:
+        if "-DNDEBUG" in flags and any(
+            required not in flags
+            for required in ("-fno-fast-math", "-ffp-contract=off", prefix_flags)
+        ):
+            raise ValueError("Generated compiler commands lost required arithmetic or path flags")
     record = {
+        "compile_flags": compile_flags,
         "host": platform.platform(),
         "host_python": platform.python_version(),
         "compiler": subprocess.check_output(["emcc", "--version"], env=env, text=True),
