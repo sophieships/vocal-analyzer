@@ -2,6 +2,9 @@ import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
 import { isCurrentEvent, parseWorkerEvent, parseWorkerRequest, WORKER_PROTOCOL_VERSION } from '../application/worker-protocol';
 import type { WorkerRequest } from '../application/worker-protocol';
+import type { AnalysisProvenance } from '../storage/types';
+
+type AnalyzeRequest = Extract<WorkerRequest, { type: 'analyze' }>;
 
 export interface WorkerPort {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -23,6 +26,10 @@ export interface AnalysisTask {
   settings: AnalysisSettings;
   preferences: Contracts['Preferences'];
   config: Contracts['AppConfig'];
+  speakerEmbedding?: AnalyzeRequest['speakerEmbedding'];
+  referenceEmbedding?: AnalyzeRequest['referenceEmbedding'];
+  speakerUnavailableReason?: string;
+  modelProvenance?: AnalysisProvenance['models'];
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
 type PracticeTask = Omit<AnalysisTask, 'file' | 'settings'> & { reports: AnalysisReport[] };
@@ -235,6 +242,9 @@ export class BrowserAnalysisRuntime {
       const request: WorkerRequest = 'file' in pending.task ? {
         ...identity, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
         audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
+        ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
+        ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
+        ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
       } : 'report' in pending.task ? { ...identity, type: 'present', report: pending.task.report }
         : { ...identity, type: 'practice', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,

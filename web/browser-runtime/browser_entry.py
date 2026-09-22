@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import numpy as np
+
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -40,6 +42,13 @@ def present_json(encoded):
     return json.dumps({"report": report}, allow_nan=False)
 
 
+def _embedding(value):
+    if value is None:
+        return None
+    values, model_name, model_version = value
+    return np.asarray(values, dtype=np.float32), model_name, model_version
+
+
 def analyze_json(encoded, progress, cancelled):
     request = json.loads(encoded)
 
@@ -70,8 +79,12 @@ def analyze_json(encoded, progress, cancelled):
             show_classification=True,
             analysis_settings=resolved,
             capabilities=PipelineCapabilities(
-                speaker_embedding_unavailable_reason="model_not_installed"
+                speaker_embedding_unavailable_reason=request.get(
+                    "speakerUnavailableReason", "model_not_installed"
+                )
             ),
+            speaker_embedding=_embedding(request.get("speakerEmbedding")),
+            reference_embedding=_embedding(request.get("referenceEmbedding")),
             transcript_status={
                 "state": "unavailable",
                 "message": "Transcription model is not installed.",

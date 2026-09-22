@@ -235,3 +235,26 @@ test('worker publishes terminal result only after async Python cleanup permits t
   assert.equal(events.filter(event => event.type === 'error').length, 0);
   assert.equal(events.filter(event => event.type === 'result').length, 2);
 });
+
+test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {
+  const { asPipelineEmbedding, SPEAKER_IDENTITY } = await import('../../web/app/inference/speaker-identity');
+  const embedding = asPipelineEmbedding({ schema_version: 2, ...SPEAKER_IDENTITY,
+    embedding: [1, ...Array(255).fill(0)] });
+  const { runtime, workers } = setup();
+  const input = { ...task('speaker'), speakerEmbedding: embedding, referenceEmbedding: embedding,
+    speakerUnavailableReason: 'model_not_installed',
+    modelProvenance: [{ id: SPEAKER_IDENTITY.model_name, version: SPEAKER_IDENTITY.model_version,
+      sha256: SPEAKER_IDENTITY.artifact_sha256 }] };
+  const result = runtime.analyze(input);
+  await flush();
+  const sent = workers[0].messages[0].request;
+  assert.deepEqual(sent.speakerEmbedding, embedding);
+  assert.deepEqual(sent.referenceEmbedding, embedding);
+  assert.equal(sent.speakerUnavailableReason, 'model_not_installed');
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await result;
+  const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] as [number[], string, string] };
+  await assert.rejects(runtime.analyze(malformed), error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');
+  assert.equal(workers[0].messages.length, 1);
+  runtime.dispose();
+});
