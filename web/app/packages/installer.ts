@@ -1,4 +1,5 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
+import { holdLock } from '../web-locks';
 import {
   fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, verifyAsset,
   type PackageManifest,
@@ -175,17 +176,13 @@ export class PackageInstaller {
   }
 
   async acquire(id: string): Promise<PackageLease> {
-    let release!: () => void;
-    const released = new Promise<void>(resolve => { release = resolve; });
-    let resolveLease!: (lease: PackageLease) => void;
-    let rejectLease!: (error: unknown) => void;
-    const ready = new Promise<PackageLease>((resolve, reject) => { resolveLease = resolve; rejectLease = reject; });
-    void this.environment.locks.request(this.lockName(id), { mode: 'shared' }, async () => {
+    const release = await holdLock(this.environment.locks, this.lockName(id), { mode: 'shared' });
+    try {
       const installed = await this.status(id);
       if (!installed) throw new Error(`Package is not installed: ${id}`);
       const cache = await this.environment.caches.open(packageCache(id));
       let active = true;
-      resolveLease({ ...installed, release: () => { active = false; release(); }, readAsset: async path => {
+      return { ...installed, release: () => { active = false; void release(); }, readAsset: async path => {
         if (!active) throw new Error('Package lease has been released');
         const asset = packageAssets(installed.manifest).find(item => item.path === path);
         if (!asset) throw new Error(`Asset is not part of package: ${path}`);
@@ -194,10 +191,8 @@ export class PackageInstaller {
         const data = new Uint8Array(await response.arrayBuffer());
         await verifyAsset(data, asset);
         return data;
-      } });
-      await released;
-    }).catch(rejectLease);
-    return ready;
+      } };
+    } catch (error) { await release(); throw error; }
   }
 
   async remove(id: string): Promise<void> {
