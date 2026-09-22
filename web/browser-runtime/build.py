@@ -129,6 +129,7 @@ def build(work, source):
             )
         },
         "lock_sha256": sha256(HERE / "runtime.lock.json"),
+        "wheel_sha256": sha256(next((work / "wheel").glob("*.whl"))),
     }
     (work / "build-record.json").write_text(json.dumps(record, indent=2) + "\n")
 
@@ -193,6 +194,8 @@ def metadata(path, base):
 
 
 def package(work, wheel, output):
+    record = json.loads((work / "build-record.json").read_text())
+    verify(wheel, record["wheel_sha256"])
     output.mkdir(parents=True)
     runtime = extract(work / "downloads/pyodide_core.tar", work / "runtime")
     shutil.copytree(runtime, output / "pyodide")
