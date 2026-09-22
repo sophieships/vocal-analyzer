@@ -41,12 +41,12 @@ export interface ApplicationOperations {
   checkAuth(): Promise<Contracts['AuthCheck']>;
   getDocsLinks(): Promise<Contracts['DocsLinks']>;
   getEvidenceStatus(): Promise<Contracts['EvidenceCatalog']>;
-  getBenchmarkHistory(): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkHistory(suite?: string): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkRun(id: string): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkResults(id: string): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
-  compareBenchmarks(metric: string, runIds: string[]): Promise<Contracts['BenchmarkPayload']>;
+  compareBenchmarks(metric: string, runIds: string[], entryId?: string): Promise<Contracts['BenchmarkPayload']>;
   getCatalog(): Promise<Contracts['Catalog']>;
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;

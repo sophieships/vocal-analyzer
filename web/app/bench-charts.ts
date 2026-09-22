@@ -1,16 +1,15 @@
-/**
- * Chart.js wrapper functions for the benchmark dashboard.
- * Each function creates (or replaces) a chart on a given canvas element.
- */
+import type { Chart, ChartDataset, TooltipItem } from 'chart.js';
+import { chartConstructor } from './chart-runtime';
+import type { BenchmarkRecord, BenchmarkComparison } from './benchmark-data';
 
-/* global Chart */
 
-export var BenchCharts = (function () {
+
+export const BenchCharts = (function () {
   'use strict';
 
-  var _charts = {};
+  const _charts: Partial<Record<string, Chart<'bar' | 'line'>>> = {};
 
-  function _destroy(key) {
+  function _destroy(key: string) {
     if (_charts[key]) {
       _charts[key].destroy();
       delete _charts[key];
@@ -27,22 +26,23 @@ export var BenchCharts = (function () {
     };
   }
 
-  function _formatDate(ts) {
+  function _formatDate(ts?: string) {
     if (!ts) return '';
     var d = new Date(ts);
-    if (isNaN(d)) return ts.substring(0, 10);
+    if (Number.isNaN(d.getTime())) return ts.substring(0, 10);
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return months[d.getMonth()] + ' ' + d.getDate();
   }
 
-  function _shortBranch(branch) {
+  function _shortBranch(branch?: string) {
     if (!branch) return '';
     return branch.replace(/^(feat|fix|chore|docs|test)\//, '').substring(0, 20);
   }
 
-  function createHistoryChart(canvas, records, onClick) {
+  function createHistoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[], onClick?: (record: BenchmarkRecord) => void) {
     _destroy('history');
-    if (!canvas || typeof Chart === 'undefined') return null;
+    const Chart = chartConstructor();
+    if (!canvas || !Chart) return null;
 
     var labels = records.map(function (r) {
       return _formatDate(r.timestamp);
@@ -51,7 +51,7 @@ export var BenchCharts = (function () {
     var warnData = records.map(function (r) { return r.warn_count || 0; });
     var failData = records.map(function (r) { return r.fail_count || 0; });
 
-    _charts['history'] = new Chart(canvas, {
+    _charts['history'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'bar',
       data: {
         labels: labels,
@@ -87,11 +87,11 @@ export var BenchCharts = (function () {
           legend: { labels: { color: '#8B8FA3' } },
           tooltip: Object.assign({}, _tooltipDefaults(), {
             callbacks: {
-              title: function (items) {
+              title: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = records[items[0].dataIndex];
                 return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
               },
-              afterTitle: function (items) {
+              afterTitle: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = records[items[0].dataIndex];
                 var ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';
                 var suite = r.suite || '';
@@ -111,21 +111,22 @@ export var BenchCharts = (function () {
     return _charts['history'];
   }
 
-  function createPerfTimingChart(canvas, records) {
+  function createPerfTimingChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
     _destroy('perfTiming');
-    if (!canvas || typeof Chart === 'undefined') return null;
+    const Chart = chartConstructor();
+    if (!canvas || !Chart) return null;
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
     var bothData = records.map(function (r) {
-      return r.both_median_ms ? (r.both_median_ms / 1000).toFixed(2) : null;
+      return r.both_median_ms ? Number((r.both_median_ms / 1000).toFixed(2)) : null;
     });
     var wholeData = records.map(function (r) {
-      return r.whole_median_ms ? (r.whole_median_ms / 1000).toFixed(2) : null;
+      return r.whole_median_ms ? Number((r.whole_median_ms / 1000).toFixed(2)) : null;
     });
 
-    _charts['perfTiming'] = new Chart(canvas, {
+    _charts['perfTiming'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'line',
       data: {
         labels: labels,
@@ -150,7 +151,7 @@ export var BenchCharts = (function () {
           legend: { labels: { color: '#8B8FA3' } },
           tooltip: Object.assign({}, _tooltipDefaults(), {
             callbacks: {
-              label: function (ctx) {
+              label: function (ctx: TooltipItem<'bar' | 'line'>) {
                 return ctx.dataset.label + ': ' + ctx.parsed.y + 's';
               },
             },
@@ -162,9 +163,10 @@ export var BenchCharts = (function () {
     return _charts['perfTiming'];
   }
 
-  function createPerfMemoryChart(canvas, records) {
+  function createPerfMemoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
     _destroy('perfMemory');
-    if (!canvas || typeof Chart === 'undefined') return null;
+    const Chart = chartConstructor();
+    if (!canvas || !Chart) return null;
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
@@ -173,7 +175,7 @@ export var BenchCharts = (function () {
       return r.peak_rss_mb ? Math.round(r.peak_rss_mb) : null;
     });
 
-    _charts['perfMemory'] = new Chart(canvas, {
+    _charts['perfMemory'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'bar',
       data: {
         labels: labels,
@@ -197,7 +199,7 @@ export var BenchCharts = (function () {
           legend: { labels: { color: '#8B8FA3' } },
           tooltip: Object.assign({}, _tooltipDefaults(), {
             callbacks: {
-              label: function (ctx) {
+              label: function (ctx: TooltipItem<'bar' | 'line'>) {
                 return ctx.parsed.y + ' MB';
               },
             },
@@ -209,14 +211,15 @@ export var BenchCharts = (function () {
     return _charts['perfMemory'];
   }
 
-  function createDrillDownChart(canvas, compareData, tolerance) {
+  function createDrillDownChart(canvas: HTMLCanvasElement | null, compareData: BenchmarkComparison) {
     _destroy('drilldown');
-    if (!canvas || typeof Chart === 'undefined' || !compareData) return null;
+    const Chart = chartConstructor();
+    if (!canvas || !Chart || !compareData) return null;
 
     var labels = compareData.runs.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
-    var datasets = [];
+    const datasets: ChartDataset<'bar' | 'line'>[] = [];
     var colors = ['#E6C04A', '#4A90D9', '#D94A8C', '#5CE88C', '#E85C5C'];
 
     compareData.entries.forEach(function (entry, i) {
@@ -231,7 +234,7 @@ export var BenchCharts = (function () {
       });
     });
 
-    _charts['drilldown'] = new Chart(canvas, {
+    _charts['drilldown'] = new Chart<'bar' | 'line'>(canvas, {
       type: 'line',
       data: { labels: labels, datasets: datasets },
       options: {
@@ -249,7 +252,7 @@ export var BenchCharts = (function () {
           legend: { labels: { color: '#8B8FA3' } },
           tooltip: Object.assign({}, _tooltipDefaults(), {
             callbacks: {
-              title: function (items) {
+              title: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = compareData.runs[items[0].dataIndex];
                 if (!r) return '';
                 var ts = r.timestamp ? new Date(r.timestamp).toLocaleString() : '';

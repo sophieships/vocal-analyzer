@@ -1,28 +1,21 @@
-import { BenchCharts } from "./bench-charts.js";
+import { BenchCharts } from './bench-charts';
+import { el } from './dom-helpers';
+import { application } from './application/bootstrap';
+import { ApplicationError } from './application/contracts';
+import type { ApplicationOperations } from './application/operations';
+import { benchmarkRecords, benchmarkRun, benchmarkResults, benchmarkComparison, benchmarkTolerances } from './benchmark-data';
+import type { BenchmarkRecord, BenchmarkResult, MetricDetail } from './benchmark-data';
 
-/**
- * Benchmark dashboard controller — fetches data from /api/v1/benchmarks
- * and renders charts/tables using BenchCharts helpers.
- */
+type BenchmarkOperations = Pick<ApplicationOperations, 'getBenchmarkHistory' | 'getBenchmarkRun' | 'getBenchmarkResults' | 'getBenchmarkPerformance' | 'getBenchmarkTolerances' | 'compareBenchmarks'>;
 
-/* global BenchCharts */
-
-export var BenchmarkDashboard = (function () {
-  'use strict';
-
-  // Shared element builder (dom-helpers.js, loaded before this script). The
-  // dashboard builds every table/panel through this instead of raw-HTML
-  // string-building (issue #329). A local alias keeps call sites terse; the
-  // issue anticipated a local el() copy only because dom-helpers.js might not
-  // have landed yet — it has, so we alias the canonical one.
-  var el = window.vaDom.el;
+export function createBenchmarkDashboard(getApplication: () => BenchmarkOperations = () => application) {
 
   var _initialized = false;
-  var _historyRecords = [];
-  var _tolerances = {};
-  var _latestRunResults = [];
+  let _historyRecords: BenchmarkRecord[] = [];
+  let _tolerances: string[] = [];
+  let _latestRunResults: BenchmarkResult[] = [];
 
-  var METRIC_LABELS = {
+  const METRIC_LABELS: Record<string, string> = {
     'pitch.mean': 'Pitch Mean (Hz)',
     'pitch.median': 'Pitch Median (Hz)',
     'pitch.min': 'Pitch Min (Hz)',
@@ -52,18 +45,15 @@ export var BenchmarkDashboard = (function () {
     'voice_quality.shimmer_local_percent': 'Local Shimmer (%)',
   };
 
-  // DOM refs
-  var _suiteFilter = document.getElementById('bench-suite-filter');
-  var _benchTabs = document.querySelectorAll('.bench-tab');
-  var _panels = {
+  var _suiteFilter = document.querySelector<HTMLSelectElement>('#bench-suite-filter');
+  var _benchTabs = document.querySelectorAll<HTMLButtonElement>('.bench-tab');
+  const _panels: Record<string, HTMLElement | null> = {
     history: document.getElementById('bench-panel-history'),
     performance: document.getElementById('bench-panel-performance'),
     drilldown: document.getElementById('bench-panel-drilldown'),
   };
 
-  // ── Sub-tab switching ───────────────────────────────
-
-  function switchBenchTab(tabName) {
+  function switchBenchTab(tabName: string) {
     _benchTabs.forEach(function (btn) {
       btn.classList.toggle('active', btn.dataset.benchTab === tabName);
     });
@@ -77,11 +67,9 @@ export var BenchmarkDashboard = (function () {
 
   _benchTabs.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      switchBenchTab(btn.dataset.benchTab);
+      switchBenchTab(btn.dataset.benchTab ?? 'history');
     });
   });
-
-  // ── Activation ──────────────────────────────────────
 
   function activate() {
     if (!_initialized) {
@@ -91,64 +79,27 @@ export var BenchmarkDashboard = (function () {
     }
   }
 
-  // ── Fetch helper ────────────────────────────────────
-
-  function fetchJSON(url) {
-    return fetch(url).then(function (resp) {
-      if (!resp.ok) {
-        return resp.json().catch(function () { return {}; }).then(function (body) {
-          // Prefer ``message`` from the structured envelope; fall back
-          // to ``error`` so an older server still produces a sensible
-          // string.
-          throw new Error(
-            body.message || body.error || 'Request failed (' + resp.status + ')'
-          );
-        });
-      }
-      return resp.json();
-    });
-  }
-
-  // ── Human-readable helpers ──────────────────────────
-
-  function metricLabel(key) {
+  function metricLabel(key: string) {
     return METRIC_LABELS[key] || key;
   }
 
-  function entryLabel(entryId) {
-    if (!entryId) return '';
-    return entryId
-      .replace(/^control-/, 'Control: ')
-      .replace(/-/g, ' ');
-  }
-
-  function formatTimestamp(ts) {
+  function formatTimestamp(ts?: string) {
     if (!ts) return '';
     var d = new Date(ts);
-    if (isNaN(d)) return ts.substring(0, 19);
+    if (Number.isNaN(d.getTime())) return ts.substring(0, 19);
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
-  function shortBranch(branch) {
-    if (!branch) return '';
-    return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
-  }
-
-  // ── History ─────────────────────────────────────────
-
   function loadHistory() {
     var suite = _suiteFilter ? _suiteFilter.value : '';
-    var url = window.apiClient.benchmarkHistory();
-    if (suite) url += '&suite=' + encodeURIComponent(suite);
-
-    fetchJSON(url)
+    getApplication().getBenchmarkHistory(suite)
       .then(function (data) {
-        _historyRecords = data.records || [];
+        _historyRecords = benchmarkRecords(data);
         renderHistoryChart();
       })
       .catch(function (err) {
         console.error('Failed to load benchmark history:', err);
-        showError('history', 'Failed to load benchmark history.');
+        showError('history', errorMessage(err, 'Failed to load benchmark history.'));
       });
   }
 
@@ -160,7 +111,7 @@ export var BenchmarkDashboard = (function () {
 
   function renderHistoryChart() {
     var emptyEl = document.getElementById('bench-history-empty');
-    var canvas = document.getElementById('bench-history-chart');
+    var canvas = document.querySelector<HTMLCanvasElement>('#bench-history-chart');
 
     if (!_historyRecords.length) {
       if (emptyEl) emptyEl.hidden = false;
@@ -180,32 +131,30 @@ export var BenchmarkDashboard = (function () {
     if (!tbody) return;
 
     var recent = _historyRecords.slice(-20).reverse();
-    var rows = [];
+    const rows: HTMLTableRowElement[] = [];
     recent.forEach(function (r) {
       if (!r.run_id) return;
       rows.push(el('tr', {
         style: 'cursor:pointer',
-        on: { click: function () { loadRunDetail(r.run_id); } },
+        on: { click: function () { loadRunDetail(r.run_id!); } },
         children: [
           el('td', { text: formatTimestamp(r.timestamp) }),
           el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
           el('td', { text: r.suite || '' }),
           el('td', { text: r.pass_count || 0, style: 'color:var(--success)' }),
-          el('td', { text: r.warn_count || 0, class: r.warn_count > 0 ? 'bench-class-andro' : undefined }),
-          el('td', { text: r.fail_count || 0, class: r.fail_count > 0 ? 'bench-metric-fail' : undefined }),
+          el('td', { text: r.warn_count || 0, class: (r.warn_count ?? 0) > 0 ? 'bench-class-andro' : undefined }),
+          el('td', { text: r.fail_count || 0, class: (r.fail_count ?? 0) > 0 ? 'bench-metric-fail' : undefined }),
         ],
       }));
     });
     tbody.replaceChildren(...rows);
   }
 
-  // ── Run detail ──────────────────────────────────────
-
-  function loadRunDetail(runId) {
-    var detailPanel = document.getElementById('bench-run-detail');
+  function loadRunDetail(runId: string) {
+    const detailPanel = document.getElementById('bench-run-detail');
     if (!detailPanel) return;
 
-    fetchJSON(window.apiClient.benchmarkRun(runId))
+    getApplication().getBenchmarkRun(runId).then(benchmarkRun)
       .then(function (data) {
         detailPanel.hidden = false;
 
@@ -238,7 +187,7 @@ export var BenchmarkDashboard = (function () {
             var badge = data.comparison.passed ? 'bench-badge-pass' : 'bench-badge-fail';
             var label = data.comparison.passed ? 'BASELINE: PASSED' : 'BASELINE: FAILED';
             var warns = (data.comparison.warnings || []).length;
-            var compNodes = [el('span', { class: 'bench-badge ' + badge, text: label })];
+            const compNodes: Node[] = [el('span', { class: 'bench-badge ' + badge, text: label })];
             if (warns) {
               compNodes.push(document.createTextNode(' '));
               compNodes.push(el('span', {
@@ -272,39 +221,8 @@ export var BenchmarkDashboard = (function () {
     { key: 'harmonicity.mean_hnr_db', label: 'HNR (dB)' },
   ];
 
-  // Returns a <td> DOM node (previously an HTML string). The &plusmn; entity
-  // becomes a literal ± now that the text goes through textContent.
-  function metricCell(detail) {
-    if (!detail || detail.value === null || detail.value === undefined) {
-      return el('td', { text: '—' });
-    }
-    var val = detail.value.toFixed(1);
-    if (detail.status === 'pass') {
-      var exp = detail.expected !== null ? detail.expected.toFixed(1) : '?';
-      return el('td', { children: [
-        el('span', { class: 'bench-metric-pass', text: val }),
-        el('span', {
-          class: 'bench-metric-expected',
-          text: 'expected ' + exp + ' (±' + detail.allowed.toFixed(1) + ')',
-        }),
-      ] });
-    }
-    if (detail.status === 'fail') {
-      var exp2 = detail.expected !== null ? detail.expected.toFixed(1) : '?';
-      return el('td', { children: [
-        el('span', { class: 'bench-metric-fail', text: val }),
-        el('span', {
-          class: 'bench-metric-expected',
-          text: 'expected ' + exp2 + ' (±' + detail.allowed.toFixed(1)
-            + '), off by ' + detail.delta.toFixed(1),
-        }),
-      ] });
-    }
-    return el('td', { text: val });
-  }
-
-  function loadRunResults(runId) {
-    fetchJSON(window.apiClient.benchmarkRunResults(runId))
+  function loadRunResults(runId: string) {
+    getApplication().getBenchmarkResults(runId).then(benchmarkResults)
       .then(function (data) {
         _latestRunResults = data.results || [];
         var hasBaseline = data.has_baseline;
@@ -361,12 +279,10 @@ export var BenchmarkDashboard = (function () {
       });
   }
 
-  // ── Performance ─────────────────────────────────────
-
   function loadPerfHistory() {
-    fetchJSON(window.apiClient.benchmarkPerfHistory())
+    getApplication().getBenchmarkPerformance()
       .then(function (data) {
-        var records = data.records || [];
+        const records = benchmarkRecords(data);
         var emptyEl = document.getElementById('bench-perf-empty');
 
         if (!records.length) {
@@ -376,48 +292,46 @@ export var BenchmarkDashboard = (function () {
         if (emptyEl) emptyEl.hidden = true;
 
         BenchCharts.createPerfTimingChart(
-          document.getElementById('bench-perf-timing-chart'),
+          document.querySelector<HTMLCanvasElement>('#bench-perf-timing-chart'),
           records
         );
         BenchCharts.createPerfMemoryChart(
-          document.getElementById('bench-perf-memory-chart'),
+          document.querySelector<HTMLCanvasElement>('#bench-perf-memory-chart'),
           records
         );
       })
       .catch(function (err) {
         console.error('Failed to load perf history:', err);
-        showError('perf', 'Failed to load performance history.');
+        showError('perf', errorMessage(err, 'Failed to load performance history.'));
       });
   }
 
-  // ── Drill-down ──────────────────────────────────────
-
   function loadTolerances() {
-    fetchJSON(window.apiClient.benchmarkTolerances())
+    getApplication().getBenchmarkTolerances()
       .then(function (data) {
-        _tolerances = data.tolerances || {};
+        _tolerances = benchmarkTolerances(data);
         populateMetricSelect();
       })
       .catch(function (err) {
         console.error('Failed to load tolerances:', err);
-        showError('drilldown', 'Failed to load metric definitions.');
+        showError('drilldown', errorMessage(err, 'Failed to load metric definitions.'));
       });
   }
 
   function populateMetricSelect() {
-    var select = document.getElementById('bench-metric-select');
+    const select = document.querySelector<HTMLSelectElement>('#bench-metric-select');
     if (!select) return;
     select.replaceChildren();
 
-    var groups = {pitch: [], formants: [], voice_quality: [], other: []};
-    Object.keys(_tolerances).sort().forEach(function (key) {
+    const groups: Record<string, string[]> = {pitch: [], formants: [], voice_quality: [], other: []};
+    _tolerances.slice().sort().forEach(function (key) {
       if (key.startsWith('pitch.')) groups.pitch.push(key);
       else if (key.startsWith('formants.')) groups.formants.push(key);
       else if (key.startsWith('voice_quality.')) groups.voice_quality.push(key);
       else groups.other.push(key);
     });
 
-    var groupLabels = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
+    const groupLabels: Record<string, string> = {pitch: 'Pitch', formants: 'Formants', voice_quality: 'Voice Quality', other: 'Other'};
     ['pitch', 'formants', 'voice_quality', 'other'].forEach(function (group) {
       if (!groups[group].length) return;
       var optgroup = document.createElement('optgroup');
@@ -433,8 +347,8 @@ export var BenchmarkDashboard = (function () {
   }
 
   function initDrillDown() {
-    var metricSelect = document.getElementById('bench-metric-select');
-    var entrySelect = document.getElementById('bench-entry-select');
+    var metricSelect = document.querySelector<HTMLSelectElement>('#bench-metric-select');
+    var entrySelect = document.querySelector<HTMLSelectElement>('#bench-entry-select');
 
     if (metricSelect) metricSelect.onchange = loadDrillDownData;
     if (entrySelect) entrySelect.onchange = loadDrillDownData;
@@ -443,13 +357,13 @@ export var BenchmarkDashboard = (function () {
   }
 
   function populateEntrySelect() {
-    var select = document.getElementById('bench-entry-select');
+    const select = document.querySelector<HTMLSelectElement>('#bench-entry-select');
     if (!select) return;
 
     if (_latestRunResults.length) {
       select.replaceChildren();
 
-      var byDataset = {};
+      const byDataset: Record<string, BenchmarkResult[]> = {};
       _latestRunResults.forEach(function (row) {
         var ds = row.dataset || 'other';
         if (!byDataset[ds]) byDataset[ds] = [];
@@ -475,7 +389,7 @@ export var BenchmarkDashboard = (function () {
     if (_historyRecords.length) {
       var latest = _historyRecords[_historyRecords.length - 1];
       if (latest.run_id) {
-        fetchJSON(window.apiClient.benchmarkRunResults(latest.run_id))
+        getApplication().getBenchmarkResults(latest.run_id).then(benchmarkResults)
           .then(function (data) {
             _latestRunResults = data.results || [];
             populateEntrySelect();
@@ -489,8 +403,8 @@ export var BenchmarkDashboard = (function () {
   }
 
   function loadDrillDownData() {
-    var metric = document.getElementById('bench-metric-select');
-    var entry = document.getElementById('bench-entry-select');
+    const metric = document.querySelector<HTMLSelectElement>('#bench-metric-select');
+    const entry = document.querySelector<HTMLSelectElement>('#bench-entry-select');
     var emptyEl = document.getElementById('bench-drilldown-empty');
 
     if (!metric || !metric.value || !entry || !entry.value) {
@@ -501,7 +415,7 @@ export var BenchmarkDashboard = (function () {
     var recentRuns = _historyRecords.slice(-20);
     var runIds = recentRuns
       .filter(function (r) { return r.run_id; })
-      .map(function (r) { return r.run_id; })
+      .map(function (r) { return r.run_id!; })
       .slice(-10);
 
     if (!runIds.length) {
@@ -509,10 +423,7 @@ export var BenchmarkDashboard = (function () {
       return;
     }
 
-    var url = window.apiClient.benchmarkCompare(metric.value, runIds) +
-      '&entry_id=' + encodeURIComponent(entry.value);
-
-    fetchJSON(url)
+    getApplication().compareBenchmarks(metric.value, runIds, entry.value).then(benchmarkComparison)
       .then(function (data) {
         if (!data.entries || !data.entries.length) {
           if (emptyEl) emptyEl.hidden = false;
@@ -523,11 +434,9 @@ export var BenchmarkDashboard = (function () {
         var title = document.getElementById('bench-drilldown-title');
         if (title) title.textContent = metricLabel(metric.value) + ' — ' + entryLabel(entry.value);
 
-        var tol = _tolerances[metric.value] || null;
         BenchCharts.createDrillDownChart(
-          document.getElementById('bench-drilldown-chart'),
-          data,
-          tol
+          document.querySelector<HTMLCanvasElement>('#bench-drilldown-chart'),
+          data
         );
       })
       .catch(function (err) {
@@ -536,11 +445,7 @@ export var BenchmarkDashboard = (function () {
       });
   }
 
-  // ── Helpers ─────────────────────────────────────────
-
-  // <span class="bench-meta-item"><strong>Label</strong> value</span>. The
-  // trailing text node reproduces the space between the bold label and value.
-  function metaItem(label, value, style) {
+  function metaItem(label: string, value: string | number, style?: string) {
     return el('span', {
       class: 'bench-meta-item',
       style: style,
@@ -548,7 +453,7 @@ export var BenchmarkDashboard = (function () {
     });
   }
 
-  function showError(section, message) {
+  function showError(section: string, message: string) {
     var host = document.getElementById('bench-' + section + '-empty');
     if (host) {
       host.hidden = false;
@@ -557,4 +462,53 @@ export var BenchmarkDashboard = (function () {
   }
 
   return { activate: activate };
-})();
+}
+
+let dashboard: ReturnType<typeof createBenchmarkDashboard> | undefined;
+export const BenchmarkDashboard = { activate() { (dashboard ??= createBenchmarkDashboard()).activate(); } };
+
+export function entryLabel(entryId?: string) {
+    if (!entryId) return '';
+    return entryId
+      .replace(/^control-/, 'Control: ')
+      .replace(/-/g, ' ');
+  }
+
+export function shortBranch(branch?: string) {
+    if (!branch) return '';
+    return branch.replace(/^(feat|fix|chore|docs|test)\//, '');
+  }
+
+export function metricCell(detail?: MetricDetail | null) {
+    if (!detail || detail.value === null || detail.value === undefined) {
+      return el('td', { text: '—' });
+    }
+    var val = detail.value.toFixed(1);
+    if (detail.status === 'pass') {
+      var exp = detail.expected != null ? detail.expected.toFixed(1) : '?';
+      return el('td', { children: [
+        el('span', { class: 'bench-metric-pass', text: val }),
+        el('span', {
+          class: 'bench-metric-expected',
+          text: 'expected ' + exp + ' (±' + detail.allowed!.toFixed(1) + ')',
+        }),
+      ] });
+    }
+    if (detail.status === 'fail') {
+      var exp2 = detail.expected != null ? detail.expected.toFixed(1) : '?';
+      return el('td', { children: [
+        el('span', { class: 'bench-metric-fail', text: val }),
+        el('span', {
+          class: 'bench-metric-expected',
+          text: 'expected ' + exp2 + ' (±' + detail.allowed!.toFixed(1)
+            + '), off by ' + detail.delta!.toFixed(1),
+        }),
+      ] });
+    }
+    return el('td', { text: val });
+  }
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof ApplicationError && ['CAPABILITY_UNAVAILABLE', 'CAPABILITY_UNSUPPORTED'].includes(error.code)
+    ? error.message : fallback;
+}

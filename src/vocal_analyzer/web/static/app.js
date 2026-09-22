@@ -1,6 +1,6 @@
 import { HistorySidebar } from "./history.js";
 import { SyncTranscript } from "./transcript.js";
-import { BenchmarkDashboard } from "./benchmarks.js";
+import { BenchmarkDashboard } from "../../../../web/app/benchmarks";
 import { application } from '../../../../web/app/application/bootstrap';
 
 /**

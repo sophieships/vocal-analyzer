@@ -1,4 +1,4 @@
-"""Regression tests for benchmarks.js.
+"""Regression tests for the benchmark dashboard.
 
 Mirrors test_summary_js.py: a static guard that the dashboard never writes
 innerHTML (issue #329 — one missed esc() on API-sourced text was an XSS), plus
@@ -15,24 +15,14 @@ from pathlib import Path
 
 import pytest
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
-BENCHMARKS_JS_PATH = STATIC_DIR / "benchmarks.js"
-DOM_HELPERS_JS_PATH = STATIC_DIR / "dom-helpers.js"
+BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
 
-
-def _extract_function_source(source: str, signature: str) -> str:
-    start = source.index(signature)
-    brace_start = source.index("{", start)
-    depth = 0
-    for idx in range(brace_start, len(source)):
-        char = source[idx]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return source[start : idx + 1]
-    raise ValueError(f"Could not extract function body for: {signature}")
+MODULE_SETUP = """
+import vm from 'node:vm';
+import { bundleModule } from './tests/web_golden/module-entry.mjs';
+global.window = {location: {origin: 'http://localhost'}, vaAuthFetch: {authErrorMessage: () => null}};
+vm.runInThisContext(bundleModule('web/app/benchmarks.ts', 'Benchmarks').toString());
+"""
 
 
 def test_benchmark_run_meta_surfaces_subset() -> None:
@@ -61,7 +51,7 @@ def test_benchmarks_js_never_writes_raw_html() -> None:
 
 def _run_node(script: str) -> dict:
     completed = subprocess.run(
-        ["node", "-e", script],
+        ["node", "--input-type=module", "-e", script],
         check=True,
         capture_output=True,
         text=True,
@@ -72,14 +62,10 @@ def _run_node(script: str) -> dict:
 
 @pytest.mark.requires_node
 def test_entry_label_and_short_branch_formatting() -> None:
-    source = BENCHMARKS_JS_PATH.read_text()
-    entry_label = _extract_function_source(source, "function entryLabel(entryId)")
-    short_branch = _extract_function_source(source, "function shortBranch(branch)")
-
     script = textwrap.dedent(
         f"""
-        {entry_label}
-        {short_branch}
+        {MODULE_SETUP}
+        const {{entryLabel, shortBranch}} = Benchmarks;
         console.log(JSON.stringify({{
           controlEntry: entryLabel('control-mixed-vowels'),
           plainEntry: entryLabel('speaker-01'),
@@ -105,11 +91,6 @@ def test_entry_label_and_short_branch_formatting() -> None:
 def test_metric_cell_builds_td_nodes_for_each_status() -> None:
     """metricCell returns a <td> DOM node (not an HTML string) built via the
     shared vaDom.el, with the pass/fail/expected copy intact."""
-    dom_helpers = DOM_HELPERS_JS_PATH.read_text()
-    metric_cell = _extract_function_source(
-        BENCHMARKS_JS_PATH.read_text(), "function metricCell(detail)"
-    )
-
     script = textwrap.dedent(
         f"""
         function makeNode(tag) {{
@@ -125,10 +106,8 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
           }};
         }}
         global.document = {{ createElement(t) {{ return makeNode(t); }} }};
-        global.window = {{}};
-        {dom_helpers}
-        var el = window.vaDom.el;
-        {metric_cell}
+        {MODULE_SETUP}
+        const {{metricCell}} = Benchmarks;
 
         function summarize(node) {{
           return {{
@@ -172,3 +151,52 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
         "bench-metric-expected",
     ]
     assert fail_cell["children"][1]["text"] == "expected 150.0 (±5.0), off by 50.0"
+
+
+@pytest.mark.requires_node
+def test_benchmark_capability_state_and_typed_payloads() -> None:
+    script = textwrap.dedent(
+        f"""
+        {MODULE_SETUP}
+        function makeNode() {{
+          return {{ hidden: true, children: [], textContent: '', style: {{}},
+            setAttribute() {{}}, addEventListener() {{}},
+            appendChild(c) {{ this.children.push(c); }},
+            replaceChildren(...children) {{ this.children = children; }},
+            classList: {{toggle() {{}}}},
+          }};
+        }}
+        const hosts = Object.fromEntries(['history', 'drilldown'].map(
+          key => ['bench-' + key + '-empty', makeNode()]));
+        global.document = {{
+          getElementById(id) {{ return hosts[id] || null; }},
+          querySelector() {{ return null; }}, querySelectorAll() {{ return []; }},
+          createElement() {{ return makeNode(); }},
+        }};
+        global.window.fetch = async () => new Response(JSON.stringify({{
+          code: 'CAPABILITY_UNSUPPORTED',
+          message: 'Benchmark history is available in the local server.',
+        }}), {{status: 501}});
+        Benchmarks.createBenchmarkDashboard().activate();
+        await new Promise(resolve => setImmediate(resolve));
+        vm.runInThisContext(bundleModule('web/app/benchmark-data.ts', 'Data').toString());
+        const missing = Data.benchmarkResults({{has_baseline: true, results: [{{
+          entry_id: 'missing', classifications: {{}},
+          metric_details: {{pitch: {{value: null, status: 'fail', expected: 200, allowed: 5, delta: null}}}},
+        }}]}});
+        let malformed = false;
+        try {{ Data.benchmarkRecords({{records: [{{pass_count: 'many'}}]}}); }}
+        catch {{ malformed = true; }}
+        console.log(JSON.stringify({{
+          message: hosts['bench-history-empty'].children[0].textContent,
+          hidden: hosts['bench-history-empty'].hidden,
+          missing: missing.results[0].metric_details.pitch.value,
+          malformed,
+        }}));
+        """
+    )
+    out = _run_node(script)
+    assert out["message"] == "Benchmark history is available in the local server."
+    assert out["hidden"] is False
+    assert out["missing"] is None
+    assert out["malformed"] is True

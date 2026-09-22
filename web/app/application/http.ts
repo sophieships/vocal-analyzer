@@ -111,18 +111,18 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     checkAuth: () => json('/auth/check', 'AuthCheck', { method: 'POST' }),
     getDocsLinks: () => json('/docs-links', 'DocsLinks'),
     getEvidenceStatus: () => json('/evidence-status', 'EvidenceCatalog'),
-    getBenchmarkHistory: () => json('/benchmarks/history?limit=200', 'BenchmarkPayload'),
+    getBenchmarkHistory: (suite) => json('/benchmarks/history?limit=200' + (suite ? '&suite=' + segment(suite) : ''), 'BenchmarkPayload'),
     getBenchmarkRun: (id) => json('/benchmarks/runs/' + segment(id), 'BenchmarkPayload'),
     getBenchmarkResults: (id) =>
       json('/benchmarks/runs/' + segment(id) + '/results', 'BenchmarkPayload'),
     getBenchmarkPerformance: () => json('/benchmarks/perf/history?limit=50', 'BenchmarkPayload'),
     getBenchmarkTolerances: () => json('/benchmarks/tolerances', 'BenchmarkPayload'),
-    compareBenchmarks: (metric, runIds) =>
+    compareBenchmarks: (metric, runIds, entryId) =>
       json(
         '/benchmarks/compare?metric=' +
           segment(metric) +
           '&run_ids=' +
-          encodeURIComponent(runIds.join(',')),
+          encodeURIComponent(runIds.join(',')) + (entryId ? '&entry_id=' + segment(entryId) : ''),
         'BenchmarkPayload',
       ),
     getCatalog: () => json('/ui/catalog', 'Catalog'),
