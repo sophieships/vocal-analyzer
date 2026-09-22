@@ -6,6 +6,7 @@ import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { ARCHIVE_LIMITS, sha256 } from '../../web/app/storage/interchange';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
+import catalogs from '../../web/app/application/catalog.json';
 
 class MemoryBlobs implements BlobRepository {
   files = new Map<string, Blob>();
@@ -382,6 +383,32 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
   await rebuilt.deleteSession('three');
   assert.deepEqual([...blobs.files.keys()].sort(), files);
   rebuilt.close();
+});
+
+test('import never overwrites newer local data or restores data of deleted recordings', async () => {
+  const source = await setup();
+  for (const id of ['one', 'two', 'three']) await saved(source.store, id);
+  await source.store.putSetting('speaker-embeddings', ['one', 'two', 'three'].map((id, index) => ({ session_id: id, speaker: { embedding: [index] } })));
+  await source.store.putSetting('app-config', { ...catalogs.config, goal_profile: 'masculine' });
+  await source.store.patchPreferences({ display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'full' } }, 0);
+  const target = await setup();
+  await target.store.importArchive(await source.store.exportArchive(['one', 'two']));
+  await target.store.deleteSession('one');
+  await target.store.updateSetting<Array<{ session_id: string }>>('speaker-embeddings', rows => [
+    ...(rows ?? []).filter(row => row.session_id !== 'two'), { session_id: 'two', speaker: { embedding: [9] } } as { session_id: string },
+  ]);
+  await target.store.putSetting('app-config', catalogs.config);
+  await target.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, (await target.store.getPreferences()).revision);
+
+  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive(), { duplicates: 'skip' }), { imported: 1, skipped: 2 });
+  assert.deepEqual(await target.store.getSetting('speaker-embeddings'), [
+    { session_id: 'two', speaker: { embedding: [9] } },
+    { session_id: 'three', speaker: { embedding: [2] } },
+  ]);
+  assert.deepEqual(await target.store.getSetting('app-config'), catalogs.config);
+  assert.deepEqual((await target.store.getPreferences()).value.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
+  await assert.rejects(target.store.getSession('one'), { code: 'NOT_FOUND' });
+  source.store.close(); target.store.close();
 });
 
 test('selective export carries only the selected recordings and their speaker vectors', async () => {
