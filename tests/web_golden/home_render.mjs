@@ -28,6 +28,11 @@ import { appHtml, appScript } from "./module-entry.mjs";
 //                                      // surface paints, so a scenario can
 //                                      // drive interactive render branches
 //                                      // (e.g. expanding a practice cluster)
+//     "routes": [{ "method": "DELETE", "url": "/api/v1/sessions/s1",
+//                  "status": 204, "body": {...} }],  // optional, see routeResponse
+//     "confirm": true,                // optional: window.confirm's answer
+//     "expectConsole": ["substring"], // optional: warnings the scenario must emit
+//     "steps": [...]                  // optional: run after clicks, see runStep
 //   }
 
 import { readFileSync } from "node:fs";
@@ -110,12 +115,38 @@ class HarnessResourceLoader extends ResourceLoader {
   }
 }
 
+// A scenario route answers any request whose method matches and whose URL
+// matches the `url` regular expression, ahead of the boot routes. Routes added later (by a step)
+// take precedence, so a step can change what a boot GET returns. A route
+// without a body answers an empty body with its status. A route with
+// `"hold": "name"` answers only when a `{ "release": "name" }` step runs.
+function routeResponse(controls, method, url) {
+  const routes = controls.routes;
+  for (let i = routes.length - 1; i >= 0; i -= 1) {
+    const route = routes[i];
+    if ((route.method || "GET") !== method || !new RegExp(route.url).test(url)) continue;
+    const status = route.status || 200;
+    const respond = () => ("body" in route
+      ? jsonResponse(route.body, status)
+      : new Response(null, { status }));
+    if (!route.hold) return respond();
+    return new Promise((resolveHeld) => {
+      (controls.held[route.hold] ||= []).push(() => resolveHeld(respond()));
+    });
+  }
+  return null;
+}
+
 function makeFetchStub(bodies, controls) {
   // Routes come from boot-fetch.mjs; the body is taken from `bodies[key]`
   // so a scenario's overrides flow through.
   return async (input, init) => {
     const url = typeof input === "string" ? input : input.url;
     const method = (init && init.method) || "GET";
+    // A scenario route may answer a mutating call the scenario drives on
+    // purpose (a confirmed delete, a preference toggle).
+    const routed = routeResponse(controls, method, url);
+    if (routed) return routed;
     // The render scenarios only READ. Every non-GET call in the surfaces
     // under test is the save/discard/delete/upload wiring the tests are
     // supposed NOT to reach (the Home scenarios never click delete/upload;
@@ -149,6 +180,17 @@ async function buildJsdom(bodies, options = {}) {
   const controls = {
     delayPreferencesPastSafety: Boolean(options.delayPreferencesPastSafety),
     resolvePreferences: null,
+    routes: options.routes || [],
+    held: {},
+    expectConsole: options.expectConsole || [],
+    seenConsole: new Set(),
+  };
+  // Warnings the scenario declares as expected are recorded, not failures.
+  const expected = (args) => {
+    const text = args.map(String).join(" ");
+    const match = controls.expectConsole.find((needle) => text.includes(needle));
+    if (match) controls.seenConsole.add(match);
+    return Boolean(match);
   };
   const html = appHtml();
   const virtualConsole = new VirtualConsole();
@@ -159,9 +201,11 @@ async function buildJsdom(bodies, options = {}) {
     process.stderr.write(`[jsdom] ${err.message}\n`);
   });
   virtualConsole.on("error", (...args) => {
+    if (expected(args)) return;
     process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
   });
   virtualConsole.on("warn", (...args) => {
+    if (expected(args)) return;
     process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
   });
 
@@ -217,6 +261,7 @@ async function buildJsdom(bodies, options = {}) {
 
       installFetchClasses(window);
       window.fetch = makeFetchStub(bodies, controls);
+      if ("confirm" in options) window.confirm = () => options.confirm;
 
       // The delayed-preferences scenario advances both Home's 4s data timer
       // and 10s preference diagnostic immediately. Its preferences response
@@ -243,6 +288,7 @@ async function buildJsdom(bodies, options = {}) {
     },
   });
   OPEN_WINDOWS.add(dom.window);
+  dom.controls = controls;
 
   await new Promise((resolveLoad) => {
     if (dom.window.document.readyState === "complete") {
@@ -451,6 +497,56 @@ function drivePracticePackets(window, seed) {
   }
 }
 
+// One post-paint scenario step. Each step is an object with one action:
+//   { "click": "css selector" }      click (must match, like `clicks`)
+//   { "hash": "practice" }           navigate, e.g. away from and back to Home
+//   { "call": "reload" }             await home.reload() ("await": false
+//                                    starts it without waiting)
+//   { "release": "name" }            answer the requests a held route kept
+//   { "routes": [...] }              add routes that answer later requests
+//   { "waitMs": 1100 }               let real timers run
+//   { "markPaint": true }            remember the current Home <main> content
+//   { "expectRepaint": false }       fail unless the content was (or was not)
+//                                    rebuilt since the last markPaint
+async function runStep(window, controls, paint, step, scenarioPath) {
+  const firstBlock = () => {
+    const main = window.document.querySelector("#home-view main.va-home");
+    return main ? main.firstElementChild : null;
+  };
+  if (step.click) {
+    const target = window.document.querySelector(step.click);
+    if (!target) throw new Error(`step click matched nothing: ${step.click} in ${scenarioPath}`);
+    target.click();
+  } else if (step.hash) {
+    await setHashAndWait(window, step.hash);
+  } else if (step.call === "reload") {
+    const reload = window.vaTestModules.home.reload();
+    if (step.await !== false) await reload;
+  } else if (step.release) {
+    const held = controls.held[step.release] || [];
+    if (!held.length) throw new Error(`release found no held request: ${step.release} in ${scenarioPath}`);
+    delete controls.held[step.release];
+    held.forEach((answer) => answer());
+  } else if (step.routes) {
+    controls.routes.push(...step.routes);
+  } else if (step.waitMs) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
+  } else if (step.markPaint) {
+    paint.main = firstBlock();
+    if (!paint.main) throw new Error(`markPaint found no Home content in ${scenarioPath}`);
+  } else if ("expectRepaint" in step) {
+    const repainted = firstBlock() !== paint.main;
+    if (repainted !== step.expectRepaint) {
+      throw new Error(
+        `expected Home ${step.expectRepaint ? "to" : "not to"} repaint in ${scenarioPath}`,
+      );
+    }
+  } else {
+    throw new Error(`unknown scenario step ${JSON.stringify(step)} in ${scenarioPath}`);
+  }
+  await drainMicrotasks(4);
+}
+
 // Render one scenario in its own fresh JSDOM and return the normalized
 // serialized DOM of its target view. Throws on a missing target root so
 // the caller (main) can fail the whole run — the pytest wrapper treats a
@@ -462,9 +558,13 @@ async function renderScenario(scenarioPath) {
   const bodies = defaultBootBodies();
   Object.assign(bodies, scenario.fetch || {});
 
-  const dom = await buildJsdom(bodies, {
+  const options = {
     delayPreferencesPastSafety: scenario.delayPreferencesPastSafety,
-  });
+    routes: [...(scenario.routes || [])],
+    expectConsole: scenario.expectConsole || [],
+  };
+  if ("confirm" in scenario) options.confirm = scenario.confirm;
+  const dom = await buildJsdom(bodies, options);
   const { window } = dom;
   try {
     if (view === "practice") {
@@ -504,6 +604,16 @@ async function renderScenario(scenarioPath) {
       }
       target.click();
       await drainMicrotasks(3);
+    }
+
+    const paint = { main: null };
+    for (const step of scenario.steps || []) {
+      await runStep(window, dom.controls, paint, step, scenarioPath);
+    }
+    for (const needle of dom.controls.expectConsole) {
+      if (!dom.controls.seenConsole.has(needle)) {
+        throw new Error(`expected console output never appeared: ${needle} in ${scenarioPath}`);
+      }
     }
 
     const rootId = view === "practice" ? "practice-view" : "home-view";

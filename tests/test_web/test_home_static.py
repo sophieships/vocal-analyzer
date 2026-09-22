@@ -12,15 +12,6 @@ from pathlib import Path
 STATIC_DIR = Path("web/app")
 
 
-def test_home_similarity_trajectory_failure_is_nonfatal() -> None:
-    """The trajectory fetch may fail (optional extra, legacy server); Home
-    must catch and log rather than break the session list. The rendered
-    optional-enrichment behavior (toggle, copy, no band shading) is covered
-    by the jsdom tests in test_home_practice_dom.py."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "Home: failed to load similarity trajectory" in source
-
 
 def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() -> None:
     source = (STATIC_DIR / "home.ts").read_text()
@@ -47,18 +38,6 @@ def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() ->
     assert "var meterMin = Math.min(" in channel_cell
     assert "rawBand ? rawBand[0] : channel.min" in channel_cell
 
-
-def test_home_practice_fetch_fails_loudly_and_keeps_cached_rows() -> None:
-    """A 5xx from the practice-records fetch must hit the catch (the old !ok
-    branch silently replaced already-rendered rows with []), and the catch
-    must keep the cached list — Practice's save confirmation promises
-    "View it on Home", so saved sessions can't blink out on a hiccup."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    # Both getJson paths reject on a non-2xx (the deduper throws with the
-    # status attached; the fallback throws the same shape), so a 5xx always
-    # lands in loadPractice's catch instead of a silent blank.
-    assert "application.listPracticeRecords()" in source
 
 
 def test_home_recordings_renders_the_clustered_activity_stream() -> None:
@@ -101,87 +80,6 @@ def test_home_hero_hear_progress_entry_is_gated() -> None:
     assert "hearProgressButton(ctx)," in source
 
 
-def test_home_rows_delete_in_place() -> None:
-    """Both activity row types carry a delete: recording rows DELETE the
-    session; practice rows DELETE the record and then the linked session
-    (one user-visible take, one delete). Failures surface in the list
-    header, not just the console."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "function deleteSessionRow(" in source
-    assert "function deletePracticeRow(" in source
-    assert '"Delete this practice entry and its full analysis?"' in source
-    # Both row builders render the affordance.
-    assert source.count("deleteRowButton(") >= 3  # definition + two call sites
-    # A failed delete must be visible on the page, not only in the console.
-    assert "state.deleteError" in source
-    assert "Couldn't delete the recording" in source
-    # The recording-row delete still tolerates 404 (already gone) inline.
-    assert "error.status === 404" in source
-
-    # The branchy two-step chain (record, then linked session; which-half +
-    # auth-aware messaging) moved to home-logic.js (#345) — home.js only
-    # orchestrates. Behavior is pinned by the node test test_home_logic_js.py;
-    # here we just assert the thin wiring: deletePracticeRow delegates to the
-    # extracted chain, only surfaces a chain rejection's user-facing message
-    # (never a raw internal error string), and routes both legs through the
-    # one coalesced refresh().
-    start = source.index("function deletePracticeRow")
-    chain = source[start : source.index("function practiceRow")]
-    assert "HL.deletePracticeChain(application, rec, sessionId)" in chain
-    assert 'typeof err.recordDeleted === "boolean"' in chain
-    assert "fromChain ? err.message :" in chain
-    # Success and catch both go through the coalesced refresh() — both lists
-    # reload together and the surface repaints once, so a delete can't
-    # visibly rebuild the page once per fetch.
-    assert chain.count("refresh();") == 2
-    assert "loadSessions()" not in chain and "loadPractice()" not in chain
-    # The extracted chain itself owns the record/session DELETEs + partial
-    # message, honors 404 on both legs, and routes 401/403 through the shared
-    # vaAuthFetch copy (#446) before the generic delete copy.
-    logic = (STATIC_DIR / "home-logic.ts").read_text()
-    assert "operations.deletePracticeRecord(record.id)" in logic
-    assert "operations.deleteSession(sessionId)" in logic
-    assert "recordDeleted = true;" in logic
-    assert "Removed the practice entry, but its full analysis couldn't be deleted" in logic
-    assert "error.status === 404" in logic
-    assert logic.count("await remove(") == 2
-    assert "authErrorMessage(status)" in logic
-
-
-def test_home_confirmed_delete_prunes_local_state_before_refresh() -> None:
-    """A server-confirmed delete drops the row from the cached lists before the
-    reconciling refresh, so a transient refresh failure can't leave a
-    confirmed-gone row lingering (#347). deleteSessionRow prunes the session;
-    deletePracticeRow prunes the record (+ its linked session on full success,
-    record-only on a partial failure). pruneDeleted repaints, so the removal is
-    visible independent of the refresh."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "function pruneDeleted(recordId: string | null, sessionId: string | null)" in source
-    assert "state.practiceRecords = state.practiceRecords.filter(" in source
-    assert "state.sessions = state.sessions.filter(" in source
-    assert "M.pruneSimilarityTrajectory(" in source
-    assert "state.sessionLoadEpoch += 1" in source
-    assert "if (requestEpoch !== state.sessionLoadEpoch) return;" in source
-
-    # Recording-row delete prunes the session once the server confirmed.
-    session_fn = source[
-        source.index("function deleteSessionRow") : source.index("function refreshStudioRail")
-    ]
-    assert "pruneDeleted(null, sessionId);" in session_fn
-
-    # Practice-row delete: both-legs success prunes record + session; a partial
-    # failure (record gone, session leg failed) prunes the record ONLY, leaving
-    # the orphaned session to resurface as its own row.
-    practice_fn = source[
-        source.index("function deletePracticeRow") : source.index("function practiceRow")
-    ]
-    assert "pruneDeleted(rec.id, sessionId);" in practice_fn
-    # Partial-failure prune is gated on the error COMING FROM THE CHAIN — a
-    # non-chain throw (e.g. from the post-confirm steps) has no recordDeleted
-    # verdict and must not prune anything.
-    assert "if (fromChain && err.recordDeleted) pruneDeleted(rec.id, null);" in practice_fn
 
 
 def test_home_gender_coding_pill_is_a_toggle_reading_the_resolver() -> None:
