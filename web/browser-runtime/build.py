@@ -94,12 +94,15 @@ def build(work, source):
         ["bash", "-c", 'source "$1/emsdk_env.sh" >/dev/null 2>&1 && env -0', "bash", str(sdk)]
     )
     env.update(dict(entry.decode().split("=", 1) for entry in activation.split(b"\0") if entry))
+    prefix_flags = shlex.join(
+        f"-ffile-prefix-map={prefix}=/build" for prefix in sorted({str(work), str(work.resolve())})
+    )
     env.update(
         {
             "PYODIDE_XBUILDENV_PATH": str(work / "xbuildenv"),
             "SOURCE_DATE_EPOCH": str(EPOCH),
-            "CFLAGS": LOCK["build"]["cflags"] + f" -ffile-prefix-map={work}=/build",
-            "CXXFLAGS": LOCK["build"]["cxxflags"] + f" -ffile-prefix-map={work}=/build",
+            "CFLAGS": LOCK["build"]["cflags"] + " " + prefix_flags,
+            "CXXFLAGS": LOCK["build"]["cxxflags"] + " " + prefix_flags,
             "LDFLAGS": LOCK["build"]["ldflags"],
             "PARSELMOUTH_EXTRA_CMAKE_ARGS": shlex.join(LOCK["build"]["cmake_args"]),
         }
@@ -286,7 +289,7 @@ def main():
         help="Package a wheel from an earlier build in this work directory",
     )
     args = parser.parse_args()
-    work = args.work.resolve()
+    work = args.work.absolute()
     if args.package_wheel:
         wheel = args.package_wheel.resolve()
     else:
