@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "model_sha256": "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
+  "runtime_manifest_sha256": "bb0a2f47f868a4d48b5fe29bfebc50c8cf7d36fe3a0eb379e061b8abfc5c2763",
+  "runtime": {
+    "pyodide": "0.29.5",
+    "python": "3.13.2",
+    "numpy": "2.2.5",
+    "parselmouth": "0.4.7",
+    "praat": "6.1.38",
+    "emscripten": "4.0.9",
+    "pyodide_build": "0.39.0",
+    "pybind11": "2.13.6",
+    "platformdirs": "4.11.12"
+  },
+  "tolerances": {
+    "features_max_abs": 0.0001,
+    "embedding_max_abs": 0.0001,
+    "embedding_min_cosine": 0.999999
+  },
+  "native": {
+    "onnxruntime": "1.24.4",
+    "parselmouth": "0.4.7",
+    "numpy": "2.2.5"
+  },
+  "browser": {
+    "version": "153.0.8010.53",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "browser_runtime": {
+    "onnxruntime": "1.24.3",
+    "provider": "wasm",
+    "threads": 1,
+    "elapsed_ms": 2714.100000023842
+  },
+  "fixtures": {
+    "cmu-slt-a0001.wav": {
+      "audio_sha256": "7862eb2cccb56875910f6bf46f9b8d26dac36e7672829aabe3956b0837ae122e",
+      "shape": [
+        1,
+        334,
+        80
+      ],
+      "source_sample_rate": 16000,
+      "source_channels": 1,
+      "features_max_abs_error": 0.0,
+      "embedding_max_abs_error": 9.685754776000977e-08,
+      "embedding_cosine": 0.9999999999998455,
+      "inference_ms": 393.60000002384186,
+      "passed": true
+    },
+    "cmu-slt-a0001-stereo44100.wav": {
+      "audio_sha256": "6d3857cfcd9b49182db6fb62816d56a755a7de900aa6545db0702f1a258bd87a",
+      "shape": [
+        1,
+        334,
+        80
+      ],
+      "source_sample_rate": 44100,
+      "source_channels": 2,
+      "features_max_abs_error": 0.0,
+      "embedding_max_abs_error": 1.1548399925231934e-07,
+      "embedding_cosine": 0.9999999999998406,
+      "inference_ms": 377.39999997615814,
+      "passed": true
+    }
+  }
+}

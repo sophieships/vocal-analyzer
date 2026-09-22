@@ -52,6 +52,21 @@ def _mono_samples(sound: parselmouth.Sound) -> np.ndarray:
     return values if values.ndim == 1 else values.mean(axis=0)
 
 
+def compute_speaker_features(sound: parselmouth.Sound) -> np.ndarray:
+    """Return the shared native/browser float32[1, T, 80] model input."""
+    sound = preprocess_audio(sound)
+    samples = _mono_samples(sound)
+    sample_rate_hz = int(sound.sampling_frequency)
+    fbank = compute_fbank_features(samples, sample_rate_hz)
+    if fbank.shape[0] == 0:
+        raise AudioTooShortError(
+            "Audio is too short to compute speaker embedding "
+            f"(needs at least one {int(0.025 * sample_rate_hz)}-sample frame)."
+        )
+    return np.expand_dims(fbank, axis=0).astype(np.float32)
+
+
+
 def compute_speaker_embedding(
     sound: parselmouth.Sound,
     manifest: NeuralModelManifest,
@@ -89,16 +104,7 @@ def compute_speaker_embedding(
         InferenceFailedError: ``session.run`` raised mid-inference.
         EmbeddingUnusableError: model output has non-positive L2 norm.
     """
-    sound = preprocess_audio(sound)
-    samples = _mono_samples(sound)
-    sample_rate_hz = int(sound.sampling_frequency)
-    fbank = compute_fbank_features(samples, sample_rate_hz)
-    if fbank.shape[0] == 0:
-        raise AudioTooShortError(
-            "Audio is too short to compute speaker embedding "
-            f"(needs at least one {int(0.025 * sample_rate_hz)}-sample frame)."
-        )
-    fbank_batch = np.expand_dims(fbank, axis=0).astype(np.float32)
+    fbank_batch = compute_speaker_features(sound)
 
     try:
         session = get_cached_inference_session(manifest, model_path)
@@ -130,4 +136,5 @@ __all__ = [
     "EmbeddingUnusableError",
     "InferenceFailedError",
     "compute_speaker_embedding",
+    "compute_speaker_features",
 ]
