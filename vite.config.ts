@@ -37,14 +37,18 @@ function shellManifest(): Plugin {
       collectPublic(publicDir);
       const names = [...contents.keys()].sort();
       const hash = createHash("sha256");
-      for (const name of names) {
-        hash.update(name + "\0");
-        hash.update(createHash("sha256").update(contents.get(name)!).digest());
-      }
+      const files = names.map((name) => {
+        const bytes = Buffer.from(contents.get(name)!);
+        const sha256 = createHash("sha256").update(bytes).digest("hex");
+        if (name !== "package-service-worker.js") {
+          hash.update(name + "\0" + sha256 + "\0");
+        }
+        return { path: "/" + name, sha256, size_bytes: bytes.byteLength };
+      });
       this.emitFile({
         type: "asset",
         fileName: "shell-manifest.json",
-        source: JSON.stringify({ version: hash.digest("hex"), files: names.map((name) => "/" + name) }),
+        source: JSON.stringify({ version: hash.digest("hex"), files }),
       });
     },
   };
