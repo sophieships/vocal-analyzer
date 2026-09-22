@@ -236,11 +236,14 @@ export class BrowserStore {
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
-    await transaction(this.database, ['sessions', 'jobs', 'tombstones', 'staging'], 'readwrite', async tx => {
+    await transaction(this.database, ['sessions', 'jobs', 'tombstones', 'staging', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
       const row: StoredSession | undefined = await request(sessions.get(id));
       await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, id));
       await request(sessions.delete(id));
+      const settings = tx.objectStore('settings');
+      const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
+      if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));
       const jobs = tx.objectStore('jobs');
       const related: StoredJob[] = (await request(jobs.getAll())).filter((job: StoredJob) => job.sessionId === id);
       for (const job of related) await request(jobs.delete(job.job.id));
@@ -320,6 +323,16 @@ export class BrowserStore {
     validateJson(value);
     if (!key || key.length > 200) throw new ApplicationError('SETTING_INVALID', 'Setting key must contain 1–200 characters.');
     await transaction(this.database, ['settings'], 'readwrite', async tx => { await request(tx.objectStore('settings').put(value, key)); });
+    this.changed({ kind: 'settings', id: key });
+  }
+  async updateSetting<T>(key: string, update: (value: T | undefined) => T): Promise<void> {
+    if (!key || key.length > 200) throw new ApplicationError('SETTING_INVALID', 'Setting key must contain 1–200 characters.');
+    await transaction(this.database, ['settings'], 'readwrite', async tx => {
+      const settings = tx.objectStore('settings');
+      const value = update(await request(settings.get(key)));
+      validateJson(value);
+      await request(settings.put(value, key));
+    });
     this.changed({ kind: 'settings', id: key });
   }
   async putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {

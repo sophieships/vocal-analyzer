@@ -326,3 +326,18 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
   assert.equal((await store.getPreferences()).revision, 3);
   store.close();
 });
+
+test('settings updates serialize across tabs and session deletion removes its speaker vector', async () => {
+  const { store, options } = await setup();
+  const other = await openBrowserStore(options);
+  await Promise.all([
+    store.updateSetting<string[]>('speaker-references', rows => [...(rows ?? []), 'one']),
+    other.updateSetting<string[]>('speaker-references', rows => [...(rows ?? []), 'two']),
+  ]);
+  assert.deepEqual((await store.getSetting<string[]>('speaker-references'))?.sort(), ['one', 'two']);
+  await saved(store);
+  await store.putSetting('speaker-embeddings', [{ session_id: 'one', speaker: { embedding: [0.1] } }, { session_id: 'two', speaker: { embedding: [0.2] } }]);
+  await other.deleteSession('one');
+  assert.deepEqual(await store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [0.2] } }]);
+  store.close(); other.close();
+});
