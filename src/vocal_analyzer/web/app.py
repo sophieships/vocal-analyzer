@@ -8,7 +8,6 @@ import os
 import threading
 from contextlib import suppress
 from os import PathLike
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -41,6 +40,8 @@ from vocal_analyzer.web.errors import (
     format_pydantic_message,
     scrub_pydantic_errors,
 )
+from vocal_analyzer.web.frontend_bundle import BUNDLE_DIR as STATIC_DIR
+from vocal_analyzer.web.frontend_bundle import check_frontend_bundle, source_checkout_root
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
@@ -51,7 +52,6 @@ from vocal_analyzer.web.security import (
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 
-STATIC_DIR = Path(__file__).parent / "build"
 logger = logging.getLogger(__name__)
 ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
@@ -274,6 +274,13 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(references_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
+
+    def require_frontend_bundle() -> None:
+        # Fail startup rather than answer every page request with a 500 (or
+        # an outdated UI) when the gitignored bundle is missing or stale.
+        check_frontend_bundle(STATIC_DIR, source_checkout_root())
+
+    app.router.on_startup.append(require_frontend_bundle)
 
     async def run_boot_sweeps() -> None:
         # Off the event loop like the periodic path: both sweeps do storage
