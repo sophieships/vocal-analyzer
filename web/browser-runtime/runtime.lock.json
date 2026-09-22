@@ -67,6 +67,44 @@
       "sha256": "e8dc1cb58f1153fd7f61db1374317770baababec2480b37b8f01c6cc25b45267"
     }
   },
+  "notices": {
+    "pyodide": [
+      "pyodide_source/LICENSE",
+      "pyodide_source/src/js/vendor/stackframe/LICENSE",
+      "libffi/LICENSE",
+      "bzip2/LICENSE",
+      "zlib/LICENSE"
+    ],
+    "python": [
+      "python_source/LICENSE",
+      "python_source/Doc/license.rst"
+    ],
+    "numpy": [
+      "numpy_source/LICENSE.txt",
+      "numpy_source/LICENSES_bundled.txt"
+    ],
+    "parselmouth": [
+      "parselmouth/LICENSE"
+    ],
+    "praat": [
+      "parselmouth/praat/main/GNU_General_Public_License.txt",
+      "parselmouth/praat/external/opusfile/OPUS_LICENCE",
+      "parselmouth/praat/external/vorbis/COPYING"
+    ],
+    "pybind11": [
+      "pybind11/LICENSE"
+    ],
+    "platformdirs": [
+      "platformdirs_source/LICENSE"
+    ],
+    "emscripten": [
+      "emscripten/LICENSE",
+      "emscripten/system/lib/libc/musl/COPYRIGHT",
+      "emscripten/system/lib/libcxx/LICENSE.TXT",
+      "emscripten/system/lib/libcxxabi/LICENSE.TXT",
+      "emscripten/system/lib/compiler-rt/LICENSE.TXT"
+    ]
+  },
   "build": {
     "requirements": "build-requirements.txt",
     "requirements_sha256": "150cc65841d435aa3b9030158aa931426bd8228a04d2d42fceb5b2734d5a9430",

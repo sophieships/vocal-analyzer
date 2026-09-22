@@ -46,6 +46,11 @@ disabled. The source archive includes the exact patch and binding replacement.
 `application.zip` contains the scientific-report modules and platformdirs. Optional
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
+`LICENSES/` holds the license files from every source archive, the Emscripten
+system libraries linked into the WASM and the committed `licenses/` texts for
+libraries Pyodide links without a pinned source archive. The `notices` section of
+`runtime.lock.json` names the license files of each shipped component; packaging
+fails if one is missing or `NOTICES.md` does not reference it.
 `SHA256SUMS` covers every distributed file, including the generated manifest.
 Generated wheels and runtime binaries stay outside Git.
 
