@@ -1,14 +1,10 @@
-"""Static wiring coverage for the Studio detail pane (web/app/studio/studio.ts).
+"""Behaviour coverage for the Studio detail pane (web/app/studio/studio.ts).
 
-studio.ts is DOM-heavy, so (per project convention) the contract-critical
-wiring is pinned as source assertions; the pure helpers live in
-studio-logic.ts and are node-tested in test_studio_logic_js.py.
-
-The gender-coding pill's click is the one interaction driven through a real
-DOM (jsdom, like test_settings_static.py's capability harness): studio's old
-local el() silently ignored the ``on`` option, so the pill was inert on click
-— the shared dom-helpers el() made the handler live, and only a real dispatched click
-can prove it stays that way.
+The pure helpers live in studio-logic.ts and are node-tested in
+test_studio_logic_js.py. These tests render a take under jsdom and drive the
+gender-coding pill (a real dispatched click, since studio's old local el()
+once dropped the handler), the perception spectrum it gates, the .reveal
+entrance settling, and the resonance-unit preference.
 """
 
 from __future__ import annotations
@@ -26,34 +22,6 @@ STATIC_DIR = Path("src/vocal_analyzer/web/static")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
-
-
-def test_perception_spectrum_honors_the_gender_coding_toggle() -> None:
-    """Settings promises gender coding off means "raw values and your own
-    target band only" — and the masculine/androgynous/feminine spectrum IS
-    that overlay. The rows must be gated on codingOn (they used to render
-    from `ranges` unconditionally, so the toggle never touched them), with
-    the footnote saying where the target band still shows."""
-    source = Path("web/app/studio/studio.ts").read_text()
-
-    assert "if (codingOn && hasBands(ranges.pitch))" in source
-    assert "if (codingOn && hasBands(ranges.formant_dispersion))" in source
-    assert "Reference bands hidden" in source
-    assert "var spectrumFootnote = codingOn" in source
-
-
-def test_reveal_animation_settles_after_render() -> None:
-    """The .reveal entrance must not be able to freeze a block translucent
-    (the verdict repeatedly screenshotted stuck at partial opacity after
-    re-render/navigation). Every rendered .reveal block drops the class on
-    animationend, with a timeout fallback for the paths where the animation
-    is interrupted and the event never fires."""
-    source = Path("web/app/studio/studio.ts").read_text()
-
-    assert "function settleReveals(root: HTMLElement | null)" in source
-    assert 'node.addEventListener("animationend", settle, { once: true })' in source
-    assert "setTimeout(settle, 900)" in source
-    assert source.count("settleReveals(document.getElementById(") == 3
 
 
 def _require_dom_runtime() -> None:
@@ -133,9 +101,27 @@ studio.render({
     metric('f0', 'Median pitch', 200, 'Hz'),
     metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
   ],
-  ranges: {},
+  ranges: {
+    pitch: {masculine: {low: 85, high: 145}, androgynous: {low: 145, high: 175},
+      feminine: {low: 175, high: 255}},
+    formant_dispersion: {masculine: {low: 950, high: 1080}, androgynous: {low: 1080, high: 1160},
+      feminine: {low: 1160, high: 1300}},
+  },
   targets: {},
 });
+
+const view = () => ({
+  spectrumTracks: window.document.querySelectorAll('#studio-top .spec').length,
+  text: window.document.getElementById('studio-top').textContent,
+});
+const reveals = (id) => window.document.querySelectorAll('#' + id + ' .reveal').length;
+const topRevealsBeforeAnimationEnd = reveals('studio-top');
+window.document.querySelectorAll('#studio-top .reveal').forEach((node) => {
+  node.dispatchEvent(new window.Event('animationend'));
+});
+const topRevealsAfterAnimationEnd = reveals('studio-top');
+const bayRevealsBeforeTimeout = reveals('studio-bays');
+const viewOn = view();
 
 const pillOn = window.document.querySelector('#studio-top button[role="switch"]');
 if (!pillOn) throw new Error('gender-coding pill not rendered');
@@ -147,27 +133,29 @@ const before = {
 pillOn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
 const pillAfter = window.document.querySelector('#studio-top button[role="switch"]');
-console.log(JSON.stringify({
-  before,
-  calls,
-  after: pillAfter
-    ? { checked: pillAfter.getAttribute('aria-checked'), text: pillAfter.textContent }
-    : null,
-}));
+const viewOff = view();
+setTimeout(() => {
+  console.log(JSON.stringify({
+    before,
+    calls,
+    after: pillAfter
+      ? { checked: pillAfter.getAttribute('aria-checked'), text: pillAfter.textContent }
+      : null,
+    viewOn,
+    viewOff,
+    topRevealsBeforeAnimationEnd,
+    topRevealsAfterAnimationEnd,
+    bayRevealsBeforeTimeout,
+    revealsAfterTimeout: reveals('studio-top') + reveals('studio-bays'),
+  }));
+}, 950);
 """
 
 
-def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) -> None:
-    """Clicking the pill must fire toggleGenderCoding → setSurface('studio', …).
-
-    This was a latent bug: studio's old local el() had no ``on`` branch, so the
-    pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
-    silently dropped its click handler and was inert. The shared el() wired
-    it live — this drives a real jsdom click to pin that behavior, including
-    the subscription re-render flipping the pill to its new state.
-    """
+@pytest.fixture(scope="module")
+def pill_run(tmp_path_factory: pytest.TempPathFactory) -> dict:
     _require_dom_runtime()
-    harness = tmp_path / "harness.cjs"
+    harness = tmp_path_factory.mktemp("studio_pill") / "harness.cjs"
     harness.write_text(_PILL_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
@@ -180,7 +168,19 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
         check=False,
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
-    out = json.loads(result.stdout.strip())
+    return json.loads(result.stdout.strip())
+
+
+def test_gender_pill_click_writes_the_studio_surface_override(pill_run: dict) -> None:
+    """Clicking the pill must fire toggleGenderCoding → setSurface('studio', …).
+
+    This was a latent bug: studio's old local el() had no ``on`` branch, so the
+    pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
+    silently dropped its click handler and was inert. The shared el() wired
+    it live — this drives a real jsdom click to pin that behavior, including
+    the subscription re-render flipping the pill to its new state.
+    """
+    out = pill_run
 
     # Rendered on: the switch reflects the effective flag.
     assert out["before"]["checked"] == "true"
@@ -193,6 +193,32 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     assert out["after"] is not None
     assert out["after"]["checked"] == "false"
     assert "off" in out["after"]["text"]
+
+
+def test_perception_spectrum_honors_the_gender_coding_toggle(pill_run: dict) -> None:
+    """Gender coding off means raw values and the user's own target band
+    only: the masculine/androgynous/feminine spectrum rows disappear and the
+    footnote says where the target band still shows."""
+    out = pill_run
+
+    assert out["viewOn"]["spectrumTracks"] == 2
+    assert "Reference overlay, not a verdict" in out["viewOn"]["text"]
+    assert out["viewOff"]["spectrumTracks"] == 0
+    assert (
+        "Reference bands hidden — your own target band still shows on the meters below."
+        in out["viewOff"]["text"]
+    )
+
+
+def test_reveal_animation_settles_after_render(pill_run: dict) -> None:
+    """A rendered .reveal block drops the class on animationend, and after a
+    timeout when the event never fires, so no block stays translucent."""
+    out = pill_run
+
+    assert out["topRevealsBeforeAnimationEnd"] > 0
+    assert out["topRevealsAfterAnimationEnd"] == 0
+    assert out["bayRevealsBeforeTimeout"] > 0
+    assert out["revealsAfterTimeout"] == 0
 
 
 # Loads studio.ts under jsdom with a mutable resonance-unit pref, renders a
