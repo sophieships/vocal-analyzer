@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import textwrap
 from pathlib import Path
@@ -15,29 +16,29 @@ from vocal_analyzer.web.app import create_app
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
-@pytest.mark.parametrize(
-    "asset",
-    [
-        "mic-capture-worklet.js",
-        "realtime-client.js",
-        "realtime-dashboard.js",
-    ],
-)
-def test_realtime_static_assets_are_served(asset: str) -> None:
+def test_realtime_capture_worklet_is_served() -> None:
     with TestClient(create_app()) as client:
-        response = client.get(f"/{asset}")
+        response = client.get("/mic-capture-worklet.js")
 
     assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
     assert response.text
 
 
-def test_realtime_static_assets_are_referenced_in_load_order() -> None:
-    html = (STATIC_DIR / "index.html").read_text()
-
-    assert 'src="realtime-client.js"' in html
-    assert 'src="realtime-dashboard.js"' in html
-    assert html.index('src="realtime-client.js"') < html.index('src="realtime-dashboard.js"')
-    assert html.index('src="realtime-dashboard.js"') < html.index('src="app.js"')
+def test_realtime_application_entrypoint_is_served() -> None:
+    with TestClient(create_app()) as client:
+        shell = client.get("/")
+        assert shell.status_code == 200
+        entries = re.findall(
+            r'<script\b(?=[^>]*\btype="module")[^>]*\bsrc="([^"?#]+\.js)"',
+            shell.text,
+        )
+        assert entries
+        for path in entries:
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert "javascript" in response.headers["content-type"], path
+            assert response.text, path
 
 
 @pytest.mark.requires_node
