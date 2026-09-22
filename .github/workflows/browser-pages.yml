@@ -20,10 +20,12 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUNTIME_RUN_ID: ${{ inputs.runtime_run_id }}
       VITE_APPLICATION_MODE: browser
-      VOCAL_ANALYZER_DATA_DIR: ${{ runner.temp }}/pages-data
-      VOCAL_ANALYZER_CONFIG_DIR: ${{ runner.temp }}/pages-config
     steps:
       - uses: actions/checkout@v6
+      - name: Isolate application data
+        run: |
+          echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/pages-data" >> "$GITHUB_ENV"
+          echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/pages-config" >> "$GITHUB_ENV"
       - uses: astral-sh/setup-uv@v8.0.0
       - uses: actions/setup-node@v6
         with:
