@@ -1,4 +1,4 @@
-"""Node-driven unit tests for practice-logic.js (the Practice surface math).
+"""Node-driven unit tests for practice-logic.ts (the Practice surface math).
 
 Covers the feedback-state thresholds, the session summary (% in target +
 medians), the pitch fraction clamp, and the ring geometry — without a DOM or a

@@ -26,8 +26,10 @@ warnings, summary, settings, method versions, frame counts and missingness match
 Speech CPPS differs by 0.01 dB, per-vowel aggregate F3 by 0.1 Hz, and serialized
 speech formant values by up to 15.6 Hz. Displayed values reflect these differences.
 
-[The numerical investigation](numerics/REPORT.md) reproduced native FMA versus
-WASM separate multiply/add frame times. Last-bit time differences move selected
+The native oracle for this run was arm64 macOS. [The numerical
+investigation](numerics/REPORT.md) reproduced native arm64 FMA versus WASM
+separate multiply/add frame times. Native x86_64 matches the WASM build exactly
+on the parity fixtures ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Last-bit time differences move selected
 analysis windows by one sample. All substantive raw formant differences and
 power-cepstrogram column differences match the predicted window shifts. The
 investigation used an earlier owned build with the same engine versions; its
