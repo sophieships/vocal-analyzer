@@ -11,7 +11,7 @@ Use a fresh work directory outside the checkout and a Python 3.13 build environm
 
 ```sh
 uv venv --python 3.13.2 /tmp/vocal-wasm-tools
-uv pip install --python /tmp/vocal-wasm-tools/bin/python -r web/browser-runtime/build-requirements.txt
+uv pip install --python /tmp/vocal-wasm-tools/bin/python --require-hashes -r web/browser-runtime/build-requirements.txt
 export PATH="/tmp/vocal-wasm-tools/bin:$PATH"
 export CMAKE_BUILD_PARALLEL_LEVEL=4
 export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-wasm-data
@@ -23,6 +23,16 @@ In agent sessions, run this command through
 `notify-when-done` and continue other work until the completion notification.
 Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
 Its artifact contains the distribution, native/browser fixture output and comparison.
+
+`build-requirements.txt` pins every build tool with its distribution hashes. After
+changing a pin, regenerate the hashes and update `requirements_sha256` in
+`runtime.lock.json`:
+
+```sh
+uv pip compile web/browser-runtime/build-requirements.txt --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-unknown-linux-gnu \
+  --no-header --no-annotate -o web/browser-runtime/build-requirements.txt
+```
 
 The script verifies downloaded source hashes before extracting them, uses a pinned
 Emsdk revision, applies Pyodide's SDK patches, and builds a single-threaded WASM

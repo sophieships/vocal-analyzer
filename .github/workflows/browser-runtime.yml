@@ -34,7 +34,7 @@ jobs:
       - name: Install pinned cross-build tools
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
-          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" -r web/browser-runtime/build-requirements.txt
+          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" --require-hashes -r web/browser-runtime/build-requirements.txt
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
       - name: Build source and assemble static distribution
         run: python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build"

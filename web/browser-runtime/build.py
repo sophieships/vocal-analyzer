@@ -69,7 +69,10 @@ def prepare(work):
 
 def build(work, source):
     verify(HERE / LOCK["build"]["requirements"], LOCK["build"]["requirements_sha256"])
-    for requirement in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+    for line in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+        if not line or line[0].isspace():
+            continue
+        requirement = line.removesuffix("\\").strip()
         name, version = requirement.split("==")
         if importlib.metadata.version(name) != version:
             raise ValueError(f"Install the locked build requirements: {requirement}")
