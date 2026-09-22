@@ -48,3 +48,12 @@ export async function verifyFile(root, file) {
     throw new Error(`Artifact integrity mismatch: ${file.path}`);
   }
 }
+
+export function shellVersion(files) {
+  const hash = createHash('sha256');
+  for (const file of [...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) {
+    hash.update(file.path.replace(/^\//, '') + '\0');
+    hash.update(Buffer.from(file.sha256, 'hex'));
+  }
+  return hash.digest('hex');
+}

@@ -28,6 +28,7 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     await mkdir(app);
     await mkdir(resolve(runtime, 'LICENSES'), { recursive: true });
     await writeFile(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
+    await writeFile(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', files: ['/index.html'] }));
     await writeFile(resolve(runtime, 'LICENSES/COPYING'), 'license');
     await writeFile(resolve(runtime, 'NOTICES.md'), 'notices');
     const files = {};
@@ -46,6 +47,8 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     assert.equal(assembled.status, 0, assembled.stderr);
     const release = JSON.parse(await readFile(resolve(output, 'release.json')));
     assert.equal(release.source.parts.length, 2);
+    const shell = JSON.parse(await readFile(resolve(output, 'shell-manifest.json')));
+    assert.equal(shell.files.find(file => file.path === '/release.json').sha256, await digest(resolve(output, 'release.json')));
     assert.equal(await digest(resolve(output, release.runtimeManifestUrl.slice(1))), await digest(resolve(runtime, 'manifest.json')));
     const checked = command('check.mjs', ['--dir', output]);
     assert.equal(checked.status, 0, checked.stderr);

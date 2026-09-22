@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { checkLimits, digest, inventory, localPath, readJson, verifyFile } from './release.mjs';
+import { checkLimits, digest, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
 const { values } = parseArgs({ options: {
   'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, output: { type: 'string' },
@@ -34,6 +34,7 @@ await stat(resolve(runtime, 'LICENSES'));
 await stat(resolve(runtime, 'NOTICES.md'));
 const appFiles = await inventory(app);
 if (!appFiles.some(file => file.path === 'index.html')) throw new Error('App build has no index.html');
+if (!appFiles.some(file => file.path === 'shell-manifest.json')) throw new Error('App build has no offline shell inventory');
 for (const file of appFiles) {
   if (['release.json', 'delivery.json', '_headers', '_worker.js', '_redirects', 'sources.html'].includes(file.path) || /^(runtime|sources|functions)\//.test(file.path)) {
     throw new Error(`App build contains reserved deployment path: ${file.path}`);
@@ -75,6 +76,9 @@ const release = {
   noticesUrl: `/${runtimeBase}/NOTICES.md`, sourcesUrl: '/sources.html',
 };
 await writeFile(resolve(output, 'release.json'), `${JSON.stringify(release, null, 2)}\n`);
+const releaseAsset = { path: '/release.json', size_bytes: (await stat(resolve(output, 'release.json'))).size, sha256: await digest(resolve(output, 'release.json')) };
+const shellFiles = [...appFiles.filter(file => file.path !== 'shell-manifest.json').map(file => ({ ...file, path: '/' + file.path })), releaseAsset];
+await writeFile(resolve(output, 'shell-manifest.json'), JSON.stringify({ version: shellVersion(shellFiles), files: shellFiles }) + '\n');
 const links = parts.map(part => `<li><a href="${part.url}" download>${part.url.split('/').at(-1)}</a> — ${part.size_bytes} bytes; SHA-256 <code>${part.sha256}</code></li>`).join('\n');
 const commands = parts.map(part => `curl --fail --retry 3 --continue-at - -O "$ORIGIN${part.url}"`).join('\n');
 await writeFile(resolve(output, 'sources.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Vocal Analyzer source and licenses</title><h1>Source and licenses</h1><p>Release <code>${releaseId}</code>. Download all parts to reconstruct the complete corresponding source archive. The runtime manifest records the original archive identity; this page and release.json describe its static delivery.</p><ul>${links}</ul><p><a href="${release.noticesUrl}">Notices</a> · <a href="/release.json">Release manifest</a> · <a href="/${runtimeBase}/SHA256SUMS">Original runtime checksums</a></p><h2>Reconstruct the source archive</h2><p>Set ORIGIN to this site's HTTPS origin. These commands write one archive to disk using bounded streaming memory.</p><pre>ORIGIN=https://YOUR-DEPLOYMENT.pages.dev
@@ -104,6 +108,10 @@ await writeFile(resolve(output, '_headers'), `/*
 /sources.html
   Cache-Control: no-cache
 /sw.js
+  Cache-Control: no-cache
+/package-service-worker.js
+  Cache-Control: no-cache
+/shell-manifest.json
   Cache-Control: no-cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

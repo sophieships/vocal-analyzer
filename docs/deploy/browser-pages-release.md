@@ -30,8 +30,12 @@ The output directory must be new. The assembler checks every runtime file agains
 assets retain Vite's fingerprinted names. `/release.json` selects an exact immutable
 `/runtime/<manifest-sha256>/manifest.json`; `releaseId` hashes both input inventories.
 The runtime manifest retains its original bytes, ABI versions, Python source revision,
-and checksums. `/delivery.json` inventories the assembled files. Both bootstrap
-manifests revalidate on each online visit.
+and checksums. `/delivery.json` inventories the assembled files. Assembly finalizes
+`/shell-manifest.json` with each app asset and the exact release descriptor, then hashes
+that inventory for the shell version. The active service worker serves its pinned
+release descriptor, keeping cached application code paired with its compatible runtime.
+Network bootstrap requests revalidate; a new shell installs completely and waits for
+the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
 runtime** workflow run from the same commit. Its output is a 90-day GitHub Actions
@@ -81,7 +85,7 @@ Pyodide/Emscripten glue's generated JavaScript evaluation and WASM compilation w
 local file APIs. A request audit still checks that no private content leaves through
 same-origin requests.
 
-Entry pages, release inventories, and the service worker revalidate. Fingerprinted
+Entry pages, release inventories, and the root package service worker revalidate over HTTP. Fingerprinted
 Vite assets, the runtime directory, and source parts have one-year immutable caching.
 Unfingerprinted public helper scripts retain Pages' normal validation behavior.
 `_headers` targets static responses; introducing a Function would require reviewing

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { checkLimits, inventory, localPath, readJson, verifyFile } from './release.mjs';
+import { checkLimits, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
 const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
 if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url HTTPS_ORIGIN');
@@ -27,7 +27,7 @@ async function response(path) {
   if (path.endsWith('.json')) assert.match(mediaType, /^application\/(json|manifest\+json)/);
   if (path.endsWith('.woff2')) assert.match(mediaType, /^font\/woff2/);
   if (/^\/(runtime|sources|assets)\//.test(path)) assert.match(result.headers.get('cache-control') || '', /immutable/);
-  if (['/', '/release.json', '/sw.js', '/delivery.json'].includes(path)) assert.match(result.headers.get('cache-control') || '', /no-cache/);
+  if (['/', '/release.json', '/sw.js', '/package-service-worker.js', '/shell-manifest.json', '/delivery.json'].includes(path)) assert.match(result.headers.get('cache-control') || '', /no-cache/);
   return result;
 }
 async function json(path) {
@@ -39,6 +39,15 @@ assert.equal(release.schema_version, 1);
 assert.equal(delivery.schema_version, 1);
 assert.equal(release.releaseId, delivery.releaseId);
 checkLimits(delivery.files);
+const shell = await json('/shell-manifest.json');
+assert.equal(shell.version, shellVersion(shell.files), 'Shell version mismatch');
+assert.ok(shell.files.some(file => file.path === '/release.json'), 'Shell must pin release.json');
+for (const file of shell.files) {
+  const published = delivery.files.find(asset => '/' + asset.path === file.path);
+  assert.ok(published, 'Missing shell asset: ' + file.path);
+  assert.equal(file.sha256, published.sha256, 'Shell asset hash: ' + file.path);
+  assert.equal(file.size_bytes, published.size_bytes, 'Shell asset size: ' + file.path);
+}
 const manifest = await json(release.runtimeManifestUrl);
 assert.equal(manifest.runtime_id, release.runtimeId);
 assert.equal(manifest.application.source_revision, release.applicationSourceRevision);
