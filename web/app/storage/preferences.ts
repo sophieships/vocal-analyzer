@@ -7,6 +7,9 @@ validate('Catalog', catalog);
 const fieldIds = new Set(catalog.fields.map(field => field.key));
 function invalid(message: string): never { throw new ApplicationError('PREFERENCES_INVALID', message); }
 
+// JSON Schema cannot express these two rules, so they mirror the Python ones:
+// ui_catalog.validate_layout and TargetOverride's low < high. The cases in
+// tests/fixtures/web/contract_rule_cases.json run through both sides.
 function validateLayouts(layout: Contracts['Preferences']['layout'] | null): void {
   for (const [surfaceId, blocks] of Object.entries(layout ?? {})) {
     const surface = catalog.surfaces.find(item => item.surface === surfaceId);
@@ -42,13 +45,5 @@ export function validatePreferences(value: unknown): Contracts['Preferences'] {
   const preferences = validate('Preferences', value);
   validateLayouts(preferences.layout);
   validateBands(preferences.target_overrides);
-  for (const [surface, display] of Object.entries(preferences.surface_display ?? {})) {
-    if (!catalog.surfaces.some(item => item.surface === surface)) invalid(`Unknown display surface: ${surface}.`);
-    if (display.gender_coding != null && !['inherit', 'on', 'off'].includes(display.gender_coding)) invalid('Unknown gender coding preference.');
-    if (display.feedback_mode != null && !['guide', 'glance', 'blind'].includes(display.feedback_mode)) invalid('Unknown feedback mode.');
-  }
-  const display = preferences.display;
-  if (display?.resonance_unit != null && !['dispersion_hz', 'vtl_cm'].includes(display.resonance_unit)) invalid('Unknown resonance display unit.');
-  if (display?.default_timeline_zoom != null && !['phrase', 'full'].includes(display.default_timeline_zoom)) invalid('Unknown timeline zoom.');
   return preferences;
 }

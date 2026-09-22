@@ -32,7 +32,7 @@ from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
-from vocal_analyzer.web.preferences import SCHEMA_VERSION, Preferences
+from vocal_analyzer.web.preferences import LAYOUT_SURFACES, SCHEMA_VERSION, Preferences
 from vocal_analyzer.web.ui_catalog import SurfaceCatalog
 
 
@@ -139,6 +139,10 @@ def build_schema() -> dict:
     model("Preferences", Preferences)
     definitions["Preferences"]["properties"]["schema_version"] = {"const": SCHEMA_VERSION}
     definitions["Preferences"]["required"] = ["schema_version"]
+    for section in ("layout", "surface_display"):
+        definitions["Preferences"]["properties"][section]["propertyNames"] = {
+            "enum": list(LAYOUT_SURFACES)
+        }
     model("PreferencesPatch", PreferencesPatch)
     metric = model("MetricDisplay", MetricDisplay)
     report = obj(

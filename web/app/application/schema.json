@@ -936,11 +936,19 @@
       "properties": {
         "default_timeline_zoom": {
           "default": "phrase",
+          "enum": [
+            "phrase",
+            "full"
+          ],
           "title": "Default Timeline Zoom",
           "type": "string"
         },
         "resonance_unit": {
           "default": "dispersion_hz",
+          "enum": [
+            "dispersion_hz",
+            "vtl_cm"
+          ],
           "title": "Resonance Unit",
           "type": "string"
         }
@@ -2823,6 +2831,13 @@
             },
             "type": "array"
           },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
+          },
           "title": "Layout",
           "type": "object"
         },
@@ -2832,6 +2847,13 @@
         "surface_display": {
           "additionalProperties": {
             "$ref": "#/$defs/SurfaceDisplayPrefs"
+          },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
           },
           "title": "Surface Display",
           "type": "object"
@@ -4704,11 +4726,21 @@
       "properties": {
         "feedback_mode": {
           "default": "guide",
+          "enum": [
+            "guide",
+            "glance",
+            "blind"
+          ],
           "title": "Feedback Mode",
           "type": "string"
         },
         "gender_coding": {
           "default": "inherit",
+          "enum": [
+            "inherit",
+            "on",
+            "off"
+          ],
           "title": "Gender Coding",
           "type": "string"
         }
