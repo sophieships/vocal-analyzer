@@ -83,8 +83,8 @@ Parselmouth 0.4.7 wheel uses fused multiply-add (FMA). Native x86_64 with the sa
 Parselmouth, Praat and NumPy versions produces output identical to the browser WASM
 build on all 17 parity fixtures: no aggregate or track deltas and no missingness
 mismatches ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). The
-mismatch above is therefore a difference between native arm64 macOS and every other
-build, including native Linux and Docker.
+mismatch above is therefore a difference between native arm64 macOS and the other
+measured builds (native x86_64 and WASM). Native arm64 Linux has not been measured.
 
 To rerun this focused diagnostic, prepare a separate harness directory with the
 command above, replace its `suite.py` with `numerics/voicing.py`, run that script

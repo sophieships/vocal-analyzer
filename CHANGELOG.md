@@ -21,9 +21,8 @@ device. Grouped by theme rather than one line per PR.
   HTTP adapter (local server) or the browser adapter.
 - Add the browser product: the shared Python analysis pipeline runs in a Web
   Worker on Pyodide with a pinned, source-built WASM Parselmouth/Praat
-  runtime; sessions, recordings and preferences persist in IndexedDB and OPFS
-  with `.vab` backup export and import; Practice runs the streaming analysis
-  in the same worker.
+  runtime; sessions, recordings and preferences persist in IndexedDB and OPFS;
+  Practice runs the streaming analysis in the same worker.
 - Replace the classic app-shell service worker with a package service worker
   that installs hash-verified runtime packages and the app shell for offline
   use, and assemble immutable Cloudflare Pages releases with source and
