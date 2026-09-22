@@ -182,7 +182,7 @@ Praat browser bindings would add avoidable numerical and packaging divergence.
 The batch engine is already separated from the web framework, but the complete job
 pipeline in `web/analysis_runtime.py` still interleaves calculation, model loading,
 configuration, presentation, filesystem storage, thread scheduling, and events.
-Extract its execution sequence into `engine/pipeline.py`, called by both the current
+Extract its execution sequence into `pipeline.py`, called by both the current
 local application and the browser adapter. Keep pure presentation in a shared module
 derived from `web/results_view.py` and the existing summaries/visualizations modules.
 
@@ -413,7 +413,7 @@ Concrete code ownership for implementation:
 | --- | --- |
 | `web/browser-runtime/` (new) | Pinned cross-build, source patches, package and license manifests |
 | `scripts/build_browser.py` (new) | Assemble versioned runtime, shared Python package, catalogs, static docs and Pages output |
-| `engine/pipeline.py` (extracted) | Shared stages from `web/analysis_runtime.py`, with explicit inputs and progress |
+| `pipeline.py` (extracted) | Shared stages from `web/analysis_runtime.py`, with explicit inputs and progress |
 | `browser/` Python adapter (new) | Worker-facing operations, job/workspace handles, browser capability data |
 | TypeScript application operations and HTTP/browser adapters, derived from `web/static/api-client.js` | Validated shared contracts and transport selection |
 | TypeScript browser runtime module | Worker lifecycle, typed messages, scheduling and cancellation |

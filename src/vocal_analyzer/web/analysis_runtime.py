@@ -34,14 +34,14 @@ from vocal_analyzer.engine.native_inference import (
     try_compute_speaker_embedding,
     try_compute_speaker_similarity,
 )
-from vocal_analyzer.engine.pipeline import (
+from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.models.results import SpeakerSimilarityResult
+from vocal_analyzer.pipeline import (
     PipelineCancelledError,
     PipelineCapabilities,
     analysis_settings_payload,
     run_analysis_pipeline,
 )
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
-from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import (

@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine import pipeline
+from vocal_analyzer import pipeline
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
 from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
@@ -53,7 +53,7 @@ class BlockNative(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockNative())
 import numpy as np
 import parselmouth
-from vocal_analyzer.engine.pipeline import run_analysis_pipeline, PipelineCapabilities
+from vocal_analyzer.pipeline import run_analysis_pipeline, PipelineCapabilities
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.models.profiles import get_profile
 sound = parselmouth.Sound(.3 * np.sin(2*np.pi*200*np.arange(24000)/16000), 16000)
@@ -77,8 +77,8 @@ assert result['metric_evidence']['voice_quality_perception']['confidence'] == 'u
 
 def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypatch, sine_200hz):
     from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.engine.pipeline import analysis_settings_payload
     from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+    from vocal_analyzer.pipeline import analysis_settings_payload
     from vocal_analyzer.web import analysis_runtime as runtime
 
     config = AnalysisConfig()

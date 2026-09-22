@@ -161,6 +161,7 @@ baselines for the developer dashboard; it never drives analysis.
 | `vocal_analyzer.realtime` | Transient live-preview DTOs and the streaming engine (levels, pitch, rolling stats, sibilants, quality, resonance, ring buffer, recorder). Packets are separate from `AnalysisResult`; finalization submits captured audio back through the normal job pipeline. |
 | `vocal_analyzer.models` | Mostly-frozen dataclasses: `AnalysisResult` and its substructures, plus `ranges` (reference bands), `profiles` (goal-profile overlays), `timeline`/`transcription` (alignment + transcript payloads), and `acoustics` (shared constants) |
 | `vocal_analyzer.summaries` | **`metric_registry.build_metric_displays`** — the single profile-aware metric-display contract every surface renders — and **`interpreter.generate_summary`** → a short data-only narrative using reference-band framing |
+| `vocal_analyzer.pipeline` | **`run_analysis_pipeline`** — one complete report (engine analysis, timeline, alignment, metric presentation and charts) from explicit adapter inputs; shared by the native web runtime and the browser (Pyodide) runtime, so it sits above `engine` and `summaries` |
 | `vocal_analyzer.exercises` | Guided realtime voice exercises: typed definitions/models, an adaptive library seeded from the user's own history, target profiles, and frame/session scoring |
 | `vocal_analyzer.perception` | Optional PVQD CAPE-V voice-quality perception model (feature export, ridge model, prediction, validation) gated behind the `[perception]` extra |
 | `vocal_analyzer.visualizations` | Shared vowel-space / per-vowel SVG chart builders consumed by the HTML report and the web dashboard |
@@ -187,6 +188,7 @@ flowchart BT
     history_cmd[cli.history_cmd]
     display[cli.display]
     webapi[web API modules]
+    pipe[pipeline]
 
     analyzer[engine.analyzer]
     audio[engine.audio]
@@ -230,6 +232,11 @@ flowchart BT
     webapi --> interpreter
     webapi --> jobs
     webapi --> enroll
+    webapi --> pipe
+    pipe --> analyzer
+    pipe --> timeline
+    pipe --> registry
+    pipe --> interpreter
 
     analyzer --> audio
     analyzer --> pitch
