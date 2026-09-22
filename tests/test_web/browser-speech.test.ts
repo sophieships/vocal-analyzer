@@ -39,6 +39,8 @@ test('cancelling synchronous worker inference terminates it and releases its pac
   globalThis.Worker = FakeWorker as unknown as typeof Worker;
   try {
     const candidate = new BrowserTranscriptionCandidate({ manifestUrl: 'https://example.com/model/manifest.json',
+      manifest: { schema_version: 1, kind: 'model', package_id: 'test', version: '1', versions: {},
+        assets: [{ path: 'ggml-tiny.en-q5_1.bin', sha256: '0'.repeat(64), size_bytes: 0 }], required_capabilities: [] },
       readAsset: async () => new Uint8Array(), release: () => { releases += 1; } });
     await candidate.load();
     const abort = new AbortController();

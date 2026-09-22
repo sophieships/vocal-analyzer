@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runtime = resolve(process.argv[2]);
-const model = resolve(process.argv[3]);
+const manifest = JSON.parse(await readFile(resolve(runtime, 'manifest.json'), 'utf8'));
 const reference = JSON.parse(await readFile(resolve(here, 'fixtures/jfk.json'), 'utf8'));
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const bundles = new Map();
@@ -21,9 +21,10 @@ for (const [route, entry] of [
 const files = new Map([
   ['/browser-speech.mjs', resolve(runtime, 'browser-speech.mjs')],
   ['/browser-speech.wasm', resolve(runtime, 'browser-speech.wasm')],
-  ['/ggml-tiny.en-q5_1.bin', model],
+  ['/manifest.json', resolve(runtime, 'manifest.json')],
   ['/jfk.wav', resolve(here, 'fixtures/jfk.wav')],
 ]);
+for (const asset of manifest.assets) files.set(`/${asset.path}`, resolve(runtime, asset.path));
 const server = createServer(async (req, res) => {
   const route = req.url;
   res.setHeader('Content-Type', route.endsWith('.wasm') ? 'application/wasm' : route.endsWith('.mjs') || bundles.has(route) ? 'text/javascript' : 'application/octet-stream');
@@ -45,6 +46,7 @@ try {
     await audio.close();
     window.releases = 0;
     const lease = { manifestUrl: new URL('/manifest.json', location.href).href,
+      manifest: await (await fetch('/manifest.json')).json(),
       readAsset: async (path) => new Uint8Array(await (await fetch(`/${path}`)).arrayBuffer()),
       release: () => { window.releases += 1; } };
     window.candidate = new BrowserTranscriptionCandidate(lease);

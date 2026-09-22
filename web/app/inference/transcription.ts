@@ -1,5 +1,6 @@
 import { validateSpeechSamples, type TranscriptionCandidate } from './transcription-contract';
 import type { PackageLease } from '../packages/installer';
+import { readPackageFile } from '../packages/files';
 
 /** Experimental harness adapter; production capability stays quality-gated. */
 export class BrowserTranscriptionCandidate {
@@ -8,7 +9,7 @@ export class BrowserTranscriptionCandidate {
   private ready = false;
   private disposed = false;
 
-  constructor(private readonly lease: Pick<PackageLease, 'manifestUrl' | 'readAsset' | 'release'>) {}
+  constructor(private readonly lease: Pick<PackageLease, 'manifest' | 'manifestUrl' | 'readAsset' | 'release'>) {}
 
   async load(signal?: AbortSignal): Promise<void> {
     if (this.disposed) throw new Error('Transcription runtime is disposed. Acquire a new package lease.');
@@ -18,7 +19,7 @@ export class BrowserTranscriptionCandidate {
     try {
       signal?.throwIfAborted();
       this.worker = new Worker(new URL('./transcription.worker.ts', import.meta.url), { type: 'module' });
-      const model = await this.lease.readAsset('ggml-tiny.en-q5_1.bin');
+      const model = await readPackageFile(this.lease, 'ggml-tiny.en-q5_1.bin');
       signal?.throwIfAborted();
       await this.request({ type: 'load', model,
         runtimeUrl: new URL('browser-speech.mjs', this.lease.manifestUrl).href }, signal);

@@ -39,7 +39,7 @@ export SPEECH_BUILD_DIR=/tmp/browser-speech-build
 bash web/browser-speech/build.sh
 curl -fL https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.en-q5_1.bin -o /tmp/ggml-tiny.en-q5_1.bin
 node web/browser-speech/package.mjs "$SPEECH_BUILD_DIR/build" /tmp/ggml-tiny.en-q5_1.bin /tmp/browser-speech-package
-node web/browser-speech/probe.mjs "$SPEECH_BUILD_DIR/build" /tmp/ggml-tiny.en-q5_1.bin > /tmp/browser-speech-results.json
+node web/browser-speech/probe.mjs /tmp/browser-speech-package > /tmp/browser-speech-results.json
 export ALIGNMENT_BUILD_DIR=/tmp/browser-alignment-build
 bash web/browser-speech/build-alignment.sh
 node web/browser-speech/alignment-probe.mjs "$ALIGNMENT_BUILD_DIR/build" > /tmp/browser-alignment-results.json
@@ -51,6 +51,9 @@ completion notification helper when launched as long-running agent work.
 
 `package.mjs` validates the model hash before emitting the existing model-package
 manifest with sizes, hashes, versions, required capabilities, and license links.
+Assets larger than 24 MiB are split into hashed physical parts. The shared
+`readPackageFile` helper assembles the declared logical file and verifies its
+whole-file hash, keeping every deployed model asset below the Pages limit.
 Install that manifest with `PackageInstaller.install`, acquire its `PackageLease`,
 and pass the lease to `BrowserTranscriptionCandidate`. The class uses a single
 worker, refuses overlapping jobs, and terminates the worker on cancellation,
