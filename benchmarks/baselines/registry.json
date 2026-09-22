@@ -1,6 +1,6 @@
 {
-  "gold-standard": "gold-standard-v0.6-harmonic-sibilant-methods",
+  "gold-standard": "gold-standard-v0.7-voicing-boundary",
   "pvqd-pilot": "pvqd-rated-v0.1",
-  "public-seed": "public-seed-v19-harmonic-sibilant-methods",
-  "sustained-vowel": "sustained-vowel-v16-harmonic-methods"
+  "public-seed": "public-seed-v20-voicing-boundary",
+  "sustained-vowel": "sustained-vowel-v17-voicing-boundary"
 }
