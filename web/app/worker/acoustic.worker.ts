@@ -1,0 +1,105 @@
+import { ApplicationError, validate } from '../application/contracts';
+import type { Contracts } from '../application/contracts';
+import { parseWorkerRequest } from '../application/worker-protocol';
+import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
+import { getRuntime } from './runtime';
+
+const scope = globalThis as unknown as {
+  onmessage: (event: MessageEvent<unknown>) => void;
+  postMessage(message: WorkerEvent): void;
+};
+let busy = false;
+let active: WorkerRequest | undefined;
+let cancelled = false;
+
+function mappedError(error: unknown): Contracts['OperationError'] {
+  if (error instanceof ApplicationError) return { code: error.code, message: error.message };
+  const message = String(error);
+  if (/MemoryError|out of memory|memory access out of bounds|allocation failed/i.test(message)) return { code: 'RESOURCE_EXHAUSTED', message: 'The recording exceeds available browser memory.' };
+  return { code: 'ENGINE_ERROR', message };
+}
+
+scope.onmessage = ({ data }) => { void handle(data); };
+
+async function handle(data: unknown): Promise<void> {
+  let request: WorkerRequest | undefined;
+  try {
+    if (!data || typeof data !== 'object' || !('request' in data)) throw new ApplicationError('CONTRACT_INVALID', 'Missing worker request.');
+    request = parseWorkerRequest(data.request);
+    const envelope = data as Record<string, unknown>;
+    const identity = { version: request.version, requestId: request.requestId, jobId: request.jobId, generation: request.generation };
+    const emit = (event: WorkerEvent) => scope.postMessage(event);
+    if (request.type === 'cancel') {
+      if (active?.requestId === request.requestId && active?.generation === request.generation) cancelled = true;
+      return;
+    }
+    if (request.type === 'release') return;
+    if (busy) throw new ApplicationError('JOB_CONFLICT', 'The acoustic worker is busy.');
+    if ((request.type === 'analyze' && (!(envelope.bytes instanceof ArrayBuffer) || envelope.bytes.byteLength !== request.audio.byteLength ||
+        request.audio.kind !== 'audio')) || typeof envelope.manifestUrl !== 'string' ||
+        (envelope.expectedApplicationSha256 != null && typeof envelope.expectedApplicationSha256 !== 'string')) {
+      throw new ApplicationError('CONTRACT_INVALID', 'Invalid audio transfer envelope.');
+    }
+    const { config, preferences } = request;
+    busy = true;
+    active = request;
+    cancelled = false;
+    let stage = 0;
+    const progress = (message: string) => emit({ ...identity, type: 'progress', progress: {
+      filename: request?.type === 'analyze' ? request.filename : null, phase: stage < 2 ? 'loading' : 'analyzing', fraction: Math.min(0.95, stage++ / 6), message,
+    } });
+    let py;
+    try {
+      py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined, progress);
+    } catch (error) {
+      throw error instanceof ApplicationError ? error : new ApplicationError('PACKAGE_FAILURE', String(error));
+    }
+    emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
+    if (request.type === 'present') {
+      try {
+        py.globals.set('_browser_input', JSON.stringify({ report: request.report, config, preferences }));
+        const encoded = await py.runPythonAsync('from browser_entry import present_json\npresent_json(_browser_input)');
+        if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
+        emit({ ...identity, type: 'result', result: validate('AnalysisReport', JSON.parse(encoded).report), artifacts: [] });
+      } finally {
+        py.globals.delete('_browser_input');
+        await py.runPythonAsync('import gc; gc.collect(); None');
+      }
+      return;
+    }
+    const filename = request.filename.replaceAll('\\', '/').split('/').pop()!;
+    const path = `/tmp/${crypto.randomUUID()}-${filename}`;
+    let written = false;
+    try {
+      py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
+      written = true;
+      envelope.bytes = undefined;
+      py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config, preferences }));
+      py.globals.set('_browser_progress', progress);
+      py.globals.set('_browser_cancelled', () => cancelled);
+      const encoded = await py.runPythonAsync(`
+from browser_entry import analyze_json
+analyze_json(_browser_input, _browser_progress, _browser_cancelled)
+`);
+      if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
+      const outcome: unknown = JSON.parse(encoded);
+      if (!outcome || typeof outcome !== 'object') throw new ApplicationError('CONTRACT_INVALID', 'Invalid Python outcome.');
+      if ('error' in outcome) {
+        const error = validate('OperationError', outcome.error);
+        throw new ApplicationError(error.code, error.message);
+      }
+      if (!('report' in outcome)) throw new ApplicationError('CONTRACT_INVALID', 'Missing Python report.');
+      emit({ ...identity, type: 'result', result: validate('AnalysisReport', outcome.report), artifacts: [] });
+    } finally {
+      py.globals.delete('_browser_input');
+      py.globals.delete('_browser_progress');
+      py.globals.delete('_browser_cancelled');
+      if (written) py.FS.unlink(path);
+      await py.runPythonAsync('import gc; gc.collect(); None');
+    }
+  } catch (error) {
+    if (request) scope.postMessage({ version: request.version, requestId: request.requestId, jobId: request.jobId, generation: request.generation, type: 'error', error: mappedError(error) });
+  } finally {
+    if (request === active) { active = undefined; busy = false; }
+  }
+}

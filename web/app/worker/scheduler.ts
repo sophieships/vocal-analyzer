@@ -1,0 +1,227 @@
+import { ApplicationError, validateSettings } from '../application/contracts';
+import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
+import { isCurrentEvent, parseWorkerEvent, parseWorkerRequest, WORKER_PROTOCOL_VERSION } from '../application/worker-protocol';
+import type { WorkerRequest } from '../application/worker-protocol';
+
+export interface WorkerPort {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  terminate(): void;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+  onmessageerror: ((event: MessageEvent<unknown>) => void) | null;
+}
+export interface RuntimeOptions {
+  manifestUrl: string;
+  expectedApplicationSha256?: string;
+  createWorker?: () => WorkerPort;
+}
+export interface AnalysisTask {
+  jobId: string;
+  requestId: string;
+  generation: number;
+  file: File;
+  settings: AnalysisSettings;
+  preferences: Contracts['Preferences'];
+  config: Contracts['AppConfig'];
+}
+type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
+export interface LiveLease {
+  /** Exclusive access ends at release; the worker is recreated afterwards. */
+  worker: WorkerPort;
+  release(): void;
+}
+type Progress = (progress: Contracts['JobProgress']) => void;
+type Pending = {
+  task: AnalysisTask | PresentationTask;
+  progress?: Progress;
+  resolve: (report: AnalysisReport) => void;
+  reject: (error: unknown) => void;
+  detach: () => void;
+};
+type LivePending = { resolve: (lease: LiveLease) => void; reject: (error: unknown) => void; detach: () => void };
+const cancelled = () => new ApplicationError('CANCELLED', 'Analysis cancelled.');
+
+/** One acoustic owner. Source Files remain with callers and survive transfers/restarts. */
+export class BrowserAnalysisRuntime {
+  private queue: Pending[] = [];
+  private active?: Pending;
+  private worker?: WorkerPort;
+  private epoch = 0;
+  private closed = false;
+  private live?: LivePending;
+  private liveActive = false;
+
+  constructor(private readonly options: RuntimeOptions) {}
+
+  presentReport(report: AnalysisReport, context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<AnalysisReport> {
+    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      this.queue.push({ task: { ...context, report, jobId: id, requestId: id, generation: 0 }, resolve, reject, detach: () => {} });
+      void this.pump();
+    });
+  }
+
+  analyze(task: AnalysisTask, progress?: Progress, signal?: AbortSignal): Promise<AnalysisReport> {
+    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    if (signal?.aborted) return Promise.reject(cancelled());
+    validateSettings(task.settings);
+    if (this.active?.task.jobId === task.jobId || this.queue.some(item => item.task.jobId === task.jobId)) {
+      return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Job is already queued.'));
+    }
+    return new Promise((resolve, reject) => {
+      const abort = () => this.cancel(task.jobId);
+      signal?.addEventListener('abort', abort, { once: true });
+      this.queue.push({ task, progress, resolve, reject, detach: () => signal?.removeEventListener('abort', abort) });
+      progress?.({ phase: 'queued', fraction: 0, message: 'Queued for analysis', filename: task.file.name });
+      void this.pump();
+    });
+  }
+
+  cancel(jobId: string): void {
+    const index = this.queue.findIndex(item => item.task.jobId === jobId);
+    if (index !== -1) {
+      const [pending] = this.queue.splice(index, 1);
+      pending.detach();
+      pending.reject(cancelled());
+    }
+    if (this.active?.task.jobId === jobId) {
+      // Termination interrupts non-yielding native Praat calls and frees their WASM heap.
+      this.resetWorker();
+      this.finish(undefined, cancelled());
+    }
+  }
+
+  reserveLive(signal?: AbortSignal): Promise<LiveLease> {
+    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    if (signal?.aborted) return Promise.reject(cancelled());
+    if (this.live || this.liveActive) return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Live capture already owns the worker.'));
+    return new Promise((resolve, reject) => {
+      const abort = () => {
+        if (this.live !== pending) return;
+        this.live = undefined;
+        pending.detach();
+        reject(cancelled());
+      };
+      const pending = { resolve, reject, detach: () => signal?.removeEventListener('abort', abort) };
+      this.live = pending;
+      signal?.addEventListener('abort', abort, { once: true });
+      void this.pump();
+    });
+  }
+
+  dispose(): void {
+    this.closed = true;
+    this.resetWorker();
+    this.live?.reject(cancelled());
+    this.live?.detach();
+    this.live = undefined;
+    this.liveActive = false;
+    for (const pending of this.queue.splice(0)) {
+      pending.detach();
+      pending.reject(cancelled());
+    }
+    this.finish(undefined, cancelled());
+  }
+
+  private resetWorker(): void {
+    ++this.epoch;
+    this.worker?.terminate();
+    this.worker = undefined;
+  }
+
+  private getWorker(): WorkerPort {
+    if (!this.worker) {
+      if (!this.options.createWorker && typeof Worker === 'undefined') throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot start an acoustic worker.');
+      this.worker = this.options.createWorker?.() ?? new Worker(new URL('./acoustic.worker.ts', import.meta.url), { type: 'module' });
+    }
+    return this.worker;
+  }
+
+  private finish(report?: AnalysisReport, error?: unknown): void {
+    const pending = this.active;
+    this.active = undefined;
+    if (this.worker) this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null;
+    if (pending) {
+      pending.detach();
+      if (error) pending.reject(error);
+      else pending.resolve(report!);
+    }
+    void this.pump();
+  }
+
+  private async pump(): Promise<void> {
+    if (this.closed || this.active || this.liveActive) return;
+    if (this.live) {
+      const live = this.live;
+      this.live = undefined;
+      live.detach();
+      this.liveActive = true;
+      try {
+        const worker = this.getWorker();
+        let released = false;
+        live.resolve({ worker, release: () => {
+          if (released) return;
+          released = true;
+          this.liveActive = false;
+          this.resetWorker();
+          void this.pump();
+        } });
+      } catch (error) {
+        this.liveActive = false;
+        live.reject(error);
+        void this.pump();
+      }
+      return;
+    }
+    const pending = this.queue.shift();
+    if (!pending) return;
+    this.active = pending;
+    const epoch = this.epoch;
+    const current = () => this.active === pending && this.epoch === epoch && !this.closed;
+    try {
+      const worker = this.getWorker();
+      worker.onmessage = ({ data }) => {
+        if (!current()) return;
+        try {
+          const event = parseWorkerEvent(data);
+          if (!isCurrentEvent(event, pending.task)) return;
+          if (event.type === 'progress') pending.progress?.(event.progress);
+          else if (event.type === 'result') this.finish(event.result);
+          else if (event.type === 'cancelled') this.finish(undefined, cancelled());
+          else if (event.type === 'error') {
+            this.resetWorker();
+            this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
+          }
+        } catch (error) {
+          this.resetWorker();
+          this.finish(undefined, error);
+        }
+      };
+      worker.onerror = (event) => {
+        if (!current()) return;
+        this.resetWorker();
+        this.finish(undefined, new ApplicationError('ENGINE_ERROR', event.message || 'Acoustic worker crashed.'));
+      };
+      worker.onmessageerror = () => {
+        if (!current()) return;
+        this.resetWorker();
+        this.finish(undefined, new ApplicationError('CONTRACT_INVALID', 'Worker response could not be decoded.'));
+      };
+      const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
+      if (!current()) return;
+      const { jobId, requestId, generation, preferences, config } = pending.task;
+      const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation, preferences, config } as const;
+      const request: WorkerRequest = 'file' in pending.task ? {
+        ...identity, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
+        audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
+      } : { ...identity, type: 'present', report: pending.task.report };
+      worker.postMessage({ request: parseWorkerRequest(request), bytes,
+        manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
+    } catch (error) {
+      if (!current()) return;
+      this.resetWorker();
+      this.finish(undefined, error);
+    }
+  }
+}
