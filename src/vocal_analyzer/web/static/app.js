@@ -572,6 +572,7 @@ import { application } from '../../../../web/app/application/bootstrap';
       setTransportAudio(true);
     } catch (err) {
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+      audio.pause();
       currentAudioArtifact?.release();
       currentAudioArtifact = null;
       setStatus('Failed to load audio: ' + err.message, true);
@@ -1054,6 +1055,7 @@ import { application } from '../../../../web/app/application/bootstrap';
       setTransportAudio(true);
     } catch (err) {
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+      audio.pause();
       currentAudioArtifact?.release();
       currentAudioArtifact = null;
       setStatus('Failed to load audio: ' + err.message, true);
