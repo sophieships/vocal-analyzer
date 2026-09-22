@@ -4,7 +4,7 @@ import { openBrowserContext } from './browser-bootstrap';
 import { authorizedFetch, authErrorMessage, getKey } from '../auth-fetch';
 import type { ApplicationOperations } from './operations';
 
-const configuredMode = import.meta.env.VITE_APPLICATION_MODE ?? 'http';
+const configuredMode = import.meta.env?.VITE_APPLICATION_MODE ?? 'http';
 if (configuredMode !== 'http' && configuredMode !== 'browser') throw new Error('VITE_APPLICATION_MODE must be http or browser.');
 export const applicationMode: 'http' | 'browser' = configuredMode;
 export function installApplication(operations: ApplicationOperations): void { application = operations; }

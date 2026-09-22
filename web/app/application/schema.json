@@ -5868,12 +5868,57 @@
             "preferences": {
               "$ref": "#/$defs/Preferences"
             },
+            "referenceEmbedding": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 256,
+                  "minItems": 256,
+                  "type": "array"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
             "requestId": {
               "minLength": 1,
               "type": "string"
             },
             "settings": {
               "$ref": "#/$defs/AnalysisSettings"
+            },
+            "speakerEmbedding": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 256,
+                  "minItems": 256,
+                  "type": "array"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "speakerUnavailableReason": {
+              "type": "string"
             },
             "type": {
               "const": "analyze"

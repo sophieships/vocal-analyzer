@@ -273,12 +273,15 @@ def build_schema() -> dict:
         "generation": {"type": "integer", "minimum": 0},
     }
 
-    def message(kind: str, fields: dict) -> dict:
+    def message(kind: str, fields: dict, optional: tuple[str, ...] = ()) -> dict:
         return {
-            **obj({**envelope, "type": {"const": kind}, **fields}),
+            **obj({**envelope, "type": {"const": kind}, **fields}, [key for key in (*envelope, "type", *fields) if key not in optional]),
             "additionalProperties": False,
         }
 
+    embedding = {"type": "array", "prefixItems": [
+        {"type": "array", "items": number, "minItems": 256, "maxItems": 256}, string, string,
+    ], "minItems": 3, "maxItems": 3}
     definitions["WorkerRequest"] = {
         "oneOf": [
             message(
@@ -286,10 +289,14 @@ def build_schema() -> dict:
                 {
                     "audio": artifact,
                     "filename": string,
+                    "speakerEmbedding": embedding,
+                    "referenceEmbedding": embedding,
+                    "speakerUnavailableReason": string,
                     "settings": settings,
                     "config": {"$ref": "#/$defs/AppConfig"},
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
+                ("speakerEmbedding", "referenceEmbedding", "speakerUnavailableReason"),
             ),
             message(
                 "present",
