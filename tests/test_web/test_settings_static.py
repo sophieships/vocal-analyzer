@@ -23,32 +23,29 @@ import pytest
 
 pytestmark = pytest.mark.xdist_group(name="settings_dom")
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
+STATIC_DIR = Path("web/app")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
-SETTINGS_LOGIC_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings-logic.js"
-SETTINGS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings.js"
-DOM_HELPERS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "dom-helpers.js"
+SETTINGS_LOGIC_JS = REPO_ROOT / "web/app/settings-logic.ts"
+SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
+DOM_HELPERS_JS = REPO_ROOT / "web/app/dom-helpers.ts"
 
 
 def test_gender_switch_persists_on_click() -> None:
     """The gender-coding control is a role="switch" — it must write
     show_classification the moment it flips, not wait for the distant Save
     button (flip-and-navigate used to silently discard the change)."""
-    source = (STATIC_DIR / "settings.js").read_text()
+    source = (STATIC_DIR / "settings.ts").read_text()
 
     start = source.index("function toggleGender")
     toggle = source[start : source.index("function rebaselineGender")]
-    # The write goes through the shared resolver (which also clears the
-    # per-page exceptions), with a bare config PUT as the fallback.
-    assert "G.setGlobal(next)" in toggle
-    assert 'JSON.stringify({ show_classification: next })' in toggle
-    assert '"PUT"' in toggle
+    # The shared resolver clears per-page exceptions with the global write.
+    assert "genderPrefs.setGlobal(next)" in toggle
     # A failed write reconciles against GET /config (not a blind revert —
     # a concurrent Save's config PUT may have persisted a different value),
     # falling back to the pre-toggle value when the GET also fails.
-    assert "fetch(api.getConfig())" in toggle
+    assert "application.getConfig()" in toggle
     assert "rebaselineGender(saved)" in toggle
 
 
@@ -56,12 +53,12 @@ def test_save_writes_config_even_when_the_prefs_patch_fails() -> None:
     """config.toml and preferences.json are independent stores — a 422 from
     the target-band PATCH must not silently skip the profile/gender/whisper
     PUT. The PATCH failure is recorded and the chain continues to config."""
-    source = (STATIC_DIR / "settings.js").read_text()
+    source = (STATIC_DIR / "settings.ts").read_text()
 
     start = source.index("function save()")
     save = source[start : source.index("// ── load + activation")]
     assert "prefsError = err" in save
-    assert save.index("prefsError = err") < save.index('"PUT"'), (
+    assert save.index("prefsError = err") < save.index("application.updateConfig"), (
         "the PATCH rejection handler must come before the config PUT "
         "so the chain continues instead of short-circuiting"
     )
@@ -72,7 +69,7 @@ def test_failed_settings_load_reports_instead_of_bricking_save() -> None:
     """A rejected load() left baseline null: Save stayed disabled forever
     while the status said "No unsaved changes". The catch must flag
     configLoadFailed so the reload prompt shows."""
-    source = (STATIC_DIR / "settings.js").read_text()
+    source = (STATIC_DIR / "settings.ts").read_text()
 
     start = source.index("function load()")
     load = source[start : source.index("function activate()")]
@@ -84,7 +81,7 @@ def test_failed_settings_load_reports_instead_of_bricking_save() -> None:
 def test_gender_switch_rebaselines_only_its_own_field() -> None:
     """Persisting the switch must not bless (or dirty) other pending form
     edits: the dirty-check baseline moves surgically, gender field only."""
-    source = (STATIC_DIR / "settings.js").read_text()
+    source = (STATIC_DIR / "settings.ts").read_text()
 
     start = source.index("function rebaselineGender")
     rebaseline = source[start : source.index("function resetDefaults")]
@@ -96,7 +93,7 @@ def test_gender_switch_rebaselines_only_its_own_field() -> None:
 def test_gender_switch_success_preserves_pending_edits_status() -> None:
     """An immediate gender write must not imply that pending Save-gated
     settings were persisted too."""
-    source = (STATIC_DIR / "settings.js").read_text()
+    source = (STATIC_DIR / "settings.ts").read_text()
 
     start = source.index("function toggleGender")
     toggle = source[start : source.index("function rebaselineGender")]
@@ -116,6 +113,16 @@ const fs = require('fs');
 const { JSDOM } = require('jsdom');
 const [logicPath, settingsPath, domHelpersPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
+const path = require('path');
+const root = path.resolve(path.dirname(settingsPath), '../..');
+const {buildSync} = require(path.join(root, 'node_modules/esbuild'));
+const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
+const bundle = buildSync({stdin: {contents: `
+  export {settings} from ${JSON.stringify(settingsPath)};
+  export {installApplication} from ${JSON.stringify(bootstrapPath)};
+  export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
+`, resolveDir: root}, bundle: true, format: 'iife', globalName: 'fixture',
+write: false}).outputFiles[0].text;
 
 const profilesDoc = {
   profiles: [{
@@ -137,7 +144,7 @@ const prefsDoc = {
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#settings', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#home', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   const configDoc = {
@@ -149,37 +156,25 @@ async function render(scenario) {
     supported_backends: ['auto', 'faster-whisper', 'mlx'],
     capabilities: scenario.capabilities,
   };
-  window.apiClient = { getConfig: () => '/api/v1/config', listProfiles: () => '/api/v1/profiles' };
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
   localPrefs.surface_display = {studio: {gender_coding: 'off'}};
   const globalCalls = [];
   let notifications = 0;
-  window.vaPrefs = {
-    get: () => localPrefs,
-    load: () => Promise.resolve(prefsDoc),
-    patch: (body) => {
-      Object.assign(localPrefs, body);
-      return Promise.resolve(localPrefs);
-    },
-  };
-  window.fetch = (url) => {
-    let body = prefsDoc;
-    if (url === '/api/v1/config') body = configDoc;
-    else if (url === '/api/v1/profiles') body = profilesDoc;
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
-  };
-  const inject = (path) => {
-    const s = window.document.createElement('script');
-    s.textContent = fs.readFileSync(path, 'utf8');
-    window.document.body.appendChild(s);
-  };
-  inject(domHelpersPath);
-  inject(logicPath);
-  inject(require('path').join(require('path').dirname(settingsPath), 'gender-prefs.js'));
-  const setGlobal = window.vaGenderPrefs.setGlobal;
-  window.vaGenderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
-  window.vaGenderPrefs.subscribe(() => { notifications++; });
-  inject(settingsPath);
+  window.structuredClone = structuredClone;
+  window.eval(bundle);
+  window.fixture.installApplication({
+    getConfig: async () => configDoc,
+    updateConfig: async (update) => Object.assign(configDoc, update),
+    getProfiles: async () => profilesDoc,
+    getCapabilities: async () => ({environment: scenario.environment || 'http'}),
+    getPreferences: async () => localPrefs,
+    patchPreferences: async (body) => Object.assign(localPrefs, body),
+    authStatus: async () => ({required: false}),
+  });
+  const setGlobal = window.fixture.genderPrefs.setGlobal;
+  window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
+  window.fixture.genderPrefs.subscribe(() => { notifications++; });
+  window.fixture.settings.activate();
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   const select = window.document.querySelector('select[aria-label="Whisper backend"]');
   if (!select) throw new Error('whisper backend <select> not found');
@@ -204,6 +199,8 @@ async function render(scenario) {
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
   }
   return {
+    nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
+      .every(node => node.hidden),
     globalCalls,
     notifications,
     surfaceDisplay: localPrefs.surface_display,
@@ -229,6 +226,11 @@ _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": F
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
 
 _DOM_SCENARIOS = {
+    "browser": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+    },
     "save_gender": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
         "whisper_backend": "mlx",
@@ -457,3 +459,9 @@ def test_save_and_reset_clear_gender_overrides_via_resolver(backend_selector):
             prefs["gender_coding"] == "inherit"
             for prefs in rendered["surfaceDisplay"].values()
         )
+
+
+def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict]) -> None:
+    assert backend_selector["browser"]["nativeSectionsHidden"] is True
+    assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
+    assert backend_selector["browser"]["status"] == "No unsaved changes."

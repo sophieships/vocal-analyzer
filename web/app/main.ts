@@ -25,5 +25,5 @@ import "../../src/vocal_analyzer/web/static/practice-logic.js";
 import "../../src/vocal_analyzer/web/static/realtime-dashboard.js";
 import "../../src/vocal_analyzer/web/static/session-plan-logic.js";
 import "../../src/vocal_analyzer/web/static/practice.js";
-import "../../src/vocal_analyzer/web/static/settings.js";
+import "./settings";
 import "../../src/vocal_analyzer/web/static/app.js";
