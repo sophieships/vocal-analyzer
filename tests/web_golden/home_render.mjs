@@ -11,9 +11,9 @@ import { appHtml, appScript } from "./module-entry.mjs";
 // the process alive.
 //
 // Sibling to render.mjs (the analyzer dashboard golden). Where that
-// harness drives one fixed renderer (window._renderResultPayload), this
+// harness drives one fixed renderer (renderResultPayload), this
 // one boots the same shell but is *scenario-driven*: a JSON file seeds
-// the boot-time fetch responses (so home.js' loadSessions/loadPractice
+// the boot-time fetch responses (so home.ts' loadSessions/loadPractice
 // paint real rows) and selects which surface to serialize. The Practice
 // post-stop summary scenario additionally seeds the practice take's
 // samples and drives the real finishSession via its test hook, exercising
@@ -36,6 +36,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
 
+import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
 process.on("unhandledRejection", (reason) => {
@@ -109,57 +110,9 @@ class HarnessResourceLoader extends ResourceLoader {
   }
 }
 
-// Default boot responses: the same benign canned shapes render.mjs uses,
-// so the shell initializes without throwing. A scenario can override any
-// route's JSON body via its `fetch` map (keyed by the names below).
-function defaultFetchBodies() {
-  return {
-    config: { models: [], default_model: "", show_classification: true },
-    docsLinks: {},
-    sessions: {
-      items: [],
-      next_cursor: null,
-      targets: {
-        pitch: { low: 165, high: 255 },
-        resonance: { low: 1175, high: 1300 },
-      },
-    },
-    similarityTrajectory: {
-      reference: null,
-      points: [],
-      unavailable_session_count: 0,
-    },
-    references: { references: [] },
-    practiceRecords: { items: [] },
-    preferences: {
-      schema_version: 1,
-      target_overrides: {},
-      layout: {},
-      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-    },
-    exercises: { exercises: [] },
-    uiCatalog: { surfaces: [] },
-  };
-}
-
 function makeFetchStub(bodies, controls) {
-  // Order matters: /docs-links must be checked before the looser /docs
-  // patterns, and /practice-records before /sessions etc. Each entry is a
-  // [regex, bodyKey] — the body is taken from `bodies[key]` so a scenario's
-  // overrides flow through.
-  const routes = [
-    [/\/api\/v1\/config/, "config"],
-    [/\/api\/v1\/docs-links/, "docsLinks"],
-    [/\/api\/v1\/practice-records/, "practiceRecords"],
-    [/\/api\/v1\/sessions\/similarity-trajectory/, "similarityTrajectory"],
-    [/\/api\/v1\/targets/, "sessions"],
-    [/\/api\/v1\/sessions/, "sessions"],
-    [/\/api\/v1\/references/, "references"],
-    [/\/api\/v1\/preferences/, "preferences"],
-    [/\/api\/v1\/exercises/, "exercises"],
-    [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
-  ];
-
+  // Routes come from boot-fetch.mjs; the body is taken from `bodies[key]`
+  // so a scenario's overrides flow through.
   return async (input, init) => {
     const url = typeof input === "string" ? input : input.url;
     const method = (init && init.method) || "GET";
@@ -177,28 +130,17 @@ function makeFetchStub(bodies, controls) {
           "means save/discard/delete/upload wiring fired during render.",
       );
     }
-    for (const [pattern, key] of routes) {
-      if (pattern.test(url)) {
-        if (key === "preferences" && controls.delayPreferencesPastSafety) {
-          return new Promise((resolvePreferences) => {
-            controls.resolvePreferences = () => resolvePreferences(
-              new Response(JSON.stringify(bodies[key]), {
-                status: 200,
-                headers: { "Content-Type": "application/json" },
-              }),
-            );
-          });
-        }
-        return new Response(JSON.stringify(bodies[key]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
+    const key = bootBodyKey(url);
+    if (key === "preferences" && controls.delayPreferencesPastSafety) {
+      return new Promise((resolvePreferences) => {
+        controls.resolvePreferences = () => resolvePreferences(jsonResponse(bodies[key]));
+      });
     }
+    if (key) return jsonResponse(bodies[key]);
     throw new Error(
       `harness fetch stub has no route for ${url}. ` +
         "If this is an intentional new boot-time call, add a route in " +
-        "makeFetchStub() (and a default body in defaultFetchBodies()).",
+        "boot-fetch.mjs (BOOT_ROUTES and defaultBootBodies()).",
     );
   };
 }
@@ -273,6 +215,7 @@ async function buildJsdom(bodies, options = {}) {
       };
       window.cancelAnimationFrame = () => {};
 
+      installFetchClasses(window);
       window.fetch = makeFetchStub(bodies, controls);
 
       // The delayed-preferences scenario advances both Home's 4s data timer
@@ -359,15 +302,15 @@ async function setHashAndWait(window, hash) {
 
 // Seed the practice take's state and drive the real finishSession, so the
 // post-Stop recap renders from data exactly as a live Stop would — minus
-// the un-unit-testable live-mic streaming. Reads the same test hooks the
-// surface attaches at the end of its IIFE.
+// the un-unit-testable live-mic streaming. Reads practiceTestHooks, which
+// practice.ts exports and tests/web_golden/app-entry.ts re-exports.
 function renderPracticeSummary(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
     throw new Error(
-      "window.vaTestModules.practiceTestHooks is not exposed — the test hook at the " +
-        "end of practice.js' IIFE failed to attach. Check that it still " +
-        "reads `window.vaTestModules.practiceTestHooks = { finishSession, state };`.",
+      "window.vaTestModules.practiceTestHooks is not exposed — check that " +
+        "practice.ts still exports practiceTestHooks with { finishSession, state } " +
+        "and that tests/web_golden/app-entry.ts re-exports it.",
     );
   }
   const state = hooks.state;
@@ -408,8 +351,8 @@ function driveHomeInflight(window, seed) {
   const hooks = window.vaTestModules.homeTestHooks;
   if (!hooks || typeof hooks.patchInflightRow !== "function" || !hooks.state) {
     throw new Error(
-      "window.vaTestModules.homeTestHooks is not exposed — the test hook at the end of " +
-        "home.js' IIFE must expose { state, render, patchInflightRow }.",
+      "window.vaTestModules.homeTestHooks is not exposed — home.ts must export " +
+        "homeTestHooks with { state, render, patchInflightRow }.",
     );
   }
   for (const job of seed.jobs || []) {
@@ -443,8 +386,8 @@ function drivePracticePackets(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
     throw new Error(
-      "window.vaTestModules.practiceTestHooks.handlePacket is not exposed — the test hook " +
-        "at the end of practice.js' IIFE must expose { handlePacket, state }.",
+      "window.vaTestModules.practiceTestHooks.handlePacket is not exposed — practice.ts " +
+        "must export practiceTestHooks with { handlePacket, state }.",
     );
   }
   const state = hooks.state;
@@ -516,7 +459,7 @@ async function renderScenario(scenarioPath) {
   const scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
   const view = scenario.view || "home";
 
-  const bodies = defaultFetchBodies();
+  const bodies = defaultBootBodies();
   Object.assign(bodies, scenario.fetch || {});
 
   const dom = await buildJsdom(bodies, {
@@ -526,7 +469,7 @@ async function renderScenario(scenarioPath) {
   try {
     if (view === "practice") {
       await setHashAndWait(window, "practice");
-      window.VocalAnalyzerPractice.activate();
+      window.vaTestModules.practice.activate();
       await drainMicrotasks(8);
       // A scenario with `packets` drives the live path (feedback-mode tests);
       // otherwise it seeds the post-Stop recap via finishSession.

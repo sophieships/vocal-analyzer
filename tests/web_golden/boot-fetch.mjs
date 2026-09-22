@@ -1,0 +1,81 @@
+// Canned API responses shared by the full-shell jsdom harnesses (render.mjs,
+// home_render.mjs, practice_watcher.mjs). The application validates every
+// response against web/app/application/schema.json, so these bodies must stay
+// valid instances of the contracts they answer for.
+
+// Ordered [pattern, bodyKey] pairs; the first match wins. /similarity-trajectory
+// must precede the looser /sessions pattern.
+export const BOOT_ROUTES = [
+  [/\/api\/v1\/config/, "config"],
+  [/\/api\/v1\/docs-links/, "docsLinks"],
+  [/\/api\/v1\/practice-records/, "practiceRecords"],
+  [/\/api\/v1\/sessions\/similarity-trajectory/, "similarityTrajectory"],
+  [/\/api\/v1\/targets/, "sessions"],
+  [/\/api\/v1\/sessions/, "sessions"],
+  [/\/api\/v1\/references/, "references"],
+  [/\/api\/v1\/preferences/, "preferences"],
+  [/\/api\/v1\/exercises/, "exercises"],
+  [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
+];
+
+// Fresh bodies per call, so a scenario can replace any key without affecting
+// the next scenario.
+export function defaultBootBodies() {
+  return {
+    config: {
+      analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference",
+      show_classification: true, supported_backends: [], supported_models: [],
+      whisper_backend: "auto", whisper_model: "tiny",
+    },
+    docsLinks: {},
+    sessions: {
+      items: [],
+      next_cursor: null,
+      target_directions: {},
+      targets: {
+        pitch: { low: 165, high: 255 },
+        resonance: { low: 1175, high: 1300 },
+      },
+    },
+    similarityTrajectory: { reference: null, points: [], unavailable_session_count: 0 },
+    references: { references: [] },
+    practiceRecords: { items: [] },
+    preferences: {
+      schema_version: 2,
+      target_overrides: {},
+      layout: {},
+      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+    },
+    exercises: {
+      items: [],
+      profile: { history_count: 0, pitch_anchor_hz: 200, pitch_low_hz: 165,
+        pitch_high_hz: 255, resonance_anchor_hz: 1200 },
+      // The server always sends a plan with at least one stage; Practice
+      // warns about a plan without stages.
+      session_plan: {
+        schema_version: "session-plan-v1", plan_id: "guided-balanced", title: "Balanced",
+        rationale: "", stages: [{ exercise_id: "pitch-glide", stage_kind: "drill", title: "Drill", duration_s: 60 }],
+      },
+    },
+    uiCatalog: { fields: [], surfaces: [] },
+  };
+}
+
+export function bootBodyKey(url) {
+  const route = BOOT_ROUTES.find(([pattern]) => pattern.test(url));
+  return route ? route[1] : null;
+}
+
+export function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+// jsdom has no Fetch API classes. The application's fetch wrapper checks
+// `input instanceof Request`, and the stubs answer with Node's Response, so
+// expose Node's classes on the window before the application script runs.
+export function installFetchClasses(window) {
+  Object.assign(window, { Request, Response, Headers });
+}

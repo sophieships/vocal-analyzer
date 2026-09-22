@@ -3,8 +3,8 @@
   "fetch": {
     "practiceRecords": {
       "items": [
-        { "id": "r1", "timestamp": "2026-07-01T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 60, "exercise": "Pitch Glide" },
-        { "id": "r2", "timestamp": "2026-07-02T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 80, "exercise": "Pitch Glide" }
+        { "id": "r1", "timestamp": "2026-07-01T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 60, "exercise": "Pitch Glide", "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "retention_dropped_count": 0, "median_pitch_hz": null, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null },
+        { "id": "r2", "timestamp": "2026-07-02T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 80, "exercise": "Pitch Glide", "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "retention_dropped_count": 0, "median_pitch_hz": null, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null }
       ]
     }
   },
