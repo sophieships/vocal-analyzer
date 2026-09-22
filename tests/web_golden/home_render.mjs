@@ -147,18 +147,15 @@ function makeFetchStub(bodies, controls) {
     // purpose (a confirmed delete, a preference toggle).
     const routed = routeResponse(controls, method, url);
     if (routed) return routed;
-    // The render scenarios only READ. Every non-GET call in the surfaces
-    // under test is the save/discard/delete/upload wiring the tests are
-    // supposed NOT to reach (the Home scenarios never click delete/upload;
-    // the Practice summary scenario only renders the recap, never clicks
-    // Save/Discard). So a mutating call here means that wiring fired during
-    // render — a regression. Fail loudly rather than answering a benign 200
-    // that would let it pass silently (mirrors the unrouted-GET throw below).
+    // Any other mutating call is save/discard/delete/upload wiring the
+    // scenario did not drive, so it fired during render — a regression.
+    // Fail loudly rather than answering a benign 200 that would let it pass
+    // silently (mirrors the unrouted-GET throw below).
     if (method !== "GET") {
       throw new Error(
         `harness fetch stub received an unexpected ${method} ${url}. ` +
-          "The Home/Practice render scenarios only read; a mutating call " +
-          "means save/discard/delete/upload wiring fired during render.",
+          "No scenario route answers it, so save/discard/delete/upload " +
+          "wiring fired during render.",
       );
     }
     const key = bootBodyKey(url);
@@ -521,6 +518,7 @@ function drivePracticePackets(window, seed) {
 //                                    whose URL matches (no data: a dropped
 //                                    connection)
 //   { "sseClosed": "url regex" }     fail if a matching job stream is open
+//   { "upload": ["take.wav"] }       choose these files in Home's upload input
 //   { "routes": [...] }              add routes that answer later requests
 //   { "waitMs": 1100 }               let real timers run
 //   { "markPaint": true }            remember the current Home <main> content
@@ -564,6 +562,12 @@ async function runStep(window, controls, paint, step, scenarioPath) {
       (source) => !source.closed && new RegExp(step.sseClosed).test(source.url),
     );
     if (open.length) throw new Error(`job stream still open: ${step.sseClosed} in ${scenarioPath}`);
+  } else if (step.upload) {
+    const input = window.document.querySelector("#home-view input[type='file']");
+    if (!input) throw new Error(`upload step found no file input in ${scenarioPath}`);
+    const files = step.upload.map((name) => new window.File(["RIFF"], name, { type: "audio/wav" }));
+    Object.defineProperty(input, "files", { value: files, configurable: true });
+    input.dispatchEvent(new window.Event("change"));
   } else if (step.waitMs) {
     await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
   } else if (step.markPaint) {

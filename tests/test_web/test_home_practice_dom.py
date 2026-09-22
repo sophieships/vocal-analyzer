@@ -870,6 +870,20 @@ def test_home_deleting_an_analyzing_practice_take_closes_its_job_stream(
     assert "0 analyzing" in dom
 
 
+def test_home_upload_progress_updates_its_row_without_a_full_repaint(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A progress frame for an uploaded file moves that row's bar and label;
+    the rest of Home is not rebuilt (the harness checks the content node is
+    unchanged)."""
+    dom = _render(rendered_scenarios, "home_upload_progress.json")
+    start = dom.index('data-inflight="job-up"')
+    row = dom[start : dom.index("</aside>", start)]
+    assert "take.wav" in row
+    assert "extracting formants" in row
+    assert "width: 22%;" in row
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
