@@ -510,8 +510,10 @@ implementation:
 - `browser`: the static browser product. Analysis runs in a Web Worker
   (`web/app/worker/`) on Pyodide with a pinned WASM build of Parselmouth
   (`web/browser-runtime/`); sessions, recordings and preferences are stored in
-  IndexedDB and OPFS (`web/app/storage/`); optional speaker and transcription
-  models are downloaded packages (`web/app/inference/`, `web/app/packages/`).
+  IndexedDB and OPFS (`web/app/storage/`); the runtime is installed as a
+  hash-verified package that a service worker serves offline
+  (`web/app/packages/`). Speaker-embedding and transcription code in
+  `web/app/inference/` is not yet connected to the surfaces.
   Releases are assembled by `web/deploy/` and published to Cloudflare Pages; see
   [the Pages release guide](deploy/browser-pages-release.md).
 
