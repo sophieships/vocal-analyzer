@@ -16,11 +16,11 @@ from pathlib import Path
 import pytest
 
 TIMELINE_JS = Path("web/app/studio/timeline.ts")
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 TIMELINE_MATH_JS = Path("web/app/studio/timeline-math.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [mathPath, p] = process.argv.slice(2);
 
@@ -359,7 +359,16 @@ def test_timeline_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(TIMELINE_MATH_JS), str(TIMELINE_JS)],
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            str(TIMELINE_MATH_JS),
+            str(TIMELINE_JS),
+        ],
         capture_output=True,
         text=True,
         timeout=60,

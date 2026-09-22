@@ -16,6 +16,7 @@ import pytest
 MODULES = Path("web/app")
 PREFS_JS = MODULES / "prefs.ts"
 GENDER_PREFS_JS = MODULES / "gender-prefs.ts"
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 
 HARNESS = r"""
 const { resolve: resolvePath } = require('path');
@@ -163,7 +164,16 @@ def test_gender_prefs_resolver(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", "--import", "tsx", str(harness), str(PREFS_JS), str(GENDER_PREFS_JS)],
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            str(PREFS_JS),
+            str(GENDER_PREFS_JS),
+        ],
         capture_output=True,
         text=True,
         timeout=60,
