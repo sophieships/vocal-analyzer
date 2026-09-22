@@ -147,3 +147,10 @@ test('cancellation during the scheduler reservation surfaces AbortError', async 
     error => error instanceof DOMException && error.name === 'AbortError');
   assert.equal(released, true);
 });
+
+test('embeddings that are not 256-dimensional are rejected where they enter', () => {
+  assert.throws(() => normalizeSpeakerEmbedding(Array.from({ length: 255 }, () => 1)), { code: 'EMBEDDING_UNUSABLE' });
+  const short = { ...embedding, embedding: Array.from({ length: 255 }, () => Math.sqrt(1 / 255)) };
+  assert.equal(compatibleSpeakerEmbedding(short), false);
+  assert.throws(() => asPipelineEmbedding(short), { code: 'EMBEDDING_MODEL_MISMATCH' });
+});
