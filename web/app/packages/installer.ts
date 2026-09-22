@@ -1,6 +1,6 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import {
-  fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, verifyAsset,
+  fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, sha256Hex, verifyAsset,
   type PackageManifest,
 } from './manifest';
 
@@ -23,6 +23,28 @@ export interface InstalledPackage {
   id: string;
   manifestUrl: string;
   manifest: PackageManifest;
+  /** SHA-256 of the stored manifest bytes, which a release names as `runtimeManifestSha256`. */
+  manifestSha256: string;
+}
+
+/** The package finished installing, but its stored manifest or an asset no longer verifies. */
+export class PackageDamagedError extends Error {
+  constructor(readonly id: string, cause: unknown) {
+    super(`Installed package is damaged: ${id} (${cause instanceof Error ? cause.message : String(cause)})`, { cause });
+    this.name = 'PackageDamagedError';
+  }
+}
+export class PackageNotInstalledError extends Error {
+  constructor(readonly id: string) {
+    super(`Package is not installed: ${id}`);
+    this.name = 'PackageNotInstalledError';
+  }
+}
+export class PackageInUseError extends Error {
+  constructor(readonly id: string) {
+    super('Package is in use; finish or cancel the active job before removing it');
+    this.name = 'PackageInUseError';
+  }
 }
 export interface PackageLease extends InstalledPackage {
   readAsset(path: string): Promise<Uint8Array>;
@@ -65,6 +87,11 @@ export class PackageInstaller {
 
   private lockName(id: string): string { return `vocal-package:${id}`; }
 
+  /**
+   * Verifies an installed package. Returns null when it is absent or its installation never
+   * finished (the manifest is written last). Throws PackageDamagedError when a finished
+   * installation no longer verifies; storage errors propagate.
+   */
   async status(id: string): Promise<InstalledPackage | null> {
     const name = packageCache(id);
     if (!(await this.environment.caches.has(name))) return null;
@@ -72,28 +99,47 @@ export class PackageInstaller {
     const manifestUrl = new URL('manifest.json', packageBase(id, this.environment.origin)).href;
     const response = await cache.match(manifestUrl);
     if (!response) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let manifest: PackageManifest;
     try {
-      const manifest = parsePackageManifest(await response.json());
-      if (packageId(manifest) !== id) return null;
-      for (const asset of packageAssets(manifest)) {
-        const stored = await cache.match(new URL(asset.path, manifestUrl));
-        if (!stored) return null;
-        await verifyAsset(new Uint8Array(await stored.arrayBuffer()), asset);
-      }
-      return { id, manifestUrl, manifest };
-    } catch {
-      return null;
+      manifest = parsePackageManifest(JSON.parse(new TextDecoder().decode(bytes)));
+      if (packageId(manifest) !== id) throw new Error('Manifest names a different package');
+    } catch (error) {
+      throw new PackageDamagedError(id, error);
     }
+    for (const asset of packageAssets(manifest)) {
+      const stored = await cache.match(new URL(asset.path, manifestUrl));
+      if (!stored) throw new PackageDamagedError(id, new Error(`Asset is missing: ${asset.path}`));
+      const data = new Uint8Array(await stored.arrayBuffer());
+      try { await verifyAsset(data, asset); } catch (error) { throw new PackageDamagedError(id, error); }
+    }
+    return { id, manifestUrl, manifest, manifestSha256: await sha256Hex(bytes) };
   }
 
-  async list(): Promise<InstalledPackage[]> {
-    const results: InstalledPackage[] = [];
+  /** Every package with a finished installation, or the damage that makes it unusable. */
+  async list(): Promise<(InstalledPackage | PackageDamagedError)[]> {
+    const results: (InstalledPackage | PackageDamagedError)[] = [];
     for (const name of await this.environment.caches.keys()) {
       if (!name.startsWith(PACKAGE_CACHE_PREFIX)) continue;
-      const installed = await this.status(decodeURIComponent(name.slice(PACKAGE_CACHE_PREFIX.length)));
-      if (installed) results.push(installed);
+      try {
+        const installed = await this.status(decodeURIComponent(name.slice(PACKAGE_CACHE_PREFIX.length)));
+        if (installed) results.push(installed);
+      } catch (error) {
+        if (!(error instanceof PackageDamagedError)) throw error;
+        results.push(error);
+      }
     }
     return results;
+  }
+
+  /** A damaged package is treated as absent here, because installing it again repairs it. */
+  private async reusable(id: string): Promise<InstalledPackage | null> {
+    try {
+      return await this.status(id);
+    } catch (error) {
+      if (error instanceof PackageDamagedError) return null;
+      throw error;
+    }
   }
 
   async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
@@ -101,15 +147,8 @@ export class PackageInstaller {
     if (required.some(name => !this.environment.capabilities.has(name))) throw new Error('Package installation requires secure browser storage and Web Locks');
     options.signal?.throwIfAborted();
     if (options.packageId) {
-      const cached = await this.status(options.packageId);
-      if (cached) {
-        if (options.expectedManifestSha256) {
-          const cache = await this.environment.caches.open(packageCache(cached.id));
-          const response = await cache.match(cached.manifestUrl);
-          if (!response) throw new Error('Installed package manifest is missing');
-          const bytes = new Uint8Array(await response.arrayBuffer());
-          await verifyAsset(bytes, { path: 'manifest.json', sha256: options.expectedManifestSha256, size_bytes: bytes.byteLength });
-        }
+      const cached = await this.reusable(options.packageId);
+      if (cached && (!options.expectedManifestSha256 || cached.manifestSha256 === options.expectedManifestSha256)) {
         const totalBytes = packageAssets(cached.manifest).reduce((sum, asset) => sum + asset.size_bytes, 0);
         options.onProgress?.({ state: 'installed', id: cached.id, receivedBytes: totalBytes, totalBytes });
         return cached;
@@ -133,11 +172,15 @@ export class PackageInstaller {
     let receivedBytes = 0;
     const publish = (state: InstallState, extra: Partial<InstallProgress> = {}) => options.onProgress?.({ state, id, receivedBytes, totalBytes, ...extra });
     const reuse = async () => {
-      const existing = await this.status(id);
-      if (existing) {
-        if (JSON.stringify(existing.manifest) !== JSON.stringify(manifest)) throw new Error('Package version already exists with different contents');
-        publish('installed', { receivedBytes: totalBytes });
+      const existing = await this.reusable(id);
+      if (!existing) return null;
+      if (JSON.stringify(existing.manifest) !== JSON.stringify(manifest)) {
+        // A release names its runtime by manifest hash, so its manifest replaces a stored
+        // package that reused the same identity. Without a pinned hash the identity is immutable.
+        if (options.expectedManifestSha256) return null;
+        throw new Error('Package version already exists with different contents');
       }
+      publish('installed', { receivedBytes: totalBytes });
       return existing;
     };
     const present = await reuse();
@@ -165,7 +208,7 @@ export class PackageInstaller {
         options.signal?.throwIfAborted();
         await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
         publish('installed');
-        return { id, manifestUrl: local, manifest };
+        return { id, manifestUrl: local, manifest, manifestSha256: await sha256Hex(manifestBytes) };
       } catch (error) {
         await this.environment.caches.delete(name);
         publish(options.signal?.aborted ? 'cancelled' : 'failed', { error: String(error) });
@@ -182,7 +225,7 @@ export class PackageInstaller {
     const ready = new Promise<PackageLease>((resolve, reject) => { resolveLease = resolve; rejectLease = reject; });
     void this.environment.locks.request(this.lockName(id), { mode: 'shared' }, async () => {
       const installed = await this.status(id);
-      if (!installed) throw new Error(`Package is not installed: ${id}`);
+      if (!installed) throw new PackageNotInstalledError(id);
       const cache = await this.environment.caches.open(packageCache(id));
       let active = true;
       resolveLease({ ...installed, release: () => { active = false; release(); }, readAsset: async path => {
@@ -202,8 +245,26 @@ export class PackageInstaller {
 
   async remove(id: string): Promise<void> {
     await this.environment.locks.request(this.lockName(id), { mode: 'exclusive', ifAvailable: true }, async lock => {
-      if (!lock) throw new Error('Package is in use; finish or cancel the active job before removing it');
+      if (!lock) throw new PackageInUseError(id);
       await this.environment.caches.delete(packageCache(id));
     });
+  }
+
+  /**
+   * Removes every installed acoustic runtime except `keep`. A runtime that a lease or an
+   * installation holds is kept for a later call. Returns the removed identities.
+   */
+  async removeUnusedRuntimes(keep: string): Promise<string[]> {
+    const removed: string[] = [];
+    for (const entry of await this.list()) {
+      if (entry.id === keep || entry instanceof PackageDamagedError || !('runtime_id' in entry.manifest)) continue;
+      try {
+        await this.remove(entry.id);
+        removed.push(entry.id);
+      } catch (error) {
+        if (!(error instanceof PackageInUseError)) throw error;
+      }
+    }
+    return removed;
   }
 }
