@@ -98,7 +98,4 @@ def is_near_voiced_time(
         and abs(float(voiced_times[insertion_index]) - time_s) <= limit_s
     ):
         return True
-    return (
-        insertion_index > 0
-        and abs(time_s - float(voiced_times[insertion_index - 1])) <= limit_s
-    )
+    return insertion_index > 0 and abs(time_s - float(voiced_times[insertion_index - 1])) <= limit_s

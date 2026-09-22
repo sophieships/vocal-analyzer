@@ -55,8 +55,7 @@ def _voicing_mask(frame_time, formant_x1: float) -> list[bool]:
     # and ends exactly 20 ms from formant frames 156 and 396.
     voiced_times = np.array([frame_time(j, 0.01, 0.0025) for j in range(102, 249)])
     return [
-        is_near_voiced_time(frame_time(i, 0.00625, formant_x1), voiced_times)
-        for i in range(600)
+        is_near_voiced_time(frame_time(i, 0.00625, formant_x1), voiced_times) for i in range(600)
     ]
 
 
