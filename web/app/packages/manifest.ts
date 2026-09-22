@@ -26,6 +26,7 @@ export interface ModelManifest {
   version: string;
   versions: Record<string, string>;
   assets: Asset[];
+  files?: (Asset & { parts: string[] })[];
   required_capabilities: string[];
   source?: Asset;
   licenses?: { title: string; url: string }[];
@@ -126,6 +127,23 @@ export function parseModelManifest(value: unknown): ModelManifest {
   if (data.source !== undefined) asset(data.source, true);
   const result = data as unknown as ModelManifest;
   unique(result.assets);
+  if (data.files !== undefined) {
+    if (!Array.isArray(data.files)) throw new Error('Invalid package files');
+    const paths = new Set(result.assets.map(item => item.path));
+    for (const value of data.files) {
+      const file = asset(value);
+      const parts = object(value).parts;
+      if (paths.has(file.path) || !Array.isArray(parts) || !parts.length || new Set(parts).size !== parts.length) throw new Error('Invalid package file parts');
+      paths.add(file.path);
+      let size = 0;
+      for (const path of parts) {
+        const part = result.assets.find(item => item.path === path);
+        if (!part) throw new Error('Package file refers to an undeclared part');
+        size += part.size_bytes;
+      }
+      if (size !== file.size_bytes) throw new Error('Package parts do not match logical file size');
+    }
+  }
   return result;
 }
 

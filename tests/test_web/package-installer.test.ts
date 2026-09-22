@@ -4,28 +4,15 @@ import test from 'node:test';
 import { PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
 import { packageCache } from '../../web/app/packages/cache';
 import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
-
-class MemoryCache {
-  entries = new Map<string, Response>();
-  async put(input: RequestInfo | URL, response: Response) { this.entries.set(String(input), response.clone()); }
-  async match(input: RequestInfo | URL) { return this.entries.get(String(input))?.clone(); }
-}
+import { memoryCacheStorage } from './browser-cache-fixture';
+import { readPackageFile } from '../../web/app/packages/files';
 
 function environment(quota = 1_000_000): PackageEnvironment {
-  const caches = new Map<string, MemoryCache>();
   const held = new Map<string, number>();
   return {
     origin: 'https://app.test', capabilities: new Set(['cache-storage', 'crypto-subtle', 'web-locks', 'webassembly', 'worker']),
     estimate: async () => ({ usage: 0, quota }),
-    caches: {
-      has: async (name: string) => caches.has(name),
-      keys: async () => [...caches.keys()],
-      delete: async (name: string) => caches.delete(name),
-      open: async (name: string) => {
-        if (!caches.has(name)) caches.set(name, new MemoryCache());
-        return caches.get(name);
-      },
-    } as unknown as CacheStorage,
+    caches: memoryCacheStorage(),
     locks: {
       request: async (name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) => {
         if (options.ifAvailable && held.has(name)) return callback(null);
@@ -134,4 +121,15 @@ test('manifest validation rejects unsafe paths and allocation sizes', () => {
   assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], path: '../outside' }] }), /path/);
   assert.throws(() => parseModelManifest({ ...manifest, assets: [{ ...manifest.assets[0], size_bytes: Infinity }] }), /size/);
   assert.throws(() => parseShellManifest({ version: 'a'.repeat(64), files: [{ ...manifest.assets[0], path: '/app.js', size_bytes: -1 }] }), /size/);
+});
+
+test('sharded model files validate declared pieces and whole-file integrity', async () => {
+  const half = Math.floor(contents.length / 2);
+  const parts = [contents.slice(0, half), contents.slice(half)];
+  const assets = parts.map((part, index) => ({ path: `model.part${index}`, size_bytes: part.length, sha256: createHash('sha256').update(part).digest('hex') }));
+  const packageManifest = parseModelManifest({ ...manifest, assets, files: [{ ...manifest.assets[0], parts: assets.map(item => item.path) }] });
+  const lease = { manifest: packageManifest, readAsset: async (path: string) => parts[assets.findIndex(item => item.path === path)]! };
+  assert.deepEqual(await readPackageFile(lease, 'model.bin'), contents);
+  assert.throws(() => parseModelManifest({ ...packageManifest, files: [{ ...packageManifest.files![0], parts: ['undeclared'] }] }), /undeclared/);
+  await assert.rejects(readPackageFile({ ...lease, manifest: { ...packageManifest, files: [{ ...packageManifest.files![0]!, sha256: '0'.repeat(64) }] } }, 'model.bin'), /integrity/);
 });

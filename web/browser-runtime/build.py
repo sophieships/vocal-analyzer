@@ -157,7 +157,15 @@ def application_bundle(destination):
     # Shared scientific report import closure. Optional model weights live elsewhere.
     package = ROOT / "src/vocal_analyzer"
     paths = [package / "__init__.py"]
-    for name in ("engine", "models", "summaries", "perception", "visualizations"):
+    for name in (
+        "engine",
+        "models",
+        "summaries",
+        "perception",
+        "visualizations",
+        "exercises",
+        "realtime",
+    ):
         paths.extend((package / name).rglob("*.py"))
         paths.extend((package / name).rglob("*.json"))
     native_adapters = {
