@@ -49,6 +49,7 @@ path = "scripts/hatch_build.py"
 packages = ["src/vocal_analyzer", "benchmarks"]
 exclude = [
     "/src/vocal_analyzer/web/docs",
+    "/src/vocal_analyzer/web/build",
     "/benchmarks/.artifacts",
     "/benchmarks/.cache",
     "/benchmarks/private_local",
