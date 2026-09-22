@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final
 
-from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
+from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -186,7 +186,7 @@ class SessionStage:
     """One rung of a guided session ladder: an exercise plus a suggested dwell."""
 
     exercise_id: str
-    stage_kind: str
+    stage_kind: StageKind
     title: str
     duration_s: float
 

@@ -517,10 +517,25 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "constant_pitch",
+              "pitch_glide",
+              "pitch_stair",
+              "chant",
+              "intonation",
+              "resonance_target",
+              "sovte_warmup",
+              "phrase_read",
+              "carryover_prompt"
+            ],
             "title": "Kind",
             "type": "string"
           },
           "metric": {
+            "enum": [
+              "pitch_hz",
+              "formant_dispersion_hz"
+            ],
             "title": "Metric",
             "type": "string"
           },
@@ -528,7 +543,18 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scoring_enabled": {
+            "default": true,
+            "title": "Scoring Enabled",
+            "type": "boolean"
+          },
           "stage_kind": {
+            "enum": [
+              "warmup",
+              "drill",
+              "phrase",
+              "carryover"
+            ],
             "title": "Stage Kind",
             "type": "string"
           },
@@ -1350,6 +1376,12 @@
             "type": "string"
           },
           "stage_kind": {
+            "enum": [
+              "warmup",
+              "drill",
+              "phrase",
+              "carryover"
+            ],
             "title": "Stage Kind",
             "type": "string"
           },

@@ -8,7 +8,11 @@ from vocal_analyzer.exercises.library import (
     SessionStage,
 )
 from vocal_analyzer.exercises.models import (
-    ExerciseDefinition, ExerciseKind, ExerciseMetric, ExerciseTargetPoint, StageKind,
+    ExerciseDefinition,
+    ExerciseKind,
+    ExerciseMetric,
+    ExerciseTargetPoint,
+    StageKind,
 )
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.web.dto._base import BaseDTO
