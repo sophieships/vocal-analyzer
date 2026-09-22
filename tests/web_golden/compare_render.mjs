@@ -1,15 +1,16 @@
-// jsdom harness for the Studio A/B compare view (compare.js).
+// jsdom harness for the Studio A/B compare view (web/app/studio/compare.ts).
 //
 // Usage: node compare_render.mjs
 // Renders the compare view directly (no full app boot) into a minimal DOM and
 // asserts its additive structure + the A/B switcher wiring. Prints "OK" on
 // success; throws (non-zero exit) on the first failed assertion.
 //
-// Unlike home_render.mjs this does not boot the shell — it injects the three
-// pure/render modules (compare-logic, studio-logic, compare) as <script>
-// elements into a fresh jsdom window (runScripts: "dangerously") and drives
-// VocalAnalyzerStudioCompare.render(model) with a canned model, so the render
-// + switch logic is exercised without stubbing getSession / audio fetches.
+// Unlike home_render.mjs this does not boot the shell — run under
+// `node --import tsx --import ./worker-url.mjs`, it points the global window
+// and document at a fresh jsdom window, requires compare.ts (and its
+// compare-logic / studio-logic imports) and drives compare.render(model) with
+// a canned model, so the render + switch logic is exercised without stubbing
+// getSession / audio fetches.
 // Real-audio fraction preservation (jsdom media elements report no duration)
 // is covered by browser verification + the static source test.
 

@@ -1,13 +1,13 @@
-"""Static wiring coverage for the Settings surface (settings.js).
+"""Static wiring coverage for the Settings surface (web/app/settings.ts).
 
-settings.js is DOM- and fetch-heavy, so (like test_practice_static.py) these
+settings.ts is DOM- and fetch-heavy, so (like test_practice_static.py) these
 tests pin the contract-critical wiring as source assertions; the branchy band
-math is node-tested via settings-logic.js instead.
+math is node-tested via settings-logic.ts instead.
 
 The capability-gating of the whisper-backend selector is the one branch worth
 driving through a real DOM (a source assertion can't prove an <option> ends up
 disabled with its annotation, nor that a persisted-but-unavailable backend is
-kept rather than silently rewritten), so those cases boot settings.js under
+kept rather than silently rewritten), so those cases boot settings.ts under
 jsdom — the same runtime the analyzer/home DOM goldens use.
 """
 
@@ -27,9 +27,7 @@ STATIC_DIR = Path("web/app")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
-SETTINGS_LOGIC_JS = REPO_ROOT / "web/app/settings-logic.ts"
 SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
-DOM_HELPERS_JS = REPO_ROOT / "web/app/dom-helpers.ts"
 
 
 def test_gender_switch_persists_on_click() -> None:
@@ -104,25 +102,18 @@ def test_gender_switch_success_preserves_pending_edits_status() -> None:
 
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
 
-# Boots settings-logic.js + settings.js in a jsdom window with stubbed
-# apiClient / vaPrefs / fetch, activates the Settings surface, drains the async
+# Bundles settings.ts, the application bootstrap and gender-prefs.ts into a
+# jsdom window with a stubbed application, activates the Settings surface, drains the async
 # load(), and reports the whisper-backend <select> state (per-option disabled +
 # text, the select's value, and the status line) for each named scenario.
 _DOM_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const [logicPath, settingsPath, domHelpersPath] = process.argv.slice(2);
+const [settingsPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 const path = require('path');
 const root = path.resolve(path.dirname(settingsPath), '../..');
-const {buildSync} = require(path.join(root, 'node_modules/esbuild'));
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
-const bundle = buildSync({stdin: {contents: `
-  export {settings} from ${JSON.stringify(settingsPath)};
-  export {installApplication} from ${JSON.stringify(bootstrapPath)};
-  export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
-`, resolveDir: root}, bundle: true, format: 'iife', globalName: 'fixture',
-write: false}).outputFiles[0].text;
+let bundle;
 
 const profilesDoc = {
   profiles: [{
@@ -216,6 +207,14 @@ async function render(scenario) {
 }
 
 (async () => {
+  const {pathToFileURL} = require('url');
+  const moduleEntry = path.join(root, 'tests/web_golden/module-entry.mjs');
+  const {bundleModule} = await import(pathToFileURL(moduleEntry).href);
+  bundle = (await bundleModule({contents: `
+    export {settings} from ${JSON.stringify(settingsPath)};
+    export {installApplication} from ${JSON.stringify(bootstrapPath)};
+    export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
+  `}, 'fixture')).toString();
   const out = {};
   for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
   process.stdout.write(JSON.stringify(out));
@@ -316,7 +315,7 @@ def backend_selector(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
     result = subprocess.run(
-        ["node", str(harness), str(SETTINGS_LOGIC_JS), str(SETTINGS_JS), str(DOM_HELPERS_JS)],
+        ["node", str(harness), str(SETTINGS_JS)],
         capture_output=True,
         text=True,
         timeout=120,
