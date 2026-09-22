@@ -1,5 +1,7 @@
 """Tests for voiced-time gating helpers."""
 
+import math
+
 import numpy as np
 import pytest
 
@@ -31,6 +33,45 @@ def test_is_near_voiced_time_includes_exact_tolerance_boundary() -> None:
     # away from a voiced frame is considered voiced. Guards against a
     # silent off-by-one if someone flips <= to <.
     assert is_near_voiced_time(0.22, voiced_times, tolerance_s=0.02)
+
+
+@pytest.mark.parametrize("time_s", [2.5025, 2.5024999999999995, 2.4625, 2.4625000000000004])
+def test_is_near_voiced_time_includes_tie_regardless_of_last_bit(time_s: float) -> None:
+    # 2.5025 and 2.5024999999999995 are the same Praat frame time computed
+    # with and without a fused multiply-add (native arm64 vs x86_64/WASM,
+    # #595). Both are exactly 20 ms from the voiced frame and must be voiced.
+    assert is_near_voiced_time(time_s, np.array([2.4825]), tolerance_s=0.02)
+
+
+def test_is_near_voiced_time_rejects_one_sample_beyond_tolerance() -> None:
+    one_sample_48k = 1 / 48000
+
+    assert not is_near_voiced_time(2.5025 + one_sample_48k, np.array([2.4825]))
+    assert not is_near_voiced_time(2.4625 - one_sample_48k, np.array([2.4825]))
+
+
+def _voicing_mask(frame_time, formant_x1: float) -> list[bool]:
+    # A 6.25 ms formant grid and a 10 ms pitch grid whose voiced block starts
+    # and ends exactly 20 ms from formant frames 156 and 396.
+    voiced_times = np.array([frame_time(j, 0.01, 0.0025) for j in range(102, 249)])
+    return [
+        is_near_voiced_time(frame_time(i, 0.00625, formant_x1), voiced_times)
+        for i in range(600)
+    ]
+
+
+def test_voicing_gate_is_the_same_for_fused_and_separate_grid_arithmetic() -> None:
+    # Praat computes frame times as x1 + i * dx. Native arm64 fuses that into
+    # one rounding; x86_64 and WASM round the product and the sum separately,
+    # and Praat's x1 itself differs in the last bits between them.
+    masks = [
+        _voicing_mask(frame_time, x1)
+        for frame_time in (lambda i, dx, x1: x1 + i * dx, lambda i, dx, x1: math.fma(i, dx, x1))
+        for x1 in (0.0275, 0.027499999999999677, 0.027499999999999636)
+    ]
+
+    assert all(mask == masks[0] for mask in masks)
+    assert [masks[0][i] for i in (155, 156, 396, 397)] == [False, True, True, False]
 
 
 def test_is_near_voiced_time_accepts_timestamp_before_first_voiced_frame() -> None:

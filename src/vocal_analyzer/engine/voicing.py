@@ -8,6 +8,17 @@ import numpy as np
 # single-frame voicing dropouts without leaking into genuine silence.
 DEFAULT_VOICING_TOLERANCE_S = 0.02
 
+# Frames that lie exactly ``tolerance_s`` from a voiced frame are voiced. The
+# frame times come from Praat grids (``x1 + i * dx``), and whether that sum is
+# fused (FMA on native arm64) or rounded twice (x86_64, WASM) changes its last
+# bit, so an exact tie compares as 0.019999999999999574 on one platform and
+# 0.020000000000000018 on another (#595). Widening the comparison by 1 ns moves
+# the decision point off every such tie: the rounding error of a timestamp
+# below one hour is under 1e-12 s, 1000 times smaller, and one audio sample at
+# 192 kHz (5.2 us) is 5000 times larger, so no frame that is a sample or more
+# beyond the tolerance is admitted.
+_BOUNDARY_SLACK_S = 1e-9
+
 
 def validate_voiced_times(voiced_times: np.ndarray) -> None:
     """Reject voiced_times shapes that would silently corrupt gating.
@@ -63,6 +74,10 @@ def is_near_voiced_time(
 ) -> bool:
     """Return whether ``time_s`` lies within ``tolerance_s`` of voiced audio.
 
+    The comparison is inclusive: a frame exactly ``tolerance_s`` away counts
+    as voiced even when floating-point rounding puts the computed distance a
+    few ulps above the tolerance (see ``_BOUNDARY_SLACK_S``).
+
     ``voiced_times`` must be a (possibly empty) sorted 1-D array. An empty
     array means "no voiced frames in this recording" and always returns
     ``False``. Passing ``None`` is a programmer error: callers that want
@@ -76,13 +91,14 @@ def is_near_voiced_time(
     if len(voiced_times) == 0:
         return False
 
+    limit_s = tolerance_s + _BOUNDARY_SLACK_S
     insertion_index = int(np.searchsorted(voiced_times, time_s))
     if (
         insertion_index < len(voiced_times)
-        and abs(float(voiced_times[insertion_index]) - time_s) <= tolerance_s
+        and abs(float(voiced_times[insertion_index]) - time_s) <= limit_s
     ):
         return True
     return (
         insertion_index > 0
-        and abs(time_s - float(voiced_times[insertion_index - 1])) <= tolerance_s
+        and abs(time_s - float(voiced_times[insertion_index - 1])) <= limit_s
     )
