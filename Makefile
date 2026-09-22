@@ -142,13 +142,21 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 		echo "Run 'make web-install' first if you intend to change the UI."; \
 	fi
 
+# The jsdom DOM tests skip when their node_modules are missing, unless
+# VOCAL_REQUIRE_GOLDEN=1. The test targets install them (again whenever the
+# lockfile changes) and set the variable, so a local gate runs them as CI does.
+GOLDEN_DEPS := tests/web_golden/node_modules/.package-lock.json
+
+$(GOLDEN_DEPS): tests/web_golden/package-lock.json
+	npm ci --prefix tests/web_golden
+
 .PHONY: test
-test: web-build ## Run the test suite in parallel (pytest-xdist)
-	uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
+test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
 
 .PHONY: test-serial
-test-serial: web-build ## Run the test suite serially (escape hatch for debugging)
-	uv run pytest -q -m "not performance"
+test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance"
 
 .PHONY: test-perf
 test-perf: ## Run sustained timing/scaling contracts outside the ordinary gate
