@@ -1,12 +1,9 @@
-"""Serving and behavior checks for the typed realtime browser modules."""
+"""Serving checks for the typed realtime browser modules."""
 
 from __future__ import annotations
 
 import re
-import subprocess
-from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.web.app import STATIC_DIR, create_app
@@ -37,12 +34,3 @@ def test_realtime_application_entrypoint_is_served() -> None:
             assert response.status_code == 200, path
             assert "javascript" in response.headers["content-type"], path
             assert response.text, path
-
-
-@pytest.mark.requires_node
-def test_realtime_typed_modules() -> None:
-    result = subprocess.run(
-        ["node", "--test", "tests/test_web/realtime-ui.test.mjs"],
-        capture_output=True, text=True, timeout=60, cwd=Path.cwd(),
-    )
-    assert result.returncode == 0, result.stdout + result.stderr

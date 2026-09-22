@@ -102,8 +102,8 @@ web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
 .PHONY: web-test
-web-test: $(NODE_DEPS) ## Run TypeScript application, storage and worker tests
-	node_modules/.bin/tsx --test tests/test_web/*.test.ts
+web-test: $(NODE_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: web-dev
 web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
@@ -178,7 +178,7 @@ typecheck: ## Run mypy across the whole package
 	uv run mypy src/vocal_analyzer
 
 .PHONY: verify
-verify: check-hooks lint typecheck web-typecheck web-build test ## Run standard local verification
+verify: check-hooks lint typecheck web-typecheck web-build web-test test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -190,7 +190,7 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck web-typecheck web-build css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build web-test css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
 test-coverage: web-build ## Run non-regression tests with coverage summary
