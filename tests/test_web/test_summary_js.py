@@ -1,4 +1,4 @@
-"""Targeted regression tests for summary.js rendering behavior."""
+"""Targeted regression tests for web/app/studio/summary.ts rendering behavior."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import pytest
 from .ts_source import javascript_source
 
 SUMMARY_JS_PATH = Path("web/app/studio/summary.ts")
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 
 # Every API that parses a string as HTML — the whole XSS class, not just the
 # one spelling of it. Kept in sync with the equivalent guard in
@@ -1145,7 +1146,7 @@ assert.ok(host.querySelector('rect'), 'a valid chart renders after rejected inpu
 window.close();
 """
     completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), "-e", script],
         input=json.dumps(charts),
         capture_output=True,
         text=True,

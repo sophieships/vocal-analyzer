@@ -1,13 +1,13 @@
-"""Static wiring coverage for the Studio detail pane (studio.js).
+"""Static wiring coverage for the Studio detail pane (web/app/studio/studio.ts).
 
-studio.js is DOM-heavy, so (per project convention) the contract-critical
+studio.ts is DOM-heavy, so (per project convention) the contract-critical
 wiring is pinned as source assertions; the pure helpers live in
-studio-logic.js and are node-tested in test_studio_logic_js.py.
+studio-logic.ts and are node-tested in test_studio_logic_js.py.
 
 The gender-coding pill's click is the one interaction driven through a real
 DOM (jsdom, like test_settings_static.py's capability harness): studio's old
 local el() silently ignored the ``on`` option, so the pill was inert on click
-— the shared vaDom.el made the handler live, and only a real dispatched click
+— the shared dom-helpers el() made the handler live, and only a real dispatched click
 can prove it stays that way.
 """
 
@@ -25,6 +25,7 @@ STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
+WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 
 def test_perception_spectrum_honors_the_gender_coding_toggle() -> None:
@@ -82,14 +83,12 @@ def _require_dom_runtime() -> None:
         )
 
 
-# Boots studio.js under jsdom with a recording vaGenderPrefs stub, renders a
+# Loads studio.ts under jsdom with a recording genderPrefs stub, renders a
 # take, clicks the gender-coding pill, and reports what the click did: the
 # setSurface(surface, mode) call and the pill's state after the subscription
 # re-render. Fails loudly (exit 1) on any missing wiring.
 _PILL_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const paths = process.argv.slice(2); // dom-helpers, descriptors, studio-logic, studio
 
 const dom = new JSDOM(
   '<!doctype html><html><body>'
@@ -107,7 +106,7 @@ const {prefs} = require(appDir + '/prefs.ts');
 
 // Recording stub for the shared per-surface gender-prefs resolver: effective()
 // serves the current flag, setSurface() records the write, flips the flag and
-// notifies (the optimistic-update contract of the real gender-prefs.js).
+// notifies (the optimistic-update contract of the real gender-prefs.ts).
 const state = { on: true };
 const calls = [];
 const subscribers = [];
@@ -163,7 +162,7 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
 
     This was a latent bug: studio's old local el() had no ``on`` branch, so the
     pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
-    silently dropped its click handler and was inert. The shared vaDom.el wired
+    silently dropped its click handler and was inert. The shared el() wired
     it live — this drives a real jsdom click to pin that behavior, including
     the subscription re-render flipping the pill to its new state.
     """
@@ -173,7 +172,7 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     result = subprocess.run(
-        ["node", "--import", "tsx", str(harness)],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -196,16 +195,13 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     assert "off" in out["after"]["text"]
 
 
-# Boots studio.js under jsdom with a mutable resonance-unit pref, renders a
-# dispersion headline, flips the unit and fires the vaPrefs subscriber, then
+# Loads studio.ts under jsdom with a mutable resonance-unit pref, renders a
+# dispersion headline, flips the unit and fires the prefs subscriber, then
 # fires it again with the SAME unit — reporting the headline text at each step
 # and whether a guard-marker survived the same-unit notify (proving the
 # lastResonanceUnit guard short-circuits the re-render).
 _RESONANCE_UNIT_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-// paths: dom-helpers, descriptors, settings-logic, studio-logic, studio
-const paths = process.argv.slice(2);
 
 const dom = new JSDOM(
   '<!doctype html><html><body>'
@@ -223,7 +219,7 @@ const {prefs} = require(appDir + '/prefs.ts');
 
 // Mutable resonance-unit pref + a manual subscriber list (the shared prefs
 // store contract: get() returns the cached prefs, subscribe(fn) registers a
-// change listener). studio.js subscribes at load and re-renders on a unit flip.
+// change listener). studio.ts subscribes at load and re-renders on a unit flip.
 const prefState = { unit: 'vtl_cm' };
 const prefsSubs = [];
 Object.assign(prefs, {
@@ -274,11 +270,11 @@ console.log(JSON.stringify({ initial, afterFlip, markerSurvived }));
 def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     tmp_path: Path,
 ) -> None:
-    """studio.js honors display.resonance_unit and guards its re-render.
+    """studio.ts honors display.resonance_unit and guards its re-render.
 
-    keyNumber renders the formant-dispersion headline through vaSettingsLogic:
+    keyNumber renders the formant-dispersion headline through settings-logic.ts:
     1200 Hz shows as 14.6 cm under vtl_cm. A live unit flip (a Settings display
-    change, delivered via the shared vaPrefs notification) re-renders the take
+    change, delivered via the shared prefs notification) re-renders the take
     so the headline swaps to 1200 Hz — but the lastResonanceUnit guard must
     stop the SAME shared notification (fired for unrelated prefs / gender flips)
     from looping or double-rendering: a same-unit notify leaves the rendered
@@ -290,7 +286,7 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     result = subprocess.run(
-        ["node", "--import", "tsx", str(harness)],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
