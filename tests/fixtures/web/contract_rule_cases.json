@@ -1,0 +1,515 @@
+{
+  "_comment": "Inputs the Python API rules and the browser application must both accept or both reject (test_application_contracts.py, browser-application.test.ts).",
+  "preferences_patch": [
+    {
+      "name": "resonance unit",
+      "patch": {
+        "display": {
+          "resonance_unit": "vtl_cm"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown resonance unit",
+      "patch": {
+        "display": {
+          "resonance_unit": "furlongs"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown timeline zoom",
+      "patch": {
+        "display": {
+          "default_timeline_zoom": "zoomed"
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "explicit null display field",
+      "patch": {
+        "display": {
+          "resonance_unit": null
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "feedback mode",
+      "patch": {
+        "surface_display": {
+          "practice": {
+            "feedback_mode": "blind"
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown feedback mode",
+      "patch": {
+        "surface_display": {
+          "practice": {
+            "feedback_mode": "loud"
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown gender coding",
+      "patch": {
+        "surface_display": {
+          "studio": {
+            "gender_coding": "sometimes"
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown display surface",
+      "patch": {
+        "surface_display": {
+          "cockpit": {
+            "gender_coding": "on"
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "clear display surface",
+      "patch": {
+        "surface_display": {
+          "home": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "ordered band",
+      "patch": {
+        "target_overrides": {
+          "f0": {
+            "low": 100,
+            "high": 200
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "lower bound only",
+      "patch": {
+        "target_overrides": {
+          "f0": {
+            "low": 100
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "clear band",
+      "patch": {
+        "target_overrides": {
+          "f0": null
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "inverted band",
+      "patch": {
+        "target_overrides": {
+          "f0": {
+            "low": 300,
+            "high": 200
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "empty band",
+      "patch": {
+        "target_overrides": {
+          "f0": {
+            "low": 200,
+            "high": 200
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "legal studio layout",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "verdict",
+              "type": "verdict"
+            },
+            {
+              "id": "bay",
+              "type": "patch_bay",
+              "fields": [
+                "formant_dispersion"
+              ]
+            },
+            {
+              "id": "bay2",
+              "type": "patch_bay",
+              "fields": [
+                "f0"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "allowed ring field",
+      "patch": {
+        "layout": {
+          "practice": [
+            {
+              "id": "ring",
+              "type": "ring",
+              "fields": [
+                "f0"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "unknown layout surface",
+      "patch": {
+        "layout": {
+          "cockpit": [
+            {
+              "id": "x",
+              "type": "verdict"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown block type",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "x",
+              "type": "not_a_real_block"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "duplicate block id",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "x",
+              "type": "patch_bay"
+            },
+            {
+              "id": "x",
+              "type": "patch_bay"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "singleton twice",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "a",
+              "type": "verdict"
+            },
+            {
+              "id": "b",
+              "type": "verdict"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "fields on a block without fields",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "t",
+              "type": "transport",
+              "fields": [
+                "f0"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "field outside the block's allowed list",
+      "patch": {
+        "layout": {
+          "practice": [
+            {
+              "id": "ring",
+              "type": "ring",
+              "fields": [
+                "pitch_expressiveness"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown metric field",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "bay",
+              "type": "patch_bay",
+              "fields": [
+                "not_a_metric"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "more blocks than the surface allows",
+      "patch": {
+        "layout": {
+          "home": [
+            {
+              "id": "c0",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c1",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c2",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c3",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c4",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c5",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c6",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c7",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c8",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c9",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "c10",
+              "type": "metric_channel",
+              "fields": [
+                "f0"
+              ]
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "empty block id",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "",
+              "type": "verdict"
+            }
+          ]
+        }
+      },
+      "valid": false
+    }
+  ],
+  "practice_record_create": [
+    {
+      "name": "no band",
+      "record": {
+        "duration_seconds": 3
+      },
+      "valid": true
+    },
+    {
+      "name": "explicit null band",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": null,
+        "target_high": null,
+        "percent_in_target": null
+      },
+      "valid": true
+    },
+    {
+      "name": "banded take",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 100,
+        "target_high": 200,
+        "percent_in_target": 50
+      },
+      "valid": true
+    },
+    {
+      "name": "banded take scoring zero",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 100,
+        "target_high": 200,
+        "percent_in_target": 0
+      },
+      "valid": true
+    },
+    {
+      "name": "band without score",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 100,
+        "target_high": 200
+      },
+      "valid": false
+    },
+    {
+      "name": "score without band",
+      "record": {
+        "duration_seconds": 3,
+        "percent_in_target": 50
+      },
+      "valid": false
+    },
+    {
+      "name": "lower bound only",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 100,
+        "percent_in_target": 50
+      },
+      "valid": false
+    },
+    {
+      "name": "upper bound only",
+      "record": {
+        "duration_seconds": 3,
+        "target_high": 200,
+        "percent_in_target": 50
+      },
+      "valid": false
+    },
+    {
+      "name": "inverted band",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 200,
+        "target_high": 100,
+        "percent_in_target": 50
+      },
+      "valid": false
+    },
+    {
+      "name": "empty band",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 200,
+        "target_high": 200,
+        "percent_in_target": 50
+      },
+      "valid": false
+    },
+    {
+      "name": "score above 100",
+      "record": {
+        "duration_seconds": 3,
+        "target_low": 100,
+        "target_high": 200,
+        "percent_in_target": 101
+      },
+      "valid": false
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import catalog from '../../web/app/application/catalog.json';
+import ruleCases from '../fixtures/web/contract_rule_cases.json';
 
 const report = validate('AnalysisReport', {
   analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
@@ -110,4 +111,32 @@ test('reading targets or exercises does not make a stale preference edit current
   assert.equal((await tab.getPreferences()).display?.resonance_unit, 'vtl_cm');
   assert.equal((await tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}})).display?.resonance_unit, 'dispersion_hz');
   tab.dispose(); other.dispose(); context.store.close(); store.close();
+});
+
+test('browser preference and practice-record rules accept and reject the same inputs as the Python API', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  const verdict = (attempt: Promise<unknown>) => attempt.then(() => true, (error: unknown) => {
+    assert.ok(error instanceof ApplicationError, String(error));
+    return false;
+  });
+  for (const {name, patch, valid} of ruleCases.preferences_patch) {
+    assert.equal(await verdict(app.patchPreferences(patch as never)), valid, name);
+  }
+  for (const {name, record, valid} of ruleCases.practice_record_create) {
+    assert.equal(await verdict(app.createPracticeRecord(record as never)), valid, name);
+  }
+  app.dispose(); context.store.close();
+});
+
+test('session list headlines carry only the shared headline keys and leave out null values', async () => {
+  const {context} = await setup();
+  const metric = (key: string, value: number | null) => ({key, label: key, category: 'primary' as const, value});
+  const scored = {...report, metrics: [metric('f0', 210), metric('formant_dispersion', null), metric('hnr', 12)]};
+  const app = createBrowserApplication({...context, runtime: {...context.runtime, async analyze() { return scored; }}});
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  const sessions = validate('SessionList', await app.listSessions());
+  assert.deepEqual(sessions.items[0].headlines, {f0: 210});
+  app.dispose(); context.store.close();
 });
