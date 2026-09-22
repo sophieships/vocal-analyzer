@@ -35,3 +35,16 @@ Run lifecycle tests with:
 node_modules/.bin/tsx --test tests/test_web/browser-worker.test.ts
 make web-typecheck web-build
 ```
+
+## Browser verification
+
+On 2026-09-22, Chromium 153.0.8010.53 on macOS executed this worker against the
+source-built `parselmouth-0.4.7-pyodide-0.29.5-r1` distribution and the shared Python
+application bundle. Three consecutive analyses of `cmu-slt-a0001.wav` completed
+in one worker, followed by saved-report presentation. All four results passed the
+public report validator, included 31 display metrics, and reported median pitch
+188.8 Hz, matching the native adapter run. Invalid WAV bytes returned
+`INVALID_AUDIO`. The repeated-job check caught a terminal-publication race; the
+worker now finishes asynchronous Python cleanup before releasing its result.
+The deferred-cleanup regression test executes the bundled worker and verifies
+that the next request begins after ownership is released.
