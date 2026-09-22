@@ -178,6 +178,7 @@ export class BrowserStore {
       const error = cause instanceof ApplicationError ? cause
         : new ApplicationError('RECORDING_UNREADABLE', 'The saved recording could not be read.', undefined, { reason: String(cause) });
       try { await this.failJob(id, row.generation, owner, { code: error.code, message: error.message, details: error.details ?? null }); }
+      catch (failError) { console.error(`Could not mark job ${id} failed after its recording read failed.`, failError); }
       finally { await release(); }
       throw error;
     }

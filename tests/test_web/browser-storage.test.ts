@@ -142,6 +142,18 @@ test('a claim whose lock was released without completing is interrupted when ano
   store.close(); other.close();
 });
 
+test('the recording read error propagates when the failed claim cannot be recorded', async t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { store, blobs } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  blobs.files.delete((await store.getJobRecord('one')).audioId);
+  const saveFailure = new Error('database closed');
+  store.failJob = async () => { throw saveFailure; };
+  await assert.rejects(store.claimJob('one', 'tab-a'), { code: 'RECORDING_UNREADABLE' });
+  assert.equal(errors.mock.calls[0]?.arguments[1], saveFailure);
+  store.close();
+});
+
 test('stale preferences reject, merge per field, and preserve nullable scientific targets', async () => {
   const { store, options } = await setup();
   const other = await openBrowserStore(options);
