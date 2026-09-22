@@ -45,6 +45,9 @@ async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?
   const verified = new Map<string, Uint8Array>();
   for (const file of required) verified.set(new URL(file.path, manifestUrl).href, await fetchVerifiedAsset(manifestUrl, file));
   const bytes = (file: Asset) => verified.get(new URL(file.path, manifestUrl).href)!;
+  if (!WebAssembly.validate(bytes(asset('pyodide.asm.wasm')) as Uint8Array<ArrayBuffer>)) {
+    throw new ApplicationError('UNSUPPORTED_BROWSER', 'This browser cannot execute the acoustic WebAssembly runtime.');
+  }
   const blobs: string[] = [];
   const moduleUrl = (file: Asset) => {
     const url = URL.createObjectURL(new Blob([bytes(file) as BlobPart], { type: 'text/javascript' }));

@@ -52,7 +52,10 @@ async function handle(data: unknown): Promise<void> {
     try {
       py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined, progress);
     } catch (error) {
-      throw error instanceof ApplicationError ? error : new ApplicationError('PACKAGE_FAILURE', String(error));
+      const mapped = mappedError(error);
+      throw error instanceof ApplicationError ? error : new ApplicationError(
+        mapped.code === 'RESOURCE_EXHAUSTED' ? mapped.code : 'PACKAGE_FAILURE', mapped.message,
+      );
     }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     if (request.type === 'present') {
