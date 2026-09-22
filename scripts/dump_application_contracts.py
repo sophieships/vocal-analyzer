@@ -33,6 +33,7 @@ from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.preferences import SCHEMA_VERSION, Preferences
+from vocal_analyzer.web.ui_catalog import SurfaceCatalog
 
 
 def build_schema() -> dict:
@@ -155,8 +156,13 @@ def build_schema() -> dict:
             "summary": string,
             "transcript": nullable(model("Transcript", TranscriptResult)),
             "transcript_status": nullable(json_object),
-            "ranges": json_object,
-            "targets": json_object,
+            "ranges": {"type": "object", "additionalProperties": obj({
+                "metric_name": string, "unit": string,
+                "masculine": obj({"low": number, "high": number}),
+                "androgynous": obj({"low": number, "high": number}),
+                "feminine": obj({"low": number, "high": number}),
+            })},
+            "targets": definitions["Targets"]["properties"]["targets"],
             "target_directions": {"type": "object", "additionalProperties": string},
             "method_versions": {"type": "object", "additionalProperties": nullable(string)},
             "vowel_space_svg": nullable(string),
@@ -237,23 +243,15 @@ def build_schema() -> dict:
             "items": array({"$ref": "#/$defs/SessionSummary"}),
             "next_cursor": nullable(string),
             "errored": array(json_object),
-            "targets": json_object,
-            "target_directions": json_object,
+            "targets": definitions["Targets"]["properties"]["targets"],
+            "target_directions": definitions["Targets"]["properties"]["target_directions"],
         },
         ["items", "next_cursor"],
     )
     definitions["Catalog"] = obj(
         {
-            "surfaces": array(
-                obj(
-                    {
-                        "surface": string,
-                        "max_blocks": {"type": "integer"},
-                        "block_types": array(json_object),
-                    }
-                )
-            ),
-            "fields": array(obj({"key": string}, [])),
+            "surfaces": array(model("SurfaceCatalog", SurfaceCatalog)),
+            "fields": array(obj({"key": string, "family": string, "is_family_default": boolean})),
         }
     )
     definitions["RealtimeConfig"]["properties"]["schema_version"] = {"const": "realtime-config-v1"}
@@ -301,6 +299,11 @@ def build_schema() -> dict:
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
+            message("practice", {
+                "reports": array(report_ref),
+                "config": {"$ref": "#/$defs/AppConfig"},
+                "preferences": {"$ref": "#/$defs/Preferences"},
+            }),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]
@@ -310,6 +313,10 @@ def build_schema() -> dict:
             message("ready", {"capabilities": array(string)}),
             message("progress", {"progress": {"$ref": "#/$defs/JobProgress"}}),
             message("result", {"result": report_ref, "artifacts": array(artifact)}),
+            message("practice-result", {"result": obj({
+                "targets": {"$ref": "#/$defs/Targets"},
+                "exercises": {"$ref": "#/$defs/ExerciseLibrary"},
+            })}),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),
         ]

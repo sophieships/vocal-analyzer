@@ -130,6 +130,7 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     updateConfig: (update) =>
       json('/config', 'AppConfig', body(validate('ConfigUpdate', update), 'PUT')),
     getCapabilities: async () => ({
+      environment: 'http',
       analysis: true,
       live: true,
       cancel: false,

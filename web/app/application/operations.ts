@@ -51,6 +51,7 @@ export interface ApplicationOperations {
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;
   getCapabilities(): Promise<{
+    environment: 'http' | 'browser';
     analysis: true;
     live: boolean;
     cancel: boolean;

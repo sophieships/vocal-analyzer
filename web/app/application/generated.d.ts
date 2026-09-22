@@ -173,10 +173,10 @@ export type Tooltip = string;
 export type Unit = string;
 export type Value = number | null;
 export type Duration1 = number;
-export type FormantTracks = [unknown, unknown, unknown, unknown][];
-export type IntensityContour = [unknown, unknown][];
+export type FormantTracks = [number, number | null, number | null, number | null][];
+export type IntensityContour = [number, number][];
 export type PhoneSegments1 = PhoneSegment[];
-export type PitchContour = [unknown, unknown][];
+export type PitchContour = [number, number | null][];
 export type VowelSegments2 = AlignedVowelSegment[];
 export type WaveformSampleRate = number;
 export type WaveformSamples = number[];
@@ -206,6 +206,15 @@ export type BenchmarkPayload =
   | {
       [k: string]: unknown;
     }[];
+export type AcceptsFields = boolean;
+export type Addable = boolean;
+export type AllowedFields = string[];
+export type Label3 = string;
+export type Singleton = boolean;
+export type Type = string;
+export type BlockTypes = BlockType[];
+export type MaxBlocks = number;
+export type Surface = string;
 export type GoalProfile2 = string | null;
 export type ShowClassification1 = boolean | null;
 export type WhisperBackend1 = string | null;
@@ -296,7 +305,7 @@ export type DefaultTimelineZoom = string;
 export type ResonanceUnit = string;
 export type Fields = string[];
 export type Id3 = string;
-export type Type = string;
+export type Type1 = string;
 export type FeedbackMode3 = string;
 export type GenderCoding = string;
 export type Anchor = number | null;
@@ -309,7 +318,7 @@ export type Layout1 = {
 } | null;
 export type Fields1 = string[];
 export type Id4 = string;
-export type Type1 = string;
+export type Type2 = string;
 export type SurfaceDisplay1 = {
   [k: string]: SurfaceDisplayDTO | null;
 } | null;
@@ -536,7 +545,7 @@ export type EmbeddingModelName2 = string;
 export type EmbeddingModelVersion2 = string;
 export type Name1 = string;
 export type References = ReferenceView1[];
-export type Label3 = string;
+export type Label4 = string;
 export type SessionId3 = string;
 export type Similarity = number;
 export type Timestamp3 = string;
@@ -546,7 +555,7 @@ export type EmbeddingModelName3 = string;
 export type EmbeddingModelVersion3 = string;
 export type Id6 = string;
 export type Kind2 = "earliest_session" | "speaker_reference";
-export type Label4 = string;
+export type Label5 = string;
 export type UnavailableSessionCount = number;
 export type WorkerEvent =
   | {
@@ -577,6 +586,17 @@ export type WorkerEvent =
       requestId: string;
       result: AnalysisReport;
       type: "result";
+      version: 1;
+    }
+  | {
+      generation: number;
+      jobId: string;
+      requestId: string;
+      result: {
+        exercises: ExerciseLibraryView;
+        targets: Targets2;
+      };
+      type: "practice-result";
       version: 1;
     }
   | {
@@ -620,6 +640,16 @@ export type WorkerRequest =
       report: AnalysisReport;
       requestId: string;
       type: "present";
+      version: 1;
+    }
+  | {
+      config: AppConfigView;
+      generation: number;
+      jobId: string;
+      preferences: Preferences;
+      reports: AnalysisReport[];
+      requestId: string;
+      type: "practice";
       version: 1;
     }
   | {
@@ -693,14 +723,32 @@ export interface AnalysisReport {
   };
   metrics?: MetricDisplay[];
   ranges?: {
-    [k: string]: unknown;
+    [k: string]: {
+      androgynous: {
+        high: number;
+        low: number;
+      };
+      feminine: {
+        high: number;
+        low: number;
+      };
+      masculine: {
+        high: number;
+        low: number;
+      };
+      metric_name: string;
+      unit: string;
+    };
   };
   summary?: string;
   target_directions?: {
     [k: string]: string;
   };
   targets?: {
-    [k: string]: unknown;
+    [k: string]: {
+      high: number;
+      low: number;
+    } | null;
   };
   timeline?: TimelineData;
   transcript?: TranscriptResult | null;
@@ -1166,15 +1214,33 @@ export interface AuthStatus {
 }
 export interface Catalog {
   fields: {
-    key?: string;
+    family: string;
+    is_family_default: boolean;
+    key: string;
   }[];
-  surfaces: {
-    block_types: {
-      [k: string]: unknown;
-    }[];
-    max_blocks: number;
-    surface: string;
-  }[];
+  surfaces: SurfaceCatalog[];
+}
+export interface SurfaceCatalog {
+  block_types: BlockTypes;
+  max_blocks: MaxBlocks;
+  surface: Surface;
+}
+/**
+ * A legal block type on a surface.
+ *
+ * - ``addable``: the user may add (another) one via "+ Add block".
+ * - ``singleton``: at most one instance may appear on the surface.
+ * - ``accepts_fields``: the block holds field ids (a metric channel / patch
+ *   bay). ``allowed_fields`` lists the legal ids; empty means "any known
+ *   metric field".
+ */
+export interface BlockType {
+  accepts_fields?: AcceptsFields;
+  addable?: Addable;
+  allowed_fields?: AllowedFields;
+  label: Label3;
+  singleton?: Singleton;
+  type: Type;
 }
 export interface ConfigUpdate {
   goal_profile?: GoalProfile2;
@@ -1372,7 +1438,7 @@ export interface Layout {
 export interface LayoutBlock {
   fields?: Fields;
   id: Id3;
-  type: Type;
+  type: Type1;
 }
 export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
@@ -1422,7 +1488,7 @@ export interface DisplayPrefsDTO {
 export interface LayoutBlockDTO {
   fields?: Fields1;
   id: Id4;
-  type: Type1;
+  type: Type2;
 }
 export interface SurfaceDisplayDTO {
   feedback_mode?: FeedbackMode4;
@@ -1691,10 +1757,13 @@ export interface SessionList {
   items: SessionSummary[];
   next_cursor: string | null;
   target_directions?: {
-    [k: string]: unknown;
+    [k: string]: string;
   };
   targets?: {
-    [k: string]: unknown;
+    [k: string]: {
+      high: number;
+      low: number;
+    } | null;
   };
 }
 export interface SessionSummary {
@@ -1719,7 +1788,7 @@ export interface SimilarityTrajectoryView {
   unavailable_session_count: UnavailableSessionCount;
 }
 export interface SimilarityTrajectoryPointView {
-  label: Label3;
+  label: Label4;
   session_id: SessionId3;
   similarity: Similarity;
   timestamp: Timestamp3;
@@ -1730,7 +1799,7 @@ export interface SimilarityTrajectoryReferenceView {
   embedding_model_version: EmbeddingModelVersion3;
   id: Id6;
   kind: Kind2;
-  label: Label4;
+  label: Label5;
 }
 export interface Targets2 {
   target_directions: {

@@ -167,7 +167,69 @@
           "type": "array"
         },
         "ranges": {
-          "additionalProperties": true,
+          "additionalProperties": {
+            "properties": {
+              "androgynous": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "feminine": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "masculine": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "metric_name": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "metric_name",
+              "unit",
+              "masculine",
+              "androgynous",
+              "feminine"
+            ],
+            "type": "object"
+          },
           "type": "object"
         },
         "summary": {
@@ -180,7 +242,28 @@
           "type": "object"
         },
         "targets": {
-          "additionalProperties": true,
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": "object"
         },
         "timeline": {
@@ -714,43 +797,75 @@
         }
       ]
     },
+    "BlockType": {
+      "description": "A legal block type on a surface.\n\n- ``addable``: the user may add (another) one via \"+ Add block\".\n- ``singleton``: at most one instance may appear on the surface.\n- ``accepts_fields``: the block holds field ids (a metric channel / patch\n  bay). ``allowed_fields`` lists the legal ids; empty means \"any known\n  metric field\".",
+      "properties": {
+        "accepts_fields": {
+          "default": false,
+          "title": "Accepts Fields",
+          "type": "boolean"
+        },
+        "addable": {
+          "default": false,
+          "title": "Addable",
+          "type": "boolean"
+        },
+        "allowed_fields": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Fields",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "singleton": {
+          "default": true,
+          "title": "Singleton",
+          "type": "boolean"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label"
+      ],
+      "title": "BlockType",
+      "type": "object"
+    },
     "Catalog": {
       "properties": {
         "fields": {
           "items": {
             "properties": {
+              "family": {
+                "type": "string"
+              },
+              "is_family_default": {
+                "type": "boolean"
+              },
               "key": {
                 "type": "string"
               }
             },
-            "required": [],
+            "required": [
+              "key",
+              "family",
+              "is_family_default"
+            ],
             "type": "object"
           },
           "type": "array"
         },
         "surfaces": {
           "items": {
-            "properties": {
-              "block_types": {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "max_blocks": {
-                "type": "integer"
-              },
-              "surface": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "surface",
-              "max_blocks",
-              "block_types"
-            ],
-            "type": "object"
+            "$ref": "#/$defs/SurfaceCatalog"
           },
           "type": "array"
         }
@@ -4129,11 +4244,34 @@
           ]
         },
         "target_directions": {
-          "additionalProperties": true,
+          "additionalProperties": {
+            "type": "string"
+          },
           "type": "object"
         },
         "targets": {
-          "additionalProperties": true,
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": "object"
         }
       },
@@ -4474,6 +4612,32 @@
         "reference_model_version"
       ],
       "title": "SpeakerSimilarityResult",
+      "type": "object"
+    },
+    "SurfaceCatalog": {
+      "properties": {
+        "block_types": {
+          "items": {
+            "$ref": "#/$defs/BlockType"
+          },
+          "title": "Block Types",
+          "type": "array"
+        },
+        "max_blocks": {
+          "title": "Max Blocks",
+          "type": "integer"
+        },
+        "surface": {
+          "title": "Surface",
+          "type": "string"
+        }
+      },
+      "required": [
+        "surface",
+        "max_blocks",
+        "block_types"
+      ],
+      "title": "SurfaceCatalog",
       "type": "object"
     },
     "SurfaceDisplayDTO": {
@@ -5524,6 +5688,53 @@
               "minLength": 1,
               "type": "string"
             },
+            "result": {
+              "properties": {
+                "exercises": {
+                  "$ref": "#/$defs/ExerciseLibrary"
+                },
+                "targets": {
+                  "$ref": "#/$defs/Targets"
+                }
+              },
+              "required": [
+                "targets",
+                "exercises"
+              ],
+              "type": "object"
+            },
+            "type": {
+              "const": "practice-result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
             "type": {
               "const": "cancelled"
             },
@@ -5691,6 +5902,52 @@
             "generation",
             "type",
             "report",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "reports": {
+              "items": {
+                "$ref": "#/$defs/AnalysisReport"
+              },
+              "type": "array"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "practice"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "reports",
             "config",
             "preferences"
           ],
