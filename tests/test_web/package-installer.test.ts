@@ -55,6 +55,9 @@ test('verified install is readable offline and removal preserves unrelated user 
   globalThis.fetch = async () => { throw new Error('Airplane mode'); };
   const lease = await installer.acquire(installed.id);
   assert.deepEqual(await lease.readAsset('model.bin'), contents);
+  globalThis.fetch = async input => String(input).endsWith('manifest.json')
+    ? new Response(JSON.stringify(manifest)) : new Response(contents);
+  assert.equal((await installer.install(remote)).id, installed.id);
   await assert.rejects(installer.remove(installed.id), /in use/);
   lease.release();
   await new Promise(resolve => setImmediate(resolve));

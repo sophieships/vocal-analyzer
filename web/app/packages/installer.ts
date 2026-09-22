@@ -114,13 +114,19 @@ export class PackageInstaller {
     const totalBytes = assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
     let receivedBytes = 0;
     const publish = (state: InstallState, extra: Partial<InstallProgress> = {}) => options.onProgress?.({ state, id, receivedBytes, totalBytes, ...extra });
-    return this.environment.locks.request(this.lockName(id), { mode: 'exclusive', signal: options.signal }, async () => {
+    const reuse = async () => {
       const existing = await this.status(id);
       if (existing) {
         if (JSON.stringify(existing.manifest) !== JSON.stringify(manifest)) throw new Error('Package version already exists with different contents');
         publish('installed', { receivedBytes: totalBytes });
-        return existing;
       }
+      return existing;
+    };
+    const present = await reuse();
+    if (present) return present;
+    return this.environment.locks.request(this.lockName(id), { mode: 'exclusive', signal: options.signal }, async () => {
+      const existing = await reuse();
+      if (existing) return existing;
       const name = packageCache(id);
       await this.environment.caches.delete(name);
       try {
