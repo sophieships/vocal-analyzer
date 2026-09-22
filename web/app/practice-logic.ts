@@ -21,7 +21,7 @@ export function pitchState(pitch: number | null, low: number, high: number, dire
   if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
   return "out";
 }
-export function dispersionState(value: number | null, low: number, high: number) {
+export function dispersionState(value: number | null, low: number, high: number): FeedbackState {
   if (value == null || isNaN(value)) return "out";
   if (value >= low && value <= high) return "in";
   if (value >= low - DISPERSION_NEAR_MARGIN && value <= high + DISPERSION_NEAR_MARGIN) {
@@ -201,7 +201,7 @@ export function createRollingEstimate(opts: { maxAgeMs?: number; minSamples?: nu
   return { update: update, reset: reset };
 }
 var READOUT_VERDICT = { in: "in target", near: "near band", out: "out of band" };
-export function ringReadout(title: string, numeral: number | null, unit: string, stateKey: FeedbackState | null, label: string | null, running: boolean) {
+export function ringReadout(title: string, numeral: string | number | null, unit: string, stateKey: FeedbackState | null, label: string | null, running: boolean) {
   if (numeral == null) {
     return title + ", " + (running ? "listening" : "ready");
   }

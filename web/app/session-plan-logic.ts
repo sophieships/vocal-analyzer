@@ -38,9 +38,9 @@ export function stageStatus(index: number, activeIndex: number, doneSet: Record<
 export function stageForcesBlind(stageKind?: string | null) {
   return stageKind === "carryover";
 }
-export function resolveFeedbackMode(savedMode?: string | null, stageKind?: string | null) {
+export function resolveFeedbackMode(savedMode?: string | null, stageKind?: string | null): FeedbackMode {
   if (stageForcesBlind(stageKind)) return "blind";
-  return FEEDBACK_MODES.indexOf(savedMode || "") !== -1 ? savedMode : DEFAULT_FEEDBACK_MODE;
+  return savedMode === "guide" || savedMode === "glance" || savedMode === "blind" ? savedMode : "guide";
 }
 export function createSessionMachine(plan: Plan | null) {
   var stages = (plan && plan.stages) || [];
