@@ -80,6 +80,51 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     return { url: url(path), release() {} };
   }
   return {
+    getTargets: () => json('/targets', 'Targets'),
+    getExercises: () => json('/exercises', 'ExerciseLibrary'),
+    listPracticeRecords: () => json('/practice-records', 'PracticeRecordList'),
+    createPracticeRecord: (record) =>
+      json(
+        '/practice-records',
+        'PracticeRecord',
+        body(validate('PracticeRecordCreate', record), 'POST'),
+      ),
+    async deletePracticeRecord(id) {
+      await request('/practice-records/' + segment(id), { method: 'DELETE' });
+    },
+    listReferences: () => json('/references', 'ReferenceList'),
+    createReference(name, file) {
+      const data = new FormData();
+      data.append('name', name);
+      data.append('file', file);
+      return json('/references', 'Reference', { method: 'POST', body: data });
+    },
+    async deleteReference(name) {
+      await request('/references/' + segment(name), { method: 'DELETE' });
+    },
+    similarityTrajectory: (reference = 'earliest') =>
+      json(
+        '/sessions/similarity-trajectory?reference=' + segment(reference),
+        'SimilarityTrajectory',
+      ),
+    authStatus: () => json('/auth', 'AuthStatus'),
+    checkAuth: () => json('/auth/check', 'AuthCheck', { method: 'POST' }),
+    getDocsLinks: () => json('/docs-links', 'DocsLinks'),
+    getEvidenceStatus: () => json('/evidence-status', 'EvidenceCatalog'),
+    getBenchmarkHistory: () => json('/benchmarks/history?limit=200', 'BenchmarkPayload'),
+    getBenchmarkRun: (id) => json('/benchmarks/runs/' + segment(id), 'BenchmarkPayload'),
+    getBenchmarkResults: (id) =>
+      json('/benchmarks/runs/' + segment(id) + '/results', 'BenchmarkPayload'),
+    getBenchmarkPerformance: () => json('/benchmarks/perf/history?limit=50', 'BenchmarkPayload'),
+    getBenchmarkTolerances: () => json('/benchmarks/tolerances', 'BenchmarkPayload'),
+    compareBenchmarks: (metric, runIds) =>
+      json(
+        '/benchmarks/compare?metric=' +
+          segment(metric) +
+          '&run_ids=' +
+          encodeURIComponent(runIds.join(',')),
+        'BenchmarkPayload',
+      ),
     getCatalog: () => json('/ui/catalog', 'Catalog'),
     getConfig: () => json('/config', 'AppConfig', { cache: 'no-store' }),
     updateConfig: (update) =>

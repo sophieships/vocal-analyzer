@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import defaults from '../../web/app/application/catalog.json';
 import { ApplicationError, validate, validateSettings } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
 import {
@@ -89,6 +90,9 @@ test('worker variants fence stale generations and reject malformed input', () =>
     version: 1,
     type: 'analyze',
     audio: { id: 'audio', kind: 'audio' },
+    filename: 'voice.wav',
+    config: defaults.config,
+    preferences: defaults.preferences,
     settings: {},
   };
   assert.equal(parseWorkerRequest(request).type, 'analyze');

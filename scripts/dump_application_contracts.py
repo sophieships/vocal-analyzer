@@ -22,8 +22,16 @@ from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.summaries.metric_registry import MetricDisplay
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
+from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
+from vocal_analyzer.web.dto.practice import (
+    PracticeRecordCreate,
+    PracticeRecordList,
+    PracticeRecordView,
+)
 from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.profile import ProfilesView
+from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
+from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.preferences import SCHEMA_VERSION, Preferences
 
 
@@ -98,6 +106,35 @@ def build_schema() -> dict:
     model("AppConfig", AppConfigView)
     definitions["AppConfig"]["properties"]["analysis_settings"] = settings
     model("Profiles", ProfilesView)
+    model("ExerciseLibrary", ExerciseLibraryView)
+    model("PracticeRecordCreate", PracticeRecordCreate)
+    model("PracticeRecord", PracticeRecordView)
+    model("PracticeRecordList", PracticeRecordList)
+    model("ReferenceList", ReferenceList)
+    model("Reference", ReferenceView)
+    model("SimilarityTrajectory", SimilarityTrajectoryView)
+    definitions["Targets"] = obj(
+        {
+            "targets": {
+                "type": "object",
+                "additionalProperties": nullable(obj({"low": number, "high": number})),
+            },
+            "target_directions": {"type": "object", "additionalProperties": string},
+        }
+    )
+    definitions["AuthStatus"] = obj({"required": boolean})
+    definitions["AuthCheck"] = obj({"ok": boolean})
+    definitions["DocsLinks"] = {"type": "object", "additionalProperties": string}
+    definitions["EvidenceCatalog"] = obj(
+        {
+            "schema_version": string,
+            "validation_boundary": string,
+            "tiers": json_object,
+            "metrics": {"anyOf": [json_object, array(json_object)]},
+        },
+        ["schema_version"],
+    )
+    definitions["BenchmarkPayload"] = {"anyOf": [json_object, array(json_object)]}
     model("Preferences", Preferences)
     definitions["Preferences"]["properties"]["schema_version"] = {"const": SCHEMA_VERSION}
     definitions["Preferences"]["required"] = ["schema_version"]
@@ -246,7 +283,24 @@ def build_schema() -> dict:
 
     definitions["WorkerRequest"] = {
         "oneOf": [
-            message("analyze", {"audio": artifact, "settings": settings}),
+            message(
+                "analyze",
+                {
+                    "audio": artifact,
+                    "filename": string,
+                    "settings": settings,
+                    "config": {"$ref": "#/$defs/AppConfig"},
+                    "preferences": {"$ref": "#/$defs/Preferences"},
+                },
+            ),
+            message(
+                "present",
+                {
+                    "report": report_ref,
+                    "config": {"$ref": "#/$defs/AppConfig"},
+                    "preferences": {"$ref": "#/$defs/Preferences"},
+                },
+            ),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]
@@ -279,6 +333,19 @@ def build_schema() -> dict:
                 "AppConfig",
                 "ConfigUpdate",
                 "Profiles",
+                "ExerciseLibrary",
+                "PracticeRecordCreate",
+                "PracticeRecord",
+                "PracticeRecordList",
+                "ReferenceList",
+                "Reference",
+                "SimilarityTrajectory",
+                "Targets",
+                "AuthStatus",
+                "AuthCheck",
+                "DocsLinks",
+                "EvidenceCatalog",
+                "BenchmarkPayload",
                 "Preferences",
                 "PreferencesPatch",
                 "AnalysisReport",

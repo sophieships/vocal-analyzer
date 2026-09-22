@@ -14,13 +14,20 @@ from tests.test_web import test_api
 client = test_api.client
 
 
-def test_application_schema_matches_python_models():
-    spec = importlib.util.spec_from_file_location(
-        "contracts", "scripts/dump_application_contracts.py"
-    )
+@pytest.mark.parametrize(
+    "script,export,artifact",
+    [
+        ("dump_application_contracts", "build_schema", "schema.json"),
+        ("dump_browser_catalog", "browser_catalog", "catalog.json"),
+    ],
+)
+def test_application_schema_matches_python_models(script, export, artifact):
+    spec = importlib.util.spec_from_file_location("contracts", f"scripts/{script}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert json.loads(Path("web/app/application/schema.json").read_text()) == module.build_schema()
+    assert (
+        json.loads(Path(f"web/app/application/{artifact}").read_text()) == getattr(module, export)()
+    )
 
 
 @pytest.mark.requires_node
@@ -31,6 +38,12 @@ def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatc
         "/ui/catalog",
         "/profiles",
         "/preferences",
+        "/targets",
+        "/exercises",
+        "/practice-records",
+        "/references",
+        "/docs-links",
+        "/evidence-status",
         "/sessions?limit=50",
         f"/jobs/{job_id}",
         f"/sessions/{job_id}",

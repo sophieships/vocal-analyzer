@@ -26,6 +26,27 @@ export interface LiveCapture extends Subscription {
   discard(): void;
 }
 export interface ApplicationOperations {
+  getTargets(): Promise<Contracts['Targets']>;
+  getExercises(): Promise<Contracts['ExerciseLibrary']>;
+  listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
+  createPracticeRecord(
+    record: Contracts['PracticeRecordCreate'],
+  ): Promise<Contracts['PracticeRecord']>;
+  deletePracticeRecord(id: string): Promise<void>;
+  listReferences(): Promise<Contracts['ReferenceList']>;
+  createReference(name: string, file: File): Promise<Contracts['Reference']>;
+  deleteReference(name: string): Promise<void>;
+  similarityTrajectory(reference?: string): Promise<Contracts['SimilarityTrajectory']>;
+  authStatus(): Promise<Contracts['AuthStatus']>;
+  checkAuth(): Promise<Contracts['AuthCheck']>;
+  getDocsLinks(): Promise<Contracts['DocsLinks']>;
+  getEvidenceStatus(): Promise<Contracts['EvidenceCatalog']>;
+  getBenchmarkHistory(): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkRun(id: string): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkResults(id: string): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
+  compareBenchmarks(metric: string, runIds: string[]): Promise<Contracts['BenchmarkPayload']>;
   getCatalog(): Promise<Contracts['Catalog']>;
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;

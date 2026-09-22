@@ -1,0 +1,47 @@
+"""Export deterministic catalog/default payloads for the static browser application."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+from vocal_analyzer.cli.config import UserConfig
+from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
+from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
+from vocal_analyzer.web.api import _config_view_response, get_profiles
+from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
+from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
+from vocal_analyzer.web.preferences import Preferences
+from vocal_analyzer.web.ui_catalog import build_ui_catalog
+
+
+def browser_catalog() -> dict:
+    config = _config_view_response(UserConfig()).model_dump(mode="json")
+    config["capabilities"] = {
+        family: {capability: False for capability in members}
+        for family, members in config["capabilities"].items()
+    }
+    profile = derive_exercise_target_profile([])
+    exercises = build_exercise_library(profile)
+    return {
+        "schema_version": 1,
+        "config": config,
+        "catalog": build_ui_catalog(),
+        "profiles": asyncio.run(get_profiles()).model_dump(mode="json"),
+        "preferences": Preferences().to_dict(),
+        "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
+        "evidence": build_evidence_status_catalog(),
+        "exercises": ExerciseLibraryView.from_domain(
+            profile=profile,
+            exercises=exercises,
+            session_plan=build_session_plan(profile, exercises),
+        ).model_dump(mode="json"),
+    }
+
+
+if __name__ == "__main__":
+    Path("web/app/application/catalog.json").write_text(
+        json.dumps(browser_catalog(), indent=2, sort_keys=True) + "\n"
+    )

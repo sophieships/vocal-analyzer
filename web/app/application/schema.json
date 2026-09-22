@@ -677,6 +677,43 @@
       "title": "AudioInfo",
       "type": "object"
     },
+    "AuthCheck": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
+    },
+    "AuthStatus": {
+      "properties": {
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "required"
+      ],
+      "type": "object"
+    },
+    "BenchmarkPayload": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      ]
+    },
     "Catalog": {
       "properties": {
         "fields": {
@@ -821,6 +858,45 @@
       "title": "DisplayPrefsDTO",
       "type": "object"
     },
+    "DocsLinks": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "EvidenceCatalog": {
+      "properties": {
+        "metrics": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "tiers": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "validation_boundary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
     "ExerciseDefinition": {
       "description": "A schema-versioned realtime exercise ready for scoring.",
       "properties": {
@@ -914,6 +990,73 @@
       "title": "ExerciseDefinition",
       "type": "object"
     },
+    "ExerciseDefinitionView": {
+      "additionalProperties": false,
+      "properties": {
+        "cue": {
+          "title": "Cue",
+          "type": "string"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "stage_kind": {
+          "title": "Stage Kind",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/ExerciseTargetPointView"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "tolerance": {
+          "title": "Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "title",
+        "kind",
+        "metric",
+        "duration_s",
+        "tolerance",
+        "targets",
+        "summary",
+        "cue",
+        "stage_kind"
+      ],
+      "title": "ExerciseDefinitionView",
+      "type": "object"
+    },
     "ExerciseFrameScore": {
       "description": "Per-packet exercise target adherence.",
       "properties": {
@@ -1005,6 +1148,36 @@
       "title": "ExerciseFrameScore",
       "type": "object"
     },
+    "ExerciseLibrary": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ExerciseDefinitionView"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "profile": {
+          "$ref": "#/$defs/ExerciseTargetProfileView"
+        },
+        "schema_version": {
+          "default": "exercise-library-v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "session_plan": {
+          "$ref": "#/$defs/SessionPlanView"
+        }
+      },
+      "required": [
+        "profile",
+        "items",
+        "session_plan"
+      ],
+      "title": "ExerciseLibraryView",
+      "type": "object"
+    },
     "ExerciseTargetPoint": {
       "description": "One timestamped target point in an exercise contour.",
       "properties": {
@@ -1022,6 +1195,59 @@
         "value"
       ],
       "title": "ExerciseTargetPoint",
+      "type": "object"
+    },
+    "ExerciseTargetPointView": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "value"
+      ],
+      "title": "ExerciseTargetPointView",
+      "type": "object"
+    },
+    "ExerciseTargetProfileView": {
+      "additionalProperties": false,
+      "properties": {
+        "history_count": {
+          "title": "History Count",
+          "type": "integer"
+        },
+        "pitch_anchor_hz": {
+          "title": "Pitch Anchor Hz",
+          "type": "number"
+        },
+        "pitch_high_hz": {
+          "title": "Pitch High Hz",
+          "type": "number"
+        },
+        "pitch_low_hz": {
+          "title": "Pitch Low Hz",
+          "type": "number"
+        },
+        "resonance_anchor_hz": {
+          "title": "Resonance Anchor Hz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pitch_anchor_hz",
+        "pitch_low_hz",
+        "pitch_high_hz",
+        "resonance_anchor_hz",
+        "history_count"
+      ],
+      "title": "ExerciseTargetProfileView",
       "type": "object"
     },
     "F0TiltCoherence": {
@@ -1821,6 +2047,626 @@
         "percentage_voiced"
       ],
       "title": "PitchResult",
+      "type": "object"
+    },
+    "PracticeRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feedback Mode"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "retention_dropped_count": {
+          "title": "Retention Dropped Count",
+          "type": "integer"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Low"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "duration_seconds",
+        "percent_in_target",
+        "exercise",
+        "exercise_id",
+        "exercise_adherence",
+        "dispersion_estimator",
+        "retention_dropped_count",
+        "median_pitch_hz",
+        "median_dispersion_hz",
+        "target_low",
+        "target_high",
+        "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id"
+      ],
+      "title": "PracticeRecordView",
+      "type": "object"
+    },
+    "PracticeRecordCreate": {
+      "additionalProperties": false,
+      "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "minimum": 0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feedback Mode"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plan Id"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Record Id"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Low"
+        }
+      },
+      "required": [
+        "duration_seconds"
+      ],
+      "title": "PracticeRecordCreate",
+      "type": "object"
+    },
+    "PracticeRecordList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PracticeRecordView"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "PracticeRecordList",
+      "type": "object"
+    },
+    "PracticeRecordView": {
+      "additionalProperties": false,
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feedback Mode"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "retention_dropped_count": {
+          "title": "Retention Dropped Count",
+          "type": "integer"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Low"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "duration_seconds",
+        "percent_in_target",
+        "exercise",
+        "exercise_id",
+        "exercise_adherence",
+        "dispersion_estimator",
+        "retention_dropped_count",
+        "median_pitch_hz",
+        "median_dispersion_hz",
+        "target_low",
+        "target_high",
+        "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id"
+      ],
+      "title": "PracticeRecordView",
       "type": "object"
     },
     "Preferences": {
@@ -3052,6 +3898,81 @@
       "title": "RealtimeStatus",
       "type": "object"
     },
+    "Reference": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "created_at"
+      ],
+      "title": "ReferenceView",
+      "type": "object"
+    },
+    "ReferenceList": {
+      "additionalProperties": false,
+      "properties": {
+        "references": {
+          "items": {
+            "$ref": "#/$defs/ReferenceView"
+          },
+          "title": "References",
+          "type": "array"
+        }
+      },
+      "required": [
+        "references"
+      ],
+      "title": "ReferenceList",
+      "type": "object"
+    },
+    "ReferenceView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "created_at"
+      ],
+      "title": "ReferenceView",
+      "type": "object"
+    },
     "SegmentLayerStatus": {
       "description": "Availability state for one aligned segment layer.",
       "properties": {
@@ -3222,6 +4143,72 @@
       ],
       "type": "object"
     },
+    "SessionPlanView": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/SessionStageView"
+          },
+          "title": "Stages",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "plan_id",
+        "title",
+        "rationale",
+        "stages"
+      ],
+      "title": "SessionPlanView",
+      "type": "object"
+    },
+    "SessionStageView": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "exercise_id": {
+          "title": "Exercise Id",
+          "type": "string"
+        },
+        "stage_kind": {
+          "title": "Stage Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exercise_id",
+        "stage_kind",
+        "title",
+        "duration_s"
+      ],
+      "title": "SessionStageView",
+      "type": "object"
+    },
     "SessionSummary": {
       "properties": {
         "analysis_method_version": {
@@ -3343,6 +4330,111 @@
         "total_duration_s"
       ],
       "title": "SibilantResult",
+      "type": "object"
+    },
+    "SimilarityTrajectory": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "items": {
+            "$ref": "#/$defs/SimilarityTrajectoryPointView"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimilarityTrajectoryReferenceView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unavailable_session_count": {
+          "title": "Unavailable Session Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference",
+        "points",
+        "unavailable_session_count"
+      ],
+      "title": "SimilarityTrajectoryView",
+      "type": "object"
+    },
+    "SimilarityTrajectoryPointView": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "similarity": {
+          "title": "Similarity",
+          "type": "number"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "label",
+        "timestamp",
+        "similarity"
+      ],
+      "title": "SimilarityTrajectoryPointView",
+      "type": "object"
+    },
+    "SimilarityTrajectoryReferenceView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "earliest_session",
+            "speaker_reference"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label",
+        "created_at",
+        "embedding_model_name",
+        "embedding_model_version"
+      ],
+      "title": "SimilarityTrajectoryReferenceView",
       "type": "object"
     },
     "SpeakerSimilarityResult": {
@@ -3546,6 +4638,46 @@
         }
       },
       "title": "TargetOverrideDTO",
+      "type": "object"
+    },
+    "Targets": {
+      "properties": {
+        "target_directions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targets": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "targets",
+        "target_directions"
+      ],
       "type": "object"
     },
     "Timeline": {
@@ -4476,6 +5608,12 @@
               ],
               "type": "object"
             },
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "filename": {
+              "type": "string"
+            },
             "generation": {
               "minimum": 0,
               "type": "integer"
@@ -4483,6 +5621,9 @@
             "jobId": {
               "minLength": 1,
               "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
             },
             "requestId": {
               "minLength": 1,
@@ -4505,7 +5646,53 @@
             "generation",
             "type",
             "audio",
-            "settings"
+            "filename",
+            "settings",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "report": {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "present"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "report",
+            "config",
+            "preferences"
           ],
           "type": "object"
         },
@@ -4615,11 +5802,29 @@
     "AppConfig": {
       "$ref": "#/$defs/AppConfig"
     },
+    "AuthCheck": {
+      "$ref": "#/$defs/AuthCheck"
+    },
+    "AuthStatus": {
+      "$ref": "#/$defs/AuthStatus"
+    },
+    "BenchmarkPayload": {
+      "$ref": "#/$defs/BenchmarkPayload"
+    },
     "Catalog": {
       "$ref": "#/$defs/Catalog"
     },
     "ConfigUpdate": {
       "$ref": "#/$defs/ConfigUpdate"
+    },
+    "DocsLinks": {
+      "$ref": "#/$defs/DocsLinks"
+    },
+    "EvidenceCatalog": {
+      "$ref": "#/$defs/EvidenceCatalog"
+    },
+    "ExerciseLibrary": {
+      "$ref": "#/$defs/ExerciseLibrary"
     },
     "Job": {
       "$ref": "#/$defs/Job"
@@ -4632,6 +5837,15 @@
     },
     "OperationError": {
       "$ref": "#/$defs/OperationError"
+    },
+    "PracticeRecord": {
+      "$ref": "#/$defs/PracticeRecord"
+    },
+    "PracticeRecordCreate": {
+      "$ref": "#/$defs/PracticeRecordCreate"
+    },
+    "PracticeRecordList": {
+      "$ref": "#/$defs/PracticeRecordList"
     },
     "Preferences": {
       "$ref": "#/$defs/Preferences"
@@ -4651,6 +5865,12 @@
     "RealtimeStart": {
       "$ref": "#/$defs/RealtimeStart"
     },
+    "Reference": {
+      "$ref": "#/$defs/Reference"
+    },
+    "ReferenceList": {
+      "$ref": "#/$defs/ReferenceList"
+    },
     "Session": {
       "$ref": "#/$defs/Session"
     },
@@ -4659,6 +5879,12 @@
     },
     "SessionList": {
       "$ref": "#/$defs/SessionList"
+    },
+    "SimilarityTrajectory": {
+      "$ref": "#/$defs/SimilarityTrajectory"
+    },
+    "Targets": {
+      "$ref": "#/$defs/Targets"
     },
     "WorkerEvent": {
       "$ref": "#/$defs/WorkerEvent"
