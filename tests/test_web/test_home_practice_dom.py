@@ -618,6 +618,53 @@ def test_home_waits_for_delayed_vtl_preferences_before_content_paint(
     assert ">1250<" not in cell
 
 
+def _strip_band_segments(dom: str) -> dict[str, int]:
+    """Count the in-band LED segments of each standing-strip meter, by label."""
+    start = dom.index('data-block="standing_strip"')
+    strip = dom[start : dom.index("data-block=", start + 1)]
+    labels = ["Median pitch", "Resonance · formant disp.", "Expressiveness"]
+    bounds = [strip.index(">" + label + "<") for label in labels] + [len(strip)]
+    return {
+        label: strip[bounds[i] : bounds[i + 1]].count("seg band")
+        for i, label in enumerate(labels)
+    }
+
+
+def test_home_meters_widen_to_show_bands_outside_the_display_span(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A pitch band edited below the meter's 90 Hz floor and an expressiveness
+    band above its 8 ST ceiling both stay visible: each meter widens its scale
+    rather than clipping the band off the edge."""
+    bands = _strip_band_segments(_render(rendered_scenarios, "home_meter_bands_outside_span.json"))
+    assert bands["Median pitch"] > 0
+    assert bands["Expressiveness"] > 0
+
+
+def test_home_meter_shows_no_band_for_an_explicitly_unset_target(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A served target of null means no band is configured; the expressiveness
+    meter must not fall back to its legacy 3-6 ST band. The other meters keep
+    their served bands."""
+    bands = _strip_band_segments(_render(rendered_scenarios, "home_meter_null_band.json"))
+    assert bands["Expressiveness"] == 0
+    assert bands["Median pitch"] > 0
+    assert bands["Resonance · formant disp."] > 0
+
+
+def test_home_only_the_newest_overlapping_refresh_paints(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Of two overlapping reloads, the older one finishing first does not
+    repaint Home (the harness checks the content node is unchanged); the
+    newer one paints once, with the rows both fetched."""
+    dom = _render(rendered_scenarios, "home_overlapping_refreshes.json")
+    assert dom.count('class="row-rec') == 3
+    assert "new.wav" in dom
+    assert "New humming" in dom
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 

@@ -1,0 +1,120 @@
+{
+  "_comment": "Two reloads overlap. The older one finishes first, with a new practice record; the newer one is still waiting on its session list. The older reload must not repaint Home; the newer one paints once with both new rows.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s-first",
+          "timestamp": "2026-01-10T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "first.wav",
+          "headlines": {
+            "f0": 190
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "routes": [
+        {
+          "url": "/api/v1/practice-records$",
+          "hold": "older",
+          "body": {
+            "items": [
+              {
+                "id": "p-new",
+                "timestamp": "2026-01-12T10:00:00Z",
+                "session_id": null,
+                "duration_seconds": 45,
+                "exercise": "New humming",
+                "percent_in_target": 80,
+                "median_pitch_hz": 191,
+                "exercise_id": null,
+                "exercise_adherence": null,
+                "dispersion_estimator": null,
+                "retention_dropped_count": 0,
+                "median_dispersion_hz": null,
+                "target_low": null,
+                "target_high": null,
+                "self_rating": null,
+                "feedback_mode": null,
+                "stage_kind": null,
+                "plan_id": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call": "reload",
+      "await": false
+    },
+    {
+      "routes": [
+        {
+          "url": "/api/v1/sessions\\?",
+          "hold": "newer",
+          "body": {
+            "items": [
+              {
+                "id": "s-new",
+                "timestamp": "2026-01-13T10:00:00Z",
+                "duration_seconds": 45,
+                "label": "new.wav",
+                "headlines": {
+                  "f0": 190
+                }
+              },
+              {
+                "id": "s-first",
+                "timestamp": "2026-01-10T10:00:00Z",
+                "duration_seconds": 45,
+                "label": "first.wav",
+                "headlines": {
+                  "f0": 190
+                }
+              }
+            ],
+            "next_cursor": null,
+            "targets": {
+              "pitch": {
+                "low": 165,
+                "high": 255
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "reload",
+      "await": false
+    },
+    {
+      "markPaint": true
+    },
+    {
+      "release": "older"
+    },
+    {
+      "expectRepaint": false
+    },
+    {
+      "release": "newer"
+    },
+    {
+      "expectRepaint": true
+    }
+  ]
+}

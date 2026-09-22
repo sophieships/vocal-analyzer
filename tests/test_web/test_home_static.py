@@ -13,32 +13,6 @@ STATIC_DIR = Path("web/app")
 
 
 
-def test_home_latest_refresh_owns_paint_and_explicit_null_targets_stay_null() -> None:
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    refresh = source[source.index("function refresh()") : source.index("function homeCap()")]
-    assert "var refreshEpoch = ++state.refreshEpoch;" in refresh
-    assert "if (refreshEpoch !== state.refreshEpoch) return;" in refresh
-
-    channel_band = source[
-        source.index("function channelBand") : source.index("function channelByKey")
-    ]
-    assert "Object.prototype.hasOwnProperty.call(targets, channel.target)" in channel_band
-    assert "return configured" in channel_band
-    assert ": null;" in channel_band
-    # The editor permits expressiveness highs up to 12 ST; the Home meter must
-    # expand beyond its legacy 0-8 display span instead of clipping that band.
-    channel_cell = source[
-        source.index("function channelCell") : source.index("function trendSpanLabel")
-    ]
-    assert "var meterMax = Math.max(" in channel_cell
-    assert "rawBand ? rawBand[1] : channel.max" in channel_cell
-    # ...and symmetrically below: a band low edited under the display span
-    # (the editor's clamp domain is wider on both sides) must stay visible.
-    assert "var meterMin = Math.min(" in channel_cell
-    assert "rawBand ? rawBand[0] : channel.min" in channel_cell
-
-
 
 def test_home_recordings_renders_the_clustered_activity_stream() -> None:
     """The recordings list is the only surface saved practice appears on (the
