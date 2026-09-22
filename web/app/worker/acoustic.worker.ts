@@ -23,6 +23,7 @@ scope.onmessage = ({ data }) => { void handle(data); };
 
 async function handle(data: unknown): Promise<void> {
   let request: WorkerRequest | undefined;
+  let terminal: WorkerEvent | undefined;
   try {
     if (!data || typeof data !== 'object' || !('request' in data)) throw new ApplicationError('CONTRACT_INVALID', 'Missing worker request.');
     request = parseWorkerRequest(data.request);
@@ -63,7 +64,7 @@ async function handle(data: unknown): Promise<void> {
         py.globals.set('_browser_input', JSON.stringify({ report: request.report, config, preferences }));
         const encoded = await py.runPythonAsync('from browser_entry import present_json\npresent_json(_browser_input)');
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
-        emit({ ...identity, type: 'result', result: validate('AnalysisReport', JSON.parse(encoded).report), artifacts: [] });
+        terminal = { ...identity, type: 'result', result: validate('AnalysisReport', JSON.parse(encoded).report), artifacts: [] };
       } finally {
         py.globals.delete('_browser_input');
         await py.runPythonAsync('import gc; gc.collect(); None');
@@ -92,7 +93,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
         throw new ApplicationError(error.code, error.message);
       }
       if (!('report' in outcome)) throw new ApplicationError('CONTRACT_INVALID', 'Missing Python report.');
-      emit({ ...identity, type: 'result', result: validate('AnalysisReport', outcome.report), artifacts: [] });
+      terminal = { ...identity, type: 'result', result: validate('AnalysisReport', outcome.report), artifacts: [] };
     } finally {
       py.globals.delete('_browser_input');
       py.globals.delete('_browser_progress');
@@ -101,8 +102,9 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       await py.runPythonAsync('import gc; gc.collect(); None');
     }
   } catch (error) {
-    if (request) scope.postMessage({ version: request.version, requestId: request.requestId, jobId: request.jobId, generation: request.generation, type: 'error', error: mappedError(error) });
+    if (request) terminal = { version: request.version, requestId: request.requestId, jobId: request.jobId, generation: request.generation, type: 'error', error: mappedError(error) };
   } finally {
     if (request === active) { active = undefined; busy = false; }
+    if (terminal) scope.postMessage(terminal);
   }
 }
