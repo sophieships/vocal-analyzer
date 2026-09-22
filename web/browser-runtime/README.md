@@ -11,7 +11,7 @@ Use a fresh work directory outside the checkout and a Python 3.13 build environm
 
 ```sh
 uv venv --python 3.13.2 /tmp/vocal-wasm-tools
-uv pip install --python /tmp/vocal-wasm-tools/bin/python -r web/browser-runtime/build-requirements.txt
+uv pip install --python /tmp/vocal-wasm-tools/bin/python --require-hashes -r web/browser-runtime/build-requirements.txt
 export PATH="/tmp/vocal-wasm-tools/bin:$PATH"
 export CMAKE_BUILD_PARALLEL_LEVEL=4
 export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-wasm-data
@@ -23,6 +23,16 @@ In agent sessions, run this command through
 `notify-when-done` and continue other work until the completion notification.
 Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
 Its artifact contains the distribution, native/browser fixture output and comparison.
+
+`build-requirements.txt` pins every build tool with its distribution hashes. After
+changing a pin, regenerate the hashes and update `requirements_sha256` in
+`runtime.lock.json`:
+
+```sh
+uv pip compile web/browser-runtime/build-requirements.txt --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-unknown-linux-gnu \
+  --no-header --no-annotate -o web/browser-runtime/build-requirements.txt
+```
 
 The script verifies downloaded source hashes before extracting them, uses a pinned
 Emsdk revision, applies Pyodide's SDK patches, and builds a single-threaded WASM
@@ -65,8 +75,11 @@ Successful execution still requires the native/browser comparison gate.
 Build twice in separate directories with the same checkout and pinned host Python.
 Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
 timestamps, sorts paths and normalizes source permissions; compiler file paths map
-to `/build`. `build-record.json` records host/compiler identity, actual compiler
-flags and the input lock hash. Host identity and absolute diagnostic flag paths in
+to `/build`. `build-record.json` records host/compiler identity, the input lock
+hash, and the compile and link flags read from the generated `build.ninja`.
+Pyodide-build rewrites `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so the record does not
+list the requested values. The build fails unless the inventory has compile lines
+and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping. Host identity and absolute diagnostic flag paths in
 that record can differ across machines; its hash also changes the manifest and
 checksum inventory. Explain any wheel-content differences before release.
 
@@ -76,7 +89,9 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 
 ## Validation boundary
 
-The CI fixture gate exercises production report paths in a real Chromium worker.
+The CI fixture gate exercises production report paths in a real Chromium worker
+and compares them with a native oracle on the reference architecture declared in
+`runtime.lock.json`.
 The operation inventory, missingness/error checks, timings, memory observations
 and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
 mobile memory limits and broader acoustic parity remain release gates in #581.

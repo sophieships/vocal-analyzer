@@ -71,9 +71,34 @@ def prepare(work):
     return source
 
 
+def generated_flags(build_ninja, required):
+    """Return the compile and link flags CMake generated, requiring flags on every compile.
+
+    Pyodide-build rewrites CFLAGS/CXXFLAGS/LDFLAGS, so the requested values are not
+    evidence of what the compiler received; the generated commands are.
+    """
+    lines = [line.strip() for line in build_ninja.splitlines()]
+    compile_flags = sorted(
+        {line.removeprefix("FLAGS = ") for line in lines if line.startswith("FLAGS = ")}
+    )
+    if not compile_flags:
+        raise ValueError("Generated compiler command inventory has no FLAGS lines")
+    for flags in compile_flags:
+        missing = [flag for flag in required if flag not in flags]
+        if missing:
+            raise ValueError(f"Generated compiler commands lost required flags: {missing}")
+    link_flags = sorted(
+        {line.removeprefix("LINK_FLAGS = ") for line in lines if line.startswith("LINK_FLAGS = ")}
+    )
+    return compile_flags, link_flags
+
+
 def build(work, source):
     verify(HERE / LOCK["build"]["requirements"], LOCK["build"]["requirements_sha256"])
-    for requirement in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+    for line in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+        if not line or line[0].isspace():
+            continue
+        requirement = line.removesuffix("\\").strip()
         name, version = requirement.split("==")
         if importlib.metadata.version(name) != version:
             raise ValueError(f"Install the locked build requirements: {requirement}")
@@ -136,33 +161,17 @@ def build(work, source):
     ninja_files = list((source / "_skbuild").glob("*/cmake-build/build.ninja"))
     if len(ninja_files) != 1:
         raise ValueError("Expected one generated compiler command inventory")
-    compile_flags = sorted(
-        {
-            line.strip().removeprefix("FLAGS = ")
-            for line in ninja_files[0].read_text().splitlines()
-            if line.strip().startswith("FLAGS = ")
-        }
+    compile_flags, link_flags = generated_flags(
+        ninja_files[0].read_text(), ("-fno-fast-math", "-ffp-contract=off", prefix_flags)
     )
-    for flags in compile_flags:
-        if "-DNDEBUG" in flags and any(
-            required not in flags
-            for required in ("-fno-fast-math", "-ffp-contract=off", prefix_flags)
-        ):
-            raise ValueError("Generated compiler commands lost required arithmetic or path flags")
     record = {
         "compile_flags": compile_flags,
+        "link_flags": link_flags,
         "host": platform.platform(),
         "host_python": platform.python_version(),
         "compiler": subprocess.check_output(["emcc", "--version"], env=env, text=True),
         "build_environment": {
-            key: env[key]
-            for key in (
-                "SOURCE_DATE_EPOCH",
-                "CFLAGS",
-                "CXXFLAGS",
-                "LDFLAGS",
-                "PARSELMOUTH_EXTRA_CMAKE_ARGS",
-            )
+            key: env[key] for key in ("SOURCE_DATE_EPOCH", "PARSELMOUTH_EXTRA_CMAKE_ARGS")
         },
         "lock_sha256": sha256(HERE / "runtime.lock.json"),
         "wheel_sha256": sha256(next((work / "wheel").glob("*.whl"))),
