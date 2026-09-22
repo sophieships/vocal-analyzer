@@ -19,7 +19,8 @@ import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {errorMessage, triggerDownload} from '../dom-helpers';
-import {application, applicationMode} from '../application/bootstrap';
+import {application, applicationMode, device} from '../application/bootstrap';
+import {showRuntimeDownload} from '../runtime-download';
 import {ApplicationError} from '../application/contracts';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
@@ -53,6 +54,12 @@ cancelAnalysisBtn.textContent = 'Cancel analysis';
 cancelAnalysisBtn.className = 'btn btn-outline';
 cancelAnalysisBtn.hidden = true;
 statusText.after(cancelAnalysisBtn);
+// The header status line is visible on every surface, so it also shows the runtime download.
+if (device) {
+  void device().then(operations => { showRuntimeDownload(operations, statusText); },
+    // Surfaces that use the application report a storage or release failure themselves.
+    error => console.warn('Runtime download status unavailable', error));
+}
 cancelAnalysisBtn.addEventListener('click', async () => {
   if (!currentJobId) return;
   cancelAnalysisBtn.disabled = true;

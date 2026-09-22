@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as L from '../../web/app/device-logic';
 import type { ModelManifest, RuntimeManifest } from '../../web/app/packages/manifest';
 import type { InstallProgress } from '../../web/app/packages/installer';
+import { showRuntimeDownload } from '../../web/app/runtime-download';
 
 const asset = (path: string, size_bytes: number, uncompressed_size_bytes?: number) =>
   ({ path, sha256: '0'.repeat(64), size_bytes, uncompressed_size_bytes });
@@ -66,4 +67,19 @@ test('runtime download status shows progress and total size, then clears', () =>
   assert.equal(L.runtimeDownloadStatus({ ...progress, state: 'downloading' }), 'Downloading the analysis runtime (needed once): 3.2 MB of 25 MB');
   assert.match(L.runtimeDownloadStatus({ ...progress, state: 'verifying' })!, /Checking the analysis runtime download \(25 MB\)/);
   for (const state of ['installed', 'failed', 'cancelled'] as const) assert.equal(L.runtimeDownloadStatus({ ...progress, state }), null);
+});
+
+test('the header shows the runtime download and clears only its own text', () => {
+  let listener!: (progress: InstallProgress) => void;
+  const status = { textContent: 'Ready' as string | null };
+  showRuntimeDownload({ watchRuntimeDownload: callback => { listener = callback; return () => {}; } }, status);
+  const progress = { id: 'runtime-1', totalBytes: 25_000_000 };
+  listener({ ...progress, state: 'downloading', receivedBytes: 5_000_000 });
+  assert.equal(status.textContent, 'Downloading the analysis runtime (needed once): 5.0 MB of 25 MB');
+  listener({ ...progress, state: 'installed', receivedBytes: 25_000_000 });
+  assert.equal(status.textContent, '');
+  listener({ ...progress, state: 'downloading', receivedBytes: 0 });
+  status.textContent = 'Analysis failed: file is empty';
+  listener({ ...progress, state: 'failed', receivedBytes: 0 });
+  assert.equal(status.textContent, 'Analysis failed: file is empty');
 });
