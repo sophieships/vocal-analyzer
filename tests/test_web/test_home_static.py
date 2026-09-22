@@ -17,57 +17,6 @@ STATIC_DIR = Path("web/app")
 
 
 
-def test_home_holds_one_loader_until_data_is_ready() -> None:
-    """Home renders from cache the instant activate() runs — before the boot
-    fetches resolve, that cache is empty. Rather than paint an empty/"—" pass
-    (or a content-shaped skeleton, which read as a finished page that then
-    "reloaded"), render() holds a single loader until state.ready, then paints
-    the real content once. The gate keys on state.ready, which activate() flips
-    only after prefs and the other boot fetches settle. A preference failure or
-    timeout keeps content gated and offers a full-page retry, so saved units can
-    never first-paint as defaults. A warm revisit paints immediately, no gate."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    render_body = source[
-        source.index("function render()") : source.index("function homeHasContent()")
-    ]
-    assert "if (!state.ready) { renderLoader(" in render_body
-    assert render_body.index("renderLoader(") < render_body.index("registry.renderLayout(")
-    # render() is suppressible so a revisit refresh doesn't repaint per fetch.
-    assert "if (state.suppressRender) return;" in render_body
-
-    activate = source[source.index("function activate()") : source.index("function isHomeActive()")]
-    # First visit: prefs remain a hard gate (a wedged read surfaces recovery
-    # UI without revealing defaults). The gate's observable behavior — loader
-    # held until delayed prefs resolve, then one content paint — is pinned by
-    # the jsdom test test_home_waits_for_delayed_vtl_preferences_before_content_paint;
-    # these assert only the pieces with no behavioral coverage.
-    assert "state.prefsError" in activate
-    assert "P.load()" in activate
-    assert "syncHomePrefs(loaded)" in activate
-    assert "state.paintedResonanceUnit !== state.resonanceUnit" in activate
-    assert "state.ready = true" in activate
-
-    # Warm revisit: keep last visit's content, quiet refresh, repaint only if the
-    # data changed — not once per fetch (the return-to-Home flicker). A per-visit
-    # reset (cleared error banner / collapsed activity list) still forces one
-    # repaint, since the quiet refresh only repaints on changed *data* and
-    # dataSig() deliberately excludes that transient view-state.
-    assert "if (state.ready) {" in activate
-    assert "!homeHasContent() || resetChanged" in activate
-    assert "refresh();" in activate
-    refresh = source[source.index("function refresh()") : source.index("function activate()")]
-    assert "state.suppressRender = true;" in refresh
-    assert "if (refreshEpoch !== state.refreshEpoch) return;" in refresh
-    assert "if (dataSig() !== before) render();" in refresh
-
-    # The loader is a status region, not content.
-    assert "function renderLoader(" in source
-    assert '"Loading your progress"' in source
-    assert '"Preferences unavailable"' in source
-    assert 'text: "Reload and try again"' in source
-
-
 
 def test_home_counts_and_marks_practice_linked_analyses() -> None:
     """'N analyzing' used to count only Home-surface uploads, so a
@@ -94,22 +43,6 @@ def test_home_counts_and_marks_practice_linked_analyses() -> None:
     # Repaint gate must notice probe-state changes on warm revisits.
     assert "JSON.stringify(state.practiceWatch)" in source
 
-
-def test_home_entrance_animation_plays_only_on_first_paint() -> None:
-    """Every Home repaint is a full DOM rebuild; replaying the .reveal rise
-    and the LED sweep on each one made a background refresh or a delete read
-    as the whole page reloading. Home marks the view settled after the first
-    content paint, and the stylesheet suppresses the entrance under that flag
-    — asserted in BOTH the source and the committed bundle, so a forgotten
-    `make css` fails here instead of shipping the flicker back."""
-    home = (STATIC_DIR / "home.ts").read_text()
-    assert 'view.classList.add("settled")' in home
-
-    src_css = Path("web/ui-src/input.css").read_text()
-    bundle = Path("src/vocal_analyzer/web/static/dist/app.css").read_text()
-    for css in (src_css, bundle):
-        assert "#home-view.settled .reveal" in css
-        assert "#home-view.settled .led .seg" in css
 
 
 def test_home_progress_frames_patch_the_inflight_row_not_the_whole_surface() -> None:

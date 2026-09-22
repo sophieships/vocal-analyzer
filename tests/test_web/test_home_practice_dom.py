@@ -769,6 +769,41 @@ def test_home_gender_pill_reverts_when_the_save_fails(rendered_scenarios: dict[s
     assert _gender_pill(dom) == "on"
 
 
+def test_home_revisit_with_unchanged_data_keeps_the_painted_content(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Leaving Home and coming back with nothing changed does not rebuild the
+    surface (the harness checks the content node is the same one)."""
+    dom = _render(rendered_scenarios, "home_revisit_unchanged.json")
+    assert "Linked humming" in dom
+
+
+def test_home_revisit_repaints_after_a_resonance_unit_change(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Switching the resonance unit to cm in Settings while away makes the
+    returning Home repaint (the harness checks it did) with cm values."""
+    dom = _render(rendered_scenarios, "home_revisit_after_unit_change.json")
+    start = dom.index("formant disp.")
+    cell = dom[start : dom.index("Expressiveness", start)]
+    assert ">14.0<" in cell
+    assert ">cm<" in cell
+
+
+def test_home_view_is_marked_settled_after_the_first_paint(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Once the entrance animation has had time to play, Home marks its view
+    settled (the stylesheet then skips the entrance on later repaints); right
+    after the first paint it is not yet settled."""
+    assert _render(rendered_scenarios, "home_settled.json").startswith(
+        '<div class="settled" id="home-view">'
+    )
+    assert _render(rendered_scenarios, "home_linked.json").startswith(
+        '<div class="" id="home-view">'
+    )
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
