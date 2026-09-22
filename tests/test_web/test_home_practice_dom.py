@@ -804,6 +804,72 @@ def test_home_view_is_marked_settled_after_the_first_paint(
     )
 
 
+def test_home_practice_take_with_a_running_analysis_reads_analyzing(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice take whose analysis job is still running shows an Analyzing
+    pill and counts in the header, instead of silently lacking Open in
+    Studio."""
+    dom = _render(rendered_scenarios, "home_practice_analyzing.json")
+    assert "1 analyzing" in dom
+    assert dom.count("pill-analyzing") == 1
+    assert "Open in Studio" not in dom
+
+
+def test_home_practice_take_with_an_unknown_job_renders_plainly(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice take whose job the server no longer knows renders without
+    an Analyzing pill and adds nothing to the header count."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_gone.json")
+    assert "0 analyzing" in dom
+    assert "pill-analyzing" not in dom
+    assert "Pending humming" in dom
+
+
+def test_home_practice_take_links_up_when_its_analysis_finishes(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """When the followed job reports done, Home reloads both lists and the
+    practice row links to its new session."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_done.json")
+    assert "0 analyzing" in dom
+    assert dom.count('class="row-rec') == 1
+    assert "Open in Studio" in dom
+
+
+def test_home_practice_analysis_is_probed_again_after_a_lost_stream(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A job stream that drops past its reconnect limit does not freeze the
+    row: the next reload probes the job again and shows it Analyzing."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_reconnect.json")
+    assert "1 analyzing" in dom
+    assert dom.count("pill-analyzing") == 1
+
+
+def test_home_repaints_an_analysis_state_change_made_during_a_reload(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """An Analyzing state cleared while a reload holds back repaints still
+    reaches the screen when the reload finishes, even though neither list
+    changed."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_lost_during_reload.json")
+    assert "0 analyzing" in dom
+    assert "pill-analyzing" not in dom
+
+
+def test_home_deleting_an_analyzing_practice_take_closes_its_job_stream(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Deleting a practice take whose analysis Home follows closes that job
+    stream (the harness fails the scenario if it is still open) and removes
+    the row."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_deleted.json")
+    assert "Pending humming" not in dom
+    assert "0 analyzing" in dom
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 

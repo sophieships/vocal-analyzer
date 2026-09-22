@@ -18,32 +18,6 @@ STATIC_DIR = Path("web/app")
 
 
 
-def test_home_counts_and_marks_practice_linked_analyses() -> None:
-    """'N analyzing' used to count only Home-surface uploads, so a
-    practice-initiated analysis showed '0 analyzing' next to a card that was
-    mid-analysis. Unresolved practice session_ids are probed via GET
-    /jobs/{id}: running jobs render an Analyzing pill, join the header count,
-    and are followed to completion; dangling ids render as before."""
-    source = (STATIC_DIR / "home.ts").read_text()
-
-    assert "function probePendingAnalyses()" in source
-    assert "application.getJob(id)" in source
-    assert 'state.practiceWatch[id] = "analyzing"' in source
-    assert 'state.practiceWatch[id] = "gone"' in source
-    assert "application.watchJob(id" in source
-    # Deleted rows close their SSE follow instead of leaking it, and
-    # connectivity failures (probe error / reconnect cap) clear the
-    # bookkeeping so the next refresh retries instead of freezing the row.
-    assert "practiceWatchers[id].close()" in source
-    assert "delete state.practiceWatch[id]" in source
-    # The header number includes them.
-    assert '(ctx.state.inflight.size + pendingAnalyzing) + " analyzing"' in source
-    # The card says Analyzing instead of silently omitting the Open button.
-    assert 'analyzing ? statusPill("analyzing") : null' in source
-    # Repaint gate must notice probe-state changes on warm revisits.
-    assert "JSON.stringify(state.practiceWatch)" in source
-
-
 
 def test_home_progress_frames_patch_the_inflight_row_not_the_whole_surface() -> None:
     """An SSE progress frame arrives several times/sec per upload and only

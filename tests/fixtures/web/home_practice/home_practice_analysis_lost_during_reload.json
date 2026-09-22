@@ -1,0 +1,93 @@
+{
+  "_comment": "A practice take is marked Analyzing. During a reload (its practice-records fetch held), the job stream drops past its reconnect limit, which clears the Analyzing state while repaints are held back. When the reload finishes, Home repaints for that change, and the re-probe finds the job gone (404), so the row no longer reads Analyzing.",
+  "view": "home",
+  "fetch": {
+    "practiceRecords": {
+      "items": [
+        {
+          "id": "p-run",
+          "timestamp": "2026-01-12T10:00:05Z",
+          "session_id": "job-run",
+          "duration_seconds": 45,
+          "exercise": "Pending humming",
+          "percent_in_target": 80,
+          "median_pitch_hz": 191,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  },
+  "routes": [
+    {
+      "url": "/api/v1/jobs/job-run$",
+      "body": {
+        "id": "job-run",
+        "status": "analyzing"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "routes": [
+        {
+          "url": "/api/v1/practice-records$",
+          "hold": "records",
+          "body": {
+            "items": [
+              {
+                "id": "p-run",
+                "timestamp": "2026-01-12T10:00:05Z",
+                "session_id": "job-run",
+                "duration_seconds": 45,
+                "exercise": "Pending humming",
+                "percent_in_target": 80,
+                "median_pitch_hz": 191,
+                "exercise_id": null,
+                "exercise_adherence": null,
+                "dispersion_estimator": null,
+                "retention_dropped_count": 0,
+                "median_dispersion_hz": null,
+                "target_low": null,
+                "target_high": null,
+                "self_rating": null,
+                "feedback_mode": null,
+                "stage_kind": null,
+                "plan_id": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call": "reload",
+      "await": false
+    },
+    {
+      "routes": [
+        {
+          "url": "/api/v1/jobs/job-run$",
+          "status": 404
+        }
+      ]
+    },
+    {
+      "sse": "/api/v1/jobs/job-run/events",
+      "event": "error",
+      "repeat": 11
+    },
+    {
+      "release": "records"
+    }
+  ]
+}

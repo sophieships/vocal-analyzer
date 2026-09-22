@@ -182,6 +182,7 @@ async function buildJsdom(bodies, options = {}) {
     resolvePreferences: null,
     routes: options.routes || [],
     held: {},
+    eventSources: [],
     expectConsole: options.expectConsole || [],
     seenConsole: new Set(),
   };
@@ -283,10 +284,19 @@ async function buildJsdom(bodies, options = {}) {
 
       // Practice's start() guards on window.RealtimeClient; the harness
       // never starts a live take, but keep a no-op so the surface boots.
+      // Job-event streams are recorded so an `sse` step can emit into them.
       window.EventSource = class {
-        constructor() {}
-        addEventListener() {}
-        close() {}
+        constructor(url) {
+          this.url = url;
+          this.listeners = {};
+          controls.eventSources.push(this);
+        }
+        addEventListener(type, listener) {
+          (this.listeners[type] ||= []).push(listener);
+        }
+        close() {
+          this.closed = true;
+        }
       };
     },
   });
@@ -506,6 +516,11 @@ function drivePracticePackets(window, seed) {
 //   { "call": "reload" }             await home.reload() ("await": false
 //                                    starts it without waiting)
 //   { "release": "name" }            answer the requests a held route kept
+//   { "sse": "url regex", "event": "done", "data": {...}, "repeat": 1 }
+//                                    emit an event on the open job streams
+//                                    whose URL matches (no data: a dropped
+//                                    connection)
+//   { "sseClosed": "url regex" }     fail if a matching job stream is open
 //   { "routes": [...] }              add routes that answer later requests
 //   { "waitMs": 1100 }               let real timers run
 //   { "markPaint": true }            remember the current Home <main> content
@@ -532,6 +547,23 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     held.forEach((answer) => answer());
   } else if (step.routes) {
     controls.routes.push(...step.routes);
+  } else if (step.sse) {
+    const sources = controls.eventSources.filter(
+      (source) => !source.closed && new RegExp(step.sse).test(source.url),
+    );
+    if (!sources.length) throw new Error(`sse step found no open stream: ${step.sse} in ${scenarioPath}`);
+    for (let i = 0; i < (step.repeat || 1); i += 1) {
+      for (const source of sources) {
+        const init = "data" in step ? { data: JSON.stringify(step.data) } : {};
+        const event = new window.MessageEvent(step.event, init);
+        for (const listener of source.listeners[step.event] || []) listener(event);
+      }
+    }
+  } else if (step.sseClosed) {
+    const open = controls.eventSources.filter(
+      (source) => !source.closed && new RegExp(step.sseClosed).test(source.url),
+    );
+    if (open.length) throw new Error(`job stream still open: ${step.sseClosed} in ${scenarioPath}`);
   } else if (step.waitMs) {
     await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
   } else if (step.markPaint) {
