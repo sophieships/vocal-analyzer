@@ -419,6 +419,16 @@ export class BrowserStore {
     this.unindexedFiles = unindexed;
     await this.removeGarbage(ids);
   }
+  /**
+   * Deletes files the user chose from `unindexedFiles`. The inventory is taken again first, so a
+   * file that gained a database row or staging record since the list was shown is kept.
+   */
+  async removeUnindexedFiles(ids: string[]): Promise<void> {
+    await this.collectGarbage();
+    const unindexed = new Set(this.unindexedFiles);
+    for (const id of ids) if (unindexed.has(id)) await this.blobs.remove(id);
+    await this.collectGarbage();
+  }
   async recover(): Promise<void> {
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
