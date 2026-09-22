@@ -1,0 +1,34 @@
+export interface ElementOptions<Tag extends keyof HTMLElementTagNameMap> {
+  class?: string;
+  text?: unknown;
+  attrs?: Record<string, string | number | boolean | null | undefined>;
+  style?: string;
+  title?: string;
+  on?: { [EventName in keyof HTMLElementEventMap]?: (
+    this: HTMLElementTagNameMap[Tag], event: HTMLElementEventMap[EventName]
+  ) => void };
+  children?: Array<Node | null | undefined | false>;
+}
+
+export function el<Tag extends keyof HTMLElementTagNameMap>(
+  tag: Tag, opts: ElementOptions<Tag> = {},
+): HTMLElementTagNameMap[Tag] {
+  const node = document.createElement(tag);
+  if (opts.class) node.className = opts.class;
+  if (opts.text != null) node.textContent = String(opts.text);
+  if (opts.attrs) {
+    for (const [name, value] of Object.entries(opts.attrs)) node.setAttribute(name, String(value));
+  }
+  if (opts.style) node.setAttribute("style", opts.style);
+  if (opts.title) node.title = opts.title;
+  if (opts.on) {
+    for (const name of Object.keys(opts.on) as Array<keyof HTMLElementEventMap>) {
+      const listener = opts.on[name];
+      if (listener) node.addEventListener(name, listener as EventListener);
+    }
+  }
+  for (const child of opts.children || []) {
+    if (child) node.appendChild(child);
+  }
+  return node;
+}

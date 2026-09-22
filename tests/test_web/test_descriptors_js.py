@@ -13,16 +13,14 @@ from pathlib import Path
 
 import pytest
 
-DESCRIPTORS_JS = Path("src/vocal_analyzer/web/static/descriptors.js")
+DESCRIPTORS_JS = Path("web/app/descriptors.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const D = globalThis.vaDescriptors;
+const moduleExports = require(require("path").resolve(p));
+const D = { ...moduleExports, ...moduleExports.createBlockRegistry() };
 
 function ids(blocks) { return blocks.map(function (b) { return b.id; }); }
 const base = [
@@ -141,7 +139,7 @@ def test_descriptor_reducers(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(DESCRIPTORS_JS)],
+        ["node", "--import", "tsx", str(harness), str(DESCRIPTORS_JS)],
         capture_output=True,
         text=True,
         timeout=60,

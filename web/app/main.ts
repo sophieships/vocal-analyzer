@@ -1,17 +1,8 @@
 // Legacy modules retain their initialization order during the TypeScript migration.
 import "../../src/vocal_analyzer/web/static/api-client.js";
-import "../../src/vocal_analyzer/web/static/auth-fetch.js";
 import "../../src/vocal_analyzer/web/static/dedup-fetch.js";
-import "../../src/vocal_analyzer/web/static/prefs.js";
-import "../../src/vocal_analyzer/web/static/gender-prefs.js";
-import "../../src/vocal_analyzer/web/static/recordings-format.js";
 import "../../src/vocal_analyzer/web/static/job-events.js";
-import "../../src/vocal_analyzer/web/static/dom-helpers.js";
-import "../../src/vocal_analyzer/web/static/descriptors.js";
-import "../../src/vocal_analyzer/web/static/home-logic.js";
 import "../../src/vocal_analyzer/web/static/compare-logic.js";
-import "../../src/vocal_analyzer/web/static/home-math.js";
-import "../../src/vocal_analyzer/web/static/settings-logic.js";
 import "../../src/vocal_analyzer/web/static/home.js";
 import "../../src/vocal_analyzer/web/static/bench-charts.js";
 import "../../src/vocal_analyzer/web/static/benchmarks.js";

@@ -18,14 +18,12 @@ from pathlib import Path
 import pytest
 
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
-DOM_HELPERS_JS = STATIC_DIR / "dom-helpers.js"
+DOM_HELPERS_JS = Path("web/app/dom-helpers.ts")
 
 # A stub document/node so el() runs headless. Each node records everything the
 # builder does to it (className, textContent, attributes, title, listeners,
 # children) so assertions can read back the exact effect of each option.
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 
@@ -48,8 +46,7 @@ function makeNode(tag) {
 
 global.document = { createElement(tag) { return makeNode(tag); } };
 global.window = {};
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const el = window.vaDom.el;
+const el = require(require("path").resolve(p)).el;
 assert.strictEqual(typeof el, 'function', 'window.vaDom.el is a function');
 
 // tag
@@ -125,7 +122,7 @@ def test_va_dom_el_covers_every_option(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(DOM_HELPERS_JS)],
+        ["node", "--import", "tsx", str(harness), str(DOM_HELPERS_JS)],
         capture_output=True,
         text=True,
         timeout=60,
