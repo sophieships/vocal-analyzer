@@ -180,6 +180,7 @@ def application_bundle(destination):
     entries.extend(
         (path, path.relative_to(external.parent).as_posix()) for path in external.rglob("*.py")
     )
+    entries.append((HERE / "browser_entry.py", "browser_entry.py"))
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path, name in sorted(entries, key=lambda pair: pair[1]):
             info = zipfile.ZipInfo(name, (2025, 5, 29, 0, 0, 0))
@@ -265,15 +266,28 @@ def package(work, wheel, output):
                 metadata(p, output) for p in sorted((output / "pyodide").rglob("*")) if p.is_file()
             ],
         },
-        "parselmouth": metadata(output / wheel.name, output),
+        "parselmouth": metadata(output / wheel.name, output)
+        | {
+            "uncompressed_size_bytes": sum(
+                item.file_size for item in zipfile.ZipFile(wheel).infolist()
+            )
+        },
         "application": metadata(output / "application.zip", output)
         | {
+            "worker_protocol_version": 1,
+            "uncompressed_size_bytes": sum(
+                item.file_size for item in zipfile.ZipFile(output / "application.zip").infolist()
+            ),
             "source_revision": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-            ).strip()
+            ).strip(),
         },
         "source": metadata(output / "corresponding-source.tar.gz", output),
         "build_record": metadata(output / "build-record.json", output),
+        "required_capabilities": ["webassembly", "worker"],
+        "licenses": [
+            {"title": "GNU GPL-3.0-or-later", "url": "https://www.gnu.org/licenses/gpl-3.0.html"}
+        ],
     }
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     records = [metadata(path, output) for path in sorted(output.rglob("*")) if path.is_file()]
