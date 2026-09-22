@@ -33,6 +33,7 @@ export interface ModelManifest {
 }
 
 export type PackageManifest = RuntimeManifest | ModelManifest;
+export interface ShellManifest { version: string; files: Asset[] }
 export interface DownloadOptions {
   signal?: AbortSignal;
   onProgress?: (received: number, total: number) => void;
@@ -129,6 +130,19 @@ export function parseModelManifest(value: unknown): ModelManifest {
 
 export function parsePackageManifest(value: unknown): PackageManifest {
   return object(value).kind === 'model' ? parseModelManifest(value) : parseRuntimeManifest(value);
+}
+
+export function parseShellManifest(value: unknown): ShellManifest {
+  const data = object(value);
+  const version = text(data.version);
+  if (!/^[a-f0-9]{64}$/.test(version) || !Array.isArray(data.files) || !data.files.length) throw new Error('Invalid application shell inventory');
+  const files = data.files.map(value => {
+    const item = asset(value, true);
+    if (!item.path.startsWith('/') || item.path.startsWith('//')) throw new Error('Shell assets must use local absolute paths');
+    return item;
+  });
+  unique(files);
+  return { version, files };
 }
 
 export function packageId(manifest: PackageManifest): string {

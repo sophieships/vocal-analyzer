@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { packageCache, packageRequest } from './cache';
-import { fetchVerifiedAsset, type Asset } from './manifest';
+import { fetchVerifiedAsset, parseShellManifest } from './manifest';
 
 const scope = globalThis as unknown as ServiceWorkerGlobalScope;
 const version = new URL(scope.location.href).searchParams.get('version');
@@ -12,8 +12,8 @@ scope.addEventListener('install', event => {
     if (!version) throw new Error('Missing application shell version');
     const response = await fetch(inventoryUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error('Application shell inventory unavailable');
-    const inventory = await response.json() as { version: string; files: Asset[] };
-    if (inventory.version !== version || !Array.isArray(inventory.files)) throw new Error('Application shell changed during installation');
+    const inventory = parseShellManifest(await response.json());
+    if (inventory.version !== version) throw new Error('Application shell changed during installation');
     const cache = await caches.open(shellName);
     try {
       for (const asset of inventory.files) {
@@ -54,14 +54,16 @@ scope.addEventListener('fetch', event => {
   }
   event.respondWith((async () => {
     const cache = await caches.open(shellName);
-    if (url.href === inventoryUrl || url.pathname === '/release.json') {
+    if (url.pathname === '/release.json') {
+      return (await cache.match(request)) ?? new Response('Release is absent from this application shell', { status: 503 });
+    }
+    if (url.href === inventoryUrl) {
       try {
         const response = await fetch(request);
         if (response.ok) {
-          await cache.put(request, response.clone());
           return response;
         }
-      } catch { /* Offline startup uses the last successfully received release. */ }
+      } catch { /* Offline startup uses the active shell's verified inventory. */ }
       return (await cache.match(request)) ?? new Response('Offline release unavailable', { status: 503 });
     }
     if (request.mode === 'navigate') return (await cache.match(new URL('/index.html', url))) ?? fetch(request);

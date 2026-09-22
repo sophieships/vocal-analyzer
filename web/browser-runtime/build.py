@@ -289,6 +289,8 @@ def package(work, wheel, output):
             {"title": "GNU GPL-3.0-or-later", "url": "https://www.gnu.org/licenses/gpl-3.0.html"}
         ],
     }
+    package_hash = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
+    manifest["runtime_id"] = f"{LOCK['runtime_id']}-{package_hash}"
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     records = [metadata(path, output) for path in sorted(output.rglob("*")) if path.is_file()]
     (output / "SHA256SUMS").write_text("".join(f"{r['sha256']}  {r['path']}\n" for r in records))
