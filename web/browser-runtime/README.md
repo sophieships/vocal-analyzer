@@ -1,0 +1,85 @@
+# Pinned browser acoustic runtime
+
+`runtime.lock.json` pins Parselmouth 0.4.7 / Praat 6.1.38, Pyodide 0.29.5,
+Python 3.13.2, NumPy 2.2.5, Emscripten 4.0.9, source archives, patches and
+the build dependency lock. The Python 3.13 Pyodide line is maintained alongside
+the Python 3.14 line. Pybind11 2.13.6 supplies Python 3.13 binding support.
+
+## Build
+
+Use a fresh work directory outside the checkout and a Python 3.13 build environment:
+
+```sh
+uv venv --python 3.13.2 /tmp/vocal-wasm-tools
+uv pip install --python /tmp/vocal-wasm-tools/bin/python -r web/browser-runtime/build-requirements.txt
+export PATH="/tmp/vocal-wasm-tools/bin:$PATH"
+export CMAKE_BUILD_PARALLEL_LEVEL=4
+export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-wasm-data
+export VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-wasm-config
+python web/browser-runtime/build.py /tmp/vocal-wasm-build
+```
+
+Compilation can take several minutes. In agent sessions, run this command through
+`notify-when-done` and continue other work until the completion notification.
+Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
+Its artifact contains the distribution, native/browser fixture output and comparison.
+
+The script verifies downloaded source hashes before extracting them, uses a pinned
+Emsdk revision, applies Pyodide's SDK patches, and builds a single-threaded WASM
+side module. Praat's existing headless definitions preserve command registration.
+The small CMake patch excludes Unix pthread flags under Emscripten. Arithmetic
+remains double precision, with fast-math disabled and floating-point contraction
+disabled. The source archive includes the exact patch and binding replacement.
+
+## Distribution contract
+
+`distribution/manifest.json` is shared with the browser proof and product loader:
+
+- `versions` identifies the acoustic engine and runtime ABI dependencies.
+- `pyodide.index_url` points to the local runtime; `files` lists hashes and sizes.
+- `parselmouth`, `application`, `source`, and `build_record` provide relative
+  artifact paths, SHA-256 hashes and compressed byte sizes.
+- `application.source_revision` binds the Python bundle to its Git revision.
+  The bundle hash identifies its exact contents.
+
+`pyodide/` contains the runtime, Python standard library and pinned NumPy wheel.
+`application.zip` contains the scientific-report modules and platformdirs. Optional
+inference dependencies and model weights require their separate installers.
+`corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
+`SHA256SUMS` covers every distributed file, including the generated manifest.
+Generated wheels and runtime binaries stay outside Git.
+
+The proof accepts `--runtime-dir /tmp/vocal-wasm-build/distribution`. It verifies
+the wheel/application hashes before execution and loads runtime assets locally.
+Successful execution still requires the native/browser comparison gate.
+
+## Reproducibility
+
+Build twice in separate directories with the same checkout and pinned host Python.
+Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
+timestamps, sorts paths and normalizes source permissions; compiler file paths map
+to `/build`. `build-record.json` records host/compiler identity, actual compiler
+flags and the input lock hash. Host identity and absolute diagnostic flag paths in
+that record can differ across machines; its hash also changes the manifest and
+checksum inventory. Explain any wheel-content differences before release.
+
+The application revision and bundled source deliberately change with the checkout.
+NumPy and Pyodide are downloaded as exact upstream artifacts; Parselmouth is built
+from its pinned source on each clean build. A wheel with another ABI is rejected.
+
+## Validation boundary
+
+The CI fixture gate exercises production report paths in a real Chromium worker.
+The operation inventory, missingness/error checks, timings, memory observations
+and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
+mobile memory limits and broader acoustic parity remain release gates in #571.
+
+`operations.py FIXTURE.wav` runs focused direct-binding, command-dispatch,
+array-lifetime, resampling, spectrum/CPPS/perturbation, WAV/AIFF/FLAC roundtrip,
+and exception-recovery probes. It records every operation's result or error and
+exits unsuccessfully if any operation fails. The complex acoustic commands reuse
+the production voice-quality helpers. Its `run_operations` function also runs
+inside the browser worker.
+
+Build references: [Pyodide cross-build tooling](https://pyodide-build.readthedocs.io/en/latest/how-to/xbuildenv.html),
+[Parselmouth source](https://github.com/YannickJadoul/Parselmouth/tree/v0.4.7).

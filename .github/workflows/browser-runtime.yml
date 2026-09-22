@@ -1,0 +1,66 @@
+name: Browser acoustic runtime
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - web/browser-runtime/**
+      - spikes/praat_browser/**
+      - .github/workflows/browser-runtime.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-probe:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      VOCAL_ANALYZER_DATA_DIR: ${{ runner.temp }}/browser-runtime-data
+      VOCAL_ANALYZER_CONFIG_DIR: ${{ runner.temp }}/browser-runtime-config
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install pinned cross-build tools
+        run: |
+          uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
+          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" -r web/browser-runtime/build-requirements.txt
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      - name: Build source and assemble static distribution
+        run: python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build"
+      - name: Install native oracle and browser
+        run: |
+          uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"
+          python -c 'import json; d=json.load(open("web/browser-runtime/runtime.lock.json"))["versions"]; print("numpy=="+d["numpy"]); print("praat-parselmouth=="+d["parselmouth"]); print("platformdirs=="+d["platformdirs"])' > "$RUNNER_TEMP/native-requirements.txt"
+          uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
+          npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
+          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run matched native and real-browser fixtures
+        env:
+          PYTHONPATH: src:.
+          NODE_PATH: ${{ runner.temp }}/browser-probe/node_modules
+        run: |
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/prepare.py "$RUNNER_TEMP/browser-site" --runtime-dir "$RUNNER_TEMP/wasm-build/distribution"
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/suite.py "$RUNNER_TEMP/browser-site" > "$RUNNER_TEMP/native-suite.json"
+          CHROME="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+          node spikes/praat_browser/run.cjs "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/browser-evidence" "$CHROME"
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/compare.py "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence/browser.json" > "$RUNNER_TEMP/comparison.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: browser-runtime-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/wasm-build/distribution
+            ${{ runner.temp }}/native-suite.json
+            ${{ runner.temp }}/comparison.json
+            ${{ runner.temp }}/browser-evidence
+          if-no-files-found: error
+          retention-days: 14

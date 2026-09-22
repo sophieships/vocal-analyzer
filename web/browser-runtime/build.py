@@ -1,0 +1,297 @@
+"""Build the pinned headless acoustic runtime and its static distribution."""
+
+import argparse
+import gzip
+import hashlib
+import importlib.metadata
+import json
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+LOCK = json.loads((HERE / "runtime.lock.json").read_text())
+EPOCH = LOCK["build"]["source_date_epoch"]
+
+
+def run(*command, cwd=None, env=None):
+    subprocess.run(command, cwd=cwd, env=env, check=True)
+
+
+def sha256(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def verify(path, expected):
+    if sha256(path) != expected:
+        raise ValueError(f"SHA-256 mismatch: {path}")
+
+
+def fetch(spec, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.exists():
+        with urllib.request.urlopen(spec["url"]) as response, destination.open("wb") as output:
+            shutil.copyfileobj(response, output)
+    verify(destination, spec["sha256"])
+    return destination
+
+
+def extract(archive, destination):
+    destination.mkdir(parents=True)
+    with tarfile.open(archive) as source:
+        source.extractall(destination, filter="data")
+    return next(destination.iterdir())
+
+
+def prepare(work):
+    sources = work / "downloads"
+    for name, spec in LOCK["sources"].items():
+        if "url" in spec:
+            fetch(spec, sources / f"{name}.tar")
+    source = extract(sources / "parselmouth.tar", work / "source")
+    binding = extract(sources / "pybind11.tar", work / "binding")
+    shutil.rmtree(source / "pybind11")
+    shutil.copytree(binding, source / "pybind11")
+    for patch in LOCK["build"]["patches"]:
+        path = HERE / patch["path"]
+        verify(path, patch["sha256"])
+        run("patch", "-p1", "--input", str(path), cwd=source)
+    return source
+
+
+def build(work, source):
+    verify(HERE / LOCK["build"]["requirements"], LOCK["build"]["requirements_sha256"])
+    for requirement in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+        name, version = requirement.split("==")
+        if importlib.metadata.version(name) != version:
+            raise ValueError(f"Install the locked build requirements: {requirement}")
+    env = os.environ | {"PYODIDE_XBUILDENV_PATH": str(work / "xbuildenv")}
+    run(
+        "pyodide",
+        "xbuildenv",
+        "install",
+        "--url",
+        (work / "downloads/xbuildenv.tar").as_uri(),
+        env=env,
+    )
+    sdk = extract(work / "downloads/emsdk.tar", work / "sdk")
+    version = LOCK["versions"]["emscripten"]
+    run(str(sdk / "emsdk"), "install", version)
+    pyodide_root = next((work / "xbuildenv").glob("*/xbuildenv/pyodide-root"))
+    for patch in sorted((pyodide_root / "emsdk/patches").glob("*.patch")):
+        run("patch", "-p1", "--input", str(patch), cwd=sdk / "upstream/emscripten")
+    run(str(sdk / "emsdk"), "activate", "--embedded", version)
+    # Emsdk supplies platform-specific PATH and its Python/Node executables.
+    activation = subprocess.check_output(
+        ["bash", "-c", 'source "$1/emsdk_env.sh" >/dev/null 2>&1 && env -0', "bash", str(sdk)]
+    )
+    env.update(dict(entry.decode().split("=", 1) for entry in activation.split(b"\0") if entry))
+    env.update(
+        {
+            "PYODIDE_XBUILDENV_PATH": str(work / "xbuildenv"),
+            "SOURCE_DATE_EPOCH": str(EPOCH),
+            "CFLAGS": LOCK["build"]["cflags"] + f" -ffile-prefix-map={work}=/build",
+            "CXXFLAGS": LOCK["build"]["cxxflags"] + f" -ffile-prefix-map={work}=/build",
+            "LDFLAGS": LOCK["build"]["ldflags"],
+            "PARSELMOUTH_EXTRA_CMAKE_ARGS": shlex.join(LOCK["build"]["cmake_args"]),
+        }
+    )
+    run(
+        "pyodide",
+        "build",
+        str(source),
+        "--no-isolation",
+        "--skip-emscripten-install",
+        "--outdir",
+        str(work / "wheel"),
+        env=env,
+    )
+    record = {
+        "host": platform.platform(),
+        "host_python": platform.python_version(),
+        "compiler": subprocess.check_output(["emcc", "--version"], env=env, text=True),
+        "build_environment": {
+            key: env[key]
+            for key in (
+                "SOURCE_DATE_EPOCH",
+                "CFLAGS",
+                "CXXFLAGS",
+                "LDFLAGS",
+                "PARSELMOUTH_EXTRA_CMAKE_ARGS",
+            )
+        },
+        "lock_sha256": sha256(HERE / "runtime.lock.json"),
+    }
+    (work / "build-record.json").write_text(json.dumps(record, indent=2) + "\n")
+
+
+def archive_sources(paths, destination):
+    with (
+        destination.open("wb") as output,
+        gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=EPOCH) as compressed,
+        tarfile.open(fileobj=compressed, mode="w") as archive,
+    ):
+        for path, name in sorted(paths, key=lambda pair: pair[1]):
+            info = archive.gettarinfo(str(path), name)
+            info.mtime = EPOCH
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            info.mode = 0o644
+            with path.open("rb") as file:
+                archive.addfile(info, file)
+
+
+def application_bundle(destination):
+    # Shared scientific report import closure. Optional model weights live elsewhere.
+    package = ROOT / "src/vocal_analyzer"
+    paths = [package / "__init__.py"]
+    for name in ("engine", "models", "summaries", "perception", "visualizations"):
+        paths.extend((package / name).rglob("*.py"))
+        paths.extend((package / name).rglob("*.json"))
+    native_adapters = {
+        "native_inference.py",
+        "_whisper_faster.py",
+        "_whisper_mlx.py",
+        "transcription.py",
+    }
+    paths = [
+        path
+        for path in paths
+        if not (path.parent == package / "engine" and path.name in native_adapters)
+    ]
+    import platformdirs
+
+    external = Path(platformdirs.__file__).parent
+    entries = [
+        (path, path.relative_to(package.parent).as_posix()) for path in paths if path.is_file()
+    ]
+    entries.extend(
+        (path, path.relative_to(external.parent).as_posix()) for path in external.rglob("*.py")
+    )
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path, name in sorted(entries, key=lambda pair: pair[1]):
+            info = zipfile.ZipInfo(name, (2025, 5, 29, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, path.read_bytes())
+
+
+def metadata(path, base):
+    return {
+        "path": path.relative_to(base).as_posix(),
+        "sha256": sha256(path),
+        "size_bytes": path.stat().st_size,
+    }
+
+
+def package(work, wheel, output):
+    output.mkdir(parents=True)
+    runtime = extract(work / "downloads/pyodide_core.tar", work / "runtime")
+    shutil.copytree(runtime, output / "pyodide")
+    runtime_lock = json.loads((output / "pyodide/pyodide-lock.json").read_text())
+    numpy = LOCK["sources"]["numpy"]
+    if runtime_lock["packages"]["numpy"] != numpy:
+        raise ValueError("Pyodide NumPy lock differs from runtime.lock.json")
+    fetch(
+        numpy
+        | {
+            "url": f"https://cdn.jsdelivr.net/pyodide/v{LOCK['versions']['pyodide']}/full/{numpy['file_name']}"
+        },
+        output / "pyodide" / numpy["file_name"],
+    )
+    if not wheel.name.endswith(LOCK["abi"] + ".whl"):
+        raise ValueError(f"Wheel has the wrong ABI: {wheel.name}")
+    with (
+        zipfile.ZipFile(wheel) as original,
+        zipfile.ZipFile(output / wheel.name, "w") as normalized,
+    ):
+        for entry in sorted(original.infolist(), key=lambda item: item.filename):
+            entry.date_time = (2025, 5, 29, 0, 0, 0)
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            normalized.writestr(entry, original.read(entry.filename), compresslevel=9)
+    application_bundle(output / "application.zip")
+    sources = [
+        (p, "upstream/" + p.name)
+        for p in (work / "downloads").iterdir()
+        if p.is_file() and p.stem not in {"pyodide_core", "xbuildenv"}
+    ]
+    sources.extend(
+        (p, "recipe/" + p.relative_to(HERE).as_posix())
+        for p in HERE.rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    )
+    sources.extend(
+        (p, "application/" + p.relative_to(ROOT).as_posix())
+        for p in (ROOT / "src/vocal_analyzer").rglob("*")
+        if p.is_file() and p.suffix in {".py", ".json"}
+    )
+    sources.append((ROOT / "pyproject.toml", "application/pyproject.toml"))
+    archive_sources(sources, output / "corresponding-source.tar.gz")
+    shutil.copyfile(HERE / "NOTICES.md", output / "NOTICES.md")
+    shutil.copyfile(HERE / "runtime.lock.json", output / "runtime.lock.json")
+    shutil.copyfile(work / "build-record.json", output / "build-record.json")
+    for source in sorted((work / "downloads").glob("*.tar")):
+        with tarfile.open(source) as archive:
+            for entry in archive:
+                name = Path(entry.name)
+                if entry.isfile() and name.name.upper().startswith(
+                    ("LICENSE", "COPYING", "NOTICE")
+                ):
+                    target = output / "LICENSES" / source.stem / Path(*name.parts[1:])
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.extractfile(entry) as file:
+                        target.write_bytes(file.read())
+    manifest = {
+        "schema_version": 1,
+        "runtime_id": LOCK["runtime_id"],
+        "versions": LOCK["versions"],
+        "pyodide": {
+            "index_url": "pyodide/",
+            "files": [
+                metadata(p, output) for p in sorted((output / "pyodide").rglob("*")) if p.is_file()
+            ],
+        },
+        "parselmouth": metadata(output / wheel.name, output),
+        "application": metadata(output / "application.zip", output)
+        | {
+            "source_revision": subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+            ).strip()
+        },
+        "source": metadata(output / "corresponding-source.tar.gz", output),
+        "build_record": metadata(output / "build-record.json", output),
+    }
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    records = [metadata(path, output) for path in sorted(output.rglob("*")) if path.is_file()]
+    (output / "SHA256SUMS").write_text("".join(f"{r['sha256']}  {r['path']}\n" for r in records))
+
+
+def main():
+    parser = argparse.ArgumentParser(__doc__)
+    parser.add_argument("work", type=Path, help="New build directory outside the checkout")
+    parser.add_argument(
+        "--package-wheel",
+        type=Path,
+        help="Package a wheel from an earlier build in this work directory",
+    )
+    args = parser.parse_args()
+    work = args.work.resolve()
+    if args.package_wheel:
+        wheel = args.package_wheel.resolve()
+    else:
+        source = prepare(work)
+        build(work, source)
+        (wheel,) = (work / "wheel").glob("*.whl")
+    package(work, wheel, work / "distribution")
+
+
+if __name__ == "__main__":
+    main()

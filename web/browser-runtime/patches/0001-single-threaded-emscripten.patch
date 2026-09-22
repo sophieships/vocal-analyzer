@@ -1,0 +1,13 @@
+--- a/praat/CMakeLists.txt
++++ b/praat/CMakeLists.txt
+@@ -54,7 +54,9 @@
+ 
+ # Trying to convert the flags from the Praat makefiles...
+ if (UNIX)
+-	set(PRAAT_FLAGS ${PRAAT_FLAGS} -pthread)
++	if (NOT EMSCRIPTEN)
++		set(PRAAT_FLAGS ${PRAAT_FLAGS} -pthread)
++	endif ()
+ 	set(PRAAT_FLAGS_PRIVATE ${PRAAT_FLAGS_PRIVATE} -Wno-trigraphs)
+ 	if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+ 		set(PRAAT_FLAGS_PRIVATE ${PRAAT_FLAGS_PRIVATE} -Wno-logical-op-parentheses -Wno-shift-op-parentheses) # Clang complains a lot about '-Wlogical-op-parentheses' and '-Wshift-op-parentheses' warnings, but GCC doesn't know this option

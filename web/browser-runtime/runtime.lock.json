@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "runtime_id": "parselmouth-0.4.7-pyodide-0.29.5-r1",
+  "versions": {
+    "pyodide": "0.29.5",
+    "python": "3.13.2",
+    "numpy": "2.2.5",
+    "parselmouth": "0.4.7",
+    "praat": "6.1.38",
+    "emscripten": "4.0.9",
+    "pyodide_build": "0.39.0",
+    "pybind11": "2.13.6",
+    "platformdirs": "4.11.12"
+  },
+  "abi": "cp313-cp313-pyemscripten_2025_0_wasm32",
+  "sources": {
+    "parselmouth": {
+      "url": "https://files.pythonhosted.org/packages/4f/28/2c1204fe3e7aeb6942051ff6776e31da52c7ab5b7df2ca438f371bd60d8a/praat_parselmouth-0.4.7.tar.gz",
+      "sha256": "6dd81d246ce1eef5fd93d8cbdaf1bef61ca40ef1d2fc12aa23996a28071181e6",
+      "revision": "326cad5acfa5b952ffe28e8ccf0fe57e2a7d404e"
+    },
+    "pybind11": {
+      "url": "https://codeload.github.com/pybind/pybind11/tar.gz/refs/tags/v2.13.6",
+      "sha256": "e08cb87f4773da97fa7b5f035de8763abc656d87d5773e62f6da0587d1f0ec20",
+      "revision": "a2e59f0e7065404b44dfe92a28aca47ba1378dc4"
+    },
+    "xbuildenv": {
+      "url": "https://github.com/pyodide/pyodide/releases/download/0.29.5/xbuildenv-0.29.5.tar.gz",
+      "sha256": "8dbc758ce1f41af7f972ed7ad55a72160364bcc73ab239005607de16a219fdae"
+    },
+    "pyodide_core": {
+      "url": "https://github.com/pyodide/pyodide/releases/download/0.29.5/pyodide-core-0.29.5.tar.bz2",
+      "sha256": "ab08aafc11a3c9a0fe73825eb2cec78bda9464348dd17414e7ec0132ef3451e8"
+    },
+    "numpy": {
+      "depends": [],
+      "file_name": "numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+      "imports": [
+        "numpy"
+      ],
+      "install_dir": "site",
+      "name": "numpy",
+      "package_type": "package",
+      "sha256": "800c98edc0c864dfa49f07005680c699b4b42b84eae1f8cb19d35b3634e7f05c",
+      "unvendored_tests": false,
+      "version": "2.2.5"
+    },
+    "emsdk": {
+      "url": "https://codeload.github.com/emscripten-core/emsdk/tar.gz/3bcf1dcd01f040f370e10fe673a092d9ed79ebb5",
+      "sha256": "f5e194320c738d3cdaad6c02ea62a081a8b330f762984f895e4a13384c22af3f",
+      "revision": "3bcf1dcd01f040f370e10fe673a092d9ed79ebb5"
+    },
+    "pyodide_source": {
+      "url": "https://codeload.github.com/pyodide/pyodide/tar.gz/refs/tags/0.29.5",
+      "sha256": "a6af95432a2f1836a0100e25e87b0ab726ad7a144602400e90a2c29dff115e33"
+    },
+    "python_source": {
+      "url": "https://www.python.org/ftp/python/3.13.2/Python-3.13.2.tar.xz",
+      "sha256": "d984bcc57cd67caab26f7def42e523b1c015bbc5dc07836cf4f0b63fa159eb56"
+    },
+    "numpy_source": {
+      "url": "https://files.pythonhosted.org/packages/dc/b2/ce4b867d8cd9c0ee84938ae1e6a6f7926ebf928c9090d036fc3c6a04f946/numpy-2.2.5.tar.gz",
+      "sha256": "a9c0d994680cd991b1cb772e8b297340085466a6fe964bc9d4e80f5e2f43c291"
+    },
+    "platformdirs_source": {
+      "url": "https://files.pythonhosted.org/packages/ea/dd/65804b0c2925a1c821a05502ea57517b69a073ff400d25ab9faa3a2cf012/platformdirs-4.11.12.tar.gz",
+      "sha256": "e8dc1cb58f1153fd7f61db1374317770baababec2480b37b8f01c6cc25b45267"
+    }
+  },
+  "build": {
+    "requirements": "build-requirements.txt",
+    "requirements_sha256": "150cc65841d435aa3b9030158aa931426bd8228a04d2d42fceb5b2734d5a9430",
+    "source_date_epoch": 1748476800,
+    "cflags": "-O2 -fno-fast-math -ffp-contract=off",
+    "cxxflags": "-O2 -fno-fast-math -ffp-contract=off",
+    "ldflags": "-O2",
+    "cmake_args": [
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_C_FLAGS_RELEASE=-O2 -DNDEBUG",
+      "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG",
+      "-DPYBIND11_LTO_CXX_FLAGS=",
+      "-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF",
+      "-DPYBIND11_FINDPYTHON=ON",
+      "-DPYBIND11_USE_CROSSCOMPILING=ON",
+      "-DPYTHON_MODULE_EXTENSION=.cpython-313-wasm32-emscripten.so",
+      "-DPYTHON_MODULE_DEBUG_POSTFIX=",
+      "-DPYTHON_IS_DEBUG=OFF"
+    ],
+    "patches": [
+      {
+        "path": "patches/0001-single-threaded-emscripten.patch",
+        "sha256": "0f24a015eafc464204eb0704179282f170c13896712f398c14727b6930ebd43d"
+      }
+    ]
+  }
+}
