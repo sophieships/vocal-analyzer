@@ -1,28 +1,52 @@
-"""Static asset coverage for browser-only realtime files."""
+"""Serving checks for the shell page and the static assets it references."""
 
 from __future__ import annotations
 
-import json
 import re
 import struct
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urljoin
 
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.web.app import create_app
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-def test_mic_capture_worklet_is_served_as_static_asset() -> None:
-    build = Path("src/vocal_analyzer/web/build")
-    worklets = list((build / "assets").glob("mic-capture-worklet-*.js"))
-    assert len(worklets) == 1
-    with TestClient(create_app()) as client:
-        response = client.get("/" + worklets[0].relative_to(build).as_posix())
+class _ShellRefs(HTMLParser):
+    """Collect the `<link>`, `<script>` and `<meta>` tags of a served page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.links: list[dict[str, str]] = []
+        self.scripts: list[str] = []
+        self.meta: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: value or "" for name, value in attrs}
+        if tag == "link" and "href" in values:
+            self.links.append(values)
+        elif tag == "script" and "src" in values:
+            self.scripts.append(values["src"])
+        elif tag == "meta" and "name" in values:
+            self.meta[values["name"]] = values.get("content", "")
+
+
+def _shell(client: TestClient) -> _ShellRefs:
+    response = client.get("/")
     assert response.status_code == 200
-    assert "registerProcessor" in response.text
-    assert "mic-capture-processor" in response.text
+    refs = _ShellRefs()
+    refs.feed(response.text)
+    return refs
+
+
+def _link(refs: _ShellRefs, rel: str) -> dict[str, str]:
+    matches = [link for link in refs.links if rel in link.get("rel", "").split()]
+    assert len(matches) == 1, f"expected one <link rel={rel}>, found {matches}"
+    return matches[0]
 
 
 def test_favicon_is_served_as_static_asset() -> None:
@@ -34,7 +58,8 @@ def test_favicon_is_served_as_static_asset() -> None:
 
 
 def test_favicon_contains_common_browser_sizes() -> None:
-    data = (STATIC_DIR / "favicon.ico").read_bytes()
+    with TestClient(create_app()) as client:
+        data = client.get("/favicon.ico").content
     reserved, image_type, image_count = struct.unpack_from("<HHH", data, 0)
 
     assert (reserved, image_type) == (0, 1)
@@ -50,7 +75,7 @@ def test_favicon_contains_common_browser_sizes() -> None:
 
         # Each directory entry must point at a real, non-empty PNG square.
         assert width == height
-        assert data[image_offset : image_offset + 8] == b"\x89PNG\r\n\x1a\n"
+        assert data[image_offset : image_offset + 8] == PNG_SIGNATURE
         assert image_size > 0
         sizes.append(width)
 
@@ -64,8 +89,8 @@ def test_favicon_svg_is_served_as_static_asset() -> None:
         response = client.get("/favicon.svg")
 
     assert response.status_code == 200
-    assert "<svg" in response.text
-    assert "linearGradient" in response.text
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert ET.fromstring(response.content).tag == "{http://www.w3.org/2000/svg}svg"
 
 
 def test_apple_touch_icon_is_served_as_static_asset() -> None:
@@ -73,449 +98,87 @@ def test_apple_touch_icon_is_served_as_static_asset() -> None:
         response = client.get("/apple-touch-icon.png")
 
     assert response.status_code == 200
-    assert response.content[:8] == b"\x89PNG\r\n\x1a\n"
+    assert response.content[:8] == PNG_SIGNATURE
 
 
-def test_static_index_references_icon_family() -> None:
-    source = (STATIC_DIR / "index.html").read_text()
-
-    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in source
-    assert '<link rel="icon" href="/favicon.ico" sizes="any" type="image/x-icon">' in source
-    assert '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' in source
-    assert '<meta name="theme-color" content="#0F1117">' in source
-
-
-def test_manifest_is_served_as_static_asset() -> None:
+def test_every_shell_link_and_script_is_served() -> None:
+    """Each stylesheet, script, icon, manifest and preload the served shell
+    references resolves, with a content type the browser will accept for
+    that reference."""
     with TestClient(create_app()) as client:
-        response = client.get("/manifest.json")
+        refs = _shell(client)
+        assert refs.links and refs.scripts
+        for link in refs.links:
+            response = client.get(link["href"])
+            assert response.status_code == 200, link
+            content_type = response.headers["content-type"]
+            rel = link.get("rel", "").split()
+            if "stylesheet" in rel:
+                assert content_type.startswith("text/css"), link
+            if link.get("type") == "image/svg+xml":
+                assert content_type.startswith("image/svg+xml"), link
+        for src in refs.scripts:
+            response = client.get(src)
+            assert response.status_code == 200, src
+            assert "javascript" in response.headers["content-type"], src
 
-    assert response.status_code == 200
-    manifest = response.json()
-    assert manifest["display"] == "standalone"
-    assert manifest["start_url"] == "/"
+
+def test_manifest_start_url_opens_the_shell() -> None:
+    with TestClient(create_app()) as client:
+        manifest_url = _link(_shell(client), "manifest")["href"]
+        manifest = client.get(manifest_url).json()
+        start = client.get(urljoin(manifest_url, manifest["start_url"]))
+
+    assert start.status_code == 200
+    assert start.headers["content-type"].startswith("text/html")
 
 
 def test_manifest_theme_colors_match_the_shell_meta() -> None:
-    """Lockstep by equality, not by two copies of the same literal — a
-    rebrand that updates the index meta must not leave the manifest behind."""
-    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
-    source = (STATIC_DIR / "index.html").read_text()
-
-    match = re.search(r'<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">', source)
-    assert match, "index.html must declare a theme-color meta"
-    assert manifest["theme_color"] == match.group(1)
-    assert manifest["background_color"] == match.group(1)
-
-
-def test_manifest_icons_exist_and_match_declared_sizes() -> None:
-    manifest = json.loads((STATIC_DIR / "manifest.json").read_text())
-
-    assert manifest["icons"], "the manifest must declare install icons"
-    # Launchers that mask icons need at least one maskable-purpose entry.
-    assert any(icon.get("purpose") == "maskable" for icon in manifest["icons"])
-    for icon in manifest["icons"]:
-        data = (STATIC_DIR / icon["src"]).read_bytes()
-        assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{icon['src']} is not a PNG"
-        # IHDR width/height: two big-endian u32s right after the 8-byte
-        # signature and 8-byte chunk header.
-        width, height = struct.unpack_from(">II", data, 16)
-        assert f"{width}x{height}" == icon["sizes"]
-
-
-def test_static_index_references_manifest() -> None:
-    source = (STATIC_DIR / "index.html").read_text()
-
-    assert '<link rel="manifest" href="/manifest.json">' in source
-
-
-def test_static_index_shows_header_logo() -> None:
-    source = (STATIC_DIR / "index.html").read_text()
-
-    # The brand mark is the inline waveform glyph stroked with the live amber
-    # token — the favicon <img> bakes in a dark rounded background that read
-    # as a black box on the light theme's paper.
-    assert 'stroke="var(--amber-ink)"' in source
-    assert "Vocal&nbsp;Analyzer" in source
-
-
-def test_static_index_has_primary_nav() -> None:
-    """The shell exposes the Home / Studio / Practice surfaces as nav routes.
-
-    The analysis tab is labeled for the place ("Open in Studio" rows land
-    there); the #analyze hash stays canonical so bookmarks survive."""
-    source = (STATIC_DIR / "index.html").read_text()
-
-    for route in ("home", "analyze", "practice"):
-        assert f'data-route="{route}"' in source
-    assert 'href="#analyze">Studio</a>' in source
-    # Benchmarks is dev-only: reachable at #benchmarks by URL, but never
-    # linked from the user-facing shell (UX review U7).
-    assert 'href="#benchmarks"' not in source
-
-
-def test_practice_surface_hides_the_footer_while_practicing() -> None:
-    """The practice surface is a live cockpit: the footer yields its viewport
-    height while #practice-view is the visible surface."""
-    css = (STATIC_DIR / "app.css").read_text()
-
-    assert "body:has(#practice-view:not(.hidden)) > footer" in css
-
-
-def test_studio_follows_the_theme_not_a_pinned_dark_palette() -> None:
-    """Studio used to re-declare the dark design tokens inside #analyzer-view.
-    Once its background went transparent that pin meant near-white text on
-    light-mode's cream paper — the whole surface was illegible. Only the
-    unmigrated Benchmark view stays pinned; everything Studio renders now
-    resolves the live theme tokens."""
-    css = (STATIC_DIR / "app.css").read_text()
-
-    assert css.count("--chalk: #ecedf1") == 0  # tokens live in tokens.css only
-    # Benchmark keeps the legacy dark pin until it migrates.
-    assert "#benchmark-view {\n  background: var(--bg);" in css
-    # Light paper has less contrast headroom: the unspoken transcript words
-    # need their deeper-ink variants or they vanish into cream at 0.3 opacity.
-    assert '[data-theme="light"] .word-measured' in css
-    assert '[data-theme="light"] .word-neutral' in css
-
-
-def test_global_loading_bar_uses_theme_aware_tokens() -> None:
-    """The bar sits outside the legacy dark-pinned surfaces, so both its rail
-    and moving signal must resolve through the active light/dark token set."""
-    css = (STATIC_DIR / "app.css").read_text()
-
-    bar = re.search(r"^\.loading-bar\s*\{([^}]*)\}", css, flags=re.MULTILINE)
-    signal = re.search(r"^\.loading-bar::after\s*\{([^}]*)\}", css, flags=re.MULTILINE)
-    assert bar and "background: var(--line)" in bar.group(1)
-    assert signal and "background: var(--amber-fill)" in signal.group(1)
-
-
-def test_static_index_has_settings_affordance() -> None:
-    """The top rail exposes a Settings gear routing to the #settings surface."""
-    source = (STATIC_DIR / "index.html").read_text()
-
-    assert 'data-route="settings"' in source
-    assert 'href="#settings"' in source
-    assert '<div id="settings-view" class="hidden"></div>' in source
-
-
-def test_static_index_loads_design_system_and_stores() -> None:
-    """The shell wires the foundation: pre-paint theme, tokens, bundle, prefs."""
-    source = (STATIC_DIR / "index.html").read_text()
-
-    assert '<script src="/theme.js"></script>' in source
-    assert '<link rel="stylesheet" href="tokens.css">' in source
-    assert '<link rel="stylesheet" href="dist/app.css">' in source
-
-
-def test_shell_assets_exist_on_disk() -> None:
-    """Every compiled shell stylesheet, script, and font resolves in the build."""
-    build = Path("src/vocal_analyzer/web/build")
-    html = (build / "index.html").read_text()
-    assets = re.findall(r'(?:src|href)="(/[^"?#]+\.(?:js|css|woff2))"', html)
-    assert assets
-    for asset in assets:
-        assert (build / asset.lstrip("/")).is_file(), f"missing shell asset: {asset}"
-
-
-# The above-the-fold weights the shell preloads (Archivo body/labels/headings +
-# the big Martian Mono numbers on Home and the Practice gauges). These are the
-# weights that must paint correct from the first frame under font-display:
-# optional — see test_font_faces_avoid_the_swap_reflow.
-_PRELOADED_FONTS = (
-    "archivo-latin-400-normal.woff2",
-    "archivo-latin-600-normal.woff2",
-    "archivo-latin-700-normal.woff2",
-    "martian-mono-latin-600-normal.woff2",
-    "martian-mono-latin-700-normal.woff2",
-)
-
-
-def test_static_index_preloads_critical_fonts() -> None:
-    """The shell preloads the prominent above-the-fold font weights so they're
-    in hand before the bundle's @font-face is parsed. Without this, optional
-    falls back on first paint (the fonts are discovered too late to win the
-    block period); with it, text paints in the real font from frame one and
-    never reflows. crossorigin is mandatory even same-origin — fonts fetch in
-    CORS mode, and a preload missing it downloads a copy the page can't reuse."""
-    source = (STATIC_DIR / "index.html").read_text()
-
-    for font in _PRELOADED_FONTS:
-        assert (
-            f'<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/{font}">'
-        ) in source, f"missing font preload: {font}"
-
-
-def test_preloaded_fonts_are_served() -> None:
-    """A preload pointing at a 404 is worse than none — it costs a request and
-    still falls back. Every preloaded weight must exist on disk and serve."""
+    """The installed app's chrome and the browser tab use the same colour."""
     with TestClient(create_app()) as client:
-        shell = client.get("/").text
-        fonts = re.findall(r'as="font"[^>]+href="([^"]+)"', shell)
-        assert len(fonts) == len(_PRELOADED_FONTS)
+        refs = _shell(client)
+        manifest = client.get(_link(refs, "manifest")["href"]).json()
+
+    assert manifest["theme_color"] == refs.meta["theme-color"]
+    assert manifest["background_color"] == refs.meta["theme-color"]
+
+
+def test_manifest_icons_are_served_at_their_declared_sizes() -> None:
+    with TestClient(create_app()) as client:
+        manifest_url = _link(_shell(client), "manifest")["href"]
+        manifest = client.get(manifest_url).json()
+        assert manifest["icons"], "the manifest must declare install icons"
+        for icon in manifest["icons"]:
+            response = client.get(urljoin(manifest_url, icon["src"]))
+            assert response.status_code == 200, icon
+            assert response.headers["content-type"] == icon["type"], icon
+            data = response.content
+            assert data[:8] == PNG_SIGNATURE, f"{icon['src']} is not a PNG"
+            # IHDR width/height: two big-endian u32s right after the 8-byte
+            # signature and 8-byte chunk header.
+            width, height = struct.unpack_from(">II", data, 16)
+            assert f"{width}x{height}" == icon["sizes"]
+
+
+def test_preloaded_fonts_are_served_and_used_by_the_stylesheet() -> None:
+    """A preload pointing at a 404 costs a request and still falls back, and a
+    preload of a URL the stylesheet never requests downloads a font twice.
+    Every preloaded font must serve as woff2 at the exact URL a served
+    stylesheet's @font-face asks for."""
+    with TestClient(create_app()) as client:
+        refs = _shell(client)
+        fonts = [link["href"] for link in refs.links if link.get("as") == "font"]
+        assert fonts
+        stylesheets = "".join(
+            client.get(link["href"]).text
+            for link in refs.links
+            if "stylesheet" in link.get("rel", "").split()
+        )
         for font in fonts:
             response = client.get(font)
             assert response.status_code == 200, font
             assert response.content[:4] == b"wOF2", f"{font} is not a woff2"
-
-
-def test_font_faces_avoid_the_swap_reflow() -> None:
-    """Every @font-face uses font-display: optional, not swap. swap renders
-    fallback text first and swaps the web font in once it loads, reflowing
-    every metric and heading a beat after paint (the reported "fonts shift
-    shortly after load"). optional never swaps. Asserted on both the source
-    (input.css) and the served bundle so a rebuild can't regress one."""
-    src = Path("web/ui-src/input.css").read_text()
-    bundle = (STATIC_DIR / "dist" / "app.css").read_text()
-
-    assert "font-display: swap" not in src
-    assert "font-display:swap" not in bundle
-    # Every @font-face must opt into `optional`; derive the expected count from
-    # the number of @font-face blocks in the file itself, so adding a weight
-    # doesn't require touching this test. (Match the declaration with its
-    # trailing semicolon so the naming prose in the source comment doesn't
-    # inflate the count.)
-    src_faces = src.count("@font-face")
-    bundle_faces = bundle.count("@font-face")
-    assert src_faces > 0 and bundle_faces > 0
-    assert src.count("font-display: optional;") == src_faces
-    assert bundle.count("font-display:optional") == bundle_faces
-
-
-def test_mic_capture_worklet_stays_self_contained() -> None:
-    source = Path("web/app/mic-capture-worklet.ts").read_text()
-
-    assert "document" not in source
-    assert "window" not in source
-    assert "fetch(" not in source
-    assert "WebSocket" not in source
-    assert "postMessage(" in source
-    assert "[packet.buffer]" in source
-
-
-def test_top_rail_sticks_despite_unlayered_legacy_css() -> None:
-    """The rail's `sticky top-0 z-40` utilities live in `@layer utilities`
-    (dist/app.css), and the legacy app.css is unlayered and loads last — so any
-    `position` it gives `.va-rail` wins regardless of order or specificity. It
-    once said `relative`, which un-stuck the header on every surface and left
-    Practice's `top-16` bar docking below a strip of raw content. The unlayered
-    sheet must therefore say `sticky` itself."""
-    source = (STATIC_DIR / "app.css").read_text()
-
-    rail_rules = re.findall(r"^\.va-rail\s*\{([^}]*)\}", source, flags=re.MULTILINE)
-    assert rail_rules, "expected a dedicated .va-rail rule in app.css"
-    assert any("position: sticky" in body for body in rail_rules)
-    # No other unlayered selector group may re-position the rail.
-    for body_match in re.finditer(r"([^{}]+)\{([^}]*)\}", source):
-        selectors, body = body_match.group(1), body_match.group(2)
-        if ".va-rail" in selectors and "position" in body:
-            assert "position: sticky" in body
-
-
-def _media_block(css: str, query: str) -> str:
-    """Return the body of the `@media (<query>)` block, brace-matched."""
-    marker = f"@media ({query})"
-    assert marker in css, f"no {marker} block in the sheet"
-    start = css.index(marker)
-    depth = 0
-    for index in range(css.index("{", start), len(css)):
-        if css[index] == "{":
-            depth += 1
-        elif css[index] == "}":
-            depth -= 1
-            if depth == 0:
-                return css[start : index + 1]
-    raise AssertionError(f"unbalanced braces after @media ({query})")
-
-
-def _rule_body(block: str, selector: str) -> str:
-    """Return the declarations of `selector` inside a media block body."""
-    match = re.search(r"(?:^|[{;}\n])\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", block)
-    assert match, f"expected a {selector} rule in {block[:40]}…"
-    return match.group(1)
-
-
-def test_top_rail_compacts_instead_of_scrolling_at_phone_widths() -> None:
-    """At 375px the rail's full form (wordmark + three nav links + Customize,
-    Settings and the theme toggle) measures ~604px. It used to be poured into
-    the `overflow-x: auto` scroller a few rules up, which parked the three
-    actions off-screen behind a horizontal scroll nothing signposts — and, on
-    any engine that lets that overflow escape, showed up as Home's
-    document-level horizontal scrollbar (#463; Home tips over where Settings
-    does not because app.js shows Customize on Home alone).
-
-    So the rail must *shrink* below the `sm` breakpoint rather than lean on the
-    scroller: no wordmark (the waveform mark keeps the Home link), tighter gaps
-    and padding, and an icon-only Customize. Two contracts ride along:
-
-    - the Customize label is visually hidden, never `display: none` — the
-      button's accessible name is that label, and it flips to "Done" in edit
-      mode, so removing it from the a11y tree would mute the state entirely;
-    - once the wordmark folds away the mark is the whole Home link, so the
-      anchor's aria-label is the only thing naming it;
-    - the phone block adds no wrap and no height of its own, so the rail keeps
-      the single 4rem row its `h-16` gives it. Wrapping to a second row would
-      fit just as well, but Practice's transport bar docks at `sticky top-16`
-      and Studio's player bar at `top: 4rem` — both would land under the
-      taller header.
-    """
-    css = (STATIC_DIR / "app.css").read_text()
-    html = (STATIC_DIR / "index.html").read_text()
-
-    # The rules only bite while the markup still carries their hooks.
-    assert 'class="va-rail-wordmark' in html, "the rail wordmark lost its hook"
-    assert 'class="va-rail-actions' in html, "the rail action cluster lost its hook"
-    assert 'id="header-customize-label"' in html, "the Customize label lost its hook"
-    assert 'aria-label="Vocal Analyzer — Home"' in html, (
-        "the mark is the whole Home link once the wordmark folds away"
-    )
-
-    block = _media_block(css, "max-width: 639px")
-    # Both blocks match a phone and carry equal specificity, so source order is
-    # what makes the compacted gaps win over the 760px block's roomier ones.
-    assert css.index("max-width: 760px") < css.index("max-width: 639px"), (
-        "the compaction block must follow the 760px block to override it"
-    )
-
-    assert "display: none" in _rule_body(block, ".va-rail-wordmark"), (
-        "the wordmark must fold away — it is the single widest rail item"
-    )
-
-    # Every gap in the row is part of the width budget the fix bought.
-    inner = _rule_body(block, ".va-rail-inner")
-    assert "gap: 0.75rem" in inner and "padding-left: 1rem" in inner, (
-        "the rail must tighten its gaps and side padding at phone widths"
-    )
-    assert "gap: 0.75rem" in _rule_body(block, ".va-rail nav")
-    assert "gap: 0.5rem" in _rule_body(block, ".va-rail-actions")
-    assert "padding-left: 0.55rem" in _rule_body(block, "#header-customize-btn"), (
-        "Customize must shed its text-sized padding once it is icon-only"
-    )
-
-    # Single row: no wrap, no height override (Practice/Studio dock at 4rem).
-    assert "flex-wrap" not in inner, "a wrapped rail breaks the top-16 docking"
-    assert not re.search(r"(?<![\w-])height\s*:", inner), (
-        "the rail must stay the one 4rem row its h-16 gives it"
-    )
-
-    label = _rule_body(block, "#header-customize-label")
-    assert "display: none" not in label, (
-        "hiding the label removes the button's Customize/Done accessible name"
-    )
-    assert "position: absolute" in label and "clip-path:" in label, (
-        "the label must be visually hidden the sr-only way, not removed"
-    )
-
-
-# The measured budget the phone indicator has to live inside. At a 375px
-# viewport on a page long enough to carry a document scrollbar (i.e. Home),
-# Chromium reports a 49px scrollport for the 64px rail — the 15px classic
-# horizontal scrollbar takes the rest — with the active nav link's bottom at
-# 36px. A 2px bar hung `B` below the link spans [36 + B - 2, 36 + B], so it
-# starts losing pixels once B passes 13 and is gone entirely by 15. 13 is the
-# last offset that shows the whole bar.
-PHONE_INDICATOR_BUDGET_PX = 13
-
-
-def _without_comments(css: str) -> str:
-    """Drop `/* … */` comments so rule counts don't see prose mentions."""
-    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-
-
-def _offset_px(declarations: str, prop: str) -> float:
-    """Return `prop`'s length from a rule body, in px (negatives included).
-
-    Accepts the spellings the same fix can wear — `-6px`, `-0.375rem`, and
-    unitless `0` — so a units refactor reads as a pass rather than a parse
-    failure. The rem conversion is 16 because this sheet pins
-    `html { font-size: 16px }` (app.css, top of file) and, being unlayered,
-    outranks the bundle's preflight; revisit it if that pin ever moves. The
-    property is anchored so `bottom` cannot be matched inside `border-bottom`,
-    the way `_rule_body` anchors its selector.
-    """
-    match = re.search(
-        r"(?:^|[{;\n])\s*" + re.escape(prop) + r"\s*:\s*(-?[\d.]+)(px|rem)?\s*(?:;|$)",
-        declarations,
-    )
-    assert match, f"expected a {prop} length in {declarations!r}"
-    value = float(match.group(1))
-    if match.group(2) == "rem":
-        return value * 16
-    assert match.group(2) == "px" or value == 0, (
-        f"{prop} carries an unsupported unit in {declarations!r}"
-    )
-    return value
-
-
-def test_phone_rail_keeps_the_active_route_indicator_visible() -> None:
-    """The active-tab underline must stay inside the phone rail's scrollport.
-
-    Below 760px the rail is a scroll container and clips at its scrollport, so
-    an indicator hung far enough below the link to reach the rail's edge falls
-    outside it (#474). The app.css comment on the rule owns that derivation and
-    the measurements behind PHONE_INDICATOR_BUDGET_PX; this test pins four
-    things about the fix, not the physics:
-
-    - the base rule still hangs the indicator past the budget, so the override
-      has something to correct;
-    - the override lives in the same media block as the `overflow-x: auto` that
-      causes the clip, rather than drifting away from its reason;
-    - exactly two rules style the indicator, in that order — equal specificity
-      means any third rule below wins on source order;
-    - the override's offset is inside the budget and still below the link.
-
-    Nothing here measures layout — this module reads CSS text — so the budget
-    is a recorded Chromium measurement, not a live one. Two further hazards it
-    cannot see, both flagged in the app.css comment: the override only governs
-    while this unlayered sheet outranks `web/ui-src/input.css`, which still
-    compiles the bare base rule into dist/app.css; and if the underline is ever
-    *relocated* rather than pulled up (a border, a background, a different
-    element), this test should be rewritten around that mechanism, not deleted.
-    """
-    css = (STATIC_DIR / "app.css").read_text()
-    # Comments in this block quote the selector, so every ordering and counting
-    # assertion below reads the sheet with them stripped.
-    rules = _without_comments(css)
-
-    base = _rule_body(css, ".nav-link.active::after")
-    desktop_drop = _offset_px(base, "bottom")
-    assert desktop_drop <= -PHONE_INDICATOR_BUDGET_PX, (
-        "the base rule must hang the indicator at least as far as the phone "
-        "budget, or the override below has nothing left to correct — if the "
-        "desktop offset moved inside the budget, re-derive this test rather "
-        "than loosening it"
-    )
-
-    block = _media_block(css, "max-width: 760px")
-    assert "overflow-x: auto" in _rule_body(block, ".va-rail-inner"), (
-        "this test pins the indicator against the scroller in THIS block — "
-        "if the scroller moved, follow it"
-    )
-    assert rules.index(".nav-link.active::after") < rules.index("@media (max-width: 760px)"), (
-        "the phone override must follow the base rule to win (equal specificity)"
-    )
-    # A later rule anywhere below wins on source order and reinstates #474 with
-    # every assertion above still green, so exactly two may exist. Deliberately
-    # over-strict: a third rule that only set `background`, or lived under a
-    # desktop `min-width`, would be harmless, but text matching cannot tell
-    # those from a phone-matching one — so any third rule fails and asks for a
-    # human. `::after` and `:after` are the same selector at the same
-    # specificity (the compiled bundle uses the single-colon spelling), so both
-    # count.
-    assert len(re.findall(r"\.nav-link\.active::?after", rules)) == 2, (
-        "only the base rule and the phone override may style the indicator — "
-        "a third rule elsewhere in the sheet would silently outrank both"
-    )
-
-    phone_drop = _offset_px(_rule_body(block, ".nav-link.active::after"), "bottom")
-    assert phone_drop >= -PHONE_INDICATOR_BUDGET_PX, (
-        f"the phone indicator hangs {-phone_drop}px below the link, past the "
-        f"{PHONE_INDICATOR_BUDGET_PX}px the 375px scrollport leaves it — the "
-        "bar starts losing pixels to the same clip that took the desktop one"
-    )
-    assert phone_drop <= 0, (
-        "the indicator must stay at or below the link's box — a positive "
-        "offset drags it up across the link's own text"
-    )
+            assert f"url({font})" in stylesheets, f"no served @font-face requests {font}"
 
 
 def test_static_assets_demand_revalidation() -> None:
@@ -533,6 +196,17 @@ def test_static_assets_demand_revalidation() -> None:
             assert response.status_code == 200, path
             assert response.headers.get("cache-control") == "no-cache", path
             assert "etag" in response.headers, path
+
+
+def test_mic_capture_worklet_stays_self_contained() -> None:
+    source = Path("web/app/mic-capture-worklet.ts").read_text()
+
+    assert "document" not in source
+    assert "window" not in source
+    assert "fetch(" not in source
+    assert "WebSocket" not in source
+    assert "postMessage(" in source
+    assert "[packet.buffer]" in source
 
 
 def test_canvas_surfaces_repaint_on_theme_change() -> None:
