@@ -23,8 +23,8 @@ def test_chips_are_additive_dom_over_the_transcript() -> None:
 
 
 def test_app_renders_and_clears_phrase_chips() -> None:
-    source = (STATIC_DIR / "app.js").read_text()
+    source = Path("web/app/studio/app.ts").read_text()
 
-    assert "window.VocalAnalyzerPhraseChips.render(result)" in source
+    assert "phraseChips.render(result)" in source
     # Cleared on teardown so a stale read never lingers under the next take.
-    assert "window.VocalAnalyzerPhraseChips.clear()" in source
+    assert "phraseChips.clear()" in source

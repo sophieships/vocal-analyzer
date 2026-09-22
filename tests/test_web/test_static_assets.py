@@ -193,7 +193,7 @@ def test_practice_transport_lives_in_the_sticky_bar() -> None:
     """Start must never land below the fold — a Start you must scroll to is a
     Start that doesn't get pressed. The transport (status · Stop · Start) sits
     inside the sticky practice bar, so no viewport needs a reorder hack."""
-    practice_js = (STATIC_DIR / "practice.js").read_text()
+    practice_js = Path("web/app/practice.ts").read_text()
 
     assert "practice-transport" in practice_js
     bar = practice_js[practice_js.index('class: "practice-bar') :]
@@ -295,7 +295,7 @@ def test_font_faces_avoid_the_swap_reflow() -> None:
 
 
 def test_mic_capture_worklet_stays_self_contained() -> None:
-    source = (STATIC_DIR / "mic-capture-worklet.js").read_text()
+    source = Path("web/app/mic-capture-worklet.ts").read_text()
 
     assert "document" not in source
     assert "window" not in source
