@@ -687,6 +687,7 @@
         "kind": "sovte_warmup",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "warmup",
         "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
         "targets": [
@@ -709,6 +710,7 @@
         "kind": "constant_pitch",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "drill",
         "summary": "Hold a steady pitch near your recent median.",
         "targets": [
@@ -731,6 +733,7 @@
         "kind": "pitch_glide",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "drill",
         "summary": "Glide across your recent comfortable pitch span.",
         "targets": [
@@ -753,6 +756,7 @@
         "kind": "pitch_stair",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "drill",
         "summary": "Step between low, middle, and high targets.",
         "targets": [
@@ -787,6 +791,7 @@
         "kind": "chant",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "drill",
         "summary": "Keep the tone narrow around your recent pitch anchor.",
         "targets": [
@@ -809,6 +814,7 @@
         "kind": "intonation",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "drill",
         "summary": "Practice a small phrase-like pitch arc.",
         "targets": [
@@ -839,6 +845,7 @@
         "kind": "resonance_target",
         "metric": "formant_dispersion_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": false,
         "stage_kind": "drill",
         "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
         "targets": [
@@ -861,6 +868,7 @@
         "kind": "phrase_read",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "phrase",
         "summary": "Read a short line aloud, keeping the same brightness you built.",
         "targets": [
@@ -891,6 +899,7 @@
         "kind": "carryover_prompt",
         "metric": "pitch_hz",
         "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
         "stage_kind": "carryover",
         "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
         "targets": [

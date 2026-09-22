@@ -1,0 +1,245 @@
+import catalogData from './catalog.json';
+import { ApplicationError, validate, validateSettings } from './contracts';
+import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
+import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
+import { validatePreferencesPatch } from '../storage/preferences';
+import type { BrowserStore } from '../storage/store';
+import type { AnalysisProvenance } from '../storage/types';
+import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
+
+export interface BrowserContext {
+  store: BrowserStore;
+  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
+  identity: AnalysisProvenance['runtime'];
+  models?: AnalysisProvenance['models'];
+  live?: Pick<ApplicationOperations, 'startLive'>;
+  beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
+  onSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
+  capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
+  metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences']) => Promise<{
+    targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
+  }>;
+  references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
+  dispose?(): void;
+}
+export interface BrowserApplication extends ApplicationOperations {
+  finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<Contracts['JobAccepted']>;
+  dispose(): void;
+}
+const defaults = {
+  config: validate('AppConfig', catalogData.config),
+  catalog: validate('Catalog', catalogData.catalog),
+  profiles: validate('Profiles', catalogData.profiles),
+  preferences: validate('Preferences', catalogData.preferences),
+  exercises: validate('ExerciseLibrary', catalogData.exercises),
+};
+const unavailable = (feature: string): never => { throw new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`); };
+const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
+  ? { code: error.code, message: error.message, details: error.details }
+  : { code: 'ANALYSIS_FAILED', message: error instanceof Error ? error.message : String(error) };
+
+/** Durable original recordings precede claims; worker generations fence every completion. */
+export function createBrowserApplication(context: BrowserContext | Promise<BrowserContext>): BrowserApplication {
+  const owner = crypto.randomUUID();
+  const ready = Promise.resolve(context).then(value => { current = value; return value; });
+  let current: BrowserContext | undefined;
+  let revision: number | undefined;
+  let closed = false;
+  const active = new Map<string, AbortController>();
+  const listeners = new Map<string, Set<(event: JobEvent) => void>>();
+  const progress = new Map<string, Contracts['JobProgress']>();
+  const emit = (id: string, event: JobEvent) => { for (const callback of listeners.get(id) ?? []) callback(event); };
+  async function contextForUse() {
+    if (closed) throw new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
+    return ready;
+  }
+  async function publish(id: string) {
+    try {
+      const job = await (await contextForUse()).store.getJob(id);
+      if (job.status === 'done') emit(id, { type: 'done', jobId: id });
+      else if (job.status === 'error') emit(id, { type: 'error', error: job.error ?? { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' } });
+      else emit(id, { type: 'progress', progress: progress.get(id) ?? { phase: job.status, fraction: 0, message: job.progress ?? job.status, filename: job.filename ?? null } });
+    } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
+  }
+  let unsubscribe: (() => void) | undefined;
+  void ready.then(({store}) => {
+    if (closed) return;
+    void store.listJobs().then(jobs => {for (const job of jobs) if (job.status === 'queued') void run(job.id);});
+    unsubscribe = store.subscribe(change => {
+      if (change.kind === 'jobs') {
+        for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
+      }
+    });
+  }, () => {});
+
+  async function run(id: string): Promise<void> {
+    if (active.has(id) || closed) return;
+    const controller = new AbortController();
+    active.set(id, controller);
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    let claim: Awaited<ReturnType<BrowserStore['claimJob']>> = null;
+    let ctx: BrowserContext | undefined;
+    try {
+      ctx = await contextForUse();
+      claim = await ctx.store.claimJob(id, owner);
+      if (!claim) return;
+      const generation = claim.generation;
+      const {store, runtime} = ctx;
+      heartbeat = setInterval(() => {
+        void store.renewClaim(id, generation, owner).then(owned => {
+          if (!owned) controller.abort();
+        }, () => controller.abort());
+      }, 20_000);
+      let task: AnalysisTask = {
+        jobId: id, requestId: crypto.randomUUID(), generation,
+        file: new File([claim.audio], claim.job.filename ?? 'recording.wav', {type: claim.audio.type}),
+        settings: claim.provenance.settings,
+        config: validate('AppConfig', claim.provenance.config),
+        preferences: validate('Preferences', claim.provenance.profile.preferences),
+      };
+      if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
+      const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
+      const session: Contracts['Session'] = {
+        id, filename: claim.job.filename ?? null, label: claim.job.label ?? null,
+        timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
+        has_audio: true, result,
+      };
+      const saved = await store.completeJob(id, generation, owner, session);
+      if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
+      if (!saved && !controller.signal.aborted) emit(id, {type: 'error', error: {code: 'CLAIM_EXPIRED', message: 'This analysis no longer owns the recording. Retry the saved recording.'}});
+    } catch (error) {
+      if (ctx && claim) {
+        try { await ctx.store.failJob(id, claim.generation, owner, failure(error)); }
+        catch (saveError) { emit(id, { type: 'error', error: failure(saveError) }); }
+      } else emit(id, { type: 'error', error: failure(error) });
+    } finally {
+      clearInterval(heartbeat);
+      active.delete(id);
+      progress.delete(id);
+    }
+  }
+  async function enqueue(file: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
+    validateSettings(settings);
+    const {store, identity, models} = await contextForUse();
+    const config = await operations.getConfig();
+    const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
+    if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
+    const id = crypto.randomUUID();
+    const timestamp = new Date().toISOString();
+    await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings}, error: null}, file,
+      {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: await operations.getPreferences()}, runtime: identity, models: models ?? []});
+    if (mode === 'queued') void run(id);
+    return {job_id: id};
+  }
+  function audioArtifact(blob: Blob): AudioArtifact {
+    const url = URL.createObjectURL(blob);
+    let released = false;
+    return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
+  }
+  const operations: BrowserApplication = {
+    async getCatalog() { return structuredClone(defaults.catalog); },
+    async getProfiles() { return structuredClone(defaults.profiles); },
+    async getConfig() {
+      const ctx = await contextForUse();
+      const stored = await ctx.store.getSetting<Contracts['AppConfig']>('app-config');
+      return validate('AppConfig', {...structuredClone(defaults.config), ...stored, capabilities: ctx.capabilities ? await ctx.capabilities() : defaults.config.capabilities});
+    },
+    async updateConfig(update) {
+      validate('ConfigUpdate', update);
+      const config = await operations.getConfig();
+      if (update.goal_profile != null && !defaults.profiles.profiles.some(profile => profile.key === update.goal_profile)) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
+      if (update.whisper_model != null || update.whisper_backend != null) unavailable('Native transcription settings');
+      if (update.goal_profile != null) {config.goal_profile = update.goal_profile; config.analysis_settings.goal_profile = validateSettings({goal_profile: update.goal_profile}).goal_profile;}
+      if (update.show_classification != null) config.show_classification = update.show_classification;
+      await (await contextForUse()).store.putSetting('app-config', config);
+      return config;
+    },
+    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, optional: (await operations.getConfig()).capabilities}; },
+    async getPreferences() {
+      const snapshot = await (await contextForUse()).store.getPreferences();
+      revision = snapshot.revision;
+      return {...structuredClone(defaults.preferences), ...snapshot.value};
+    },
+    async patchPreferences(patch) {
+      validatePreferencesPatch(patch);
+      if (revision === undefined) await operations.getPreferences();
+      const result = await (await contextForUse()).store.patchPreferences(patch, revision!);
+      revision = result.revision;
+      return {...structuredClone(defaults.preferences), ...result.value};
+    },
+    async getTargets() {
+      const ctx = await contextForUse();
+      return (await ctx.metadata(await operations.getConfig(), await operations.getPreferences())).targets;
+    },
+    async getExercises() {
+      const ctx = await contextForUse();
+      return (await ctx.metadata(await operations.getConfig(), await operations.getPreferences())).exercises;
+    },
+    async listSessions() {
+      const {store} = await contextForUse();
+      const sessions = await store.listSessions();
+      const targets = await operations.getTargets();
+      const jobs = await store.listJobs();
+      return {items: sessions.map(session => ({
+        id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
+        duration_seconds: session.result.analysis.audio_info.duration_seconds,
+        headlines: Object.fromEntries(['f0', 'formant_dispersion', 'pitch_expressiveness'].map(key => [key, session.result.metrics?.find(metric => metric.key === key)?.value ?? null])),
+        analysis_method_version: session.result.analysis.analysis_method_version ?? '1',
+      })), next_cursor: null,
+      errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};
+    },
+    async getSession(id) {
+      const ctx = await contextForUse();
+      const session = await ctx.store.getSession(id);
+      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: await operations.getPreferences()})};
+    },
+    async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
+    async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
+    async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
+    async exportSession(id) { return new Blob([JSON.stringify(await operations.getSession(id), null, 2)], {type: 'application/json'}); },
+    startAnalysis(file, settings) { return enqueue(file, settings); },
+    finalizeRecording(file, settings, mode, label) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null); },
+    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label); },
+    async submitHeldJob(id) { const {store} = await contextForUse(); const job = await store.getJob(id); if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id); void run(id); return {job_id: id}; },
+    async getJob(id) { return (await contextForUse()).store.getJob(id); },
+    watchJob(id, callback) {
+      let callbacks = listeners.get(id); if (!callbacks) {callbacks = new Set(); listeners.set(id, callbacks);} callbacks.add(callback);
+      void publish(id);
+      return {close() {callbacks.delete(callback); if (!callbacks.size) listeners.delete(id);}};
+    },
+    async cancelJob(id) {const ctx = await contextForUse(); await ctx.store.cancelJob(id); active.get(id)?.abort(); ctx.runtime.cancel(id);},
+    startLive(config, callback, finalize, settings): LiveCapture {
+      if (!current) throw new ApplicationError('APPLICATION_LOADING', 'The browser application is still loading.');
+      if (!current.live) return unavailable('Live analysis');
+      return current.live.startLive(config, callback, finalize, settings);
+    },
+    async listPracticeRecords() { return {items: await (await contextForUse()).store.listPracticeRecords()}; },
+    async createPracticeRecord(record) {
+      validate('PracticeRecordCreate', record);
+      if ((record.target_low == null) !== (record.target_high == null)
+        || (record.target_low != null && record.target_high! <= record.target_low)
+        || (record.percent_in_target == null) !== (record.target_low == null)) throw new ApplicationError('PRACTICE_INVALID', 'Target bounds and the in-target score must be provided together.');
+      const value = validate('PracticeRecord', {
+        duration_seconds: record.duration_seconds, id: record.record_id ?? crypto.randomUUID(), timestamp: new Date().toISOString(), retention_dropped_count: 0,
+        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','dispersion_estimator','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id'].map(key => [key, record[key as keyof typeof record] ?? null])),
+      });
+      return (await contextForUse()).store.createPracticeRecord(value);
+    },
+    async deletePracticeRecord(id) { await (await contextForUse()).store.deletePracticeRecord(id); },
+    async listReferences() {const ctx = await contextForUse(); return ctx.references ? ctx.references.listReferences() : {references: []};},
+    async createReference(name, file) { const ctx = await contextForUse(); return ctx.references ? ctx.references.createReference(name, file) : unavailable('Speaker enrollment'); },
+    async deleteReference(name) { const ctx = await contextForUse(); if (!ctx.references) return unavailable('Speaker enrollment'); await ctx.references.deleteReference(name); },
+    async similarityTrajectory(reference) {const ctx = await contextForUse(); return ctx.references ? ctx.references.similarityTrajectory(reference) : unavailable('Speaker similarity');},
+    async authStatus() {return {required: false};}, async checkAuth() {return {ok: true};},
+    async getDocsLinks() {return validate('DocsLinks', catalogData.docs_links);},
+    async getEvidenceStatus() {return validate('EvidenceCatalog', catalogData.evidence);},
+    async getBenchmarkHistory() {return unavailable('Native benchmark history');},
+    async getBenchmarkRun() {return unavailable('Native benchmark history');},
+    async getBenchmarkResults() {return unavailable('Native benchmark results');},
+    async getBenchmarkPerformance() {return unavailable('Native benchmark performance');},
+    async getBenchmarkTolerances() {return unavailable('Native benchmark tolerances');},
+    async compareBenchmarks() {return unavailable('Native benchmark comparison');},
+    dispose() {closed = true; unsubscribe?.(); for (const controller of active.values()) controller.abort(); current?.runtime.dispose(); current?.dispose?.(); listeners.clear();},
+  };
+  return operations;
+}

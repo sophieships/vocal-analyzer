@@ -222,10 +222,20 @@ export type WhisperModel1 = string | null;
 export type Cue = string;
 export type DurationS = number;
 export type Id = string;
-export type Kind = string;
-export type Metric = string;
+export type Kind =
+  | "constant_pitch"
+  | "pitch_glide"
+  | "pitch_stair"
+  | "chant"
+  | "intonation"
+  | "resonance_target"
+  | "sovte_warmup"
+  | "phrase_read"
+  | "carryover_prompt";
+export type Metric = "pitch_hz" | "formant_dispersion_hz";
 export type SchemaVersion = string;
-export type StageKind = string;
+export type ScoringEnabled = boolean;
+export type StageKind = "warmup" | "drill" | "phrase" | "carryover";
 export type Summary = string;
 export type TimeS = number;
 export type Value1 = number;
@@ -244,7 +254,7 @@ export type Rationale = string;
 export type SchemaVersion2 = string;
 export type DurationS1 = number;
 export type ExerciseId = string;
-export type StageKind1 = string;
+export type StageKind1 = "warmup" | "drill" | "phrase" | "carryover";
 export type Title1 = string;
 export type Stages = SessionStageView[];
 export type Title2 = string;
@@ -355,7 +365,7 @@ export type Kind1 =
   | "carryover_prompt";
 export type Metric1 = "pitch_hz" | "formant_dispersion_hz";
 export type SchemaVersion3 = string;
-export type ScoringEnabled = boolean;
+export type ScoringEnabled1 = boolean;
 export type StageKind5 = "warmup" | "drill" | "phrase" | "carryover";
 export type Summary1 = string;
 export type TimeS1 = number;
@@ -1278,6 +1288,7 @@ export interface ExerciseDefinitionView {
   kind: Kind;
   metric: Metric;
   schema_version: SchemaVersion;
+  scoring_enabled?: ScoringEnabled;
   stage_kind: StageKind;
   summary: Summary;
   targets: Targets;
@@ -1552,7 +1563,7 @@ export interface ExerciseDefinition {
   kind: Kind1;
   metric: Metric1;
   schema_version?: SchemaVersion3;
-  scoring_enabled?: ScoringEnabled;
+  scoring_enabled?: ScoringEnabled1;
   stage_kind?: StageKind5;
   summary?: Summary1;
   targets: Targets1;
