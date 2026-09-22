@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
+import { memoryLocks } from './web-locks-fixture';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
@@ -12,7 +13,7 @@ const report = validate('AnalysisReport', {
   analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
   timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
 });
-async function setup() {
+async function setup(locks: LockManager | null = memoryLocks()) {
   const files = new Map<string, Blob>();
   const blobs: BlobRepository = {
     async put(id, blob) {files.set(id, blob);},
@@ -21,7 +22,7 @@ async function setup() {
     async keys() {return [...files.keys()];},
   };
   let now = 1000;
-  const options = {indexedDB: new IDBFactory(), blobs, channel: null, now: () => now};
+  const options = {indexedDB: new IDBFactory(), blobs, channel: null, locks, now: () => now};
   const store = await openBrowserStore(options);
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
@@ -110,8 +111,8 @@ test('an analysis whose lease lapsed without a takeover saves its result', async
   app.dispose(); context.store.close();
 });
 
-test('an analysis taken over by another tab reports the stored outcome instead of an expired claim', async () => {
-  const {context, options, advance} = await setup();
+test('without Web Locks, an analysis taken over by another tab reports the stored outcome instead of an expired claim', async () => {
+  const {context, options, advance} = await setup(null);
   const other = await openBrowserStore(options);
   let finish!: () => void;
   const started = new Promise<void>(resolve => {

@@ -115,6 +115,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       } else emit(id, { type: 'error', error: failure(error) });
     } finally {
       clearInterval(heartbeat);
+      await claim?.release();
       active.delete(id);
       progress.delete(id);
     }
