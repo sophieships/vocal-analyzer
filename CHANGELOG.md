@@ -5,20 +5,43 @@
 Everything since the `v0.2.0` release (PRs ~#257–#427). The headline is a
 full front-end redesign into four hash-routed surfaces, a coached practice
 loop, live microphone feedback, and an installable PWA, on top of a steady
-stream of realtime-performance, correctness, and CI hardening work. Grouped
-by theme rather than one line per PR.
+stream of realtime-performance, correctness, and CI hardening work. The
+front-end was then converted to Vite and strict TypeScript, and the same UI
+now also builds as a static browser product that analyzes on the user's
+device. Grouped by theme rather than one line per PR.
+
+### Vite/TypeScript front-end and browser product
+
+- Convert the front-end to strict TypeScript ES modules under `web/app/`,
+  built by Vite into `src/vocal_analyzer/web/build/` (`make web-build`),
+  which FastAPI, the wheel and Docker serve. This replaces the
+  window-global script modules.
+- Route every surface through one typed `ApplicationOperations` interface
+  with contracts generated from the Python models; the build mode selects the
+  HTTP adapter (local server) or the browser adapter.
+- Add the browser product: the shared Python analysis pipeline runs in a Web
+  Worker on Pyodide with a pinned, source-built WASM Parselmouth/Praat
+  runtime; sessions, recordings and preferences persist in IndexedDB and OPFS
+  with `.vab` backup export and import; Practice runs the streaming analysis
+  in the same worker.
+- Replace the classic app-shell service worker with a package service worker
+  that installs hash-verified runtime packages and the app shell for offline
+  use, and assemble immutable Cloudflare Pages releases with source and
+  license delivery (`docs/deploy/browser-pages-release.md`).
+- Browser/native parity is not yet a passing gate: native arm64 macOS differs
+  from x86_64 and the WASM build on a voicing boundary (#595, #596).
 
 ### Four-surface UI redesign (#302–#325, #340, #344, #349–#357, #405)
 
-- Replace the single Analyzer/Benchmarks dashboard with a buildless
-  vanilla-JS single-page app across four hash-routed surfaces — **Home**
+- Replace the single Analyzer/Benchmarks dashboard with a single-page app
+  across four hash-routed surfaces — **Home**
   (`#home`), **Studio / Analyze** (`#analyze`), **Practice** (`#practice`),
   and **Settings** (`#settings`) — with SPA routing, a shared top rail, and
   a redesigned gender-spectrum app icon.
 - Build the front-end on a Tailwind v4 design system compiled to a committed
   CSS bundle: tokens, light/dark theming, component styles, and web fonts
   (documented in `docs/design/design-system.md`).
-- Drive Home from a block registry (`descriptors.js`): hero verdict, progress
+- Drive Home from a block registry (`descriptors.ts`): hero verdict, progress
   trend chart, standing strip, recordings/sessions list, and a monthly
   consistency read, with a **Customize** layout mode to reorder, hide, add,
   or swap blocks per surface.
@@ -84,12 +107,13 @@ by theme rather than one line per PR.
 - Ship a minimal, robust app-shell **service worker** (#425): navigations and
   static assets are network-first with a versioned offline cache; `/api/*`,
   the WS upgrade, and cross-origin requests always bypass; an offline cold
-  launch renders an app card instead of a browser error page.
+  launch renders an app card instead of a browser error page. (Replaced by
+  the package service worker; see the browser product section.)
 
 ### Gender-coding display model & preferences (#383, #321, #419)
 
 - Make gender coding a **display-only** choice resolved client-side
-  (`gender-prefs.js`): a per-surface `surface_display` override falls back to
+  (`gender-prefs.ts`): a per-surface `surface_display` override falls back to
   the global `show_classification` default, and the Settings global switch
   resets per-page overrides. Web session reads always carry classification;
   the CLI still honors its own config flag.
