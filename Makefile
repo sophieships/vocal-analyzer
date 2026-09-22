@@ -65,7 +65,9 @@ dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
 ## Personal server — run natively at login, reach it from your other devices
 
 .PHONY: service-install
-service-install: web-build ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
+service-install: ## Install or update + (re)start the login service: npm ci, frontend build, native serve on 127.0.0.1:8642
+	$(MAKE) web-install
+	$(MAKE) web-build
 	scripts/install_service.sh
 
 .PHONY: service-uninstall

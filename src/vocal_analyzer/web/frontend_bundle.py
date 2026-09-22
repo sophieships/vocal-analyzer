@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 BUNDLE_DIR = Path(__file__).parent / "build"
@@ -88,3 +89,11 @@ def source_checkout_root() -> Path | None:
         return CHECKOUT_ROOT
     return None
 
+
+if __name__ == "__main__":
+    # Preflight for scripts/install_service.sh: report the problem before the
+    # service manager starts a server that would exit at startup.
+    try:
+        check_frontend_bundle(BUNDLE_DIR, source_checkout_root())
+    except FrontendBundleError as exc:
+        sys.exit(str(exc))

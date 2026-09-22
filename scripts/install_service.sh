@@ -4,11 +4,17 @@
 # macOS uses a launchd user agent; Linux uses a systemd --user unit.
 #
 # The service runs the venv's console script directly (not `uv run`) so a
-# lockfile drift can never trigger a dependency re-sync inside the supervisor;
-# after `git pull` or dependency changes, run `make sync` and then
-# `make service-install` again (the installer is idempotent).
+# lockfile drift can never trigger a dependency re-sync inside the supervisor.
+# It serves the frontend bundle in src/vocal_analyzer/web/build, which is not
+# committed and must be built with Node.js 22.12+ and npm. The server refuses
+# to start when that bundle is missing or older than the frontend sources, so
+# restarting the service after `git pull` is not enough: run `make sync` and
+# then `make service-install` again. That target installs the npm packages,
+# builds the bundle and then runs this script (the installer is idempotent).
 #
-# Usage:  scripts/install_service.sh [--uninstall]
+# Usage:  make service-install      (or scripts/install_service.sh after
+#                                    `make web-install web-build`)
+#         scripts/install_service.sh --uninstall
 set -euo pipefail
 
 LABEL="com.vocal-analyzer.serve"
@@ -66,6 +72,14 @@ fi
 if ! import_err="$("$REPO_ROOT/.venv/bin/python" -c "import uvicorn, fastapi" 2>&1)"; then
     echo "Web dependencies missing or broken in .venv — run 'make sync'. Details:" >&2
     printf '%s\n' "$import_err" >&2
+    exit 1
+fi
+
+# The server exits at startup without a current frontend bundle; report that
+# here instead of leaving the service manager to restart it in a loop.
+if ! bundle_err="$("$REPO_ROOT/.venv/bin/python" -m vocal_analyzer.web.frontend_bundle 2>&1)"; then
+    printf '%s\n' "$bundle_err" >&2
+    echo "'make service-install' builds the frontend before installing the service." >&2
     exit 1
 fi
 
