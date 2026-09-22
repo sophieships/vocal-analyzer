@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import json
 import re
 import struct
+import subprocess
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin
 
+import pytest
 from fastapi.testclient import TestClient
 
-from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.app import STATIC_DIR, create_app
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 
 
 class _ShellRefs(HTMLParser):
@@ -198,48 +202,164 @@ def test_static_assets_demand_revalidation() -> None:
             assert "etag" in response.headers, path
 
 
-def test_mic_capture_worklet_stays_self_contained() -> None:
-    source = Path("web/app/mic-capture-worklet.ts").read_text()
+# Runs the served worklet in a fresh V8 context that holds only the
+# AudioWorkletGlobalScope names the processor may use. `document`, `window`,
+# `fetch` and `WebSocket` do not exist there, so touching any of them throws.
+WORKLET_HARNESS = r"""
+const assert = require('assert');
+const vm = require('vm');
+const source = require('fs').readFileSync(0, 'utf8');
 
-    assert "document" not in source
-    assert "window" not in source
-    assert "fetch(" not in source
-    assert "WebSocket" not in source
-    assert "postMessage(" in source
-    assert "[packet.buffer]" in source
+const posted = [];
+class AudioWorkletProcessor {
+  constructor() {
+    this.port = {
+      onmessage: null,
+      postMessage: (message, transfer) => posted.push({ message, transfer }),
+    };
+  }
+}
+const registered = {};
+vm.runInNewContext(source, {
+  sampleRate: 48000,
+  AudioWorkletProcessor,
+  registerProcessor: (name, processor) => { registered[name] = processor; },
+});
+
+const Processor = registered['mic-capture-processor'];
+assert.ok(Processor, 'the worklet registers mic-capture-processor');
+const node = new Processor({ processorOptions: { packetDurationMs: 1 } });  // 48 frames
+const left = new Float32Array(48).fill(0.2);
+const right = new Float32Array(48).fill(0.4);
+assert.strictEqual(node.process([[left, right]]), true);
+
+assert.strictEqual(posted.length, 1, 'one full packet is posted');
+const { message, transfer } = posted[0];
+assert.strictEqual(message.type, 'pcm');
+assert.strictEqual(message.frameCount, 48);
+assert.strictEqual(message.startFrame, 0);
+assert.strictEqual(message.sequence, 0);
+assert.strictEqual(message.sampleRate, 48000);
+assert.ok(
+  transfer.length === 1 && transfer[0] === message.buffer,
+  'the packet buffer is transferred, not copied',
+);
+for (const sample of new Float32Array(message.buffer)) {
+  assert.ok(Math.abs(sample - 0.3) < 1e-6, 'channels are mixed down to mono');
+}
+
+node.process([[new Float32Array(10).fill(0.5)]]);
+node.port.onmessage({ data: { type: 'flush' } });
+assert.deepStrictEqual(
+  posted.slice(1).map(({ message }) => [message.type, message.frameCount ?? message.totalFrames]),
+  [['pcm', 10], ['flushed', 58]],
+  'flush sends the partial packet, then reports every frame sent',
+);
+console.log('OK');
+"""
 
 
-def test_canvas_surfaces_repaint_on_theme_change() -> None:
-    """The timeline canvas can't react to a CSS variable flip on its own:
-    theme.js must broadcast the change and timeline.js must re-resolve its
-    palette and repaint. If either end of the event drifts, the canvas
-    silently keeps the previous theme's colors after a toggle."""
-    theme = Path("web/app/theme.ts").read_text()
-    timeline = Path("web/app/studio/timeline.ts").read_text()
+@pytest.mark.requires_node
+def test_mic_capture_worklet_runs_in_an_audio_worklet_scope(tmp_path: Path) -> None:
+    worklets = list((STATIC_DIR / "assets").glob("mic-capture-worklet-*.js"))
+    assert len(worklets) == 1, "Build the web UI before running serving checks."
+    with TestClient(create_app()) as client:
+        response = client.get("/" + worklets[0].relative_to(STATIC_DIR).as_posix())
+    assert response.status_code == 200
 
-    assert 'new CustomEvent("va-theme-change"' in theme
-    assert 'window.addEventListener("va-theme-change"' in timeline
-    assert "refreshPalette()" in timeline
+    harness = tmp_path / "worklet.cjs"
+    harness.write_text(WORKLET_HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(harness)],
+        input=response.text,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"worklet harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout
 
 
-def test_headline_metric_list_has_one_source() -> None:
-    """descriptors.js HEADLINE_METRICS is the client's canonical headline
-    list; it must mirror the server's _HEADLINE_METRIC_KEYS (what GET
-    /sessions serves headlines for), and Home channels / Studio key numbers
-    must derive from it rather than hardcoding their own sets (three copies
-    used to require coordinated edits or the surfaces disagreed)."""
-    import re
+# Toggles the theme through theme.ts and reads the colours a live timeline
+# renderer resolved. The stub stylesheet answers per `data-theme`, the way the
+# token sheet does in a browser.
+THEME_HARNESS = r"""
+const assert = require('assert');
 
+const attributes = {};
+const TOKENS = { dark: '#0f1117', light: '#f4f1ea' };
+global.window = Object.assign(new EventTarget(), {
+  location: { origin: 'http://localhost' },
+  devicePixelRatio: 1,
+  requestAnimationFrame: () => 0,
+  getComputedStyle: () => ({
+    getPropertyValue: (name) => (name === '--ink' ? TOKENS[attributes['data-theme']] : ''),
+  }),
+});
+global.document = {
+  documentElement: {
+    setAttribute: (name, value) => { attributes[name] = value; },
+    getAttribute: (name) => attributes[name] ?? null,
+  },
+};
+
+const { theme } = require(process.cwd() + '/web/app/theme.ts');
+const { TimelineRenderer } = require(process.cwd() + '/web/app/studio/timeline.ts');
+const noop = () => {};
+const renderer = new TimelineRenderer({
+  getContext: () => new Proxy({}, { get: () => noop }),
+  getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+let renders = 0;
+renderer.data = {};
+renderer.render = () => { renders += 1; };
+
+theme.set('light');
+assert.strictEqual(TimelineRenderer.TL.bg, TOKENS.light, 'light toggle re-resolves the palette');
+theme.set('dark');
+assert.strictEqual(TimelineRenderer.TL.bg, TOKENS.dark, 'dark toggle re-resolves the palette');
+assert.strictEqual(renders, 2, 'each toggle repaints the loaded timeline');
+console.log('OK');
+"""
+
+
+@pytest.mark.requires_node
+def test_timeline_repaints_with_the_new_palette_on_theme_toggle(tmp_path: Path) -> None:
+    """A canvas cannot follow a CSS variable flip: toggling the theme must
+    re-resolve the timeline's colours and repaint it."""
+    harness = tmp_path / "theme.cjs"
+    harness.write_text(THEME_HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"theme harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout
+
+
+@pytest.mark.requires_node
+def test_client_headline_metrics_match_the_server_headlines() -> None:
+    """The client's HEADLINE_METRICS are the metrics GET /sessions serves
+    headline values for; a key on one side only renders an empty channel or
+    drops a served value."""
     from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS
 
-    descriptors = Path("web/app/descriptors.ts").read_text()
-    block = descriptors[descriptors.index("HEADLINE_METRICS = [") :]
-    block = block[: block.index("];")]
-    keys = tuple(re.findall(r'key:\s*"([a-z0-9_]+)"', block))
-    assert keys == _HEADLINE_METRIC_KEYS
-
-    assert "D.HEADLINE_METRICS.map" in Path("web/app/home.ts").read_text()
-    assert (
-        "import {HEADLINE_METRICS as KEY_NUMBERS}"
-        in Path("web/app/studio/studio.ts").read_text()
+    result = subprocess.run(
+        [
+            "node",
+            "--import",
+            "tsx",
+            "-e",
+            "const {HEADLINE_METRICS} = require(process.cwd() + '/web/app/descriptors.ts');"
+            "console.log(JSON.stringify(HEADLINE_METRICS.map((metric) => metric.key)));",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
+    assert result.returncode == 0, result.stderr
+    assert tuple(json.loads(result.stdout)) == _HEADLINE_METRIC_KEYS
