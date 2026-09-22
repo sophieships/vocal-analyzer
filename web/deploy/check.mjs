@@ -20,7 +20,12 @@ async function response(path) {
   assert.equal(result.headers.get('cross-origin-embedder-policy'), 'require-corp', `${path}: COEP`);
   assert.equal(result.headers.get('cross-origin-resource-policy'), 'same-origin', `${path}: CORP`);
   assert.equal(result.headers.get('x-content-type-options'), 'nosniff', `${path}: nosniff`);
-  if (path.endsWith('.wasm')) assert.match(result.headers.get('content-type') || '', /^application\/wasm/);
+  const mediaType = result.headers.get('content-type') || '';
+  if (path.endsWith('.wasm')) assert.match(mediaType, /^application\/wasm/);
+  if (/\.m?js$/.test(path)) assert.match(mediaType, /^(text|application)\/javascript/);
+  if (path.endsWith('.css')) assert.match(mediaType, /^text\/css/);
+  if (path.endsWith('.json')) assert.match(mediaType, /^application\/(json|manifest\+json)/);
+  if (path.endsWith('.woff2')) assert.match(mediaType, /^font\/woff2/);
   if (/^\/(runtime|sources|assets)\//.test(path)) assert.match(result.headers.get('cache-control') || '', /immutable/);
   if (['/', '/release.json', '/sw.js', '/delivery.json'].includes(path)) assert.match(result.headers.get('cache-control') || '', /no-cache/);
   return result;
