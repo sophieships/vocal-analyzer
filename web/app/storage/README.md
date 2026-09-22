@@ -19,7 +19,7 @@ Saved sessions reuse the generated `Session`, `AnalysisReport`, and `AnalysisSet
 3. UTF-8 JSON `{body, sha256}`. `body` is the serialized manifest string, and `sha256` hashes its exact UTF-8 bytes.
 4. Contiguous artifact bytes in manifest order.
 
-The manifest contains `format: "vocal-analyzer-backup"`, `version: 1`, sessions with provenance/audio references, preferences, all JSON settings, and artifacts with identity, byte length, media type, and SHA-256. Backups contain personal recordings and should be stored privately. Downloaded model packages can be installed again and are excluded from backups.
+The manifest contains `format: "vocal-analyzer-backup"`, `version: 1`, sessions with provenance/audio references, preferences, JSON settings, and artifacts with identity, byte length, media type, and SHA-256. A full backup contains all preferences and settings. A selective export (`exportArchive(ids)`) contains only the selected sessions, their audio and their speaker vectors; its preferences are the empty default and it has no other settings. Backups contain personal recordings and should be stored privately. Downloaded model packages can be installed again and are excluded from backups.
 
 SHA-256 validation reads one artifact into memory at a time; the 128 MiB per-artifact limit bounds its byte-buffer allocation. The real-browser release matrix must measure peak memory before raising this limit.
 

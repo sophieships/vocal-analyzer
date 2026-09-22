@@ -383,3 +383,19 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
   assert.deepEqual([...blobs.files.keys()].sort(), files);
   rebuilt.close();
 });
+
+test('selective export carries only the selected recordings and their speaker vectors', async () => {
+  const source = await setup();
+  await saved(source.store, 'one');
+  await saved(source.store, 'two');
+  await source.store.putSetting('speaker-embeddings', [{ session_id: 'one', speaker: { embedding: [1] } }, { session_id: 'two', speaker: { embedding: [2] } }]);
+  await source.store.putSetting('speaker-references', [{ name: 'me', speaker: { embedding: [3] } }]);
+  await source.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 0);
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive(['two'])), { imported: 1, skipped: 0 });
+  assert.deepEqual((await target.store.listSessions()).map(row => row.id), ['two']);
+  assert.deepEqual(await target.store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [2] } }]);
+  assert.equal(await target.store.getSetting('speaker-references'), undefined);
+  assert.deepEqual((await target.store.getPreferences()).value, { schema_version: 2 });
+  source.store.close(); target.store.close();
+});

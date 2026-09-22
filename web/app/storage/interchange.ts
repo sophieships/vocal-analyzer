@@ -16,6 +16,7 @@ interface Manifest {
   settings: Array<{ key: string; value: unknown }>;
   artifacts: Artifact[];
 }
+const EMBEDDINGS_KEY = 'speaker-embeddings';
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
 export async function sha256(blob: Blob): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -39,10 +40,19 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
     const selected = ids ? sessions.filter(row => ids.includes(row.session.id)) : sessions;
     if (ids && new Set(ids).size !== selected.length) throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
-    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
     const settingsStore = tx.objectStore('settings');
+    const settings: Manifest['settings'] = [];
+    if (ids) {
+      // A selective export carries only data about the selected recordings: their rows, audio and
+      // speaker vectors. Preferences, app config, speaker references and practice history belong to
+      // the whole profile and are exported only by a full backup.
+      const embeddings: unknown = await request(settingsStore.get(EMBEDDINGS_KEY));
+      const rows = Array.isArray(embeddings) ? embeddings.filter(row => ids.includes(row?.session_id)) : [];
+      if (rows.length) settings.push({ key: EMBEDDINGS_KEY, value: rows });
+      return { sessions: selected, preferences: { schema_version: 2 as const }, settings };
+    }
+    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
     const keys = await request(settingsStore.getAllKeys());
-    const settings = [];
     for (const key of keys) settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
     return { sessions: selected, preferences: preferences?.value ?? { schema_version: 2 as const }, settings };
   });
