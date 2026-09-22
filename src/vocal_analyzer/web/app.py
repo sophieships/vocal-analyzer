@@ -8,6 +8,7 @@ import os
 import threading
 from contextlib import suppress
 from os import PathLike
+from pathlib import PurePath
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -52,6 +53,8 @@ from vocal_analyzer.web.security import (
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 
+# Vite's build.assetsDir: every file written there has a content hash in its name.
+HASHED_ASSETS_DIR = "assets"
 logger = logging.getLogger(__name__)
 ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
@@ -126,14 +129,16 @@ async def _stop_periodic_errored_job_prune(app: FastAPI) -> None:
 
 
 class RevalidatingStaticFiles(StaticFiles):
-    """StaticFiles that forbids heuristic freshness caching.
+    """StaticFiles with explicit caching rules for the Vite bundle.
 
-    Without ``Cache-Control``, browsers apply heuristic freshness to the
-    shell's JS/CSS and keep serving stale bundles across plain reloads —
-    fixes looked unshipped until a manual hard refresh. ``no-cache`` forces
-    revalidation on every use; the ETag/Last-Modified pair StaticFiles
-    already sends turns those checks into cheap 304s, so a local-first app
-    pays nothing for always being current.
+    Vite writes every file under ``assets/`` with a content hash in its name,
+    so a changed file always gets a new URL; those are cached for a year and
+    marked ``immutable``. Everything else (``index.html``, the service worker,
+    the manifest, icons) keeps its URL across builds and is sent with
+    ``no-cache``. Without ``Cache-Control``, browsers apply heuristic freshness
+    and keep serving a stale shell across plain reloads; ``no-cache`` forces
+    revalidation on every use, and the ETag/Last-Modified pair StaticFiles
+    already sends turns those checks into 304 responses.
     """
 
     def file_response(
@@ -144,7 +149,10 @@ class RevalidatingStaticFiles(StaticFiles):
         status_code: int = 200,
     ) -> Response:
         response = super().file_response(full_path, stat_result, scope, status_code)
-        response.headers["Cache-Control"] = "no-cache"
+        if PurePath(self.get_path(scope)).parts[:1] == (HASHED_ASSETS_DIR,):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
 
