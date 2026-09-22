@@ -342,3 +342,15 @@ test('settings updates serialize across tabs and session deletion removes its sp
   assert.deepEqual(await store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [0.2] } }]);
   store.close(); other.close();
 });
+
+test('completed analysis atomically records the models that produced its report', async () => {
+  const { store } = await setup();
+  await store.createJob({ id: 'modeled', status: 'queued' }, new Blob(['audio']), provenance);
+  const claim = await store.claimJob('modeled', 'owner');
+  const models = [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }];
+  assert.equal(await store.completeJob('modeled', claim!.generation, 'owner', session('modeled'), models), true);
+  models[0].version = 'changed-after-save';
+  assert.deepEqual((await store.getSessionRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
+  assert.deepEqual((await store.getJobRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
+  store.close();
+});

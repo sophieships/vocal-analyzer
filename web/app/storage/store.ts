@@ -174,7 +174,7 @@ export class BrowserStore {
       return true;
     });
   }
-  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session']): Promise<boolean> {
+  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models']): Promise<boolean> {
     session = structuredClone(validate('Session', session));
     const saved = await transaction(this.database, ['jobs', 'sessions', 'tombstones'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
@@ -182,6 +182,7 @@ export class BrowserStore {
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) return false;
+      if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
       row.job = { ...row.job, status: 'done', result: session.result };
       row.owner = null; row.leaseUntil = 0;
