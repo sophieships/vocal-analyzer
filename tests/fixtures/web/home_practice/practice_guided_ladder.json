@@ -3,6 +3,7 @@
   "fetch": {
     "exercises": {
       "schema_version": "exercise-library-v1",
+      "profile": { "history_count": 0, "pitch_anchor_hz": 200, "pitch_low_hz": 165, "pitch_high_hz": 255, "resonance_anchor_hz": 1200 },
       "items": [
         { "schema_version": "exercise-definition-v1", "id": "sovte-warmup", "title": "Warmup — straw hum", "kind": "sovte_warmup", "metric": "pitch_hz", "stage_kind": "warmup", "duration_s": 8, "tolerance": 30, "targets": [{ "time_s": 0, "value": 180 }, { "time_s": 8, "value": 180 }], "summary": "", "cue": "Hum through a straw." },
         { "schema_version": "exercise-definition-v1", "id": "resonance-target", "title": "Resonance Target", "kind": "resonance_target", "metric": "formant_dispersion_hz", "stage_kind": "drill", "duration_s": 10, "tolerance": 90, "targets": [{ "time_s": 0, "value": 1100 }, { "time_s": 10, "value": 1100 }], "summary": "", "cue": "Keep it bright." },
