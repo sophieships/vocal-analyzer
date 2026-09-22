@@ -1716,7 +1716,7 @@ footer {
    toggle sat off-screen behind a horizontal scroll nothing signposts, and any
    engine that lets that overflow escape reports it as a document-level
    horizontal scrollbar (#463). Home overflowed where Settings did not because
-   Customize is shown on Home alone (app.js applyRoute) — one action wider.
+   Customize is shown on Home alone (studio/app.ts applyRoute) — one action wider.
    Compact the rail below `sm` instead of scrolling it: the full form needs
    ~615px once fallback font metrics widen it, and 640px is the first Tailwind
    breakpoint at or above that. The waveform mark then keeps the Home link on
@@ -1774,7 +1774,7 @@ footer {
   min-height: calc(100vh - 4rem);
 }
 
-/* Studio is a master–detail view: the library rail (studio-library.js) on
+/* Studio is a master–detail view: the library rail (studio/studio-library.ts) on
    the left, the analysis pane on the right. Below the lg breakpoint the rail
    stacks above the pane as a capped scrollable strip. */
 #analyzer-view .dashboard {
