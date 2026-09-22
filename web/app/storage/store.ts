@@ -97,7 +97,7 @@ export class BrowserStore {
         if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
         const existing: StoredJob[] = await request(tx.objectStore('jobs').getAll());
         if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
-          return false;
+          throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
         }
         await this.publishStaged(tx, [audioId]);
         await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
@@ -189,7 +189,7 @@ export class BrowserStore {
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
-      if (await request(tx.objectStore('sessions').get(session.id))) return false;
+      if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
       row.job = { ...row.job, status: 'done', result: session.result };

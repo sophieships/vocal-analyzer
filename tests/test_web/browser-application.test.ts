@@ -4,6 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
+import { request, transaction } from '../../web/app/storage/database';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import catalog from '../../web/app/application/catalog.json';
 
@@ -139,5 +140,21 @@ test('an unreadable recording ends its job in an error state', async () => {
   await app.submitHeldJob(id);
   assert.equal(await terminal(app, id), 'error');
   assert.equal((await app.getJob(id)).error?.code, 'RECORDING_UNREADABLE');
+  app.dispose(); context.store.close();
+});
+
+test('a result whose session identity is already taken ends the job in an error state', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  context.runtime.analyze = async task => {
+    const {store} = context;
+    const record = {session: {id: task.jobId, filename: 'other.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report}, audioId: null, audioType: null, provenance: (await store.getJobRecord(task.jobId)).provenance};
+    await transaction(store.database, ['sessions'], 'readwrite', async tx => { await request(tx.objectStore('sessions').add(record, task.jobId)); });
+    return report;
+  };
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'SESSION_EXISTS');
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
   app.dispose(); context.store.close();
 });
