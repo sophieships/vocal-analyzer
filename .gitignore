@@ -103,3 +103,5 @@ node_modules/
 /src/vocal_analyzer/web/docs/
 
 !tsconfig.json
+# Generated application boundary schema.
+!web/app/application/schema.json

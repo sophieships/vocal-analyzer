@@ -1,3 +1,5 @@
+import { application } from '../../../../web/app/application/bootstrap';
+
 /* Browser microphone capture and realtime WebSocket client. */
 
 (function () {
@@ -116,22 +118,16 @@
       if (socket) {
         const ws = socket;
         socket = null;
-        ws.onopen = null;
-        ws.onerror = null;
-        ws.onmessage = null;
-        ws.onclose = null;
-        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-          ws.close();
-        }
+        ws.close();
       }
       state = 'idle';
       stopRequested = false;
     }
 
     function sendControl(type) {
-      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      if (!socket || !socket.isOpen()) return false;
       try {
-        socket.send(JSON.stringify({ type }));
+        socket[type]();
         return true;
       } catch (_err) {
         return false;
@@ -145,9 +141,9 @@
     }
 
     function sendPacket(buffer) {
-      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      if (!socket || !socket.isOpen()) return false;
       try {
-        socket.send(buffer);
+        socket.sendAudio(buffer);
         return true;
       } catch (_err) {
         return false;
@@ -156,14 +152,7 @@
 
     function openSocket(startConfig, finalize) {
       return new Promise((resolve, reject) => {
-        const key = window.vaAuthFetch.getKey(window);
-        const protocols = key ? ['vocal-realtime', 'vocal-auth.' + btoa(
-          Array.from(new TextEncoder().encode(key), byte => String.fromCharCode(byte)).join('')
-        ).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')] : [];
-        const ws = new WebSocket(window.apiClient.realtimeWebSocket(), protocols);
         let settled = false;
-        socket = ws;
-        ws.binaryType = 'arraybuffer';
         function rejectStart(error) {
           if (settled) return;
           settled = true;
@@ -171,44 +160,9 @@
           reject(error);
         }
         pendingStartReject = rejectStart;
-        ws.onopen = () => {
-          try {
-            // finalize {mode: 'hold', label} defers analysis on every server
-            // finalize path (stop AND the caps) until an explicit go-signal —
-            // Practice's Save decision. Absent for the live-preview dashboard.
-            const startMessage = { type: 'start', config: startConfig };
-            if (finalize) startMessage.finalize = finalize;
-            ws.send(JSON.stringify(startMessage));
-          } catch (_err) {
-            rejectStart(new Error('Realtime start failed before the session was ready.'));
-          }
-        };
-        ws.onerror = () => rejectStart(new Error('Realtime connection failed.'));
-        ws.onmessage = (event) => {
-          let message;
-          try {
-            message = JSON.parse(event.data);
-          } catch (_err) {
-            const error = new Error('Realtime server sent an invalid message.');
-            if (!settled) {
-              rejectStart(error);
-              cleanup();
-            } else {
-              cleanup();
-              emit('onError', error.message);
-            }
-            return;
-          }
+        const ws = application.startLive(startConfig, message => {
           if (message.type === 'packet') {
             emit('onPacket', message.packet);
-          } else if (message.type === 'packet_batch') {
-            // The server coalesces a drain's packets into one frame. Fan them
-            // back out one onPacket at a time so consumers (practice.js) keep
-            // their per-packet semantics — order within the batch is preserved.
-            var batch = Array.isArray(message.packets) ? message.packets : [];
-            for (var i = 0; i < batch.length; i += 1) {
-              emit('onPacket', batch[i]);
-            }
           } else if (message.type === 'started') {
             if (!settled) {
               settled = true;
@@ -224,7 +178,7 @@
               resolve(ws);
             }
           } else if (message.type === 'stopped') {
-            const jobId = message.job_id || null;
+            const jobId = message.jobId || null;
             cleanup();
             emit('onStopped', jobId);
           } else if (message.type === 'discarded') {
@@ -240,37 +194,26 @@
             }
             cleanup();
             emit('onError', messageText);
-          } else if (typeof console !== 'undefined' && console.warn) {
-            // Version-skew guard: an unrecognized type is most likely a newer
-            // server talking to a cached client. Ignoring it is correct (the
-            // session stays healthy), but say so instead of going dark.
-            console.warn('RealtimeClient: ignoring unknown message type', message.type);
+          } else if (message.type === 'closed') {
+            const refused = message.code === 1008;
+            if (!settled) {
+              rejectStart(new Error(refused
+                ? 'The server refused this connection. Check the access key in '
+                  + 'Settings, and open the app from the server\'s own address.'
+                : 'Realtime connection closed before preview started.'));
+            } else if (state === 'stopping') {
+              cleanup();
+              emit('onError', 'Realtime connection closed before finalization completed.');
+            } else if (state === 'discarding') {
+              cleanup();
+              emit('onDiscarded');
+            } else if (state !== 'idle' && !stopRequested) {
+              cleanup();
+              emit('onError', 'Realtime connection closed.');
+            }
           }
-        };
-        ws.onclose = (event) => {
-          // 1008 (policy violation) before start is the server refusing the
-          // handshake: a missing or wrong access key, or an Origin that does
-          // not match the server's Host. Name both causes instead of a generic
-          // "connection failed", so either is diagnosable from the UI.
-          // (Post-error 1008 closes never reach here: the error message
-          // handler runs cleanup(), which nulls onclose.)
-          const refused = !!(event && event.code === 1008);
-          if (!settled) {
-            rejectStart(new Error(refused
-              ? 'The server refused this connection. Check the access key in '
-                + 'Settings, and open the app from the server\'s own address.'
-              : 'Realtime connection closed before preview started.'));
-          } else if (state === 'stopping') {
-            cleanup();
-            emit('onError', 'Realtime connection closed before finalization completed.');
-          } else if (state === 'discarding') {
-            cleanup();
-            emit('onDiscarded');
-          } else if (state !== 'idle' && !stopRequested) {
-            cleanup();
-            emit('onError', 'Realtime connection closed.');
-          }
-        };
+        }, finalize);
+        socket = ws;
       });
     }
 
@@ -338,7 +281,7 @@
         muteNode.gain.value = 0;
         workletNode.port.onmessage = (event) => {
           if (state !== 'running') return;
-          if (!socket || socket.readyState !== WebSocket.OPEN) return;
+          if (!socket || !socket.isOpen()) return;
           if (!event.data || event.data.type !== 'pcm') return;
           // Guard against ever passing a non-ArrayBuffer to socket.send(), which
           // would be coerced to a text frame the server rejects as a protocol error.

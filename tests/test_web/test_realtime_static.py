@@ -41,7 +41,7 @@ def test_realtime_static_assets_are_referenced_in_load_order() -> None:
 
 
 @pytest.mark.requires_node
-def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
+def test_api_client_exposes_upload_and_exercise_operations() -> None:
     source = (STATIC_DIR / "api-client.js").read_text()
     script = textwrap.dedent(
         f"""
@@ -53,7 +53,6 @@ def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
         }};
         {source}
         console.log(JSON.stringify({{
-          ws: window.apiClient.realtimeWebSocket(),
           upload: window.apiClient.uploadAnalysis(),
           exercises: window.apiClient.listExercises(),
         }}));
@@ -69,7 +68,6 @@ def test_api_client_generates_same_origin_realtime_websocket_url() -> None:
     )
     result = json.loads(completed.stdout)
 
-    assert result["ws"] == "wss://localhost:8642/api/v1/realtime/ws"
     assert result["upload"] == "/api/v1/jobs"
     assert result["exercises"] == "/api/v1/exercises"
 
@@ -742,7 +740,6 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
     assigned onto ``globalThis``: modern Node ships a read-only ``navigator``
     global that silently ignores reassignment.
     """
-    source = (STATIC_DIR / "realtime-client.js").read_text()
     harness = textwrap.dedent(
         """
         function FakeAudioContext() {
@@ -782,7 +779,7 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
             .then(() => { if (socket.onopen) socket.onopen(); })
             .then(() => {
               if (socket.onmessage) {
-                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+                socket.onmessage({ data: JSON.stringify({ type: 'started', config: {} }) });
               }
             });
         }
@@ -804,7 +801,8 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
           const timers = new Map();
           const window = {
             isSecureContext: true,
-            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            location: { origin: 'https://localhost', protocol: 'https:',
+              host: 'localhost', hostname: 'localhost' },
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
@@ -858,7 +856,12 @@ def test_realtime_client_keeps_stop_hint_during_finalization() -> None:
         })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
         """
     )
-    script = harness.replace("__SOURCE__", source)
+    script = harness.replace("__SOURCE__", """
+      eval(require(process.cwd() + '/node_modules/esbuild').buildSync({
+        entryPoints: ['src/vocal_analyzer/web/static/realtime-client.js'],
+        bundle: true, format: 'iife', platform: 'browser', write: false,
+      }).outputFiles[0].text);
+    """)
 
     completed = subprocess.run(
         ["node", "-e", script],
@@ -942,7 +945,6 @@ def test_mic_capture_worklet_posts_pcm_buffer_in_message_data() -> None:
 @pytest.mark.requires_node
 def test_realtime_client_resumes_suspended_audio_context() -> None:
     """A suspended AudioContext must be resumed, or the worklet never captures audio."""
-    source = (STATIC_DIR / "realtime-client.js").read_text()
     harness = textwrap.dedent(
         """
         let resumeCalls = 0;
@@ -983,7 +985,7 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
             .then(() => { if (socket.onopen) socket.onopen(); })
             .then(() => {
               if (socket.onmessage) {
-                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+                socket.onmessage({ data: JSON.stringify({ type: 'started', config: {} }) });
               }
             });
         }
@@ -1003,7 +1005,8 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
         (function (navigator, WebSocket, AudioWorkletNode) {
           const window = {
             isSecureContext: true,
-            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            location: { origin: 'https://localhost', protocol: 'https:',
+              host: 'localhost', hostname: 'localhost' },
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
@@ -1029,7 +1032,12 @@ def test_realtime_client_resumes_suspended_audio_context() -> None:
         })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
         """
     )
-    script = harness.replace("__SOURCE__", source)
+    script = harness.replace("__SOURCE__", """
+      eval(require(process.cwd() + '/node_modules/esbuild').buildSync({
+        entryPoints: ['src/vocal_analyzer/web/static/realtime-client.js'],
+        bundle: true, format: 'iife', platform: 'browser', write: false,
+      }).outputFiles[0].text);
+    """)
 
     completed = subprocess.run(
         ["node", "-e", script],
@@ -1052,7 +1060,6 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
     promise alone is invisible to callbacks-only consumers, which left the
     surface permanently "not running".
     """
-    source = (STATIC_DIR / "realtime-client.js").read_text()
     harness = textwrap.dedent(
         """
         function FakeAudioContext() {
@@ -1110,7 +1117,8 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
         (function (navigator, WebSocket, AudioWorkletNode) {
           const window = {
             isSecureContext: true,
-            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            location: { origin: 'https://localhost', protocol: 'https:',
+              host: 'localhost', hostname: 'localhost' },
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
@@ -1143,7 +1151,12 @@ def test_realtime_client_emits_on_started_when_server_confirms() -> None:
         })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
         """
     )
-    script = harness.replace("__SOURCE__", source)
+    script = harness.replace("__SOURCE__", """
+      eval(require(process.cwd() + '/node_modules/esbuild').buildSync({
+        entryPoints: ['src/vocal_analyzer/web/static/realtime-client.js'],
+        bundle: true, format: 'iife', platform: 'browser', write: false,
+      }).outputFiles[0].text);
+    """)
 
     completed = subprocess.run(
         ["node", "-e", script],
@@ -1169,9 +1182,7 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
     The server coalesces a drain's packets into a single frame; practice.js keys
     its readouts off per-packet ``onPacket`` calls, so the client has to unpack
     the batch back into individual callbacks without reordering or dropping any.
-    A malformed batch (non-array ``packets``) must be ignored without crashing.
     """
-    source = (STATIC_DIR / "realtime-client.js").read_text()
     harness = textwrap.dedent(
         """
         function FakeAudioContext() {
@@ -1206,24 +1217,20 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
             .then(() => { if (socket.onopen) socket.onopen(); })
             .then(() => {
               if (socket.onmessage) {
-                socket.onmessage({ data: JSON.stringify({ type: 'started' }) });
+                socket.onmessage({ data: JSON.stringify({ type: 'started', config: {} }) });
               }
             })
             .then(() => {
               if (socket.onmessage) {
-                // A malformed batch (packets missing/non-array) must be
-                // tolerated: no crash, no onPacket emissions.
                 socket.onmessage({ data: JSON.stringify({
                   type: 'packet_batch',
-                  packets: null,
-                }) });
-                socket.onmessage({ data: JSON.stringify({
-                  type: 'packet_batch',
-                  packets: [
-                    { frame: { seq: 0 } },
-                    { frame: { seq: 1 } },
-                    { frame: { seq: 2 } },
-                  ],
+                  packets: [0, 1, 2].map(seq => ({
+                    packet_index: seq, timestamp_s: seq / 50,
+                    input: { sample_count: 320, duration_s: .02, rms: .1,
+                      peak: .2, clipping_fraction: 0 },
+                    frame: { seq, timestamp_s: seq / 50, duration_s: .02,
+                      voiced: false, confidence: 'unavailable', f0_hz: null },
+                  })),
                 }) });
               }
             });
@@ -1244,7 +1251,8 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
         (function (navigator, WebSocket, AudioWorkletNode) {
           const window = {
             isSecureContext: true,
-            location: { protocol: 'https:', host: 'localhost', hostname: 'localhost' },
+            location: { origin: 'https://localhost', protocol: 'https:',
+              host: 'localhost', hostname: 'localhost' },
             AudioContext: FakeAudioContext,
             AudioWorkletNode: AudioWorkletNode,
             WebSocket: WebSocket,
@@ -1279,7 +1287,12 @@ def test_realtime_client_fans_packet_batch_out_to_per_packet_callbacks() -> None
         })(fakeNavigator, FakeWebSocket, FakeAudioWorkletNode);
         """
     )
-    script = harness.replace("__SOURCE__", source)
+    script = harness.replace("__SOURCE__", """
+      eval(require(process.cwd() + '/node_modules/esbuild').buildSync({
+        entryPoints: ['src/vocal_analyzer/web/static/realtime-client.js'],
+        bundle: true, format: 'iife', platform: 'browser', write: false,
+      }).outputFiles[0].text);
+    """)
 
     completed = subprocess.run(
         ["node", "-e", script],

@@ -17,7 +17,6 @@ import pytest
 JOB_EVENTS_JS = Path("src/vocal_analyzer/web/static/job-events.js")
 
 HARNESS = r"""
-const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
@@ -36,10 +35,12 @@ class FakeEventSource {
   close() { this.closed = true; }
 }
 globalThis.EventSource = FakeEventSource;
-global.window = undefined;
-globalThis.apiClient = { getJobEvents: (id) => '/jobs/' + id + '/events' };
+global.window = globalThis;
+globalThis.location = { origin: 'http://localhost' };
+const { buildSync } = require(process.cwd() + '/node_modules/esbuild');
 
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
+vm.runInThisContext(buildSync({ entryPoints: [p], bundle: true, format: 'iife',
+  platform: 'browser', write: false }).outputFiles[0].text, { filename: p });
 const J = globalThis.vaJobEvents;
 
 // Progress frames: JSON parses through; keepalive/non-JSON is IGNORED (the
@@ -48,10 +49,12 @@ const J = globalThis.vaJobEvents;
   const seen = [];
   J.watchJob('a', { onProgress: (d) => seen.push(d) });
   const src = sources.pop();
-  src.emit('progress', JSON.stringify({ phase: 'pitch' }));
+  const first = { phase: 'pitch', fraction: .7, message: 'pitch', filename: null };
+  src.emit('progress', JSON.stringify(first));
   src.emit('progress', ': keepalive');
-  src.emit('snapshot', JSON.stringify({ message: 'hi' }));
-  assert.deepStrictEqual(seen, [{ phase: 'pitch' }, { message: 'hi' }]);
+  const second = { phase: 'analyzing', fraction: .7, message: 'hi', filename: null };
+  src.emit('snapshot', JSON.stringify(second));
+  assert.deepStrictEqual(seen, [first, second]);
   assert.strictEqual(src.closed, false);
 }
 
@@ -60,7 +63,7 @@ const J = globalThis.vaJobEvents;
   let done = 0;
   J.watchJob('b', { onDone: () => { done += 1; } });
   const src = sources.pop();
-  src.emit('done', '');
+  src.emit('done', JSON.stringify({ job_id: 'b' }));
   assert.strictEqual(done, 1);
   assert.strictEqual(src.closed, true);
 }
@@ -97,7 +100,8 @@ const J = globalThis.vaJobEvents;
   J.watchJob('e', { onError: (i) => infos.push(i) });
   const src = sources.pop();
   src.emit('error', 'not json');
-  assert.deepStrictEqual(infos[0], { message: 'Analysis failed', payload: null });
+  assert.strictEqual(infos[0].payload.code, 'CONTRACT_INVALID');
+  assert.strictEqual(src.closed, true);
 }
 
 // close() from the caller closes the source.
@@ -108,12 +112,12 @@ const J = globalThis.vaJobEvents;
   assert.strictEqual(src.closed, true);
 }
 
-// No apiClient -> null (callers guard).
+// No EventSource -> null (callers guard).
 {
-  const saved = globalThis.apiClient;
-  globalThis.apiClient = undefined;
+  const saved = globalThis.EventSource;
+  globalThis.EventSource = undefined;
   assert.strictEqual(J.watchJob('g', {}), null);
-  globalThis.apiClient = saved;
+  globalThis.EventSource = saved;
 }
 
 console.log('OK');

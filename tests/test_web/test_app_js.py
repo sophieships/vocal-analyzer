@@ -167,7 +167,7 @@ def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
     assert "window.__studioLoadGeneration = loadToken;" in load_job
     assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in load_job
     # The check sits after the fetch resolves, before any state mutation.
-    fetch_at = load_job.index("await resp.json()")
+    fetch_at = load_job.index("await application.getJob(jobId)")
     check_at = load_job.index("loadToken !== window.__studioLoadGeneration")
     mutate_at = load_job.index("currentJobId = jobId")
     assert fetch_at < check_at < mutate_at
@@ -179,7 +179,7 @@ def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
     assert "window.apiClient.getConfig()" in source
     assert "method: 'PUT'" in source
     # The upload path must thread settings into the FormData.
-    assert "appendSettingsToFormData(formData)" in source
+    assert "application.startAnalysis(file, await collectSettingsObject())" in source
 
 
 def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
@@ -231,41 +231,8 @@ def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
 
     # The SSE subscription goes through the shared watcher, which owns the
     # single EventSource construction.
-    assert "window.vaJobEvents.watchJob(jobId" in app_js
-    assert "new EventSource(api.getJobEvents(jobId))" in job_events_js
-
-
-@pytest.mark.requires_node
-def test_api_client_websocket_url_derives_scheme_from_page_protocol() -> None:
-    """realtimeWebSocket() builds a same-origin socket URL whose scheme tracks
-    the page protocol: wss:// under https, ws:// under http. Exercising both
-    branches behaviorally (the https-only twin lives in test_realtime_static.py)
-    keeps the ws:// branch covered without pinning the api-client.js ternary."""
-    source = API_CLIENT_JS_PATH.read_text()
-    script = textwrap.dedent(
-        f"""
-        function run(protocol) {{
-          globalThis.window = {{ location: {{ protocol, host: 'localhost:8642' }} }};
-          {source}
-          return globalThis.window.apiClient.realtimeWebSocket();
-        }}
-        console.log(JSON.stringify({{
-          https: run('https:'),
-          http: run('http:'),
-        }}));
-        """
-    )
-    completed = subprocess.run(
-        ["node", "-e", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path.cwd(),
-    )
-    result = json.loads(completed.stdout)
-
-    assert result["https"] == "wss://localhost:8642/api/v1/realtime/ws"
-    assert result["http"] == "ws://localhost:8642/api/v1/realtime/ws"
+    assert "application.watchJob(jobId" in app_js
+    assert "application.watchJob(jobId" in job_events_js
 
 
 def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
@@ -275,7 +242,7 @@ def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
     assert "new AudioCtor()" in source
     assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
     assert "new AudioWorkletNode(" in source
-    assert "new WebSocket(window.apiClient.realtimeWebSocket(), protocols)" in source
+    assert "application.startLive(startConfig" in source
     assert "sendPacket(event.data.buffer)" in source
     assert "STOP_HINT_MS" in source
     assert "STOP_TIMEOUT_MS" in source
@@ -304,7 +271,7 @@ def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
     assert "function beginRealtimePreview()" in app_js
     assert "window.VocalAnalyzerApp = {" in app_js
     assert "RealtimeDashboard.init()" in app_js
-    assert "window.apiClient.uploadAnalysis()" in app_js
+    assert "application.startAnalysis(file" in app_js
 
 
 def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() -> None:
@@ -340,7 +307,7 @@ def test_eventsource_transport_error_does_not_stop_job() -> None:
     reports {transient: true}); app.js must keep treating it as a wait."""
     app_js = APP_JS_PATH.read_text()
 
-    assert "window.vaJobEvents.watchJob(jobId" in app_js
+    assert "application.watchJob(jobId" in app_js
     assert "if (info.transient)" in app_js
     assert "Connection interrupted. Reconnecting..." in app_js
 
@@ -371,7 +338,7 @@ def test_export_session_json_handles_non_json_error_response() -> None:
         },
     )
 
-    assert result["fetches"] == [{"url": "/api/v1/sessions/session-1", "method": "GET"}]
+    assert result["operations"] == ["exportSession"]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == ["Failed to export session JSON: Export request failed."]
 
@@ -387,10 +354,7 @@ def test_download_session_audio_reports_failed_response_without_anchor() -> None
         },
     )
 
-    assert result["fetches"] == [
-        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
-        {"url": "/api/v1/sessions/session-1/audio", "method": "GET"},
-    ]
+    assert result["operations"] == ["sessionAudio"]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == [
         "Downloading session audio...",
@@ -409,9 +373,7 @@ def test_download_session_audio_streams_after_successful_head_probe() -> None:
         },
     )
 
-    assert result["fetches"] == [
-        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
-    ]
+    assert result["operations"] == ["sessionAudio"]
     assert result["downloads"] == [
         {
             "href": "/api/v1/sessions/session-1/audio",
@@ -586,6 +548,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           clear() {{ this.clearCalls += 1; }},
         }};
         const audio = {{
+          pause() {{}},
           load() {{
             if (config.audioLoadRejects) {{
               return Promise.reject(new Error(config.audioLoadMessage));
@@ -596,6 +559,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         let loadedResultId = null;
+        let currentAudioArtifact = null;
         const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         function setTransportAudio() {{}}
@@ -632,6 +596,10 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         globalThis.document = document;
         globalThis.requestAnimationFrame = requestAnimationFrame;
         globalThis.fetch = fetch;
+        const application = {{
+          getJob: async () => (await fetch()).json(),
+          jobAudio: async id => ({{url: '/api/v1/jobs/' + id + '/audio', release() {{}}}}),
+        }};
 
         (async () => {{
           await loadResults('job-1');
@@ -701,7 +669,9 @@ def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
 
 
-def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> dict[str, object]:
+def _run_load_audio_scenario(
+    session: bool, has_audio: bool | None = None, *, repeat: bool = False
+) -> dict[str, object]:
     """Run the real loadJob/loadSession with a spy audio loader.
 
     Returns the URL it loads plus the setTransportAudio calls. Guards the
@@ -717,11 +687,13 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
     script = textwrap.dedent(
         f"""
         let audioUrl = null;
-        const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
+        let releaseCount = 0;
+        const audio = {{ pause() {{}}, load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         const playBtn = {{}};
         const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
+        let currentAudioArtifact = null;
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         const transportCalls = [];
         function setTransportAudio(available, note) {{
@@ -737,18 +709,23 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
           if ({has_audio_js} !== null) payload.has_audio = {has_audio_js};
           return {{ ok: true, async json() {{ return payload; }} }};
         }}
-        const window = {{ apiClient: {{
-          getJob: (id) => '/api/v1/jobs/' + id,
-          getSession: (id) => '/api/v1/sessions/' + id,
-          getJobAudio: (id) => '/api/v1/jobs/' + id + '/audio',
-          getSessionAudio: (id) => '/api/v1/sessions/' + id + '/audio',
-        }} }};
+        const window = {{}};
+        const application = {{
+          getJob: async () => (await fetch()).json(),
+          getSession: async () => (await fetch()).json(),
+          jobAudio: async id => ({{url: '/api/v1/jobs/' + id + '/audio',
+            release() {{ releaseCount += 1; }}}}),
+          sessionAudio: async id => ({{url: '/api/v1/sessions/' + id + '/audio',
+            release() {{ releaseCount += 1; }}}}),
+        }};
         {load_job}
         {load_session}
         (async () => {{
           {call}
+          {call if repeat else ""}
           console.log(JSON.stringify({{
             audioUrl,
+            releaseCount,
             transportCalls,
             reanalyzeDisabled: reanalyzeBtn.disabled,
             reanalyzeDisplay: reanalyzeBtn.style.display === undefined
@@ -826,8 +803,7 @@ def _run_download_helper_scenario(
 
         const statusMessages = [];
         const downloads = [];
-        const fetches = [];
-
+        const operations = [];
         const document = {{
           body: {{
             appendChild(link) {{
@@ -846,12 +822,16 @@ def _run_download_helper_scenario(
           }},
         }};
 
-        const window = {{
-          apiClient: {{
-            getSession(sessionId) {{ return '/api/v1/sessions/' + sessionId; }},
-            getSessionAudio(sessionId) {{
-              return '/api/v1/sessions/' + sessionId + '/audio';
-            }},
+        const window = {{}};
+        const application = {{
+          async exportSession() {{
+            operations.push('exportSession');
+            throw new Error('Export request failed.');
+          }},
+          async sessionAudio() {{
+            operations.push('sessionAudio');
+            if (!responseConfig.ok) throw new Error(JSON.parse(responseConfig.body).message);
+            return {{ url: '/api/v1/sessions/session-1/audio', release() {{}} }};
           }},
         }};
 
@@ -875,22 +855,11 @@ def _run_download_helper_scenario(
           callback();
         }}
 
-        async function fetch(url, options = {{}}) {{
-          const method = options.method || 'GET';
-          fetches.push({{ url, method }});
-          return {{
-            ok: responseConfig.ok,
-            async text() {{ return responseConfig.body; }},
-            async blob() {{ return new Blob(['audio'], {{ type: responseConfig.contentType }}); }},
-          }};
-        }}
-
         globalThis.document = document;
         globalThis.window = window;
         globalThis.URL = URL;
         globalThis.Blob = Blob;
         globalThis.setTimeout = setTimeout;
-        globalThis.fetch = fetch;
 
         (async () => {{
           if ({json.dumps(action)} === 'export') {{
@@ -899,7 +868,7 @@ def _run_download_helper_scenario(
             await downloadSessionAudio('session-1', 'Voice Take.wav');
           }}
           console.log(JSON.stringify({{
-            fetches,
+            operations,
             downloadCount: downloads.length,
             downloads: downloads.map((link) => ({{
               href: link.href,
@@ -1093,7 +1062,6 @@ def test_submissions_read_fresh_shared_settings() -> None:
         _extract_function_source(source, signature)
         for signature in (
             "async function collectSettingsObject()",
-            "async function appendSettingsToFormData(formData)",
             "async function getRealtimeConfig()",
         )
     )
@@ -1105,28 +1073,30 @@ let settings = {pitch_floor: 80, pitch_ceiling: 500, formant_mode: 'per_vowel',
   adaptive_pitch: false, optimize_formant_ceiling: true, model: 'small', backend: 'auto',
   goal_profile: 'androgynous_reference', sibilant_method: 'off', alignment_backend: 'mfa',
   alignment_language: 'en', speaker_similarity_method: 'cosine', speaker_reference: 'voice'};
-global.window = {apiClient: {getConfig: () => '/config'}};
+const application = {getConfig: async () => ({analysis_settings: {...settings}})};
 global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {...settings}})});
 (async () => {
-  const upload = new FormData();
-  await appendSettingsToFormData(upload);
-  const rerun = new FormData();
-  await appendSettingsToFormData(rerun);
-  assert.deepEqual([...upload], [...rerun]);
+  const upload = await collectSettingsObject();
+  const rerun = await collectSettingsObject();
+  assert.deepEqual(upload, rerun);
   const live = await getRealtimeConfig();
   for (const [key, value] of Object.entries(settings)) {
     assert.equal(live[key], value);
-    assert.equal(upload.get(key), String(value));
+    assert.equal(upload[key], value);
   }
   settings.model = 'medium';
-  const next = new FormData();
-  await appendSettingsToFormData(next);
-  assert.equal(next.get('model'), 'medium');
+  const next = await collectSettingsObject();
+  assert.equal(next.model, 'medium');
 })().catch(error => { console.error(error); process.exit(1); });
 """
     )
     subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
     for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
-        assert "await appendSettingsToFormData(formData)" in _extract_function_source(
+        assert "await collectSettingsObject()" in _extract_function_source(
             source, signature
         )
+
+
+@pytest.mark.requires_node
+def test_replacing_recording_releases_previous_audio_artifact() -> None:
+    assert _run_load_audio_scenario(session=True, repeat=True)["releaseCount"] == 1

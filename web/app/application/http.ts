@@ -1,0 +1,313 @@
+import { ApplicationError, validate, validateSettings } from './contracts';
+import type { ContractName, Contracts, AnalysisSettings } from './contracts';
+import type { ApplicationOperations, AudioArtifact } from './operations';
+
+interface HttpEnvironment {
+  fetch: typeof fetch;
+  eventSource(url: string): EventSource;
+  webSocket(url: string, protocols: string[]): WebSocket;
+  origin: string;
+  authKey(): string | null;
+  authError(status: number): string | null;
+}
+const segment = (id: string) => {
+  if (typeof id !== 'string' || !id.trim())
+    throw new ApplicationError('CONTRACT_INVALID', 'A resource ID is required.');
+  return encodeURIComponent(id);
+};
+export function createHttpApplication(env: HttpEnvironment): ApplicationOperations {
+  const url = (path: string) => '/api/v1' + path;
+  async function request(path: string, init?: RequestInit): Promise<Response> {
+    let response: Response;
+    try {
+      response = await env.fetch(url(path), init);
+    } catch (error) {
+      throw new ApplicationError(
+        'NETWORK_ERROR',
+        error instanceof Error ? error.message : 'Request failed.',
+      );
+    }
+    if (!response.ok) {
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new ApplicationError(
+          'HTTP_ERROR',
+          env.authError(response.status) || response.statusText || 'Request failed.',
+          response.status,
+        );
+      }
+      const error = validate('OperationError', payload);
+      throw new ApplicationError(
+        error.code,
+        env.authError(response.status) || error.message,
+        response.status,
+        error.details,
+      );
+    }
+    return response;
+  }
+  async function json<K extends ContractName>(
+    path: string,
+    name: K,
+    init?: RequestInit,
+  ): Promise<Contracts[K]> {
+    const response = await request(path, init);
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.');
+    }
+    return validate(name, payload);
+  }
+  const body = (data: unknown, method: string): RequestInit => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  function form(settings: AnalysisSettings, file?: File): FormData {
+    const data = new FormData();
+    for (const [key, value] of Object.entries(validateSettings(settings)))
+      if (value != null) data.append(key, String(value));
+    if (file) data.append('file', file);
+    return data;
+  }
+  async function audio(path: string): Promise<AudioArtifact> {
+    const probe = await env.fetch(url(path), { method: 'HEAD' });
+    if (!probe.ok) await request(path);
+    return { url: url(path), release() {} };
+  }
+  return {
+    getCatalog: () => json('/ui/catalog', 'Catalog'),
+    getConfig: () => json('/config', 'AppConfig', { cache: 'no-store' }),
+    updateConfig: (update) =>
+      json('/config', 'AppConfig', body(validate('ConfigUpdate', update), 'PUT')),
+    getCapabilities: async () => ({
+      analysis: true,
+      live: true,
+      cancel: false,
+      optional: (await json('/config', 'AppConfig')).capabilities,
+    }),
+    getProfiles: () => json('/profiles', 'Profiles'),
+    getPreferences: () => json('/preferences', 'Preferences'),
+    patchPreferences: (patch) =>
+      json('/preferences', 'Preferences', body(validate('PreferencesPatch', patch), 'PATCH')),
+    listSessions: (cursor) =>
+      json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
+    getSession: (id) => json('/sessions/' + segment(id), 'Session'),
+    async deleteSession(id) {
+      try {
+        await request('/sessions/' + segment(id), { method: 'DELETE' });
+      } catch (error) {
+        if (!(error instanceof ApplicationError && error.status === 404)) throw error;
+      }
+    },
+    sessionAudio: (id) => audio('/sessions/' + segment(id) + '/audio'),
+    async jobAudio(id) {
+      return { url: url('/jobs/' + segment(id) + '/audio'), release() {} };
+    },
+    async exportSession(id) {
+      return new Blob(
+        [JSON.stringify(await json('/sessions/' + segment(id), 'Session'), null, 2) + '\n'],
+        { type: 'application/json' },
+      );
+    },
+    startAnalysis: (file, settings) =>
+      json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
+    rerunSession: (id, settings) =>
+      json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', {
+        method: 'POST',
+        body: form(settings),
+      }),
+    submitHeldJob: (id) =>
+      json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
+    getJob: (id) => json('/jobs/' + segment(id), 'Job'),
+    async cancelJob(id) {
+      segment(id);
+      throw new ApplicationError(
+        'CAPABILITY_UNSUPPORTED',
+        'This server does not support cancelling active analyses.',
+      );
+    },
+    watchJob(id, onEvent, options = {}) {
+      const maxReconnects = options.maxReconnects ?? 10;
+      if (!Number.isInteger(maxReconnects) || maxReconnects < 0)
+        throw new ApplicationError('CONTRACT_INVALID', 'Invalid reconnect limit.');
+      const source = env.eventSource(url('/jobs/' + segment(id) + '/events'));
+      let reconnects = 0;
+      function fail(error: unknown) {
+        source.close();
+        onEvent({
+          type: 'error',
+          error: {
+            code: error instanceof ApplicationError ? error.code : 'CONTRACT_INVALID',
+            message: error instanceof Error ? error.message : 'Invalid job event.',
+          },
+        });
+      }
+      function frame(event: MessageEvent) {
+        let payload: unknown;
+        try {
+          payload = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        try {
+          onEvent({ type: 'progress', progress: validate('JobProgress', payload) });
+        } catch (error) {
+          fail(error);
+        }
+      }
+      source.addEventListener('snapshot', frame as EventListener);
+      source.addEventListener('progress', frame as EventListener);
+      source.addEventListener('done', (event) => {
+        try {
+          const accepted = validate('JobAccepted', JSON.parse((event as MessageEvent).data));
+          if (accepted.job_id !== id)
+            throw new ApplicationError('CONTRACT_INVALID', 'Job event ID does not match.');
+          source.close();
+          onEvent({ type: 'done', jobId: id });
+        } catch (error) {
+          fail(error);
+        }
+      });
+      source.addEventListener('error', (event) => {
+        const data = (event as MessageEvent).data;
+        if (!data) {
+          reconnects += 1;
+          if (reconnects > maxReconnects)
+            fail(
+              new ApplicationError(
+                'CONNECTION_LOST',
+                'Lost connection to the analyzer — reload to retry.',
+              ),
+            );
+          else onEvent({ type: 'reconnecting', attempt: reconnects });
+          return;
+        }
+        try {
+          const error = validate('OperationError', JSON.parse(data));
+          source.close();
+          onEvent({ type: 'error', error });
+        } catch (error) {
+          fail(error);
+        }
+      });
+      return { close: () => source.close() };
+    },
+    startLive(config, onEvent, finalize, settings = {}) {
+      validateSettings(settings);
+      validate('RealtimeStart', config);
+      const endpoint = new URL(url('/realtime/ws'), env.origin);
+      endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+      const key = env.authKey();
+      const encoded = key
+        ? btoa(
+            Array.from(new TextEncoder().encode(key), (byte) => String.fromCharCode(byte)).join(''),
+          )
+            .replace(/\+/g, '-')
+            .replace(/\//g, '_')
+            .replace(/=+$/, '')
+        : '';
+      const socket = env.webSocket(
+        endpoint.href,
+        key ? ['vocal-realtime', 'vocal-auth.' + encoded] : [],
+      );
+      socket.binaryType = 'arraybuffer';
+      function close() {
+        socket.onopen = null;
+        socket.onmessage = null;
+        socket.onerror = null;
+        socket.onclose = null;
+        socket.close();
+      }
+      function fail(error: unknown) {
+        close();
+        onEvent({
+          type: 'error',
+          error: {
+            code: error instanceof ApplicationError ? error.code : 'CONTRACT_INVALID',
+            message: error instanceof Error ? error.message : 'Invalid realtime event.',
+          },
+        });
+      }
+      function send(data: string | ArrayBuffer) {
+        if (socket.readyState !== 1)
+          throw new ApplicationError('CONNECTION_LOST', 'Realtime connection is not open.');
+        socket.send(data);
+      }
+      socket.onopen = () => {
+        try {
+          send(
+            JSON.stringify({
+              type: 'start',
+              config,
+              ...settings,
+              ...(finalize ? { finalize } : {}),
+            }),
+          );
+        } catch {
+          fail(
+            new ApplicationError(
+              'NETWORK_ERROR',
+              'Realtime start failed before the session was ready.',
+            ),
+          );
+        }
+      };
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data) as Record<string, unknown>;
+          switch (message.type) {
+            case 'started':
+              onEvent({ type: 'started', config: validate('RealtimeConfig', message.config) });
+              break;
+            case 'packet':
+              onEvent({ type: 'packet', packet: validate('RealtimePacket', message.packet) });
+              break;
+            case 'packet_batch':
+              if (!Array.isArray(message.packets))
+                throw new Error('Invalid realtime packet batch.');
+              for (const packet of message.packets)
+                onEvent({ type: 'packet', packet: validate('RealtimePacket', packet) });
+              break;
+            case 'stopped':
+              if (message.job_id != null && typeof message.job_id !== 'string')
+                throw new Error('Invalid final job ID.');
+              onEvent({ type: 'stopped', jobId: (message.job_id as string | null) ?? null });
+              close();
+              break;
+            case 'discarded':
+              onEvent({ type: 'discarded' });
+              close();
+              break;
+            case 'error':
+              onEvent({ type: 'error', error: validate('OperationError', message.error) });
+              close();
+              break;
+            default:
+              throw new Error('Unsupported realtime event.');
+          }
+        } catch (error) {
+          fail(
+            error instanceof SyntaxError
+              ? new ApplicationError('CONTRACT_INVALID', 'Realtime server sent an invalid message.')
+              : error,
+          );
+        }
+      };
+      socket.onerror = () =>
+        fail(new ApplicationError('NETWORK_ERROR', 'Realtime connection failed.'));
+      socket.onclose = (event) => onEvent({ type: 'closed', code: event.code });
+      return {
+        isOpen: () => socket.readyState === 1,
+        sendAudio: (samples) => send(samples),
+        stop: () => send(JSON.stringify({ type: 'stop' })),
+        discard: () => send(JSON.stringify({ type: 'discard' })),
+        close,
+      };
+    },
+  };
+}

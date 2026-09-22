@@ -1,6 +1,7 @@
 import { HistorySidebar } from "./history.js";
 import { SyncTranscript } from "./transcript.js";
 import { BenchmarkDashboard } from "./benchmarks.js";
+import { application } from '../../../../web/app/application/bootstrap';
 
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
@@ -312,17 +313,7 @@ import { BenchmarkDashboard } from "./benchmarks.js";
   refreshReferences();
 
   async function collectSettingsObject() {
-    const response = await fetch(window.apiClient.getConfig(), { cache: 'no-store' });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(readApiError(payload, 'Failed to load analysis settings.'));
-    return payload.analysis_settings;
-  }
-
-  async function appendSettingsToFormData(formData) {
-    const settings = await collectSettingsObject();
-    for (const [key, value] of Object.entries(settings)) {
-      if (value != null) formData.append(key, String(value));
-    }
+    return (await application.getConfig()).analysis_settings;
   }
 
   // ── transport meta ("5:12 · 44.1 kHz · analyzed May 28") ────────────────
@@ -413,6 +404,10 @@ import { BenchmarkDashboard } from "./benchmarks.js";
 
   // Controllers
   const audio = new AudioController();
+  let currentAudioArtifact = null;
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) currentAudioArtifact?.release();
+  });
   const timeline = new TimelineRenderer(document.getElementById('timeline-canvas'));
   const transcript = new SyncTranscript(document.getElementById('transcript-card'));
 
@@ -508,13 +503,9 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     let data;
     try {
       setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
-      const resp = await fetch(
-        options && options.session
-          ? window.apiClient.getSession(jobId)
-          : window.apiClient.getJob(jobId)
-      );
-      data = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(data, 'Failed to load result.'));
+      data = options && options.session
+        ? await application.getSession(jobId)
+        : await application.getJob(jobId);
     } catch (err) {
       setStatus('Failed to load result: ' + err.message, true);
       return;
@@ -548,6 +539,9 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     }
 
     if (data.has_audio === false) {
+      audio.pause();
+      currentAudioArtifact?.release();
+      currentAudioArtifact = null;
       // The server says there is nothing to play (e.g. a session saved before
       // audio persistence) — skip the doomed request and disable the transport.
       // Re-analyze needs the stored audio too, so it hides rather than
@@ -564,13 +558,22 @@ import { BenchmarkDashboard } from "./benchmarks.js";
       // session's audio from the session endpoint (symmetric with getSession
       // above). The job endpoint 404s once the job has expired, which left the
       // player stuck at "00:00 / 00:00" on history load.
-      const audioUrl = options && options.session
-        ? window.apiClient.getSessionAudio(jobId)
-        : window.apiClient.getJobAudio(jobId);
-      await audio.load(audioUrl);
+      const artifact = options && options.session
+        ? await application.sessionAudio(jobId)
+        : await application.jobAudio(jobId);
+      if (loadToken !== window.__studioLoadGeneration) {
+        artifact.release();
+        return;
+      }
+      audio.pause();
+      currentAudioArtifact?.release();
+      currentAudioArtifact = artifact;
+      await audio.load(artifact.url);
       setTransportAudio(true);
     } catch (err) {
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+      currentAudioArtifact?.release();
+      currentAudioArtifact = null;
       setStatus('Failed to load audio: ' + err.message, true);
     }
   }
@@ -604,13 +607,7 @@ import { BenchmarkDashboard } from "./benchmarks.js";
 
   async function exportSessionJson(sessionId, filename) {
     try {
-      const resp = await fetch(window.apiClient.getSession(sessionId));
-      const payload = await readResponseJson(resp, 'Export request failed.');
-      if (!resp.ok) throw new Error(readApiError(payload, 'Export request failed.'));
-      if (!payload) throw new Error('Export response was empty.');
-      const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], {
-        type: 'application/json',
-      });
+      const blob = await application.exportSession(sessionId);
       const url = URL.createObjectURL(blob);
       triggerDownload(url, safeDownloadName(filename, sessionId) + '.json');
       setTimeout(() => URL.revokeObjectURL(url), 0);
@@ -622,21 +619,11 @@ import { BenchmarkDashboard } from "./benchmarks.js";
   }
 
   async function downloadSessionAudio(sessionId, filename) {
-    const url = window.apiClient.getSessionAudio(sessionId);
     try {
       setStatus('Downloading session audio...');
-      const probe = await fetch(url, { method: 'HEAD' });
-      if (!probe.ok) {
-        let payload = { message: 'Audio download failed.' };
-        try {
-          const errorResp = await fetch(url);
-          payload = await readResponseJson(errorResp, 'Audio download failed.') || payload;
-        } catch (_err) {
-          // Keep the original HEAD failure as the user-facing error.
-        }
-        throw new Error(readApiError(payload, 'Audio download failed.'));
-      }
-      triggerDownload(url, safeDownloadName(filename, sessionId));
+      const artifact = await application.sessionAudio(sessionId);
+      triggerDownload(artifact.url, safeDownloadName(filename, sessionId));
+      setTimeout(() => artifact.release(), 0);
     } catch (err) {
       console.warn('Session audio download failed:', err);
       setStatus('Failed to download session audio: ' + err.message, true);
@@ -649,19 +636,8 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     hideResults();
     eventGeneration += 1;
 
-    const formData = new FormData();
     try {
-      await appendSettingsToFormData(formData);
-      const resp = await fetch(window.apiClient.rerunSession(sessionId), {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setStatus(readApiError(data, 'Re-run failed.'), true);
-        showLoading(false);
-        return;
-      }
+      const data = await application.rerunSession(sessionId, await collectSettingsObject());
 
       currentJobId = data.job_id;
       currentSessionId = null;
@@ -683,6 +659,8 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     currentJobId = null;
     currentSessionId = null;
     audio.pause();
+    currentAudioArtifact?.release();
+    currentAudioArtifact = null;
     showLoading(false);
     hideResults();
     emptyState.style.display = '';
@@ -867,17 +845,8 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     hideResults();
     eventGeneration += 1;
 
-    const formData = new FormData();
-    formData.append('file', file);
     try {
-      await appendSettingsToFormData(formData);
-      const resp = await fetch(window.apiClient.uploadAnalysis(), { method: 'POST', body: formData });
-      const data = await resp.json();
-      if (!resp.ok) {
-        setStatus(readApiError(data, 'Upload failed.'), true);
-        showLoading(false);
-        return;
-      }
+      const data = await application.startAnalysis(file, await collectSettingsObject());
 
       currentJobId = data.job_id;
       subscribeToJob(data.job_id, { generation: eventGeneration });
@@ -899,13 +868,10 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     showLoading(false);
   }
 
-  // Follow the job's SSE stream through the shared watcher (vaJobEvents):
-  // progress frames are parse-guarded there (a keepalive frame used to throw
-  // in this file's unguarded JSON.parse and freeze the status line), and
-  // native reconnects are capped.
+  // Operations own progress validation and bounded reconnects.
   function subscribeToJob(jobId, eventState) {
     if (!isEventCurrent(jobId, eventState)) return;
-    const watcher = window.vaJobEvents.watchJob(jobId, {
+    const handlers = {
       onProgress(data) {
         if (!isEventCurrent(jobId, eventState)) {
           watcher.close();
@@ -955,6 +921,12 @@ import { BenchmarkDashboard } from "./benchmarks.js";
           realtimeDashboard.markFinalError(message);
         }
       },
+    };
+    const watcher = application.watchJob(jobId, event => {
+      if (event.type === 'progress') handlers.onProgress(event.progress);
+      else if (event.type === 'done') handlers.onDone();
+      else if (event.type === 'reconnecting') handlers.onError({ transient: true });
+      else handlers.onError({ message: event.error.message, payload: event.error });
     });
   }
 
@@ -1050,9 +1022,7 @@ import { BenchmarkDashboard } from "./benchmarks.js";
   async function loadResults(jobId) {
     let data;
     try {
-      const resp = await fetch(window.apiClient.getJob(jobId));
-      data = await resp.json();
-      if (!resp.ok) throw new Error(readApiError(data, 'Failed to fetch analysis results.'));
+      data = await application.getJob(jobId);
       if (!data.result) throw new Error('Analysis is not complete yet.');
     } catch (err) {
       setPlayIcon(false);
@@ -1076,10 +1046,16 @@ import { BenchmarkDashboard } from "./benchmarks.js";
     // which already refreshed it — a second pass double-fetched /sessions.
 
     try {
-      await audio.load(window.apiClient.getJobAudio(jobId));
+      const artifact = await application.jobAudio(jobId);
+      audio.pause();
+      currentAudioArtifact?.release();
+      currentAudioArtifact = artifact;
+      await audio.load(artifact.url);
       setTransportAudio(true);
     } catch (err) {
       setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+      currentAudioArtifact?.release();
+      currentAudioArtifact = null;
       setStatus('Failed to load audio: ' + err.message, true);
     }
     return true;

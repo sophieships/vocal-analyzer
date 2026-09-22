@@ -9,17 +9,10 @@
     return url('/benchmarks' + path);
   }
 
-  function websocketUrl(path) {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return protocol + '//' + window.location.host + API_PREFIX + path;
-  }
-
   window.apiClient = {
     url,
     benchmarkUrl,
-    websocketUrl,
     uploadAnalysis: () => url('/jobs'),
-    realtimeWebSocket: () => websocketUrl('/realtime/ws'),
     getConfig: () => url('/config'),
     authStatus: () => url('/auth'),
     authCheck: () => url('/auth/check'),
@@ -33,7 +26,6 @@
     listExercises: () => url('/exercises'),
     practiceRecords: () => url('/practice-records'),
     deletePracticeRecord: (recordId) => url('/practice-records/' + encodeURIComponent(recordId)),
-    getJobEvents: (jobId) => url('/jobs/' + jobId + '/events'),
     getJob: (jobId) => url('/jobs/' + jobId),
     getJobAudio: (jobId) => url('/jobs/' + jobId + '/audio'),
     targets: () => url("/targets"),
