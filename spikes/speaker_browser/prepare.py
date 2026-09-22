@@ -1,8 +1,10 @@
 """Prepare the public fixture and exact model for an isolated speaker parity run."""
+
 import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -10,11 +12,10 @@ import numpy as np
 import onnxruntime
 import parselmouth
 import platformdirs
+from features import probe_features
 
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
 from vocal_analyzer.engine.neural.speaker_embedding import compute_speaker_embedding
-
-from features import probe_features
 
 parser = argparse.ArgumentParser()
 parser.add_argument("output", type=Path)
@@ -23,6 +24,17 @@ parser.add_argument("--runtime", type=Path, required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 args.output.mkdir(parents=True, exist_ok=True)
+subprocess.run(
+    [
+        str(root / "node_modules/.bin/esbuild"),
+        str(root / "web/app/inference/speaker.worker.ts"),
+        "--bundle",
+        "--format=esm",
+        "--platform=browser",
+        f"--outfile={args.output / 'speaker.worker.mjs'}",
+    ],
+    check=True,
+)
 for name in ("index.html", "worker.js", "features.py"):
     shutil.copyfile(Path(__file__).parent / name, args.output / name)
 runtime_manifest = json.loads((args.runtime / "manifest.json").read_text())
@@ -49,12 +61,21 @@ for name in fixtures:
     result["embedding"] = embedding.tolist()
     result["audio_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     results[name] = result
-(args.output / "native.json").write_text(json.dumps({
-    "fixtures": results, "onnxruntime": onnxruntime.__version__,
-    "parselmouth": parselmouth.__version__, "numpy": np.__version__,
-    "model_sha256": model.sha256, "runtime": runtime_manifest["versions"],
-    "runtime_manifest_sha256": hashlib.sha256((args.runtime / "manifest.json").read_bytes()).hexdigest(),
-}))
+(args.output / "native.json").write_text(
+    json.dumps(
+        {
+            "fixtures": results,
+            "onnxruntime": onnxruntime.__version__,
+            "parselmouth": parselmouth.__version__,
+            "numpy": np.__version__,
+            "model_sha256": model.sha256,
+            "runtime": runtime_manifest["versions"],
+            "runtime_manifest_sha256": hashlib.sha256(
+                (args.runtime / "manifest.json").read_bytes()
+            ).hexdigest(),
+        }
+    )
+)
 with zipfile.ZipFile(args.output / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
     for base in (root / "src/vocal_analyzer", Path(platformdirs.__file__).parent):
         for path in base.rglob("*.py"):

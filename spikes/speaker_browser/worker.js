@@ -15,25 +15,29 @@
   py.unpackArchive(await get('source.zip'), 'zip', {extractDir:'/home/pyodide'});
   py.FS.writeFile('/home/pyodide/features.py', await get('features.py'));
   const fixtures = JSON.parse(new TextDecoder().decode(await get('fixtures.json')));
-  const ort = await import('./ort.wasm.min.mjs');
-  ort.env.wasm.numThreads = 1;
-  ort.env.wasm.proxy = false;
-  const session = await ort.InferenceSession.create(await get('voxceleb_resnet34_LM.onnx'), {executionProviders:['wasm']});
   const results = {};
   for (const name of fixtures) {
    py.FS.writeFile(`/home/pyodide/${name}`, await get(name));
    py.globals.set('fixture_path', `/home/pyodide/${name}`);
    const result = JSON.parse(await py.runPythonAsync('import json\nfrom features import probe_features\njson.dumps(probe_features(fixture_path))'));
    const begin = performance.now();
-   const outputs = await session.run({[session.inputNames[0]]:new ort.Tensor('float32', Float32Array.from(result.features), result.shape)});
-   const values = outputs[session.outputNames[0]].data;
-   const norm = Math.sqrt(Array.from(values).reduce((sum, x) => sum + x*x, 0));
-   result.embedding = Array.from(values, x => Math.fround(x/norm));
+   const model = await get('voxceleb_resnet34_LM.onnx');
+   const wasm = await get('ort-wasm-simd-threaded.wasm');
+   const module = await get('ort-wasm-simd-threaded.mjs');
+   const features = Float32Array.from(result.features);
+   const speakerWorker = new Worker('speaker.worker.mjs', {type:'module'});
+   try {
+    const response = await new Promise((resolve, reject) => {
+     speakerWorker.onmessage = ({data}) => data.type === 'complete' ? resolve(data) : reject(new Error(data.message));
+     speakerWorker.onerror = event => reject(new Error(event.message));
+     speakerWorker.postMessage({model,wasm,module,features,frames:result.shape[1]}, [model.buffer,wasm.buffer,module.buffer,features.buffer]);
+    });
+    result.embedding = response.embedding.embedding;
+   } finally { speakerWorker.terminate(); }
    result.inference_ms = performance.now() - begin;
    results[name] = result;
    py.FS.unlink(`/home/pyodide/${name}`);
   }
-  await session.release();
-  postMessage({status:'complete',result:{fixtures:results,onnxruntime:ort.env.versions.web,elapsed_ms:performance.now()-started,provider:'wasm',threads:1,runtime:runtime.versions}});
+  postMessage({status:'complete',result:{fixtures:results,onnxruntime:"1.24.3",elapsed_ms:performance.now()-started,provider:'wasm',threads:1,runtime:runtime.versions}});
  } catch(error) {postMessage({status:'failed',error:String(error),stack:error.stack});}
 })();

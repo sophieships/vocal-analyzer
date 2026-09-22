@@ -10,6 +10,10 @@ export const SPEAKER_PACKAGE_ID = 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-1
 export const SPEAKER_MODEL_FILE = 'voxceleb_resnet34_LM.onnx';
 export const SPEAKER_WASM_FILE = 'ort-wasm-simd-threaded.wasm';
 export const SPEAKER_MODULE_FILE = 'ort-wasm-simd-threaded.mjs';
+export const SPEAKER_RUNTIME_HASHES = Object.freeze({
+  [SPEAKER_WASM_FILE]: 'be0e129949062ad50290ef94683fac8be5bb6156f709e030b7a5f1661a2f6c17',
+  [SPEAKER_MODULE_FILE]: '5687566b1bc1c8cf628d76c2ddb16b2a3b81a7997273d4666564880495088e57',
+});
 export interface SpeakerEmbedding {
   schema_version: 2;
   embedding: number[];

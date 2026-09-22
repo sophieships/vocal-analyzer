@@ -4,6 +4,8 @@ import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime } from './runtime';
 import { handleLiveRequest } from './live-worker';
+import { handleSpeakerFeatures } from '../inference/speaker-feature-worker';
+import type { SpeakerFeatureRequest } from '../inference/speaker-feature-worker';
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<unknown>) => void;
@@ -25,6 +27,11 @@ scope.onmessage = ({ data }) => { void handle(data); };
 async function handle(data: unknown): Promise<void> {
   if (data && typeof data === 'object' && 'kind' in data && data.kind === 'live') {
     await handleLiveRequest(data, message => scope.postMessage(message));
+    return;
+  }
+  if (data && typeof data === 'object' && 'kind' in data &&
+      (data.kind === 'speaker-features' || data.kind === 'speaker-compare')) {
+    await handleSpeakerFeatures(data as SpeakerFeatureRequest);
     return;
   }
   let request: WorkerRequest | undefined;

@@ -1,4 +1,5 @@
 """Identical speaker feature probe executed by native Python and Pyodide."""
+
 import parselmouth
 
 from vocal_analyzer.engine.neural.speaker_embedding import compute_speaker_features

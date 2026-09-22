@@ -33,7 +33,7 @@
     "onnxruntime": "1.24.3",
     "provider": "wasm",
     "threads": 1,
-    "elapsed_ms": 2714.100000023842
+    "elapsed_ms": 3027.600000023842
   },
   "fixtures": {
     "cmu-slt-a0001.wav": {
@@ -48,7 +48,7 @@
       "features_max_abs_error": 0.0,
       "embedding_max_abs_error": 9.685754776000977e-08,
       "embedding_cosine": 0.9999999999998455,
-      "inference_ms": 393.60000002384186,
+      "inference_ms": 592.2000000476837,
       "passed": true
     },
     "cmu-slt-a0001-stereo44100.wav": {
@@ -63,7 +63,7 @@
       "features_max_abs_error": 0.0,
       "embedding_max_abs_error": 1.1548399925231934e-07,
       "embedding_cosine": 0.9999999999998406,
-      "inference_ms": 377.39999997615814,
+      "inference_ms": 582.8000000119209,
       "passed": true
     }
   }

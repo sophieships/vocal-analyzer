@@ -1,17 +1,36 @@
 import { getRuntime } from '../worker/runtime';
 
 export interface SpeakerFeatureRequest {
-  kind: 'speaker-features';
+  kind: 'speaker-features' | 'speaker-compare';
   id: string;
   manifestUrl: string;
   expectedApplicationSha256?: string;
-  file: ArrayBuffer;
-  name: string;
+  file?: ArrayBuffer;
+  name?: string;
+  reference?: number[];
+  embeddings?: number[][];
 }
 export async function handleSpeakerFeatures(data: SpeakerFeatureRequest): Promise<void> {
   const scope = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void };
   try {
     const py = await getRuntime(data.manifestUrl, data.expectedApplicationSha256);
+    if (data.kind === 'speaker-compare') {
+      py.globals.set('_speaker_comparison', JSON.stringify({ reference: data.reference, embeddings: data.embeddings }));
+      try {
+        const encoded = await py.runPythonAsync(`
+import json
+from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
+_speaker_pairs = json.loads(_speaker_comparison)
+json.dumps([cosine_similarity(_speaker_pairs['reference'], vector) for vector in _speaker_pairs['embeddings']])
+`);
+        scope.postMessage({ kind: 'speaker-comparison', id: data.id, scores: JSON.parse(String(encoded)) });
+      } finally {
+        py.globals.delete('_speaker_comparison');
+        py.globals.delete('_speaker_pairs');
+      }
+      return;
+    }
+    if (!(data.file instanceof ArrayBuffer)) throw new Error('Missing speaker audio.');
     const path = '/tmp/speaker-input';
     py.FS.writeFile(path, new Uint8Array(data.file));
     try {

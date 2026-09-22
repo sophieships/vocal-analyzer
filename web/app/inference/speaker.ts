@@ -1,5 +1,7 @@
 import { ApplicationError } from '../application/contracts';
-import { compatibleSpeakerEmbedding, SPEAKER_IDENTITY, SPEAKER_MODEL_FILE, SPEAKER_MODULE_FILE, SPEAKER_PACKAGE_ID, SPEAKER_WASM_FILE } from './speaker-identity';
+import { readPackageFile } from '../packages/files';
+import type { PackageManifest } from '../packages/manifest';
+import { asPipelineEmbedding, compatibleSpeakerEmbedding, SPEAKER_IDENTITY, SPEAKER_MODEL_FILE, SPEAKER_MODULE_FILE, SPEAKER_PACKAGE_ID, SPEAKER_RUNTIME_HASHES, SPEAKER_WASM_FILE } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
 
 interface WorkerPort {
@@ -10,16 +12,17 @@ interface WorkerPort {
   onmessageerror: ((event: MessageEvent<unknown>) => void) | null;
 }
 interface PackageLease {
-  manifest: unknown;
+  manifest: PackageManifest;
   readAsset(path: string): Promise<Uint8Array>;
   release(): void;
 }
 export interface SpeakerDependencies {
   packages: {
+    status(id: string): Promise<{ manifest: unknown } | null>;
     acquire(id: string): Promise<PackageLease>;
     remove(id: string): Promise<void>;
   };
-  runtime: { reserveLive(): Promise<{ worker: WorkerPort; release(): void }> };
+  runtime: { reserveLive(signal?: AbortSignal): Promise<{ worker: WorkerPort; release(): void }> };
   manifestUrl: string;
   expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
@@ -30,21 +33,21 @@ export type SpeakerCapability = {
 };
 const abortError = () => new DOMException('Speaker inference cancelled.', 'AbortError');
 export class BrowserSpeakerInference {
-  private active = new Set<AbortController>();
+  private active = new Map<AbortController, Promise<void>>();
   private failure?: string;
   constructor(private readonly dependencies: SpeakerDependencies) {}
 
   async capability(): Promise<SpeakerCapability> {
     if (typeof WebAssembly !== 'object' || typeof Worker === 'undefined') return { state: 'unsupported' };
-    let lease: PackageLease;
-    try { lease = await this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID); }
-    catch { return { state: 'uninstalled' }; }
     try {
-      this.validatePackage(lease.manifest);
+      const installed = await this.dependencies.packages.status(SPEAKER_PACKAGE_ID);
+      if (!installed) return { state: 'uninstalled' };
+      try { this.validatePackage(installed.manifest); }
+      catch (error) { return { state: 'incompatible', reason: String(error) }; }
       return this.failure ? { state: 'failed', reason: this.failure } : { state: 'available' };
     } catch (error) {
-      return { state: 'incompatible', reason: String(error) };
-    } finally { lease.release(); }
+      return { state: 'failed', reason: String(error) };
+    }
   }
 
   async infer(file: File, signal?: AbortSignal): Promise<SpeakerEmbedding> {
@@ -52,14 +55,15 @@ export class BrowserSpeakerInference {
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
-    this.active.add(controller);
+    let finished!: () => void;
+    this.active.set(controller, new Promise(resolve => { finished = resolve; }));
     let packageLease: PackageLease | undefined;
     let runtimeLease: Awaited<ReturnType<SpeakerDependencies['runtime']['reserveLive']>> | undefined;
     let worker: WorkerPort | undefined;
     try {
       packageLease = await this.dependencies.packages.acquire(SPEAKER_PACKAGE_ID);
       this.validatePackage(packageLease.manifest);
-      runtimeLease = await this.dependencies.runtime.reserveLive();
+      runtimeLease = await this.dependencies.runtime.reserveLive(controller.signal);
       controller.signal.throwIfAborted();
       const fileBytes = await file.arrayBuffer();
       controller.signal.throwIfAborted();
@@ -71,7 +75,7 @@ export class BrowserSpeakerInference {
       );
       // The acoustic heap is freed while its scheduler lease still blocks queued analysis.
       runtimeLease.worker.terminate();
-      const model = await packageLease.readAsset(SPEAKER_MODEL_FILE);
+      const model = await readPackageFile(packageLease, SPEAKER_MODEL_FILE);
       const wasm = await packageLease.readAsset(SPEAKER_WASM_FILE);
       const module = await packageLease.readAsset(SPEAKER_MODULE_FILE);
       controller.signal.throwIfAborted();
@@ -90,25 +94,46 @@ export class BrowserSpeakerInference {
       runtimeLease?.release();
       packageLease?.release();
       this.active.delete(controller);
+      finished();
       signal?.removeEventListener('abort', abort);
     }
   }
 
+  async compare(reference: SpeakerEmbedding, embeddings: SpeakerEmbedding[], signal?: AbortSignal): Promise<number[]> {
+    const referenceVector = asPipelineEmbedding(reference)[0];
+    const vectors = embeddings.map(value => asPipelineEmbedding(value)[0]);
+    if (!vectors.length) return [];
+    signal?.throwIfAborted();
+    const lease = await this.dependencies.runtime.reserveLive(signal);
+    try {
+      const result = await this.request<{ scores: number[] }>(lease.worker, {
+        kind: 'speaker-compare', id: crypto.randomUUID(), manifestUrl: this.dependencies.manifestUrl,
+        expectedApplicationSha256: this.dependencies.expectedApplicationSha256,
+        reference: referenceVector, embeddings: vectors,
+      }, [], signal ?? new AbortController().signal);
+      if (result.scores.length !== embeddings.length || !result.scores.every(value => Number.isFinite(value) && Math.abs(value) <= 1)) {
+        throw new ApplicationError('EMBEDDING_UNUSABLE', 'Invalid speaker similarity response.');
+      }
+      return result.scores;
+    } finally { lease.release(); }
+  }
+
   async remove(): Promise<void> {
     this.cancel();
-    // A removal during an active lease fails in the installer until its owner releases.
+    await Promise.all(this.active.values());
     await this.dependencies.packages.remove(SPEAKER_PACKAGE_ID);
     this.failure = undefined;
   }
 
-  cancel(): void { for (const controller of this.active) controller.abort(); }
+  cancel(): void { for (const controller of this.active.keys()) controller.abort(); }
 
   private validatePackage(value: unknown): void {
-    const manifest = value as { package_id?: string; version?: string; versions?: Record<string, string>; assets?: { path: string; sha256: string }[] };
+    const manifest = value as { package_id?: string; version?: string; versions?: Record<string, string>; assets?: { path: string; sha256: string }[]; files?: { path: string; sha256: string }[] };
     if (!manifest || `${manifest.package_id}@${manifest.version}` !== SPEAKER_PACKAGE_ID
       || manifest.versions?.preprocessing !== SPEAKER_IDENTITY.preprocessing_id
       || manifest.versions?.['onnxruntime-web'] !== '1.24.3'
-      || !manifest.assets?.some(asset => asset.path === SPEAKER_MODEL_FILE && asset.sha256 === SPEAKER_IDENTITY.artifact_sha256)) {
+      || ![...(manifest.assets ?? []), ...(manifest.files ?? [])].some(asset => asset.path === SPEAKER_MODEL_FILE && asset.sha256 === SPEAKER_IDENTITY.artifact_sha256)
+      || !Object.entries(SPEAKER_RUNTIME_HASHES).every(([path, sha256]) => manifest.assets?.some(asset => asset.path === path && asset.sha256 === sha256))) {
       throw new ApplicationError('EMBEDDING_MODEL_MISMATCH', 'Installed speaker package does not match the pinned artifact and preprocessing recipe.');
     }
   }
@@ -124,7 +149,7 @@ export class BrowserSpeakerInference {
         const event = data as { type?: string; kind?: string; message?: string };
         if (event.type === 'failed' || event.kind === 'speaker-features-error') {
           cleanup(); reject(new ApplicationError('SPEAKER_INFERENCE_FAILED', event.message ?? 'Speaker inference failed.'));
-        } else if (event.type === 'complete' || event.kind === 'speaker-features') {
+        } else if (event.type === 'complete' || event.kind === 'speaker-features' || event.kind === 'speaker-comparison') {
           cleanup(); resolve(data as T);
         }
       };
