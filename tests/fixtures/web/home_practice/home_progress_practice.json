@@ -39,7 +39,19 @@
           "duration_seconds": 30,
           "percent_in_target": 55,
           "median_pitch_hz": 176,
-          "id": "pp-1"
+          "id": "pp-1",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
         },
         {
           "timestamp": "2026-01-11T10:00:00Z",
@@ -47,7 +59,19 @@
           "duration_seconds": 30,
           "percent_in_target": 65,
           "median_pitch_hz": 182,
-          "id": "pp-2"
+          "id": "pp-2",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
         }
       ]
     }

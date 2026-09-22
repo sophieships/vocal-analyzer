@@ -4,15 +4,28 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-export async function bundleModule(entryPoint, globalName) {
+
+// Bundle a module graph into a classic script that assigns its exports to
+// `globalName`, the form jsdom's runScripts executes. `entry` is a path
+// relative to the repository root, or `{contents}` for an inline module whose
+// imports resolve from the repository root.
+export async function bundleModule(entry, globalName) {
+  const input = typeof entry === "string"
+    ? {entryPoints: [resolve(root, entry)]}
+    : {stdin: {contents: entry.contents, resolveDir: root}};
   const result = await build({
-    entryPoints: [resolve(root, entryPoint)],
+    ...input,
     bundle: true,
     format: "iife",
     globalName,
     write: false,
     target: "es2022",
-    define: {"import.meta.env.VITE_APPLICATION_MODE": '"http"'},
+    // A classic script has no import.meta. Worker entry URLs resolve against
+    // the page instead; jsdom has no Worker, so nothing loads them.
+    define: {
+      "import.meta.env.VITE_APPLICATION_MODE": '"http"',
+      "import.meta.url": "location.href",
+    },
     plugins: [{
       name: "fixture-worker-url",
       setup(builder) {
