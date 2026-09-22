@@ -31,6 +31,10 @@ FULL_PATHS = (
     "uv.lock",
     "Makefile",
     ".github/workflows/**",
+    # Browser-only sources: tested by the full suite, not part of the packaged app.
+    "web/deploy/**",
+    "web/browser-speech/**",
+    "web/browser-runtime/**",
     *FRONTEND_PATHS,
 )
 
