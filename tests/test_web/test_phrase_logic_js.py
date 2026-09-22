@@ -14,16 +14,16 @@ from pathlib import Path
 
 import pytest
 
-PHRASE_LOGIC_JS = Path("src/vocal_analyzer/web/static/phrase-logic.js")
+PHRASE_LOGIC_JS = Path("web/app/studio/phrase-consistency-logic.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-const vm = require('vm');
+require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const P = globalThis.vaPhraseLogic;
+const chartModule = require(require("path").resolve(p));
+const P = chartModule;
 
 // ── estimateHop: median positive frame hop ───────────────────────────────────
 assert.strictEqual(P.estimateHop([[0, 1], [0.01, 1], [0.02, 1]]), 0.01);

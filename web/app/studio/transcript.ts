@@ -1,3 +1,5 @@
+import type { AnalysisReport } from '../application/contracts';
+import type { TranscriptResult, TranscriptSegment, VowelFormant } from '../application/generated';
 /**
  * SyncTranscript — karaoke-style synchronized transcript with descriptive resonance cues.
  *
@@ -6,7 +8,12 @@
  */
 
 export class SyncTranscript {
-  constructor(containerEl) {
+  _container: HTMLElement;
+  _words: Array<{el: HTMLSpanElement; start: number; end: number}>;
+  _activeIndex: number;
+  _lastSpokenIndex: number;
+  _seekFn: ((time: number) => void) | null;
+  constructor(containerEl: HTMLElement) {
     this._container = containerEl;
     this._words = [];       // flat array of {el, start, end}
     this._activeIndex = -1;
@@ -14,19 +21,14 @@ export class SyncTranscript {
     this._seekFn = null;
 
     this._container.addEventListener('click', (e) => {
-      const wordEl = e.target.closest('.transcript-word');
+      const wordEl = (e.target as Element).closest<HTMLElement>('.transcript-word');
       if (!wordEl || !this._seekFn) return;
-      const time = parseFloat(wordEl.dataset.start);
+      const time = parseFloat(wordEl.dataset.start!);
       if (!isNaN(time)) this._seekFn(time);
     });
   }
 
-  /**
-   * Build DOM spans from transcript segments with descriptive resonance colors.
-   * @param {Object} transcript - transcript object with .segments and .vowel_formants
-   * @param {Object} ranges - unused here; accepted for interface compatibility
-   */
-  setData(transcript, ranges) {
+  setData(transcript: TranscriptResult, _ranges?: AnalysisReport["ranges"]) {
     this._words = [];
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
@@ -73,7 +75,7 @@ export class SyncTranscript {
 
     // Build a lookup from (start, end) -> vowel formant data
     // Each vowel_formant has {segment: {text, start, end}, f2_median, ...}
-    const formantMap = new Map();
+    const formantMap = new Map<string, VowelFormant>();
     if (transcript.vowel_formants) {
       for (const vf of transcript.vowel_formants) {
         const seg = vf.segment;
@@ -87,9 +89,9 @@ export class SyncTranscript {
     for (const seg of transcript.segments) {
       const span = document.createElement('span');
       span.className = 'transcript-word';
-      span.dataset.index = wordIndex;
-      span.dataset.start = seg.start;
-      span.dataset.end = seg.end;
+      span.dataset.index = String(wordIndex);
+      span.dataset.start = String(seg.start);
+      span.dataset.end = String(seg.end);
       span.textContent = seg.text;
 
       // Mark whether this word has measured vowel-formant data.
@@ -113,7 +115,7 @@ export class SyncTranscript {
    * Matches word against vowel_formants by matching or contained timestamps, then
    * returns a descriptive token rather than a gender category.
    */
-  _classifyWord(word, formantMap) {
+  _classifyWord(word: TranscriptSegment, formantMap: Map<string, VowelFormant>) {
     // Try exact key match first
     const key = word.start.toFixed(3) + ':' + word.end.toFixed(3);
     const vf = formantMap.get(key);
@@ -136,7 +138,7 @@ export class SyncTranscript {
    * Update active word based on current playback time.
    * Uses binary search for efficiency at ~60fps.
    */
-  update(currentTime) {
+  update(currentTime: number) {
     const idx = this._findActiveIndex(currentTime);
     const lastSpokenIndex = idx === -1 ? this._findLastSpokenIndex(currentTime) : idx - 1;
 
@@ -178,7 +180,7 @@ export class SyncTranscript {
   }
 
   /** Binary search for the word spanning currentTime, or -1 if in silence. */
-  _findActiveIndex(time) {
+  _findActiveIndex(time: number) {
     const words = this._words;
     if (words.length === 0) return -1;
 
@@ -197,7 +199,7 @@ export class SyncTranscript {
   }
 
   /** Binary search for the last word ending before the current time. */
-  _findLastSpokenIndex(time) {
+  _findLastSpokenIndex(time: number) {
     const words = this._words;
     let lo = 0;
     let hi = words.length - 1;
@@ -216,20 +218,8 @@ export class SyncTranscript {
     return lastSpoken;
   }
 
-  /**
-   * Ensure only words up to lastSpokenIndex retain the spoken state.
-   *
-   * This is intentionally O(n) on word count rather than incrementally
-   * diffed. The early-exit guard at the top of update()
-   * (`if (idx === this._activeIndex && lastSpokenIndex === this._lastSpokenIndex) return;`)
-   * means _syncSpokenState only runs on a real cursor transition — not
-   * on every timeupdate event — so the linear cost is amortized to once
-   * per spoken word, which stays fine even on long transcripts. A
-   * smarter incremental diff would be measurably faster but harder to
-   * keep correct under seek-backward, so we trade per-update cost for
-   * implementation clarity.
-   */
-  _syncSpokenState(lastSpokenIndex) {
+  /** Ensure only words up to lastSpokenIndex retain the spoken state. */
+  _syncSpokenState(lastSpokenIndex: number) {
     for (let i = 0; i < this._words.length; i++) {
       const word = this._words[i].el;
       word.classList.remove('active');
@@ -242,7 +232,7 @@ export class SyncTranscript {
   }
 
   /** Only scroll when the active word is outside the visible card viewport. */
-  _needsScroll(wordEl) {
+  _needsScroll(wordEl: HTMLElement) {
     const containerRect = this._container.getBoundingClientRect();
     const wordRect = wordEl.getBoundingClientRect();
     return wordRect.top < containerRect.top || wordRect.bottom > containerRect.bottom;
@@ -258,7 +248,7 @@ export class SyncTranscript {
   }
 
   /** Register a click-to-seek callback. */
-  onSeek(fn) {
+  onSeek(fn: (time: number) => void) {
     this._seekFn = fn;
   }
 }

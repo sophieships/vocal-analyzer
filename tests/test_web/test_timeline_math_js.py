@@ -13,16 +13,16 @@ from pathlib import Path
 
 import pytest
 
-TIMELINE_MATH_JS = Path("src/vocal_analyzer/web/static/timeline-math.js")
+TIMELINE_MATH_JS = Path("web/app/studio/timeline-math.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-const vm = require('vm');
+require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const M = globalThis.vaTimelineMath;
+const chartModule = require(require("path").resolve(p));
+const M = chartModule;
 
 // movingMedian: a single-frame spike is replaced by the window median.
 const spiky = [[0.00, 100], [0.01, 100], [0.02, 400], [0.03, 100], [0.04, 100]];
@@ -197,8 +197,8 @@ def test_three_four_and_two_formant_estimators_share_fixture():
     formants = [(400, 2000, 2800, None), (400, 2000, 2800, 3300), (400, 2000, None, None)]
     offline = [_compute_formant_dispersion_hz(f1=a, f2=b, f3=c, f4=d) for a, b, c, d in formants]
     script = (
-        "require('./" + str(TIMELINE_MATH_JS) + "');"
-        "console.log(JSON.stringify(globalThis.vaTimelineMath.formantDispersion("
+        "require('tsx/cjs'); const chartModule = require('./" + str(TIMELINE_MATH_JS) + "');"
+        "console.log(JSON.stringify(chartModule.formantDispersion("
         + json.dumps([[i, *row[:3]] for i, row in enumerate(formants)])
         + ")));"
     )

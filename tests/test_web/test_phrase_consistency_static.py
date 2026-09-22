@@ -11,7 +11,7 @@ STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
 def test_chips_are_additive_dom_over_the_transcript() -> None:
-    source = (STATIC_DIR / "phrase-consistency.js").read_text()
+    source = Path("web/app/studio/phrase-consistency.ts").read_text()
 
     # Inserted before the transcript card, not injected into it (no rewrite).
     assert 'document.getElementById("transcript-card")' in source

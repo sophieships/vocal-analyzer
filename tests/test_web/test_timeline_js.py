@@ -15,19 +15,22 @@ from pathlib import Path
 
 import pytest
 
-TIMELINE_JS = Path("src/vocal_analyzer/web/static/timeline.js")
-TIMELINE_MATH_JS = Path("src/vocal_analyzer/web/static/timeline-math.js")
+TIMELINE_JS = Path("web/app/studio/timeline.ts")
+TIMELINE_MATH_JS = Path("web/app/studio/timeline-math.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-const vm = require('vm');
+require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [mathPath, p] = process.argv.slice(2);
 
-global.window = { devicePixelRatio: 1, addEventListener: function () {} };
-vm.runInThisContext(fs.readFileSync(mathPath, 'utf8'), { filename: mathPath });
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const TimelineRenderer = global.window.TimelineRenderer;
+global.window = {
+  location: { origin: "http://localhost" },
+  devicePixelRatio: 1, addEventListener: function () {},
+};
+const { TimelineRenderer } = require(require("path").resolve(p));
+const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
+const originalEffective = genderPrefs.effective;
 
 function noop() {}
 const ctxStub = new Proxy({}, { get: () => noop });
@@ -224,13 +227,13 @@ assert.strictEqual(
 // (resolver absent or /config unanswered) stays ON so the reference-edge ticks
 // hold; an explicit off flips to neutral round-number ticks (#351).
 assert.strictEqual(tr._codingOn(), true, 'no resolver -> on (legacy)');
-global.window.vaGenderPrefs = { effective: () => false };
+genderPrefs.effective = () => false;
 assert.strictEqual(tr._codingOn(), false, 'resolver off -> off');
-global.window.vaGenderPrefs = { effective: () => null };
+genderPrefs.effective = () => null;
 assert.strictEqual(tr._codingOn(), true, 'resolver unknown -> on');
-global.window.vaGenderPrefs = { effective: () => true };
+genderPrefs.effective = () => true;
 assert.strictEqual(tr._codingOn(), true, 'resolver on -> on');
-delete global.window.vaGenderPrefs;
+genderPrefs.effective = originalEffective;
 
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
@@ -325,15 +328,18 @@ global.window = {
   devicePixelRatio: 1,
   TimelineRenderer: prevWindowG.TimelineRenderer,
   addEventListener: noop,
-  vaGenderPrefs: { subscribe: (fn) => { genderCb = fn; } },
+
 };
+const originalSubscribe = genderPrefs.subscribe;
+genderPrefs.subscribe = (fn) => { genderCb = fn; };
 const trGender = new TimelineRenderer({
   getContext: () => ctxStub,
   getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
   addEventListener: noop,
   style: {},
 });
-global.window = prevWindowG; // restore before anything else reads the global
+global.window = prevWindowG;
+genderPrefs.subscribe = originalSubscribe;
 assert.strictEqual(typeof genderCb, 'function', 'renderer subscribes to gender-coding changes');
 let genderRenders = 0;
 trGender.render = () => { genderRenders += 1; };
@@ -376,9 +382,8 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     fails to resolve."""
     import re
 
-    static_dir = TIMELINE_JS.parent
     timeline = TIMELINE_JS.read_text()
-    tokens_css = (static_dir / "tokens.css").read_text()
+    tokens_css = (Path("src/vocal_analyzer/web/static") / "tokens.css").read_text()
 
     refresh = timeline[
         timeline.index("function refreshPalette") : timeline.index("// Pure axis-label layout")

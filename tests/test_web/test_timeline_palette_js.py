@@ -55,7 +55,7 @@ def _require_dom_runtime() -> None:
 
 
 _HARNESS = r"""
-const fs = require('fs');
+const { buildSync } = require(process.cwd() + '/node_modules/esbuild');
 const { JSDOM } = require('jsdom');
 const paths = process.argv.slice(2); // timeline-math, timeline
 
@@ -71,11 +71,13 @@ window.console.warn = (...a) => warns.push(a.map(String).join(' '));
 
 for (const p of paths) {
   const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
+  s.textContent = buildSync({
+    entryPoints: [p], bundle: true, format: 'iife', globalName: 'chartModule', write: false,
+  }).outputFiles[0].text;
   window.document.body.appendChild(s);
 }
 
-const TR = window.TimelineRenderer;
+const TR = window.chartModule.TimelineRenderer;
 const resolve = TR.resolveTokenRgba;
 
 const out = {};
@@ -113,8 +115,8 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     scripts = [
-        STATIC_DIR / "timeline-math.js",
-        STATIC_DIR / "timeline.js",
+        Path("web/app/studio/timeline-math.ts"),
+        Path("web/app/studio/timeline.ts"),
     ]
     result = subprocess.run(
         ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],

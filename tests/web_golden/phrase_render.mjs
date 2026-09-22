@@ -7,7 +7,7 @@
 // Prints "OK" on success; throws (non-zero exit) on the first failure.
 
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { buildSync } from "esbuild";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -31,14 +31,12 @@ const { window } = dom;
 
 function loadModule(name) {
   const script = window.document.createElement("script");
-  script.textContent = readFileSync(resolve(STATIC_DIR, name), "utf8");
+  script.textContent = buildSync({ entryPoints: [resolve(REPO_ROOT, "web/app/studio", name)], bundle: true, format: "iife", globalName: "phraseModule", write: false }).outputFiles[0].text;
   window.document.body.appendChild(script);
 }
-loadModule("dom-helpers.js");
-loadModule("phrase-logic.js");
-loadModule("phrase-consistency.js");
+loadModule("phrase-consistency.ts");
 
-const Chips = window.VocalAnalyzerPhraseChips;
+const Chips = window.phraseModule;
 assert.ok(Chips && typeof Chips.render === "function", "phrase chips module attached");
 const doc = window.document;
 

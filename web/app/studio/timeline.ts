@@ -1,3 +1,11 @@
+import type { AnalysisReport } from '../application/contracts';
+import type { TimelineData, TargetBandView } from '../application/generated';
+import { genderPrefs } from '../gender-prefs';
+import * as M from './timeline-math';
+import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
+export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
+type Lane = {y: number; h: number; label: string};
+type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; wave: Envelope}>>;
 /**
  * Canvas timeline — the legible redesign.
  *
@@ -11,7 +19,7 @@
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
  * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
  * in the time domain once at load (moving median + short-gap bridging via
- * vaTimelineMath, so phrases read as single strokes), then resampled once —
+ * timeline-math, so phrases read as single strokes), then resampled once —
  * per zoom mode, ~one point per SMOOTH.pxPerBucket px — onto fixed
  * absolute-time grids (_rebuildSampled). Each frame only slices the visible
  * buckets and translates them, so rendering stays cheap on long recordings
@@ -27,7 +35,7 @@
 // read `var()` directly); refreshPalette() re-resolves every entry from the
 // live design tokens so the canvas follows data-theme like the rest of the
 // page instead of staying pinned dark inside the light theme.
-var TL = {
+export const TL = {
   bg: "#0E1014",
   grid: "rgba(125,134,153,0.18)",
   axisText: "#7D8699", // keep in sync with --fog-2 (dark) in tokens.css
@@ -49,7 +57,7 @@ var TL = {
 // "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else. A fast path for
 // resolveTokenRgba (the common case — the committed tokens are plain hex); any
 // other format falls through to the getComputedStyle normalization below.
-function hexToRgba(hex, alpha) {
+export function hexToRgba(hex: string | null, alpha: number) {
   var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return null;
   var h = m[1];
@@ -63,7 +71,7 @@ function hexToRgba(hex, alpha) {
 // an rgb()/rgba() string. getComputedStyle normalizes every colour format
 // (named, oklch(), color-mix()) to one of these, so this is all the parsing
 // resolveTokenRgba needs. Pure: node-tested.
-function parseRgb(str) {
+export function parseRgb(str: string | null) {
   var m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
   if (!m) return null;
   var parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
@@ -89,7 +97,7 @@ var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
 // normalized to rgb()/rgba() by getComputedStyle on a throwaway element. Null
 // when the value is empty or unresolvable — the caller warns and keeps the
 // fallback instead of silently painting the dark palette into a light theme.
-function resolveTokenRgba(value, alpha) {
+export function resolveTokenRgba(value: string | null, alpha: number) {
   if (value == null || value === "") return null;
   var fast = hexToRgba(value, alpha);
   if (fast) return fast;
@@ -124,14 +132,14 @@ var warnedTokens = (typeof Set === "function") ? new Set() : null;
 // Re-resolve the canvas palette from the live tokens (tokens.css). Solid
 // entries map 1:1 to a custom property; translucent ones derive from a token
 // plus a fixed alpha. Any unreadable token keeps its current value.
-function refreshPalette() {
+export function refreshPalette() {
   if (typeof document === "undefined" || typeof window.getComputedStyle !== "function") return;
   var cs = window.getComputedStyle(document.documentElement);
-  function token(name) {
+  function token(name: string) {
     var v = (cs.getPropertyValue(name) || "").trim();
     return v || null;
   }
-  var solid = {
+  var solid: Partial<Record<keyof typeof TL, string>> = {
     bg: "--ink",
     axisText: "--fog-2",
     laneLabel: "--fog",
@@ -143,11 +151,11 @@ function refreshPalette() {
     bandText: "--mint-ink",
     wordText: "--fog",
   };
-  Object.keys(solid).forEach(function (key) {
-    var v = token(solid[key]);
+  (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
+    var v = token(solid[key]!);
     if (v) TL[key] = v;
   });
-  var translucent = {
+  var translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
     grid: ["--fog-2", 0.18],
     band: ["--mint", 0.1],
     bandEdge: ["--mint", 0.4],
@@ -155,10 +163,10 @@ function refreshPalette() {
     wordBg: ["--amber-fill", 0.08],
     wordBorder: ["--amber-fill", 0.2],
   };
-  Object.keys(translucent).forEach(function (key) {
-    var tokenName = translucent[key][0];
+  (Object.keys(translucent) as Array<keyof typeof TL>).forEach(function (key) {
+    var tokenName = translucent[key]![0];
     var raw = token(tokenName);
-    var v = resolveTokenRgba(raw, translucent[key][1]);
+    var v = resolveTokenRgba(raw, translucent[key]![1]);
     if (v) {
       TL[key] = v;
     } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {
@@ -183,8 +191,8 @@ function refreshPalette() {
 // hiding any later label whose y-position lands within `minGap` px of an
 // already-placed one. Stops the 9px Hz labels stacking on top of each other
 // when band boundaries sit close together (UX review V1).
-function layoutAxisLabels(values, scaleY, minGap) {
-  var placedYs = [];
+export function layoutAxisLabels(values: number[], scaleY: (value: number) => number, minGap: number) {
+  var placedYs: number[] = [];
   return (values || []).map(function (v) {
     var y = scaleY(v);
     var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
@@ -193,11 +201,38 @@ function layoutAxisLabels(values, scaleY, minGap) {
   });
 }
 
-
-class TimelineRenderer {
-  constructor(canvas) {
+export class TimelineRenderer {
+  static layoutAxisLabels = layoutAxisLabels;
+  static refreshPalette = refreshPalette;
+  static hexToRgba = hexToRgba;
+  static parseRgb = parseRgb;
+  static resolveTokenRgba = resolveTokenRgba;
+  static TL = TL;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  data: TimelineData | null;
+  ranges: TimelineRanges | null;
+  targets: Record<string, TargetBandView | null> | null = null;
+  duration: number;
+  dispersionSeries: Series;
+  pitchSeries: Series = [];
+  sampled: Sampled | null;
+  viewStart: number;
+  viewEnd: number;
+  cursorTime: number;
+  zoomMode: 'phrase' | 'full';
+  PHRASE_SECONDS: number;
+  tracks: Record<'waveform' | 'pitch' | 'disp' | 'words', Lane>;
+  totalHeight: number;
+  plotX0: number;
+  width = 0;
+  _onSeek: ((time: number) => void) | null;
+  _resizePending = false;
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Timeline requires a 2D canvas context");
+    this.ctx = context;
     this.data = null;
     this.ranges = null;
     this.duration = 0;
@@ -226,7 +261,7 @@ class TimelineRenderer {
     this._setupInteraction();
   }
 
-  setData(data, ranges, targets) {
+  setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
     // The user's resolved target bands (overrides applied) — what the shaded
@@ -236,7 +271,7 @@ class TimelineRenderer {
     this.duration = data.duration || 0;
     refreshPalette(); // pick up the boot theme before first paint
     // Smooth once at load (time domain), not per frame: render only re-buckets.
-    var M = window.vaTimelineMath;
+
     var contours = M.smoothContours(data);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
@@ -255,13 +290,13 @@ class TimelineRenderer {
   _rebuildSampled() {
     this.sampled = null;
     if (!this.data || !(this.width > this.plotX0)) return;
-    var M = window.vaTimelineMath;
+
     var plotW = this.width - this.plotX0;
     var buckets = M.bucketCount(plotW);
     var columns = Math.max(1, Math.floor(plotW));
-    var sampled = {};
+    var sampled: Sampled = {};
     var modes = { phrase: Math.min(this.PHRASE_SECONDS, this.duration), full: this.duration };
-    for (var mode in modes) {
+    for (var mode of Object.keys(modes) as Array<keyof typeof modes>) {
       var span = modes[mode];
       if (!(span > 0)) continue;
       sampled[mode] = {
@@ -277,20 +312,20 @@ class TimelineRenderer {
     this.sampled = sampled;
   }
 
-  setCursorTime(t) {
+  setCursorTime(t: number) {
     this.cursorTime = t;
     this._updateView(); // Phrase view follows the playhead
     this.render();
   }
 
-  setZoomMode(mode) {
+  setZoomMode(mode: string) {
     this.zoomMode = mode === "full" ? "full" : "phrase";
     this._updateView();
     this.render();
     return this.zoomMode;
   }
 
-  onSeek(fn) { this._onSeek = fn; }
+  onSeek(fn: (time: number) => void) { this._onSeek = fn; }
 
   // Effective gender coding for the Studio axis: the shared resolver
   // (per-surface override → global config). Unknown (resolver absent or
@@ -298,7 +333,7 @@ class TimelineRenderer {
   // behavior — hold until we know otherwise. Drives whether the Hz axis shows
   // the gender band edges or neutral round numbers (#351).
   _codingOn() {
-    var G = (typeof window !== "undefined") && window.vaGenderPrefs;
+    var G = genderPrefs;
     try {
       var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
       return resolved !== false;
@@ -332,13 +367,13 @@ class TimelineRenderer {
     this._rebuildSampled(); // grid step is sized to the plot width
   }
 
-  _timeToX(t) {
+  _timeToX(t: number) {
     var d = this.viewEnd - this.viewStart;
     var span = this.width - this.plotX0;
     if (d <= 0 || span <= 0) return this.plotX0;
     return this.plotX0 + ((t - this.viewStart) / d) * span;
   }
-  _xToTime(x) {
+  _xToTime(x: number) {
     var d = this.viewEnd - this.viewStart;
     var span = this.width - this.plotX0;
     if (d <= 0 || span <= 0) return this.viewStart;
@@ -381,7 +416,7 @@ class TimelineRenderer {
   // The visible bucket range of a fixed grid, padded by one bucket on each
   // side so strokes run smoothly off the plot edges instead of ending on
   // the first in-view point (the draw is clipped to the plot area).
-  _visibleBuckets(step, length) {
+  _visibleBuckets(step: number, length: number) {
     return {
       k0: Math.max(0, Math.floor(this.viewStart / step) - 1),
       k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1),
@@ -392,7 +427,7 @@ class TimelineRenderer {
   // user's resolved target band wins when present (the legend says "Target",
   // so the shading must follow Settings overrides and non-feminine profiles);
   // no target means no shading. Pure: node-tested.
-  _laneBand(range, targetBand) {
+  _laneBand(_range: ReferenceRange | null | undefined, targetBand: TargetBandView | null | undefined) {
     if (!this._codingOn()) return null;
     if (targetBand && targetBand.low != null && targetBand.high != null) {
       return { low: targetBand.low, high: targetBand.high, name: "target" };
@@ -401,17 +436,17 @@ class TimelineRenderer {
     return null;
   }
 
-  _drawLane(ctx, w, lane, grid, range, color, band, annotate, referenceAxis) {
+  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, band: (TargetBandView & {name: string}) | null, annotate: boolean, referenceAxis: boolean) {
     if (!range) return;
     var x0 = this.plotX0;
     var vMin = range.masculine.low, vMax = range.feminine.high;
     var pad = (vMax - vMin) * 0.08;
     var lo = vMin - pad, hi = vMax + pad;
     var hspan = hi - lo || 1; // guard a degenerate (collapsed) range
-    var scaleY = function (v) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
+    var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
     // Shaded band (the user's target when available) + onset edge.
-    var yTop = null, yBot = null;
+    var yTop = 0, yBot = 0;
     if (band) {
       yTop = scaleY(band.high);
       yBot = scaleY(band.low);
@@ -435,8 +470,8 @@ class TimelineRenderer {
     // masculine/androgynous/feminine bands (#351). A lane whose contour is not
     // judged against those bands (`referenceAxis` false) uses the range for the
     // scale only and always gets the neutral ticks (#520).
-    // Pure: vaTimelineMath.axisTicks.
-    var plan = window.vaTimelineMath.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
+    // Pure: timeline-math.axisTicks.
+    var plan = M.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
     var ticks = plan.ticks;
     var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
@@ -485,7 +520,7 @@ class TimelineRenderer {
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
-    var prev = null;
+    var prev: {x: number; y: number} | null = null;
     for (var k = vis.k0; k <= vis.k1; k++) {
       var v = grid.values[k];
       if (v == null) { prev = null; continue; }
@@ -503,7 +538,7 @@ class TimelineRenderer {
   // waveform boil while panning: the decimation phase shifted every frame,
   // so each pixel column showed a different raw sample. Envelope columns are
   // view-independent; panning only translates them.
-  _drawWaveform(ctx, w, env) {
+  _drawWaveform(ctx: CanvasRenderingContext2D, w: number, env: Envelope | null) {
     if (!env || !(env.step > 0) || !env.mins.length || !env.peak) return;
     var t = this.tracks.waveform;
     var midY = t.y + t.h / 2;
@@ -530,9 +565,9 @@ class TimelineRenderer {
     ctx.restore();
   }
 
-  _drawWords(ctx, w) {
+  _drawWords(ctx: CanvasRenderingContext2D, w: number) {
     var t = this.tracks.words;
-    var words = this.data.word_segments || [];
+    var words = this.data?.word_segments || [];
     if (!words.length) return;
     ctx.font = "10px 'Martian Mono', Menlo, monospace";
     ctx.textBaseline = "middle";
@@ -555,7 +590,7 @@ class TimelineRenderer {
     }
   }
 
-  _drawLaneLabels(ctx) {
+  _drawLaneLabels(ctx: CanvasRenderingContext2D) {
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.laneLabel;
     ctx.textBaseline = "top";
@@ -568,7 +603,7 @@ class TimelineRenderer {
     ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
   }
 
-  _drawCursor(ctx) {
+  _drawCursor(ctx: CanvasRenderingContext2D) {
     if (this.cursorTime < this.viewStart || this.cursorTime > this.viewEnd) return;
     var x = this._timeToX(this.cursorTime);
     ctx.strokeStyle = TL.cursor;
@@ -589,7 +624,7 @@ class TimelineRenderer {
     ctx.fill();
   }
 
-  _drawTimeAxis(ctx, w) {
+  _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
     var d = this.viewEnd - this.viewStart;
     if (d <= 0) return;
     var intervals = [0.5, 1, 2, 5, 10, 30, 60];
@@ -609,7 +644,7 @@ class TimelineRenderer {
     ctx.textAlign = "left";
   }
 
-  _formatTime(s) {
+  _formatTime(s: number) {
     var m = Math.floor(s / 60);
     var sec = Math.floor(s % 60);
     return m + ":" + String(sec).padStart(2, "0");
@@ -627,7 +662,7 @@ class TimelineRenderer {
     // frame (falling back to a timer when requestAnimationFrame is absent).
     var raf = (typeof window.requestAnimationFrame === "function")
       ? window.requestAnimationFrame.bind(window)
-      : (cb) => setTimeout(cb, 16);
+      : (cb: () => void) => setTimeout(cb, 16);
     window.addEventListener("resize", () => {
       if (!this.data || this._resizePending) return;
       this._resizePending = true;
@@ -646,16 +681,9 @@ class TimelineRenderer {
     // A gender-coding flip (here, Settings, or another surface) swaps the Hz
     // axis between reference-edge ticks and neutral round numbers — repaint so
     // it applies without re-analyzing (#351). render() is cheap (no re-bucket).
-    if (window.vaGenderPrefs && typeof window.vaGenderPrefs.subscribe === "function") {
-      window.vaGenderPrefs.subscribe(() => { if (this.data) this.render(); });
+    if (genderPrefs) {
+      genderPrefs.subscribe(() => { if (this.data) this.render(); });
     }
   }
 }
 
-TimelineRenderer.layoutAxisLabels = layoutAxisLabels;
-TimelineRenderer.refreshPalette = refreshPalette;
-TimelineRenderer.hexToRgba = hexToRgba;
-TimelineRenderer.parseRgb = parseRgb;
-TimelineRenderer.resolveTokenRgba = resolveTokenRgba;
-TimelineRenderer.TL = TL;
-window.TimelineRenderer = TimelineRenderer;
