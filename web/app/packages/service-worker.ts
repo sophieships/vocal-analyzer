@@ -67,12 +67,16 @@ scope.addEventListener('fetch', event => {
       return (await cache.match(request)) ?? new Response('Offline release unavailable', { status: 503 });
     }
     if (request.mode === 'navigate') {
+      // Only the application's own entry points open the shell. Source, notice, license and
+      // unknown paths go to the network, so they show their own content or the site's 404 page.
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
+      }
       if (url.pathname === '/docs' || url.pathname.startsWith('/docs/')) {
         const path = url.pathname.replace(/\/$/, '');
         const document = path === '/docs' ? '/docs/index.html' : path.endsWith('.html') ? path : `${path}.html`;
         return (await cache.match(new URL(document, url))) ?? fetch(request);
       }
-      return (await cache.match(new URL('/index.html', url))) ?? fetch(request);
     }
     return (await cache.match(request)) ?? fetch(request);
   })());
