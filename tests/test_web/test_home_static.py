@@ -1,8 +1,8 @@
-"""Static wiring coverage for the Home surface (home.js).
+"""Static wiring coverage for the Home surface (home.ts).
 
-home.js is DOM-heavy, so (like test_practice_static.py) these tests pin the
+home.ts is DOM-heavy, so (like test_practice_static.py) these tests pin the
 contract-critical wiring as source assertions; the pure ordering/threshold
-math lives in home-math.js and is node-tested in test_home_math_js.py.
+math lives in home-math.ts and is node-tested in test_home_math_js.py.
 """
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ def test_home_rows_delete_in_place() -> None:
     assert "error.status === 404" in source
 
     # The branchy two-step chain (record, then linked session; which-half +
-    # auth-aware messaging) moved to home-logic.js (#345) — home.js only
+    # auth-aware messaging) moved to home-logic.ts (#345) — home.ts only
     # orchestrates. Behavior is pinned by the node test test_home_logic_js.py;
     # here we just assert the thin wiring: deletePracticeRow delegates to the
     # extracted chain, only surfaces a chain rejection's user-facing message
@@ -138,7 +138,7 @@ def test_home_rows_delete_in_place() -> None:
     assert "loadSessions()" not in chain and "loadPractice()" not in chain
     # The extracted chain itself owns the record/session DELETEs + partial
     # message, honors 404 on both legs, and routes 401/403 through the shared
-    # vaAuthFetch copy (#446) before the generic delete copy.
+    # auth-fetch.ts copy (#446) before the generic delete copy.
     logic = (STATIC_DIR / "home-logic.ts").read_text()
     assert "operations.deletePracticeRecord(record.id)" in logic
     assert "operations.deleteSession(sessionId)" in logic

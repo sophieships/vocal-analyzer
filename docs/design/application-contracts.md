@@ -7,18 +7,17 @@ HTTP adapter uses the existing shared authentication fetch wrapper and access-ke
 WebSocket subprotocol. DOM rendering, microphone capture, and scientific method
 resolution retain their existing owners.
 
-## Current migration
+## Callers
 
-| Callers audited | Transport and migration |
-| --- | --- |
-| Studio in `app.js` | Shared settings read, upload, rerun, job progress, result/session read, JSON export and audio acquisition use operations. Playback retains the artifact until replacement, close or unload. |
-| Studio library, history, compare | Existing session listing, deletion/retry and compare callbacks remain incremental migration work. Operations expose their typed equivalents. |
-| Home | Catalog, sessions, upload currently use the legacy API client; its job watcher delegates to operations. |
-| Practice | Settings, exercises, practice records, targets, held-job submission, saved-result watcher and realtime controller use the shared transport operations through their existing callback interfaces. |
-| Settings and preferences | Config/profile reads and writes, auth, reference enrollment and preference-cache coordination retain current callers. Config/profile/preferences operations are available. |
-| `job-events.js`, `realtime-client.js` | Both legacy controllers import operations. Job callbacks translate typed events; realtime keeps microphone and stop/discard lifecycle control while the HTTP adapter owns WebSocket messages and authentication. |
+Every surface (Home, Studio and its library, history and compare views, Practice,
+Settings, and the shared preference, job-event and realtime modules) reaches the
+server or the browser runtime only through `application` operations. The only
+direct `fetch` calls in `web/app/` outside `application/` load runtime packages
+and the offline shell. Job callbacks translate typed events; the realtime client
+keeps microphone and stop/discard lifecycle control while the HTTP adapter owns
+WebSocket messages and authentication.
 
-The representative migrated flow is Studio file upload → settings → job creation
+A representative flow is Studio file upload → settings → job creation
 → validated progress → completed report → playback. Opening a saved recording,
 exporting its JSON/audio and rerunning its analysis use the same operations.
 The HTTP server exposes no active-job cancellation endpoint; capabilities report

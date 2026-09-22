@@ -77,7 +77,7 @@ function fmt(value: number | null | undefined, digits?: number) {
 }
 
 // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
-// comes from the shared vaRecFormat module so Home and the Studio rail can
+// comes from the shared recordings-format.ts module so Home and the Studio rail can
 // never disagree about the same session.
 function clock(seconds: number | null | undefined) {
   return F.clock(seconds) || "—";
@@ -157,7 +157,7 @@ function ledMeter(min: number, max: number, value: number | null | undefined, ba
 }
 
 // ── the standing-strip / progress channels (canonical default per family) ──
-// Keys + labels come from the shared headline list (descriptors.js) —
+// Keys + labels come from the shared headline list (descriptors.ts) —
 // the same set Studio's key numbers and the server's headlines use; only
 // the per-channel display extras (units, scales, digits) live here.
 var CHANNEL_DISPLAY: Record<string, Channel> = {
@@ -203,7 +203,7 @@ function channelByKey(key: string) {
 // passes through unchanged (every other channel always does); vtl_cm is a
 // monotonic-decreasing transform (17500/hz) so the value, target band, and
 // per-session delta convert together — the band's endpoints SWAP under the
-// inversion (shared vaSettingsLogic.resonanceBand). Returns display-space
+// inversion (shared settings-logic.ts resonanceBand). Returns display-space
 // {value, unit, digits, band, delta}; the LED meter keeps the raw Hz scale
 // (it's positional, with no numerals, so "feminine = further right" reads the
 // same as the pitch channel).
@@ -792,7 +792,7 @@ function reportDeleteError(message: string, err: unknown) {
   render();
 }
 
-// Throwable Error carrying the HTTP status — one copy, in home-logic.js,
+// Throwable Error carrying the HTTP status — one copy, in home-logic.ts,
 // shared with the extracted practice-delete chain so the auth-refusal
 // semantics (#446) can't drift between the two delete paths.
 
@@ -863,11 +863,11 @@ function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null) {
     : "Delete this practice entry?";
   if (!window.confirm(msg)) return;
   // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
-  // which-half messaging) lives in home-logic.js so it can be node-tested;
-  // home.js just orchestrates state + refresh around it. sessionId is null
+  // which-half messaging) lives in home-logic.ts so it can be node-tested;
+  // home.ts just orchestrates state + refresh around it. sessionId is null
   // for an orphaned record (see linkedSessionId), so only the record is
   // deleted. Chain rejections carry .status and .recordDeleted, and their
-  // .message already routed 401/403 through vaAuthFetch.authErrorMessage
+  // .message already routed 401/403 through auth-fetch.ts authErrorMessage
   // (the #446 Settings → Remote access copy) before the generic delete copy.
   HL.deletePracticeChain(application, rec, sessionId)
     .then(function () {
@@ -1569,7 +1569,7 @@ function ensureRecordingsStatus() {
 
 // Announce the list's size + freshness after it re-renders. `count` is the
 // full library size (in-flight uploads + merged activity items). Pure string
-// shaping lives in vaHomeLogic.recordingsStatus (node-tested).
+// shaping lives in home-logic.ts recordingsStatus (node-tested).
 function updateRecordingsStatus(count: number) {
   ensureRecordingsStatus().textContent =
     HL.recordingsStatus(count, new Date());
@@ -1994,7 +1994,7 @@ function uploadFiles(files: FileList | File[]) {
   });
 }
 
-// Follow an upload's analysis through the shared watcher (vaJobEvents):
+// Follow an upload's analysis through the shared watcher (job-events.ts):
 // parse-guarded progress frames + capped native reconnects live there.
 function subscribeJob(jobId: string, filename: string) {
   application.watchJob(jobId, event => {
@@ -2116,8 +2116,8 @@ queueMicrotask(() => { if (isHomeActive()) activate(); });
 
 // Re-render when the saved layout (or other prefs) change — e.g. after the
 // user saves a Customize edit, Settings updates targets, or gender coding
-// flips (here, in Settings, or on another surface). vaGenderPrefs.subscribe
-// piggybacks on vaPrefs notifications and adds global-config changes.
+// flips (here, in Settings, or on another surface). genderPrefs.subscribe
+// piggybacks on prefs notifications and adds global-config changes.
 function onPrefsChange() {
   
   syncHomePrefs(P && P.get ? P.get() : null);
@@ -2140,7 +2140,7 @@ export const home = {
   reload: refresh,
 };
 
-// Test hook (same pattern as practice.js' _practiceTestHooks): lets the
+// Test hook (same pattern as practice.ts' practiceTestHooks): lets the
 // jsdom harness seed in-flight uploads and drive the SSE-progress row patch
 // without a live upload. Not part of the surface's public contract.
 export const homeTestHooks = {

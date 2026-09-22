@@ -1,9 +1,9 @@
-"""Static wiring coverage for the Practice surface (practice.js).
+"""Static wiring coverage for the Practice surface (practice.ts).
 
-practice.js is DOM- and WebSocket-heavy, so (like
+practice.ts is DOM- and WebSocket-heavy, so (like
 ``test_realtime_exercise_controls_are_rendered_and_styled``) these tests pin
 the contract-critical wiring as source assertions; the branchy display math is
-node-tested via practice-logic.js instead.
+node-tested via practice-logic.ts instead.
 """
 
 from __future__ import annotations
@@ -541,7 +541,7 @@ def test_practice_resonance_readout_is_coarsely_rounded() -> None:
 
 def test_practice_resonance_readout_honors_display_unit() -> None:
     """The resonance gauge honors display.resonance_unit: dispersion Hz by
-    default, VTL cm (derived via vaSettingsLogic, one decimal) when picked. The
+    default, VTL cm (derived via settings-logic.ts, one decimal) when picked. The
     numeral, unit label, band-edge numerals and the spoken live readout all read
     through the same unit-aware helpers so they can't drift apart."""
     source = Path("web/app/practice.ts").read_text()
@@ -591,7 +591,7 @@ def test_practice_ring_labels_its_band_edges() -> None:
 
 def test_practice_renders_guided_session_in_the_transport_bar() -> None:
     """The guided session is built from the server session_plan through
-    session-plan-logic.js and lives IN the transport bar: free practice is the
+    session-plan-logic.ts and lives IN the transport bar: free practice is the
     default (exercise select + a "Today's session" entry pill), entering swaps
     the select for a compact stepper in the same slot (the old full-width card
     rail pushed the gauges below the fold), and the exit control returns to

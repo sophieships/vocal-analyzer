@@ -1,6 +1,6 @@
 """Node-driven unit tests for the gender-coding preference resolver.
 
-vaGenderPrefs resolves the effective per-surface gender-coding flag from the
+gender-prefs.ts resolves the effective per-surface gender-coding flag from the
 per-surface override (preferences.json surface_display) layered over the
 global default (config.toml show_classification). Pure + operation-stubbed, so it
 runs under Node without jsdom. Skips when node is unavailable.

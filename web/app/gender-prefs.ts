@@ -28,7 +28,7 @@ export function createResolver(options: {
   function notify() {
     for (const listener of listeners) {
       try { listener(); }
-      catch (error) { console.error('vaGenderPrefs subscriber threw; continuing', error); }
+      catch (error) { console.error('gender-prefs subscriber threw; continuing', error); }
     }
   }
   function subscribe(listener: () => void) {
