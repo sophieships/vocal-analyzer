@@ -160,6 +160,17 @@ test('a result whose session identity is already taken ends the job in an error 
   app.dispose(); context.store.close();
 });
 
+test('the saved session records the models the analysis used', async () => {
+  const {context} = await setup();
+  const models = [{id: 'speaker-model', version: 'LM', sha256: 'a'.repeat(64)}];
+  context.beforeAnalysis = async task => ({...task, modelProvenance: models});
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models, models);
+  app.dispose(); context.store.close();
+});
+
 async function logged(errors: {mock: {callCount(): number}}, count: number) {
   for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));
 }

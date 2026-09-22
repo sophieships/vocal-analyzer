@@ -141,7 +141,9 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
         }
       } catch (error) {
         signal.throwIfAborted();
+        embeddings.delete(task);
         task.speakerEmbedding = undefined;
+        task.modelProvenance = [];
         task.speakerUnavailableReason = error instanceof ApplicationError && error.code === 'EMBEDDING_MODEL_MISMATCH'
           ? 'embedding_model_mismatch' : error instanceof ApplicationError && error.code === 'ENROLLMENT_NOT_FOUND'
             ? 'enrollment_not_found' : 'inference_failed';

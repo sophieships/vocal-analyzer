@@ -105,7 +105,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true, result,
       };
-      const saved = await store.completeJob(id, generation, owner, session);
+      const saved = await store.completeJob(id, generation, owner, session, task.modelProvenance);
       if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
       if (!saved) await publish(id);
     } catch (error) {
