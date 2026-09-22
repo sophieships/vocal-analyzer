@@ -12,6 +12,7 @@ import pytest
 from tests.test_web.ts_source import javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
+DOM_HELPERS_PATH = Path("web/app/dom-helpers.ts")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -559,7 +560,9 @@ def _run_download_helper_scenario(
         [
             _extract_function_source(source, "function readApiError(data, fallback)"),
             _extract_function_source(source, "function safeDownloadName(value, fallback)"),
-            _extract_function_source(source, "function triggerDownload(url, filename)"),
+            _extract_function_source(
+                javascript_source(DOM_HELPERS_PATH), "function triggerDownload(url, filename)"
+            ),
             _extract_function_source(
                 source,
                 "async function exportSessionJson(sessionId, filename)",

@@ -185,21 +185,35 @@ def test_preloaded_fonts_are_served_and_used_by_the_stylesheet() -> None:
             assert f"url({font})" in stylesheets, f"no served @font-face requests {font}"
 
 
-def test_static_assets_demand_revalidation() -> None:
-    """Shell JS/CSS must carry Cache-Control: no-cache. Without it, browsers
-    apply heuristic freshness and keep serving stale bundles across plain
-    reloads — shipped fixes looked unshipped until a manual hard refresh.
-    ETag/Last-Modified make the forced revalidation a cheap 304."""
+def test_unhashed_shell_files_demand_revalidation() -> None:
+    """Files whose URL stays the same across builds must carry
+    Cache-Control: no-cache. Without it, browsers apply heuristic freshness
+    and keep serving a stale shell across plain reloads. ETag/Last-Modified
+    make the forced revalidation a 304."""
+    with TestClient(create_app()) as client:
+        for path in ["/", "/index.html", "/manifest.json", "/package-service-worker.js"]:
+            response = client.get(path)
+            assert response.status_code == 200, path
+            assert response.headers.get("cache-control") == "no-cache", path
+            revalidated = client.get(path, headers={"If-None-Match": response.headers["etag"]})
+            assert revalidated.status_code == 304, path
+            assert revalidated.headers.get("cache-control") == "no-cache", path
+
+
+def test_content_hashed_assets_are_cached_as_immutable() -> None:
+    """The JS/CSS the shell loads have content-hashed names, so a new build
+    changes their URLs and browsers may keep each one permanently."""
     with TestClient(create_app()) as client:
         shell = client.get("/").text
         assets = re.findall(r'(?:src|href)="(/assets/[^"?#]+\.(?:js|css))"', shell)
         assert any(path.endswith(".js") for path in assets)
         assert any(path.endswith(".css") for path in assets)
-        for path in ["/", *assets]:
+        for path in assets:
             response = client.get(path)
             assert response.status_code == 200, path
-            assert response.headers.get("cache-control") == "no-cache", path
-            assert "etag" in response.headers, path
+            assert (
+                response.headers.get("cache-control") == "public, max-age=31536000, immutable"
+            ), path
 
 
 # Runs the served worklet in a fresh V8 context that holds only the

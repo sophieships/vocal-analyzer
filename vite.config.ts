@@ -1,6 +1,8 @@
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
-import { relative, resolve } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { buildSync } from "esbuild";
 
@@ -63,11 +65,60 @@ function shellManifest(): Plugin {
   };
 }
 
+// Files and directories whose contents determine the bundle, relative to the
+// repository root. The server compares them with the recorded hashes at
+// startup in a source checkout and refuses to serve a bundle built from
+// different sources (vocal_analyzer.web.frontend_bundle).
+const bundleInputs = [
+  "package-lock.json",
+  "vite.config.ts",
+  "web/app",
+  "src/vocal_analyzer/web/static",
+];
+
+function hashInputs(): Record<string, string> {
+  const files: Record<string, string> = {};
+  const visit = (path: string): void => {
+    if (statSync(path).isDirectory()) {
+      for (const entry of readdirSync(path)) {
+        if (!entry.startsWith(".")) visit(resolve(path, entry));
+      }
+      return;
+    }
+    const name = relative(import.meta.dirname, path).split(sep).join("/");
+    files[name] = createHash("sha256").update(readFileSync(path)).digest("hex");
+  };
+  for (const input of bundleInputs) visit(resolve(import.meta.dirname, input));
+  return files;
+}
+
+function sourceFingerprint(): Plugin {
+  let files: Record<string, string> = {};
+  return {
+    name: "vocal-source-fingerprint",
+    apply: "build",
+    buildStart() {
+      files = hashInputs();
+    },
+    writeBundle(options) {
+      writeFileSync(
+        resolve(options.dir!, "build-sources.json"),
+        JSON.stringify({ inputs: bundleInputs, files }),
+      );
+    },
+  };
+}
+
 export default defineConfig({
   root: source,
   base: "/",
   publicDir,
-  plugins: [shellManifest()],
+  // Only the native server checks the fingerprint; the static browser release
+  // would publish repository paths for nothing.
+  plugins: [
+    shellManifest(),
+    ...(process.env.VITE_APPLICATION_MODE === "browser" ? [] : [sourceFingerprint()]),
+  ],
   worker: {
     format: "es",
     rollupOptions: {

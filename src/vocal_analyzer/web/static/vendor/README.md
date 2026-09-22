@@ -1,8 +1,9 @@
 # Vendored front-end libraries
 
 Committed third-party assets so the running app has zero network
-dependencies (required for offline/packaged use; the rest of the UI is
-buildless first-party JS).
+dependencies (required for offline/packaged use). Vite copies this directory
+unchanged into the build; the rest of the UI is first-party TypeScript under
+`web/app/`.
 
 | File | Package | Version | Source |
 | --- | --- | --- | --- |

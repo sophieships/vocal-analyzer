@@ -99,7 +99,7 @@ _STUDIO_BLOCKS = (
     BlockType("evidence_legend", "Evidence legend"),
 )
 
-# Listed in render order; these mirror the data-block sections practice.js emits.
+# Listed in render order; these mirror the data-block sections practice.ts emits.
 # The ring is the surface's gauge bay: its fields choose which live gauges
 # render (pitch, resonance-as-dispersion, or both), restricted to the metric
 # families with a realtime stream. Default (no saved layout) is pitch only.

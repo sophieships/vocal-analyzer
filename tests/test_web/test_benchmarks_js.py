@@ -22,7 +22,6 @@ import vm from 'node:vm';
 import { bundleModule } from './tests/web_golden/module-entry.mjs';
 global.window = {
   location: {origin: 'http://localhost'},
-  vaAuthFetch: {authErrorMessage: () => null},
 };
 vm.runInThisContext((await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString());
 """
@@ -137,7 +136,7 @@ def test_entry_label_and_short_branch_formatting() -> None:
 @pytest.mark.requires_node
 def test_metric_cell_builds_td_nodes_for_each_status() -> None:
     """metricCell returns a <td> DOM node (not an HTML string) built via the
-    shared vaDom.el, with the pass/fail/expected copy intact."""
+    shared dom-helpers.ts el(), with the pass/fail/expected copy intact."""
     script = textwrap.dedent(
         f"""
         function makeNode(tag) {{

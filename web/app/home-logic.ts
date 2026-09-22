@@ -33,7 +33,7 @@ export function httpError(status: number) {
 }
 
 // Message for a partial or total failure of the practice-row delete chain.
-// An auth refusal (401/403) routes through the SHARED vaAuthFetch copy first
+// An auth refusal (401/403) routes through the shared auth-fetch.ts copy first
 // (points at Settings → Remote access, #446) — retrying a refused key is
 // doomed, so the generic "try again" copy would mislead. For everything
 // else, recordDeleted distinguishes "the entry is already gone, only its

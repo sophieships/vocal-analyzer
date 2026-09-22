@@ -71,7 +71,7 @@ class PracticeRecord:
     plan_id: str | None = None
 
     def __post_init__(self) -> None:
-        # The target band is an ordered, all-or-nothing pair — practice-logic.js
+        # The target band is an ordered, all-or-nothing pair — practice-logic.ts
         # assumes low <= high. A persisted record that violates this is corrupt;
         # _coerce catches the ValueError and drops it on load.
         low, high = self.target_low, self.target_high
@@ -142,7 +142,7 @@ def _opt_float(value: object) -> float | None:
     to None. ``json.loads`` accepts bare ``Infinity``/``NaN``, and without the
     finiteness guard an inf band edge kills the whole record in
     ``__post_init__``'s ordering check while a NaN one sneaks PAST it (NaN
-    comparisons are False) into practice-logic.js, which assumes real numbers."""
+    comparisons are False) into practice-logic.ts, which assumes real numbers."""
     if value is None:
         return None
     try:

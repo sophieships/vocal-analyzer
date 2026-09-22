@@ -1,4 +1,4 @@
-"""Node-driven unit tests for settings-logic.js (the Settings surface math).
+"""Node-driven unit tests for settings-logic.ts (the Settings surface math).
 
 Covers band validation/clamping, the dispersion<->VTL conversion, and the
 target_overrides diff — without a DOM. Skips without node.
