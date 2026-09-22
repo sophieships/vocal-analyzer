@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { openBrowserStore } from '../../web/app/storage/store';
+import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { ARCHIVE_LIMITS, sha256 } from '../../web/app/storage/interchange';
@@ -436,4 +437,32 @@ test('a connection replaced by a newer database version asks the user to reload'
   });
   await assert.rejects(store.listSessions(), { code: 'STORAGE_UPGRADED', message: /Reload this page/ });
   store.close();
+});
+
+async function withDirectory<T>(getDirectory: () => Promise<unknown>, run: () => Promise<T>): Promise<T> {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { storage: { getDirectory } } });
+  try { return await run(); }
+  finally { if (original) Object.defineProperty(globalThis, 'navigator', original); }
+}
+function fakeDirectory(file: object): unknown {
+  const directory = { getDirectoryHandle: async () => directory, getFileHandle: async () => file };
+  return directory;
+}
+
+test('opening file storage reports private-mode and missing write support as storage unavailable', async () => {
+  await withDirectory(async () => { throw new DOMException('Security error when calling GetDirectory', 'SecurityError'); }, async () => {
+    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE', message: /normal window/ });
+  });
+  await withDirectory(async () => fakeDirectory({}), async () => {
+    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE', message: /does not support writing/ });
+  });
+  const denied = { createWritable: async () => { throw new DOMException('Denied', 'SecurityError'); } };
+  await withDirectory(async () => fakeDirectory(denied), async () => {
+    await assert.rejects(openOpfsBlobs(), { code: 'STORAGE_UNAVAILABLE' });
+  });
+  let closed = false;
+  const writable = { createWritable: async () => ({ close: async () => { closed = true; } }) };
+  await withDirectory(async () => fakeDirectory(writable), async () => { await openOpfsBlobs(); });
+  assert.ok(closed);
 });
