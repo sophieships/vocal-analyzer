@@ -8,11 +8,10 @@ const source = resolve(import.meta.dirname, "src/vocal_analyzer/web/static");
 const apiTarget = process.env.VOCAL_ANALYZER_API_URL || "http://127.0.0.1:8642";
 const publicDir = resolve(import.meta.dirname, "node_modules/.cache/vocal-public");
 
-// Keep the PWA, AudioWorklet and classic pre-paint scripts at their public URLs.
+// Copy static PWA assets and icons into the release.
 rmSync(publicDir, { recursive: true, force: true });
 mkdirSync(publicDir, { recursive: true });
 for (const name of [
-  "sw.js", "sw-logic.js", "mic-capture-worklet.js",
   "manifest.json", "favicon.svg", "favicon.ico", "apple-touch-icon.png",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "vendor",
 ]) {
