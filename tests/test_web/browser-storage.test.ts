@@ -338,6 +338,7 @@ test('settings updates serialize across tabs and session deletion removes its sp
   await saved(store);
   await store.putSetting('speaker-embeddings', [{ session_id: 'one', speaker: { embedding: [0.1] } }, { session_id: 'two', speaker: { embedding: [0.2] } }]);
   await other.deleteSession('one');
+  await store.updateSetting<Array<{ session_id: string; speaker: { embedding: number[] } }>>('speaker-embeddings', rows => [...(rows ?? []), { session_id: 'one', speaker: { embedding: [0.3] } }]);
   assert.deepEqual(await store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [0.2] } }]);
   store.close(); other.close();
 });

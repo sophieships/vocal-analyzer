@@ -327,10 +327,21 @@ export class BrowserStore {
   }
   async updateSetting<T>(key: string, update: (value: T | undefined) => T): Promise<void> {
     if (!key || key.length > 200) throw new ApplicationError('SETTING_INVALID', 'Setting key must contain 1–200 characters.');
-    await transaction(this.database, ['settings'], 'readwrite', async tx => {
+    await transaction(this.database, ['settings', 'tombstones'], 'readwrite', async tx => {
       const settings = tx.objectStore('settings');
-      const value = update(await request(settings.get(key)));
+      let value: unknown = update(await request(settings.get(key)));
       validateJson(value);
+      if (key === 'speaker-embeddings') {
+        if (!Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker embeddings must be an array.');
+        const retained = [];
+        for (const row of value) {
+          if (!row || typeof row !== 'object' || typeof row.session_id !== 'string') {
+            throw new ApplicationError('SETTING_INVALID', 'Speaker embedding requires a session identity.');
+          }
+          if (!await request(tx.objectStore('tombstones').get(row.session_id))) retained.push(row);
+        }
+        value = retained;
+      }
       await request(settings.put(value, key));
     });
     this.changed({ kind: 'settings', id: key });
