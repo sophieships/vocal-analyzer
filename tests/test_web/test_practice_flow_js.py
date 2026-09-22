@@ -295,6 +295,18 @@ def test_save_records_the_exercise_as_it_was_when_the_take_stopped(flow) -> None
     assert record["exercise_adherence"] == 75
 
 
+def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
+    """A formant-dispersion exercise scores the dispersion samples against the
+    exercise's own band (1100 Hz ± 90: four of five inside), labels the
+    recap as live resonance, and counts every resonance frame toward
+    adherence (the pitch voicing gate does not drop resonance scores)."""
+    case = flow["resonance_exercise_scores_against_its_dispersion_range"]
+    assert case["headline"] == "0:10 practiced · 80% live resonance in band"
+    assert "80%live resonance in band" in case["stats"]
+    assert "80%exercise adherence" in case["stats"]
+    assert not any(stat.endswith("pitch in band") for stat in case["stats"])
+
+
 # ── discard ────────────────────────────────────────────────────────────────
 
 
