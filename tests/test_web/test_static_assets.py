@@ -15,12 +15,14 @@ STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 
 def test_mic_capture_worklet_is_served_as_static_asset() -> None:
+    build = Path("src/vocal_analyzer/web/build")
+    worklets = list((build / "assets").glob("mic-capture-worklet-*.js"))
+    assert len(worklets) == 1
     with TestClient(create_app()) as client:
-        response = client.get("/mic-capture-worklet.js")
-
+        response = client.get("/" + worklets[0].relative_to(build).as_posix())
     assert response.status_code == 200
-    assert "MicCaptureProcessor" in response.text
-    assert "registerProcessor('mic-capture-processor'" in response.text
+    assert "registerProcessor" in response.text
+    assert "mic-capture-processor" in response.text
 
 
 def test_favicon_is_served_as_static_asset() -> None:
@@ -219,29 +221,13 @@ def test_static_index_loads_design_system_and_stores() -> None:
 
 
 def test_shell_assets_exist_on_disk() -> None:
-    """Every stylesheet/script the shell references must actually be served, so
-    a rename can't ship a 404 the index-string assertions wouldn't catch."""
-    for asset in (
-        "theme.js",
-        "tokens.css",
-        "dist/app.css",
-        "dedup-fetch.js",
-        "prefs.js",
-        "gender-prefs.js",
-        "recordings-format.js",
-        "job-events.js",
-        "descriptors.js",
-        "home-math.js",
-        "home.js",
-        "scrub-logic.js",
-        "studio-logic.js",
-        "studio.js",
-        "practice-logic.js",
-        "practice.js",
-        "settings-logic.js",
-        "settings.js",
-    ):
-        assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
+    """Every compiled shell stylesheet, script, and font resolves in the build."""
+    build = Path("src/vocal_analyzer/web/build")
+    html = (build / "index.html").read_text()
+    assets = re.findall(r'(?:src|href)="(/[^"?#]+\.(?:js|css|woff2))"', html)
+    assert assets
+    for asset in assets:
+        assert (build / asset.lstrip("/")).is_file(), f"missing shell asset: {asset}"
 
 
 # The above-the-fold weights the shell preloads (Archivo body/labels/headings +
@@ -567,8 +553,8 @@ def test_canvas_surfaces_repaint_on_theme_change() -> None:
     theme.js must broadcast the change and timeline.js must re-resolve its
     palette and repaint. If either end of the event drifts, the canvas
     silently keeps the previous theme's colors after a toggle."""
-    theme = (STATIC_DIR / "theme.js").read_text()
-    timeline = (STATIC_DIR / "timeline.js").read_text()
+    theme = Path("web/app/theme.ts").read_text()
+    timeline = Path("web/app/studio/timeline.ts").read_text()
 
     assert 'new CustomEvent("va-theme-change"' in theme
     assert 'window.addEventListener("va-theme-change"' in timeline
@@ -585,14 +571,14 @@ def test_headline_metric_list_has_one_source() -> None:
 
     from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS
 
-    descriptors = (STATIC_DIR / "descriptors.js").read_text()
+    descriptors = Path("web/app/descriptors.ts").read_text()
     block = descriptors[descriptors.index("HEADLINE_METRICS = [") :]
     block = block[: block.index("];")]
     keys = tuple(re.findall(r'key:\s*"([a-z0-9_]+)"', block))
     assert keys == _HEADLINE_METRIC_KEYS
 
-    assert "D.HEADLINE_METRICS.map" in (STATIC_DIR / "home.js").read_text()
+    assert "D.HEADLINE_METRICS.map" in Path("web/app/home.ts").read_text()
     assert (
-        "var KEY_NUMBERS = window.vaDescriptors.HEADLINE_METRICS"
-        in (STATIC_DIR / "studio.js").read_text()
+        "import {HEADLINE_METRICS as KEY_NUMBERS}"
+        in Path("web/app/studio/studio.ts").read_text()
     )
