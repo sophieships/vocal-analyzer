@@ -44,16 +44,17 @@ VOCAL_ANALYZER_DATA_DIR=/tmp/va-contract-data \
 VOCAL_ANALYZER_CONFIG_DIR=/tmp/va-contract-config \
 uv run python scripts/dump_application_contracts.py
 npm run contracts:generate
-node web/app/application/generate.mjs --check
+make check-contracts
 npm run contracts:test
 uv run pytest -q tests/test_web/test_application_contracts.py tests/test_web/test_app_js.py
 ```
 
 The Python contract test checks schema freshness and exercises the TypeScript
 adapter using actual FastAPI responses from the existing mocked analysis pipeline.
-`generate.mjs --check` checks declaration/validator freshness. JSON-shaped metadata
-bags retain `unknown` values; scientific fields, event variants and operations have
-explicit generated types. Unknown worker variants or versions fail before dispatch.
+`make check-contracts` (`generate.mjs --check`, also run in CI) fails when the
+committed declarations or validators differ from what `schema.json` generates.
+JSON-shaped metadata bags retain `unknown` values; scientific fields, event variants
+and operations have explicit generated types. Unknown worker variants or versions fail before dispatch.
 
 ## Version and migration ownership
 
