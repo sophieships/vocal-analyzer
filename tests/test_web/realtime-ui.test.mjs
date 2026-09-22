@@ -102,6 +102,31 @@ for (const interruption of ['hidden', 'device', 'sequence', 'capture-error', 'au
   });
 }
 
+test('an interrupted take releases the microphone, waits for the save and reports why it ended', async () => {
+  const h = await microphone(); const stops = []; const statuses = [];
+  const client = h.api.create({ onStopped: (jobId, notice) => stops.push([jobId, notice]), onStatus: value => statuses.push(value) });
+  await client.start();
+  h.event({ type: 'interrupted', error: { code: 'RESOURCE_EXHAUSTED', message: 'Recording reached the 10-minute limit.' } });
+  assert.equal(client.getState(), 'stopping'); assert.ok(h.stopped() > 0);
+  assert.equal(h.context().state, 'closed'); assert.equal(h.worklet().port.onmessage, null);
+  assert.match(statuses.at(-1), /Saving the recorded take/);
+  assert.equal(h.controls.includes('close'), false);
+  client.stop(); assert.equal(h.controls.includes('stop'), false);
+  h.event({ type: 'stopped', jobId: 'held' });
+  assert.equal(client.getState(), 'idle');
+  assert.deepEqual(stops, [['held', 'Recording reached the 10-minute limit.']]);
+});
+
+test('a take that could not be saved reaches the surface with its audio', async () => {
+  const h = await microphone(); const errors = [];
+  const client = h.api.create({ onError: (message, recording) => errors.push([message, recording]) });
+  await client.start(); client.stop();
+  const recording = { name: 'realtime-session.wav' };
+  h.event({ type: 'error', error: { code: 'STORAGE_QUOTA', message: 'The recording could not be saved.' }, recording });
+  assert.equal(client.getState(), 'idle');
+  assert.deepEqual(errors, [['The recording could not be saved.', recording]]);
+});
+
 test('worklet downmixes original PCM, transfers packet data and flushes partial frames with exact source counters', async () => {
   let Processor; const packets = [];
   class Base { constructor() { this.port = { postMessage(message, transfer) { packets.push(structuredClone(message, { transfer })); } }; } }
@@ -121,28 +146,31 @@ test('worklet downmixes original PCM, transfers packet data and flushes partial 
   assert.equal(packets.at(-1).type, 'capture-error');
 });
 
-test('dashboard preserves exercise selection, gated scores, source window labels and discard state', async () => {
-  const elements = new Map(); let callbacks; let startConfig; let discardCalls = 0;
+async function dashboardHarness(exercise) {
+  const elements = new Map(); const downloads = []; const harness = { callbacks: undefined, startConfig: undefined, discardCalls: 0 };
   const element = id => {
     if (!elements.has(id)) {
       const classes = new Set();
-      elements.set(id, { id, disabled: false, value: '', textContent: '', title: '', style: {},
+      elements.set(id, { id, disabled: false, value: '', textContent: '', title: '', style: {}, children: [],
         options: [{ value: '' }], appendChild(child) { this.options.push(child); }, remove(index) { this.options.splice(index, 1); },
+        append(...nodes) { this.children.push(...nodes); },
         classList: { toggle(name, on) { if (on) classes.add(name); else classes.delete(name); }, remove(name) { classes.delete(name); }, contains(name) { return classes.has(name); } },
         addEventListener() {},
       });
     }
     return elements.get(id);
   };
-  const exercise = { id: 'constant-pitch', title: 'Constant Pitch', schema_version: 'exercise-definition-v1', kind: 'constant_pitch', metric: 'pitch_hz', duration_s: 8, tolerance: 12, targets: [{ time_s: 0, value: 180 }, { time_s: 8, value: 180 }], summary: '', cue: '', stage_kind: 'drill' };
-  const sandbox = { console,
-    document: { getElementById: element, createElement: tag => ({ tagName: tag }) },
+  const createElement = tag => ({ tagName: tag, listeners: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(name, fn) { this.listeners[name] = fn; }, click() { downloads.push({ href: this.href, download: this.download }); }, remove() {} });
+  const sandbox = { console, setTimeout: fn => fn(),
+    URL: { createObjectURL: file => 'blob:' + file.name, revokeObjectURL() {} },
+    document: { getElementById: element, createElement, body: { appendChild() {} } },
     requestAnimationFrame: callback => callback(),
     __application: { getExercises: async () => ({ items: [exercise] }) },
     __app: { getRealtimeConfig: async () => ({}), setStatus() {}, beginRealtimePreview() {}, handleRealtimeFinalJob() {} },
-    __client: { isSupported: () => ({ ok: true }), create(handlers) { callbacks = handlers; return {
-      start: async options => { startConfig = options.config; callbacks.onStarted({ rolling_window_s: 4 }); },
-      stop() { callbacks.onStopped('job'); }, discard() { discardCalls++; callbacks.onPacket({}); callbacks.onDiscarded(); },
+    __client: { isSupported: () => ({ ok: true }), create(handlers) { harness.callbacks = handlers; return {
+      start: async options => { harness.startConfig = options.config; harness.callbacks.onStarted({ rolling_window_s: 4 }); },
+      stop() { harness.callbacks.onStopped('job'); }, discard() { harness.discardCalls++; harness.callbacks.onPacket({}); harness.callbacks.onDiscarded(); },
     }; } },
   };
   vm.runInNewContext(await moduleCode('web/app/realtime-dashboard.ts', {
@@ -150,20 +178,25 @@ test('dashboard preserves exercise selection, gated scores, source window labels
     './studio/app': 'export const app = globalThis.__app;',
     './realtime-client': 'export const realtimeClient = globalThis.__client;',
   }), sandbox);
-  const dashboard = sandbox.subject.realtimeDashboard.init();
+  return Object.assign(harness, { element, downloads, dashboard: sandbox.subject.realtimeDashboard.init() });
+}
+
+test('dashboard preserves exercise selection, gated scores, source window labels and discard state', async () => {
+  const exercise = { id: 'constant-pitch', title: 'Constant Pitch', schema_version: 'exercise-definition-v1', kind: 'constant_pitch', metric: 'pitch_hz', duration_s: 8, tolerance: 12, targets: [{ time_s: 0, value: 180 }, { time_s: 8, value: 180 }], summary: '', cue: '', stage_kind: 'drill' };
+  const h = await dashboardHarness(exercise); const { dashboard, element } = h;
   await tick(); assert.equal(element('realtime-exercise-select').options.length, 2);
   await dashboard.start();
   assert.equal(element('realtime-exercise-detail').textContent, 'recording');
   assert.equal(element('realtime-exercise-select').disabled, true);
   dashboard.discard();
-  assert.equal(discardCalls, 1); assert.equal(element('realtime-exercise-detail').textContent, 'live preview');
+  assert.equal(h.discardCalls, 1); assert.equal(element('realtime-exercise-detail').textContent, 'live preview');
   assert.equal(element('realtime-exercise-select').disabled, false);
   assert.equal(element('realtime-pitch-value').textContent, '-- Hz');
   element('realtime-exercise-select').value = exercise.id;
-  await dashboard.start(); assert.equal(startConfig.exercise.id, exercise.id);
+  await dashboard.start(); assert.equal(h.startConfig.exercise.id, exercise.id);
   function packet(within_target) { return { input: { peak: .4, clipping_fraction: 0 }, frame: { voiced: true, f0_hz: 180, peak_dbfs: -9, confidence: 'moderate' }, rolling: null,
     exercise: { metric: 'pitch_hz', observed_value: 180, target_value: 180, score: within_target ? 1 : 0, within_target, error: within_target ? 0 : 19 }, status: {} }; }
-  callbacks.onPacket(packet(true)); callbacks.onPacket(packet(false));
+  h.callbacks.onPacket(packet(true)); h.callbacks.onPacket(packet(false));
   assert.equal(element('realtime-rolling-detail').textContent, '4.0 s window');
   dashboard.stop();
   assert.equal(element('realtime-exercise-score').textContent, '0%');
@@ -171,6 +204,20 @@ test('dashboard preserves exercise selection, gated scores, source window labels
   dashboard.renderPacket({ ...packet(false), exercise: { observed_value: null, reasons: ['unvoiced'] } });
   assert.equal(element('realtime-exercise-score').textContent, '--');
   assert.equal(element('realtime-exercise-detail').textContent, 'unvoiced');
+});
+
+test('dashboard explains an interrupted take and offers an unsaved take for download', async () => {
+  const h = await dashboardHarness({ id: 'none', title: 'None' });
+  await h.dashboard.start();
+  h.callbacks.onStopped('held', 'Live analysis stopped responding.');
+  assert.match(h.element('realtime-status').textContent, /stopped responding\. The take up to that point was saved/);
+  await h.dashboard.start();
+  h.callbacks.onError('The recording could not be saved. Browser storage is full. Download the take to keep it.', { name: 'realtime-session.wav' });
+  assert.match(h.element('realtime-status').textContent, /could not be saved/);
+  const button = h.element('realtime-status').children.find(child => child.tagName === 'button');
+  assert.equal(button.textContent, 'Download the take');
+  button.listeners.click();
+  assert.deepEqual(h.downloads, [{ href: 'blob:realtime-session.wav', download: 'realtime-session.wav' }]);
 });
 
 test('permission denial leaves capture idle and a later start can recover', async () => {

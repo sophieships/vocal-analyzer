@@ -980,14 +980,14 @@ def test_practice_startup_leave_cancels_instead_of_minting_a_recap() -> None:
     start_body = source[source.index("function start()") : source.index("function stop()")]
     started = start_body.index("onStarted: function () {")
     assert "state.cancelStartup) return;" in start_body[started:]
-    stopped = start_body.index("onStopped: function (jobId) {")
+    stopped = start_body.index("onStopped: function (jobId, notice) {")
     cancel = start_body.index("if (state.starting || state.cancelStartup) {", stopped)
     assert start_body.index("if (jobId) deleteHeldJob(jobId);", cancel) > cancel
     assert start_body.index('resetTransport("Practice take cancelled.");', cancel) > cancel
     # finishSession only runs past the cancel guard, on the other terminals too.
     discarded = start_body.index("onDiscarded: function () {")
     assert "if (state.starting || state.cancelStartup) { resetTransport(" in start_body[discarded:]
-    error = start_body.index("onError: function (msg) {")
+    error = start_body.index("onError: function (msg, recording) {")
     assert "if (state.cancelStartup) { resetTransport(" in start_body[error:]
     # The cancel path and Discard share one held-job delete (watchdog-backed).
     assert "function deleteHeldJob(jobId: string)" in source

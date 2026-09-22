@@ -2,6 +2,7 @@ import { application } from './application/bootstrap';
 import { validate } from './application/contracts';
 import type { Contracts } from './application/contracts';
 import { app } from './studio/app';
+import { recordingDownloadButton } from './dom-helpers';
 import { realtimeClient } from './realtime-client';
 import type { RealtimeController } from './realtime-client';
 import * as practiceLogic from './practice-logic';
@@ -293,13 +294,14 @@ function createDashboard() {
         if (!isCurrent(token)) return;
         scheduleRender(packet);
       },
-      onError: (message) => {
+      onError: (message, recording) => {
         if (!isCurrent(token)) return;
         client = null;
         setRunning(false);
         activeExercise = null;
         resetReadouts();
         setStatus(message, true);
+        if (recording) elements.status.append(' ', recordingDownloadButton(recording, 'btn-ghost rounded-lg px-3 h-8 text-xs'));
       },
       onDiscarded: () => {
         if (!isCurrent(token)) return;
@@ -309,7 +311,7 @@ function createDashboard() {
         resetReadouts();
         setStatus('Live preview discarded.');
       },
-      onStopped: (jobId) => {
+      onStopped: (jobId, notice) => {
         if (!isCurrent(token)) return;
         client = null;
         setRunning(false);
@@ -319,6 +321,7 @@ function createDashboard() {
         } else {
           setStatus(jobId ? 'Final analysis running...' : 'Live preview stopped.');
         }
+        if (notice) setStatus(notice + ' The take up to that point was saved and its final analysis is running.', true);
       },
     });
     try {
