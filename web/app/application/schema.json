@@ -2397,6 +2397,39 @@
     },
     "PracticeRecordCreate": {
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "number"
+            },
+            "target_high": {
+              "type": "number"
+            },
+            "target_low": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "target_low",
+            "target_high",
+            "percent_in_target"
+          ]
+        },
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "null"
+            },
+            "target_high": {
+              "type": "null"
+            },
+            "target_low": {
+              "type": "null"
+            }
+          }
+        }
+      ],
       "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
       "properties": {
         "dispersion_estimator": {
