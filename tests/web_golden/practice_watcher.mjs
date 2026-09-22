@@ -2,8 +2,8 @@ import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Practice saved-analysis watcher behavioral test.
 //
 // Usage: node practice_watcher.mjs
-// Boots the Practice surface in jsdom (from the real index.html + static
-// scripts), then drives watchSavedAnalysis() through each exhaustion->probe
+// Boots the Practice surface in jsdom (from the real index.html and the
+// bundled application), then drives watchSavedAnalysis() through each exhaustion->probe
 // outcome and the superseded-watcher guard, writing a JSON object to stdout
 // mapping each case name to the resulting saved-note text. The pytest wrapper
 // (tests/test_web/test_practice_watcher_js.py) asserts the per-case text, so a
@@ -22,6 +22,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+
+import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
 
 process.on("unhandledRejection", (reason) => {
   const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
@@ -72,58 +74,10 @@ class HarnessResourceLoader extends ResourceLoader {
   }
 }
 
-// Benign boot bodies so the shell initializes without throwing — the same
-// canned shapes home_render.mjs uses.
-function defaultFetchBodies() {
-  return {
-    config: {
-      analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference",
-      show_classification: true, supported_backends: [], supported_models: [],
-      whisper_backend: "auto", whisper_model: "tiny",
-    },
-    docsLinks: {},
-    sessions: {
-      items: [],
-      next_cursor: null,
-      target_directions: {},
-      targets: {
-        pitch: { low: 165, high: 255 },
-        resonance: { low: 1175, high: 1300 },
-      },
-    },
-    references: { references: [] },
-    practiceRecords: { items: [] },
-    preferences: {
-      schema_version: 2,
-      target_overrides: {},
-      layout: {},
-      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-    },
-    exercises: {
-      items: [],
-      profile: { history_count: 0, pitch_anchor_hz: 200, pitch_low_hz: 165,
-        pitch_high_hz: 255, resonance_anchor_hz: 1200 },
-      session_plan: { plan_id: "", title: "", rationale: "", stages: [] },
-    },
-    uiCatalog: { fields: [], surfaces: [] },
-  };
-}
-
 // Route the boot GETs to canned bodies and every GET /jobs/{id} probe to a
 // per-job responder the test installs. A responder returns a Response, or a
 // Promise (so the superseded/hung cases can defer or hang the probe).
 function makeFetchStub(bodies, probeResponders) {
-  const routes = [
-    [/\/api\/v1\/config/, "config"],
-    [/\/api\/v1\/docs-links/, "docsLinks"],
-    [/\/api\/v1\/practice-records/, "practiceRecords"],
-    [/\/api\/v1\/targets/, "sessions"],
-    [/\/api\/v1\/sessions/, "sessions"],
-    [/\/api\/v1\/references/, "references"],
-    [/\/api\/v1\/preferences/, "preferences"],
-    [/\/api\/v1\/exercises/, "exercises"],
-    [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
-  ];
   // GET /api/v1/jobs/{id} — the probe. Not /events (EventSource), /audio, or
   // /analyze (POST). The id is captured so the responder map is keyed by it.
   const probePattern = /\/api\/v1\/jobs\/([^/?]+)$/;
@@ -141,14 +95,8 @@ function makeFetchStub(bodies, probeResponders) {
       if (!response.ok) return response;
       return jsonResponse({ id: jobId, ...await response.json() });
     }
-    for (const [pattern, key] of routes) {
-      if (pattern.test(url)) {
-        return new Response(JSON.stringify(bodies[key]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-    }
+    const key = bootBodyKey(url);
+    if (key) return jsonResponse(bodies[key]);
     throw new Error(`harness fetch stub has no route for ${url}`);
   };
 }
@@ -157,7 +105,7 @@ function makeFetchStub(bodies, probeResponders) {
 // every FakeEventSource so a case can drive frames into the watcher's stream;
 // `probeResponders` is the job-id -> responder map the fetch stub consults.
 async function buildPractice(sources, probeResponders) {
-  const bodies = defaultFetchBodies();
+  const bodies = defaultBootBodies();
   const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Fail on script-load / console.error, but NOT on console.warn: the probe's
@@ -177,7 +125,7 @@ async function buildPractice(sources, probeResponders) {
     pretendToBeVisual: true,
     virtualConsole,
     beforeParse(window) {
-      Object.assign(window, { Request, Response, Headers });
+      installFetchClasses(window);
       window.Chart = class ChartStub {
         constructor() {}
         update() {}
@@ -197,7 +145,7 @@ async function buildPractice(sources, probeResponders) {
       window.fetch = makeFetchStub(bodies, probeResponders);
 
       // Capturing EventSource: record every instance and expose emit() so the
-      // test can push SSE frames (job-events.js reads {data} off the event).
+      // test can push SSE frames (the application's job watcher reads {data} off the event).
       window.EventSource = class {
         constructor(url) {
           this.url = url;
@@ -252,7 +200,7 @@ async function drainMicrotasks(rounds) {
   }
 }
 
-// job-events.js caps native reconnects at 10; the 11th payload-less error
+// The application's job watcher caps native reconnects at 10; the 11th payload-less error
 // crosses the cap and fires onError({exhausted:true}).
 function exhaust(source) {
   for (let i = 0; i < 11; i += 1) source.emit("error", undefined);
@@ -264,12 +212,6 @@ function findSource(sources, jobId) {
   return src;
 }
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 // Drive one exhaustion->probe outcome: install the probe responder, start the
 // watcher, exhaust its SSE stream, let the probe settle, and return the note.
