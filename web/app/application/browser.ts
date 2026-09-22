@@ -1,6 +1,7 @@
 import catalogData from './catalog.json';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
+import { sessionHeadlines } from './headlines';
 import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import type { BrowserStore } from '../storage/store';
@@ -193,7 +194,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {items: sessions.map(session => ({
         id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
         duration_seconds: session.result.analysis.audio_info.duration_seconds,
-        headlines: Object.fromEntries(['f0', 'formant_dispersion', 'pitch_expressiveness'].map(key => [key, session.result.metrics?.find(metric => metric.key === key)?.value ?? null])),
+        headlines: sessionHeadlines(session.result),
         analysis_method_version: session.result.analysis.analysis_method_version ?? '1',
       })), next_cursor: null,
       errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};

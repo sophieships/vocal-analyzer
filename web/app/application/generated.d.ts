@@ -2320,7 +2320,7 @@ export interface SessionSummary {
   filename?: string | null;
   has_audio?: boolean;
   headlines?: {
-    [k: string]: number | null;
+    [k: string]: number;
   };
   id: string;
   label?: string | null;

@@ -4441,13 +4441,13 @@
         },
         "headlines": {
           "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": "number"
+          },
+          "propertyNames": {
+            "enum": [
+              "f0",
+              "formant_dispersion",
+              "pitch_expressiveness"
             ]
           },
           "type": "object"
