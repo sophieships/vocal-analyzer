@@ -96,4 +96,5 @@ node_modules/
 !package.json
 !package-lock.json
 !tsconfig.json
+!web/app/application/schema.json
 !src/vocal_analyzer/web/static/manifest.json

@@ -1,33 +1,80 @@
-const base = 'https://cdn.jsdelivr.net/pyodide/v0.26.2/full/';
-const wheel = 'praat_parselmouth-0.5.0.dev0-cp312-cp312-pyodide_2024_0_wasm32.whl';
 (async () => {
- try {
-  postMessage({status: 'Loading Pyodide'});
-  importScripts(`${base}pyodide.js`);
-  const pyodide = await loadPyodide({indexURL: base});
-  await pyodide.loadPackage('numpy');
-  postMessage({status: 'Loading experimental Parselmouth wheel'});
-  const get = async (url) => {
-   const response = await fetch(url);
-   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-   return new Uint8Array(await response.arrayBuffer());
-  };
-  pyodide.unpackArchive(await get(wheel), 'zip', {extractDir: '/home/pyodide'});
-  pyodide.unpackArchive(await get('source.zip'), 'zip', {extractDir: '/home/pyodide'});
-  const manifest = await get('fixtures.json');
-  const fixtures = JSON.parse(new TextDecoder().decode(manifest));
-  pyodide.FS.writeFile('/home/pyodide/fixtures.json', manifest);
-  for (const name of [...fixtures, 'report.py', 'suite.py']) {
-   pyodide.FS.writeFile(`/home/pyodide/${name}`, await get(name));
+  const started = performance.now();
+  const observations = [];
+  let pyodide;
+  function observe(stage) {
+    observations.push({
+      stage,
+      elapsed_ms: performance.now() - started,
+      wasm_linear_memory_capacity_bytes: pyodide?._module?.HEAP8?.buffer.byteLength ?? null,
+      js_heap_used_bytes: performance.memory?.usedJSHeapSize ?? null,
+    });
+    postMessage({ status: stage });
   }
-  postMessage({status: 'Analyzing fixtures through production engine'});
-  const result = await pyodide.runPythonAsync(`
-import json
+  async function get(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  try {
+    const manifestURL = new URL('runtime/manifest.json', self.location.href);
+    const manifest = JSON.parse(new TextDecoder().decode(await get(manifestURL)));
+    if (manifest.schema_version !== 1) throw new Error('Unsupported runtime manifest version');
+    const base = new URL(manifest.pyodide.index_url, manifestURL).href;
+    observe('Loading pinned Pyodide');
+    importScripts(`${base}pyodide.js`);
+    pyodide = await loadPyodide({ indexURL: base });
+    observe('Loading pinned NumPy');
+    await pyodide.loadPackage('numpy');
+    async function unpack(artifact) {
+      let bytes = await get(new URL(artifact.path, manifestURL));
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+      if (digest !== artifact.sha256 || bytes.byteLength !== artifact.size_bytes) {
+        throw new Error(`Runtime checksum mismatch: ${artifact.path}`);
+      }
+      pyodide.unpackArchive(bytes, 'zip', { extractDir: '/home/pyodide' });
+      bytes = null;
+    }
+    observe('Loading source-built Parselmouth');
+    await unpack(manifest.parselmouth);
+    observe('Loading application package');
+    await unpack(manifest.application);
+    const versions = JSON.parse(await pyodide.runPythonAsync(`
+import json, platform, numpy, parselmouth
+json.dumps(dict(python=platform.python_version(), numpy=numpy.__version__,
+                parselmouth=parselmouth.__version__, praat=parselmouth.PRAAT_VERSION))
+`));
+    for (const [name, value] of Object.entries(versions)) {
+      if (manifest.versions[name] !== value) throw new Error(`Runtime version mismatch: ${name}`);
+    }
+    observe('Runtime initialized');
+    const fixtureBytes = await get('fixtures.json');
+    const fixtures = JSON.parse(new TextDecoder().decode(fixtureBytes));
+    pyodide.FS.writeFile('/home/pyodide/fixtures.json', fixtureBytes);
+    for (const name of [...fixtures, 'report.py', 'suite.py', 'operations.py']) {
+      pyodide.FS.writeFile(`/home/pyodide/${name}`, await get(name));
+    }
+    observe('Analyzing fixtures through production engine');
+    const result = await pyodide.runPythonAsync(`
 from suite import run_suite
 json.dumps(run_suite('/home/pyodide'), allow_nan=False)
 `);
-  postMessage({status: 'complete', result: JSON.parse(result)});
- } catch (error) {
-  postMessage({status: 'failed', error: String(error), stack: error.stack});
- }
+    observe('Checking binding operations');
+    const operations = JSON.parse(await pyodide.runPythonAsync(`
+from operations import run_operations
+json.dumps(run_operations('/home/pyodide/cmu-slt-a0001.wav'), allow_nan=False)
+`));
+    if (Object.values(operations).some(operation => operation.status !== 'passed')) {
+      postMessage({ status: 'failed', error: 'Binding operation failed', operations, observations });
+      return;
+    }
+    observe('Analysis complete');
+    postMessage({
+      status: 'complete', result: JSON.parse(result), operations, observations,
+      runtime: { id: manifest.runtime_id, versions, source_revision: manifest.application.source_revision },
+    });
+  } catch (error) {
+    postMessage({ status: 'failed', error: String(error), stack: error.stack, observations });
+  }
 })();

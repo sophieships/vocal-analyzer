@@ -31,7 +31,8 @@ FULL_PATHS = (
     "uv.lock",
     "Makefile",
     ".github/workflows/**",
-) + FRONTEND_PATHS
+    *FRONTEND_PATHS,
+)
 
 ARTIFACT_PATHS = (
     "Dockerfile",
@@ -43,7 +44,8 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
-) + FRONTEND_PATHS
+    *FRONTEND_PATHS,
+)
 
 
 def needs_full_suite(paths):

@@ -16,6 +16,9 @@ for fixture, expected in native.items():
         summary[fixture] = {"native": expected, "browser": actual, "equal": expected == actual}
         continue
     a, b = expected["report"], actual["report"]
+    for component in ("python", "numpy", "parselmouth", "praat"):
+        if a["provenance"][component] != b["provenance"][component]:
+            raise SystemExit(f"{fixture}: native/browser {component} versions differ")
     metrics = {}
     for name, tolerance in METRIC_TOLERANCES.items():
         x, y = numeric_metric(a["analysis"], name), numeric_metric(b["analysis"], name)
@@ -55,6 +58,8 @@ for fixture, expected in native.items():
         "summary_equal": a["summary"] == b["summary"],
         "warnings_equal": a["analysis"].get("measurement_warnings")
         == b["analysis"].get("measurement_warnings"),
+        "settings_equal": a["analysis_settings"] == b["analysis_settings"],
+        "method_versions_equal": a["method_versions"] == b["method_versions"],
     }
 print(json.dumps(summary, indent=2))
 for fixture, result in summary.items():
@@ -68,3 +73,12 @@ for fixture, result in summary.items():
     for track, comparison in result["tracks"].items():
         if comparison["missingness_mismatches"]:
             raise SystemExit(f"{fixture}: {track} missingness differs")
+    for field in (
+        "evidence_equal",
+        "summary_equal",
+        "warnings_equal",
+        "settings_equal",
+        "method_versions_equal",
+    ):
+        if not result[field]:
+            raise SystemExit(f"{fixture}: {field} failed")
