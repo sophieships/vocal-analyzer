@@ -1,0 +1,345 @@
+import { ApplicationError, validate } from '../application/contracts';
+import type { Contracts, ErrorInfo } from '../application/contracts';
+import { openOpfsBlobs, storageError } from './blobs';
+import type { BlobRepository } from './blobs';
+import { openDatabase, request, transaction } from './database';
+import type { StoreName } from './database';
+import { validateProvenance } from './types';
+import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession } from './types';
+import { exportArchive, importArchive, validateJson } from './interchange';
+
+export interface StoreOptions {
+  name?: string;
+  indexedDB?: IDBFactory;
+  blobs?: BlobRepository;
+  channel?: BroadcastChannel | null;
+  now?: () => number;
+}
+interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
+const defaults = (): PreferencesSnapshot => ({ revision: 0, value: { schema_version: 2 } });
+const missing = (kind: string, id: string): never => {
+  throw new ApplicationError('NOT_FOUND', `${kind} ${id} was not found.`, 404);
+};
+
+export async function openBrowserStore(options: StoreOptions = {}): Promise<BrowserStore> {
+  const factory = options.indexedDB ?? globalThis.indexedDB;
+  if (!factory) throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  const name = options.name ?? 'vocal-analyzer';
+  const blobs = options.blobs ?? await openOpfsBlobs(name);
+  const db = await openDatabase(factory, name);
+  const channel = options.channel === undefined ? new BroadcastChannel(`${name}:changes`) : options.channel;
+  const store = new BrowserStore(db, blobs, channel, options.now ?? Date.now);
+  await store.recover();
+  return store;
+}
+
+export class BrowserStore {
+  private listeners = new Set<(change: StoreChange) => void>();
+  constructor(
+    readonly database: IDBDatabase,
+    readonly blobs: BlobRepository,
+    private readonly channel: BroadcastChannel | null,
+    private readonly now: () => number,
+  ) {
+    if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
+      if (event.data && ['sessions', 'jobs', 'preferences', 'settings', 'models'].includes(event.data.kind)) {
+        for (const listener of this.listeners) listener(event.data);
+      }
+    };
+  }
+  close(): void { this.channel?.close(); this.database.close(); this.listeners.clear(); }
+  subscribe(listener: (change: StoreChange) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  changed(change: StoreChange): void {
+    this.channel?.postMessage(change);
+    for (const listener of this.listeners) listener(change);
+  }
+  async read<T>(name: StoreName, key: string): Promise<T | undefined> {
+    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).get(key)));
+  }
+  async all<T>(name: StoreName): Promise<T[]> {
+    return transaction(this.database, [name], 'readonly', async tx => request(tx.objectStore(name).getAll()));
+  }
+  async stageBlob(blob: Blob): Promise<string> {
+    const id = crypto.randomUUID();
+    await transaction(this.database, ['staging'], 'readwrite', async tx => {
+      await request(tx.objectStore('staging').add({ state: 'writing', expiresAt: this.now() + 3_600_000 } satisfies Staging, id));
+    });
+    try { await this.blobs.put(id, blob); }
+    catch (error) { await this.discardStaged([id]); storageError(error); }
+    return id;
+  }
+  async publishStaged(tx: IDBTransaction, ids: string[]): Promise<void> {
+    const staging = tx.objectStore('staging');
+    for (const id of ids) {
+      const record: Staging | undefined = await request(staging.get(id));
+      if (!record || record.state !== 'writing') throw new ApplicationError('WRITE_INTERRUPTED', 'The recording write expired. Please retry.');
+      await request(staging.delete(id));
+    }
+  }
+  async discardStaged(ids: string[]): Promise<void> {
+    await transaction(this.database, ['staging'], 'readwrite', async tx => {
+      for (const id of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, id));
+    });
+    for (const id of ids) await this.blobs.remove(id);
+  }
+  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<void> {
+    job = structuredClone(validate('Job', job));
+    const snapshot = validateProvenance(provenance);
+    if (!['queued', 'held'].includes(job.status)) throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
+    const audioId = await this.stageBlob(audio);
+    try {
+      await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
+        if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
+        const existing: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+        if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
+          throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
+        }
+        await this.publishStaged(tx, [audioId]);
+        await request(tx.objectStore('jobs').add({ job, audioId, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
+      });
+    } catch (error) { await this.discardStaged([audioId]); throw error; }
+    this.changed({ kind: 'jobs', id: job.id });
+  }
+  async getJob(id: string): Promise<Contracts['Job']> {
+    const row = await this.read<StoredJob>('jobs', id);
+    return validate('Job', row?.job ?? missing('Job', id));
+  }
+  async getJobRecord(id: string): Promise<StoredJob> {
+    const row = await this.read<StoredJob>('jobs', id) ?? missing('Job', id);
+    validate('Job', row.job); validateProvenance(row.provenance);
+    return row;
+  }
+  async submitHeldJob(id: string): Promise<void> {
+    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
+      if (row.job.status !== 'held') throw new ApplicationError('JOB_STATE', 'Only held recordings can be submitted.');
+      row.job.status = 'queued';
+      await request(jobs.put(row, id));
+    });
+    this.changed({ kind: 'jobs', id });
+  }
+  async claimJob(id: string, owner: string, leaseMs = 60_000): Promise<{ job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance } | null> {
+    if (!owner || !Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs an owner and positive lease duration.');
+    const row = await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const current: StoredJob | undefined = await request(jobs.get(id));
+      if (!current || !['queued', 'analyzing', 'transcribing'].includes(current.job.status)
+        || (current.owner && current.leaseUntil > this.now())
+        || await request(tx.objectStore('tombstones').get(current.sessionId))) return null;
+      current.generation += 1;
+      current.owner = owner;
+      current.leaseUntil = this.now() + leaseMs;
+      current.job.status = 'analyzing';
+      await request(jobs.put(current, id));
+      return current;
+    });
+    if (!row) return null;
+    this.changed({ kind: 'jobs', id });
+    return { job: validate('Job', row.job), generation: row.generation, audio: await this.blobs.get(row.audioId), provenance: validateProvenance(row.provenance) };
+  }
+  private owns(row: StoredJob | undefined, generation: number, owner: string): row is StoredJob {
+    return !!row && row.generation === generation && row.owner === owner && row.leaseUntil > this.now()
+      && ['analyzing', 'transcribing'].includes(row.job.status);
+  }
+  async renewClaim(id: string, generation: number, owner: string, leaseMs = 60_000): Promise<boolean> {
+    if (!Number.isFinite(leaseMs) || leaseMs <= 0) throw new ApplicationError('CLAIM_INVALID', 'A job claim needs a positive lease duration.');
+    return transaction(this.database, ['jobs'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob | undefined = await request(jobs.get(id));
+      if (!this.owns(row, generation, owner)) return false;
+      row.leaseUntil = this.now() + leaseMs;
+      await request(jobs.put(row, id));
+      return true;
+    });
+  }
+  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session']): Promise<boolean> {
+    session = structuredClone(validate('Session', session));
+    const saved = await transaction(this.database, ['jobs', 'sessions', 'tombstones'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob | undefined = await request(jobs.get(id));
+      if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
+      if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
+      if (await request(tx.objectStore('sessions').get(session.id))) return false;
+      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, provenance: row.provenance } satisfies StoredSession, session.id));
+      row.job = { ...row.job, status: 'done', result: session.result };
+      row.owner = null; row.leaseUntil = 0;
+      await request(jobs.put(row, id));
+      return true;
+    });
+    if (saved) { this.changed({ kind: 'sessions', id: session.id }); this.changed({ kind: 'jobs', id }); }
+    return saved;
+  }
+  async failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> {
+    validate('OperationError', error);
+    const failed = await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob | undefined = await request(jobs.get(id));
+      if (!this.owns(row, generation, owner)) return false;
+      row.job = { ...row.job, status: 'error', error };
+      row.owner = null; row.leaseUntil = 0;
+      await request(jobs.put(row, id));
+      return true;
+    });
+    if (failed) this.changed({ kind: 'jobs', id });
+    return failed;
+  }
+  async cancelJob(id: string): Promise<void> {
+    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const row: StoredJob | undefined = await request(jobs.get(id));
+      if (!row || row.job.status === 'done') return;
+      row.generation += 1; row.owner = null; row.leaseUntil = 0;
+      row.job = { ...row.job, status: 'error', error: { code: 'CANCELLED', message: 'Analysis was cancelled.' } };
+      await request(jobs.put(row, id));
+    });
+    this.changed({ kind: 'jobs', id });
+  }
+  async listSessions(): Promise<Contracts['Session'][]> {
+    return (await this.all<StoredSession>('sessions')).map(row => validate('Session', row.session))
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
+  }
+  async getSessionRecord(id: string): Promise<StoredSession> {
+    const row = await this.read<StoredSession>('sessions', id) ?? missing('Session', id);
+    validate('Session', row.session); validateProvenance(row.provenance);
+    return row;
+  }
+  async getSession(id: string): Promise<Contracts['Session']> { return (await this.getSessionRecord(id)).session; }
+  async sessionAudio(id: string): Promise<Blob> {
+    const row = await this.getSessionRecord(id);
+    if (!row.audioId) missing('Audio', id);
+    return this.blobs.get(row.audioId!);
+  }
+  async jobAudio(id: string): Promise<Blob> { return this.blobs.get((await this.getJobRecord(id)).audioId); }
+  async deleteSession(id: string): Promise<void> {
+    await transaction(this.database, ['sessions', 'jobs', 'tombstones', 'staging'], 'readwrite', async tx => {
+      const sessions = tx.objectStore('sessions');
+      const row: StoredSession | undefined = await request(sessions.get(id));
+      await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, id));
+      await request(sessions.delete(id));
+      const jobs = tx.objectStore('jobs');
+      const related: StoredJob[] = (await request(jobs.getAll())).filter((job: StoredJob) => job.sessionId === id);
+      for (const job of related) await request(jobs.delete(job.job.id));
+      const ids = new Set([row?.audioId, ...related.map(job => job.audioId)].filter((value): value is string => !!value));
+      for (const blobId of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, blobId));
+    });
+    this.changed({ kind: 'sessions', id }); this.changed({ kind: 'jobs' });
+    await this.collectGarbage();
+  }
+  async getPreferences(): Promise<PreferencesSnapshot> {
+    const snapshot = await this.read<PreferencesSnapshot>('preferences', 'current') ?? defaults();
+    validate('Preferences', snapshot.value);
+    return snapshot;
+  }
+  async patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> {
+    validate('PreferencesPatch', patch);
+    validateJson(patch);
+    const result = await transaction(this.database, ['preferences'], 'readwrite', async tx => {
+      const prefs = tx.objectStore('preferences');
+      const snapshot: PreferencesSnapshot = await request(prefs.get('current')) ?? defaults();
+      if (snapshot.revision !== expectedRevision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed in another tab. Reload them before saving.', 409, { revision: snapshot.revision });
+      const value = structuredClone(snapshot.value);
+      if (patch.display != null) value.display = { ...value.display, ...patch.display };
+      if (patch.layout) value.layout = { ...value.layout, ...patch.layout };
+      for (const section of ['surface_display', 'target_overrides'] as const) {
+        const updates = patch[section];
+        if (!updates) continue;
+        const target = { ...value[section] } as Record<string, Record<string, unknown>>;
+        for (const [key, update] of Object.entries(updates)) {
+          if (update === null) delete target[key];
+          else target[key] = { ...target[key], ...update };
+        }
+        Object.assign(value, { [section]: target });
+      }
+      for (const band of Object.values(value.target_overrides ?? {})) {
+        if (band.low != null && band.high != null && band.low >= band.high) throw new ApplicationError('PREFERENCES_INVALID', 'Target lower bounds must be smaller than upper bounds.');
+      }
+      validate('Preferences', value);
+      const next = { revision: snapshot.revision + 1, value };
+      await request(prefs.put(next, 'current'));
+      return next;
+    });
+    this.changed({ kind: 'preferences' });
+    return result;
+  }
+  async getSetting<T>(key: string): Promise<T | undefined> { return this.read<T>('settings', key); }
+  async putSetting(key: string, value: unknown): Promise<void> {
+    validateJson(value);
+    if (!key || key.length > 200) throw new ApplicationError('SETTING_INVALID', 'Setting key must contain 1–200 characters.');
+    await transaction(this.database, ['settings'], 'readwrite', async tx => { await request(tx.objectStore('settings').put(value, key)); });
+    this.changed({ kind: 'settings', id: key });
+  }
+  async putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {
+    const { sha256 } = await import('./interchange');
+    if (await sha256(blob) !== model.sha256) throw new ApplicationError('MODEL_CHECKSUM', 'Downloaded model checksum does not match its manifest.');
+    const blobId = await this.stageBlob(blob);
+    const entry = { ...model, blobId, byteLength: blob.size, mediaType: blob.type };
+    try {
+      await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
+        const models = tx.objectStore('models');
+        const previous: ModelArtifact | undefined = await request(models.get(model.id));
+        await this.publishStaged(tx, [blobId]);
+        await request(models.put(entry, model.id));
+        if (previous) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, previous.blobId));
+      });
+    } catch (error) { await this.discardStaged([blobId]); throw error; }
+    this.changed({ kind: 'models', id: model.id });
+    return entry;
+  }
+  async getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> {
+    const metadata = await this.read<ModelArtifact>('models', id) ?? missing('Model', id);
+    return { metadata, blob: await this.blobs.get(metadata.blobId) };
+  }
+  async deleteModel(id: string): Promise<void> {
+    await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
+      const models = tx.objectStore('models');
+      const row: ModelArtifact | undefined = await request(models.get(id));
+      if (!row) return;
+      await request(models.delete(id));
+      await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, row.blobId));
+    });
+    this.changed({ kind: 'models', id });
+    await this.collectGarbage();
+  }
+  async collectGarbage(): Promise<void> {
+    const ids = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
+      const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
+      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+      const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
+      const referenced = new Set([...sessions.map(row => row.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
+      const staging = tx.objectStore('staging');
+      const keys = await request(staging.getAllKeys());
+      const result: string[] = [];
+      for (const key of keys) {
+        const entry: Staging = await request(staging.get(key));
+        if (!referenced.has(String(key)) && (entry.state === 'garbage' || entry.expiresAt < this.now())) {
+          await request(staging.put({ state: 'garbage', expiresAt: 0 } satisfies Staging, key));
+          result.push(String(key));
+        }
+      }
+      return result;
+    });
+    for (const id of ids) await this.blobs.remove(id);
+  }
+  async recover(): Promise<void> {
+    await transaction(this.database, ['jobs'], 'readwrite', async tx => {
+      const jobs = tx.objectStore('jobs');
+      const rows: StoredJob[] = await request(jobs.getAll());
+      for (const row of rows) {
+        if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now()) {
+          row.generation += 1; row.owner = null; row.leaseUntil = 0;
+          row.job = { ...row.job, status: 'error', error: { code: 'INTERRUPTED', message: 'Analysis was interrupted. The recording is saved and can be analyzed again.' } };
+          await request(jobs.put(row, row.job.id));
+        }
+      }
+    });
+    await this.collectGarbage();
+  }
+  exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
+  importArchive(blob: Blob, options: { duplicates?: 'error' | 'skip' } = {}): Promise<{ imported: number; skipped: number }> {
+    return importArchive(this, blob, options);
+  }
+}

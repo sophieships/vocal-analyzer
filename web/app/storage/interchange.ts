@@ -1,0 +1,173 @@
+import { ApplicationError, validate } from '../application/contracts';
+import { request, transaction } from './database';
+import type { BrowserStore } from './store';
+import { validateProvenance } from './types';
+import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
+
+const MAGIC = 'VABAK001';
+export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 512 * 1024 ** 2 };
+interface Artifact { id: string; byteLength: number; mediaType: string; sha256: string }
+interface Manifest {
+  format: 'vocal-analyzer-backup';
+  version: 1;
+  sessions: StoredSession[];
+  preferences: PreferencesSnapshot['value'];
+  settings: Array<{ key: string; value: unknown }>;
+  artifacts: Artifact[];
+}
+function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
+export async function sha256(blob: Blob): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+export function validateJson(value: unknown, depth = 0): void {
+  if (depth > 80) invalid('Archive metadata is nested too deeply.');
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
+  if (typeof value === 'number' && Number.isFinite(value)) return;
+  if (Array.isArray(value)) { for (const item of value) validateJson(item, depth + 1); return; }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    for (const [key, item] of Object.entries(value)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(key)) invalid('Archive metadata contains an unsafe property name.');
+      validateJson(item, depth + 1);
+    }
+    return;
+  }
+  invalid('Archive metadata must contain finite JSON values.');
+}
+export async function exportArchive(store: BrowserStore, ids?: string[]): Promise<Blob> {
+  const snapshot = await transaction(store.database, ['sessions', 'preferences', 'settings'], 'readonly', async tx => {
+    const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
+    const selected = ids ? sessions.filter(row => ids.includes(row.session.id)) : sessions;
+    if (ids && new Set(ids).size !== selected.length) throw new ApplicationError('NOT_FOUND', 'One or more selected recordings were deleted.');
+    const preferences: PreferencesSnapshot | undefined = await request(tx.objectStore('preferences').get('current'));
+    const settingsStore = tx.objectStore('settings');
+    const keys = await request(settingsStore.getAllKeys());
+    const settings = [];
+    for (const key of keys) settings.push({ key: String(key), value: await request(settingsStore.get(key)) });
+    return { sessions: selected, preferences: preferences?.value ?? { schema_version: 2 as const }, settings };
+  });
+  if (snapshot.sessions.length > ARCHIVE_LIMITS.artifacts) invalid('Export contains too many recordings. Export a smaller selection.');
+  const parts: Blob[] = [];
+  const artifacts: Artifact[] = [];
+  for (const row of snapshot.sessions) {
+    validate('Session', row.session); validateProvenance(row.provenance);
+    if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
+    const blob = await store.blobs.get(row.audioId);
+    if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A recording exceeds the archive artifact limit.');
+    artifacts.push({ id: row.audioId, byteLength: blob.size, mediaType: blob.type, sha256: await sha256(blob) });
+    parts.push(blob);
+  }
+  const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 1, ...snapshot, artifacts };
+  validateJson(manifest);
+  const body = JSON.stringify(manifest);
+  const envelope = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
+  if (envelope.size > ARCHIVE_LIMITS.manifestBytes) invalid('Export metadata is too large. Export a smaller selection.');
+  const length = new Uint8Array(4);
+  new DataView(length.buffer).setUint32(0, envelope.size, false);
+  const archive = new Blob([MAGIC, length, envelope, ...parts], { type: 'application/vnd.vocal-analyzer.backup' });
+  if (archive.size > ARCHIVE_LIMITS.bytes) invalid('Export is too large. Export a smaller selection.');
+  return archive;
+}
+
+async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts: Map<string, Blob> }> {
+  if (blob.size > ARCHIVE_LIMITS.bytes || blob.size < 12) invalid('Backup size is invalid or exceeds the 2 GiB limit.');
+  const header = await blob.slice(0, 12).arrayBuffer();
+  if (new TextDecoder().decode(header.slice(0, 8)) !== MAGIC) invalid('Unsupported backup. Choose a Vocal Analyzer browser backup (.vab).');
+  const length = new DataView(header).getUint32(8, false);
+  if (length < 1 || length > ARCHIVE_LIMITS.manifestBytes || 12 + length > blob.size) invalid('Backup manifest length is invalid.');
+  let envelope: { body?: unknown; sha256?: unknown };
+  try { envelope = JSON.parse(await blob.slice(12, 12 + length).text()); }
+  catch { invalid('Backup manifest is not valid JSON.'); }
+  if (!envelope || typeof envelope.body !== 'string' || typeof envelope.sha256 !== 'string'
+    || await sha256(new Blob([envelope.body])) !== envelope.sha256) invalid('Backup manifest checksum failed. Use an intact backup.');
+  let manifest: Manifest;
+  try { manifest = JSON.parse(envelope.body); }
+  catch { invalid('Backup contents are not valid JSON.'); }
+  validateJson(manifest);
+  if (!manifest || manifest.format !== 'vocal-analyzer-backup' || manifest.version !== 1) invalid('Backup version is unsupported.');
+  if (!Array.isArray(manifest.sessions) || manifest.sessions.length > ARCHIVE_LIMITS.artifacts
+    || !Array.isArray(manifest.artifacts) || manifest.artifacts.length > ARCHIVE_LIMITS.artifacts
+    || !Array.isArray(manifest.settings) || manifest.settings.length > ARCHIVE_LIMITS.artifacts) invalid('Backup collection limits exceeded.');
+  validate('Preferences', manifest.preferences);
+  const artifactBlobs = new Map<string, Blob>();
+  let offset = 12 + length;
+  for (const artifact of manifest.artifacts) {
+    if (!artifact || typeof artifact.id !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(artifact.id)
+      || artifactBlobs.has(artifact.id) || !Number.isSafeInteger(artifact.byteLength)
+      || artifact.byteLength < 0 || artifact.byteLength > ARCHIVE_LIMITS.artifactBytes
+      || typeof artifact.mediaType !== 'string' || artifact.mediaType.length > 200
+      || typeof artifact.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(artifact.sha256)
+      || offset + artifact.byteLength > blob.size) invalid('Backup has invalid, duplicate, or truncated artifacts.');
+    const artifactBlob = blob.slice(offset, offset + artifact.byteLength, artifact.mediaType);
+    if (await sha256(artifactBlob) !== artifact.sha256) invalid(`Recording checksum failed: ${artifact.id}. Use an intact backup.`);
+    artifactBlobs.set(artifact.id, artifactBlob);
+    offset += artifact.byteLength;
+  }
+  if (offset !== blob.size) invalid('Backup contains trailing data.');
+  const sessionIds = new Set<string>();
+  const used = new Set<string>();
+  for (const row of manifest.sessions) {
+    if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
+    validate('Session', row.session); validateProvenance(row.provenance);
+    if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
+    sessionIds.add(row.session.id);
+    if (row.session.has_audio !== (typeof row.audioId === 'string')
+      || (row.audioId !== null && !artifactBlobs.has(row.audioId))) invalid('Backup recording references are incomplete.');
+    if (row.audioId) used.add(row.audioId);
+  }
+  if (used.size !== artifactBlobs.size) invalid('Backup includes unreferenced recording artifacts.');
+  const settingsKeys = new Set<string>();
+  for (const item of manifest.settings) {
+    if (!item || typeof item.key !== 'string' || !item.key || item.key.length > 200 || settingsKeys.has(item.key)) invalid('Backup settings keys are invalid or duplicated.');
+    settingsKeys.add(item.key);
+    validateJson(item.value);
+  }
+  return { manifest, artifacts: artifactBlobs };
+}
+
+export async function importArchive(
+  store: BrowserStore, blob: Blob, options: { duplicates?: 'error' | 'skip' },
+): Promise<{ imported: number; skipped: number }> {
+  const { manifest, artifacts } = await readArchive(blob);
+  const before = await store.getPreferences();
+  const staged = new Map<string, string>();
+  let published = false;
+  try {
+    for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
+    const result = await transaction(store.database, ['sessions', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
+      const sessions = tx.objectStore('sessions');
+      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+      const reserved = new Set(jobs.map(row => row.sessionId));
+      const accepted: StoredSession[] = [];
+      let skipped = 0;
+      for (const row of manifest.sessions) {
+        if (await request(tx.objectStore('tombstones').get(row.session.id))) {
+          if (options.duplicates === 'skip') { skipped++; continue; }
+          throw new ApplicationError('SESSION_DELETED', 'Backup includes a deleted recording. Import into a fresh profile to restore it.');
+        }
+        if (reserved.has(row.session.id) || await request(sessions.get(row.session.id))) {
+          if (options.duplicates === 'skip') { skipped++; continue; }
+          throw new ApplicationError('ARCHIVE_DUPLICATE', 'Backup contains recordings already saved here. Choose skip duplicates to continue.');
+        }
+        accepted.push(row);
+      }
+      const preferences = tx.objectStore('preferences');
+      const current: PreferencesSnapshot | undefined = await request(preferences.get('current'));
+      if ((current?.revision ?? 0) !== before.revision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed during import. Retry the import.', 409);
+      const used = new Set(accepted.map(row => row.audioId).filter((id): id is string => !!id));
+      await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
+      for (const row of accepted) {
+        await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+      }
+      await request(preferences.put({ revision: before.revision + 1, value: manifest.preferences } satisfies PreferencesSnapshot, 'current'));
+      for (const setting of manifest.settings) await request(tx.objectStore('settings').put(setting.value, setting.key));
+      return { imported: accepted.length, skipped, unused: [...staged].filter(([id]) => !used.has(id)).map(([, id]) => id) };
+    });
+    published = true;
+    await store.discardStaged(result.unused);
+    store.changed({ kind: 'sessions' }); store.changed({ kind: 'preferences' }); store.changed({ kind: 'settings' });
+    return { imported: result.imported, skipped: result.skipped };
+  } catch (error) {
+    if (!published) await store.discardStaged([...staged.values()]);
+    throw error;
+  }
+}
