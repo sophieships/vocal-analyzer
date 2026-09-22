@@ -15,16 +15,16 @@ tests pinned to the branch outcome — the thing that regresses silently —
 without re-blessing a large snapshot on every incidental class tweak.
 
 Covered branches (the issue #318 gaps):
-    home.js renderRecordings (the issue's "renderPractice"):
+    home.ts renderRecordings (the issue's "renderPractice"):
         - the ACTIVITY_CAP cap: > cap entries render exactly `cap` rows
           plus a "Show all N recordings" expander.
         - the empty early-out: no sessions/records renders the
           "No recordings yet" placeholder and zero rows.
         - practiceRow's `percent_in_target != null` meta branch.
-    home.js other blocks via D.renderLayout: hero / standing_strip /
+    home.ts other blocks via D.renderLayout: hero / standing_strip /
         progress_chart / suggested_focus / recordings / this_month all
         render as data-block sections.
-    practice.js finishSession (post-Stop summary): the recap headline +
+    practice.ts finishSession (post-Stop summary): the recap headline +
         per-metric stats, and the sampleCount-gated Save button (shown
         for a voiced take, hidden for an empty/aborted take). Live-mic
         streaming is out of scope; only the post-stop DOM is driven.
@@ -50,7 +50,7 @@ HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
 SCENARIO_DIR = REPO_ROOT / "tests" / "fixtures" / "web" / "home_practice"
 STATIC_DIR = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static"
 
-# home.js' ACTIVITY_CAP — the number of activity rows rendered before the
+# home.ts' ACTIVITY_CAP — the number of activity rows rendered before the
 # "Show all" expander takes over. Kept here so a change to the constant
 # fails this test loudly (the whole point of the cap coverage).
 ACTIVITY_CAP = 6

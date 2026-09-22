@@ -2,9 +2,9 @@
 
 The harness loads `src/vocal_analyzer/web/static/index.html` into
 jsdom, neutralizes canvas/CDN/fetch dependencies, then calls
-`window._renderResultPayload` (the production renderer, exposed
-as a test hook at the end of app.js' IIFE) with a canned result
-payload. The serialized DOM is normalized and diffed against a
+`window.vaTestModules.renderResultPayload` (the production renderer
+from web/app/studio/app.ts, re-exported by tests/web_golden/app-entry.ts)
+with a canned result payload. The serialized DOM is normalized and diffed against a
 committed snapshot.
 
 Driving the real `renderResultPayload` (rather than a harness-side
@@ -19,7 +19,7 @@ What this catches:
     - Wiring regressions in `renderResultPayload` itself: dropped
       visibility flips, broken try/catch arms, reordered renderer
       calls.
-    - Wiring regressions in `summary.js` (spectrum bars, tile grid,
+    - Wiring regressions in `summary.ts` (spectrum bars, tile grid,
       evidence status, vowel charts, detail list) when the canned
       fixture's renderer output changes.
 

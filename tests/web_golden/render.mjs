@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
 
+import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
 // Any straggling rejection (e.g. a fetch chain queued after serialize()
@@ -71,59 +72,19 @@ class HarnessResourceLoader extends ResourceLoader {
 }
 
 function makeFetchStub() {
-  // Map of URL substring -> JSON body to return. Every startup fetch
-  // app.js issues against the API gets a benign canned response so the
-  // app initializes without throwing.
-  //
-  // Anything else throws via Promise.reject so a new boot-time fetch
-  // cannot silently land. The promise rejection turns into an
-  // unhandledRejection inside jsdom which surfaces on stderr through
-  // the VirtualConsole, and the pytest wrapper fails the test.
-  const routes = [
-    [/\/api\/v1\/config/, { models: [], default_model: "" }],
-    [/\/api\/v1\/docs-links/, {}],
-    // Real /sessions shape (enriched): items + target bands for Home.
-    [
-      /\/api\/v1\/sessions/,
-      {
-        items: [],
-        next_cursor: null,
-        targets: {
-          pitch: { low: 165, high: 255 },
-          resonance: { low: 1175, high: 1300 },
-        },
-      },
-    ],
-    [/\/api\/v1\/references/, { references: [] }],
-    [/\/api\/v1\/practice-records/, { items: [] }],
-    // Boot-time preferences load (prefs.js) — minimal valid prefs document so
-    // the warm-cache boot resolves without a console.warn (which fails the test).
-    [
-      /\/api\/v1\/preferences/,
-      {
-        schema_version: 1,
-        target_overrides: {},
-        layout: {},
-        display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-      },
-    ],
-  ];
-
+  // Every startup fetch the application issues gets a canned body from
+  // boot-fetch.mjs so the shell initializes without throwing. Anything else
+  // rejects so a new boot-time fetch cannot silently land: the rejection
+  // reaches stderr through the VirtualConsole and the pytest wrapper fails.
+  const bodies = defaultBootBodies();
   return async (input) => {
     const url = typeof input === "string" ? input : input.url;
-    for (const [pattern, body] of routes) {
-      if (pattern.test(url)) {
-        return new Response(JSON.stringify(body), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-    }
+    const key = bootBodyKey(url);
+    if (key) return jsonResponse(bodies[key]);
     throw new Error(
       `harness fetch stub has no route for ${url}. ` +
-        "If this is an intentional new boot-time call, add a route in " +
-        "makeFetchStub() with the canned response shape the dashboard " +
-        "needs to render the golden state.",
+        "If this is an intentional new boot-time call, add a route and a " +
+        "default body in boot-fetch.mjs.",
     );
   };
 }
@@ -145,9 +106,9 @@ async function buildJsdom() {
   // failure, so this single channel covers:
   //   - jsdomError (thrown but uncaught script errors)
   //   - error      (console.error from page scripts, e.g. the
-  //                  injectSvg fallback path in summary.js)
-  //   - warn       (console.warn, e.g. the /api/v1/docs-links boot
-  //                  failure path in summary.js)
+  //                  injectSvg fallback path in summary.ts)
+  //   - warn       (console.warn, e.g. a boot fetch whose response
+  //                  fails contract validation)
   // Without these handlers the page can call console.error/warn and
   // the test passes silently.
   virtualConsole.on("jsdomError", (err) => {
@@ -222,6 +183,7 @@ async function buildJsdom() {
       // Stub fetch BEFORE app scripts run so the boot-time
       // /api/v1/docs-links and /api/v1/config calls resolve without
       // hitting the network.
+      installFetchClasses(window);
       window.fetch = makeFetchStub();
 
       // EventSource is used by the upload flow; the harness never
@@ -257,12 +219,12 @@ async function renderFixture(dom, fixturePath) {
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8"));
   const { window } = dom;
 
-  if (typeof window._renderResultPayload !== "function") {
+  const render = window.vaTestModules?.renderResultPayload;
+  if (typeof render !== "function") {
     throw new Error(
-      "window._renderResultPayload is not exposed — the test hook at " +
-        "the end of app.js' IIFE failed to attach. Check that the " +
-        "hook still reads `window._renderResultPayload = " +
-        "renderResultPayload;` and that app.js loads cleanly.",
+      "window.vaTestModules.renderResultPayload is not exposed — check " +
+        "that tests/web_golden/app-entry.ts still re-exports it from " +
+        "web/app/studio/app.ts and that the bundle loads cleanly.",
     );
   }
 
@@ -273,8 +235,8 @@ async function renderFixture(dom, fixturePath) {
   // expected to fully replace its container's children, not append.
   // A replaceChildren → append regression doubles the rendered
   // nodes and the snapshot diverges from the committed golden.
-  await window._renderResultPayload(fixture);
-  await window._renderResultPayload(fixture);
+  await render(fixture);
+  await render(fixture);
 
   // Drain microtasks scheduled by the async render path.
   for (let i = 0; i < 3; i += 1) {
