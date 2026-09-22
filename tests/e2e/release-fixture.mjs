@@ -1,5 +1,6 @@
 // Small stand-ins for the inputs of web/deploy/assemble.mjs. The runtime fixture has the shape
-// and checksums that assembly verifies but no Pyodide, so a release assembles in seconds.
+// and checksums that assembly and the package installer verify but no Pyodide, so a release
+// assembles in seconds and its runtime installs, but analysis cannot start.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -15,17 +16,19 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10 } = {}) {
+// `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId = 'test-runtime', fill = 42 } = {}) {
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const files = {};
   for (const name of ['pyodide/pyodide.asm.wasm', 'wheel.whl', 'application.zip', 'build-record.json', 'corresponding-source.tar.gz']) {
-    const bytes = Buffer.alloc(name === 'corresponding-source.tar.gz' ? sourceBytes : 10, 42);
+    const bytes = Buffer.alloc(name === 'corresponding-source.tar.gz' ? sourceBytes : 10, fill);
     await write(resolve(runtime, name), bytes);
     files[name] = { path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: bytes.length };
   }
-  const manifest = { schema_version: 1, runtime_id: 'test-runtime', pyodide: { index_url: 'pyodide/', files: [files['pyodide/pyodide.asm.wasm']] },
-    parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision' },
+  const manifest = { schema_version: 1, runtime_id: runtimeId, versions: { pyodide: 'fixture' },
+    pyodide: { index_url: 'pyodide/', files: [files['pyodide/pyodide.asm.wasm']] },
+    parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision', worker_protocol_version: 1 },
     source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
   await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
   await writeFile(resolve(runtime, 'SHA256SUMS'), (await inventory(runtime)).map(file => `${file.sha256}  ${file.path}\n`).join(''));
@@ -53,7 +56,8 @@ export function buildBrowserApp(app) {
   if (build.status !== 0) throw new Error(`vite build failed:\n${build.stdout}${build.stderr}`);
 }
 
-export function assemble({ app, runtime, docs, output }) {
+export function assemble({ app, runtime, docs, output, previous }) {
   return spawnSync(process.execPath, [resolve(ROOT, 'web/deploy/assemble.mjs'),
-    '--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output], { encoding: 'utf8' });
+    '--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output,
+    ...previous ? ['--previous-release', previous] : []], { encoding: 'utf8' });
 }
