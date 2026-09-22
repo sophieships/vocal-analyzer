@@ -59,12 +59,17 @@ async function handle(data: unknown): Promise<void> {
       );
     }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (request.type === 'present') {
+    if (request.type === 'present' || request.type === 'practice') {
       try {
-        py.globals.set('_browser_input', JSON.stringify({ report: request.report, config, preferences }));
-        const encoded = await py.runPythonAsync('from browser_entry import present_json\npresent_json(_browser_input)');
+        const input = request.type === 'present' ? { report: request.report } : { reports: request.reports };
+        const operation = request.type === 'present' ? 'present_json' : 'practice_json';
+        py.globals.set('_browser_input', JSON.stringify({ ...input, config, preferences }));
+        const encoded = await py.runPythonAsync(`from browser_entry import ${operation}\n${operation}(_browser_input)`);
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
-        terminal = { ...identity, type: 'result', result: validate('AnalysisReport', JSON.parse(encoded).report), artifacts: [] };
+        const result = JSON.parse(encoded);
+        terminal = request.type === 'present'
+          ? { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [] }
+          : { ...identity, type: 'practice-result', result: { targets: validate('Targets', result.targets), exercises: validate('ExerciseLibrary', result.exercises) } };
       } finally {
         py.globals.delete('_browser_input');
         await py.runPythonAsync('import gc; gc.collect(); None');
