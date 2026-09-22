@@ -120,13 +120,9 @@ export class BrowserSpeakerInference {
     } finally { lease.release(); }
   }
 
-  async unload(): Promise<void> {
+  async remove(): Promise<void> {
     this.cancel();
     await Promise.all(this.active.values());
-  }
-
-  async remove(): Promise<void> {
-    await this.unload();
     await this.dependencies.packages.remove(SPEAKER_PACKAGE_ID);
     this.failure = undefined;
   }
