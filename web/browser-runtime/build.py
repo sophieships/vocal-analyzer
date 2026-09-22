@@ -198,11 +198,15 @@ def application_bundle(destination):
 
 
 def metadata(path, base):
-    return {
+    result = {
         "path": path.relative_to(base).as_posix(),
         "sha256": sha256(path),
         "size_bytes": path.stat().st_size,
     }
+    if path.suffix in {".whl", ".zip"}:
+        with zipfile.ZipFile(path) as archive:
+            result["uncompressed_size_bytes"] = sum(item.file_size for item in archive.infolist())
+    return result
 
 
 def package(work, wheel, output):
@@ -274,18 +278,10 @@ def package(work, wheel, output):
                 metadata(p, output) for p in sorted((output / "pyodide").rglob("*")) if p.is_file()
             ],
         },
-        "parselmouth": metadata(output / wheel.name, output)
-        | {
-            "uncompressed_size_bytes": sum(
-                item.file_size for item in zipfile.ZipFile(wheel).infolist()
-            )
-        },
+        "parselmouth": metadata(output / wheel.name, output),
         "application": metadata(output / "application.zip", output)
         | {
             "worker_protocol_version": 1,
-            "uncompressed_size_bytes": sum(
-                item.file_size for item in zipfile.ZipFile(output / "application.zip").infolist()
-            ),
             "source_revision": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
