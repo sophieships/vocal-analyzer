@@ -1,9 +1,12 @@
 import * as L from './settings-logic';
 import * as authApi from './auth-fetch';
-import { el } from './dom-helpers';
+import { el, errorMessage, triggerDownload } from './dom-helpers';
 import { prefs, type Preferences } from './prefs';
 import { genderPrefs } from './gender-prefs';
-import { application } from './application/bootstrap';
+import { application, device } from './application/bootstrap';
+import type { DeviceOperations } from './application/device';
+import * as DL from './device-logic';
+import { createPackageControls } from './packages/controls';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
 
@@ -109,6 +112,20 @@ var state: SettingsState = {
   saving: false,
 };
 let ui = {} as SettingsControls;
+// Browser-only storage, backup and package controls (sections marked data-browser-settings).
+interface DeviceControls {
+  usage: HTMLParagraphElement;
+  persistence: HTMLParagraphElement;
+  persistBtn: HTMLButtonElement;
+  backupStatus: HTMLParagraphElement;
+  importInput: HTMLInputElement;
+  unindexedRow: HTMLDivElement;
+  unindexedText: HTMLDivElement;
+  unindexedStatus: HTMLParagraphElement;
+  packages: HTMLDivElement;
+}
+let deviceUi = {} as DeviceControls;
+let deviceOps: DeviceOperations | null = null;
 
 function profileByKey(key: string) {
   for (var i = 0; i < state.profiles.length; i++) {
@@ -260,6 +277,8 @@ function build() {
         children: [ui.authKeyInput, ui.authStatus] })),
   ] }));
 
+  buildDeviceSections(main);
+
   // Layout
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("p", { class: "kicker mb-2", text: "Layout" }),
@@ -278,6 +297,185 @@ function build() {
 
   view.appendChild(main);
   state.built = true;
+}
+
+function buildDeviceSections(main: HTMLElement) {
+  const button = (text: string, onClick: () => void) => el("button", {
+    class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text, attrs: { type: "button" }, on: { click: onClick } });
+  deviceUi.usage = el("p", { class: "text-sm", text: "Checking storage use…" });
+  deviceUi.persistence = el("p", { class: "set-help", attrs: { role: "status" } });
+  deviceUi.persistBtn = button("Keep storage persistent", requestPersistence);
+  deviceUi.persistBtn.hidden = true;
+  deviceUi.backupStatus = el("p", { class: "set-help", attrs: { role: "status" } });
+  deviceUi.importInput = el("input", { attrs: { type: "file", accept: ".vab", hidden: true, "aria-label": "Backup file" },
+    on: { change: function () { if (this.files && this.files[0]) importBackup(this.files[0]); } } });
+  deviceUi.unindexedText = el("div", { class: "set-help" });
+  deviceUi.unindexedStatus = el("p", { class: "set-help", attrs: { role: "status" } });
+  deviceUi.unindexedRow = el("div", { class: "set-row", children: [
+    el("div", { class: "min-w-0", children: [
+      el("div", { class: "set-label", text: "Files without a database entry" }), deviceUi.unindexedText, deviceUi.unindexedStatus,
+    ] }),
+    el("div", { class: "flex flex-wrap gap-2 shrink-0", children: [
+      button("Download files", downloadUnindexed), button("Delete files", deleteUnindexed),
+    ] }),
+  ] });
+  deviceUi.unindexedRow.hidden = true;
+  deviceUi.packages = el("div", {});
+
+  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-browser-settings": "", hidden: true }, children: [
+    el("p", { class: "kicker mb-2", text: "Storage on this device" }),
+    settingRow("Storage use",
+      "Recordings, analysis results and downloaded packages are stored in this browser, not on a server. "
+      + "Unless storage is persistent, the browser can delete them when the device runs low on space.",
+      el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem",
+        children: [deviceUi.usage, deviceUi.persistence, deviceUi.persistBtn] })),
+    settingRow("Backup",
+      "Export saves every recording with its audio and results, your preferences and your practice records in one .vab file. "
+      + "Import adds the recordings from a backup that are not on this device; it never replaces data saved here.",
+      el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem", children: [
+        el("div", { class: "flex flex-wrap gap-2", children: [
+          button("Export backup", exportBackup),
+          button("Import backup", () => deviceUi.importInput.click()),
+        ] }),
+        deviceUi.importInput, deviceUi.backupStatus,
+      ] })),
+    deviceUi.unindexedRow,
+  ] }));
+
+  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-browser-settings": "", hidden: true }, children: [
+    el("p", { class: "kicker mb-2", text: "Downloaded packages" }),
+    el("p", { class: "set-help mb-2", text:
+      "Analysis runs in this browser with packages downloaded from this site. They are stored with your recordings." }),
+    deviceUi.packages,
+  ] }));
+}
+
+function loadDevice() {
+  if (!device) return;
+  device().then(function (operations) {
+    deviceOps = operations;
+    refreshUsage();
+    renderUnindexed();
+    renderPackages();
+  }, function (err) {
+    deviceUi.usage.textContent = errorMessage(err);
+  });
+}
+
+function showUsage(usage: Awaited<ReturnType<DeviceOperations["usage"]>>) {
+  deviceUi.usage.textContent = DL.usageText(usage);
+  deviceUi.persistence.textContent = DL.persistenceText(usage.persistence);
+  deviceUi.persistBtn.hidden = usage.persistence === "persistent" || usage.persistence === "unavailable";
+}
+
+function refreshUsage() {
+  if (!deviceOps) return;
+  deviceOps.usage().then(showUsage, function (err) { deviceUi.usage.textContent = errorMessage(err); });
+}
+
+function requestPersistence() {
+  if (!deviceOps) return;
+  deviceUi.persistBtn.disabled = true;
+  deviceOps.usage(true).then(showUsage, function (err) { deviceUi.persistence.textContent = errorMessage(err); })
+    .finally(function () { deviceUi.persistBtn.disabled = false; });
+}
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, filename);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+}
+
+function exportBackup() {
+  if (!deviceOps) return;
+  deviceUi.backupStatus.textContent = "Preparing the backup…";
+  deviceOps.exportBackup().then(function (blob) {
+    downloadBlob(blob, DL.backupFilename(new Date()));
+    deviceUi.backupStatus.textContent = DL.exportSummary(blob.size);
+  }, function (err) {
+    deviceUi.backupStatus.textContent = "Export failed: " + errorMessage(err);
+  });
+}
+
+function importBackup(file: File) {
+  if (!deviceOps) return;
+  deviceUi.backupStatus.textContent = "Importing " + file.name + "…";
+  deviceUi.importInput.value = "";
+  deviceOps.importBackup(file).then(function (result) {
+    deviceUi.backupStatus.textContent = DL.importSummary(result);
+    refreshUsage();
+    // An import can add preferences, which advances their revision. Read them again, unless the
+    // form has unsaved edits, so the next Save is based on the current revision.
+    if (!isDirty()) application.getPreferences().then(load, function (err) {
+      console.warn("Settings: preferences could not be read after the import", err);
+    });
+  }, function (err) {
+    deviceUi.backupStatus.textContent = "Import failed: " + errorMessage(err);
+  });
+}
+
+function renderUnindexed() {
+  const count = deviceOps ? deviceOps.unindexedFiles().length : 0;
+  deviceUi.unindexedRow.hidden = count === 0;
+  deviceUi.unindexedText.textContent = count ? DL.unindexedText(count) : "";
+}
+
+async function downloadUnindexed() {
+  if (!deviceOps) return;
+  const ids = deviceOps.unindexedFiles();
+  try {
+    for (const id of ids) {
+      const blob = await deviceOps.readUnindexedFile(id);
+      const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+      downloadBlob(blob, "vocal-analyzer-file-" + id + DL.storedFileExtension(head));
+    }
+    deviceUi.unindexedStatus.textContent = "Downloaded " + ids.length + " file" + (ids.length === 1 ? "" : "s") + ".";
+  } catch (err) {
+    deviceUi.unindexedStatus.textContent = "Download failed: " + errorMessage(err);
+  }
+}
+
+function deleteUnindexed() {
+  if (!deviceOps) return;
+  const ids = deviceOps.unindexedFiles();
+  if (!ids.length || !window.confirm(DL.unindexedDeleteConfirm(ids.length))) return;
+  deviceOps.removeUnindexedFiles(ids).then(function () {
+    deviceUi.unindexedStatus.textContent = "";
+    renderUnindexed();
+    refreshUsage();
+  }, function (err) {
+    deviceUi.unindexedStatus.textContent = "Delete failed: " + errorMessage(err);
+  });
+}
+
+function renderPackages() {
+  const operations = deviceOps;
+  if (!operations) return;
+  const release = operations.release;
+  operations.packages.list().then(function (installed) {
+    while (deviceUi.packages.firstChild) deviceUi.packages.removeChild(deviceUi.packages.firstChild);
+    const changed = function () { renderPackages(); refreshUsage(); };
+    const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
+    deviceUi.packages.appendChild(el("div", { attrs: { "data-package": release.runtimeId }, children: [
+      createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
+        expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime",
+        installer: operations.packages, onChange: changed }),
+      el("p", { class: "set-help", text: DL.runtimeHelp(runtime ? DL.packageSizes(runtime.manifest).unpacked : null) }),
+      el("nav", { class: "flex items-center gap-4 text-sm mt-2", attrs: { "aria-label": "Analysis runtime source code and licenses" }, children: [
+        el("a", { class: "underline underline-offset-2", text: "Source code and licenses", attrs: { href: release.sourcesUrl } }),
+        el("a", { class: "underline underline-offset-2", text: "Notices", attrs: { href: release.noticesUrl } }),
+      ] }),
+    ] }));
+    installed.filter(function (item) { return item.id !== release.runtimeId; }).forEach(function (item) {
+      deviceUi.packages.appendChild(el("div", { attrs: { "data-package": item.id }, children: [
+        createPackageControls({ id: item.id, manifestUrl: item.manifestUrl, title: DL.packageTitle(item.manifest),
+          installer: operations.packages, onChange: changed }),
+        el("p", { class: "set-help", text: DL.otherPackageHelp(item.manifest) }),
+      ] }));
+    });
+  }, function (err) {
+    deviceUi.packages.textContent = "Installed packages could not be listed: " + errorMessage(err);
+  });
 }
 
 function settingRow(label: string, help: string, control: HTMLElement) {
@@ -715,6 +913,10 @@ function load() {
     view.querySelectorAll<HTMLElement>("[data-native-settings]").forEach(section => {
       section.hidden = state.environment !== "http";
     });
+    view.querySelectorAll<HTMLElement>("[data-browser-settings]").forEach(section => {
+      section.hidden = state.environment !== "browser";
+    });
+    if (state.environment === "browser") loadDevice();
     if (cfg) {
       state.profileKey = cfg.goal_profile || PROFILE_FALLBACK;
       state.showClassification = cfg.show_classification !== false;

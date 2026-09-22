@@ -132,6 +132,157 @@ const prefsDoc = {
   display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
 };
 
+const settle = async (n = 12) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+};
+const IN_USE = 'This package is in use by an open Vocal Analyzer page.';
+const RUNTIME_ID = 'runtime-1';
+const MODEL_ID = 'speaker@2';
+
+// Browser-only storage operations with in-memory state; `log` records what Settings asked for.
+function fakeDevice(window, spec, log) {
+  const installed = new Map([
+    [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
+      schema_version: 1, runtime_id: RUNTIME_ID,
+      pyodide: { files: [{
+        path: 'pyodide.wasm', sha256: '', size_bytes: 10000000, uncompressed_size_bytes: 24000000,
+      }] },
+      parselmouth: { path: 'parselmouth.whl', sha256: '', size_bytes: 1000000 },
+      application: { path: 'app.whl', sha256: '', size_bytes: 300000 },
+    } }],
+    [MODEL_ID, { id: MODEL_ID, manifestUrl: '/packages/speaker/manifest.json', manifest: {
+      schema_version: 1, kind: 'model', package_id: 'speaker', version: '2',
+      assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
+    } }],
+  ]);
+  let unindexed = ['file-a', 'file-b'];
+  return {
+    state: { runtimeInUse: true },
+    release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
+      runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
+      sourcesUrl: 'http://localhost/sources.html' },
+    watchRuntimeDownload: () => () => {},
+    packages: {
+      status: async (id) => installed.get(id) || null,
+      list: async () => [...installed.values()],
+      install: async () => { throw new Error('install is not part of this scenario'); },
+      remove: async function (id) {
+        log.removedPackages.push(id);
+        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) throw new window.Error(IN_USE);
+        installed.delete(id);
+      },
+    },
+    usage: async (request) => {
+      log.usageRequests.push(!!request);
+      return { usage: 42000000, quota: 1200000000,
+        persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort' };
+    },
+    exportBackup: async () => new window.Blob(['backup bytes']),
+    importBackup: async (file) => {
+      log.imported.push(file.name);
+      return { imported: 2, skipped: 1 };
+    },
+    unindexedFiles: () => [...unindexed],
+    readUnindexedFile: async (id) =>
+      new window.Blob([id === 'file-a' ? 'RIFF\0\0\0\0WAVE' : 'OggS']),
+    removeUnindexedFiles: async (ids) => {
+      log.removedFiles.push(...ids);
+      unindexed = unindexed.filter((id) => !ids.includes(id));
+    },
+  };
+}
+
+async function driveDevice(window, scenario, device, log) {
+  const doc = window.document;
+  const button = (root, text) => Array.from(root.querySelectorAll('button'))
+    .find((b) => b.textContent === text && !b.hidden);
+  const rowOf = (text) => button(doc, text).closest('.set-row');
+  const entry = (id) => doc.querySelector(`[data-package="${id}"]`);
+  const help = (id) => entry(id) && entry(id).querySelector('p.set-help').textContent;
+  const out = { downloads: [], confirms: [] };
+  window.URL.createObjectURL = (blob) => `blob:fixture/${out.downloads.length}`;
+  window.URL.revokeObjectURL = () => {};
+  // jsdom's Blob has no arrayBuffer(); every supported browser does.
+  if (!window.Blob.prototype.arrayBuffer) {
+    window.Blob.prototype.arrayBuffer = function () {
+      return new Promise((resolve) => {
+        const reader = new window.FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(this);
+      });
+    };
+  }
+  doc.addEventListener('click', (event) => {
+    const link = event.target;
+    if (link.tagName !== 'A' || !link.download) return;
+    out.downloads.push(link.download);
+    event.preventDefault();
+  }, true);
+  let confirmAnswer = false;
+  window.confirm = (message) => { out.confirms.push(message); return confirmAnswer; };
+  const persistBtn = button(doc, 'Keep storage persistent');
+  const storageRow = persistBtn.parentElement;
+  out.initial = {
+    usage: storageRow.querySelector('p.text-sm').textContent,
+    persistence: storageRow.querySelector('p[role=status]').textContent,
+    packageTitles: Array.from(doc.querySelectorAll('[data-package] h2')).map((h) => h.textContent),
+    packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]'))
+      .map((p) => p.textContent),
+    runtimeHelp: help(RUNTIME_ID),
+    modelHelp: help(MODEL_ID),
+    runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
+      .map((a) => [a.textContent, a.getAttribute('href')]),
+    unindexedHidden: rowOf('Delete files').hidden,
+    unindexedText: rowOf('Delete files').querySelector('.set-help').textContent,
+  };
+  persistBtn.click();
+  await settle();
+  out.persistence = storageRow.querySelector('p[role=status]').textContent;
+  out.persistButtonHidden = persistBtn.hidden;
+
+  button(doc, 'Export backup').click();
+  await settle();
+  const backupStatus = rowOf('Export backup').querySelector('p[role=status]');
+  out.exportStatus = backupStatus.textContent;
+  out.exportDownloads = [...out.downloads];
+
+  const input = doc.querySelector('input[type=file][accept=".vab"]');
+  const backup = new window.File(['vab'], 'old-phone.vab');
+  Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(24);
+  out.importStatus = backupStatus.textContent;
+
+  button(entry(RUNTIME_ID), 'Remove package').click();
+  await settle();
+  out.inUseStatus = entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
+  device.state.runtimeInUse = false;
+  button(entry(RUNTIME_ID), 'Remove package').click();
+  await settle(24);
+  out.afterRemoval = {
+    runtimeHelp: help(RUNTIME_ID),
+    runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
+  };
+  button(entry(MODEL_ID), 'Remove package').click();
+  await settle(24);
+  out.modelEntryPresent = !!entry(MODEL_ID);
+
+  out.downloads = [];
+  button(doc, 'Download files').click();
+  await settle();
+  out.unindexedDownloads = out.downloads;
+  out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
+  button(doc, 'Delete files').click();
+  await settle();
+  out.removedAfterDeclining = [...log.removedFiles];
+  confirmAnswer = true;
+  button(doc, 'Delete files').click();
+  await settle();
+  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.set-row'))
+    .find((row) => row.textContent.includes('Files without a database entry')).hidden;
+  return out;
+}
+
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
@@ -165,6 +316,13 @@ async function render(scenario) {
   const setGlobal = window.fixture.genderPrefs.setGlobal;
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
   window.fixture.genderPrefs.subscribe(() => { notifications++; });
+  const deviceLog = { usageRequests: [], removedPackages: [], removedFiles: [], imported: [] };
+  let device = null;
+  if (scenario.device) {
+    device = fakeDevice(window, scenario.device, deviceLog);
+    device.packages.owner = device;
+    window.fixture.installDevice(device);
+  }
   window.fixture.settings.activate();
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   const select = window.document.querySelector('select[aria-label="Whisper backend"]');
@@ -189,7 +347,12 @@ async function render(scenario) {
     saveBtn.click();
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
   }
+  const deviceResult = device ? await driveDevice(window, scenario, device, deviceLog) : null;
   return {
+    device: deviceResult,
+    deviceLog,
+    browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
+      .every(node => node.hidden),
     nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
       .every(node => node.hidden),
     globalCalls,
@@ -212,7 +375,7 @@ async function render(scenario) {
   const {bundleModule} = await import(pathToFileURL(moduleEntry).href);
   bundle = (await bundleModule({contents: `
     export {settings} from ${JSON.stringify(settingsPath)};
-    export {installApplication} from ${JSON.stringify(bootstrapPath)};
+    export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
   `}, 'fixture')).toString();
   const out = {};
@@ -229,6 +392,21 @@ _DOM_SCENARIOS = {
         "environment": "browser",
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "auto",
+    },
+    # Browser build with its storage operations: every storage, backup and
+    # package control is clicked; the browser grants persistent storage.
+    "browser_device": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True},
+    },
+    # The same, but the browser refuses persistent storage.
+    "browser_device_denied": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": False},
     },
     "save_gender": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
@@ -464,3 +642,84 @@ def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict
     assert backend_selector["browser"]["nativeSectionsHidden"] is True
     assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
     assert backend_selector["browser"]["status"] == "No unsaved changes."
+
+
+def test_native_settings_hides_browser_storage_controls(backend_selector: dict[str, dict]) -> None:
+    assert backend_selector["mlx_missing_saved_auto"]["browserSectionsHidden"] is True
+    assert backend_selector["browser_device"]["browserSectionsHidden"] is False
+    assert backend_selector["browser_device"]["nativeSectionsHidden"] is True
+
+
+def test_browser_settings_reports_storage_use_and_the_persistence_answer(
+    backend_selector: dict[str, dict],
+) -> None:
+    granted = backend_selector["browser_device"]
+    initial = granted["device"]["initial"]
+    assert initial["usage"] == "Using 42 MB of the 1.2 GB this browser allows for this site."
+    assert "not persistent yet" in initial["persistence"]
+    assert "will not delete your recordings" in granted["device"]["persistence"]
+    assert granted["device"]["persistButtonHidden"] is True
+    assert granted["deviceLog"]["usageRequests"][:2] == [False, True]
+    denied = backend_selector["browser_device_denied"]["device"]
+    assert "did not grant persistent storage" in denied["persistence"]
+    assert denied["persistButtonHidden"] is False
+
+
+def test_browser_settings_exports_and_imports_backups(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["browser_device"]
+    downloads = rendered["device"]["exportDownloads"]
+    assert len(downloads) == 1 and downloads[0].startswith("vocal-analyzer-backup-")
+    assert downloads[0].endswith(".vab")
+    assert rendered["device"]["exportStatus"].startswith("Backup downloaded (12 bytes).")
+    assert rendered["deviceLog"]["imported"] == ["old-phone.vab"]
+    assert rendered["device"]["importStatus"].startswith(
+        "Imported 2 recordings. Skipped 1 recording already on this device or deleted here"
+    )
+
+
+def test_browser_settings_lists_packages_with_size_links_and_removal(
+    backend_selector: dict[str, dict],
+) -> None:
+    device = backend_selector["browser_device"]["device"]
+    initial = device["initial"]
+    assert initial["packageTitles"] == ["Analysis runtime", "Model package speaker (version 2)"]
+    assert initial["packageStatus"][0] == (
+        "Installed · 11 MB download · 25 MB of files on this device"
+    )
+    assert initial["runtimeHelp"].endswith(
+        "Removing the analysis runtime frees 25 MB. "
+        "It downloads again the next time you analyze a recording."
+    )
+    assert "frees 26 MB" in initial["modelHelp"]
+    assert initial["runtimeLinks"] == [
+        ["Source code and licenses", "http://localhost/sources.html"],
+        ["Notices", "http://localhost/runtime/NOTICES.md"],
+    ]
+    # Removal while an open page holds the runtime shows the installer's reason, not a stack.
+    assert device["inUseStatus"] == "This package is in use by an open Vocal Analyzer page."
+    assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
+    assert device["afterRemoval"]["runtimeInstallVisible"] is True
+    assert device["modelEntryPresent"] is False
+    assert backend_selector["browser_device"]["deviceLog"]["removedPackages"] == [
+        "runtime-1",
+        "runtime-1",
+        "speaker@2",
+    ]
+
+
+def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confirmation(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["browser_device"]
+    device = rendered["device"]
+    assert device["initial"]["unindexedHidden"] is False
+    assert device["initial"]["unindexedText"].startswith("2 stored files have no entry")
+    assert device["unindexedDownloads"] == [
+        "vocal-analyzer-file-file-a.wav",
+        "vocal-analyzer-file-file-b.ogg",
+    ]
+    assert device["unindexedStatus"] == "Downloaded 2 files."
+    assert device["confirms"][0].startswith("Delete 2 stored files permanently?")
+    assert device["removedAfterDeclining"] == []
+    assert rendered["deviceLog"]["removedFiles"] == ["file-a", "file-b"]
+    assert device["unindexedHiddenAfterDelete"] is True

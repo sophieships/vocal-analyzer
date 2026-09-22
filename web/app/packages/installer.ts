@@ -202,7 +202,7 @@ export class PackageInstaller {
 
   async remove(id: string): Promise<void> {
     await this.environment.locks.request(this.lockName(id), { mode: 'exclusive', ifAvailable: true }, async lock => {
-      if (!lock) throw new Error('Package is in use; finish or cancel the active job before removing it');
+      if (!lock) throw new Error('This package is in use by an open Vocal Analyzer page. Close other Vocal Analyzer tabs and reload this one, then remove it before analyzing or practicing.');
       await this.environment.caches.delete(packageCache(id));
     });
   }
