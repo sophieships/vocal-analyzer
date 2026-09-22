@@ -13,6 +13,9 @@ from typing import Final
 
 import numpy as np
 
+from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+from vocal_analyzer.models.results import SpeakerSimilarityResult
+
 _DISPLAY_DECIMALS: Final[int] = 6
 
 
@@ -55,3 +58,31 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
 
 
 __all__ = ["cosine_similarity"]
+
+
+def compare_speaker_embeddings(
+    current: tuple[np.ndarray, str, str],
+    reference: tuple[np.ndarray, str, str],
+    *,
+    reference_name: str,
+) -> tuple[SpeakerSimilarityResult | None, str | None]:
+    """Compare supplied embeddings through the shared model and validity gates."""
+    embedding, model_name, model_version = current
+    reference_vector, reference_model_name, reference_model_version = reference
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    if (model_name, model_version) != (manifest.name, manifest.version) or (
+        reference_model_name, reference_model_version
+    ) != (model_name, model_version):
+        return None, "embedding_model_mismatch"
+    try:
+        score = cosine_similarity(reference_vector, embedding)
+    except ValueError:
+        return None, "embedding_unusable"
+    return SpeakerSimilarityResult(
+        cosine_similarity=score,
+        reference_name=reference_name,
+        embedding_model_name=model_name,
+        embedding_model_version=model_version,
+        reference_model_name=reference_model_name,
+        reference_model_version=reference_model_version,
+    ), None

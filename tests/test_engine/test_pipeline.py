@@ -1,0 +1,195 @@
+"""Shared native/browser report contracts."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+
+from vocal_analyzer.engine import pipeline
+from vocal_analyzer.engine.analyzer import AnalysisConfig
+from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
+from vocal_analyzer.models.timeline import (
+    AlignedVowelSegment,
+    AlignmentData,
+    PhoneSegment,
+    SegmentLayerStatus,
+    WordSegment,
+)
+from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.summaries.presentation import present_metrics
+
+
+def _inputs(config):
+    return dict(
+        config=config,
+        profile=resolve_effective_profile(
+            get_profile(config.goal_profile),
+            {"pitch": BandOverride(low=160, high=250)},
+            show_classification=True,
+        ),
+        show_classification=False,
+        analysis_settings={},
+        capabilities=pipeline.PipelineCapabilities(),
+    )
+
+
+def test_pipeline_import_and_execution_without_native_dependencies(tmp_path):
+    script = """
+import importlib.abc
+import sys
+class BlockNative(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.startswith(('vocal_analyzer.storage', 'vocal_analyzer.cli',
+            'vocal_analyzer.web', 'vocal_analyzer.engine.native_inference',
+            'onnxruntime', 'faster_whisper', 'platformdirs')):
+            raise AssertionError(fullname)
+sys.meta_path.insert(0, BlockNative())
+import numpy as np
+import parselmouth
+from vocal_analyzer.engine.pipeline import run_analysis_pipeline, PipelineCapabilities
+from vocal_analyzer.engine.analyzer import AnalysisConfig
+from vocal_analyzer.models.profiles import get_profile
+sound = parselmouth.Sound(.3 * np.sin(2*np.pi*200*np.arange(24000)/16000), 16000)
+result = run_analysis_pipeline(sound, config=AnalysisConfig(),
+    profile=get_profile('feminine_reference'), show_classification=True,
+    analysis_settings={}, capabilities=PipelineCapabilities()).report
+assert result['analysis']['pitch']['median'] > 190
+assert result['analysis'].get('voice_quality_perception') is None
+assert result['metric_evidence']['voice_quality_perception']['confidence'] == 'unavailable'
+"""
+    env = dict(
+        os.environ,
+        VOCAL_ANALYZER_DATA_DIR=str(tmp_path / "data"),
+        VOCAL_ANALYZER_CONFIG_DIR=str(tmp_path / "config"),
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", script], env=env, capture_output=True, text=True
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypatch, sine_200hz):
+    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.engine.pipeline import analysis_settings_payload
+    from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+    from vocal_analyzer.web import analysis_runtime as runtime
+
+    config = AnalysisConfig()
+    monkeypatch.setattr(runtime, "load_audio", lambda _: sine_200hz)
+    monkeypatch.setattr(runtime, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(
+        runtime.results_view,
+        "_preference_overrides",
+        lambda: {"pitch": BandOverride(low=160, high=250)},
+    )
+    monkeypatch.setattr(
+        runtime, "try_compute_speaker_embedding", lambda *_: (None, "model_not_downloaded")
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.transcription.transcribe_audio",
+        Mock(side_effect=WhisperNotAvailableError()),
+    )
+    monkeypatch.setattr(runtime, "_update_job", lambda *_args, **_kwargs: True)
+    completed = Mock()
+    monkeypatch.setattr(runtime, "_mark_job_terminal", completed)
+    runtime._run_analysis("fixture", Path("fixture.wav"), config, "small", "auto", attempt=1)
+    native = completed.call_args.kwargs["result"]
+    inputs = _inputs(config)
+    inputs["analysis_settings"] = analysis_settings_payload(config, model="small", backend="auto")
+    direct = pipeline.run_analysis_pipeline(
+        sine_200hz,
+        **inputs,
+        transcript_status={
+            "state": "unavailable",
+            "message": "Transcription unavailable for this recording.",
+        },
+    ).report
+    native["analysis"].pop("timestamp")
+    direct["analysis"].pop("timestamp")
+    assert json.dumps(native, sort_keys=True, allow_nan=False) == json.dumps(
+        direct,
+        sort_keys=True,
+        allow_nan=False,
+    )
+    assert native["timeline"]["pitch_contour"]
+    assert native["method_versions"] == dict.fromkeys(
+        ("f0", "formant_dispersion", "pitch_expressiveness"),
+        "1",
+    )
+    assert next(m for m in native["metrics"] if m["key"] == "f0")["classification"]
+
+
+def test_supplied_inference_uses_shared_calculations(monkeypatch, sine_200hz):
+    config = AnalysisConfig(
+        sibilant_method="word_gated",
+        speaker_similarity_method="cosine",
+        speaker_reference_name="reference",
+    )
+    transcript = TranscriptResult("see", [TranscriptSegment("see", 0.1, 1.0)], "fixture", [])
+    alignment = AlignmentData(
+        backend_name="mfa",
+        requested_backend="mfa",
+        language="en",
+        word_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        word_segments=[WordSegment(text="see", start=0.1, end=1.0)],
+        vowel_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        vowel_segments=[
+            AlignedVowelSegment(label="IY", start=0.3, end=0.6, vowel_class="close-front")
+        ],
+        phone_status=SegmentLayerStatus(state="available", reason="forced_alignment"),
+        phone_segments=[PhoneSegment(label="S", start=0.1, end=0.3)],
+    )
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    embedding = (np.array([0.6, 0.8]), manifest.name, manifest.version)
+    analyze = Mock(wraps=pipeline.analyze_workspace)
+    monkeypatch.setattr(pipeline, "analyze_workspace", analyze)
+    report = pipeline.run_analysis_pipeline(
+        sine_200hz,
+        **_inputs(config),
+        transcript=transcript,
+        alignment=alignment,
+        speaker_embedding=embedding,
+        reference_embedding=embedding,
+    ).report
+    assert analyze.call_args.kwargs["aligned_phone_segments"] == alignment.phone_segments
+    assert analyze.call_args.kwargs["aligned_vowel_segments"] == alignment.vowel_segments
+    assert analyze.call_args.kwargs["transcript_segments"] == transcript.segments
+    assert report["analysis"]["speaker_similarity"]["cosine_similarity"] == 1
+    assert report["transcript"]["vowel_formants"]
+    assert report["timeline"]["phone_segments"] == report["alignment"]["phone_segments"]
+
+
+def test_checkpoint_cancels_before_workspace(monkeypatch, sine_200hz):
+    prepare = Mock()
+    monkeypatch.setattr(pipeline, "prepare_analysis_workspace", prepare)
+    with pytest.raises(pipeline.PipelineCancelledError):
+        pipeline.run_analysis_pipeline(
+            sine_200hz,
+            **_inputs(AnalysisConfig()),
+            checkpoint=Mock(side_effect=pipeline.PipelineCancelledError()),
+        )
+    prepare.assert_not_called()
+
+
+def test_presentation_resolves_leaf_and_dotted_method_versions(sine_200hz):
+    from vocal_analyzer.models.results import AnalysisResult
+
+    report = pipeline.run_analysis_pipeline(sine_200hz, **_inputs(AnalysisConfig())).report
+    sample_result = AnalysisResult.from_dict(report["analysis"])
+    sample_result.analysis_method_version = {
+        "median": "2",
+        "pitch.median": "3",
+        "std_dev_semitones": "5",
+    }
+    shown = present_metrics(sample_result, get_profile(sample_result.goal_profile))
+    assert shown["method_versions"] == {
+        "f0": "3",
+        "formant_dispersion": "1",
+        "pitch_expressiveness": "5",
+    }

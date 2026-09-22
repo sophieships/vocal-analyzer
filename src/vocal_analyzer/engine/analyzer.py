@@ -11,8 +11,6 @@ from typing import Final, TypeAlias
 import numpy as np
 import parselmouth
 
-from vocal_analyzer.engine import neural
-
 # These names live in stdlib-only leaf modules so the CLI can import them
 # (typer option annotations, render placeholders) without dragging this
 # parselmouth-backed module; re-exported here for existing importers.
@@ -45,16 +43,6 @@ from vocal_analyzer.engine.formant_analysis import (
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
-from vocal_analyzer.engine.neural.cache import resolve_model_path
-from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
-from vocal_analyzer.engine.neural.speaker_embedding import (
-    WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
-    AudioTooShortError,
-    EmbeddingUnusableError,
-    InferenceFailedError,
-    compute_speaker_embedding,
-)
-from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
     VoicedFrameInfo,
@@ -96,16 +84,12 @@ from vocal_analyzer.models.results import (
     SpeakerSimilarityResult,
     VoiceQualityResult,
 )
+from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.perception.pvqd_voice_quality import (
     PVQDArtifactError,
     predict_pvqd_voice_quality,
-)
-from vocal_analyzer.storage.enrollments import (
-    EnrollmentNotFoundError,
-    load_enrollment,
-    sanitize_name,
 )
 
 logger = logging.getLogger(__name__)
@@ -658,170 +642,6 @@ def _build_metric_evidence(
     }
 
 
-def _speaker_embedding_prerequisite(
-    sample_rate_hz: int,
-) -> tuple[Path | None, str | None]:
-    """Resolve the optional runtime/model gate without running inference."""
-    if sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ:
-        return None, "sample_rate_below_16khz"
-    if not neural.is_available():
-        return None, "onnxruntime_not_available"
-    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
-    model_path = resolve_model_path(manifest.name, manifest.version, manifest.filename)
-    if not model_path.exists():
-        return None, "model_not_downloaded"
-    return model_path, None
-
-
-def _compute_available_speaker_embedding(
-    sound: parselmouth.Sound,
-    model_path: Path,
-) -> tuple[SpeakerEmbeddingData | None, str | None]:
-    """Run inference after the runtime/model-file prerequisite has passed."""
-    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
-    try:
-        embedding, model_name, model_version = compute_speaker_embedding(
-            sound,
-            manifest,
-            model_path,
-        )
-    except neural.OnnxRuntimeNotAvailableError:
-        return None, "onnxruntime_not_available"
-    except ModelIntegrityError:
-        return None, "model_integrity_mismatch"
-    except FileNotFoundError:
-        return None, "model_not_downloaded"
-    except AudioTooShortError:
-        return None, "audio_too_short"
-    except EmbeddingUnusableError:
-        return None, "embedding_unusable"
-    except InferenceFailedError:
-        logger.exception("Speaker-embedding inference failed")
-        return None, "inference_failed"
-    return (embedding, model_name, model_version), None
-
-
-def try_compute_speaker_embedding(
-    sound: parselmouth.Sound,
-    sample_rate_hz: int,
-) -> tuple[SpeakerEmbeddingData | None, str | None]:
-    """Best-effort WeSpeaker embedding for storage or later comparison.
-
-    Returns a process-local embedding tuple on success and one stable reason
-    code on every expected optional-tier failure. Callers may therefore add
-    this capability without making ordinary acoustic analysis depend on the
-    neural extra or downloaded model.
-    """
-    model_path, reason = _speaker_embedding_prerequisite(sample_rate_hz)
-    if reason is not None or model_path is None:
-        return None, reason
-    return _compute_available_speaker_embedding(sound, model_path)
-
-
-def _try_compute_speaker_similarity(
-    sound: parselmouth.Sound,
-    sample_rate_hz: int,
-    config: AnalysisConfig,
-    speaker_embedding: SpeakerEmbeddingData | None = None,
-) -> tuple[SpeakerSimilarityResult | None, str | None]:
-    """Run the gated speaker-similarity pipeline.
-
-    Returns ``(result, None)`` on success and ``(None, reason_code)``
-    on any gate failure; exactly one of the return values is always
-    non-None. The reason codes are the same short tokens
-    :func:`_build_metric_evidence` embeds in the ``speaker_similarity``
-    MetricEvidence, so the analyzer and the UI share one vocabulary.
-
-    Possible reason codes, in the order each gate is checked:
-
-    - ``speaker_similarity_disabled`` — method is ``"off"``.
-    - ``no_reference`` — no ``--speaker-reference`` name was supplied.
-    - ``sample_rate_below_16khz`` — audio sample rate below 16 kHz.
-    - ``onnxruntime_not_available`` — ``[neural]`` extra not installed.
-    - ``model_not_downloaded`` — the pinned ``.onnx`` is missing on disk.
-    - ``enrollment_not_found`` — named enrollment does not exist.
-    - ``enrollment_malformed`` — enrollment file failed to load / parse.
-    - ``embedding_model_mismatch`` — enrollment was computed with a
-      different model than the current manifest.
-    - ``model_integrity_mismatch`` — sha256 of the ``.onnx`` does not
-      match the manifest.
-    - ``audio_too_short`` — input produces zero fbank frames.
-    - ``embedding_unusable`` — model output has non-positive L2 norm.
-    - ``inference_failed`` — ``onnxruntime`` raised mid-session.
-    """
-    if config.speaker_similarity_method != "cosine":
-        return None, "speaker_similarity_disabled"
-    if config.speaker_reference_name is None:
-        return None, "no_reference"
-    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
-    model_path, reason = _speaker_embedding_prerequisite(sample_rate_hz)
-    if reason is not None or model_path is None:
-        return None, reason
-
-    try:
-        enrollment = load_enrollment(config.speaker_reference_name)
-    except EnrollmentNotFoundError:
-        return None, "enrollment_not_found"
-    except (ValueError, KeyError, TypeError, OSError):
-        # Reading or parsing an enrollment file failed — corrupt JSON,
-        # top-level non-dict (JSON null / list), missing fields,
-        # unreadable file. Distinguish from "no such enrollment" so the
-        # UI can tell the user to re-enroll rather than to check the
-        # name. TypeError covers e.g. Enrollment.from_dict({}["embedding"])
-        # when the JSON parsed to a list rather than a dict.
-        logger.exception(
-            "Failed to load enrollment %r",
-            config.speaker_reference_name,
-        )
-        return None, "enrollment_malformed"
-
-    if (
-        enrollment.embedding_model_name != manifest.name
-        or enrollment.embedding_model_version != manifest.version
-    ):
-        return None, "embedding_model_mismatch"
-
-    computed = speaker_embedding
-    if computed is None:
-        computed, reason = _compute_available_speaker_embedding(sound, model_path)
-        if reason is not None or computed is None:
-            return None, reason
-    embedding, model_name, model_version = computed
-    if model_name != manifest.name or model_version != manifest.version:
-        return None, "embedding_model_mismatch"
-
-    try:
-        score = cosine_similarity(
-            np.asarray(enrollment.embedding, dtype=np.float32),
-            embedding,
-        )
-    except ValueError:
-        # Reached when the enrollment's embedding dim doesn't match the
-        # freshly computed one (e.g. hand-edited enrollment file, or
-        # upstream silently changed the model output dim under the same
-        # name/version). Route to embedding_unusable rather than crashing
-        # analyze_sound with an uncaught ValueError, since the gate chain
-        # exists precisely so every failure surfaces as a reason code.
-        logger.exception(
-            "cosine_similarity failed for reference %r (enrolled dim=%d, live dim=%d)",
-            enrollment.name,
-            len(enrollment.embedding),
-            embedding.shape[0],
-        )
-        return None, "embedding_unusable"
-    return (
-        SpeakerSimilarityResult(
-            cosine_similarity=score,
-            reference_name=enrollment.name,
-            embedding_model_name=model_name,
-            embedding_model_version=model_version,
-            reference_model_name=enrollment.embedding_model_name,
-            reference_model_version=enrollment.embedding_model_version,
-        ),
-        None,
-    )
-
-
 def prepare_analysis_workspace(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
@@ -898,6 +718,7 @@ def analyze_workspace(
     aligned_phone_segments: list[PhoneSegment] | None = None,
     aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
     speaker_embedding: SpeakerEmbeddingData | None = None,
+    speaker_similarity_outcome: tuple[SpeakerSimilarityResult | None, str | None] | None = None,
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
@@ -1007,12 +828,13 @@ def analyze_workspace(
                 )
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason
-    speaker_similarity, speaker_similarity_reason = _try_compute_speaker_similarity(
-        sound,
-        audio_info.sample_rate,
-        config,
-        speaker_embedding=speaker_embedding,
-    )
+    if speaker_similarity_outcome is None:
+        from vocal_analyzer.engine.native_inference import _try_compute_speaker_similarity
+
+        speaker_similarity_outcome = _try_compute_speaker_similarity(
+            sound, audio_info.sample_rate, config, speaker_embedding=speaker_embedding,
+        )
+    speaker_similarity, speaker_similarity_reason = speaker_similarity_outcome
     effective_pitch_floor = workspace.effective_pitch_floor_hz
     hnr_result = extract_hnr(sound, min_pitch=effective_pitch_floor)
     intensity_result = extract_intensity(sound, min_pitch=effective_pitch_floor)

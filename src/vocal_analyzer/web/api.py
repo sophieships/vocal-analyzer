@@ -12,6 +12,7 @@ from starlette.responses import Response
 
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
+from vocal_analyzer.engine.pipeline import analysis_settings_payload
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import (
     build_exercise_library,
@@ -23,12 +24,13 @@ from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
 )
 from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
 )
-from vocal_analyzer.web import analysis_runtime, results_view
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
-from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import (
@@ -458,7 +460,7 @@ async def get_profiles() -> ProfilesView:
     for profile in BUILTIN_PROFILES.values():
         target_bands: dict[str, TargetBandView | None] = {}
         for metric in profile.target_labels:
-            band = results_view._target_band(profile, metric)
+            band = presentation.target_band(profile, metric)
             target_bands[metric] = (
                 None if band is None else TargetBandView(low=band["low"], high=band["high"])
             )

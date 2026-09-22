@@ -15,10 +15,10 @@ from vocal_analyzer.cli.enrollment_cmd import (
     NeuralUnavailableError,
     enroll_from_audio,
 )
+from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
-    sanitize_name,
 )
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView

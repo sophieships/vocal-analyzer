@@ -10,6 +10,7 @@ import parselmouth
 import pytest
 
 import vocal_analyzer.engine.analyzer as analyzer_module
+import vocal_analyzer.engine.native_inference as native_inference
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     analyze_file,
@@ -1982,7 +1983,7 @@ def _wire_similarity_stubs(
     from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
 
     monkeypatch.setattr(
-        analyzer_module.neural,
+        native_inference.neural,
         "is_available",
         lambda: runtime_available,
     )
@@ -1995,7 +1996,7 @@ def _wire_similarity_stubs(
             return self._exists
 
     monkeypatch.setattr(
-        analyzer_module,
+        native_inference,
         "resolve_model_path",
         lambda *_a, **_kw: _FakeModelPath(model_exists),
     )
@@ -2005,11 +2006,11 @@ def _wire_similarity_stubs(
         def raise_enrollment(_name: str):
             raise enrollment_raises
 
-        monkeypatch.setattr(analyzer_module, "load_enrollment", raise_enrollment)
+        monkeypatch.setattr(native_inference, "load_enrollment", raise_enrollment)
     else:
         resolved = enrollment or _fake_enrollment()
         monkeypatch.setattr(
-            analyzer_module,
+            native_inference,
             "load_enrollment",
             lambda _name: resolved,
         )
@@ -2020,7 +2021,7 @@ def _wire_similarity_stubs(
             raise embedding_raises
 
         monkeypatch.setattr(
-            analyzer_module,
+            native_inference,
             "compute_speaker_embedding",
             raise_emb,
         )
@@ -2034,7 +2035,7 @@ def _wire_similarity_stubs(
             )
         )
         monkeypatch.setattr(
-            analyzer_module,
+            native_inference,
             "compute_speaker_embedding",
             lambda *_a, **_kw: (vec, "wespeaker_voxceleb_resnet34", "LM"),
         )
@@ -2051,7 +2052,7 @@ def test_analyze_sound_off_skips_speaker_similarity(
         raise AssertionError("speaker-similarity pipeline must not run")
 
     monkeypatch.setattr(
-        analyzer_module,
+        native_inference,
         "compute_speaker_embedding",
         should_not_call,
     )
@@ -2090,7 +2091,7 @@ def test_precomputed_embedding_is_reused_for_similarity(
     def should_not_infer(*_a, **_kw):
         raise AssertionError("precomputed embedding must avoid duplicate inference")
 
-    monkeypatch.setattr(analyzer_module, "compute_speaker_embedding", should_not_infer)
+    monkeypatch.setattr(native_inference, "compute_speaker_embedding", should_not_infer)
     embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
     config = AnalysisConfig(
         speaker_similarity_method="cosine",
@@ -2111,9 +2112,9 @@ def test_try_compute_speaker_embedding_is_optional(
     sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(analyzer_module.neural, "is_available", lambda: False)
+    monkeypatch.setattr(native_inference.neural, "is_available", lambda: False)
 
-    embedding, reason = analyzer_module.try_compute_speaker_embedding(
+    embedding, reason = native_inference.try_compute_speaker_embedding(
         sine_200hz_workspace.sound,
         sine_200hz_workspace.audio_info.sample_rate,
     )
@@ -2210,7 +2211,7 @@ def test_evidence_reason_sample_rate_below_16khz(
 
     _wire_similarity_stubs(monkeypatch)
     monkeypatch.setattr(
-        analyzer_module,
+        native_inference,
         "compute_speaker_embedding",
         should_not_call,
     )
@@ -2380,7 +2381,7 @@ def test_evidence_reason_onnxruntime_disappears_mid_run(
     # and not let the raise escape.
     _wire_similarity_stubs(
         monkeypatch,
-        embedding_raises=analyzer_module.neural.OnnxRuntimeNotAvailableError(
+        embedding_raises=native_inference.neural.OnnxRuntimeNotAvailableError(
             "runtime vanished",
         ),
     )

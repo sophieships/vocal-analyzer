@@ -32,7 +32,7 @@ from vocal_analyzer.engine.constants import (
 )
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
-from vocal_analyzer.storage.enrollments import sanitize_name
+from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.web.dto._base import BaseDTO
 
 _TRUE_TOKENS = {"1", "true", "yes", "on"}
@@ -281,29 +281,3 @@ class AnalysisSettings(BaseDTO):
     def resolved_alignment_language(self) -> str:
         """Return the requested alignment language or the conservative default."""
         return self.alignment_language or DEFAULT_ALIGNMENT_LANGUAGE
-
-
-def analysis_settings_payload(
-    config: AnalysisConfig,
-    *,
-    model: str,
-    backend: str,
-    alignment_backend: str = "transcript",
-    alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
-) -> dict[str, object]:
-    """Record resolved analysis inputs using the submission field names."""
-    return {
-        "pitch_floor": config.pitch_floor,
-        "pitch_ceiling": config.pitch_ceiling,
-        "formant_mode": config.formant_mode,
-        "adaptive_pitch": config.adaptive_pitch,
-        "optimize_formant_ceiling": config.optimize_formant_ceiling,
-        "goal_profile": config.goal_profile,
-        "sibilant_method": config.sibilant_method,
-        "speaker_similarity_method": config.speaker_similarity_method,
-        "speaker_reference": config.speaker_reference_name,
-        "model": model,
-        "backend": backend,
-        "alignment_backend": alignment_backend,
-        "alignment_language": alignment_language,
-    }

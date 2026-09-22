@@ -21,14 +21,15 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
+from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
-    sanitize_name,
 )
 from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job, SessionHeadline
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
+from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import analysis_runtime, jobs_api, results_view
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
@@ -59,9 +60,9 @@ _HEADLINE_METRIC_KEYS: Final = SESSION_HEADLINE_KEYS
 async def get_targets() -> JSONResponse:
     profile = results_view._current_effective_profile()
     return JSONResponse({"targets": {
-        "pitch": results_view._target_band(profile, PITCH_METRIC),
-        "resonance": results_view._target_band(profile, RESONANCE_METRIC),
-        "expressiveness": results_view._expressiveness_band(profile),
+        "pitch": presentation.target_band(profile, PITCH_METRIC),
+        "resonance": presentation.target_band(profile, RESONANCE_METRIC),
+        "expressiveness": presentation.expressiveness_band(profile),
     }, "target_directions": dict(profile.target_directions)})
 
 
@@ -143,9 +144,9 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             "errored": _errored_items(cursor, limit),
             "target_directions": dict(profile.target_directions),
             "targets": {
-                "pitch": results_view._target_band(profile, PITCH_METRIC),
-                "resonance": results_view._target_band(profile, RESONANCE_METRIC),
-                "expressiveness": results_view._expressiveness_band(profile),
+                "pitch": presentation.target_band(profile, PITCH_METRIC),
+                "resonance": presentation.target_band(profile, RESONANCE_METRIC),
+                "expressiveness": presentation.expressiveness_band(profile),
             },
         }
     )
