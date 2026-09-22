@@ -4,7 +4,8 @@ import { fetchVerifiedAsset, parseShellManifest } from './manifest';
 
 const scope = globalThis as unknown as ServiceWorkerGlobalScope;
 const version = new URL(scope.location.href).searchParams.get('version');
-const shellName = `vocal-shell-v2:${version}`;
+const SHELL_PREFIX = 'vocal-shell-v2:';
+const shellName = `${SHELL_PREFIX}${version}`;
 const inventoryUrl = new URL('/shell-manifest.json', scope.location.origin).href;
 
 scope.addEventListener('install', event => {
@@ -34,8 +35,18 @@ scope.addEventListener('install', event => {
 });
 
 scope.addEventListener('activate', event => {
-  // Activation waits for the previous application's tabs to close.
-  event.waitUntil(scope.clients.claim());
+  // Activation waits for the previous application's tabs to close, so no page uses an older shell.
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(SHELL_PREFIX) && name !== shellName) await caches.delete(name);
+    }
+    await scope.clients.claim();
+  })());
+});
+
+// A page that loaded without the worker asks the active worker to control it.
+scope.addEventListener('message', event => {
+  if ((event.data as { type?: unknown } | null)?.type === 'claim') event.waitUntil(scope.clients.claim());
 });
 
 scope.addEventListener('fetch', event => {
