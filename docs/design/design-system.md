@@ -1,7 +1,6 @@
 # Web design system
 
-The redesigned web UI (Home / Analyze / Practice / Settings) is **buildless
-vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
+The redesigned web UI (Home / Analyze / Practice / Settings) is **Vite ES modules with incremental strict TypeScript** styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
@@ -95,7 +94,7 @@ compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
 - `make css-watch` — rebuild on change (dev loop).
 - `make css-auto` — rebuild only if the toolchain is installed (used by `make
   up`); otherwise the committed bundle is served as-is.
-- `make web-install` — install the Tailwind CLI + fonts; `make fonts` — re-copy
+- `make web-install` — install Vite, TypeScript, the Tailwind CLI, and fonts; `make fonts` — re-copy
   the woff2 files.
 
 CI fails when the committed `dist/app.css` is stale, so contributors can run
@@ -153,3 +152,16 @@ switch. A drift test pins every referenced token to plain hex in both theme
 blocks of `tokens.css`. New canvas/SVG surfaces should follow the same
 pattern (or stick to `var()`-capable SVG, like the vowel panels and trend
 chart do).
+
+## Module build
+
+`web/app/main.ts` imports the current surface modules in their initialization
+order. New and migrated logic uses strict TypeScript and explicit imports under
+`web/app/`; `allowJs` keeps existing IIFEs available during conversion. The
+module-based jsdom harness reuses the same entrypoint and existing DOM goldens.
+
+Run `make web-typecheck web-build` after changes. Vite combines the committed CSS
+with tokens and legacy styles, fingerprints application assets and fonts, and
+copies the PWA manifest, service worker, AudioWorklet, and classic pre-paint theme
+script at their stable public URLs. The generated `src/vocal_analyzer/web/build/`
+is shared by FastAPI, Python wheels, Docker, and root-hosted static previews.

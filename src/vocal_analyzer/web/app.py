@@ -51,7 +51,7 @@ from vocal_analyzer.web.security import (
 )
 from vocal_analyzer.web.sessions_api import sessions_router
 
-STATIC_DIR = Path(__file__).parent / "static"
+STATIC_DIR = Path(__file__).parent / "build"
 logger = logging.getLogger(__name__)
 ERRORED_JOB_SWEEP_INTERVAL_SECONDS = 24 * 60 * 60
 _ERRORED_JOB_SWEEP_TASK_STATE = "errored_job_sweep_task"
@@ -301,7 +301,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(docs_router)
     app.mount(
         "/",
-        RevalidatingStaticFiles(directory=str(STATIC_DIR), html=True),
+        RevalidatingStaticFiles(directory=str(STATIC_DIR), html=True, check_dir=False),
         name="static",
     )
     default_openapi = app.openapi

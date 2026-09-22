@@ -1,3 +1,5 @@
+import { BenchCharts } from "./bench-charts.js";
+
 /**
  * Benchmark dashboard controller — fetches data from /api/v1/benchmarks
  * and renders charts/tables using BenchCharts helpers.
@@ -5,7 +7,7 @@
 
 /* global BenchCharts */
 
-var BenchmarkDashboard = (function () {
+export var BenchmarkDashboard = (function () {
   'use strict';
 
   // Shared element builder (dom-helpers.js, loaded before this script). The

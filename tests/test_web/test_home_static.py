@@ -293,15 +293,6 @@ def test_home_holds_one_loader_until_data_is_ready() -> None:
     assert 'text: "Reload and try again"' in source
 
 
-def test_home_resonance_transform_loads_before_first_paint() -> None:
-    """The VTL converter must exist before Home can reveal persisted cm prefs."""
-    index = (STATIC_DIR / "index.html").read_text()
-
-    assert index.index('<script src="settings-logic.js">') < index.index(
-        '<script src="home.js">'
-    )
-
-
 def test_default_home_layout_includes_the_practice_loop_blocks() -> None:
     """The default layout must carry suggested_focus (the "Suggested focus →
     Practice this" loop, which was registered but reachable only via a manual

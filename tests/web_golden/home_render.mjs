@@ -1,3 +1,4 @@
+import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Home / Practice DOM render tests.
 //
 // Usage: node home_render.mjs <scenario1.json> [scenario2.json ...]
@@ -80,6 +81,8 @@ const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
+    const entry = appScript(url);
+    if (entry) return Promise.resolve(entry);
     if (url.startsWith("http://") || url.startsWith("https://")) {
       const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
       if (!stubbed) {
@@ -205,7 +208,7 @@ async function buildJsdom(bodies, options = {}) {
     delayPreferencesPastSafety: Boolean(options.delayPreferencesPastSafety),
     resolvePreferences: null,
   };
-  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Any error-class signal from the page fails the run (the pytest wrapper
   // treats stderr output as a failure), so a console.warn from a broken

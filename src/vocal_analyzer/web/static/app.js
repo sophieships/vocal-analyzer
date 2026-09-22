@@ -1,3 +1,7 @@
+import { HistorySidebar } from "./history.js";
+import { SyncTranscript } from "./transcript.js";
+import { BenchmarkDashboard } from "./benchmarks.js";
+
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
  * and summary together.

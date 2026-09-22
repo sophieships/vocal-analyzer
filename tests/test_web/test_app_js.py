@@ -295,8 +295,6 @@ def test_realtime_dashboard_panel_is_present_and_scripts_load_before_app() -> No
     assert 'id="realtime-stop-btn"' in index_html
     assert 'id="realtime-discard-btn"' in index_html
     assert 'id="realtime-resonance-panel"' in index_html
-    assert index_html.index('src="realtime-client.js"') < index_html.index('src="app.js"')
-    assert index_html.index('src="realtime-dashboard.js"') < index_html.index('src="app.js"')
 
 
 def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:

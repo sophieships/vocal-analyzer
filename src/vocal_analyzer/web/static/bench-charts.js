@@ -5,7 +5,7 @@
 
 /* global Chart */
 
-var BenchCharts = (function () {
+export var BenchCharts = (function () {
   'use strict';
 
   var _charts = {};

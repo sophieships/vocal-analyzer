@@ -77,9 +77,9 @@ def test_apple_touch_icon_is_served_as_static_asset() -> None:
 def test_static_index_references_icon_family() -> None:
     source = (STATIC_DIR / "index.html").read_text()
 
-    assert '<link rel="icon" href="favicon.svg" type="image/svg+xml">' in source
-    assert '<link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">' in source
-    assert '<link rel="apple-touch-icon" href="apple-touch-icon.png">' in source
+    assert '<link rel="icon" href="/favicon.svg" type="image/svg+xml">' in source
+    assert '<link rel="icon" href="/favicon.ico" sizes="any" type="image/x-icon">' in source
+    assert '<link rel="apple-touch-icon" href="/apple-touch-icon.png">' in source
     assert '<meta name="theme-color" content="#0F1117">' in source
 
 
@@ -179,7 +179,7 @@ def test_manifest_icons_exist_and_match_declared_sizes() -> None:
 def test_static_index_references_manifest() -> None:
     source = (STATIC_DIR / "index.html").read_text()
 
-    assert '<link rel="manifest" href="manifest.json">' in source
+    assert '<link rel="manifest" href="/manifest.json">' in source
 
 
 def test_static_index_shows_header_logo() -> None:
@@ -269,15 +269,9 @@ def test_static_index_loads_design_system_and_stores() -> None:
     """The shell wires the foundation: pre-paint theme, tokens, bundle, prefs."""
     source = (STATIC_DIR / "index.html").read_text()
 
-    assert '<script src="theme.js"></script>' in source
+    assert '<script src="/theme.js"></script>' in source
     assert '<link rel="stylesheet" href="tokens.css">' in source
     assert '<link rel="stylesheet" href="dist/app.css">' in source
-    assert '<script src="dedup-fetch.js"></script>' in source
-    assert '<script src="prefs.js"></script>' in source
-    assert '<script src="gender-prefs.js"></script>' in source
-    assert '<script src="recordings-format.js"></script>' in source
-    assert '<script src="job-events.js"></script>' in source
-    assert '<script src="descriptors.js"></script>' in source
 
 
 def test_shell_assets_exist_on_disk() -> None:
@@ -304,11 +298,6 @@ def test_shell_assets_exist_on_disk() -> None:
         "settings.js",
     ):
         assert (STATIC_DIR / asset).is_file(), f"missing shell asset: {asset}"
-    index = (STATIC_DIR / "index.html").read_text()
-    assert '<script src="home.js"></script>' in index
-    # app.js calls window.vaScrubLogic.seekTimeFromKey unguarded on keydown, so a
-    # dropped tag would kill keyboard seeking (and throw) — pin the tag's presence.
-    assert '<script src="scrub-logic.js"></script>' in index
 
 
 # The above-the-fold weights the shell preloads (Archivo body/labels/headings +
@@ -343,9 +332,11 @@ def test_preloaded_fonts_are_served() -> None:
     """A preload pointing at a 404 is worse than none — it costs a request and
     still falls back. Every preloaded weight must exist on disk and serve."""
     with TestClient(create_app()) as client:
-        for font in _PRELOADED_FONTS:
-            assert (STATIC_DIR / "fonts" / font).is_file(), f"missing font file: {font}"
-            response = client.get(f"/fonts/{font}")
+        shell = client.get("/").text
+        fonts = re.findall(r'as="font"[^>]+href="([^"]+)"', shell)
+        assert len(fonts) == len(_PRELOADED_FONTS)
+        for font in fonts:
+            response = client.get(font)
             assert response.status_code == 200, font
             assert response.content[:4] == b"wOF2", f"{font} is not a woff2"
 
@@ -618,7 +609,11 @@ def test_static_assets_demand_revalidation() -> None:
     reloads — shipped fixes looked unshipped until a manual hard refresh.
     ETag/Last-Modified make the forced revalidation a cheap 304."""
     with TestClient(create_app()) as client:
-        for path in ("/", "/app.css", "/practice.js", "/dist/app.css"):
+        shell = client.get("/").text
+        assets = re.findall(r'(?:src|href)="(/assets/[^"?#]+\.(?:js|css))"', shell)
+        assert any(path.endswith(".js") for path in assets)
+        assert any(path.endswith(".css") for path in assets)
+        for path in ["/", *assets]:
             response = client.get(path)
             assert response.status_code == 200, path
             assert response.headers.get("cache-control") == "no-cache", path

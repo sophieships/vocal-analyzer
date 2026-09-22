@@ -59,13 +59,13 @@ sync: ## Install all extras and test dependencies (web, transcribe, neural, docs
 	uv sync --extra web --extra transcribe --extra neural --group docs
 
 .PHONY: dev-serve
-dev-serve: ## Run the web UI locally (needs `make sync` first)
+dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
 	uv run vocal-analyzer serve
 
 ## Personal server — run natively at login, reach it from your other devices
 
 .PHONY: service-install
-service-install: ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
+service-install: web-build ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
 	scripts/install_service.sh
 
 .PHONY: service-uninstall
@@ -80,11 +80,27 @@ tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/depl
 tailnet-off: ## Stop exposing the server to the tailnet
 	scripts/tailnet.sh off
 
-## Front-end assets (Tailwind CSS bundle — committed; runtime stays buildless)
+## Front-end assets (Vite modules + committed Tailwind CSS)
 
 .PHONY: web-install
-web-install: ## Install front-end build deps (Tailwind CLI + self-hosted fonts)
+web-install: ## Install front-end build dependencies
 	npm ci
+
+.PHONY: web-build
+web-build: ## Build the frontend for FastAPI and root-hosted static delivery
+	npm run build
+
+.PHONY: web-typecheck
+web-typecheck: ## Strict-check migrated TypeScript modules
+	npm run typecheck
+
+.PHONY: web-dev
+web-dev: ## Run Vite with API/docs proxy to the local server on port 8642
+	npm run dev
+
+.PHONY: web-preview
+web-preview: ## Preview the static production bundle
+	npm run preview
 
 .PHONY: css
 css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
@@ -123,11 +139,11 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 	fi
 
 .PHONY: test
-test: ## Run the test suite in parallel (pytest-xdist)
+test: web-build ## Run the test suite in parallel (pytest-xdist)
 	uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
 
 .PHONY: test-serial
-test-serial: ## Run the test suite serially (escape hatch for debugging)
+test-serial: web-build ## Run the test suite serially (escape hatch for debugging)
 	uv run pytest -q -m "not performance"
 
 .PHONY: test-perf
@@ -143,7 +159,7 @@ typecheck: ## Run mypy across the whole package
 	uv run mypy src/vocal_analyzer
 
 .PHONY: verify
-verify: check-hooks lint typecheck test ## Run standard local verification
+verify: check-hooks lint typecheck web-typecheck web-build test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -155,10 +171,10 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
-test-coverage: ## Run non-regression tests with coverage summary
+test-coverage: web-build ## Run non-regression tests with coverage summary
 	uv run pytest -m "not regression and not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi

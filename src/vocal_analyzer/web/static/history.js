@@ -3,7 +3,7 @@
  */
 
 // eslint-disable-next-line no-unused-vars
-class HistorySidebar {
+export class HistorySidebar {
   constructor(listEl, emptyEl, callbacks) {
     this._listEl = listEl;
     this._emptyEl = emptyEl;

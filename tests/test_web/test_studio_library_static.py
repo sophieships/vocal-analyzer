@@ -16,8 +16,6 @@ def test_library_rail_is_wired_into_the_studio_shell() -> None:
     index = (STATIC_DIR / "index.html").read_text()
 
     assert 'id="studio-library"' in index
-    # The module must load before app.js, which calls init() at boot.
-    assert index.index("studio-library.js") < index.index('src="app.js"')
 
 
 def test_library_selection_flows_through_app_js() -> None:

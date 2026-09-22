@@ -90,3 +90,10 @@ docker-compose.yml
 !benchmarks/perception/pvqd_voice_quality_v1_report.json
 !benchmarks/validation/pvqd_rated_manifest_v1.json
 !src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json
+
+# Frontend build inputs.
+node_modules/
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/vocal_analyzer/web/static/manifest.json

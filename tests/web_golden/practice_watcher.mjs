@@ -1,3 +1,4 @@
+import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Practice saved-analysis watcher behavioral test.
 //
 // Usage: node practice_watcher.mjs
@@ -54,6 +55,8 @@ const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
+    const entry = appScript(url);
+    if (entry) return Promise.resolve(entry);
     if (url.startsWith("http://") || url.startsWith("https://")) {
       return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
     }
@@ -143,7 +146,7 @@ function makeFetchStub(bodies, probeResponders) {
 // `probeResponders` is the job-id -> responder map the fetch stub consults.
 async function buildPractice(sources, probeResponders) {
   const bodies = defaultFetchBodies();
-  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Fail on script-load / console.error, but NOT on console.warn: the probe's
   // network-error and abort paths warn by design, and this harness exists to

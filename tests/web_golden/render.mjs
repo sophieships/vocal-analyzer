@@ -1,3 +1,4 @@
+import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the analyzer dashboard DOM golden test.
 //
 // Usage: node render.mjs <fixture-json-path>
@@ -38,6 +39,8 @@ const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 
 class HarnessResourceLoader extends ResourceLoader {
   fetch(url, options) {
+    const entry = appScript(url);
+    if (entry) return Promise.resolve(entry);
     if (url.startsWith("http://") || url.startsWith("https://")) {
       const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
       if (!stubbed) {
@@ -135,7 +138,7 @@ function writeStdout(payload) {
 }
 
 async function buildJsdom() {
-  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Forward every error-class signal from the page to the harness's
   // stderr. The pytest wrapper treats any stderr output as a test

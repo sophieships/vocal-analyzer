@@ -5,7 +5,7 @@
  * being mapped onto gendered F2 categories.
  */
 
-class SyncTranscript {
+export class SyncTranscript {
   constructor(containerEl) {
     this._container = containerEl;
     this._words = [];       // flat array of {el, start, end}

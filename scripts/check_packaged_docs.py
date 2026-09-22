@@ -1,9 +1,11 @@
 """Smoke-test a running installed artifact with only the standard library."""
 
 import json
+import re
 import sys
 import time
 from urllib.error import URLError
+from urllib.parse import urljoin
 from urllib.request import urlopen
 
 
@@ -17,6 +19,19 @@ def check(base):
             if attempt == 59:
                 raise
             time.sleep(1)
+    with urlopen(base + "/", timeout=5) as response:
+        shell = response.read().decode()
+    assets = re.findall(r'(?:src|href)="([^"#]+)"', shell)
+    assert any(path.endswith(".js") and "/assets/" in path for path in assets)
+    assert any(path.endswith(".css") and "/assets/" in path for path in assets)
+    for path in [*assets, "/sw.js", "/sw-logic.js", "/mic-capture-worklet.js"]:
+        with urlopen(urljoin(base + "/", path), timeout=5) as response:
+            assert response.status == 200, path
+    with urlopen(base + "/manifest.json", timeout=5) as response:
+        manifest = json.load(response)
+    for icon in manifest["icons"]:
+        with urlopen(urljoin(base + "/manifest.json", icon["src"]), timeout=5) as response:
+            assert response.status == 200, icon["src"]
     assert "docs-content" in html
     assert "make docs" not in html
     with urlopen(base + "/api/v1/docs-links", timeout=5) as response:

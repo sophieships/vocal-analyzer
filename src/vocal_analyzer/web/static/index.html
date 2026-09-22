@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0F1117">
   <title>Vocal Analyzer</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="favicon.ico" sizes="any" type="image/x-icon">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
   <!-- Preload the prominent above-the-fold weights so they're in hand before
        the bundle's @font-face is even parsed. Paired with font-display:optional
        (dist/app.css), this is what kills the "fonts shift shortly after load"
@@ -27,7 +27,7 @@
        before first paint (no flash); tokens.css + the compiled Tailwind
        bundle carry the design system. app.css remains for the not-yet-migrated
        Analyze dashboard and is loaded last so it wins on the legacy view. -->
-  <script src="theme.js"></script>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="dist/app.css">
   <link rel="stylesheet" href="app.css">
@@ -505,45 +505,7 @@
     <span>Vocal Analyzer</span>
   </footer>
 
-  <script src="vendor/chart.umd.js"></script>
-  <script src="api-client.js"></script>
-  <script src="auth-fetch.js"></script>
-  <script src="dedup-fetch.js"></script>
-  <script src="prefs.js"></script>
-  <script src="gender-prefs.js"></script>
-  <script src="recordings-format.js"></script>
-  <script src="job-events.js"></script>
-  <script src="dom-helpers.js"></script>
-  <script src="descriptors.js"></script>
-  <script src="home-logic.js"></script>
-  <script src="compare-logic.js"></script>
-  <script src="home-math.js"></script>
-  <!-- Home and Practice reuse its resonance-unit transforms; load the pure
-       module before either surface can perform a preference-driven paint. -->
-  <script src="settings-logic.js"></script>
-  <script src="home.js"></script>
-  <script src="bench-charts.js"></script>
-  <script src="benchmarks.js"></script>
-  <script src="audio.js"></script>
-  <script src="scrub-logic.js"></script>
-  <script src="timeline-math.js"></script>
-  <script src="timeline.js"></script>
-  <script src="summary.js"></script>
-  <script src="studio-logic.js"></script>
-  <script src="vowel-charts.js"></script>
-  <script src="studio.js"></script>
-  <script src="compare.js"></script>
-  <script src="phrase-logic.js"></script>
-  <script src="phrase-consistency.js"></script>
-  <script src="transcript.js"></script>
-  <script src="studio-library.js"></script>
-  <script src="history.js"></script>
-  <script src="realtime-client.js"></script>
-  <script src="practice-logic.js"></script>
-  <script src="realtime-dashboard.js"></script>
-  <script src="session-plan-logic.js"></script>
-  <script src="practice.js"></script>
-  <script src="settings.js"></script>
-  <script src="app.js"></script>
+  <script src="/vendor/chart.umd.js"></script>
+  <script type="module" src="../../../../web/app/main.ts"></script>
 </body>
 </html>
