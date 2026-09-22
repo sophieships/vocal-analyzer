@@ -737,8 +737,7 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
 def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> None:
     """The injectSvg helper must avoid raw-HTML sinks entirely.
 
-    DOMParser keeps the injection scoped to actual SVG nodes — it's the
-    safer pattern even though SVG content from the server is trusted.
+    Chart payloads also arrive through imported session archives.
     """
     source = javascript_source(SUMMARY_JS_PATH)
     inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
@@ -1073,3 +1072,83 @@ def test_build_summary_accepts_empty_metrics_array() -> None:
     assert result["tileCalls"] == 1
     assert result["evidenceCalls"] == 1
     assert result["detailCalls"] == 1
+
+
+@pytest.mark.requires_node
+def test_inject_svg_rejects_active_markup_and_preserves_generated_charts() -> None:
+    from tests.test_visualizations.test_vowel_charts import _make_result
+    from vocal_analyzer.visualizations.vowel_charts import (
+        render_vowel_bars_svg,
+        render_vowel_space_svg,
+    )
+
+    from .test_compare_dom import _require_runtime
+
+    _require_runtime()
+    result = _make_result()
+    charts = [render_vowel_space_svg(result), render_vowel_bars_svg(result)]
+    script = r"""
+const assert = require('node:assert/strict');
+const { JSDOM } = require('./tests/web_golden/node_modules/jsdom');
+const {window} = new JSDOM('<div id="chart"></div>', {
+  url: 'https://example.test', runScripts: 'dangerously',
+});
+Object.assign(globalThis, {window, document: window.document, DOMParser: window.DOMParser});
+const {injectSvg} = require('./web/app/studio/summary.ts');
+const host = document.getElementById('chart');
+const charts = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const errors = [];
+console.error = (...args) => errors.push(args);
+for (const svg of charts) {
+  injectSvg(host, svg);
+  const expected = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  assert.ok(host.firstElementChild.isEqualNode(expected), 'generated chart is preserved');
+  assert.ok(host.querySelector('text'));
+  assert.ok(host.querySelector('title'));
+}
+assert.equal(errors.length, 0);
+const wrap = (body, attrs = '') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${body}</svg>`;
+const malicious = [
+  '<svg><broken',
+  '<svg xmlns="http://www.w3.org/1999/xhtml" onload="alert(1)"/>',
+  wrap('', 'onload="window.compromised = true"'),
+  wrap('<script>window.compromised = true</script>'),
+  wrap('<foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unsafe</div></foreignObject>'),
+  wrap('<image href="https://example.test/track"/>'),
+  wrap('<use href="https://example.test/active.svg#payload"/>'),
+  wrap('<a href="javascript:alert(1)"><text>link</text></a>'),
+  wrap('<circle onclick="window.compromised = true"/>'),
+  wrap('<circle fill="url(https://example.test/paint.svg#fill)"/>'),
+  wrap('<circle stroke="url(#paint)"/>'),
+  wrap('<circle style="fill:url(https://example.test/paint.svg#fill)"/>'),
+  wrap('', 'style="max-width:400px;background:url(https://example.test/track)"'),
+  wrap('<style>@import "https://example.test/stylesheet";</style>'),
+  wrap('<animate attributeName="onload" values="alert(1)"/>'),
+  wrap('<set attributeName="href" to="javascript:alert(1)"/>'),
+  wrap('<circle xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.test"/>'),
+  wrap('<?xml-stylesheet href="https://example.test/style.css"?>'),
+  '<!DOCTYPE svg [<!ENTITY label "unsafe">]>' + wrap('<text>&label;</text>'),
+];
+for (const svg of malicious) {
+  injectSvg(host, charts[0]);
+  const before = errors.length;
+  injectSvg(host, svg);
+  assert.equal(host.querySelector('svg'), null, svg);
+  assert.equal(host.querySelector('.vowel-chart-fallback').textContent,
+    'Chart unavailable for this recording.');
+  assert.ok(errors.length > before, 'rejected SVG is reported');
+}
+assert.equal(window.compromised, undefined);
+injectSvg(host, charts[1]);
+assert.ok(host.querySelector('rect'), 'a valid chart renders after rejected input');
+window.close();
+"""
+    completed = subprocess.run(
+        ["node", "--import", "tsx", "-e", script],
+        input=json.dumps(charts),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr

@@ -241,17 +241,34 @@ export function renderEvidenceStatus(container: HTMLElement | null, evidenceStat
   container.appendChild(list);
 }
 
-/** Inject server-rendered SVG into a container as a parsed DOM subtree.
- *
- * The SVG strings come from the shared
- * ``vocal_analyzer.visualizations.vowel_charts`` module on the Python
- * side. Parsing them through DOMParser instead of assigning to
- * innerHTML keeps any future server-side change scoped to actual SVG
- * nodes — script tags wouldn't execute for an SVG mime type even via
- * innerHTML, but the parser path is the safer pattern and surfaces
- * malformed payloads as a real <parsererror> we can detect, instead of
- * silently rendering nothing.
- */
+// These tags and attributes cover visualizations/vowel_charts.py's output.
+const CHART_SVG_ATTRIBUTES: Record<string, readonly string[]> = {
+  svg: ['xmlns', 'viewBox', 'width', 'style', 'aria-label'],
+  line: ['x1', 'y1', 'x2', 'y2', 'stroke', 'stroke-width'],
+  text: ['x', 'y', 'text-anchor', 'font-size', 'fill', 'font-family', 'transform',
+    'paint-order', 'stroke', 'stroke-width', 'stroke-linejoin'],
+  circle: ['cx', 'cy', 'r', 'fill', 'opacity'],
+  rect: ['x', 'y', 'width', 'height', 'rx', 'fill', 'opacity'],
+  title: [],
+};
+const SVG_NUMBER = '-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)';
+const CHART_SVG_VALUES: Record<string, RegExp> = {
+  xmlns: /^http:\/\/www\.w3\.org\/2000\/svg$/,
+  viewBox: new RegExp(`^${SVG_NUMBER} ${SVG_NUMBER} ${SVG_NUMBER} ${SVG_NUMBER}$`),
+  width: new RegExp(`^(?:${SVG_NUMBER}|100%)$`),
+  style: /^max-width:\s*\d+(?:\.\d+)?px;?$/,
+  'aria-label': /^[^<>]*$/,
+  fill: /^#[\da-f]{6}$/i,
+  stroke: /^#[\da-f]{6}$/i,
+  'text-anchor': /^(?:middle|end)$/,
+  'font-family': /^Menlo,Consolas,monospace$/,
+  transform: new RegExp(`^rotate\\(${SVG_NUMBER} ${SVG_NUMBER} ${SVG_NUMBER}\\)$`),
+  'paint-order': /^stroke$/,
+  'stroke-linejoin': /^round$/,
+};
+const CHART_SVG_NUMBER = new RegExp(`^${SVG_NUMBER}$`);
+
+/** Parse and validate imported chart SVG before attaching it to the document. */
 export function injectSvg(host: HTMLElement | null, svgString: string) {
   if (!host) return;
   host.replaceChildren();
@@ -275,7 +292,29 @@ export function injectSvg(host: HTMLElement | null, svgString: string) {
       );
     } else {
       const root = parsed.documentElement;
-      if (root && root.nodeName.toLowerCase() === 'svg') {
+      if (root && root.localName === 'svg' && root.namespaceURI === SVG_NS) {
+        if (parsed.doctype) throw new Error('Chart SVG must not contain a document type.');
+        for (const element of [root, ...root.querySelectorAll('*')]) {
+          const allowed = Object.hasOwn(CHART_SVG_ATTRIBUTES, element.localName)
+            ? CHART_SVG_ATTRIBUTES[element.localName] : undefined;
+          if (element.namespaceURI !== SVG_NS || !allowed) {
+            throw new Error('Unsupported chart SVG element: ' + element.localName);
+          }
+          for (const child of element.childNodes) {
+            if (child.nodeType !== element.ELEMENT_NODE && child.nodeType !== element.TEXT_NODE) {
+              throw new Error('Unsupported chart SVG node.');
+            }
+          }
+          for (const attribute of element.attributes) {
+            const {name, value, namespaceURI} = attribute;
+            const validNamespace = !namespaceURI ||
+              (name === 'xmlns' && namespaceURI === 'http://www.w3.org/2000/xmlns/');
+            const pattern = CHART_SVG_VALUES[name] || CHART_SVG_NUMBER;
+            if (!validNamespace || !allowed.includes(name) || !pattern.test(value)) {
+              throw new Error('Unsupported chart SVG attribute: ' + name);
+            }
+          }
+        }
         host.appendChild(document.importNode(root, true));
         return;
       }
