@@ -5,13 +5,15 @@ import { openBrowserStore } from '../storage/store';
 import { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
 import { PackageDamagedError, PackageInstaller, PackageNotInstalledError } from '../packages/installer';
-import type { PackageLease } from '../packages/installer';
+import type { InstallProgress, PackageLease } from '../packages/installer';
 import type { LiveLease } from '../worker/scheduler';
 import { registerPackageWorker } from '../packages/register';
 import { BrowserSpeakerInference } from '../inference/speaker';
 import { speakerAnalysisHooks } from '../inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../inference/speaker-history';
 import { showReleaseLinks } from './release-links';
+import { storageUsage } from '../storage/blobs';
+import { createDeviceOperations, type DeviceOperations } from './device';
 
 interface BrowserRelease {
   schema_version: 1;
@@ -37,7 +39,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href} as BrowserRelease;
 }
 
-export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string) => Promise<{job_id: string}>): Promise<BrowserContext> {
+export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string) => Promise<{job_id: string}>): Promise<BrowserContext & {device: DeviceOperations}> {
   const store = await openBrowserStore();
   const response = await fetch('/release.json', {cache: 'no-cache'});
   if (!response.ok) throw new ApplicationError('RELEASE_UNAVAILABLE', `Browser release metadata could not be loaded (${response.status}).`);
@@ -52,6 +54,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   let registered: Promise<unknown> | undefined;
   let pruned = false;
   let disposed = false;
+  const downloadListeners = new Set<(progress: InstallProgress) => void>();
   const closed = () => new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
   // The release names its runtime by manifest hash. An installed package with the same identity
   // but other contents, or one that no longer verifies, is installed again.
@@ -63,7 +66,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     } catch (error) {
       if (!(error instanceof PackageNotInstalledError || error instanceof PackageDamagedError)) throw error;
     }
-    await packages.install(release.runtimeManifestUrl, {packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256});
+    await packages.install(release.runtimeManifestUrl, {
+      packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256,
+      onProgress: update => { for (const listener of downloadListeners) listener(update); },
+    });
     const lease = await packages.acquire(release.runtimeId);
     if (lease.manifestSha256 !== release.runtimeManifestSha256) {
       lease.release();
@@ -160,6 +166,12 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       const reports = (await store.listSessions()).slice(0, 100).map(session => session.result);
       return withRuntime(runtime => runtime.practice(reports, config, preferences));
     },
+    // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
+    requestPersistence: () => storageUsage(true),
+    device: createDeviceOperations({store, packages, release, watchRuntimeDownload: listener => {
+      downloadListeners.add(listener);
+      return () => downloadListeners.delete(listener);
+    }}),
     dispose: () => store.close(),
   };
 }

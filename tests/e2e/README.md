@@ -16,7 +16,12 @@ with `web/deploy/preview.mjs`, which follows the Cloudflare Pages routing and `_
 rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assembled
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
-distribution.
+distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
+loader that answers only the Python that live capture runs.
+
+`offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
+runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
+through launch options; WebKit is skipped for the reason below.
 
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages

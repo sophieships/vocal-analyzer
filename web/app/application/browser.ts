@@ -17,6 +17,8 @@ export interface BrowserContext {
   beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
   /** Runs before the session is saved; a rejection fails the job, which keeps its recording for retry. */
   beforeSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
+  /** Asks the browser to keep stored recordings when the device runs low on space. */
+  requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences']) => Promise<{
     targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
@@ -123,7 +125,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   }
   async function enqueue(file: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
     validateSettings(settings);
-    const {store, identity, models} = await contextForUse();
+    const {store, identity, models, requestPersistence} = await contextForUse();
     const config = await operations.getConfig();
     const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
     if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
@@ -131,6 +133,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const timestamp = new Date().toISOString();
     await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings}, error: null}, file,
       {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: (await readPreferences()).value}, runtime: identity, models: models ?? []});
+    // A failed request leaves storage best-effort; the recording is already saved.
+    if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
     if (mode === 'queued') void run(id);
     return {job_id: id};
   }

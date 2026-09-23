@@ -1,13 +1,17 @@
-import { PackageInstaller, type InstallProgress } from './installer';
-import { packageAssets } from './manifest';
+import { PackageDamagedError, PackageInUseError, PackageInstaller, type InstallProgress } from './installer';
+import { errorMessage } from '../dom-helpers';
+import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from '../device-logic';
 import { registerPackageWorker } from './register';
 
 export interface PackageControlsOptions {
   id: string;
-  manifestUrl: string;
+  /** Where to install the package from. Without it only Remove is offered. */
+  manifestUrl?: string;
   expectedManifestSha256?: string;
   title: string;
   installer?: PackageInstaller;
+  /** Called after an install or removal succeeds. */
+  onChange?: () => void;
 }
 
 export function createPackageControls(options: PackageControlsOptions): HTMLElement {
@@ -28,25 +32,34 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   actions.append(install, cancel, remove);
   section.append(heading, status, progress, actions);
   let controller: AbortController | undefined;
+  const { manifestUrl } = options;
 
   const showProgress = (value: InstallProgress) => {
     progress.hidden = value.state === 'installed';
     progress.max = Math.max(1, value.totalBytes);
     progress.value = value.receivedBytes;
     status.textContent = value.state === 'verifying' ? 'Verifying package' :
-      `Downloaded ${(value.receivedBytes / 1048576).toFixed(1)} of ${(value.totalBytes / 1048576).toFixed(1)} MiB`;
+      `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   const refresh = async () => {
-    const installed = await installer.status(options.id);
-    install.hidden = Boolean(installed);
+    let installed;
+    try {
+      installed = await installer.status(options.id);
+    } catch (error) {
+      if (!(error instanceof PackageDamagedError)) throw error;
+      install.hidden = true;
+      remove.hidden = false;
+      status.textContent = damagedPackageText();
+      return;
+    }
+    install.hidden = Boolean(installed) || !manifestUrl;
     remove.hidden = !installed;
-    if (!installed) { status.textContent = 'Ready to install'; return; }
-    const assets = packageAssets(installed.manifest);
-    const download = assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
-    const unpacked = assets.reduce((sum, asset) => sum + (asset.uncompressed_size_bytes ?? asset.size_bytes), 0);
-    status.textContent = `Installed · ${(download / 1048576).toFixed(1)} MiB download · ${(unpacked / 1048576).toFixed(1)} MiB unpacked files`;
+    if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
+    const { download, unpacked } = packageSizes(installed.manifest);
+    status.textContent = `Installed · ${formatBytes(download)} download · ${formatBytes(unpacked)} of files on this device`;
   };
   install.addEventListener('click', () => {
+    if (!manifestUrl) return;
     controller = new AbortController();
     install.disabled = true;
     cancel.hidden = false;
@@ -54,10 +67,11 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
     void (async () => {
       try {
         await registerPackageWorker();
-        await installer.install(options.manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
+        await installer.install(manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
         await refresh();
+        options.onChange?.();
       } catch (error) {
-        status.textContent = controller?.signal.aborted ? 'Download cancelled' : String(error);
+        status.textContent = controller?.signal.aborted ? 'Download cancelled' : errorMessage(error);
         install.textContent = 'Retry';
       } finally {
         install.disabled = false;
@@ -70,8 +84,9 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   cancel.addEventListener('click', () => controller?.abort());
   remove.addEventListener('click', () => {
     remove.disabled = true;
-    void installer.remove(options.id).then(refresh).catch(error => { status.textContent = String(error); }).finally(() => { remove.disabled = false; });
+    void installer.remove(options.id).then(refresh).then(() => options.onChange?.())
+      .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
   });
-  void refresh().catch(error => { status.textContent = String(error); });
+  void refresh().catch(error => { status.textContent = errorMessage(error); });
   return section;
 }

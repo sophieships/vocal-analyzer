@@ -151,6 +151,26 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   await G2.ready();
   assert.strictEqual(G2.effective('home'), false, 'retry resolved the global');
 
+  // reloadGlobal(): a config changed outside this page (a backup import) reaches every
+  // subscriber without a page reload; ready() alone keeps the cached value.
+  let importedGlobal = true;
+  const importOperations = {
+    ...operations,
+    getConfig: async () => ({ show_classification: importedGlobal }),
+  };
+  const G3 = makeGender({ operations: importOperations, prefs: makePrefs({ operations }) });
+  await G3.ready();
+  let importPings = 0;
+  G3.subscribe(() => { importPings += 1; });
+  importedGlobal = false;
+  await G3.ready();
+  assert.strictEqual(G3.globalDefault(), true, 'ready() keeps the cached global');
+  const pingsBefore = importPings;
+  await G3.reloadGlobal();
+  assert.strictEqual(G3.globalDefault(), false, 'reloadGlobal() reads the imported global');
+  assert.strictEqual(G3.effective('home'), false, 'inheriting surfaces follow it');
+  assert.ok(importPings > pingsBefore, 'subscribers are notified');
+
   console.log('OK');
 })().catch((e) => {
   console.error((e && e.stack) || e);

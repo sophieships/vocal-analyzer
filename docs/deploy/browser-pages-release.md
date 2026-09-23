@@ -24,7 +24,7 @@ node web/deploy/assemble.mjs \
   --runtime-dir /tmp/vocal-wasm-build/distribution \
   --docs-dir src/vocal_analyzer/web/docs/en \
   --output /tmp/vocal-pages-release \
-  --previous-release /path/to/previous/pages-release
+  --previous-release /tmp/vocal-live-release
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release
 ```
 
@@ -33,15 +33,16 @@ A tab of that release keeps its shell until all its tabs close, and installs tha
 release's runtime from `/runtime/<manifest-sha256>/` on first use. Assembly copies the
 previous runtime directory and its source parts into the new release after checking them
 against their checksums, and the sources page lists them. Omit it only for the first
-release. The Pages workflow does not pass it yet; add it when the deployment step has the
-previous release archive.
+release. Get that directory from the live site before assembling, with the origin
+checker: it downloads every file listed in the site's `/delivery.json`, verifies it, and
+writes it to a new directory:
 
-To withdraw a release whose page fails before it can register an update, assemble the
-next release with `--revoke <shell version>` (the `version` in the broken release's
-`shell-manifest.json`). The list is written to `/revoked-releases.json` and carried into
-later releases assembled with `--previous-release`. An installed worker of a listed
-version unregisters and reloads its pages when one of them next opens the application
-online, so they load the new release from the network.
+```sh
+node web/deploy/check.mjs --url "$LIVE_ORIGIN" --save /tmp/vocal-live-release
+```
+
+`--revoke <shell version>` withdraws a broken release; see
+[Revoke a broken release](#revoke-a-broken-release).
 
 The output directory must be new. The existing docs builder renders the help pages
 with the canonical reference bands. Assembly copies them under `/docs/`, preserving
@@ -59,11 +60,19 @@ Network bootstrap requests revalidate; a new shell installs completely and waits
 the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
-runtime** workflow run from the same commit. The run must be a manual (`workflow_dispatch`)
+runtime** workflow run (`runtime_run_id`) from the same commit. The run must be a manual (`workflow_dispatch`)
 run, which compiles the runtime from source; pull-request runs reuse a cached compiled
 runtime and are rejected. It fails unless that run's
 `comparison.json` reports a passed release gate against the reference architecture
-declared in `web/browser-runtime/runtime.lock.json`. Its output is a 90-day GitHub Actions
+declared in `web/browser-runtime/runtime.lock.json`. Set exactly one of two inputs:
+`live_origin`, the HTTPS origin that serves the release that is live now, or
+`first_release` when no release has been published. With `live_origin` the workflow
+copies the live release with `check.mjs --url ... --save` and assembles with
+`--previous-release`; the copy runs the full origin check and fails if a header or any
+file of the live site does not match its `/delivery.json`. The live origin is used rather than an earlier workflow artifact because
+deployment is a separate manual step, so the most recent artifact need not be the one that
+is live, and artifacts expire after 90 days. Setting both inputs or neither fails the run.
+`revoke_shell_versions` passes `--revoke` for each listed version. Its output is a 90-day GitHub Actions
 artifact for testing and deployment. That retention is temporary: archive releases
 and source materials in durable release storage before public distribution. The
 workflow has read-only permissions and produces the package; deployment follows the
@@ -227,3 +236,46 @@ backup in an isolated profile before rollback. If the schema is incompatible, sh
 a forward fix or provide a validated export/import path. Record the deployment and
 release IDs selected for rollback, then repeat fresh-load, saved-session, offline,
 report, microphone, and request-audit checks.
+
+## Revoke a broken release
+
+An installed application updates when its page code registers the new service worker.
+If a deployed release's page fails before it does that (for example, a startup error
+in the application bundle), its installed worker keeps serving the broken shell from
+cache, and deploying a fixed release does not reach those visitors. Revoke the broken
+release in that case. A release whose page still loads does not need revocation: the
+next release installs and activates when its tabs close.
+
+Revocation does not depend on the broken page code. On each navigation to `/` or
+`/index.html`, an installed worker fetches `/revoked-releases.json`; if the list contains its own shell version, it
+unregisters and reloads its pages, which then load the deployed release from the
+network. A visitor who is offline keeps the broken release until they next open the
+application online.
+
+1. Find the broken release's shell version, the `version` field of its
+   `shell-manifest.json`. While it is live:
+
+   ```sh
+   curl --fail --silent "$LIVE_ORIGIN/shell-manifest.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version'
+   ```
+
+   Otherwise read `shell-manifest.json` in its retained release package.
+2. Build the fixed release. Run the Pages workflow with `live_origin` set as usual and
+   `revoke_shell_versions` set to that version (separate several with spaces). By hand,
+   add `--revoke <shell version>` to the `assemble.mjs` command above, together with
+   `--previous-release`. Assembly rejects a value that is not a 64-character hex SHA-256.
+3. Check that the package lists it:
+
+   ```sh
+   cat /tmp/vocal-pages-release/revoked-releases.json
+   ```
+
+4. Deploy and verify the package as in [Preview, smoke, and production](#preview-smoke-and-production),
+   then confirm the deployed list with
+   `curl --fail "$ORIGIN/revoked-releases.json"`.
+5. In a browser profile that still has the broken release installed, open the application
+   online. The page reloads once and shows the new release: `/release.json` in that tab
+   reports the new `releaseId`.
+
+The list is carried into every later release assembled with `--previous-release`, so a
+revocation stays in effect.
