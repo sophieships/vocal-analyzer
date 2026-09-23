@@ -424,6 +424,20 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
         ],
       }));
     });
+
+    var notes = L.unavailableNotes(metrics);
+    if (notes.length) {
+      host.appendChild(el("section", {
+        class: "reveal rule pt-7 pb-6",
+        attrs: { "data-block": "not_measured" },
+        children: [
+          el("p", { class: "kicker mb-3", text: "Not measured" }),
+          el("ul", { class: "text-xs text-fog2", children: notes.map(function (n) {
+            return el("li", { text: n.label + " — " + n.note });
+          }) }),
+        ],
+      }));
+    }
   }
 
   // ── public entry point ─────────────────────────────────────────────────────

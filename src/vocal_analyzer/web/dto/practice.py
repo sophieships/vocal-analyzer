@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.practice_records import PracticeRecord
+
+_TARGET_BAND_FIELDS = ("target_low", "target_high", "percent_in_target")
 
 
 class PracticeRecordView(BaseDTO):
@@ -63,6 +65,21 @@ class PracticeRecordCreate(BaseDTO):
     The server stamps the timestamp; the client supplies the small summary it
     computed from the live session.
     """
+
+    # The all-or-nothing part of _check_target_band, in the JSON schema so the
+    # browser's generated validator enforces it. JSON Schema cannot compare two
+    # fields, so target_high > target_low is checked only by the validator.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "anyOf": [
+                {
+                    "properties": {field: {"type": "number"} for field in _TARGET_BAND_FIELDS},
+                    "required": list(_TARGET_BAND_FIELDS),
+                },
+                {"properties": {field: {"type": "null"} for field in _TARGET_BAND_FIELDS}},
+            ]
+        }
+    )
 
     duration_seconds: float = Field(ge=0)
     # None when the take was practiced with no pitch band targeted (a

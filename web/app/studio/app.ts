@@ -21,6 +21,7 @@ import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {application, applicationMode} from '../application/bootstrap';
 import {ApplicationError} from '../application/contracts';
+import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 
@@ -1156,11 +1157,7 @@ function sessionModel(id: string, payload: Contracts["Session"], artifact: Audio
     dateLabel: recFormat.dateLabel(payload && payload.timestamp),
     analysis_method_version: (result.analysis && result.analysis.analysis_method_version) || '1',
     durationSeconds: metricValue(result, 'duration_seconds'),
-    headlines: {
-      f0: metricValue(result, 'f0'),
-      formant_dispersion: metricValue(result, 'formant_dispersion'),
-      pitch_expressiveness: metricValue(result, 'pitch_expressiveness'),
-    },
+    headlines: sessionHeadlines(result),
     metrics: result.metrics || [],
     timeline: result.timeline || null,
     ranges: result.ranges || null,

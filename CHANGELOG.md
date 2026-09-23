@@ -29,6 +29,10 @@ device. Grouped by theme rather than one line per PR.
   license delivery (`docs/deploy/browser-pages-release.md`).
 - Browser/native parity is not yet a passing gate: native arm64 macOS differs
   from x86_64 and the WASM build on a voicing boundary (#595, #596).
+- The first browser release does not include speaker similarity: no speaker
+  model ships with it, and a take analyzed with a speaker reference says so
+  in Studio under "Not measured" (#630). Shipping the speaker model is
+  tracked in #633.
 
 ### Four-surface UI redesign (#302–#325, #340, #344, #349–#357, #405)
 
