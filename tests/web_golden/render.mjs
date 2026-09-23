@@ -1,75 +1,17 @@
-import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the analyzer dashboard DOM golden test.
 //
 // Usage: node render.mjs <fixture-json-path>
 // Writes the normalized serialized DOM of #analyzer-view to stdout.
 
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { VirtualConsole } from "jsdom";
 
-import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
-// Any straggling rejection (e.g. a fetch chain queued after serialize()
-// has already written stdout) must still fail the harness loudly.
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
-const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
-
-// External URLs the harness stubs with an empty body. Each entry is
-// matched against the requested URL with String.prototype.includes.
-// Anything not in this list rejects from the resource loader so a new
-// CDN dependency cannot be silently swallowed. The app currently has
-// zero CDN dependencies (Chart.js is vendored), so the list is empty.
-const STUBBED_EXTERNAL_URLS = [];
-
-// Local scripts stubbed with an empty body: the vendored Chart.js bundle
-// would otherwise execute for real and overwrite the deterministic
-// window.Chart stub installed in beforeParse. Matched with endsWith.
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return Promise.resolve(entry);
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
-      if (!stubbed) {
-        return Promise.reject(
-          new Error(
-            `harness blocked unknown external URL: ${url}. ` +
-              "If this is an intentional new dependency, add it to " +
-              "STUBBED_EXTERNAL_URLS in render.mjs and decide how it " +
-              "should be stubbed.",
-          ),
-        );
-      }
-      // Recognized URL: return an empty body.
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    // Stylesheets don't affect the DOM-structure golden, and the production
-    // Tailwind bundle uses modern CSS (@layer / color-mix / @property) that
-    // jsdom's CSS parser rejects with "Could not parse CSS stylesheet". Return
-    // an empty body so no stylesheet is parsed.
-    if (url.endsWith(".css")) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    return super.fetch(url, options);
-  }
-}
+exitOnUnhandledRejection();
 
 function makeFetchStub() {
   // Every startup fetch the application issues gets a canned body from
@@ -99,7 +41,6 @@ function writeStdout(payload) {
 }
 
 async function buildJsdom() {
-  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Forward every error-class signal from the page to the harness's
   // stderr. The pytest wrapper treats any stderr output as a test
@@ -121,69 +62,12 @@ async function buildJsdom() {
     process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
   });
 
-  const dom = new JSDOM(html, {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
       // Freeze time so any Date-based formatting is deterministic.
       const FROZEN_NOW = Date.UTC(2026, 0, 1, 12, 0, 0);
-      const RealDate = window.Date;
-      class FrozenDate extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) {
-            super(FROZEN_NOW);
-          } else {
-            super(...args);
-          }
-        }
-        static now() {
-          return FROZEN_NOW;
-        }
-      }
-      window.Date = FrozenDate;
-
-      // Chart.js stub. The dashboard treats it as a constructor that
-      // accepts (ctx, config) and exposes update()/destroy(); the stub
-      // matches that surface without drawing anything.
-      window.Chart = class ChartStub {
-        constructor() {}
-        update() {}
-        destroy() {}
-        resize() {}
-      };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-
-      // jsdom's HTMLCanvasElement.getContext returns null. The timeline
-      // and vowel charts call ctx.setTransform / ctx.fillRect during
-      // setup; a Proxy of no-op functions keeps construction non-fatal.
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy(
-          {},
-          {
-            get() {
-              return () => undefined;
-            },
-          },
-        );
-      };
-
-      // requestAnimationFrame -> microtask. renderResultPayload awaits
-      // one rAF before drawing; in jsdom rAF can be flaky, so route
-      // through queueMicrotask for determinism.
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
-
-      // Stub fetch BEFORE app scripts run so the boot-time
-      // /api/v1/docs-links and /api/v1/config calls resolve without
-      // hitting the network.
-      installFetchClasses(window);
+      installClock(window, () => FROZEN_NOW);
       window.fetch = makeFetchStub();
 
       // EventSource is used by the upload flow; the harness never
@@ -195,16 +79,6 @@ async function buildJsdom() {
         close() {}
       };
     },
-  });
-
-  // Wait for the window 'load' event so every <script src=> referenced
-  // by index.html has finished executing.
-  await new Promise((resolve) => {
-    if (dom.window.document.readyState === "complete") {
-      resolve();
-    } else {
-      dom.window.addEventListener("load", () => resolve(), { once: true });
-    }
   });
 
   // Drain any microtasks queued by startup fetches.

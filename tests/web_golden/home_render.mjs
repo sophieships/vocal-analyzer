@@ -1,4 +1,3 @@
-import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Home / Practice DOM render tests.
 //
 // Usage: node home_render.mjs <scenario1.json> [scenario2.json ...]
@@ -36,24 +35,16 @@ import { appHtml, appScript } from "./module-entry.mjs";
 //   }
 
 import { readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { basename } from "node:path";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { VirtualConsole } from "jsdom";
 
-import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
+exitOnUnhandledRejection();
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
-const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 const OPEN_WINDOWS = new Set();
 
 function closeWindow(window) {
@@ -73,46 +64,6 @@ function writeStdout(payload) {
       else resolveWrite();
     });
   });
-}
-
-// External URLs the harness stubs with an empty body (matched by
-// String.prototype.includes). Anything else rejects so a new CDN
-// dependency cannot be silently swallowed — same contract as render.mjs.
-// The app currently has zero CDN dependencies (Chart.js is vendored).
-const STUBBED_EXTERNAL_URLS = [];
-
-// Local scripts stubbed with an empty body — same contract as render.mjs:
-// the vendored Chart.js bundle would overwrite the beforeParse Chart stub.
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return Promise.resolve(entry);
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
-      if (!stubbed) {
-        return Promise.reject(
-          new Error(
-            `harness blocked unknown external URL: ${url}. ` +
-              "If this is an intentional new dependency, add it to " +
-              "STUBBED_EXTERNAL_URLS in home_render.mjs and decide how it " +
-              "should be stubbed.",
-          ),
-        );
-      }
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (url.endsWith(".css")) {
-      // Stylesheets don't affect the DOM-structure assertions and the
-      // production Tailwind bundle uses CSS jsdom's parser rejects.
-      return Promise.resolve(Buffer.from(""));
-    }
-    return super.fetch(url, options);
-  }
 }
 
 // A scenario route answers any request whose method matches and whose URL
@@ -190,7 +141,6 @@ async function buildJsdom(bodies, options = {}) {
     if (match) controls.seenConsole.add(match);
     return Boolean(match);
   };
-  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Any error-class signal from the page fails the run (the pytest wrapper
   // treats stderr output as a failure), so a console.warn from a broken
@@ -207,57 +157,12 @@ async function buildJsdom(bodies, options = {}) {
     process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
   });
 
-  const dom = new JSDOM(html, {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
       // Freeze time so dateLabel()/"This month" formatting is deterministic.
       const FROZEN_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
-      const RealDate = window.Date;
-      class FrozenDate extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) {
-            super(FROZEN_NOW);
-          } else {
-            super(...args);
-          }
-        }
-        static now() {
-          return FROZEN_NOW;
-        }
-      }
-      window.Date = FrozenDate;
-
-      window.Chart = class ChartStub {
-        constructor() {}
-        update() {}
-        destroy() {}
-        resize() {}
-      };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy(
-          {},
-          {
-            get() {
-              return () => undefined;
-            },
-          },
-        );
-      };
-
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
-
-      installFetchClasses(window);
+      installClock(window, () => FROZEN_NOW);
       window.fetch = makeFetchStub(bodies, controls);
       // jsdom has no structuredClone; the preferences store clones the
       // document for optimistic writes (the gender-coding toggle).
@@ -299,14 +204,6 @@ async function buildJsdom(bodies, options = {}) {
   });
   OPEN_WINDOWS.add(dom.window);
   dom.controls = controls;
-
-  await new Promise((resolveLoad) => {
-    if (dom.window.document.readyState === "complete") {
-      resolveLoad();
-    } else {
-      dom.window.addEventListener("load", () => resolveLoad(), { once: true });
-    }
-  });
 
   // Drain microtasks queued by the startup fetches so the first-visit
   // reveal (state.ready -> render) has run before we serialize.
@@ -521,6 +418,9 @@ function drivePracticePackets(window, seed) {
 //   { "upload": ["take.wav"] }       choose these files in Home's upload input
 //   { "routes": [...] }              add routes that answer later requests
 //   { "waitMs": 1100 }               let real timers run
+//   { "throwOnce": "studioLibrary.refresh", "message": "..." }
+//                                    make the next call of this exported
+//                                    module function throw, then restore it
 //   { "markPaint": true }            remember the current Home <main> content
 //   { "expectRepaint": false }       fail unless the content was (or was not)
 //                                    rebuilt since the last markPaint
@@ -568,6 +468,17 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     const files = step.upload.map((name) => new window.File(["RIFF"], name, { type: "audio/wav" }));
     Object.defineProperty(input, "files", { value: files, configurable: true });
     input.dispatchEvent(new window.Event("change"));
+  } else if (step.throwOnce) {
+    const [moduleName, fnName] = step.throwOnce.split(".");
+    const target = window.vaTestModules[moduleName];
+    if (!target || typeof target[fnName] !== "function") {
+      throw new Error(`throwOnce names no exported function: ${step.throwOnce} in ${scenarioPath}`);
+    }
+    const original = target[fnName];
+    target[fnName] = () => {
+      target[fnName] = original;
+      throw new Error(step.message);
+    };
   } else if (step.waitMs) {
     await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
   } else if (step.markPaint) {

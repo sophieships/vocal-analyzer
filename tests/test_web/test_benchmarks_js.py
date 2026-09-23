@@ -80,9 +80,8 @@ def test_run_detail_shows_the_subset_or_all() -> None:
 
 
 # Every API that parses a string as HTML — the whole XSS class the refactor
-# removed, not just the one spelling of it. Kept in sync with the equivalent
-# guard in test_summary_js.py. (The document sink is split so this guard file
-# itself never carries the flagged token.)
+# removed, not just the one spelling of it. (The document sink is split so this
+# guard file itself never carries the flagged token.)
 RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
 
 

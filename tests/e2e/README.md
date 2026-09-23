@@ -36,6 +36,10 @@ that needs to take the site offline starts its own `startPreview` server and clo
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the
 service worker's own requests in Chromium.
 
+`layout.spec.mjs` checks layout that depends on the compiled stylesheet, which the jsdom
+harnesses cannot apply. Its tests that need the application to start skip in engines where
+`navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS.
+
 `pyodide-policy-probe.js` is copied into the release's Pyodide worker directory. It
 reports whether the Content-Security-Policy there allows the steps the Pyodide loader
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such

@@ -1,4 +1,3 @@
-import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Practice take lifecycle behaviour tests.
 //
 // Usage: node practice_flow.mjs
@@ -19,43 +18,23 @@ import { appHtml, appScript } from "./module-entry.mjs";
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { VirtualConsole } from "jsdom";
 
-import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
+exitOnUnhandledRejection();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-const INDEX_HTML_PATH = resolve(REPO_ROOT, "src/vocal_analyzer/web/static/index.html");
 // The guided-ladder exercise library (four exercises, one per stage kind, and
 // a four-stage session plan) shared with the home_render scenarios.
 const GUIDED_EXERCISES = JSON.parse(readFileSync(
   resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
 )).fetch.exercises;
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
 const OPEN_WINDOWS = new Set();
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return entry;
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (url.endsWith(".css")) return Promise.resolve(Buffer.from(""));
-    return super.fetch(url, options);
-  }
-}
 
 function deferred() {
   let resolveIt;
@@ -104,36 +83,12 @@ async function boot(options = {}) {
   virtualConsole.on("error", (...args) => logs.push(["error", args.map(String).join(" ")]));
   virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
 
-  const dom = new JSDOM(appHtml(), {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
-      const RealDate = window.Date;
-      class ClockDate extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) super(clock.now);
-          else super(...args);
-        }
-        static now() { return clock.now; }
-      }
-      window.Date = ClockDate;
-      installFetchClasses(window);
+      installClock(window, () => clock.now);
       // jsdom lacks structuredClone; the preference store clones through it.
       window.structuredClone = structuredClone;
-      window.Chart = class ChartStub { update() {} destroy() {} resize() {} };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy({}, { get() { return () => undefined; } });
-      };
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
       window.EventSource = class { addEventListener() {} close() {} };
       window.fetch = async (input, init) => {
         const url = typeof input === "string" ? input : input.url;
@@ -150,10 +105,6 @@ async function boot(options = {}) {
   });
   const { window } = dom;
   OPEN_WINDOWS.add(window);
-  await new Promise((res) => {
-    if (window.document.readyState === "complete") res();
-    else window.addEventListener("load", () => res(), { once: true });
-  });
   await drain(8);
 
   const M = window.vaTestModules;
