@@ -23,6 +23,10 @@ loader that answers only the Python that live capture runs.
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
 through launch options; WebKit is skipped for the reason below.
 
+`take-recovery.spec.mjs` starts a Practice take with the same runtime, crashes the page's
+renderer through the DevTools protocol, and checks that the next page offers the take and
+removes it once it is downloaded and removed. It runs only in Chromium, which has that protocol.
+
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
 deployment replaces a site. Opening Practice installs the release's fixture runtime
