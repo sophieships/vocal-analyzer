@@ -87,16 +87,17 @@ the metric is usable but less reliable than usual. Common reasons:
   you switch between `localhost` and `127.0.0.1`, the browser treats
   them as different sites.
 - **Permission was denied.** Re-enable microphone access in browser
-  site settings, then reload the dashboard and try **Live Mic** again.
+  site settings, then reload the page and press **Start** on Practice
+  again.
 - **No microphone was found.** Check the operating-system input device,
   then restart the browser if a newly attached USB interface does not
   appear.
 - **AudioWorklet or WebSocket is unsupported.** Use a current desktop
-  browser. Live preview depends on AudioWorklet, and the installed app
-  also on WebSocket; upload mode still works without them.
+  browser. Live recording depends on AudioWorklet, and the installed app
+  also on WebSocket; uploading still works without them.
 - **The realtime connection closes during Stop (installed app).** The
-  final job may still be running if it was already submitted. Check the
-  dashboard history before recording the same take again.
+  take may still have been saved. Check Home before recording the same
+  take again.
 
 See [Live microphone preview](/docs/realtime) for the full lifecycle,
 storage, and live-vs-final explanation.

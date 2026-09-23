@@ -107,8 +107,9 @@ audio, from the history row.
 ### Live takes
 
 While you record a live take, its audio is written to the browser's
-storage as it arrives. **Stop** saves the take as a session and deletes
-the temporary copy; **Discard** deletes it without saving. If the tab
+storage as it arrives. After **Stop**, **Save to practice log** saves the
+take as a session and deletes the temporary copy; **Discard** deletes it
+without saving. If the tab
 closes or crashes during a take, the app offers the unsaved take the
 next time it opens, so you can save, download or discard it. Live
 preview numbers are not saved; the saved result is the full analysis of
@@ -171,14 +172,14 @@ A completed session remains on disk until you delete it or remove the
 underlying data directory/volume. The application currently does not
 apply an automatic age-based retention policy.
 
-Live microphone preview has two storage paths:
+A live take recorded on Practice is written to a WAV file on **Stop** and
+held until you choose:
 
-- **Discard** clears the realtime session and removes temporary audio;
-  it does not create a saved history entry.
-- **Stop** writes the captured audio to a WAV file and submits it
-  through the same job pipeline as an uploaded file. From that point on,
-  storage and deletion behave like any other completed dashboard
-  session.
+- **Discard** removes the audio; it does not create a saved history
+  entry.
+- **Save to practice log** submits the recording through the same job
+  pipeline as an uploaded file. From that point on, storage and deletion
+  behave like any other completed session.
 
 Preview packets and rolling live metrics are not saved as
 `AnalysisResult` records. The saved report is the final batch analysis,

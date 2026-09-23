@@ -145,14 +145,6 @@ failure clears them rather than showing the previous take's chart.
 Benchmark continuity is anchored to **whole-recording** formant mode; the
 per-vowel view is additive. See [Methodology](/docs/methodology).
 
-## Live microphone in Studio
-
-Studio also hosts a **Live Microphone** panel for a quick previewed take.
-Its previews, Stop/Discard behaviour, and how the final report differs from
-the live numbers are covered in [Live microphone preview](/docs/realtime).
-For a coached, structured practice session use the [Practice](/docs/practice)
-surface instead.
-
 ## Measurement warnings
 
 When the extraction is uncertain, a status line collects per-section
