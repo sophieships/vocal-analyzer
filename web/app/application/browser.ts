@@ -20,7 +20,11 @@ export interface BrowserContext {
   /** Asks the browser to keep stored recordings when the device runs low on space. */
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
-  metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences']) => Promise<{
+  /**
+   * Resolves targets and exercises with the analysis runtime, which downloads it when it is not
+   * on this device. With `download: false` it rejects with RUNTIME_NOT_DOWNLOADED instead.
+   */
+  metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences'], options?: {download?: boolean}) => Promise<{
     targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
   }>;
   references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
@@ -193,9 +197,15 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return (await ctx.metadata(await operations.getConfig(), (await readPreferences()).value)).exercises;
     },
     async listSessions() {
-      const {store} = await contextForUse();
+      const ctx = await contextForUse();
+      const {store} = ctx;
       const sessions = await store.listSessions();
-      const targets = await operations.getTargets();
+      // Listing recordings never downloads the analysis runtime; without it the list has no targets.
+      const targets = await ctx.metadata(await operations.getConfig(), (await readPreferences()).value, {download: false})
+        .then(metadata => metadata.targets, (error: unknown) => {
+          if (error instanceof ApplicationError && error.code === 'RUNTIME_NOT_DOWNLOADED') return {};
+          throw error;
+        });
       const jobs = await store.listJobs();
       return {items: sessions.map(session => ({
         id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,

@@ -357,3 +357,28 @@ test('session list headlines carry only the shared headline keys and leave out n
   assert.deepEqual(sessions.items[0].headlines, {f0: 210});
   app.dispose(); context.store.close();
 });
+
+test('listing recordings does not download the analysis runtime; targets appear once it is downloaded', async () => {
+  const {context} = await setup();
+  const targets = validate('Targets', {targets: {pitch: {low: 165, high: 255}}, target_directions: {pitch: 'higher'}});
+  let downloads = 0;
+  let downloaded = false;
+  const app = createBrowserApplication({...context, metadata: async (_config, _preferences, options) => {
+    if (!downloaded) {
+      if (options?.download === false) throw new ApplicationError('RUNTIME_NOT_DOWNLOADED', 'The analysis runtime is not downloaded.');
+      downloads++;
+      downloaded = true;
+    }
+    return {targets, exercises: validate('ExerciseLibrary', catalog.exercises)};
+  }});
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  const listed = validate('SessionList', await app.listSessions());
+  assert.equal(listed.items.length, 1);
+  assert.equal(listed.targets, undefined);
+  assert.equal(downloads, 0);
+  assert.deepEqual(await app.getTargets(), targets);
+  assert.equal(downloads, 1);
+  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, targets.targets);
+  app.dispose(); context.store.close();
+});
