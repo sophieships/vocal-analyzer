@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { checkLimits, digest, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
+import { checkLimits, digest, inventory, isDeploymentPath, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
 const { values } = parseArgs({ options: {
   'app-dir': { type: 'string' }, 'runtime-dir': { type: 'string' }, 'docs-dir': { type: 'string' }, output: { type: 'string' },
@@ -55,7 +55,7 @@ if (applicationMode !== 'browser') {
 }
 if (!appFiles.some(file => file.path.startsWith(`${PYODIDE_WORKERS}/`))) throw new Error(`App build has no Pyodide worker in ${PYODIDE_WORKERS}/`);
 for (const file of appFiles) {
-  if (['release.json', 'delivery.json', 'revoked-releases.json', '_headers', '_worker.js', '_redirects', 'sources.html', 'sources.js', '404.html'].includes(file.path) || /^(runtime|sources|functions|docs)\//.test(file.path)) {
+  if (isDeploymentPath(file.path)) {
     throw new Error(`App build contains reserved deployment path: ${file.path}`);
   }
 }

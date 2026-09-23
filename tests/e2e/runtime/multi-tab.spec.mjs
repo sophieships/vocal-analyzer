@@ -1,0 +1,31 @@
+// Two tabs of the application share one store and one runtime package. While one tab analyzes
+// with the runtime, the other cannot remove it (packages/README.md); the saved session is then
+// listed in both tabs.
+import { expect, test } from '@playwright/test';
+import { packageUnused } from '../releases.mjs';
+import { SPEECH_WAV, analyze, libraryRows, openSettings, repeatedSpeech, runtimePackage, upload } from './studio.mjs';
+
+test('a tab cannot remove the runtime while another tab analyzes with it, and both tabs list the saved session', async ({ context }) => {
+  const { runtimeId } = await (await fetch(`${process.env.E2E_ORIGIN}/release.json`)).json();
+  const analyzing = await context.newPage();
+  await analyzing.goto(process.env.E2E_ORIGIN);
+  // The first analysis installs the runtime.
+  await analyze(analyzing, SPEECH_WAV);
+  const other = await context.newPage();
+  await other.goto(process.env.E2E_ORIGIN);
+  await openSettings(other);
+  const runtime = runtimePackage(other);
+  await expect(runtime.getByRole('status')).toHaveText(/^Installed · /);
+  // Twenty seconds of speech keep the analysis, and its hold on the runtime, running while the other tab acts.
+  await upload(analyzing, repeatedSpeech(6));
+  await expect.poll(() => packageUnused(other, runtimeId)).toBe(false);
+  await runtime.getByRole('button', { name: 'Remove package' }).click();
+  await expect(runtime.getByRole('status')).toHaveText(/^This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab\./);
+  await expect(libraryRows(analyzing)).toHaveCount(2, { timeout: 240_000 });
+  await expect.poll(() => packageUnused(other, runtimeId)).toBe(true);
+  // Studio reads its library when the page loads.
+  await other.reload();
+  await other.evaluate(() => { location.hash = '#analyze'; });
+  await expect(libraryRows(other)).toHaveCount(2);
+  await expect(libraryRows(other).filter({ hasText: 'repeated-speech.wav' })).toContainText(/median \d+ Hz/);
+});

@@ -49,5 +49,39 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
+`browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
+fake capture device. `releases.mjs` assembles further releases, serves them one after another
+at one origin, and reads the installed shell and runtime packages.
+
+## Product checks with the real acoustic runtime
+
+The tests in `runtime/` analyze recordings with real Pyodide and Parselmouth: upload of a WAV
+and an MP3, the report, the saved session after a reload and its playback, a Practice take
+from a fake microphone, backup export and import into a new browser profile, two tabs sharing
+the store and the runtime, an offline reload and analysis, the update from release N to N+1,
+and installing and removing the runtime package in Settings. They have their own configuration
+(`runtime/playwright.config.mjs`), which the default run does not collect, and run in Chromium
+and Firefox only. Their global setup fails unless it is given one of:
+
+- `E2E_RUNTIME_DIR`, a runtime distribution (the `wasm-build/distribution` directory of a
+  "Browser acoustic runtime" artifact). The setup builds the application and assembles it
+  with that runtime and fixture help pages.
+- `E2E_RELEASE`, an assembled release (the artifact of the "Browser Pages release package"
+  workflow). The setup serves it unchanged and recovers the application build, help pages and
+  runtime distribution from it, including the source archive from its parts.
+
+```sh
+gh run download RUN_ID --name browser-runtime-SHA --dir .gate/runtime-artifact
+make web-e2e-runtime E2E_RUNTIME_DIR=.gate/runtime-artifact/wasm-build/distribution
+make web-e2e-runtime E2E_RELEASE=path/to/browser-pages-SHA E2E_ARGS=--project=firefox
+```
+
+The offline test serves the release under test on a port of its own and closes it. The update
+test treats the release under test as N and assembles N+1 from the same build and runtime
+files with another runtime identity and `--previous-release` N, so N+1 installs its runtime
+and removes the one of N. An analysis takes seconds in Chromium and up to a few minutes in
+Firefox, so the tests allow minutes for each step. Chromium's fake microphone plays the CMU
+Arctic recording; Firefox's plays a 220 Hz tone.
+
 `tests/test_web/pages-release.test.mjs` uses the same fixtures to test assembly and
 `web/deploy/check.mjs` without a browser.

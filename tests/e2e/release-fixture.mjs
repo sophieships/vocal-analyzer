@@ -1,12 +1,13 @@
-// Small stand-ins for the inputs of web/deploy/assemble.mjs. The runtime fixture has the shape
+// Inputs of web/deploy/assemble.mjs: small stand-ins, the real application build, and the inputs
+// recovered from an assembled release. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
 // assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
 // option adds a loader that is enough for live capture.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { inventory } from '../../web/deploy/release.mjs';
+import { inventory, isDeploymentPath, localPath, readJson } from '../../web/deploy/release.mjs';
 
 export const ROOT = resolve(import.meta.dirname, '../..');
 export const NOTICES = 'Fixture runtime notices';
@@ -65,8 +66,41 @@ export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId
     parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision', worker_protocol_version: 1 },
     source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
   await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
-  await writeFile(resolve(runtime, 'SHA256SUMS'), (await inventory(runtime)).map(file => `${file.sha256}  ${file.path}\n`).join(''));
+  await writeChecksums(runtime);
   return manifest;
+}
+
+async function writeChecksums(runtime) {
+  const files = (await inventory(runtime)).filter(file => file.path !== 'SHA256SUMS');
+  await writeFile(resolve(runtime, 'SHA256SUMS'), files.map(file => `${file.sha256}  ${file.path}\n`).join(''));
+}
+
+// A copy of a real runtime distribution under another identity, for a release that updates
+// the runtime: the files are the same, the manifest differs.
+export async function writeRuntimeCopy(source, runtime, runtimeId) {
+  await cp(source, runtime, { recursive: true });
+  const manifest = await readJson(resolve(runtime, 'manifest.json'));
+  await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify({ ...manifest, runtime_id: runtimeId }));
+  await writeChecksums(runtime);
+}
+
+// The application build, docs and runtime distribution that an assembled release was made from,
+// so that tests can assemble further releases from them.
+export async function extractReleaseInputs(release, directory) {
+  const paths = { app: resolve(directory, 'app'), docs: resolve(directory, 'docs'), runtime: resolve(directory, 'runtime') };
+  for (const file of await inventory(release)) {
+    if (isDeploymentPath(file.path)) continue;
+    await mkdir(resolve(localPath(paths.app, file.path), '..'), { recursive: true });
+    await cp(localPath(release, file.path), localPath(paths.app, file.path));
+  }
+  await cp(resolve(release, 'docs'), paths.docs, { recursive: true });
+  const descriptor = await readJson(resolve(release, 'release.json'));
+  await cp(localPath(release, descriptor.runtimeManifestUrl.slice(1).replace(/manifest\.json$/, '')), paths.runtime, { recursive: true });
+  // Assembly publishes the runtime's source archive in parts and leaves it out of the runtime directory.
+  const archive = localPath(paths.runtime, (await readJson(resolve(paths.runtime, 'manifest.json'))).source.path);
+  await writeFile(archive, '');
+  for (const part of descriptor.source.parts) await appendFile(archive, await readFile(localPath(release, part.url.slice(1))));
+  return paths;
 }
 
 export async function writeDocsFixture(docs) {
