@@ -50,6 +50,14 @@ export function damagedPackageText(): string {
   return 'Damaged: the downloaded files no longer verify.';
 }
 
+/**
+ * Why a package cannot be removed now. Each analysis, live recording and download holds the
+ * package only while it runs, in this tab or another tab of this site.
+ */
+export function packageInUseText(): string {
+  return 'This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
+}
+
 export function usageText(usage: StorageUsage): string {
   if (usage.usage === null) return 'This browser does not report how much storage Vocal Analyzer uses.';
   if (usage.quota === null) return `Using ${formatBytes(usage.usage)}.`;

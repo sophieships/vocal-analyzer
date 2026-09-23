@@ -60,7 +60,6 @@ const prefsDoc = {
 const settle = async (n = 12) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
-const IN_USE = 'This package is in use by an open Vocal Analyzer page.';
 const RUNTIME_ID = 'runtime-1';
 const MODEL_ID = 'speaker@2';
 
@@ -93,7 +92,7 @@ function fakeDevice(window, spec, log) {
       install: async () => { throw new Error('install is not part of this scenario'); },
       remove: async function (id) {
         log.removedPackages.push(id);
-        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) throw new window.Error(IN_USE);
+        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) throw new window.fixture.PackageInUseError(id);
         installed.delete(id);
       },
     },
@@ -330,6 +329,7 @@ async function render(scenario) {
   bundle = (await bundleModule({contents: `
     export {settings} from ${JSON.stringify(settingsPath)};
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
+    export {PackageInUseError} from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
   `}, 'fixture')).toString();
   const out = {};
@@ -689,8 +689,11 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         ["Source code and licenses", "http://localhost/sources.html"],
         ["Notices", "http://localhost/runtime/NOTICES.md"],
     ]
-    # Removal while an open page holds the runtime shows the installer's reason, not a stack.
-    assert device["inUseStatus"] == "This package is in use by an open Vocal Analyzer page."
+    # Removal while an analysis or live recording holds the runtime says what is using it.
+    assert device["inUseStatus"] == (
+        "This package is in use by an analysis, a live recording or a download in this tab "
+        "or another Vocal Analyzer tab. Remove it after that finishes."
+    )
     assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
     assert device["modelEntryPresent"] is False

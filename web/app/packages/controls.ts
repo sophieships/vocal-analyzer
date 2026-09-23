@@ -1,6 +1,6 @@
-import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
+import { PackageDamagedError, PackageInUseError, PackageInstaller, type InstallProgress } from './installer';
 import { errorMessage } from '../dom-helpers';
-import { damagedPackageText, formatBytes, packageSizes } from '../device-logic';
+import { damagedPackageText, formatBytes, packageInUseText, packageSizes } from '../device-logic';
 import { registerPackageWorker } from './register';
 
 export interface PackageControlsOptions {
@@ -82,7 +82,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   remove.addEventListener('click', () => {
     remove.disabled = true;
     void installer.remove(options.id).then(refresh).then(() => options.onChange?.())
-      .catch(error => { status.textContent = errorMessage(error); }).finally(() => { remove.disabled = false; });
+      .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
   });
   void refresh().catch(error => { status.textContent = errorMessage(error); });
   return section;

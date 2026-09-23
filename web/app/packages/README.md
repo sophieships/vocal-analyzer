@@ -21,7 +21,8 @@ lease after termination. Reload closes workers and cancels their unfinished work
 previously saved sessions survive.
 
 `createPackageControls` provides Install, progress, Cancel, Retry and Remove
-controls. It reports compressed download and unpacked file sizes. These file sizes
+controls. Remove is refused while an analysis, live recording or download in any
+tab holds the package. It reports compressed download and unpacked file sizes. These file sizes
 describe package storage; runtime linear memory and inference working memory are
 measured separately. Optional models whose assets exceed the deployment file cap
 declare physical `assets` and logical `files` with ordered `parts`.
