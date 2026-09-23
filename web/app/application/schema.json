@@ -936,11 +936,19 @@
       "properties": {
         "default_timeline_zoom": {
           "default": "phrase",
+          "enum": [
+            "phrase",
+            "full"
+          ],
           "title": "Default Timeline Zoom",
           "type": "string"
         },
         "resonance_unit": {
           "default": "dispersion_hz",
+          "enum": [
+            "dispersion_hz",
+            "vtl_cm"
+          ],
           "title": "Resonance Unit",
           "type": "string"
         }
@@ -2389,6 +2397,39 @@
     },
     "PracticeRecordCreate": {
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "number"
+            },
+            "target_high": {
+              "type": "number"
+            },
+            "target_low": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "target_low",
+            "target_high",
+            "percent_in_target"
+          ]
+        },
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "null"
+            },
+            "target_high": {
+              "type": "null"
+            },
+            "target_low": {
+              "type": "null"
+            }
+          }
+        }
+      ],
       "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
       "properties": {
         "dispersion_estimator": {
@@ -2823,6 +2864,13 @@
             },
             "type": "array"
           },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
+          },
           "title": "Layout",
           "type": "object"
         },
@@ -2832,6 +2880,13 @@
         "surface_display": {
           "additionalProperties": {
             "$ref": "#/$defs/SurfaceDisplayPrefs"
+          },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
           },
           "title": "Surface Display",
           "type": "object"
@@ -4419,13 +4474,13 @@
         },
         "headlines": {
           "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+            "type": "number"
+          },
+          "propertyNames": {
+            "enum": [
+              "f0",
+              "formant_dispersion",
+              "pitch_expressiveness"
             ]
           },
           "type": "object"
@@ -4704,11 +4759,21 @@
       "properties": {
         "feedback_mode": {
           "default": "guide",
+          "enum": [
+            "guide",
+            "glance",
+            "blind"
+          ],
           "title": "Feedback Mode",
           "type": "string"
         },
         "gender_coding": {
           "default": "inherit",
+          "enum": [
+            "inherit",
+            "on",
+            "off"
+          ],
           "title": "Gender Coding",
           "type": "string"
         }

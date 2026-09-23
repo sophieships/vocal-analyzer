@@ -9,6 +9,7 @@ from pathlib import Path
 from vocal_analyzer.cli.config import UserConfig
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
 from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.web.api import _config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
@@ -31,6 +32,7 @@ def browser_catalog() -> dict:
         "catalog": build_ui_catalog(),
         "profiles": asyncio.run(get_profiles()).model_dump(mode="json"),
         "preferences": Preferences().to_dict(),
+        "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
         "exercises": ExerciseLibraryView.from_domain(
