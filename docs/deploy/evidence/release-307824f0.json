@@ -106,7 +106,37 @@
     }
   },
   "devices": {
-    "real_safari_macos": "Real Safari: pending (lead)",
+    "real_safari_macos": {
+      "result": "pass",
+      "browser": "Safari 27.0",
+      "os": "macOS 27.0",
+      "architecture": "arm64",
+      "driver": "safaridriver (WebDriver)",
+      "server": "web/deploy/preview.mjs, fresh loopback origin",
+      "first_load": {
+        "service_worker_controls": true,
+        "opfs_get_directory": "ok",
+        "shell_cache_entries": 65,
+        "runtime_requests_before_analysis": 0
+      },
+      "analyses": [
+        {
+          "file": "cmu-slt-a0001.wav",
+          "median_pitch_hz": 189,
+          "seconds": 5.6,
+          "note": "includes runtime download"
+        },
+        {
+          "file": "cmu-slt-a0001-stereo-44100.mp3",
+          "median_pitch_hz": 189,
+          "seconds": 2.3
+        }
+      ],
+      "status_text": "Analysis done",
+      "sessions_listed_after_reload": 2,
+      "storage_persisted": false,
+      "audio_played": false
+    },
     "playwright_webkit_linux": "parity harness gate passed; application cannot start (no navigator.storage)",
     "playwright_webkit_macos": "application cannot start (navigator.storage.getDirectory() rejected with UnknownError)",
     "physical_ios": "not tested for the first release",

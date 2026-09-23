@@ -98,8 +98,11 @@ passed when re-run once serially.
 - Re-run with `--project=firefox --workers=1 packages.spec.mjs`: 2 passed (2.2 min),
   including that test (57 s).
 - The same test passed in both browsers in the full run against candidate
-  `a4a3ecca`. The failure is recorded here and not investigated further; the test
-  was not changed.
+  `a4a3ecca`. The test was not changed.
+- The full run overlapped a local `make verify` on the same machine. Afterwards,
+  that test alone in Firefox with `--repeat-each=8 --workers=4` passed 8 of 8
+  (2.1 min). The failure is tracked in
+  [#653](https://github.com/sophieships/vocal-analyzer/issues/653).
 
 | Proof item (#603) | Spec | Chromium 145.0.7632.6 | Firefox 146.0.1 |
 | --- | --- | --- | --- |
@@ -123,7 +126,7 @@ this local run is the record for them.
 | --- | --- |
 | Playwright WebKit 26.0 (Linux x86_64, CI) | Runs the parity harness: gate passed (section 2). Cannot start the application: Linux Playwright WebKit has no `navigator.storage`. |
 | Playwright WebKit (macOS arm64, local) | Cannot start the application: macOS rejects `navigator.storage.getDirectory()` with `UnknownError`. Not used for this proof. |
-| Real Safari 27 (macOS) | Real Safari: pending (lead) |
+| Real Safari 27.0 (macOS 27.0, arm64) | Pass. Driven through `safaridriver` (WebDriver) against the downloaded Pages artifact served by `web/deploy/preview.mjs` on a fresh loopback origin, audio never played. First load: the service worker controlled the page, `navigator.storage.getDirectory()` succeeded, Home rendered, the shell cache held 65 entries and no `runtime/` file had been requested or cached. Uploaded `cmu-slt-a0001.wav` (5.6 s including the runtime download) and `cmu-slt-a0001-stereo-44100.mp3` (2.3 s): both reported median pitch 189 Hz and the status "Analysis done" with no transcription warning. After a reload Home listed both sessions as ready. `navigator.storage.persisted()` was false in the automation session. |
 | Physical iOS | Not tested for the first release. |
 | Physical Android | Not tested for the first release. |
 
@@ -218,4 +221,4 @@ placement of exception-handling blocks.
 | A release assembled from the head commit passes the parity matrix through the production entry point, including MP3, in Chromium, Firefox and WebKit | Sections 1 and 2: the gate passed in all three engines against the runtime and application that the Pages release serves unchanged | Covered |
 | A Playwright proof covers upload → report → save → reload/playback, synthetic mic → Practice save, backup, multi-tab, offline reload, update N→N+1, and package install/remove | Section 3: all items in Chromium and Firefox against the downloaded release | Covered in Chromium and Firefox; WebKit cannot start the application (section 4) |
 | Evidence files record the commit, runtime hash and architecture | This file and `release-307824f0.json` | Covered |
-| Reproducibility and device results are recorded | Sections 4 and 6 | Recorded; real Safari pending (lead); physical devices not tested |
+| Reproducibility and device results are recorded | Sections 4 and 6 | Recorded; real Safari passed; physical devices not tested |
