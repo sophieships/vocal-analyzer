@@ -43,7 +43,9 @@ Network bootstrap requests revalidate; a new shell installs completely and waits
 the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
-runtime** workflow run from the same commit. It fails unless that run's
+runtime** workflow run from the same commit. The run must be a manual (`workflow_dispatch`)
+run, which compiles the runtime from source; pull-request runs reuse a cached compiled
+runtime and are rejected. It fails unless that run's
 `comparison.json` reports a passed release gate against the reference architecture
 declared in `web/browser-runtime/runtime.lock.json`. Its output is a 90-day GitHub Actions
 artifact for testing and deployment. That retention is temporary: archive releases
