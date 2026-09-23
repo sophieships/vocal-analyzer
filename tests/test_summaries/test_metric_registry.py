@@ -921,6 +921,28 @@ def test_speaker_similarity_tile_absent_when_result_missing() -> None:
     assert not any(d.key == "speaker_similarity" for d in displays)
 
 
+@pytest.mark.parametrize(
+    ("reason", "shown"),
+    [("model_not_installed", True), ("model_not_downloaded", False), ("no_reference", False)],
+)
+def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
+    reason: str, shown: bool
+) -> None:
+    """Only the browser's missing-model reason adds a row; it carries no value or tier."""
+    evidence = MetricEvidence(confidence="unavailable", reasons=(reason,))
+    displays = build_metric_displays(_make_result(metric_evidence={"speaker_similarity": evidence}))
+    rows = [d for d in displays if d.key == "speaker_similarity"]
+
+    assert bool(rows) is shown
+    if shown:
+        (row,) = rows
+        assert row.value is None
+        assert row.extras["unavailable_note"] == "not part of the browser version yet"
+        assert "evidence_status" not in metric_display_to_dict(row)["extras"]
+        status = build_evidence_status(displays)
+        assert "speaker_similarity" not in {m["key"] for m in status["metrics"]}
+
+
 def test_speaker_similarity_tile_present_when_result_set() -> None:
     result = _make_result(speaker_similarity=_speaker_similarity())
     displays = build_metric_displays(result)
