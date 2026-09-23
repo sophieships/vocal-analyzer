@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkLimits, inventory, localPath, readJson, shellVersion, verifyFile } from './release.mjs';
 
-const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' } } });
-if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url ORIGIN');
+const { values } = parseArgs({ options: { dir: { type: 'string' }, url: { type: 'string' }, save: { type: 'string' } } });
+if (Boolean(values.dir) === Boolean(values.url)) throw new Error('Choose --dir RELEASE_DIRECTORY or --url ORIGIN [--save NEW_DIRECTORY]');
+if (values.save && !values.url) throw new Error('--save copies a deployment; use it with --url');
 const root = values.dir && resolve(values.dir);
+// --save writes the verified files of the deployment to a new directory, which the next
+// release assembles with --previous-release. Pages does not serve _headers, so it is not copied.
+const save = values.save && resolve(values.save);
+if (save) await mkdir(save); // An existing directory is never overwritten.
 const origin = values.url && new URL(values.url);
 const localPreview = origin?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
 if (origin && ((!localPreview && origin.protocol !== 'https:') || origin.pathname !== '/' || origin.search || origin.hash)) {
@@ -87,10 +93,16 @@ for (const file of delivery.files) {
   else if (file.path !== '_headers') {
     const result = await response(`/${file.path}`);
     const hash = createHash('sha256');
+    const chunks = [];
     let size = 0;
-    for await (const chunk of result.body) { hash.update(chunk); size += chunk.length; }
+    for await (const chunk of result.body) { hash.update(chunk); size += chunk.length; if (save) chunks.push(chunk); }
     assert.equal(size, file.size_bytes, `${file.path}: size mismatch`);
     assert.equal(hash.digest('hex'), file.sha256, `${file.path}: checksum mismatch`);
+    if (save) {
+      const path = localPath(save, file.path);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, Buffer.concat(chunks));
+    }
   }
 }
 const sourceHash = createHash('sha256');

@@ -95,6 +95,34 @@ test('a release keeps the previous release runtime, its source parts and its rev
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
+test('the next release carries forward the runtime and revocations of a copy saved from the live deployment', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  let preview;
+  try {
+    const revoked = 'b'.repeat(64);
+    const live = { ...await fixtures(resolve(directory, 'live')), revoke: [revoked] };
+    assert.equal(assemble(live).status, 0);
+    preview = await startPreview({ dir: live.output });
+    const saved = resolve(directory, 'saved');
+    // check.mjs runs asynchronously: this process also serves the preview it requests.
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]);
+    await assert.rejects(execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]), /EEXIST/);
+    const next = { ...await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 }), previous: saved };
+    const assembled = assemble(next);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(live.output, 'release.json')));
+    for (const path of [old.runtimeManifestUrl, old.noticesUrl, ...old.source.parts.map(part => part.url)]) {
+      assert.equal(await digest(resolve(next.output, path.slice(1))), await digest(resolve(live.output, path.slice(1))), path);
+    }
+    assert.deepEqual(JSON.parse(await readFile(resolve(next.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    const checked = command('check.mjs', ['--dir', next.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test('assembly rejects an application that was not built for the browser', async () => {
   for (const applicationMode of ['http', null]) {
     const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
