@@ -414,12 +414,33 @@ def metadata(path, base):
     return result
 
 
+# The Pyodide core files a browser loads: pyodide.mjs imports pyodide.asm.js and
+# fetches the rest. The release also contains the Node command-line launchers
+# (python, python.bat, python.exe, python_cli_entry.mjs), TypeScript declarations,
+# package.json and the classic-script loader pyodide.js, which no page loads.
+PYODIDE_FILES = (
+    "pyodide.mjs",
+    "pyodide.asm.js",
+    "pyodide.asm.wasm",
+    "python_stdlib.zip",
+    "pyodide-lock.json",
+)
+
+
+def copy_pyodide(runtime, destination):
+    missing = [name for name in PYODIDE_FILES if not (runtime / name).is_file()]
+    if missing:
+        raise ValueError(f"Pyodide core release is missing {', '.join(missing)}")
+    destination.mkdir(parents=True)
+    for name in PYODIDE_FILES:
+        shutil.copyfile(runtime / name, destination / name)
+
+
 def package(work, wheel, output):
     record = json.loads((work / "build-record.json").read_text())
     verify(wheel, record["wheel_sha256"])
     output.mkdir(parents=True)
-    runtime = extract(work / "downloads/pyodide_core.tar", work / "runtime")
-    shutil.copytree(runtime, output / "pyodide")
+    copy_pyodide(extract(work / "downloads/pyodide_core.tar", work / "runtime"), output / "pyodide")
     runtime_lock = json.loads((output / "pyodide/pyodide-lock.json").read_text())
     numpy = LOCK["sources"]["numpy"]
     if runtime_lock["packages"]["numpy"] != numpy:

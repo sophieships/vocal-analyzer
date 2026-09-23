@@ -2,7 +2,7 @@
 <button id="run">Run speaker parity</button><pre id="result"></pre>
 <script>
 document.getElementById('run').onclick = () => {
- const worker = new Worker('worker.js');
+ const worker = new Worker('worker.js', {type: 'module'});
  worker.onmessage = ({data}) => {
   document.getElementById('result').textContent = JSON.stringify(data, null, 2).slice(0, 1000);
   if (data.status === 'complete' || data.status === 'failed') window.probeResult = data;

@@ -1,4 +1,4 @@
-"""Behaviour of the browser runtime build's flag check, build record and compiled-runtime cache."""
+"""Behaviour of the browser runtime build's flag check, build record, Pyodide copy and cache."""
 
 from __future__ import annotations
 
@@ -134,6 +134,54 @@ def test_build_record_omits_a_work_directory_reached_through_a_link(tmp_path: Pa
     assert "actions-runner" not in text
     assert str(tmp_path) not in text
     assert str(tmp_path.resolve()) not in text
+
+
+PYODIDE_RELEASE = {
+    "pyodide.mjs": b"loader",
+    "pyodide.asm.js": b"glue",
+    "pyodide.asm.wasm": b"wasm",
+    "python_stdlib.zip": b"stdlib",
+    "pyodide-lock.json": b"{}",
+    "pyodide.js": b"classic loader",
+    "pyodide.d.ts": b"types",
+    "ffi.d.ts": b"types",
+    "package.json": b"{}",
+    "python": b"#!/bin/sh",
+    "python.bat": b"@echo off",
+    "python.exe": b"MZ",
+    "python_cli_entry.mjs": b"cli",
+}
+
+
+def test_pyodide_copy_keeps_only_the_files_the_browser_loads(tmp_path: Path) -> None:
+    build = load_build()
+    release = tmp_path / "release"
+    release.mkdir()
+    for name, data in PYODIDE_RELEASE.items():
+        (release / name).write_bytes(data)
+
+    build.copy_pyodide(release, tmp_path / "pyodide")
+
+    loaded = (
+        "pyodide.mjs",
+        "pyodide.asm.js",
+        "pyodide.asm.wasm",
+        "python_stdlib.zip",
+        "pyodide-lock.json",
+    )
+    assert tree(tmp_path / "pyodide") == {name: PYODIDE_RELEASE[name] for name in loaded}
+
+
+def test_pyodide_copy_fails_when_the_release_lacks_a_loaded_file(tmp_path: Path) -> None:
+    build = load_build()
+    release = tmp_path / "release"
+    release.mkdir()
+    for name, data in PYODIDE_RELEASE.items():
+        if name != "python_stdlib.zip":
+            (release / name).write_bytes(data)
+
+    with pytest.raises(ValueError, match=r"python_stdlib\.zip"):
+        build.copy_pyodide(release, tmp_path / "pyodide")
 
 
 def compiled_work(root: Path) -> Path:

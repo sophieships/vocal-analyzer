@@ -2,7 +2,7 @@
  try {
   const started = performance.now();
   const base = new URL('runtime/pyodide/', self.location.href).href;
-  importScripts(`${base}pyodide.js`);
+  const {loadPyodide} = await import(`${base}pyodide.mjs`);
   const py = await loadPyodide({indexURL: base});
   await py.loadPackage('numpy');
   const get = async name => {

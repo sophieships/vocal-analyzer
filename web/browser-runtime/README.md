@@ -63,7 +63,10 @@ disabled. The source archive includes the exact patch and binding replacement.
 - `application.source_revision` binds the Python bundle to its Git revision.
   The bundle hash identifies its exact contents.
 
-`pyodide/` contains the runtime, Python standard library and pinned NumPy wheel.
+`pyodide/` contains the Pyodide files a browser loads (`pyodide.mjs`, `pyodide.asm.js`,
+`pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`) and the pinned NumPy wheel.
+The Node command-line launchers, TypeScript declarations and `pyodide.js` in the Pyodide
+core release are not copied; the source archive keeps the complete Pyodide source.
 `application.zip` contains the scientific-report modules and platformdirs. Optional
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.

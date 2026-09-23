@@ -22,7 +22,7 @@
     if (manifest.schema_version !== 1) throw new Error('Unsupported runtime manifest version');
     const base = new URL(manifest.pyodide.index_url, manifestURL).href;
     observe('Loading pinned Pyodide');
-    importScripts(`${base}pyodide.js`);
+    const { loadPyodide } = await import(`${base}pyodide.mjs`);
     pyodide = await loadPyodide({ indexURL: base });
     observe('Loading pinned NumPy');
     await pyodide.loadPackage('numpy');
