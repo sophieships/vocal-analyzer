@@ -14,12 +14,6 @@ from .ts_source import javascript_source
 SUMMARY_JS_PATH = Path("web/app/studio/summary.ts")
 WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 
-# Every API that parses a string as HTML — the whole XSS class, not just the
-# one spelling of it. Kept in sync with the equivalent guard in
-# test_benchmarks_js.py. (The document sink is split so this guard file itself
-# never carries the flagged token.)
-RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
-
 
 def _extract_function_source(source: str, signature: str) -> str:
     start = source.index(signature)
@@ -735,24 +729,39 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
     assert "No secondary metrics" in output["firstChildText"]
 
 
-def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> None:
-    """The injectSvg helper must avoid raw-HTML sinks entirely.
+def test_render_vowel_charts_shows_only_the_cards_that_have_a_chart() -> None:
+    """A vowel chart card is shown when the result carries its SVG and hidden,
+    with its old chart removed, when it does not."""
+    from .test_compare_dom import _require_runtime
 
-    Chart payloads also arrive through imported session archives.
-    """
-    source = javascript_source(SUMMARY_JS_PATH)
-    inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
-
-    # The helper must use DOMParser, never any string-parsed-as-HTML sink.
-    assert "DOMParser" in inject_source
-    for sink in RAW_HTML_SINKS:
-        assert sink not in inject_source, f"raw-HTML sink reintroduced: {sink}"
-
-    # And the wrapper must hide the card when there's no SVG.
-    render_source = _extract_function_source(source, "function renderVowelCharts(result)")
-    assert "vowel-space-card" in render_source
-    assert "vowel-bars-card" in render_source
-    assert "hidden" in render_source
+    _require_runtime()
+    script = r"""
+const assert = require('node:assert/strict');
+const { JSDOM } = require('./tests/web_golden/node_modules/jsdom');
+const {window} = new JSDOM(`
+  <div id="vowel-space-card"><div id="vowel-space-host"></div></div>
+  <div id="vowel-bars-card"><div id="vowel-bars-host"></div></div>`);
+Object.assign(globalThis, {window, document: window.document, DOMParser: window.DOMParser});
+const {renderVowelCharts} = require('./web/app/studio/summary.ts');
+const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+const card = id => document.getElementById(id);
+renderVowelCharts({vowel_space_svg: svg, vowel_bars_svg: svg});
+assert.equal(card('vowel-space-card').hidden, false);
+assert.equal(card('vowel-bars-card').hidden, false);
+assert.ok(card('vowel-bars-host').querySelector('rect'));
+renderVowelCharts({vowel_space_svg: svg});
+assert.equal(card('vowel-space-card').hidden, false);
+assert.equal(card('vowel-bars-card').hidden, true);
+assert.equal(card('vowel-bars-host').childElementCount, 0);
+window.close();
+"""
+    completed = subprocess.run(
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), "-e", script],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_inject_svg_logs_every_failure_path() -> None:

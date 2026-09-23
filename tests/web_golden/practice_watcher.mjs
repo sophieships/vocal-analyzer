@@ -1,4 +1,3 @@
-import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Practice saved-analysis watcher behavioral test.
 //
 // Usage: node practice_watcher.mjs
@@ -17,24 +16,13 @@ import { appHtml, appScript } from "./module-entry.mjs";
 // own fresh JSDOM so the module-level watcher state cannot leak between cases
 // (except the superseded case, which deliberately drives two takes in one).
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { VirtualConsole } from "jsdom";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 
-import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+exitOnUnhandledRejection();
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
-const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 const OPEN_WINDOWS = new Set();
 
 function closeAllWindows() {
@@ -49,29 +37,6 @@ function writeStdout(payload) {
       else resolveWrite();
     });
   });
-}
-
-// The vendored Chart.js bundle would overwrite the beforeParse Chart stub —
-// stub it out (same contract as home_render.mjs / render.mjs).
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return entry;
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (url.endsWith(".css")) {
-      // Stylesheets are irrelevant here and the Tailwind bundle uses CSS
-      // jsdom's parser rejects.
-      return Promise.resolve(Buffer.from(""));
-    }
-    return super.fetch(url, options);
-  }
 }
 
 // Route the boot GETs to canned bodies and every GET /jobs/{id} probe to a
@@ -106,7 +71,6 @@ function makeFetchStub(bodies, probeResponders) {
 // `probeResponders` is the job-id -> responder map the fetch stub consults.
 async function buildPractice(sources, probeResponders) {
   const bodies = defaultBootBodies();
-  const html = appHtml();
   const virtualConsole = new VirtualConsole();
   // Fail on script-load / console.error, but NOT on console.warn: the probe's
   // network-error and abort paths warn by design, and this harness exists to
@@ -118,30 +82,9 @@ async function buildPractice(sources, probeResponders) {
     process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
   });
 
-  const dom = new JSDOM(html, {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
-      installFetchClasses(window);
-      window.Chart = class ChartStub {
-        constructor() {}
-        update() {}
-        destroy() {}
-        resize() {}
-      };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy({}, { get() { return () => undefined; } });
-      };
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
       window.fetch = makeFetchStub(bodies, probeResponders);
 
       // Capturing EventSource: record every instance and expose emit() so the
@@ -169,14 +112,6 @@ async function buildPractice(sources, probeResponders) {
     },
   });
   OPEN_WINDOWS.add(dom.window);
-
-  await new Promise((resolveLoad) => {
-    if (dom.window.document.readyState === "complete") {
-      resolveLoad();
-    } else {
-      dom.window.addEventListener("load", () => resolveLoad(), { once: true });
-    }
-  });
   await drainMicrotasks(8);
 
   const { window } = dom;

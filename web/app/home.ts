@@ -789,7 +789,7 @@ function deleteRowButton(label: string, onConfirmedDelete: () => void) {
 function reportDeleteError(message: string, err: unknown) {
   console.warn(message, err);
   state.deleteError = message;
-  render();
+  paint();
 }
 
 // Throwable Error carrying the HTTP status — one copy, in home-logic.ts,
@@ -808,9 +808,10 @@ function authDeleteMessage(err: unknown) {
 // Without this a transient failure of the post-delete refresh left a
 // server-confirmed-gone row lingering with only a console.warn (#347). The
 // keep-the-cache policy still governs ambient refreshes — this runs ONLY on a
-// confirmed destructive action.
+// confirmed destructive action. It calls paint(), not render(): during a
+// refresh() render() does nothing, and the delete's own refresh starts from
+// the already-pruned lists, sees no change and does not repaint either (#623).
 function pruneDeleted(recordId: string | null, sessionId: string | null) {
-  if (sessionId != null) state.sessionLoadEpoch += 1;
   if (recordId != null) {
     state.practiceRecords = state.practiceRecords.filter(function (r) {
       return r.id !== recordId;
@@ -823,7 +824,7 @@ function pruneDeleted(recordId: string | null, sessionId: string | null) {
       sessionId
     );
   }
-  render();
+  paint();
 }
 
 function deleteSessionRow(sessionId: string, label: string) {
@@ -1374,8 +1375,8 @@ var state: HomeState = {
   ready: false,
   loaded: false, sessions: [], targets: {}, similarityTrajectory: null,
   inflight: new Map(), practiceRecords: [],
-  // Bumped after a confirmed session delete so an older ambient sessions /
-  // trajectory request cannot repaint the deleted take if it resolves late.
+  // Bumped by every loadSessions() so an older sessions / trajectory request
+  // (one from before a delete, say) cannot overwrite the newer lists.
   sessionLoadEpoch: 0,
   // Latest warm refresh owns suppressRender and the final reconciliation.
   // Older overlapping activations may finish, but cannot release the paint
@@ -1637,8 +1638,13 @@ function renderLoader(main: HTMLElement) {
 
 function render() {
   // Suppressed during a warm-revisit refresh() so the per-fetch renders don't
-  // each rebuild the DOM (see refresh()).
+  // each rebuild the DOM (see refresh()). A user action that must show at
+  // once, such as a delete, calls paint() directly.
   if (state.suppressRender) return;
+  paint();
+}
+
+function paint() {
   var main = getMain();
   renderToolbar(ensureToolbar());
   if (state.editing) { renderEditing(main); return; }

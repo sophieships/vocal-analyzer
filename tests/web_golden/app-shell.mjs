@@ -1,0 +1,100 @@
+// Boots the real application shell (index.html plus the bundled app entry) in
+// jsdom for the full-shell harnesses: render.mjs, home_render.mjs,
+// practice_watcher.mjs, practice_flow.mjs and studio_app.mjs. Each harness
+// supplies its own fetch stub, console handling and extra window stubs through
+// `beforeParse`; everything they share lives here.
+
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { JSDOM, ResourceLoader } from "jsdom";
+
+import { installFetchClasses } from "./boot-fetch.mjs";
+import { appHtml, appScript } from "./module-entry.mjs";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const INDEX_HTML_URL = pathToFileURL(
+  resolve(REPO_ROOT, "src/vocal_analyzer/web/static/index.html"),
+).href;
+
+// A rejection nobody handles (for example a fetch chain that settles after the
+// harness wrote its output) fails the harness instead of passing silently.
+export function exitOnUnhandledRejection() {
+  process.on("unhandledRejection", (reason) => {
+    const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
+    process.stderr.write(`unhandled rejection: ${message}\n`);
+    process.exit(1);
+  });
+}
+
+// Serves the bundled app entry and theme script, and answers the vendored
+// Chart.js bundle (it would replace the window.Chart stub) and stylesheets
+// (the Tailwind bundle uses CSS jsdom's parser rejects) with empty bodies.
+// Any other http(s) URL is refused, so a new external dependency fails the
+// harness; other file: URLs load normally.
+class AppShellLoader extends ResourceLoader {
+  fetch(url, options) {
+    const entry = appScript(url);
+    if (entry) return entry;
+    if (url.endsWith("vendor/chart.umd.js") || url.endsWith(".css")) {
+      return Promise.resolve(Buffer.from(""));
+    }
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return Promise.reject(new Error(`harness blocked unknown resource: ${url}`));
+    }
+    return super.fetch(url, options);
+  }
+}
+
+// Replace window.Date so `new Date()` and Date.now() read `now()`.
+export function installClock(window, now) {
+  const RealDate = window.Date;
+  window.Date = class ClockDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(now());
+      else super(...args);
+    }
+    static now() { return now(); }
+  };
+}
+
+// Stubs every harness needs before the app runs: Node's fetch classes, a
+// Chart.js constructor that draws nothing, a canvas context whose methods do
+// nothing (jsdom returns null), and requestAnimationFrame run as a microtask
+// so paints happen in a fixed order.
+function installShellStubs(window) {
+  installFetchClasses(window);
+  window.Chart = class ChartStub { update() {} destroy() {} resize() {} };
+  window.Chart.register = () => {};
+  window.Chart.defaults = { font: {}, color: "" };
+  window.HTMLCanvasElement.prototype.getContext = function () {
+    return new Proxy({}, { get() { return () => undefined; } });
+  };
+  window.requestAnimationFrame = (cb) => {
+    window.queueMicrotask(() => cb(window.performance.now()));
+    return 0;
+  };
+  window.cancelAnimationFrame = () => {};
+}
+
+// Build the shell and resolve once the window's load event has fired, so every
+// script in index.html has run. `beforeParse(window)` runs after the shared
+// stubs and may replace any of them. `url` defaults to index.html's file: URL.
+export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HTML_URL }) {
+  const dom = new JSDOM(appHtml(), {
+    url,
+    runScripts: "dangerously",
+    resources: new AppShellLoader(),
+    pretendToBeVisual: true,
+    virtualConsole,
+    beforeParse(window) {
+      installShellStubs(window);
+      if (beforeParse) beforeParse(window);
+    },
+  });
+  await new Promise((resolveLoad) => {
+    if (dom.window.document.readyState === "complete") resolveLoad();
+    else dom.window.addEventListener("load", () => resolveLoad(), { once: true });
+  });
+  return dom;
+}
