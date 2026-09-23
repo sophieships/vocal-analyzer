@@ -1,4 +1,3 @@
-import { appHtml, appScript } from "./module-entry.mjs";
 // jsdom harness for the Studio surface's app.ts wiring: the library rail, the
 // single-session detail pane, the errored-job Retry/Delete flows, the A/B
 // compare view, and the shell around them (routes, uploads and job events,
@@ -14,15 +13,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { VirtualConsole } from "jsdom";
 
-import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
+exitOnUnhandledRejection();
 
 const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -56,22 +52,6 @@ const RESULT = {
 const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/auth-fetch.ts"));
 const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
 const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
-
-// The vendored Chart.js bundle would overwrite the beforeParse Chart stub.
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    const entry = appScript(url);
-    if (entry) return entry;
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    // The Tailwind bundle uses CSS jsdom's parser rejects; styles are irrelevant.
-    if (url.endsWith(".css")) return Promise.resolve(Buffer.from(""));
-    return Promise.reject(new Error(`harness blocked unknown resource: ${url}`));
-  }
-}
 
 function summary(id, timestamp) {
   return {
@@ -194,15 +174,11 @@ async function boot(server, storage = {}, hash = "analyze") {
   const sources = [];
   const sockets = [];
   const canvasCalls = { texts: [] };
-  const dom = new JSDOM(appHtml(), {
+  const dom = await bootAppShell({
     // An http origin: jsdom refuses history.replaceState on file: URLs.
     url: "http://localhost/index.html#" + hash,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
     virtualConsole,
     beforeParse(window) {
-      installFetchClasses(window);
       window.fetch = (input, init) => server.fetch(input, init);
       if (storage === "throws") {
         Object.defineProperty(window, "localStorage", {
@@ -211,9 +187,6 @@ async function boot(server, storage = {}, hash = "analyze") {
       } else {
         for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
       }
-      window.Chart = class ChartStub { update() {} destroy() {} resize() {} };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
       // Count every 2D-context call so a case can tell whether a canvas drew.
       window.HTMLCanvasElement.prototype.getContext = function () {
         return new Proxy({}, {
@@ -233,11 +206,6 @@ async function boot(server, storage = {}, hash = "analyze") {
       window.HTMLMediaElement.prototype.load = function () {
         window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
       };
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
       window.confirm = (message) => {
         confirms.push(message);
         return window.__confirmAnswer !== false;
@@ -262,10 +230,6 @@ async function boot(server, storage = {}, hash = "analyze") {
         close() { this.closed = true; }
       };
     },
-  });
-  await new Promise((r) => {
-    if (dom.window.document.readyState === "complete") r();
-    else dom.window.addEventListener("load", () => r(), { once: true });
   });
   await drain();
   return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls };
