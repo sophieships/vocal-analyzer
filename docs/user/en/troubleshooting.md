@@ -12,8 +12,9 @@ analysis, or an unavailable tile.
 ## The pitch value looks extreme
 
 - **Far too low** (below ~50 Hz): the pitch tracker is probably
-  picking up creak or noise. Check the **pitch floor** setting — the
-  default 75 Hz is usually fine; drop to 60 Hz if you know you have
+  picking up creak or noise. Check the **pitch floor** setting (a
+  command-line option in the installed app; see
+  [Configuration](/docs/configuration)) — the default 75 Hz is usually fine; drop to 60 Hz if you know you have
   regular creak frames you want to keep, or raise it to 90 Hz to
   reject creak outright.
 - **Far too high** (above ~600 Hz): likely an octave-jump error,
@@ -39,10 +40,12 @@ The dashboard hides the value and shows a reason. Common causes:
   voice-quality pipeline. Rare; see the job-status error text on the
   dashboard.
 - **`sibilant_analysis_disabled`** — turned off in settings.
-- **`onnxruntime_not_available`** — install the neural extra:
-  `uv sync --extra neural`.
-- **`model_not_downloaded`** — the WeSpeaker model file has not been
-  fetched. See `docs/neural/wespeaker.md` in the repository.
+- **`model_not_installed`** — the browser version does not include
+  speaker similarity yet.
+- **`onnxruntime_not_available`** (installed app) — install the neural
+  extra: `uv sync --extra neural`.
+- **`model_not_downloaded`** (installed app) — the WeSpeaker model file
+  has not been fetched. See `docs/neural/wespeaker.md` in the repository.
 
 The full reason-code enumeration lives in
 [Methodology](/docs/methodology).
@@ -64,12 +67,14 @@ the metric is usable but less reliable than usual. Common reasons:
 
 ## The analysis is stuck
 
-- **Status has not changed for a while.** The dashboard polls the
-  backend every few seconds and shows the current stage. Whisper
-  transcription is the slowest step on CPU — a multi-minute
+- **Status has not changed for a while.** The dashboard shows the
+  current stage. In the browser version, the first analysis waits for
+  the analysis software to download, and the analysis stops if you close
+  the tab (the recording is kept; use **Retry**). In the installed app,
+  Whisper transcription is the slowest step on CPU — a multi-minute
   recording can take 5–10 minutes with the `medium` Whisper model.
-- **Status is stuck for more than 30 minutes.** The backend watchdog
-  flips stuck jobs to **error** at 30 minutes with a message
+- **Status is stuck for more than 30 minutes (installed app).** The
+  server marks stuck jobs as **error** at 30 minutes with a message
   suggesting a shorter recording or a smaller Whisper model. If you
   hit this, pick `tiny` or `base` and retry.
 - **Status shows "error" immediately.** The recording failed to
@@ -78,20 +83,20 @@ the metric is usable but less reliable than usual. Common reasons:
 ## Live microphone preview will not start
 
 - **The browser asks for permission every time.** Allow microphone
-  access for the exact origin you are using, such as
-  `http://127.0.0.1:8642`. If you switch between `localhost` and
-  `127.0.0.1`, the browser treats them as different sites.
+  access for the exact address you are using. In the installed app, if
+  you switch between `localhost` and `127.0.0.1`, the browser treats
+  them as different sites.
 - **Permission was denied.** Re-enable microphone access in browser
   site settings, then reload the dashboard and try **Live Mic** again.
 - **No microphone was found.** Check the operating-system input device,
   then restart the browser if a newly attached USB interface does not
   appear.
 - **AudioWorklet or WebSocket is unsupported.** Use a current desktop
-  browser. Live preview depends on both APIs; upload mode still works
-  without them.
-- **The realtime connection closes during Stop.** The final job may
-  still be running if it was already submitted. Check the dashboard
-  history before recording the same take again.
+  browser. Live preview depends on AudioWorklet, and the installed app
+  also on WebSocket; upload mode still works without them.
+- **The realtime connection closes during Stop (installed app).** The
+  final job may still be running if it was already submitted. Check the
+  dashboard history before recording the same take again.
 
 See [Live microphone preview](/docs/realtime) for the full lifecycle,
 storage, and live-vs-final explanation.
@@ -103,7 +108,8 @@ bound. If the Status tile reports dropped packets or the display lags:
 
 - close other CPU-heavy apps;
 - keep takes short while testing microphone placement;
-- prefer running the browser and server on the same machine;
+- in the installed app, prefer running the browser and server on the
+  same machine;
 - use upload mode for canonical analysis when the live preview is under
   load.
 
@@ -133,8 +139,13 @@ variable. But systematic, large jumps usually point to one of:
   enough distinct classes, or the transcript/alignment layer needed for
   timing was unavailable. These cards hide silently when empty rather
   than showing a placeholder.
-- **History sidebar empty:** the local storage layer may not be
-  writable. Check disk permissions on the platform-data directory.
+- **History sidebar empty:** in the browser version, check that you
+  opened the same web address as before (storage belongs to one
+  address), that you are not in a private window, and that the site's
+  data was not cleared; the app shows an error when the browser does not
+  allow it to store data. In the installed app, the local storage layer
+  may not be writable; check disk permissions on the platform-data
+  directory. See [Storage and privacy](/docs/storage-privacy).
 
 ## How to file a useful report
 

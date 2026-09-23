@@ -74,8 +74,8 @@ lower the input gain.
 
 Vocal Analyzer accepts uploads via the **Upload Audio** button in the
 header and supports `.wav`, `.mp3`, `.aiff`, `.aif`, and several other
-formats. Uploads up to 500 MB are allowed, but most voice recordings
-are well under 5 MB.
+formats. The installed app accepts uploads up to 500 MB, but most voice
+recordings are well under 5 MB.
 
 In-app recording is not part of the current web UI — use whatever
 recorder you prefer (QuickTime, Voice Memos, Audacity, OBS, etc.) and

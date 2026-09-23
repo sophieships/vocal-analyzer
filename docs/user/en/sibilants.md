@@ -90,9 +90,9 @@ The sidebar **Sibilant analysis** setting accepts three values:
   sibilant-like segments are found. Confidence caps at **moderate**.
 - **Word-gated** — runs the same spectral detector but only inside
   transcript words whose orthography suggests `/s/` or `/z/`. Requires
-  transcription to be enabled (the web UI runs Whisper automatically;
-  the CLI needs the `transcribe` extra and a `--sibilant-method
-  word_gated` flag). If aligned phone intervals are present, aligned
+  transcription, which only the installed app has (its web UI runs
+  Whisper automatically; the CLI needs the `transcribe` extra and a
+  `--sibilant-method word_gated` flag). If aligned phone intervals are present, aligned
   `/s/` and `/z/` phones take precedence over transcript-word windows.
   When both the timing layer and spectral detector agree on a segment,
   the tile confidence unlocks to **high** with a `word_gated` or

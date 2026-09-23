@@ -94,9 +94,9 @@ A canvas plots your **pitch** (amber) and **resonance / formant dispersion**
 bands shaded. A **Phrase / Full** control zooms between a moving phrase
 window and the whole recording. Click to seek; the player follows.
 
-When a transcript is available, a synced **transcript** strip renders below
-the timeline, with phrase-consistency chips highlighting how steady each
-phrase was.
+When a transcript is available (installed app only), a synced
+**transcript** strip renders below the timeline, with phrase-consistency
+chips highlighting how steady each phrase was.
 
 ## Metric patch-bays
 
