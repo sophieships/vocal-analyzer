@@ -1064,5 +1064,10 @@
       }
     ]
   },
-  "schema_version": 1
+  "schema_version": 1,
+  "session_headline_keys": [
+    "f0",
+    "formant_dispersion",
+    "pitch_expressiveness"
+  ]
 }

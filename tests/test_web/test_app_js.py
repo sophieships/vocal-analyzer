@@ -43,6 +43,7 @@ def test_compare_reads_method_versions_from_saved_analysis() -> None:
     script = f"""
       globalThis.window = globalThis;
       const recFormat = {{dateLabel: () => 'today'}};
+      const {{sessionHeadlines}} = require('./web/app/application/headlines.ts');
       window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
       {logic}

@@ -8,8 +8,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from tests.test_web import test_api
+from vocal_analyzer.web.dto.practice import PracticeRecordCreate
 
 client = test_api.client
 
@@ -80,3 +82,29 @@ def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatc
         text=True,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())
+
+
+@pytest.mark.parametrize(
+    "case", RULE_CASES["preferences_patch"], ids=lambda case: case["name"]
+)
+def test_preferences_patch_rules_match_shared_cases(client, tmp_path, monkeypatch, case):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    response = client.patch("/api/v1/preferences", json=case["patch"])
+    assert response.status_code == (200 if case["valid"] else 422), response.text
+
+
+@pytest.mark.parametrize(
+    "case", RULE_CASES["practice_record_create"], ids=lambda case: case["name"]
+)
+def test_practice_record_rules_match_shared_cases(case):
+    if case["valid"]:
+        PracticeRecordCreate.model_validate(case["record"])
+    else:
+        with pytest.raises(ValidationError):
+            PracticeRecordCreate.model_validate(case["record"])

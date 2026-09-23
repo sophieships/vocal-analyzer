@@ -2331,24 +2331,25 @@ function saveSummary() {
   let outcome: {linked: boolean; expired: boolean};
   submitAnalysis.then(function (resolved) {
     outcome = resolved;
+    // The band snapshotted when the take FINISHED (null when none was
+    // targeted) — not whatever Settings says by Save time — and its in-band
+    // score, which is null exactly when there is no band (the server accepts
+    // and stores the absence rather than a fabricated 0%).
+    const band = s.targetLow != null && s.targetHigh != null && s.summary.percentInTarget != null
+      ? {target_low: s.targetLow, target_high: s.targetHigh, percent_in_target: s.summary.percentInTarget}
+      : {target_low: null, target_high: null, percent_in_target: null};
     return application.createPracticeRecord({
         // Stable per recap: a retried Save re-sends this id so the server
         // no-ops the duplicate instead of writing a second row (#341).
         record_id: s.recordId,
         duration_seconds: s.duration,
-        // Null for a band-less take (no band to score against — the server
-        // accepts and stores the absence rather than a fabricated 0%).
-        percent_in_target: s.summary.percentInTarget,
+        ...band,
         exercise: s.exerciseTitle,
         exercise_id: s.exerciseId,
         exercise_adherence: s.exerciseAdherence,
         dispersion_estimator: "live_lpc_f1_f3_v1",
         median_pitch_hz: s.summary.medianPitch,
         median_dispersion_hz: s.summary.medianDispersion,
-        // The band snapshotted when the take FINISHED (null when none was
-        // targeted) — not whatever Settings says by Save time.
-        target_low: s.targetLow,
-        target_high: s.targetHigh,
         // Guided-session metadata (stage_kind/plan_id null in free practice;
         // feedback_mode always set — see finishSession's snapshot). The
         // self-rating is read now — the user set it in the recap before Save.
