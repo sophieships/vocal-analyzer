@@ -6,6 +6,12 @@ import { resolve, relative, sep } from 'node:path';
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_FILES = 20_000;
 
+// Paths that assembly writes or that Pages reserves; an application build must not contain them.
+export function isDeploymentPath(path) {
+  return ['release.json', 'delivery.json', 'revoked-releases.json', '_headers', '_worker.js', '_redirects', 'sources.html', 'sources.js', '404.html'].includes(path)
+    || /^(runtime|sources|functions|docs)\//.test(path);
+}
+
 export function localPath(root, name) {
   const path = resolve(root, name);
   if (!name || name.includes('\\') || name.startsWith('/') || relative(root, path).split(sep).includes('..')) {
