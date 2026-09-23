@@ -29,6 +29,7 @@ jobs:
     outputs:
       full: ${{ steps.filter.outputs.full }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -107,6 +108,9 @@ jobs:
       - name: Test browser application modules
         run: make web-test
 
+      - name: Check generated application contracts
+        run: make check-contracts
+
       - name: Check committed CSS bundle
         if: matrix.python-version == '3.11'
         run: make css-check
@@ -173,6 +177,23 @@ jobs:
           name: coverage-report
           path: coverage.xml
           retention-days: 30
+
+  browser-e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: node_modules/.bin/playwright install --with-deps chromium firefox webkit
+      - name: Test the assembled release in browsers
+        run: make web-e2e
 
   packaged-artifacts:
     needs: changes

@@ -592,7 +592,8 @@ def _build_metric_evidence(
         ``embedding_model_mismatch``, ``model_integrity_mismatch``,
         ``audio_too_short``, ``embedding_unusable``, or
         ``inference_failed``. See
-        :func:`_try_compute_speaker_similarity` for the gate order.
+        :func:`~vocal_analyzer.engine.neural.speaker_similarity.resolve_speaker_similarity`
+        for the gate order.
     """
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     low_snr = estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB
@@ -829,9 +830,11 @@ def analyze_workspace(
                 sibilants = outcome.result
                 sibilant_word_gated_reason = outcome.reason
     if speaker_similarity_outcome is None:
-        from vocal_analyzer.engine.native_inference import _try_compute_speaker_similarity
+        # native_inference loads enrollments and ONNX models, so it is left out
+        # of the browser bundle; browser callers always pass an outcome.
+        from vocal_analyzer.engine.native_inference import try_compute_speaker_similarity
 
-        speaker_similarity_outcome = _try_compute_speaker_similarity(
+        speaker_similarity_outcome = try_compute_speaker_similarity(
             sound, audio_info.sample_rate, config, speaker_embedding=speaker_embedding,
         )
     speaker_similarity, speaker_similarity_reason = speaker_similarity_outcome

@@ -28,6 +28,7 @@ for source in (
     args.model,
     root / "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
     root / "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
+    *sorted((Path(__file__).parent / "speaker-licenses").iterdir()),
 ):
     content = source.read_bytes()
     if len(content) > part_size:
@@ -76,12 +77,20 @@ for source in (
             "estimated_memory_bytes": 536870912,
             "licenses": [
                 {
-                    "title": "WeSpeaker Apache-2.0",
-                    "url": "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM",
+                    "title": "WeSpeaker VoxCeleb ResNet34-LM model: CC-BY-4.0",
+                    "url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+                },
+                {
+                    "title": "WeSpeaker model card and attribution",
+                    "url": "https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/tree/f0c48c298fd835726c27956a5d617bad7115627e",
                 },
                 {
                     "title": "ONNX Runtime MIT",
                     "url": "https://github.com/microsoft/onnxruntime/blob/v1.24.3/LICENSE",
+                },
+                {
+                    "title": "ONNX Runtime third-party notices",
+                    "url": "https://github.com/microsoft/onnxruntime/blob/v1.24.3/ThirdPartyNotices.txt",
                 },
             ],
         },

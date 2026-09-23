@@ -38,11 +38,11 @@ test('droppable bounded previews retain complete original recording at source ra
   assert.equal(next.droppedPackets, 9 - MAX_PREVIEW_CHUNKS);
   assert.equal(next.timestamp, 0.6);
   capture.stop(); await flush();
-  assert.equal(saved?.size, 44 + 16000 * 4);
+  assert.equal(saved?.size, 44 + 16000 * 2);
   const bytes = await saved!.arrayBuffer();
   assert.equal(new DataView(bytes).getUint32(24, true), 16000);
-  const samples = new Float32Array(bytes.slice(44));
-  assert.equal(samples[0], 0); assert.equal(samples[15999], Math.fround(0.9));
+  const samples = new Int16Array(bytes.slice(44));
+  assert.equal(samples[0], 0); assert.equal(samples[15999], 29490);
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'saved' });
 });
 
@@ -90,7 +90,7 @@ for (const [name, breakPreview] of previewFailures) {
     assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'stopped']);
     assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
     assert.equal(saves.length, 1); assert.equal(saves[0].mode, 'hold'); assert.equal(saves[0].label, 'Practice');
-    assert.equal(saves[0].file.size, 44 + 32000 * 4);
+    assert.equal(saves[0].file.size, 44 + 32000 * 2);
   });
 }
 
@@ -102,7 +102,7 @@ test('a live worker that stops responding keeps the recorded take', async () => 
     const interrupted = events.find(event => event.type === 'interrupted');
     assert.match(interrupted?.type === 'interrupted' ? interrupted.error.message : '', /stopped responding/);
     assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
-    assert.equal(saves[0].file.size, 44 + 32000 * 4);
+    assert.equal(saves[0].file.size, 44 + 32000 * 2);
   } finally { mock.timers.reset(); }
 });
 
@@ -115,13 +115,13 @@ test('the duration limit keeps audio up to the limit and saves it', async () => 
   assert.ok(interrupted?.type === 'interrupted');
   assert.equal(interrupted.error.code, 'RESOURCE_EXHAUSTED');
   assert.match(interrupted.error.message, /10-minute limit/);
-  assert.equal(saves[0].file.size, 44 + MAX_RECORDING_SECONDS * sampleRate * 4);
+  assert.equal(saves[0].file.size, 44 + MAX_RECORDING_SECONDS * sampleRate * 2);
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
 });
 
 test('the recording limit is the stated duration at 48 kHz and fits a backup artifact at any rate', () => {
   assert.equal(maxRecordingSamples(48000) / 48000, MAX_RECORDING_SECONDS);
-  assert.ok(44 + maxRecordingSamples(192000) * 4 <= ARCHIVE_LIMITS.artifactBytes);
+  assert.ok(44 + maxRecordingSamples(192000) * 2 <= ARCHIVE_LIMITS.artifactBytes);
 });
 
 test('a save failure on stop hands the take back for download', async () => {
@@ -131,9 +131,9 @@ test('a save failure on stop hands the take back for download', async () => {
   assert.ok(last?.type === 'error');
   assert.equal(last.error.code, 'STORAGE_QUOTA');
   assert.match(last.error.message, /could not be saved\. Browser storage is full\. Download the take/);
-  assert.equal(last.recording?.size, 44 + 32000 * 4);
-  const samples = new Float32Array((await last.recording!.arrayBuffer()).slice(44));
-  assert.equal(samples[31999], 0.25);
+  assert.equal(last.recording?.size, 44 + 32000 * 2);
+  const samples = new Int16Array((await last.recording!.arrayBuffer()).slice(44));
+  assert.equal(samples[31999], 8192);
 });
 
 test('a save failure after a preview failure hands the take back for download', async () => {
@@ -141,5 +141,5 @@ test('a save failure after a preview failure hands the take back for download', 
   twoSeconds(capture); worker.onerror!({} as ErrorEvent); await flush();
   assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'error']);
   const last = events.at(-1);
-  assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 4);
+  assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
 });
