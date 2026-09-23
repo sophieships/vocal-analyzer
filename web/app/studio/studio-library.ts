@@ -11,8 +11,8 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
  *
  * The Studio surface is a master–detail view: this module owns the master
  * (one row per saved session: name, date, duration, median pitch, active
- * highlight) and reports clicks to app.js, which owns the detail pane.
- * DOM is built with createElement/textContent (security hook). app.js calls
+ * highlight) and reports clicks to app.ts, which owns the detail pane.
+ * DOM is built with createElement/textContent (security hook). app.ts calls
  * init() once at boot and refresh()/setActive() as sessions change.
  */
 
@@ -55,11 +55,11 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     render();
   }
 
-  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
   // so the call sites below stay untouched.
 
   // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
-  // comes from the shared vaRecFormat module — same words as Home's rows.
+  // comes from the shared recordings-format.ts module — same words as Home's rows.
 
   function row(session: SessionSummary) {
     var meta = [];
@@ -85,7 +85,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       ],
     });
     // Delete lives beside the select target, not inside it (buttons cannot
-    // nest); app.js owns the confirm + DELETE + open-pane teardown.
+    // nest); app.ts owns the confirm + DELETE + open-pane teardown.
     var del = el("button", {
       class: "lib-row-del",
       text: "×",
@@ -131,7 +131,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
           : null,
       ],
     });
-    // Retry reuses the analyze go-signal (error→queued) via app.js, which owns
+    // Retry reuses the analyze go-signal (error→queued) via app.ts, which owns
     // the POST + progress subscription; the row is dropped optimistically on
     // success (removeErrored). While a retry is in flight (setBusy) both
     // controls disable, so a double-click can't race the first request into a
@@ -142,11 +142,11 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
       on: { click: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); } },
     }) : null;
-    // Delete reuses the session row's affordance + app.js's confirm → DELETE →
+    // Delete reuses the session row's affordance + app.ts's confirm → DELETE →
     // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
     // jobs. On an errored row it stays visible (no select target to hover
     // against — see .lib-row-errored .lib-row-del in app.css). The errored flag
-    // lets app.js pick accurate confirm copy (a failed analysis, not a session).
+    // lets app.ts pick accurate confirm copy (a failed analysis, not a session).
     var del = el("button", {
       class: "lib-row-del",
       text: "×",
@@ -256,8 +256,8 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
   }
 
   // Fill the Compare slot: suggest an A/B pair (B = the open session or the
-  // newest; A = the closest earlier take by duration — vaCompareLogic,
-  // node-tested) and hand it to app.js, which owns the deep link. The button
+  // newest; A = the closest earlier take by duration — compare-logic.ts,
+  // node-tested) and hand it to app.ts, which owns the deep link. The button
   // only renders when a pair actually exists, so it can't offer a dead end.
   function syncCompareSlot() {
     if (!host) return;
@@ -314,7 +314,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     delete state.busy[sessionId];
     var before = state.sessions.length + state.errored.length;
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
-    // Errored rows delete through this same path (app.js's shared onDelete), so
+    // Errored rows delete through this same path (app.ts's shared onDelete), so
     // prune them here too — a deleted failure must not linger if the reconciling
     // refresh transiently fails.
     state.errored = state.errored.filter(function (e) { return e.id !== sessionId; });
@@ -333,7 +333,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
   }
 
   // Mark an errored row's controls busy (disabled) while its retry/delete
-  // request is outstanding; app.js clears the flag on failure, and success
+  // request is outstanding; app.ts clears the flag on failure, and success
   // paths clear it via removeErrored/removeLocal.
   function setErroredBusy(jobId: string, busy: boolean) {
     if (!jobId) return;

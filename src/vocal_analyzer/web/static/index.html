@@ -73,7 +73,7 @@
   <button class="hidden" id="upload-btn" type="button">Upload</button>
   <input type="file" id="file-input" accept=".wav,.mp3,.aiff,.aif" hidden>
 
-  <!-- ░░ Home / Progress — rendered by home.js from the block registry ░░ -->
+  <!-- ░░ Home / Progress — rendered by home.ts from the block registry ░░ -->
   <div id="home-view" class="hidden"></div>
 
   <!-- Loading bar -->
@@ -216,7 +216,7 @@
     </aside>
 
     <!-- Studio library rail — the master list of saved sessions (rendered by
-         studio-library.js). The legacy sidebar above stays hidden on the
+         studio/studio-library.ts). The legacy sidebar above stays hidden on the
          redesigned shell; this rail replaces its history panel. -->
     <aside class="studio-library" id="studio-library" aria-label="Recording library"></aside>
 
@@ -301,10 +301,10 @@
         </button>
       </div>
 
-      <!-- Studio: verdict + key numbers + anchored perception spectrum (studio.js) -->
+      <!-- Studio: verdict + key numbers + anchored perception spectrum (studio/studio.ts) -->
       <div id="studio-top" class="hidden"></div>
 
-      <!-- Timeline — smoothed contours over a real Hz axis (timeline.js) -->
+      <!-- Timeline — smoothed contours over a real Hz axis (studio/timeline.ts) -->
       <div class="timeline-container hidden" id="timeline-container">
         <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
           <div>
@@ -331,11 +331,11 @@
 
       <!-- Main content: grouped patch-bay metrics + evidence legend + vowel charts -->
       <div class="main-content hidden" id="main-content">
-        <!-- studio.js renders the family patch-bays + evidence legend here -->
+        <!-- studio/studio.ts renders the family patch-bays + evidence legend here -->
         <div id="studio-bays"></div>
 
         <!-- Vowel space (F1 × F2) and per-vowel resonance bars — client-rendered
-             by vowel-charts.js from the per-vowel analysis data (no cards:
+             by studio/vowel-charts.ts from the per-vowel analysis data (no cards:
              rules + kickers + explanatory sublines, per the design system). -->
         <div class="vowel-charts-grid hidden" id="vowel-charts-grid">
           <section class="reveal rule pt-7 pb-9">
@@ -368,10 +368,10 @@
 
   </div><!-- /analyzer-view -->
 
-  <!-- ═══ Practice view — rendered by practice.js (feedback ring + live trace) ═══ -->
+  <!-- ═══ Practice view — rendered by practice.ts (feedback ring + live trace) ═══ -->
   <div id="practice-view" class="hidden"></div>
 
-  <!-- ═══ Settings view — rendered by settings.js (targets, gender coding, display prefs) ═══ -->
+  <!-- ═══ Settings view — rendered by settings.ts (targets, gender coding, display prefs) ═══ -->
   <div id="settings-view" class="hidden"></div>
 
   <!-- ═══ Benchmark dashboard view (dev-only — reachable via #benchmarks) ═══ -->

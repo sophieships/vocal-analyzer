@@ -1,4 +1,4 @@
-"""Node-driven unit tests for phrase-logic.js (phrase-consistency math).
+"""Node-driven unit tests for phrase-consistency-logic.ts (phrase-consistency math).
 
 Pins the pure logic behind the Studio phrase chips: splitting a pitch contour
 into phrases at long unvoiced gaps, the per-phrase share of voiced time inside

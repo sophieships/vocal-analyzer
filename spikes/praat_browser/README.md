@@ -26,8 +26,10 @@ warnings, summary, settings, method versions, frame counts and missingness match
 Speech CPPS differs by 0.01 dB, per-vowel aggregate F3 by 0.1 Hz, and serialized
 speech formant values by up to 15.6 Hz. Displayed values reflect these differences.
 
-[The numerical investigation](numerics/REPORT.md) reproduced native FMA versus
-WASM separate multiply/add frame times. Last-bit time differences move selected
+The native oracle for this run was arm64 macOS. [The numerical
+investigation](numerics/REPORT.md) reproduced native arm64 FMA versus WASM
+separate multiply/add frame times. Native x86_64 matches the WASM build exactly
+on the parity fixtures ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Last-bit time differences move selected
 analysis windows by one sample. All substantive raw formant differences and
 power-cepstrogram column differences match the predicted window shifts. The
 investigation used an earlier owned build with the same engine versions; its
@@ -78,5 +80,9 @@ Cross-browser and physical-device coverage, longer recordings, interruption,
 cancellation, storage, offline installation and optional inference extend this
 proof as their owning product issues land. The comparator rejects mismatched
 versions, aggregate regressions, structural/missingness differences, and changed
-evidence, warnings, summaries, settings or method versions. Raw-track deltas remain
+displayed metrics, evidence, warnings, summaries, settings or method versions. It
+also rejects a native oracle that does not run on the reference architecture declared
+in `web/browser-runtime/runtime.lock.json`, so a comparison run on an arm64 Mac
+records its deltas but fails. Its output's `gate` object records the result, the
+failures and the oracle's architecture and versions. Raw-track deltas remain
 visible evidence for the scientific release gate.

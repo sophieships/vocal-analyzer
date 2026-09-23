@@ -62,15 +62,16 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
   }
   let unsubscribe: (() => void) | undefined;
-  void ready.then(({store}) => {
+  // Operations reject with the same context error; this reports failures of the startup work itself.
+  ready.then(async ({store}) => {
     if (closed) return;
-    void store.listJobs().then(jobs => {for (const job of jobs) if (job.status === 'queued') void run(job.id);});
     unsubscribe = store.subscribe(change => {
       if (change.kind === 'jobs') {
         for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
       }
     });
-  }, () => {});
+    for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
+  }).catch(error => console.error('The browser application could not start its saved analysis queue.', error));
 
   async function run(id: string): Promise<void> {
     if (active.has(id) || closed) return;
@@ -106,14 +107,15 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       };
       const saved = await store.completeJob(id, generation, owner, session);
       if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
-      if (!saved && !controller.signal.aborted) emit(id, {type: 'error', error: {code: 'CLAIM_EXPIRED', message: 'This analysis no longer owns the recording. Retry the saved recording.'}});
+      if (!saved) await publish(id);
     } catch (error) {
       if (ctx && claim) {
-        try { await ctx.store.failJob(id, claim.generation, owner, failure(error)); }
+        try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }
         catch (saveError) { emit(id, { type: 'error', error: failure(saveError) }); }
       } else emit(id, { type: 'error', error: failure(error) });
     } finally {
       clearInterval(heartbeat);
+      await claim?.release();
       active.delete(id);
       progress.delete(id);
     }
@@ -127,9 +129,19 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const id = crypto.randomUUID();
     const timestamp = new Date().toISOString();
     await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings}, error: null}, file,
-      {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: await operations.getPreferences()}, runtime: identity, models: models ?? []});
+      {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: (await readPreferences()).value}, runtime: identity, models: models ?? []});
     if (mode === 'queued') void run(id);
     return {job_id: id};
+  }
+  /**
+   * Reads preferences without changing the revision that `patchPreferences` checks. Only the
+   * public `getPreferences` and a successful patch set that revision, so a write is accepted only
+   * when it is based on the latest preferences the caller has read. Reads made for targets,
+   * exercises, reports or job provenance must not mark a stale edit form as current.
+   */
+  async function readPreferences() {
+    const snapshot = await (await contextForUse()).store.getPreferences();
+    return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
   function audioArtifact(blob: Blob): AudioArtifact {
     const url = URL.createObjectURL(blob);
@@ -156,9 +168,9 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, optional: (await operations.getConfig()).capabilities}; },
     async getPreferences() {
-      const snapshot = await (await contextForUse()).store.getPreferences();
+      const {snapshot, value} = await readPreferences();
       revision = snapshot.revision;
-      return {...structuredClone(defaults.preferences), ...snapshot.value};
+      return value;
     },
     async patchPreferences(patch) {
       validatePreferencesPatch(patch);
@@ -169,11 +181,11 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async getTargets() {
       const ctx = await contextForUse();
-      return (await ctx.metadata(await operations.getConfig(), await operations.getPreferences())).targets;
+      return (await ctx.metadata(await operations.getConfig(), (await readPreferences()).value)).targets;
     },
     async getExercises() {
       const ctx = await contextForUse();
-      return (await ctx.metadata(await operations.getConfig(), await operations.getPreferences())).exercises;
+      return (await ctx.metadata(await operations.getConfig(), (await readPreferences()).value)).exercises;
     },
     async listSessions() {
       const {store} = await contextForUse();
@@ -191,7 +203,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getSession(id) {
       const ctx = await contextForUse();
       const session = await ctx.store.getSession(id);
-      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: await operations.getPreferences()})};
+      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },

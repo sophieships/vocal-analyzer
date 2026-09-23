@@ -1,5 +1,5 @@
-"""Static wiring coverage for the phrase-consistency chips (phrase-consistency.js
-+ app.js). The DOM render + pure math are covered by test_phrase_consistency_dom.py
+"""Static wiring coverage for the phrase-consistency chips (phrase-consistency.ts
++ studio/app.ts). The DOM render + pure math are covered by test_phrase_consistency_dom.py
 and test_phrase_logic_js.py; these source assertions pin the additive mount and
 the render/clear wiring in the result pipeline."""
 

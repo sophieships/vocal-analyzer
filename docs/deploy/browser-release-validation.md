@@ -34,10 +34,29 @@ The matrix writes browser reports, network requests, screenshots, execution logs
 comparisons, and a compact `matrix.json`. A timeout preserves observed stages in
 `progress.json`. It exits unsuccessfully when a browser cannot complete, an
 expected rejection changes, versions differ, an existing aggregate metric
-tolerance is exceeded, timeline missingness differs, or evidence, warnings,
-summary, settings, or method versions differ. Track-value deltas remain diagnostic;
-this work introduces no new numerical acceptance thresholds. Timestamp and
-measurement deltas have separate fields to avoid mixing seconds and Hz.
+tolerance is exceeded, aggregate or timeline missingness differs, frame counts
+differ, or displayed metrics, evidence, warnings, summary, settings, or method
+versions differ. Track-value deltas remain diagnostic; this work introduces no new
+numerical acceptance thresholds. Timestamp and measurement deltas have separate
+fields to avoid mixing seconds and Hz.
+
+The native oracle must run on the reference architecture declared as
+`parity.reference_architecture` in `web/browser-runtime/runtime.lock.json`
+(x86_64). Native x86_64 matches the WASM build exactly, while the arm64 macOS
+Parselmouth wheel uses fused multiply-add and differs
+([#616](https://github.com/sophieships/vocal-analyzer/issues/616)). Each
+`comparison.json` records the oracle's architecture and Python, NumPy, Parselmouth
+and Praat versions under `gate.native_oracle`, with the gate result and its
+failures under `gate`. On another architecture, such as an arm64 Mac, the
+comparison is still written but the gate fails.
+
+The **Browser acoustic runtime** workflow is the release gate. It runs Chromium
+against a native oracle on the x86_64 CI runner whenever the runtime recipe, the
+parity harness, the analysis modules bundled into `application.zip`, or the
+aggregate tolerances change, and fails when `compare.py` fails. The Pages release
+workflow accepts only a run whose `comparison.json` reports a passed gate for the
+declared reference architecture. Firefox and WebKit parity are not yet part of CI
+([#603](https://github.com/sophieships/vocal-analyzer/issues/603)).
 
 Positive fixtures require populated finite pitch, HNR, CPPS, jitter, and shimmer,
 plus nonempty pitch, formant, and intensity tracks. Repeated speech must reproduce
@@ -56,26 +75,34 @@ and passed all six binding-operation checks.
 | Playwright Firefox | 153.0 | 0 | 1 |
 | Playwright WebKit | 26.5 | 0 | 1 |
 
-All three fail the exact missingness gate at the same fixed-pitch speech frame.
+All three fail the exact missingness gate against the native arm64 macOS
+reference at the same fixed-pitch speech frame.
 All aggregate metrics remain within existing benchmark tolerances. Evidence,
 warnings, summaries, settings, and method versions match native results. The
 complete browser report payloads are identical across the three engines after
 excluding the analysis timestamp and elapsed-time provenance. The longer Firefox run completed with the
 explicit 900000 ms harness deadline; its earlier timeout was a runner deadline.
-See `spikes/praat_browser/release-evidence.json` for per-metric maximum deltas,
-separate timestamp/measurement deltas, exact versions, runtime hashes, and gate
-results. Recorded WASM linear-memory capacity reached 238223360 bytes in each
+The generated comparison files of this macOS run were not kept. Recorded WASM
+linear-memory capacity reached 238223360 bytes in each
 engine; this value describes the linear-memory buffer rather than process RSS.
 
 With `adaptive_pitch=false`, zero-based formant frame 396 is serialized at 2.5025 s.
-Native Praat evaluates its raw timestamp as 2.5025; WASM evaluates it as
+The native reference for this matrix ran on arm64 macOS. There, Praat evaluates the
+frame's raw timestamp as 2.5025; the browser WASM build evaluates it as
 2.5024999999999995. The nearest voiced pitch timestamp is exactly 2.4825 on both.
 The two distances are 0.020000000000000018 and 0.019999999999999574 seconds. They
-straddle `is_near_voiced_time`'s existing inclusive 0.02-second boundary, producing
-three null formants natively and three measurements in WASM. The diagnostic
+straddle `is_near_voiced_time`'s inclusive 0.02-second boundary, producing three
+null formants on arm64 and three measurements in WASM. The diagnostic
 `spikes/praat_browser/numerics/voicing.py` and adjacent summary preserve the exact
-floating-point values. This extends the previously documented fused arithmetic
-and Praat frame-grid difference into a visible missingness decision.
+floating-point values.
+
+The difference comes from the native arm64 build, not from WASM. The arm64 macOS
+Parselmouth 0.4.7 wheel uses fused multiply-add (FMA). Native x86_64 with the same
+Parselmouth, Praat and NumPy versions produces output identical to the browser WASM
+build on all 17 parity fixtures: no aggregate or track deltas and no missingness
+mismatches ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). The
+mismatch above is therefore a difference between native arm64 macOS and the other
+measured builds (native x86_64 and WASM). Native arm64 Linux has not been measured.
 
 To rerun this focused diagnostic, prepare a separate harness directory with the
 command above, replace its `suite.py` with `numerics/voicing.py`, run that script
@@ -83,12 +110,17 @@ natively, and run `node spikes/praat_browser/run.cjs SITE OUTPUT BROWSER`. Compa
 the native JSON with the browser JSON's `result` field. The diagnostic observes
 the production gate; it contains no acceptance allowance.
 
-The release gate remains failing for this setting. A common, explicitly specified
-time-grid and boundary convention across native and browser implementations is a
-candidate fix requiring a scientific method-version decision, native regression
-coverage, and validation across representative recordings. A controlled native
-build with contraction disabled can further isolate compiler attribution. A
-single recording does not justify an epsilon or a new track tolerance.
+The release gate remains failing for this setting against the arm64 reference.
+The fix tracked in [#595](https://github.com/sophieships/vocal-analyzer/issues/595)
+makes the 0.02-second boundary comparison exact, so that arm64, x86_64 and WASM
+agree; it is a method change and needs a method version, benchmarks and a re-bless.
+The runtime build flag `-ffp-contract=off` does not change the browser output: the
+runtime built with it produced identical results on all 17 fixtures, because
+WebAssembly has no FMA instruction. It is kept for build provenance and is not a
+parity fix. Enforcing the gate in CI against a declared reference architecture is
+[#596](https://github.com/sophieships/vocal-analyzer/issues/596). The results above
+were produced with a runtime built before that flag change; rebuilding the evidence
+from the current commit is [#603](https://github.com/sophieships/vocal-analyzer/issues/603).
 
 ## Scope of evidence
 

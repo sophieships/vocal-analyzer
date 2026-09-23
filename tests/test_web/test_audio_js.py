@@ -1,4 +1,4 @@
-"""Targeted regression tests for audio.js error-handling behavior."""
+"""Targeted regression tests for audio.ts error-handling behavior."""
 
 from __future__ import annotations
 

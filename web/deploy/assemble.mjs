@@ -102,7 +102,7 @@ await writeFile(resolve(output, 'sources.html'), `<!doctype html><html lang="en"
 ${commands}
 cat ${parts.map(part => part.url.split('/').at(-1)).join(' ')} &gt; corresponding-source.tar.gz
 printf '%s  %s\\n' '${manifest.source.sha256}' corresponding-source.tar.gz | shasum -a 256 -c -
-tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul><script src="/sources.js"></script></html>\n`);
+tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><h3>Acoustic runtime</h3><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul><h3>Web application</h3><ul>${appFiles.filter(file => file.path.startsWith('licenses/')).map(file => `<li><a href="/${file.path}">${file.path}</a></li>`).join('\n')}</ul><script src="/sources.js"></script></html>\n`);
 await writeFile(resolve(output, 'sources.js'), "document.getElementById('origin').textContent = location.origin;\n");
 await writeFile(resolve(output, '404.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found</title><h1>Page not found</h1><p>There is no page at this address. <a href="/">Open Vocal Analyzer</a> · <a href="/sources">Source and licenses</a></p></html>\n`);
 // Only the Pyodide worker imports blob: modules (runtime.ts loads the verified Pyodide loader

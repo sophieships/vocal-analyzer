@@ -2413,7 +2413,7 @@
     },
     "/api/v1/preferences": {
       "get": {
-        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.js store fetches this once on boot and caches it.",
+        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.ts store fetches this once on boot and caches it.",
         "operationId": "get_preferences_api_v1_preferences_get",
         "responses": {
           "200": {
