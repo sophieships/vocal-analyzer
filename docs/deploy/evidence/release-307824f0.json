@@ -1,0 +1,729 @@
+{
+  "release_commit": "307824f0072564a9cf08ef1105591fc0a660e6d1",
+  "evidence_commit_changes_code": false,
+  "runtime_run": "35830493677",
+  "pages_run": "35831782489",
+  "runtime_id": "parselmouth-0.4.7-pyodide-0.29.5-r1-faab8e3092c8410a",
+  "runtime_manifest_sha256": "1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500",
+  "parselmouth_wheel_sha256": "9e64c286576060f69eed2bae0f61f71e29445c5c6b5546ce88c5e0d66654d7d7",
+  "application_zip_sha256": "00a2766547ce9e9dca3eeeb038fe015e0ed7ff358ea1a88e5cb562afdca8c165",
+  "corresponding_source_sha256": "cf7d9ba2ee63650a2c720aa6681fd9469cc32d78ad5038939600f15228daa809",
+  "pages_release_id": "4d9a89397affa679a7562901889e03ff56b0a8daf7db950d0b2b164f60978b2b",
+  "runtime_build": {
+    "host": "Linux-x86_64-glibc-2.39",
+    "runner": null
+  },
+  "checks": {
+    "release_serves_runtime_artifact": {
+      "passed": true,
+      "common_files": 80,
+      "differing": []
+    },
+    "parity_gate": {
+      "architecture": "Linux x86_64 (CI)",
+      "native_oracle": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "architecture": "x86_64",
+        "system": "Linux"
+      },
+      "passed": true,
+      "browsers": {
+        "chromium": {
+          "version": "145.0.7632.6",
+          "gate_passed": true,
+          "fixtures": 22,
+          "metric_comparisons": 620,
+          "metric_nonzero_deltas": 0
+        },
+        "firefox": {
+          "version": "146.0.1",
+          "gate_passed": true,
+          "fixtures": 22,
+          "metric_comparisons": 620,
+          "metric_nonzero_deltas": 0
+        },
+        "webkit": {
+          "version": "26.0",
+          "gate_passed": true,
+          "fixtures": 22,
+          "metric_comparisons": 620,
+          "metric_nonzero_deltas": 0
+        }
+      }
+    },
+    "playwright_runtime_proof": {
+      "architecture": "macOS 27.0 (26A428) arm64",
+      "playwright": "1.58.2",
+      "browsers": {
+        "chromium": "145.0.7632.6",
+        "firefox": "146.0.1"
+      },
+      "muted": true,
+      "summary": "17 passed (4.6m), 1 failed (6 workers)",
+      "serial_reruns": [
+        "firefox packages.spec.mjs: 1 of 2 tests failed in the full run (status stayed Installed after Remove package for 120 s); serial re-run: 2 passed"
+      ],
+      "items": {
+        "upload -> report -> save -> reload/playback": {
+          "spec": "tests/e2e/runtime/analysis.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "synthetic mic -> Practice save": {
+          "spec": "tests/e2e/runtime/practice.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "backup": {
+          "spec": "tests/e2e/runtime/backup.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "multi-tab": {
+          "spec": "tests/e2e/runtime/multi-tab.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "offline reload": {
+          "spec": "tests/e2e/runtime/offline.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "update N -> N+1": {
+          "spec": "tests/e2e/runtime/update.spec.mjs",
+          "chromium": "pass",
+          "firefox": "pass"
+        },
+        "package install/remove": {
+          "spec": "tests/e2e/runtime/packages.spec.mjs",
+          "chromium": "pass",
+          "firefox": "1 of 2 tests failed in the full run (status stayed Installed after Remove package for 120 s); serial re-run: 2 passed"
+        }
+      }
+    }
+  },
+  "devices": {
+    "real_safari_macos": "Real Safari: pending (lead)",
+    "playwright_webkit_linux": "parity harness gate passed; application cannot start (no navigator.storage)",
+    "playwright_webkit_macos": "application cannot start (navigator.storage.getDirectory() rejected with UnknownError)",
+    "physical_ios": "not tested for the first release",
+    "physical_android": "not tested for the first release"
+  },
+  "predecessor": "candidate a4a3ecca was rebuilt after the pre-publication audit; fixes in #650/#652 and #647/#649",
+  "cloudflare_pages_local_runtime": "wrangler@4.136.1 pages dev on the Pages artifact; node web/deploy/check.mjs --url http://127.0.0.1:8789 verified 153 assets and the corresponding source (run by the lead)",
+  "security_audit": "pre-publication audit of the a4a3ecca artifact found no secrets, personal data, third-party requests or email addresses in HTML; should-fix items fixed in #652 and #649",
+  "reproducibility": {
+    "compared_runs": [
+      "35812879599",
+      "35825765861"
+    ],
+    "runners": [
+      "vocal-1",
+      "vocal-1"
+    ],
+    "byte_for_byte_reproducible": false,
+    "differing_distribution_files": [
+      "SHA256SUMS",
+      "application.zip",
+      "build-record.json",
+      "corresponding-source.tar.gz",
+      "manifest.json",
+      "praat_parselmouth-0.4.7-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+    ],
+    "build_record_differing_keys": [
+      "wheel_sha256"
+    ],
+    "wheel_sha256": [
+      "a7df6763186d96d95daf50a72ee7085aa4282e55f0c36ab80c23ccc2486bb6af",
+      "bffdd59169c8f77cddd268a70cdf9c4be2315604ddee3e8dcc0f1e87f51b1055"
+    ],
+    "differing_wheel_members": [
+      "parselmouth.cpython-313-wasm32-emscripten.so",
+      "praat_parselmouth-0.4.7.dist-info/RECORD"
+    ],
+    "parselmouth_so": {
+      "size_bytes": 30052434,
+      "same_size": true,
+      "differing_bytes": 640,
+      "regions": 62,
+      "functions_with_differences": 15,
+      "changed_instruction_kinds": [
+        "call 11 <env.__cxa_allocate_exception>",
+        "delegate N",
+        "i32.const 1",
+        "local.set N",
+        "try"
+      ],
+      "classification": "placement of exception-handling try/delegate blocks around __cxa_allocate_exception calls; other instructions identical"
+    },
+    "expected_differences": "application.zip and corresponding-source.tar.gz differ because the commits differ"
+  },
+  "reproducibility_final_build": {
+    "build-a-35812879599": {
+      "byte_for_byte_reproducible": false,
+      "differing_distribution_files": [
+        "SHA256SUMS",
+        "application.zip",
+        "build-record.json",
+        "corresponding-source.tar.gz",
+        "manifest.json",
+        "praat_parselmouth-0.4.7-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+      ],
+      "differing_wheel_members": [
+        "parselmouth.cpython-313-wasm32-emscripten.so",
+        "praat_parselmouth-0.4.7.dist-info/RECORD"
+      ],
+      "parselmouth_so": {
+        "sizes": [
+          30052434,
+          30052434
+        ],
+        "differing_bytes": 389,
+        "regions": 37,
+        "functions_with_differences": 11,
+        "changed_instruction_kinds": [
+          "call 11 <env.__cxa_allocate_exception>",
+          "delegate N",
+          "i32.const 1",
+          "local.set N",
+          "try"
+        ]
+      },
+      "build_record": {
+        "flags_equal_raw": {
+          "compile_flags": false,
+          "link_flags": false
+        },
+        "flags_equal_after_normalizing_work_directory": true,
+        "other_keys_equal": {
+          "build_environment": false,
+          "compiler": true,
+          "host": false,
+          "host_python": true,
+          "lock_sha256": true,
+          "wheel_sha256": false
+        }
+      }
+    },
+    "build-b-35825765861": {
+      "byte_for_byte_reproducible": false,
+      "differing_distribution_files": [
+        "SHA256SUMS",
+        "build-record.json",
+        "corresponding-source.tar.gz",
+        "manifest.json",
+        "praat_parselmouth-0.4.7-cp313-cp313-pyemscripten_2025_0_wasm32.whl"
+      ],
+      "differing_wheel_members": [
+        "parselmouth.cpython-313-wasm32-emscripten.so",
+        "praat_parselmouth-0.4.7.dist-info/RECORD"
+      ],
+      "parselmouth_so": {
+        "sizes": [
+          30052434,
+          30052434
+        ],
+        "differing_bytes": 391,
+        "regions": 39,
+        "functions_with_differences": 16,
+        "changed_instruction_kinds": [
+          "call 11 <env.__cxa_allocate_exception>",
+          "delegate N",
+          "i32.const 1",
+          "local.set N",
+          "try"
+        ]
+      },
+      "build_record": {
+        "flags_equal_raw": {
+          "compile_flags": false,
+          "link_flags": false
+        },
+        "flags_equal_after_normalizing_work_directory": true,
+        "other_keys_equal": {
+          "build_environment": false,
+          "compiler": true,
+          "host": false,
+          "host_python": true,
+          "lock_sha256": true,
+          "wheel_sha256": false
+        }
+      }
+    }
+  },
+  "machine_string_scan": {
+    "patterns": [
+      "/home/",
+      "/Users/",
+      "actions-runner",
+      "vocal-1",
+      "vocal-2"
+    ],
+    "scanned": {
+      "files": 154,
+      "archive_members": 19243
+    },
+    "hits_by_pattern": {
+      "/home/": 1152,
+      "/Users/": 65,
+      "actions-runner": 0,
+      "vocal-1": 0,
+      "vocal-2": 0
+    },
+    "hits": [
+      {
+        "where": "assets/pyodide-worker/acoustic.worker-CgpZMV1w.js",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "assets/speaker.worker-tvnNK0q8.js",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/praat_parselmouth-0.4.7-cp313-cp313-pyemscripten_2025_0_wasm32.whl!parselmouth.cpython-313-wasm32-emscripten.so",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl!numpy/__config__.py",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl!numpy/lib/_datasource.py",
+        "pattern": "/home/",
+        "count": 12
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl!numpy/lib/_utils_impl.py",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/pyodide/pyodide.asm.js",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "runtime/1c1ef345ba059f5f6308a8445981cb5a4589c5c9c79761d476f08a352a945500/pyodide/pyodide.mjs",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/.circleci/config.yml",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/.devcontainer/setup.sh",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/neps/_static/dtype_hierarchy.svg",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/neps/nep-0012-missing-data.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/source/building/distutils_equivalents.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/source/f2py/code/results/run_main_session.dat",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/source/reference/distutils.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/doc/source/reference/simd/log_example.txt",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/numpy/distutils/misc_util.py",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/numpy/distutils/tests/test_npy_pkg_config.py",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/numpy/lib/_datasource.py",
+        "pattern": "/home/",
+        "count": 12
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/numpy/lib/_utils_impl.py",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/ci/ciimage/arch/install.sh",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/docs/markdown/Configuring-a-build-directory.md",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/docs/markdown/Quick-guide.md",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/docs/markdown/Tutorial.md",
+        "pattern": "/home/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/docs/yaml/functions/include_directories.yaml",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/graphics/wrap_logo.svg",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/mesonbuild/dependencies/pkgconfig.py",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/packaging/createpkg.py",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/tools/build_website.py",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/unittests/internaltests.py",
+        "pattern": "/home/",
+        "count": 12
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/docs/images/logo-full.svg",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/docs/images/logo.svg",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/docs/installation.rst",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/README.md",
+        "pattern": "/home/",
+        "count": 5
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/README.md",
+        "pattern": "/Users/",
+        "count": 3
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/dwtools/praat_David_init.cpp",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/external/espeak/create_espeak_ng_FileInMemorySet.cpp",
+        "pattern": "/home/",
+        "count": 244
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/external/espeak/espeak_io.h",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/external/espeak/espeak_ng_data_to_code.praat",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/external/gsl/flatten_gsl.py",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/fon/manual_ExperimentMFC.cpp",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/fon/manual_Fon.cpp",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/fon/manual_Fon.cpp",
+        "pattern": "/Users/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/fon/manual_Script.cpp",
+        "pattern": "/home/",
+        "count": 7
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/fon/manual_Script.cpp",
+        "pattern": "/Users/",
+        "count": 12
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/melder/STRVEC.cpp",
+        "pattern": "/Users/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/sys/praat.cpp",
+        "pattern": "/home/",
+        "count": 11
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/sys/praat.cpp",
+        "pattern": "/Users/",
+        "count": 8
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/parselmouth.tar!praat_parselmouth-0.4.7/praat/sys/sendpraat.c",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/platformdirs_source.tar!platformdirs-4.11.12/tests/test_unix.py",
+        "pattern": "/home/",
+        "count": 30
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/platformdirs_source.tar!platformdirs-4.11.12/tests/test_windows.py",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/pyodide_source.tar!pyodide-0.29.5/docs/project/changelog.md",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/pyodide_source.tar!pyodide-0.29.5/docs/project/deprecation-timeline.md",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/pyodide_source.tar!pyodide-0.29.5/src/js/pyodide.ts",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/pyodide_source.tar!pyodide-0.29.5/src/templates/python_cli_entry.mjs",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/pyodide_source.tar!pyodide-0.29.5/src/tests/test_pyodide_http.py",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/data/python3.13.abi",
+        "pattern": "/home/",
+        "count": 144
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/howto/gdb_helpers.rst",
+        "pattern": "/home/",
+        "count": 10
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/howto/logging-cookbook.rst",
+        "pattern": "/home/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/configparser.rst",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/faulthandler.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/gzip.rst",
+        "pattern": "/home/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/importlib.metadata.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/os.path.rst",
+        "pattern": "/home/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/os.path.rst",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/pathlib.rst",
+        "pattern": "/home/",
+        "count": 10
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/pathlib.rst",
+        "pattern": "/Users/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/shutil.rst",
+        "pattern": "/Users/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/site.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/library/sysconfig.rst",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/tutorial/appendix.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/tutorial/venv.rst",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/whatsnew/3.13.rst",
+        "pattern": "/home/",
+        "count": 6
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/whatsnew/3.2.rst",
+        "pattern": "/home/",
+        "count": 2
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/whatsnew/3.2.rst",
+        "pattern": "/Users/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Doc/whatsnew/3.3.rst",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/ensurepip/_bundled/pip-24.3.1-py3-none-any.whl!pip/_internal/utils/urls.py",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/idlelib/idle_test/test_config.py",
+        "pattern": "/home/",
+        "count": 5
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/configdata/cfgparser.2",
+        "pattern": "/home/",
+        "count": 3
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/pstats.pck",
+        "pattern": "/home/",
+        "count": 510
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_bz2.py",
+        "pattern": "/home/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_genericpath.py",
+        "pattern": "/home/",
+        "count": 18
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_getpath.py",
+        "pattern": "/home/",
+        "count": 26
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_ntpath.py",
+        "pattern": "/home/",
+        "count": 6
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_pathlib/test_pathlib.py",
+        "pattern": "/Users/",
+        "count": 3
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/test_posixpath.py",
+        "pattern": "/home/",
+        "count": 6
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Mac/README.rst",
+        "pattern": "/Users/",
+        "count": 4
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Misc/NEWS",
+        "pattern": "/Users/",
+        "count": 1
+      },
+      {
+        "where": "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Tools/gdb/libpython.py",
+        "pattern": "/home/",
+        "count": 1
+      }
+    ],
+    "nested_archives_not_opened": [
+      "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/test cases/common/153 wrap file should not failed/subprojects/packagecache/zlib-1.2.8-8-wrap.zip",
+      "sources (joined parts).tar.gz!upstream/numpy_source.tar!numpy-2.2.5/vendored-meson/meson/test cases/common/153 wrap file should not failed/subprojects/packagecache/zlib-1.2.8.tar.gz",
+      "sources (joined parts).tar.gz!upstream/python_source.tar!Python-3.13.2/Lib/test/archivetestdata/recursion.tar"
+    ]
+  }
+}

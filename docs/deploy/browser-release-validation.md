@@ -166,5 +166,5 @@ only. These acoustic fixtures also do not establish long-session memory limits,
 real microphone capture, persistence/reload behavior, or final-application offline
 and network-privacy behavior. The integrated application must receive separate
 lifecycle and deployment-artifact checks before release.
-The first release candidate's checks are recorded in
-[evidence/release-a4a3ecca.md](evidence/release-a4a3ecca.md).
+The first release's checks are recorded in
+[evidence/release-307824f0.md](evidence/release-307824f0.md).
