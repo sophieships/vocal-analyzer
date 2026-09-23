@@ -7,6 +7,15 @@ on:
         description: Successful Browser acoustic runtime run for this exact commit
         required: true
         type: string
+      live_origin:
+        description: HTTPS origin serving the release that is live now (its runtime stays published for one more release)
+        required: false
+        type: string
+      first_release:
+        description: No release is live yet (leave live_origin empty)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +28,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RUNTIME_RUN_ID: ${{ inputs.runtime_run_id }}
+      LIVE_ORIGIN: ${{ inputs.live_origin }}
+      FIRST_RELEASE: ${{ inputs.first_release }}
       VITE_APPLICATION_MODE: browser
     steps:
       - uses: actions/checkout@v6
@@ -64,9 +75,22 @@ jobs:
           node --test tests/test_web/pages-release.test.mjs
           npm run build
           make docs
+      # Tabs of the live release keep installing its runtime from this deployment, so the new
+      # release carries it forward from a verified copy of the live origin, the only record of
+      # what is deployed.
       - name: Assemble and validate the immutable release
         run: |
-          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release"
+          if [[ "$FIRST_RELEASE" == true && -z "$LIVE_ORIGIN" ]]; then
+            echo "First release: no previous runtime to carry forward."
+            previous=()
+          elif [[ "$FIRST_RELEASE" == false && -n "$LIVE_ORIGIN" ]]; then
+            node web/deploy/check.mjs --url "$LIVE_ORIGIN" --save "$RUNNER_TEMP/live-release"
+            previous=(--previous-release "$RUNNER_TEMP/live-release")
+          else
+            echo "::error::Set live_origin to the origin serving the live release, or set first_release when no release is live (not both)."
+            exit 1
+          fi
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release" "${previous[@]}"
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@v7
         with:
