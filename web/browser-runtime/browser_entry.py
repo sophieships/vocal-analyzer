@@ -85,10 +85,6 @@ def analyze_json(encoded, progress, cancelled):
             ),
             speaker_embedding=_embedding(request.get("speakerEmbedding")),
             reference_embedding=_embedding(request.get("referenceEmbedding")),
-            transcript_status={
-                "state": "unavailable",
-                "message": "Transcription model is not installed.",
-            },
             alignment_backend=alignment_backend,
             alignment_language=alignment_language,
             progress=progress,

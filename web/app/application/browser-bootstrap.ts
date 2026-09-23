@@ -60,7 +60,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   const closed = () => new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
   // The release names its runtime by manifest hash. An installed package with the same identity
   // but other contents, or one that no longer verifies, is installed again.
-  async function acquireRuntime(): Promise<PackageLease> {
+  async function acquireRuntime(download: boolean): Promise<PackageLease> {
     try {
       const lease = await packages.acquire(release.runtimeId);
       if (lease.manifestSha256 === release.runtimeManifestSha256) return lease;
@@ -68,6 +68,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     } catch (error) {
       if (!(error instanceof PackageNotInstalledError || error instanceof PackageDamagedError)) throw error;
     }
+    if (!download) throw new ApplicationError('RUNTIME_NOT_DOWNLOADED', 'The analysis runtime is not downloaded.');
     await packages.install(release.runtimeManifestUrl, {
       packageId: release.runtimeId, expectedManifestSha256: release.runtimeManifestSha256,
       onProgress: update => { for (const listener of downloadListeners) listener(update); },
@@ -82,11 +83,11 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   // The runtime package lease is held for one operation (or one live capture), so the package
   // can be removed or replaced while the application is idle. The acoustic worker keeps the
   // runtime it has already loaded and verified.
-  async function leaseRuntime(): Promise<{lease: PackageLease; engine: BrowserAnalysisRuntime}> {
+  async function leaseRuntime(download = true): Promise<{lease: PackageLease; engine: BrowserAnalysisRuntime}> {
     if (disposed) throw closed();
     registered ??= registerPackageWorker().catch(error => {registered = undefined; throw error;});
     await registered;
-    const lease = await acquireRuntime();
+    const lease = await acquireRuntime(download);
     try {
       if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected package is not an acoustic runtime.');
       if (disposed) throw closed();
@@ -104,8 +105,8 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       throw error;
     }
   }
-  async function withRuntime<T>(operation: (runtime: BrowserAnalysisRuntime) => Promise<T>): Promise<T> {
-    const {lease, engine: runtime} = await leaseRuntime();
+  async function withRuntime<T>(operation: (runtime: BrowserAnalysisRuntime) => Promise<T>, download = true): Promise<T> {
+    const {lease, engine: runtime} = await leaseRuntime(download);
     try {
       return await operation(runtime);
     } finally {
@@ -164,9 +165,9 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       deleteReference: name => history.deleteReference(name),
       similarityTrajectory: async reference => history.trajectory((await store.listSessions()).map(session => session.id), reference),
     },
-    metadata: async (config, preferences) => {
+    metadata: async (config, preferences, options) => {
       const reports = (await store.listSessions()).slice(0, 100).map(session => session.result);
-      return withRuntime(runtime => runtime.practice(reports, config, preferences));
+      return withRuntime(runtime => runtime.practice(reports, config, preferences), options?.download ?? true);
     },
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),

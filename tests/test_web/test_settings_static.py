@@ -60,6 +60,11 @@ const prefsDoc = {
 const settle = async (n = 12) => {
   for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
+// Waits up to five seconds for `condition`; the caller records the state either way.
+const waitFor = async (condition) => {
+  const deadline = Date.now() + 5000;
+  while (!condition() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+};
 const RUNTIME_ID = 'runtime-1';
 const MODEL_ID = 'speaker@2';
 
@@ -106,6 +111,7 @@ function fakeDevice(window, spec, log, importPreferences) {
     },
     exportBackup: async () => new window.Blob(['backup bytes']),
     importBackup: async (file) => {
+      if (spec.import_fails) throw new window.Error('the file is not a backup');
       log.imported.push(file.name);
       importPreferences();
       return { imported: 2, skipped: 1 };
@@ -236,6 +242,20 @@ async function driveDevice(window, scenario, device, log) {
   return out;
 }
 
+// Chooses a backup while this browser's storage is still opening, then lets it open.
+async function importBeforeStoreOpens(window, openStore, log) {
+  const input = window.document.querySelector('input[type=file][accept=".vab"]');
+  const status = input.parentElement.querySelector('p[role=status]');
+  Object.defineProperty(input, 'files', { configurable: true,
+    value: [new window.File(['vab'], 'old-phone.vab')] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle();
+  const beforeOpen = { status: status.textContent, imported: [...log.imported] };
+  openStore();
+  await waitFor(() => status.textContent.startsWith('Imported'));
+  return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
+}
+
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
@@ -285,6 +305,9 @@ async function render(scenario) {
     },
     getPreferences: async () => {
       deviceLog.preferenceReads++;
+      if (scenario.device && scenario.device.prefs_read_fails && deviceLog.imported.length) {
+        throw new window.Error('preferences are locked');
+      }
       return JSON.parse(JSON.stringify(localPrefs));
     },
     patchPreferences: async (body) => {
@@ -300,13 +323,19 @@ async function render(scenario) {
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
   window.fixture.genderPrefs.subscribe(() => { notifications++; });
   let device = null;
+  let openStore = null;
   if (scenario.device) {
     device = fakeDevice(window, scenario.device, deviceLog, () => {
       localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
       configDoc.show_classification = false;
     });
     device.packages.owner = device;
-    window.fixture.installDevice(device);
+    if (scenario.device.opens_late) {
+      const opening = new Promise((resolve) => { openStore = () => resolve(device); });
+      window.fixture.installDevice(opening);
+    } else {
+      window.fixture.installDevice(device);
+    }
   }
   window.fixture.settings.activate();
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
@@ -337,7 +366,9 @@ async function render(scenario) {
     saveBtn.click();
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
   }
-  const deviceResult = device ? await driveDevice(window, scenario, device, deviceLog) : null;
+  const deviceResult = !device ? null
+    : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
+    : await driveDevice(window, scenario, device, deviceLog);
   return {
     device: deviceResult,
     deviceLog,
@@ -402,6 +433,27 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "auto",
         "device": {"grant": True, "edit_before_import": True},
+    },
+    # The same, with a backup chosen while this browser's storage is still opening.
+    "browser_device_opens_late": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "opens_late": True},
+    },
+    # The same, with a file that is not a backup.
+    "browser_device_import_fails": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "import_fails": True},
+    },
+    # The same, where the preferences cannot be read after the import.
+    "browser_device_prefs_unreadable": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "prefs_read_fails": True},
     },
     # The same, but the browser refuses persistent storage.
     "browser_device_denied": {
@@ -716,6 +768,28 @@ def test_browser_settings_exports_and_imports_backups(backend_selector: dict[str
     assert rendered["deviceLog"]["imported"] == ["old-phone.vab"]
     assert rendered["device"]["importStatus"].startswith(
         "Imported 2 recordings. Skipped 1 recording already on this device or deleted here"
+    )
+
+
+def test_browser_settings_imports_a_backup_chosen_before_storage_opens(
+    backend_selector: dict[str, dict],
+) -> None:
+    """A backup chosen while storage is still opening is imported once it opens (#642)."""
+    rendered = backend_selector["browser_device_opens_late"]["device"]
+    assert rendered["beforeOpen"] == {"status": "Importing old-phone.vab…", "imported": []}
+    assert rendered["afterOpen"]["imported"] == ["old-phone.vab"]
+    assert rendered["afterOpen"]["status"].startswith("Imported 2 recordings.")
+
+
+def test_browser_settings_shows_why_an_import_failed(backend_selector: dict[str, dict]) -> None:
+    failed = backend_selector["browser_device_import_fails"]
+    assert failed["device"]["importStatus"] == "Import failed: the file is not a backup"
+    assert failed["deviceLog"]["imported"] == []
+    unreadable = backend_selector["browser_device_prefs_unreadable"]["device"]["importStatus"]
+    assert unreadable.startswith("Imported 2 recordings.")
+    assert unreadable.endswith(
+        "The imported preferences could not be read (preferences are locked); "
+        "reload the page to apply them."
     )
 
 

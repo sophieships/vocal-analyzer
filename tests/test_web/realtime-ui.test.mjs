@@ -179,7 +179,7 @@ test('worklet downmixes original PCM, transfers packet data and flushes partial 
 });
 
 async function dashboardHarness(exercise) {
-  const elements = new Map(); const downloads = []; const harness = { callbacks: undefined, startConfig: undefined, discardCalls: 0 };
+  const elements = new Map(); const downloads = []; const harness = { callbacks: undefined, startConfig: undefined, discardCalls: 0, exerciseReads: 0 };
   const element = id => {
     if (!elements.has(id)) {
       const classes = new Set();
@@ -198,7 +198,7 @@ async function dashboardHarness(exercise) {
     URL: { createObjectURL: file => 'blob:' + file.name, revokeObjectURL() {} },
     document: { getElementById: element, createElement, body: { appendChild() {} } },
     requestAnimationFrame: callback => callback(),
-    __application: { getExercises: async () => ({ items: [exercise] }) },
+    __application: { getExercises: async () => { harness.exerciseReads++; return { items: [exercise] }; } },
     __app: { getRealtimeConfig: async () => ({}), setStatus() {}, beginRealtimePreview() {}, handleRealtimeFinalJob() {} },
     __client: { isSupported: () => ({ ok: true }), create(handlers) { harness.callbacks = handlers; return {
       start: async options => { harness.startConfig = options.config; harness.callbacks.onStarted({ rolling_window_s: 4 }); },
@@ -216,7 +216,10 @@ async function dashboardHarness(exercise) {
 test('dashboard preserves exercise selection, gated scores, source window labels and discard state', async () => {
   const exercise = { id: 'constant-pitch', title: 'Constant Pitch', schema_version: 'exercise-definition-v1', kind: 'constant_pitch', metric: 'pitch_hz', duration_s: 8, tolerance: 12, targets: [{ time_s: 0, value: 180 }, { time_s: 8, value: 180 }], summary: '', cue: '', stage_kind: 'drill' };
   const h = await dashboardHarness(exercise); const { dashboard, element } = h;
-  await tick(); assert.equal(element('realtime-exercise-select').options.length, 2);
+  // The browser build downloads the analysis runtime to read exercises, so a page load does not (#643).
+  await tick(); assert.equal(h.exerciseReads, 0);
+  dashboard.show(); dashboard.show();
+  await tick(); assert.equal(h.exerciseReads, 1); assert.equal(element('realtime-exercise-select').options.length, 2);
   await dashboard.start();
   assert.equal(element('realtime-exercise-detail').textContent, 'recording');
   assert.equal(element('realtime-exercise-select').disabled, true);

@@ -65,6 +65,7 @@ function createDashboard() {
   const exerciseGate = practiceLogic.createVoicingGate(2);
   let activeExercise: Contracts['ExerciseLibrary']['items'][number] | null = null;
   let exerciseLoadFailed = false;
+  let exercisesRequested = false;
   let sessionRunning = false;
 
   function isCurrent(token: number) {
@@ -77,6 +78,12 @@ function createDashboard() {
 
   function setVisible(visible: boolean) {
     panel.classList.toggle('hidden', !visible);
+    // The exercise library comes from the analysis runtime, which the browser build downloads
+    // for it, so it is read when the panel first opens rather than on every page load.
+    if (visible && !exercisesRequested) {
+      exercisesRequested = true;
+      void loadExercises();
+    }
     if (visible && exerciseLoadFailed) {
       showExerciseLoadFailure();
     }
@@ -376,7 +383,6 @@ function createDashboard() {
       resetReadouts();
     });
   }
-  loadExercises();
 
   return {
     show: () => setVisible(true),

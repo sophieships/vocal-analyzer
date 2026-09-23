@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_web.test_app_js import _run_load_results_scenario
+
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -450,3 +452,21 @@ def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
     assert "install" not in bays and "download" not in bays
 
     assert out["native_reason"]["notMeasured"] is None
+
+
+@pytest.mark.requires_node
+def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, sine_200hz) -> None:
+    """The browser version has no transcription, so its reports must not warn about it (#641)."""
+    report = json.loads(
+        _browser_report(tmp_path, sine_200hz, "model_not_installed").read_text(encoding="utf-8")
+    )
+
+    result = _run_load_results_scenario(
+        {
+            "buildSummaryThrows": False,
+            "transcriptStatus": report["transcript_status"],
+            "transcript": report["transcript"],
+        }
+    )
+
+    assert result["statusMessages"] == []

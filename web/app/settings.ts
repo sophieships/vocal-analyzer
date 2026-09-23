@@ -387,10 +387,12 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 0);
 }
 
+// Export and import wait for the store to open rather than using deviceOps, so a click or a
+// file chosen while this browser's storage is still opening is carried out, not dropped.
 function exportBackup() {
-  if (!deviceOps) return;
+  if (!device) return;
   deviceUi.backupStatus.textContent = "Preparing the backup…";
-  deviceOps.exportBackup().then(function (blob) {
+  device().then(function (operations) { return operations.exportBackup(); }).then(function (blob) {
     downloadBlob(blob, DL.backupFilename(new Date()));
     deviceUi.backupStatus.textContent = DL.exportSummary(blob.size);
   }, function (err) {
@@ -399,10 +401,10 @@ function exportBackup() {
 }
 
 function importBackup(file: File) {
-  if (!deviceOps) return;
+  if (!device) return;
   deviceUi.backupStatus.textContent = "Importing " + file.name + "…";
   deviceUi.importInput.value = "";
-  deviceOps.importBackup(file).then(function (result) {
+  device().then(function (operations) { return operations.importBackup(file); }).then(function (result) {
     const summary = DL.importSummary(result);
     deviceUi.backupStatus.textContent = summary;
     refreshUsage();
@@ -416,7 +418,7 @@ function importBackup(file: File) {
     }).then(function () {
       if (hadUnsavedEdits) deviceUi.backupStatus.textContent = summary + " " + DL.importReplacedEditsText();
     }, function (err) {
-      console.warn("Settings: preferences could not be read after the import", err);
+      deviceUi.backupStatus.textContent = summary + " " + DL.importPreferencesUnreadText(errorMessage(err));
     });
   }, function (err) {
     deviceUi.backupStatus.textContent = "Import failed: " + errorMessage(err);
