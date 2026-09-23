@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { execFile, spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { checkLimits, digest, inventory, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
+import { promisify } from 'node:util';
+import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
+import { startPreview } from '../../web/deploy/preview.mjs';
+import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture } from '../e2e/release-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
+const execFileAsync = promisify(execFile);
 function command(script, args) {
   return spawnSync(process.execPath, [resolve(root, 'web/deploy', script), ...args], { encoding: 'utf8' });
+}
+
+async function fixtures(directory, { applicationMode, sourceBytes } = {}) {
+  const paths = { app: resolve(directory, 'app'), runtime: resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
+  await writeAppFixture(paths.app, { applicationMode });
+  await writeRuntimeFixture(paths.runtime, { sourceBytes });
+  await writeDocsFixture(paths.docs);
+  return paths;
 }
 
 test('Pages limits reject oversized assets and unsafe paths', () => {
@@ -22,33 +33,7 @@ test('Pages limits reject oversized assets and unsafe paths', () => {
 test('static assembly verifies runtime and reconstructs source parts without changing its manifest', async () => {
   const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
   try {
-    const app = resolve(directory, 'app');
-    const runtime = resolve(directory, 'runtime');
-    const docs = resolve(directory, 'docs');
-    const output = resolve(directory, 'release');
-    await mkdir(app);
-    await mkdir(docs);
-    await writeFile(resolve(docs, 'manifest.json'), JSON.stringify({ index: 'Help', pitch: 'Pitch' }));
-    await writeFile(resolve(docs, 'index.html'), '<!doctype html><a href="/docs/pitch">Pitch</a>');
-    await writeFile(resolve(docs, 'pitch.html'), '<!doctype html><title>Pitch</title>');
-    await mkdir(resolve(runtime, 'LICENSES'), { recursive: true });
-    await writeFile(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
-    await mkdir(resolve(app, 'licenses'));
-    await writeFile(resolve(app, 'licenses/ajv-LICENSE.txt'), 'ajv license');
-    await writeFile(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', files: ['/index.html'] }));
-    await writeFile(resolve(runtime, 'LICENSES/COPYING'), 'license');
-    await writeFile(resolve(runtime, 'NOTICES.md'), 'notices');
-    const files = {};
-    for (const name of ['core.wasm', 'wheel.whl', 'application.zip', 'build-record.json', 'corresponding-source.tar.gz']) {
-      const bytes = Buffer.alloc(name === 'corresponding-source.tar.gz' ? MAX_FILE_BYTES + 1 : 10, 42);
-      await writeFile(resolve(runtime, name), bytes);
-      files[name] = { path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: bytes.length };
-    }
-    const manifest = { schema_version: 1, runtime_id: 'test-runtime', pyodide: { files: [files['core.wasm']] },
-      parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision' },
-      source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
-    await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
-    await writeFile(resolve(runtime, 'SHA256SUMS'), (await inventory(runtime)).map(file => `${file.sha256}  ${file.path}\n`).join(''));
+    const { app, runtime, docs, output } = await fixtures(directory, { sourceBytes: MAX_FILE_BYTES + 1 });
     const args = ['--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output];
     const assembled = command('assemble.mjs', args);
     assert.equal(assembled.status, 0, assembled.stderr);
@@ -60,7 +45,7 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     assert.match(await readFile(resolve(output, 'docs/index.html'), 'utf8'), /href="\/docs\/pitch"/);
     const sources = await readFile(resolve(output, 'sources.html'), 'utf8');
     const runtimeBase = release.runtimeManifestUrl.slice(0, -'/manifest.json'.length);
-    for (const [href, content] of [[release.noticesUrl, 'notices'], [`${runtimeBase}/LICENSES/COPYING`, 'license'], ['/licenses/ajv-LICENSE.txt', 'ajv license']]) {
+    for (const [href, content] of [[release.noticesUrl, NOTICES], [`${runtimeBase}/LICENSES/fixture/COPYING`, LICENSE], ['/licenses/fixture-LICENSE.txt', APP_LICENSE]]) {
       assert.ok(sources.includes(`href="${href}"`), `sources.html links ${href}`);
       assert.equal(await readFile(resolve(output, href.slice(1)), 'utf8'), content);
     }
@@ -72,4 +57,48 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     assert.notEqual(rejected.status, 0);
     assert.match(rejected.stderr, /Runtime checksum mismatch/);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('assembly rejects an application that was not built for the browser', async () => {
+  for (const applicationMode of ['http', null]) {
+    const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+    try {
+      const paths = await fixtures(directory, { applicationMode });
+      const rejected = assemble(paths);
+      assert.notEqual(rejected.status, 0, String(applicationMode));
+      assert.match(rejected.stderr, /VITE_APPLICATION_MODE=browser/);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  }
+});
+
+test('a Pages preview of the release serves notices and sources, and 404 for unknown paths', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  const paths = await fixtures(directory);
+  let preview;
+  try {
+    const assembled = assemble(paths);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    preview = await startPreview({ dir: paths.output });
+    const get = path => fetch(new URL(path, preview.url), { redirect: 'manual' });
+    const release = await (await get('/release.json')).json();
+    const notices = await get(release.noticesUrl);
+    assert.equal(await notices.text(), NOTICES);
+    assert.match(notices.headers.get('content-type'), /^text\/plain/);
+    const license = await get(release.noticesUrl.replace('NOTICES.md', 'LICENSES/fixture/COPYING'));
+    assert.equal(await license.text(), LICENSE);
+    assert.match(license.headers.get('content-type'), /^text\/plain/);
+    assert.equal((await get('/sources.html')).headers.get('location'), '/sources');
+    assert.match(await (await get('/sources')).text(), /<title>Vocal Analyzer source and licenses<\/title>/);
+    for (const path of ['/api/v1/sessions', '/studio', '/runtime/unknown/NOTICES.md']) {
+      const missing = await get(path);
+      assert.equal(missing.status, 404, path);
+      assert.match(await missing.text(), /Page not found/, path);
+      assert.equal(missing.headers.get('cache-control'), 'no-store', path);
+    }
+    // check.mjs runs asynchronously: this process also serves the preview it requests.
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
 });

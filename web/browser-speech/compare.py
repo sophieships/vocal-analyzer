@@ -9,9 +9,9 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig
-from vocal_analyzer.engine.pipeline import PipelineCapabilities, run_analysis_pipeline
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.pipeline import PipelineCapabilities, run_analysis_pipeline
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("browser_probe", type=Path)

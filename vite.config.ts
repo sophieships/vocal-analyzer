@@ -9,6 +9,7 @@ import { buildSync } from "esbuild";
 const source = resolve(import.meta.dirname, "src/vocal_analyzer/web/static");
 const apiTarget = process.env.VOCAL_ANALYZER_API_URL || "http://127.0.0.1:8642";
 const publicDir = resolve(import.meta.dirname, "node_modules/.cache/vocal-public");
+const pyodideLoader = resolve(import.meta.dirname, "web/app/worker/runtime.ts");
 
 // Copy static PWA assets, icons and third-party license texts into the release.
 rmSync(publicDir, { recursive: true, force: true });
@@ -30,9 +31,15 @@ buildSync({
 });
 
 function shellManifest(): Plugin {
+  // The mode the application code was built with (application/bootstrap.ts), recorded so that
+  // release assembly can reject a build that would call a server API.
+  let applicationMode = "http";
   return {
     name: "vocal-shell-manifest",
     enforce: "post",
+    configResolved(config) {
+      applicationMode = config.env.VITE_APPLICATION_MODE ?? applicationMode;
+    },
     generateBundle(_options, bundle) {
       const contents = new Map<string, string | Uint8Array>();
       for (const output of Object.values(bundle)) {
@@ -59,7 +66,7 @@ function shellManifest(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "shell-manifest.json",
-        source: JSON.stringify({ version: hash.digest("hex"), files }),
+        source: JSON.stringify({ version: hash.digest("hex"), applicationMode, files }),
       });
     },
   };
@@ -123,8 +130,11 @@ export default defineConfig({
     format: "es",
     rollupOptions: {
       output: {
-        entryFileNames: (chunk) => chunk.name === "service-worker"
-          ? "package-service-worker.js" : "assets/[name]-[hash].js",
+        // Workers that load Pyodide go to their own directory. The release serves that
+        // directory with a Content-Security-Policy that allows the eval Pyodide needs.
+        entryFileNames: (chunk) => chunk.name === "service-worker" ? "package-service-worker.js"
+          : chunk.moduleIds.includes(pyodideLoader) ? "assets/pyodide-worker/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
       },
     },
   },
