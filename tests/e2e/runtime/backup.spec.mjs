@@ -1,6 +1,6 @@
 // A backup exported from one browser profile restores the analyzed session in another.
 import { expect, test } from '@playwright/test';
-import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, recordPlayback, runtimePackage } from './studio.mjs';
+import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, recordPlayback, reportStatus } from './studio.mjs';
 
 test('a backup restores the saved session, its report and its recording in a new browser profile', async ({ browser, page }) => {
   await page.goto(process.env.E2E_ORIGIN);
@@ -20,8 +20,8 @@ test('a backup restores the saved session, its report and its recording in a new
     await recordPlayback(restored);
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);
-    // Settings shows the package once the application's storage is open, and only then imports.
-    await expect(runtimePackage(other).getByRole('status')).toHaveText('Ready to install');
+    // The file is chosen as soon as Settings shows, which can be before the application's
+    // storage is open; the import waits for it.
     await other.getByLabel('Backup file').setInputFiles(backup);
     await expect(other.getByText(/^Imported 1 recording\./)).toBeVisible();
     // Studio reads its library when the page loads.
@@ -30,7 +30,7 @@ test('a backup restores the saved session, its report and its recording in a new
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(1);
     await rows.first().getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
-    await expect(other.locator('#transport-title')).toHaveText('cmu-slt-a0001.wav');
+    await expect(await reportStatus(other)).toHaveText('cmu-slt-a0001.wav - loaded from history');
     expect(await medianPitch(other)).toBe(median);
     await expectPlayback(other);
   } finally {

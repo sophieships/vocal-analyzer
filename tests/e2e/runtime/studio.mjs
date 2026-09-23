@@ -62,6 +62,13 @@ export async function recordPlayback(context) {
   });
 }
 
+// The Studio status line once the open report has finished rendering; rendering enables Re-analyze
+// and then writes any warnings to the status line.
+export async function reportStatus(page) {
+  await expect(page.locator('#reanalyze-btn')).toBeEnabled();
+  return page.locator('#status-text');
+}
+
 export const openSettings = page => page.evaluate(() => { location.hash = '#settings'; });
 
 // The Settings controls of the release's analysis runtime package.
