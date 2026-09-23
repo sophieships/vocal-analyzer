@@ -16,6 +16,7 @@ import {theme} from '../theme';
 import {home} from '../home';
 import {BenchmarkDashboard} from '../benchmarks';
 import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
+import {triggerDownload} from '../dom-helpers';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {application, applicationMode} from '../application/bootstrap';
@@ -527,15 +528,6 @@ function safeDownloadName(value: string | null | undefined, fallback?: string) {
     .replace(/[^a-z0-9._-]+/gi, '-')
     .replace(/^-+|-+$/g, '');
   return base || fallback || 'session';
-}
-
-function triggerDownload(url: string, filename: string) {
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
 }
 
 async function exportSessionJson(sessionId: string, filename?: string) {

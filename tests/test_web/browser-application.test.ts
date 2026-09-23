@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
+import { memoryLocks } from './web-locks-fixture';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
+import { request, transaction } from '../../web/app/storage/database';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import catalog from '../../web/app/application/catalog.json';
 
@@ -11,21 +13,22 @@ const report = validate('AnalysisReport', {
   analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
   timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
 });
-async function setup() {
+async function setup(locks: LockManager | null = memoryLocks()) {
   const files = new Map<string, Blob>();
   const blobs: BlobRepository = {
     async put(id, blob) {files.set(id, blob);},
-    async get(id) {return files.get(id)!;},
+    async get(id) {return files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));},
     async remove(id) {files.delete(id);},
     async keys() {return [...files.keys()];},
   };
-  const options = {indexedDB: new IDBFactory(), blobs, channel: null};
+  let now = 1000;
+  const options = {indexedDB: new IDBFactory(), blobs, channel: null, locks, now: () => now};
   const store = await openBrowserStore(options);
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
   }, metadata: async () => ({targets: {targets: {}, target_directions: {}}, exercises: validate('ExerciseLibrary', catalog.exercises)})};
-  return {context, options, files};
+  return {context, options, files, advance: (delta: number) => { now += delta; }};
 }
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
   return new Promise(resolve => {
@@ -95,6 +98,88 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   await first.deletePracticeRecord('stable');
   assert.equal((await first.listPracticeRecords()).items.length, 0);
   first.dispose(); second.dispose(); context.store.close();
+});
+
+test('an analysis whose lease lapsed without a takeover saves its result', async () => {
+  const {context, advance} = await setup();
+  context.runtime.analyze = async () => { advance(10 * 60_000); return report; };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  assert.equal((await app.getJob(id)).status, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+});
+
+test('without Web Locks, an analysis taken over by another tab reports the stored outcome instead of an expired claim', async () => {
+  const {context, options, advance} = await setup(null);
+  const other = await openBrowserStore(options);
+  let finish!: () => void;
+  const started = new Promise<void>(resolve => {
+    context.runtime.analyze = () => { resolve(); return new Promise(done => { finish = () => done(report); }); };
+  });
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  const outcome = terminal(app, id);
+  await started;
+  advance(10 * 60_000);
+  const takeover = await other.claimJob(id, 'other-tab');
+  assert.ok(takeover);
+  const session = {id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report};
+  assert.equal(await other.completeJob(id, takeover.generation, 'other-tab', session), true);
+  finish();
+  assert.equal(await outcome, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); other.close(); context.store.close();
+});
+
+test('an unreadable recording ends its job in an error state', async () => {
+  const {context, files} = await setup();
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.finalizeRecording(new File(['source'], 'lost.wav'), {}, 'hold');
+  files.delete((await context.store.getJobRecord(id)).audioId);
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'RECORDING_UNREADABLE');
+  app.dispose(); context.store.close();
+});
+
+test('a result whose session identity is already taken ends the job in an error state', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  context.runtime.analyze = async task => {
+    const {store} = context;
+    const record = {session: {id: task.jobId, filename: 'other.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report}, audioId: null, audioType: null, provenance: (await store.getJobRecord(task.jobId)).provenance};
+    await transaction(store.database, ['sessions'], 'readwrite', async tx => { await request(tx.objectStore('sessions').add(record, task.jobId)); });
+    return report;
+  };
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'SESSION_EXISTS');
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
+async function logged(errors: {mock: {callCount(): number}}, count: number) {
+  for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));
+}
+
+test('startup failures are logged and later operations report the storage error', async t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const unavailable = new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  const failed = createBrowserApplication(Promise.reject(unavailable));
+  await logged(errors, 1);
+  assert.equal(errors.mock.calls[0]?.arguments[1], unavailable);
+  await assert.rejects(failed.getJob('any'), {code: 'STORAGE_UNAVAILABLE'});
+  failed.dispose();
+
+  const {context} = await setup();
+  const broken = new ApplicationError('CONTRACT_INVALID', 'A saved job is unreadable.');
+  context.store.listJobs = async () => { throw broken; };
+  const app = createBrowserApplication(context);
+  await logged(errors, 2);
+  assert.equal(errors.mock.calls[1]?.arguments[1], broken);
+  app.dispose(); context.store.close();
 });
 
 test('reading targets or exercises does not make a stale preference edit current', async () => {

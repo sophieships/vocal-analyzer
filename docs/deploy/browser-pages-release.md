@@ -43,7 +43,9 @@ Network bootstrap requests revalidate; a new shell installs completely and waits
 the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
-runtime** workflow run from the same commit. Its output is a 90-day GitHub Actions
+runtime** workflow run from the same commit. It fails unless that run's
+`comparison.json` reports a passed release gate against the reference architecture
+declared in `web/browser-runtime/runtime.lock.json`. Its output is a 90-day GitHub Actions
 artifact for testing and deployment. That retention is temporary: archive releases
 and source materials in durable release storage before public distribution. The
 workflow has read-only permissions and produces the package; deployment follows the
@@ -58,8 +60,8 @@ has an 8,647,684-byte WASM core, a 7,121,823-byte Parselmouth wheel, and a
 67,335,057-byte corresponding-source archive. Core runtime assets fit individually.
 
 The source archive is distributed as ordered 24 MiB parts under
-`/sources/<archive-sha256>/part-NNN`. `/sources.html` links every part and every license,
-and gives `curl`, streaming `cat`, and SHA-256 verification commands. `/release.json`
+`/sources/<archive-sha256>/part-NNN`. `/sources.html` links every part, every runtime
+license in `LICENSES/` and every web application license in `/licenses/`, and gives `curl`, streaming `cat`, and SHA-256 verification commands. `/release.json`
 contains each part's size/hash and the complete archive's original size/hash. The
 checker reconstructs the archive hash using bounded streaming memory. Reconstruction
 writes to disk, so no source-archive buffer is allocated by the application.
@@ -68,6 +70,8 @@ The runtime manifest's `source.path` records the original archive filename. Sour
 delivery resolves through `release.json.source.parts` and `/sources.html`; that original
 single-file path is not published. The acoustic installer downloads the core runtime,
 wheel, and application package. Source downloads are initiated from the source page.
+In browser mode the page footer links `/sources.html` and the runtime `NOTICES.md`
+from `release.json`, so both are reachable before and during the runtime download.
 Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 
@@ -83,10 +87,23 @@ source-archive splitting mechanism does not implement model reassembly.
 
 The generated `_headers` configures COOP `same-origin`, COEP `require-corp`, and CORP
 `same-origin`, plus microphone permission for the current origin. Fonts and runtime
-assets are served from that origin. WASM uses `application/wasm`. CSP allows the pinned
-Pyodide/Emscripten glue's generated JavaScript evaluation and WASM compilation with
-`unsafe-eval` and `wasm-unsafe-eval`; workers may use same-origin and blob URLs.
-`connect-src 'self'` restricts network destinations. Uploaded audio is read through
+assets are served from that origin. WASM uses `application/wasm`. The page CSP allows
+WASM compilation (`wasm-unsafe-eval`) but not JavaScript evaluation; workers may use
+same-origin and blob URLs. Only the Pyodide worker scripts, which Vite emits under
+`/assets/pyodide-worker/`, get a separate policy that also allows `unsafe-eval` and
+blob: module scripts: `runtime.ts` imports the verified Pyodide loader from blob: URLs,
+and the pinned Emscripten glue evaluates generated JavaScript. A worker takes its policy
+from its own response, so `_headers` removes the page policy for those scripts
+(`! Content-Security-Policy`) before setting theirs; otherwise Pages appends the second
+value and the browser enforces both. `connect-src 'self'` restricts network destinations.
+
+Assembly writes `/404.html`, so Pages answers unknown paths, including `/api/v1/*`, with
+HTTP 404 instead of treating the site as a single-page app. It also rejects an application
+build whose `shell-manifest.json` does not record `applicationMode: "browser"`; the Vite
+build records the `VITE_APPLICATION_MODE` it used. The service worker opens the cached
+application only for `/` and `/index.html`, and help pages under `/docs/`; source,
+notice, license and unknown paths go to the network. Notices and license files are
+served as `text/plain`. The source page fills in its own origin in the download commands. Uploaded audio is read through
 local file APIs. A request audit still checks that no private content leaves through
 same-origin requests.
 
@@ -99,8 +116,13 @@ which Pages otherwise joins. [Cloudflare header rules](https://developers.cloudf
 
 ## Preview, smoke, and production
 
-Use Cloudflare's local Pages runtime to apply the assembled `_headers` rules and
-its static routing behavior before deployment:
+`make web-e2e` builds the application, assembles it with a small fixture runtime, and
+tests the release through the real service worker in Chromium, Firefox and WebKit
+([tests/e2e](../../tests/e2e/README.md)). It serves the release with
+`web/deploy/preview.mjs`, a local server that follows the Pages routing and `_headers`
+rules the release depends on. For a release candidate, use Cloudflare's local Pages
+runtime to apply the assembled `_headers` rules and its static routing behavior before
+deployment:
 
 ```sh
 CI=1 WRANGLER_SEND_METRICS=false npx --yes wrangler@4.136.1 pages dev \
@@ -133,7 +155,8 @@ node web/deploy/check.mjs --url "$PREVIEW_ORIGIN"
 ```
 
 The origin checker downloads all published assets, verifies hashes and reconstructed
-source, and asserts HTTPS, MIME, isolation, cache, and CSP headers. Cloudflare Access
+source, and asserts HTTPS, MIME, isolation, cache, and CSP headers, the Pyodide worker
+policy, and 404 responses for unknown paths. Cloudflare Access
 must be configured to admit the smoke browser and asset verifier if the preview is
 protected. This command does not log into Access. Repeat it against the final hostname
 after promotion. Pages can normalize `.html` paths; both the source page and its

@@ -21,8 +21,12 @@ country can do for you ask what you can do for your country.” It has 22 words.
 Its word and phone boundaries have **no independent human labels** in this
 repository. Generated predictions cannot serve as accuracy ground truth.
 
-`EMSCRIPTEN-LICENSE`, `WHISPER-LICENSE`, `WHISPER-MODEL-LICENSE`, `POCKETSPHINX-LICENSE`, and
-`POCKETSPHINX-MODEL-LICENSE` retain the applicable upstream notices. Model
+`EMSCRIPTEN-LICENSE`, `WHISPER-LICENSE`, `WHISPER-MODEL-LICENSE`, `POCKETSPHINX-LICENSE`,
+`POCKETSPHINX-MODEL-LICENSE`, and `CMUDICT-LICENSE` retain the applicable upstream notices.
+`WHISPER-MODEL-LICENSE` is OpenAI's Whisper license, which covers the converted model
+weights. `CMUDICT-LICENSE` is the CMU Pronouncing Dictionary license from
+[cmudict 74790861](https://github.com/cmusphinx/cmudict/blob/74790861f652b15e4ac49015a90074ad62a27690/LICENSE);
+it covers `cmudict-en-us.dict`. Model
 distribution must retain the notices; the alignment probe packages model bytes
 directly from the pinned PocketSphinx source tree.
 

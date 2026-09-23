@@ -46,6 +46,6 @@ await writeFile(resolve(outputDirectory, 'manifest.json'), JSON.stringify({
   estimated_memory_bytes: 1_073_741_824,
   licenses: [
     { title: 'whisper.cpp MIT license', url: 'https://github.com/ggml-org/whisper.cpp/blob/a8d002cfd879315632a579e73f0148d06959de36/LICENSE' },
-    { title: 'Whisper model MIT license', url: 'https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1' },
+    { title: 'Whisper model MIT license', url: 'https://github.com/openai/whisper/blob/86098128c0b4f24f0e2aa2994de830614b474227/LICENSE' },
   ],
 }, null, 2));
