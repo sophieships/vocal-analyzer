@@ -16,6 +16,10 @@ on:
         required: false
         type: boolean
         default: false
+      revoke_shell_versions:
+        description: Shell versions of broken releases to revoke, separated by spaces (see docs/deploy/browser-pages-release.md)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ jobs:
       RUNTIME_RUN_ID: ${{ inputs.runtime_run_id }}
       LIVE_ORIGIN: ${{ inputs.live_origin }}
       FIRST_RELEASE: ${{ inputs.first_release }}
+      REVOKE_SHELL_VERSIONS: ${{ inputs.revoke_shell_versions }}
       VITE_APPLICATION_MODE: browser
     steps:
       - uses: actions/checkout@v6
@@ -90,7 +95,9 @@ jobs:
             echo "::error::Set live_origin to the origin serving the live release, or set first_release when no release is live (not both)."
             exit 1
           fi
-          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release" "${previous[@]}"
+          revoke=()
+          for shell_version in $REVOKE_SHELL_VERSIONS; do revoke+=(--revoke "$shell_version"); done
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@v7
         with:
