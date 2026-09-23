@@ -48,6 +48,9 @@ tmp/
 # Audio test files (keep repo clean)
 *.wav
 *.mp3
+# Committed MP3 fixtures for the browser parity harness (spikes/fixtures/README.md)
+!spikes/fixtures/cmu-slt-a0001-mono.mp3
+!spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3
 *.flac
 *.ogg
 *.m4a
