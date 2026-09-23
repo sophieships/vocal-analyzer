@@ -1,0 +1,33 @@
+{
+  "_comment": "The served targets carry an explicit null expressiveness band (no band configured). The Home meter shows no band instead of falling back to its legacy 3-6 ST band.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s1",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "meter.wav",
+          "headlines": {
+            "f0": 190,
+            "formant_dispersion": 1200,
+            "pitch_expressiveness": 4.5
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": null
+      }
+    }
+  }
+}
