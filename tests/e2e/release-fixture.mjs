@@ -1,6 +1,7 @@
 // Small stand-ins for the inputs of web/deploy/assemble.mjs. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
-// assembles in seconds and its runtime installs, but analysis cannot start.
+// assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
+// option adds a loader that is enough for live capture.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -17,18 +18,50 @@ async function write(path, contents) {
   await writeFile(path, contents);
 }
 
+// A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
+// capture: the version check, starting a live session with the requested configuration, packets
+// (none) and closing. Any other Python, such as the practice targets, fails.
+const FAKE_PYODIDE = `export async function loadPyodide() {
+  const globals = new Map();
+  return {
+    FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
+    globals: { set: (name, value) => globals.set(name, value), delete: name => globals.delete(name) },
+    async loadPackage() {},
+    unpackArchive() {},
+    async runPythonAsync(code) {
+      if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
+      if (code.includes('BrowserRealtimeSession(')) return globals.get('_live_config_json');
+      if (code.includes('_live_session.accept_pcm(')) return '[]';
+      if (code.includes('del _live_session') || code.includes('gc.collect()')) return undefined;
+      throw new Error('The fixture runtime cannot run this Python');
+    },
+  };
+}
+`;
+// The smallest valid WebAssembly module: the magic number and version.
+const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId = 'test-runtime', fill = 42 } = {}) {
+// With `pyodide`, the runtime loads in the acoustic worker (see FAKE_PYODIDE) and live capture runs.
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false } = {}) {
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
+  const contents = {
+    'pyodide/pyodide.asm.wasm': Buffer.alloc(10, fill), 'wheel.whl': Buffer.alloc(10, fill), 'application.zip': Buffer.alloc(10, fill),
+    'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
+    ...pyodide && {
+      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': FAKE_PYODIDE,
+      'pyodide/python_stdlib.zip': Buffer.alloc(10, fill), 'pyodide/pyodide-lock.json': '{}', 'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
+    },
+  };
   const files = {};
-  for (const name of ['pyodide/pyodide.asm.wasm', 'wheel.whl', 'application.zip', 'build-record.json', 'corresponding-source.tar.gz']) {
-    const bytes = Buffer.alloc(name === 'corresponding-source.tar.gz' ? sourceBytes : 10, fill);
+  for (const [name, bytes] of Object.entries(contents)) {
     await write(resolve(runtime, name), bytes);
-    files[name] = { path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: bytes.length };
+    files[name] = { path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: Buffer.byteLength(bytes) };
   }
-  const manifest = { schema_version: 1, runtime_id: runtimeId, versions: { pyodide: 'fixture' },
-    pyodide: { index_url: 'pyodide/', files: [files['pyodide/pyodide.asm.wasm']] },
+  const manifest = { schema_version: 1, runtime_id: runtimeId,
+    versions: pyodide ? { pyodide: '0.29.5', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' } : { pyodide: 'fixture' },
+    pyodide: { index_url: 'pyodide/', files: Object.values(files).filter(file => file.path.startsWith('pyodide/')) },
     parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision', worker_protocol_version: 1 },
     source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
   await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
