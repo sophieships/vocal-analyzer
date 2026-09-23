@@ -19,7 +19,9 @@ errors terminate its heap; successful requests delete Python globals and tempora
 files, collect Python garbage, and clear main-thread callbacks.
 
 `reserveLive(signal?)` waits for the active batch, then grants exclusive ownership.
-New batches stay queued until the lease is released. The lease supplies the raw
+Reservations made while the worker is leased wait their turn in request order, ahead of
+queued batches; aborting the signal withdraws a waiting reservation. New batches stay
+queued until the lease is released. The lease supplies the raw
 worker port to the typed live/inference protocol adapter. Release terminates the
 worker and resumes queued work. Callers must release a lease in `finally`.
 

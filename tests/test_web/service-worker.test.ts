@@ -40,7 +40,7 @@ test('offline shell preserves isolation headers and pins release during a newer 
   let offline = false;
   const fetcher: typeof fetch = async input => {
     if (offline) throw new Error('Airplane mode');
-    const path = new URL(String(input)).pathname;
+    const path = new URL(input instanceof URL || typeof input === 'string' ? input : input.url).pathname;
     return new Response(responses.get(path), { headers: {
       'Content-Type': path.endsWith('.html') ? 'text/html' : 'application/json',
       'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
@@ -51,9 +51,15 @@ test('offline shell preserves isolation headers and pins release during a newer 
   await active.install();
   responses.set('/release.json', JSON.stringify({ runtimeId: 'runtime-v2' }));
   assert.equal(await (await active.fetch('/release.json')!).text(), release);
+  for (const path of ['/sources.html', '/sources', '/runtime/abc/NOTICES.md', '/runtime/abc/LICENSES/COPYING', '/no-such-page']) {
+    responses.set(path, `network ${path}`);
+    assert.equal(await (await active.fetch(path, 'navigate')!).text(), `network ${path}`, path);
+  }
+  assert.equal(await (await active.fetch('/release.json', 'navigate')!).text(), release);
   offline = true;
   assert.equal(await (await active.fetch('/docs/pitch', 'navigate')!).text(), help);
-  const page = await active.fetch('/studio', 'navigate')!;
+  await assert.rejects(active.fetch('/sources', 'navigate')!, /Airplane mode/);
+  const page = await active.fetch('/', 'navigate')!;
   assert.equal(await page.text(), html);
   assert.equal(page.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
   assert.equal(page.headers.get('Cross-Origin-Embedder-Policy'), 'require-corp');

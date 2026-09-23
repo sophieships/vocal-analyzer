@@ -275,7 +275,7 @@ def archive_sources(paths, destination):
 def application_bundle(destination):
     # Shared scientific report import closure. Optional model weights live elsewhere.
     package = ROOT / "src/vocal_analyzer"
-    paths = [package / "__init__.py"]
+    paths = [package / "__init__.py", package / "pipeline.py"]
     for name in (
         "engine",
         "models",

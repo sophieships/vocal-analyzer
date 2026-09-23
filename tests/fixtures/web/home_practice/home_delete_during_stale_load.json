@@ -1,0 +1,120 @@
+{
+  "_comment": "A session-list load starts, the user deletes a row while it is in flight, and the load answers afterwards with the list from before the delete. That stale answer must not bring the deleted row back, even when a later click repaints Home.",
+  "view": "home",
+  "confirm": true,
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s-keep",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "keep.wav",
+          "headlines": {
+            "f0": 190
+          }
+        },
+        {
+          "id": "s-gone",
+          "timestamp": "2026-01-11T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "gone.wav",
+          "headlines": {
+            "f0": 190
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "routes": [
+        {
+          "url": "/api/v1/sessions\\?",
+          "hold": "stale",
+          "body": {
+            "items": [
+              {
+                "id": "s-keep",
+                "timestamp": "2026-01-12T10:00:00Z",
+                "duration_seconds": 45,
+                "label": "keep.wav",
+                "headlines": {
+                  "f0": 190
+                }
+              },
+              {
+                "id": "s-gone",
+                "timestamp": "2026-01-11T10:00:00Z",
+                "duration_seconds": 45,
+                "label": "gone.wav",
+                "headlines": {
+                  "f0": 190
+                }
+              }
+            ],
+            "next_cursor": null,
+            "targets": {
+              "pitch": {
+                "low": 165,
+                "high": 255
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "reload",
+      "await": false
+    },
+    {
+      "routes": [
+        {
+          "method": "DELETE",
+          "url": "/api/v1/sessions/s-gone$",
+          "status": 204
+        },
+        {
+          "url": "/api/v1/sessions\\?",
+          "body": {
+            "items": [
+              {
+                "id": "s-keep",
+                "timestamp": "2026-01-12T10:00:00Z",
+                "duration_seconds": 45,
+                "label": "keep.wav",
+                "headlines": {
+                  "f0": 190
+                }
+              }
+            ],
+            "next_cursor": null,
+            "targets": {
+              "pitch": {
+                "low": 165,
+                "high": 255
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "release": "stale"
+    },
+    {
+      "click": "button[title='Only the last 30 days']"
+    }
+  ]
+}

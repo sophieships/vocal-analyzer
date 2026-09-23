@@ -9,6 +9,7 @@ on:
       - web/browser-runtime/**
       - spikes/praat_browser/**
       - src/vocal_analyzer/__init__.py
+      - src/vocal_analyzer/pipeline.py
       - src/vocal_analyzer/engine/**
       - src/vocal_analyzer/models/**
       - src/vocal_analyzer/perception/**

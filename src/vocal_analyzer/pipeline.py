@@ -22,11 +22,13 @@ from vocal_analyzer.engine.analyzer import (
     analyze_workspace,
     prepare_analysis_workspace,
 )
-from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
-from vocal_analyzer.engine.neural.speaker_similarity import compare_speaker_embeddings
+from vocal_analyzer.engine.neural.speaker_similarity import (
+    SpeakerOutcome,
+    SpeakerReference,
+    resolve_speaker_similarity,
+)
 from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
 from vocal_analyzer.models.profiles import VoiceGoalProfile
-from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.models.timeline import (
     AlignmentData,
     AlignmentLayerState,
@@ -58,7 +60,6 @@ class PipelineOutput:
     speaker_embedding: SpeakerEmbeddingData | None
 
 
-SpeakerOutcome = tuple[SpeakerSimilarityResult | None, str | None]
 SpeakerResolver = Callable[[AnalysisWorkspace], tuple[SpeakerEmbeddingData | None, SpeakerOutcome]]
 
 
@@ -132,6 +133,34 @@ def _attach_alignment_to_timeline(
     timeline.vowel_segments = list(alignment_data.vowel_segments)
 
 
+def _supplied_speaker_similarity(
+    config: AnalysisConfig,
+    sample_rate_hz: int,
+    *,
+    capabilities: PipelineCapabilities,
+    speaker_embedding: SpeakerEmbeddingData | None,
+    reference_embedding: SpeakerEmbeddingData | None,
+) -> SpeakerOutcome:
+    """Compare embeddings an adapter computed before the analysis."""
+
+    def load_reference(name: str) -> tuple[SpeakerReference | None, str | None]:
+        if reference_embedding is None:
+            return None, "enrollment_not_found"
+        return SpeakerReference(name, reference_embedding), None
+
+    return resolve_speaker_similarity(
+        method=config.speaker_similarity_method,
+        reference_name=config.speaker_reference_name,
+        sample_rate_hz=sample_rate_hz,
+        embedding_unavailable=lambda: (
+            None if speaker_embedding is not None
+            else capabilities.speaker_embedding_unavailable_reason
+        ),
+        load_reference=load_reference,
+        compute_embedding=lambda: (speaker_embedding, None),
+    )
+
+
 def run_analysis_pipeline(
     sound: parselmouth.Sound,
     *,
@@ -170,21 +199,13 @@ def run_analysis_pipeline(
         checkpoint()
     if resolve_speaker is not None:
         speaker_embedding, similarity = resolve_speaker(workspace)
-    elif config.speaker_similarity_method != "cosine":
-        similarity = (None, "speaker_similarity_disabled")
-    elif config.speaker_reference_name is None:
-        similarity = (None, "no_reference")
-    elif workspace.audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
-        similarity = (None, "sample_rate_below_16khz")
-    elif speaker_embedding is None:
-        similarity = (None, capabilities.speaker_embedding_unavailable_reason)
-    elif reference_embedding is None:
-        similarity = (None, "enrollment_not_found")
     else:
-        similarity = compare_speaker_embeddings(
-            speaker_embedding,
-            reference_embedding,
-            reference_name=config.speaker_reference_name,
+        similarity = _supplied_speaker_similarity(
+            config,
+            workspace.audio_info.sample_rate,
+            capabilities=capabilities,
+            speaker_embedding=speaker_embedding,
+            reference_embedding=reference_embedding,
         )
     alignment_data = (
         alignment

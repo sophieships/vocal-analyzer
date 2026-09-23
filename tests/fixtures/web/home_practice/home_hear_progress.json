@@ -1,0 +1,35 @@
+{
+  "_comment": "Two analyzed sessions 23 days apart: the hero offers 'Hear your progress', linking Studio's compare of the earliest and latest take.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "late",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "late.wav",
+          "headlines": {
+            "f0": 190
+          }
+        },
+        {
+          "id": "early",
+          "timestamp": "2025-12-20T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "early.wav",
+          "headlines": {
+            "f0": 190
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    }
+  }
+}

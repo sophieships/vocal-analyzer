@@ -9,14 +9,29 @@ vectors too.
 
 from __future__ import annotations
 
-from typing import Final
+import logging
+from collections.abc import Callable
+from typing import Final, NamedTuple, TypeAlias
 
 import numpy as np
 
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
 from vocal_analyzer.models.results import SpeakerSimilarityResult
 
+logger = logging.getLogger(__name__)
+
 _DISPLAY_DECIMALS: Final[int] = 6
+
+Embedding: TypeAlias = tuple[np.ndarray, str, str]
+SpeakerOutcome: TypeAlias = tuple[SpeakerSimilarityResult | None, str | None]
+
+
+class SpeakerReference(NamedTuple):
+    """An enrolled reference voice: its stored name and embedding."""
+
+    name: str
+    embedding: Embedding
 
 
 def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
@@ -57,12 +72,9 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
     return round(score, _DISPLAY_DECIMALS)
 
 
-__all__ = ["cosine_similarity"]
-
-
 def compare_speaker_embeddings(
-    current: tuple[np.ndarray, str, str],
-    reference: tuple[np.ndarray, str, str],
+    current: Embedding,
+    reference: Embedding,
     *,
     reference_name: str,
 ) -> tuple[SpeakerSimilarityResult | None, str | None]:
@@ -77,6 +89,14 @@ def compare_speaker_embeddings(
     try:
         score = cosine_similarity(reference_vector, embedding)
     except ValueError:
+        # A hand-edited enrollment, or a model whose output size changed under
+        # the same name and version, reaches here with mismatched vectors.
+        logger.exception(
+            "cosine_similarity failed for reference %r (enrolled dim=%d, live dim=%d)",
+            reference_name,
+            np.size(reference_vector),
+            np.size(embedding),
+        )
         return None, "embedding_unusable"
     return SpeakerSimilarityResult(
         cosine_similarity=score,
@@ -86,3 +106,52 @@ def compare_speaker_embeddings(
         reference_model_name=reference_model_name,
         reference_model_version=reference_model_version,
     ), None
+
+
+def resolve_speaker_similarity(
+    *,
+    method: str,
+    reference_name: str | None,
+    sample_rate_hz: int,
+    embedding_unavailable: Callable[[], str | None],
+    load_reference: Callable[[str], tuple[SpeakerReference | None, str | None]],
+    compute_embedding: Callable[[], tuple[Embedding | None, str | None]],
+) -> SpeakerOutcome:
+    """Run the speaker-similarity gates in order and compare when all pass.
+
+    The gates, in order: the method is ``cosine``; a reference is named; the
+    recording is at least 16 kHz; the adapter can produce an embedding
+    (``embedding_unavailable`` returns its reason otherwise); the reference
+    loads and was made by the current model; the embedding is computed; the
+    two vectors compare. Each failed gate returns ``(None, reason)``. The
+    native and browser adapters supply the three callables.
+    """
+    if method != "cosine":
+        return None, "speaker_similarity_disabled"
+    if reference_name is None:
+        return None, "no_reference"
+    if sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ:
+        return None, "sample_rate_below_16khz"
+    reason = embedding_unavailable()
+    if reason is not None:
+        return None, reason
+    reference, reason = load_reference(reference_name)
+    if reference is None:
+        return None, reason
+    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+    if reference.embedding[1:] != (manifest.name, manifest.version):
+        return None, "embedding_model_mismatch"
+    current, reason = compute_embedding()
+    if current is None:
+        return None, reason
+    return compare_speaker_embeddings(current, reference.embedding, reference_name=reference.name)
+
+
+__all__ = [
+    "Embedding",
+    "SpeakerOutcome",
+    "SpeakerReference",
+    "compare_speaker_embeddings",
+    "cosine_similarity",
+    "resolve_speaker_similarity",
+]
