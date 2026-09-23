@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -617,6 +618,377 @@ def test_home_waits_for_delayed_vtl_preferences_before_content_paint(
     assert ">1250<" not in cell
 
 
+def _strip_band_segments(dom: str) -> dict[str, int]:
+    """Count the in-band LED segments of each standing-strip meter, by label."""
+    start = dom.index('data-block="standing_strip"')
+    strip = dom[start : dom.index("data-block=", start + 1)]
+    labels = ["Median pitch", "Resonance · formant disp.", "Expressiveness"]
+    bounds = [strip.index(">" + label + "<") for label in labels] + [len(strip)]
+    return {
+        label: strip[bounds[i] : bounds[i + 1]].count("seg band")
+        for i, label in enumerate(labels)
+    }
+
+
+def test_home_meters_widen_to_show_bands_outside_the_display_span(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A pitch band edited below the meter's 90 Hz floor and an expressiveness
+    band above its 8 ST ceiling both stay visible: each meter widens its scale
+    rather than clipping the band off the edge."""
+    bands = _strip_band_segments(_render(rendered_scenarios, "home_meter_bands_outside_span.json"))
+    assert bands["Median pitch"] > 0
+    assert bands["Expressiveness"] > 0
+
+
+def test_home_meter_shows_no_band_for_an_explicitly_unset_target(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A served target of null means no band is configured; the expressiveness
+    meter must not fall back to its legacy 3-6 ST band. The other meters keep
+    their served bands."""
+    bands = _strip_band_segments(_render(rendered_scenarios, "home_meter_null_band.json"))
+    assert bands["Expressiveness"] == 0
+    assert bands["Median pitch"] > 0
+    assert bands["Resonance · formant disp."] > 0
+
+
+def test_home_only_the_newest_overlapping_refresh_paints(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Of two overlapping reloads, the older one finishing first does not
+    repaint Home (the harness checks the content node is unchanged); the
+    newer one paints once, with the rows both fetched."""
+    dom = _render(rendered_scenarios, "home_overlapping_refreshes.json")
+    assert dom.count('class="row-rec') == 3
+    assert "new.wav" in dom
+    assert "New humming" in dom
+
+
+def test_home_show_all_expander_reveals_every_row(rendered_scenarios: dict[str, str]) -> None:
+    """Clicking "Show all N recordings" renders the whole stream and turns the
+    expander into "Show fewer"."""
+    dom = _render(rendered_scenarios, "home_capped_show_all.json")
+    assert dom.count('class="row-rec') == _merged_entry_count("home_capped_show_all.json")
+    assert "Show fewer" in dom
+    assert "oldest-session.wav" in dom
+
+
+def test_home_revisit_reopens_the_capped_list(rendered_scenarios: dict[str, str]) -> None:
+    """After expanding the full list, leaving Home and coming back reopens it
+    capped."""
+    dom = _render(rendered_scenarios, "home_capped_show_all_revisit.json")
+    total = _merged_entry_count("home_capped_show_all_revisit.json")
+    assert dom.count('class="row-rec') == ACTIVITY_CAP
+    assert f"Show all {total} recordings" in dom
+
+
+def test_home_revisit_reopens_clusters_collapsed(rendered_scenarios: dict[str, str]) -> None:
+    """After expanding a practice cluster, leaving Home and coming back
+    reopens it collapsed (the same two rows as home_clustered.json)."""
+    dom = _render(rendered_scenarios, "home_clustered_revisit.json")
+    assert dom.count('class="row-rec') == 2
+    assert 'aria-expanded="true"' not in dom
+
+
+def test_home_unlinked_practice_rows_offer_no_open_action(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Practice takes without a saved analysis render no Open in Studio
+    button."""
+    dom = _render(rendered_scenarios, "home_clustered_expanded.json")
+    assert "Open in Studio" not in dom
+
+
+def test_home_linked_practice_open_navigates_to_studio(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Clicking a linked practice row's Open in Studio leaves Home for the
+    Studio route, which hides the Home view."""
+    dom = _render(rendered_scenarios, "home_linked_open.json")
+    assert dom.startswith('<div class="hidden" id="home-view">')
+
+
+def test_home_reload_refreshes_sessions_and_practice_together(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A reload that brings both a practice record's new session link and the
+    session itself shows one linked practice row with Open in Studio, so
+    reload must refresh both lists."""
+    dom = _render(rendered_scenarios, "home_reload_links_practice.json")
+    assert dom.count('class="row-rec') == 1
+    assert "Linked humming" in dom
+    assert "Open in Studio" in dom
+
+
+def test_home_practice_row_without_exercise_reads_free_practice(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice record with no exercise name is labelled "Free practice",
+    on the row and on its delete button."""
+    dom = _render(rendered_scenarios, "home_free_practice.json")
+    assert dom.count('class="row-rec') == 1
+    assert ">Free practice<" in dom
+    assert 'aria-label="Delete Free practice"' in dom
+
+
+def test_home_hero_offers_hear_your_progress_for_a_distant_pair(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Two analyzed sessions far enough apart earn a hero link to Studio's
+    compare of the earliest and latest take; a single session gets none."""
+    dom = _render(rendered_scenarios, "home_hear_progress.json")
+    assert "Hear your progress" in dom
+    assert 'href="#analyze/early/vs/late"' in dom
+    assert "Hear your progress" not in _render(rendered_scenarios, "home_linked.json")
+
+
+def _gender_pill(dom: str) -> str:
+    match = re.search(r"Gender coding · (on|off)", dom)
+    assert match, "gender-coding pill has no resolved state"
+    return match.group(1)
+
+
+def test_home_gender_pill_reads_this_pages_override(rendered_scenarios: dict[str, str]) -> None:
+    """A saved Home override (off) wins over the global default (on)."""
+    dom = _render(rendered_scenarios, "home_gender_coding_page_override.json")
+    assert _gender_pill(dom) == "off"
+    assert _gender_pill(_render(rendered_scenarios, "home_populated.json")) == "on"
+
+
+def test_home_gender_pill_click_saves_an_override(rendered_scenarios: dict[str, str]) -> None:
+    """Clicking the pill saves an override for Home (the harness answers the
+    PATCH) and the pill reads the new state."""
+    assert _gender_pill(_render(rendered_scenarios, "home_gender_coding_toggle.json")) == "off"
+
+
+def test_home_gender_pill_reverts_when_the_save_fails(rendered_scenarios: dict[str, str]) -> None:
+    """A refused override save logs the failure and the pill returns to its
+    previous state."""
+    dom = _render(rendered_scenarios, "home_gender_coding_toggle_failure.json")
+    assert _gender_pill(dom) == "on"
+
+
+def test_home_revisit_with_unchanged_data_keeps_the_painted_content(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Leaving Home and coming back with nothing changed does not rebuild the
+    surface (the harness checks the content node is the same one)."""
+    dom = _render(rendered_scenarios, "home_revisit_unchanged.json")
+    assert "Linked humming" in dom
+
+
+def test_home_revisit_repaints_after_a_resonance_unit_change(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Switching the resonance unit to cm in Settings while away makes the
+    returning Home repaint (the harness checks it did) with cm values."""
+    dom = _render(rendered_scenarios, "home_revisit_after_unit_change.json")
+    start = dom.index("formant disp.")
+    cell = dom[start : dom.index("Expressiveness", start)]
+    assert ">14.0<" in cell
+    assert ">cm<" in cell
+
+
+def test_home_view_is_marked_settled_after_the_first_paint(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Once the entrance animation has had time to play, Home marks its view
+    settled (the stylesheet then skips the entrance on later repaints); right
+    after the first paint it is not yet settled."""
+    assert _render(rendered_scenarios, "home_settled.json").startswith(
+        '<div class="settled" id="home-view">'
+    )
+    assert _render(rendered_scenarios, "home_linked.json").startswith(
+        '<div class="" id="home-view">'
+    )
+
+
+def test_home_practice_take_with_a_running_analysis_reads_analyzing(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice take whose analysis job is still running shows an Analyzing
+    pill and counts in the header, instead of silently lacking Open in
+    Studio."""
+    dom = _render(rendered_scenarios, "home_practice_analyzing.json")
+    assert "1 analyzing" in dom
+    assert dom.count("pill-analyzing") == 1
+    assert "Open in Studio" not in dom
+
+
+def test_home_practice_take_with_an_unknown_job_renders_plainly(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A practice take whose job the server no longer knows renders without
+    an Analyzing pill and adds nothing to the header count."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_gone.json")
+    assert "0 analyzing" in dom
+    assert "pill-analyzing" not in dom
+    assert "Pending humming" in dom
+
+
+def test_home_practice_take_links_up_when_its_analysis_finishes(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """When the followed job reports done, Home reloads both lists and the
+    practice row links to its new session."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_done.json")
+    assert "0 analyzing" in dom
+    assert dom.count('class="row-rec') == 1
+    assert "Open in Studio" in dom
+
+
+def test_home_practice_analysis_is_probed_again_after_a_lost_stream(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A job stream that drops past its reconnect limit does not freeze the
+    row: the next reload probes the job again and shows it Analyzing."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_reconnect.json")
+    assert "1 analyzing" in dom
+    assert dom.count("pill-analyzing") == 1
+
+
+def test_home_repaints_an_analysis_state_change_made_during_a_reload(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """An Analyzing state cleared while a reload holds back repaints still
+    reaches the screen when the reload finishes, even though neither list
+    changed."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_lost_during_reload.json")
+    assert "0 analyzing" in dom
+    assert "pill-analyzing" not in dom
+
+
+def test_home_deleting_an_analyzing_practice_take_closes_its_job_stream(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Deleting a practice take whose analysis Home follows closes that job
+    stream (the harness fails the scenario if it is still open) and removes
+    the row."""
+    dom = _render(rendered_scenarios, "home_practice_analysis_deleted.json")
+    assert "Pending humming" not in dom
+    assert "0 analyzing" in dom
+
+
+def test_home_upload_progress_updates_its_row_without_a_full_repaint(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A progress frame for an uploaded file moves that row's bar and label;
+    the rest of Home is not rebuilt (the harness checks the content node is
+    unchanged)."""
+    dom = _render(rendered_scenarios, "home_upload_progress.json")
+    start = dom.index('data-inflight="job-up"')
+    row = dom[start : dom.index("</aside>", start)]
+    assert "take.wav" in row
+    assert "extracting formants" in row
+    assert "width: 22%;" in row
+
+
+# ── Home: failed fetches and row deletes ──────────────────────────────────
+
+
+def test_home_similarity_trajectory_failure_keeps_the_session_list(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The similarity trajectory is an optional enrichment; a 500 from it is
+    logged (the harness requires the warning) and the recordings still paint."""
+    dom = _render(rendered_scenarios, "home_similarity_failure.json")
+    assert dom.count('class="row-rec') == 1
+    assert "still-listed.wav" in dom
+
+
+def test_home_practice_refresh_failure_keeps_cached_rows(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A reload whose practice-records fetch fails keeps the saved practice
+    rows on screen instead of replacing them with an empty list."""
+    dom = _render(rendered_scenarios, "home_practice_refresh_failure.json")
+    assert dom.count('class="row-rec') == 1
+    assert "Kept humming" in dom
+
+
+def test_home_confirmed_recording_delete_removes_the_row_despite_failed_refresh(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A server-confirmed delete drops the row before the reconciling refresh,
+    so a refresh that fails cannot leave the deleted row on screen (#347)."""
+    dom = _render(rendered_scenarios, "home_delete_session.json")
+    assert "gone.wav" not in dom
+    assert "keep.wav" in dom
+    assert "Couldn't delete" not in dom
+
+
+def test_home_recording_delete_of_an_already_gone_session_succeeds(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A 404 on the recording delete means the session is already gone: the
+    row leaves and no failure is shown."""
+    dom = _render(rendered_scenarios, "home_delete_session_404.json")
+    assert "gone.wav" not in dom
+    assert "keep.wav" in dom
+    assert "Couldn't delete" not in dom
+
+
+def test_home_failed_recording_delete_keeps_the_row_and_shows_the_error(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A refused delete leaves the row in place and says so on the page, not
+    only in the console."""
+    dom = _render(rendered_scenarios, "home_delete_session_failure.json")
+    assert "gone.wav" in dom
+    assert "Couldn't delete the recording" in dom
+
+
+def test_home_linked_practice_delete_removes_record_and_session(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Deleting a linked practice row deletes the record, then its session
+    (the harness answers both DELETEs), and neither the practice row nor the
+    bare session row remains, even though the reconciling refresh fails."""
+    dom = _render(rendered_scenarios, "home_delete_practice_linked.json")
+    assert "Linked humming" not in dom
+    assert "linked-take.wav" not in dom
+    assert dom.count('class="row-rec') == 1
+
+
+def test_home_partial_practice_delete_resurfaces_the_session_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """When the record delete succeeds but its session delete fails, the
+    practice row leaves, the surviving session comes back as its own
+    recording row (with its own delete), and the partial failure is shown."""
+    dom = _render(rendered_scenarios, "home_delete_practice_partial.json")
+    assert "Linked humming" not in dom
+    assert "linked-take.wav" in dom
+    assert 'aria-label="Delete linked-take.wav"' in dom
+    assert "Removed the practice entry, but its full analysis" in dom
+
+
+def test_home_stale_session_load_cannot_restore_a_deleted_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A session-list load that was in flight during a delete answers with the
+    pre-delete list; the deleted row stays gone, including after a later
+    click repaints Home."""
+    dom = _render(rendered_scenarios, "home_delete_during_stale_load.json")
+    assert "gone.wav" not in dom
+    assert "keep.wav" in dom
+
+
+def test_home_deleting_the_similarity_reference_drops_the_similarity_chart(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Deleting the recording the similarity series is measured against
+    removes the series, so Home stops offering the Similarity chart (the
+    unpruned fixture, home_similarity.json, shows the toggle)."""
+    dom = _render(rendered_scenarios, "home_delete_similarity_reference.json")
+    assert "baseline.wav" not in dom
+    assert 'title="Plot similarity to your own saved voice"' not in dom
+    assert 'title="Plot similarity to your own saved voice"' in _render(
+        rendered_scenarios, "home_similarity.json"
+    )
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 
@@ -991,3 +1363,49 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     assert "this exercise is not scored" in html
     assert "exercise adherence" not in html
     assert "% live resonance in band" not in html
+
+
+class _BarButtons(HTMLParser):
+    """Collect each rendered button's text and whether it sits in the practice bar."""
+
+    _VOID = frozenset(
+        {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+    )
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._stack: list[bool] = []
+        self._button: list[str] | None = None
+        self._button_in_bar = False
+        self.buttons: list[tuple[str, bool]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self._VOID:
+            return
+        classes = (dict(attrs).get("class") or "").split()
+        in_bar = "practice-bar" in classes or (bool(self._stack) and self._stack[-1])
+        self._stack.append(in_bar)
+        if tag == "button":
+            self._button, self._button_in_bar = [], in_bar
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._VOID:
+            return
+        self._stack.pop()
+        if tag == "button" and self._button is not None:
+            self.buttons.append((" ".join("".join(self._button).split()), self._button_in_bar))
+            self._button = None
+
+    def handle_data(self, data: str) -> None:
+        if self._button is not None:
+            self._button.append(data)
+
+
+def test_practice_transport_renders_inside_the_sticky_bar(rendered_scenarios):
+    """Start and Stop render inside the sticky practice bar, so Start is on
+    screen without scrolling on every viewport."""
+    parser = _BarButtons()
+    parser.feed(_render(rendered_scenarios, "practice_summary.json"))
+    placement = dict(parser.buttons)
+    assert placement.get("Start") is True
+    assert placement.get("Stop") is True

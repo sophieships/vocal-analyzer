@@ -26,7 +26,10 @@ size and SHA-256; `readPackageFile` reconstructs and verifies the exact bytes.
 
 Publish that directory and pass its `manifest.json` URL to `PackageInstaller.install`.
 The package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM, and
-24,274 bytes of runtime module code. The installer verifies each asset and publishes
+24,274 bytes of runtime module code. It also carries the model attribution
+(`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 license text that the VoxCeleb-trained
+model follows, and the ONNX Runtime license and third-party notices, copied from
+`web/app/inference/speaker-licenses/`. The installer verifies each asset and publishes
 the version atomically. Inference reads installed bytes through its package lease.
 The app service worker serves those versioned packages offline.
 
@@ -85,9 +88,10 @@ unless feature maximum absolute error is at most 1e-4, normalized embedding erro
 is at most 1e-4, and embedding cosine agreement is at least 0.999999.
 
 The recorded run uses the owned Parselmouth 0.4.7/Praat 6.1.38 build, Pyodide
-0.29.5, and NumPy 2.2.5. Native ONNX Runtime is 1.24.4 and browser runtime is
+0.29.5, and NumPy 2.2.5. Native ONNX Runtime was 1.24.4 and browser runtime was
 1.24.3. Features match exactly in both cases; the evidence records embedding
-errors and elapsed times. The network trace is written beside the raw browser
+errors and elapsed times. The `neural` extra now pins native ONNX Runtime to
+1.24.3, the browser version; the evidence has not been re-recorded since. The network trace is written beside the raw browser
 result and contains the local probe assets only.
 
 | Browser/device | CPU/WASM numerical proof | Release status |

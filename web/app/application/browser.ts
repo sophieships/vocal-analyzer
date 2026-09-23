@@ -15,7 +15,8 @@ export interface BrowserContext {
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
   beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
-  onSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
+  /** Runs before the session is saved; a rejection fails the job, which keeps its recording for retry. */
+  beforeSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences']) => Promise<{
     targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
@@ -63,15 +64,16 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     } catch (error) { emit(id, { type: 'error', error: failure(error) }); }
   }
   let unsubscribe: (() => void) | undefined;
-  void ready.then(({store}) => {
+  // Operations reject with the same context error; this reports failures of the startup work itself.
+  ready.then(async ({store}) => {
     if (closed) return;
-    void store.listJobs().then(jobs => {for (const job of jobs) if (job.status === 'queued') void run(job.id);});
     unsubscribe = store.subscribe(change => {
       if (change.kind === 'jobs') {
         for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
       }
     });
-  }, () => {});
+    for (const job of await store.listJobs()) if (job.status === 'queued') void run(job.id);
+  }).catch(error => console.error('The browser application could not start its saved analysis queue.', error));
 
   async function run(id: string): Promise<void> {
     if (active.has(id) || closed) return;
@@ -105,16 +107,16 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true, result,
       };
-      const saved = await store.completeJob(id, generation, owner, session);
-      if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
-      if (!saved && !controller.signal.aborted) emit(id, {type: 'error', error: {code: 'CLAIM_EXPIRED', message: 'This analysis no longer owns the recording. Retry the saved recording.'}});
+      if (ctx.beforeSessionSaved) await ctx.beforeSessionSaved(session, task);
+      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance)) await publish(id);
     } catch (error) {
       if (ctx && claim) {
-        try { await ctx.store.failJob(id, claim.generation, owner, failure(error)); }
+        try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }
         catch (saveError) { emit(id, { type: 'error', error: failure(saveError) }); }
       } else emit(id, { type: 'error', error: failure(error) });
     } finally {
       clearInterval(heartbeat);
+      await claim?.release();
       active.delete(id);
       progress.delete(id);
     }

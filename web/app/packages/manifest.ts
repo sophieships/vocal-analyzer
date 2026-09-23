@@ -172,10 +172,13 @@ export function packageAssets(manifest: PackageManifest): Asset[] {
   return 'runtime_id' in manifest ? [...manifest.pyodide.files, manifest.parselmouth, manifest.application] : manifest.assets;
 }
 
-export async function verifyAsset(data: Uint8Array, asset: Asset): Promise<void> {
+export async function sha256Hex(data: Uint8Array): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>);
-  const actual = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (data.byteLength !== asset.size_bytes || actual !== asset.sha256) throw new Error(`Package integrity check failed: ${asset.path}`);
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyAsset(data: Uint8Array, asset: Asset): Promise<void> {
+  if (data.byteLength !== asset.size_bytes || await sha256Hex(data) !== asset.sha256) throw new Error(`Package integrity check failed: ${asset.path}`);
 }
 
 export async function fetchVerifiedAsset(manifestUrl: string, asset: Asset, options: DownloadOptions = {}): Promise<Uint8Array> {

@@ -80,7 +80,7 @@ export class BrowserSpeakerHistory {
     const scores = await this.inference.compare(reference.speaker, compatible.map(item => item.speaker));
     return {
       reference: {
-        kind: 'session_id' in reference ? 'earliest_session' : 'speaker_reference',
+        kind: 'session_id' in reference ? 'earliest_session' as const : 'speaker_reference' as const,
         id: 'session_id' in reference ? reference.session_id : reference.name,
         label: 'session_id' in reference ? reference.label : reference.name,
         created_at: 'session_id' in reference ? reference.timestamp : reference.created_at,

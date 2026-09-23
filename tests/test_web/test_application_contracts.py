@@ -70,8 +70,14 @@ def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatc
         json.dumps({"jobId": job_id, "responses": responses, "liveMessages": [started, discarded]})
     )
     monkeypatch.setenv("VA_HTTP_FIXTURE", str(fixture))
+    # `make web-test` runs the rest of this file; only the fixture-driven test runs here.
     completed = subprocess.run(
-        ["node_modules/.bin/tsx", "--test", "tests/test_web/application-contracts.test.ts"],
+        [
+            "node_modules/.bin/tsx",
+            "--test",
+            "--test-name-pattern=HTTP adapter consumes actual FastAPI Studio payloads",
+            "tests/test_web/application-contracts.test.ts",
+        ],
         capture_output=True,
         text=True,
     )
