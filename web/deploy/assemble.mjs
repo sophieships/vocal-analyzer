@@ -187,8 +187,6 @@ await writeFile(resolve(output, '_headers'), `/*
   Cache-Control: no-cache
 /sources.js
   Cache-Control: no-cache
-/sw.js
-  Cache-Control: no-cache
 /package-service-worker.js
   Cache-Control: no-cache
 /shell-manifest.json
