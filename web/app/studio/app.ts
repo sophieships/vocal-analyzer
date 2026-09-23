@@ -16,10 +16,11 @@ import {theme} from '../theme';
 import {home} from '../home';
 import {BenchmarkDashboard} from '../benchmarks';
 import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
-import {triggerDownload} from '../dom-helpers';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
-import {application, applicationMode} from '../application/bootstrap';
+import {errorMessage, triggerDownload} from '../dom-helpers';
+import {application, applicationMode, device} from '../application/bootstrap';
+import {showRuntimeDownload} from '../runtime-download';
 import {ApplicationError} from '../application/contracts';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -30,7 +31,6 @@ function element<T extends HTMLElement>(id: string): T {
   if (!found) throw new Error(`Missing application element: ${id}`);
   return found as T;
 }
-function errorMessage(error: unknown): string {return error instanceof Error ? error.message : String(error);}
 let studioLoadGeneration = 0;
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
@@ -55,6 +55,12 @@ cancelAnalysisBtn.textContent = 'Cancel analysis';
 cancelAnalysisBtn.className = 'btn btn-outline';
 cancelAnalysisBtn.hidden = true;
 statusText.after(cancelAnalysisBtn);
+// The header status line is visible on every surface, so it also shows the runtime download.
+if (device) {
+  void device().then(operations => { showRuntimeDownload(operations, statusText); },
+    // Surfaces that use the application report a storage or release failure themselves.
+    error => console.warn('Runtime download status unavailable', error));
+}
 cancelAnalysisBtn.addEventListener('click', async () => {
   if (!currentJobId) return;
   cancelAnalysisBtn.disabled = true;

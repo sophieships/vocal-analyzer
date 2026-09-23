@@ -52,6 +52,11 @@ export function createResolver(options: {
     });
     return configPromise;
   }
+  /** Reads the global default again, for when the config changed outside this page (an import). */
+  function reloadGlobal(): Promise<boolean | null> {
+    configPromise = null;
+    return loadGlobal();
+  }
   function ready() {
     return Promise.all([loadGlobal(), store.load().catch(() => null)]).then(() => null);
   }
@@ -85,7 +90,7 @@ export function createResolver(options: {
     return store.patch({ surface_display: clears }, optimistic).catch(() => null);
   }
   return {
-    resolve, ready, subscribe, overrideMode, setSurface, setGlobal,
+    resolve, ready, reloadGlobal, subscribe, overrideMode, setSurface, setGlobal,
     effective: (surface: string) => resolve(overrideMode(surface), globalOn),
     globalDefault: () => globalOn,
   };

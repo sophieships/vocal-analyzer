@@ -23,6 +23,13 @@ device. Grouped by theme rather than one line per PR.
   Worker on Pyodide with a pinned, source-built WASM Parselmouth/Praat
   runtime; sessions, recordings and preferences persist in IndexedDB and OPFS;
   Practice runs the streaming analysis in the same worker.
+- In the browser product, Settings exports a full `.vab` backup and imports
+  one, reporting how many recordings were imported and skipped; an import
+  never replaces data saved on the device. Settings also shows storage use,
+  requests persistent storage (also requested when a recording is saved),
+  lists downloaded packages with their size, removal and source links, and
+  offers files left without a database entry for download or deletion. The
+  header shows the analysis runtime download with its size (#591).
 - Replace the classic app-shell service worker with a package service worker
   that installs hash-verified runtime packages and the app shell for offline
   use, and assemble immutable Cloudflare Pages releases with source and

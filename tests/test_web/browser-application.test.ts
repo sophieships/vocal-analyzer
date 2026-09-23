@@ -91,6 +91,22 @@ test('failed and cancelled analyses retain source audio and retry the same recor
   app.dispose(); context.store.close();
 });
 
+test('saving a recording asks for persistent storage, and a refused request keeps the recording', async () => {
+  const {context} = await setup();
+  let savedWhenRequested!: (ids: string[]) => void;
+  const requested = new Promise<string[]>(resolve => { savedWhenRequested = resolve; });
+  context.requestPersistence = async () => {
+    savedWhenRequested((await context.store.listJobs()).map(job => job.id));
+    throw new DOMException('Not allowed', 'NotAllowedError');
+  };
+  const app = createBrowserApplication(context);
+  const held = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');
+  assert.deepEqual(await requested, [held.job_id]);
+  assert.equal((await app.getJob(held.job_id)).status, 'held');
+  assert.equal(await (await context.store.jobAudio(held.job_id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
 test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {
   const {context} = await setup();
   const first = createBrowserApplication(context), second = createBrowserApplication(context);

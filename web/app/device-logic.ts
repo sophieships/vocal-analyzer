@@ -1,0 +1,125 @@
+import type { InstallProgress } from './packages/installer';
+import { packageAssets, type PackageManifest } from './packages/manifest';
+import type { StorageUsage } from './storage/blobs';
+
+// Copy and arithmetic for the browser-only storage, backup and package controls.
+// Sizes use decimal units (1 MB = 1,000,000 bytes), as operating systems report them.
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return 'unknown size';
+  if (bytes < 1000) return `${Math.round(bytes)} bytes`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1000;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++; }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
+}
+
+export function packageSizes(manifest: PackageManifest): { download: number; unpacked: number } {
+  const assets = packageAssets(manifest);
+  return {
+    download: assets.reduce((sum, asset) => sum + asset.size_bytes, 0),
+    unpacked: assets.reduce((sum, asset) => sum + (asset.uncompressed_size_bytes ?? asset.size_bytes), 0),
+  };
+}
+
+/** Title for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
+export function packageTitle(id: string, manifest: PackageManifest | null): string {
+  if (!manifest) return `Damaged package ${id}`;
+  return 'runtime_id' in manifest ? 'Previous analysis runtime' : `Model package ${manifest.package_id} (version ${manifest.version})`;
+}
+
+/** `unpackedBytes` is null when the runtime is not downloaded, 'damaged' when its files no longer verify. */
+export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
+  const about = 'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
+  if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
+  if (unpackedBytes === null) return `${about} It is not downloaded yet; it downloads the first time you analyze a recording.`;
+  return `${about} Removing the analysis runtime frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
+}
+
+/** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
+export function otherPackageHelp(manifest: PackageManifest | null): string {
+  if (!manifest) return 'Vocal Analyzer does not use a package that no longer verifies. Removing it frees the space it takes.';
+  const frees = formatBytes(packageSizes(manifest).unpacked);
+  return 'runtime_id' in manifest
+    ? `This version of Vocal Analyzer no longer uses this runtime. Removing it frees ${frees}.`
+    : `Removing this package frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
+}
+
+export function damagedPackageText(): string {
+  return 'Damaged: the downloaded files no longer verify.';
+}
+
+/**
+ * Why a package cannot be removed now. Each analysis, live recording and download holds the
+ * package only while it runs, in this tab or another tab of this site.
+ */
+export function packageInUseText(): string {
+  return 'This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab. Remove it after that finishes.';
+}
+
+export function usageText(usage: StorageUsage): string {
+  if (usage.usage === null) return 'This browser does not report how much storage Vocal Analyzer uses.';
+  if (usage.quota === null) return `Using ${formatBytes(usage.usage)}.`;
+  return `Using ${formatBytes(usage.usage)} of the ${formatBytes(usage.quota)} this browser allows for this site.`;
+}
+
+export function persistenceText(persistence: StorageUsage['persistence']): string {
+  switch (persistence) {
+    case 'persistent': return 'Storage is persistent: the browser will not delete your recordings to free space.';
+    case 'denied': return 'The browser did not grant persistent storage. It can delete your recordings when the device runs low on space, so export a backup regularly.';
+    case 'unavailable': return 'This browser cannot keep storage persistent. Export a backup regularly.';
+    default: return 'Storage is not persistent yet: the browser can delete your recordings when the device runs low on space.';
+  }
+}
+
+export function importSummary(result: { imported: number; skipped: number }): string {
+  const recordings = (count: number) => `${count} recording${count === 1 ? '' : 's'}`;
+  const imported = result.imported
+    ? `Imported ${recordings(result.imported)}.`
+    : 'No recordings were imported.';
+  const skipped = result.skipped
+    ? ` Skipped ${recordings(result.skipped)} already on this device or deleted here; data saved on this device was not replaced.`
+    : '';
+  return `${imported}${skipped} Preferences, settings and practice records from the backup were added only where this device had none.`;
+}
+
+export function importReplacedEditsText(): string {
+  return 'Unsaved Settings changes were replaced by the preferences on this device after the import.';
+}
+
+export function exportSummary(bytes: number): string {
+  return `Backup downloaded (${formatBytes(bytes)}). Keep the file somewhere other than this browser.`;
+}
+
+export function backupFilename(now: Date): string {
+  return `vocal-analyzer-backup-${now.toISOString().slice(0, 10)}.vab`;
+}
+
+export function unindexedText(count: number): string {
+  const files = count === 1 ? '1 stored file has' : `${count} stored files have`;
+  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Analyze to analyze them again.`;
+}
+
+export function unindexedDeleteConfirm(count: number): string {
+  return `Delete ${count} stored file${count === 1 ? '' : 's'} permanently? Files you have not downloaded cannot be recovered.`;
+}
+
+/** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */
+export function storedFileExtension(head: Uint8Array): string {
+  const text = (start: number, length: number) => String.fromCharCode(...head.subarray(start, start + length));
+  if (text(0, 4) === 'RIFF' && text(8, 4) === 'WAVE') return '.wav';
+  if (text(0, 4) === 'OggS') return '.ogg';
+  if (text(0, 4) === 'fLaC') return '.flac';
+  if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return '.webm';
+  if (text(4, 4) === 'ftyp') return '.m4a';
+  if (text(0, 3) === 'ID3' || (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0)) return '.mp3';
+  return '.bin';
+}
+
+/** Header status text for the analysis runtime download; null once it is no longer downloading. */
+export function runtimeDownloadStatus(progress: InstallProgress): string | null {
+  if (progress.state === 'verifying') return `Checking the analysis runtime download (${formatBytes(progress.totalBytes)})`;
+  if (progress.state !== 'downloading') return null;
+  return `Downloading the analysis runtime (needed once): ${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}`;
+}
