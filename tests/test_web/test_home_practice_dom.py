@@ -939,6 +939,27 @@ def test_home_failed_recording_delete_keeps_the_row_and_shows_the_error(
     assert "Couldn't delete the recording" in dom
 
 
+def test_home_delete_during_a_reload_removes_the_row_at_once(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A delete confirmed while a reload is still waiting on the session list
+    takes the row off the page straight away; no later repaint is needed
+    (#623)."""
+    dom = _render(rendered_scenarios, "home_delete_during_refresh.json")
+    assert "gone.wav" not in dom
+    assert "keep.wav" in dom
+
+
+def test_home_delete_failure_during_a_reload_shows_the_error(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A delete refused while a reload is in flight shows its error on the
+    page, and the reload finishing with unchanged lists keeps it there."""
+    dom = _render(rendered_scenarios, "home_delete_failure_during_refresh.json")
+    assert "gone.wav" in dom
+    assert "Couldn't delete the recording" in dom
+
+
 def test_home_linked_practice_delete_removes_record_and_session(
     rendered_scenarios: dict[str, str],
 ) -> None:
