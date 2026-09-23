@@ -1,0 +1,178 @@
+import { ApplicationError } from '../application/contracts';
+import type { AnalysisSettings } from '../application/contracts';
+import { storageError } from './blobs';
+import { request, transaction } from './database';
+import { holdLock } from '../web-locks';
+
+const TAKE_STORES = ['takes', 'chunks'] as const;
+type TakeStore = typeof TAKE_STORES[number];
+
+/** What the log records about the live take that writes it. */
+export interface TakeLogRecord {
+  version: 1;
+  id: string;
+  startedAt: string;
+  sampleRate: number;
+  /** The take's recording limit; the log refuses appends beyond it. */
+  maxSamples: number;
+  sampleCount: number;
+  chunkCount: number;
+  settings: AnalysisSettings;
+  label: string | null;
+}
+export interface LoggedTake {
+  id: string;
+  /** Null for a log this version cannot read; its bytes can be downloaded or discarded, not saved. */
+  record: TakeLogRecord | null;
+}
+export interface TakeWriter {
+  readonly id: string;
+  /**
+   * Queues 16-bit PCM for the log. Appends made while a write runs go into the next transaction.
+   * A failed write is reported once, asynchronously, through `begin`'s `onFailure`.
+   */
+  append(pcm: ArrayBuffer): void;
+  /** Writes what is queued and leaves the log for startup recovery. */
+  close(): Promise<void>;
+  /** Writes what is queued, then deletes the log: the take was saved or the user discarded it. */
+  remove(): Promise<void>;
+}
+
+export async function openTakeLog(options: { indexedDB?: IDBFactory; name?: string; locks?: LockManager | null } = {}): Promise<TakeLog> {
+  const factory = options.indexedDB ?? globalThis.indexedDB;
+  if (!factory) throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  const opening = factory.open(`${options.name ?? 'vocal-analyzer'}-takes`, 1);
+  opening.onupgradeneeded = () => {
+    for (const store of TAKE_STORES) {
+      if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
+    }
+  };
+  const db = await request(opening).catch(storageError);
+  db.onversionchange = () => db.close();
+  return new TakeLog(db, options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks);
+}
+
+function readable(value: unknown): TakeLogRecord | null {
+  const row = value as Partial<TakeLogRecord> | undefined;
+  if (!row || row.version !== 1 || typeof row.id !== 'string' || typeof row.startedAt !== 'string'
+    || !Number.isInteger(row.sampleRate) || row.sampleRate! <= 0
+    || !Number.isInteger(row.maxSamples) || !Number.isInteger(row.sampleCount) || !Number.isInteger(row.chunkCount)
+    || !row.settings || typeof row.settings !== 'object' || !(row.label === null || typeof row.label === 'string')) return null;
+  return row as TakeLogRecord;
+}
+const chunkRange = (id: string) => IDBKeyRange.bound([id], [id, []]);
+
+/**
+ * Append-only copies of live takes while they are recorded, so a take survives a closed,
+ * killed or evicted tab. The log lives in its own IndexedDB database, next to the recording
+ * store. The capture holds a Web Lock named for its log while it writes; `list` leaves those
+ * logs out. A log is deleted only by `remove`: after the take was saved, or when the user
+ * discards it.
+ */
+export class TakeLog {
+  constructor(readonly database: IDBDatabase, private readonly locks: LockManager | null) {}
+  close(): void { this.database.close(); }
+  private lockName(id: string): string { return `${this.database.name}:take:${id}`; }
+  private run<T>(mode: IDBTransactionMode, operation: (tx: IDBTransaction) => Promise<T>): Promise<T> {
+    return transaction<T, TakeStore>(this.database, [...TAKE_STORES], mode, operation);
+  }
+
+  begin(take: Pick<TakeLogRecord, 'sampleRate' | 'maxSamples' | 'settings' | 'label'>, onFailure: (error: unknown) => void): TakeWriter {
+    const id = crypto.randomUUID();
+    const startedAt = new Date().toISOString();
+    const locked = this.locks ? holdLock(this.locks, this.lockName(id)) : Promise.resolve(async () => {});
+    let writing: Promise<unknown> = locked;
+    let pending: ArrayBuffer[] = [];
+    let scheduled = false;
+    let failed = false;
+    let ending: Promise<void> | undefined;
+    const write = (batch: ArrayBuffer[]) => this.run('readwrite', async tx => {
+      const takes = tx.objectStore('takes');
+      const chunks = tx.objectStore('chunks');
+      const stored: TakeLogRecord | undefined = await request(takes.get(id));
+      const row: TakeLogRecord = stored ?? { version: 1, id, startedAt, ...take, sampleCount: 0, chunkCount: 0 };
+      const samples = batch.reduce((total, chunk) => total + chunk.byteLength / 2, 0);
+      if (row.sampleCount + samples > row.maxSamples) throw new ApplicationError('RESOURCE_EXHAUSTED', 'The recording is longer than its recording limit.');
+      for (const chunk of batch) await request(chunks.add(chunk, [id, row.chunkCount++]));
+      row.sampleCount += samples;
+      await request(takes.put(row, id));
+    });
+    const end = (removeLog: boolean) => {
+      ending ??= (async () => {
+        const release = await locked;
+        try {
+          await writing;
+          if (removeLog) await this.remove(id);
+        } finally { await release(); }
+      })();
+      return ending;
+    };
+    return {
+      id,
+      append(pcm) {
+        if (failed || ending) return;
+        pending.push(pcm);
+        if (scheduled) return;
+        scheduled = true;
+        writing = writing.then(() => {
+          scheduled = false;
+          const batch = pending; pending = [];
+          return failed ? undefined : write(batch);
+        }).catch(error => {
+          if (failed) return;
+          failed = true;
+          onFailure(error);
+        });
+      },
+      close: () => end(false),
+      remove: () => end(true),
+    };
+  }
+
+  /** Logs that no running capture holds, oldest first. */
+  async list(): Promise<LoggedTake[]> {
+    const held = new Set(this.locks ? ((await this.locks.query()).held ?? []).map(lock => lock.name) : []);
+    const { records, chunkIds } = await this.run('readonly', async tx => ({
+      records: await request(tx.objectStore('takes').getAll()) as unknown[],
+      chunkIds: (await request(tx.objectStore('chunks').getAllKeys())).map(key => String((key as IDBValidKey[])[0])),
+    }));
+    const found = new Map<string, TakeLogRecord | null>();
+    for (const value of records) {
+      const record = readable(value);
+      const id = record?.id ?? (value as { id?: unknown } | null)?.id;
+      if (typeof id === 'string') found.set(id, record);
+    }
+    // Chunks without a readable record are still offered.
+    for (const id of chunkIds) if (!found.has(id)) found.set(id, null);
+    return [...found].filter(([id]) => !held.has(this.lockName(id)))
+      .map(([id, record]) => ({ id, record }))
+      .sort((a, b) => (a.record?.startedAt ?? '').localeCompare(b.record?.startedAt ?? ''));
+  }
+
+  async read(id: string): Promise<{ record: TakeLogRecord | null; chunks: ArrayBuffer[] }> {
+    return this.run('readonly', async tx => {
+      const chunks: ArrayBuffer[] = await request(tx.objectStore('chunks').getAll(chunkRange(id)));
+      const stored: unknown = await request(tx.objectStore('takes').get(id));
+      if (stored === undefined && !chunks.length) throw new ApplicationError('NOT_FOUND', 'This unsaved recording was already saved or discarded.', 404);
+      return { record: readable(stored), chunks };
+    });
+  }
+
+  /**
+   * Runs `operation` while holding the log's lock, so a log is saved once even when two tabs
+   * offer it. Throws `TAKE_BUSY` while a capture or another tab holds it.
+   */
+  async withLock<T>(id: string, operation: () => Promise<T>): Promise<T> {
+    if (!this.locks) return operation();
+    const release = await holdLock(this.locks, this.lockName(id), { ifAvailable: true });
+    if (!release) throw new ApplicationError('TAKE_BUSY', 'This recording is being saved or recorded in another tab.');
+    try { return await operation(); } finally { await release(); }
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.run('readwrite', async tx => {
+      await request(tx.objectStore('chunks').delete(chunkRange(id)));
+      await request(tx.objectStore('takes').delete(id));
+    });
+  }
+}

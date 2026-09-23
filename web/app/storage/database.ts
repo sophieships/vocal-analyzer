@@ -48,8 +48,8 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
 }
 /** Connections closed because another tab opened a newer database version. */
 const replaced = new WeakSet<IDBDatabase>();
-export async function transaction<T>(
-  db: IDBDatabase, names: StoreName[], mode: IDBTransactionMode,
+export async function transaction<T, Name extends string = StoreName>(
+  db: IDBDatabase, names: Name[], mode: IDBTransactionMode,
   operation: (tx: IDBTransaction) => Promise<T>,
 ): Promise<T> {
   if (replaced.has(db)) throw new ApplicationError('STORAGE_UPGRADED', 'Vocal Analyzer was updated in another tab. Reload this page to continue.');

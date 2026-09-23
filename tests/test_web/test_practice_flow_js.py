@@ -169,6 +169,48 @@ def test_a_connection_drop_after_voice_keeps_the_take(flow) -> None:
     assert case["record"]["session_id"] is None
 
 
+def test_an_interrupted_take_keeps_its_audio_and_says_why(flow) -> None:
+    """A capture that ended early (here the duration limit) still saved the audio
+    recorded so far as the held take: the recap opens with the reason, and Save
+    submits that held job and links the record to it."""
+    case = flow["interrupted_take_is_kept_with_its_notice"]
+    recap = case["recap"]
+    assert recap["recapShown"] is True
+    assert recap["saveShown"] is True
+    assert recap["status"] == (
+        "Recording reached the 10-minute limit."
+        " The take up to that point was kept — save or discard it."
+    )
+    assert case["submitted"] == [["job-7"]]
+    assert case["record"]["session_id"] == "job-7"
+
+
+def test_a_take_that_could_not_be_saved_is_offered_for_download(flow) -> None:
+    """When the audio could not be stored, onError hands the take back: the
+    message is shown with a download button that saves exactly that file, and
+    nothing claims the take was kept. After voice the recap still opens; before
+    any voice the transport resets."""
+    message = (
+        "The recording could not be saved. Browser storage is full. Download the take to keep it."
+    )
+    case = flow["unsaved_take_is_offered_for_download"]
+    for name, recap_shown in (("afterVoice", True), ("beforeVoice", False)):
+        branch = case[name]
+        assert branch["after"]["recapShown"] is recap_shown, name
+        assert branch["after"]["startDisabled"] is recap_shown, name
+        assert branch["after"]["status"] == message + " Download the take", name
+        assert branch["buttons"] == ["Download the take"], name
+        assert branch["downloads"] == [
+            {
+                "size": 44 + 32000 * 2,
+                "type": "audio/wav",
+                "href": "blob:take",
+                "filename": "realtime-session.wav",
+            }
+        ], name
+        assert branch["submitted"] == [], name
+
+
 def test_an_error_before_any_voice_resets_the_transport(flow) -> None:
     after = flow["error_before_voice_resets"]["after"]
     assert after["recapShown"] is False

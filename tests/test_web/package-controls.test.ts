@@ -40,7 +40,15 @@ function page(t: { after(fn: () => void): void }) {
   return window.document as Document;
 }
 
-const settle = async () => { for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve)); };
+// The controls read package status through real SHA-256 digests, which finish on another thread
+// after an unknown number of event-loop turns, so tests wait for the state they expect.
+async function until(condition: () => boolean | Promise<boolean>, what: string) {
+  const deadline = Date.now() + 5000;
+  while (!await condition()) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+}
 
 test('removal waits only for the analysis or live recording that holds the package, not for a reload', async t => {
   const document = page(t);
@@ -49,22 +57,23 @@ test('removal waits only for the analysis or live recording that holds the packa
   let changes = 0;
   const controls = createPackageControls({ id, manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer, onChange: () => { changes++; } });
   document.body.append(controls);
-  await settle();
-  const status = controls.querySelector('p[role=status]')!;
   const remove = [...controls.querySelectorAll('button')].find(button => button.textContent === 'Remove package')!;
+  await until(() => !remove.hidden, 'the installed package to show its Remove button');
+  const status = controls.querySelector('p[role=status]')!;
 
   // An analysis or a live recording holds a lease on the runtime package while it runs.
   const lease = await installer.acquire(id);
   remove.click();
-  await settle();
+  await until(() => /in use/.test(status.textContent!), 'the in-use message');
   assert.match(status.textContent!, /in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab/);
   assert.ok(await installer.status(id), 'the package stays installed while it is in use');
   assert.equal(changes, 0);
 
   lease.release();
-  await settle();
+  await until(() => !remove.disabled, 'the Remove button to be enabled again');
   remove.click();
-  await settle();
+  await until(async () => await installer.status(id) === null, 'the package to be removed');
+  await until(() => status.textContent === 'Ready to install', 'the controls to show the removed state');
   assert.equal(await installer.status(id), null);
   assert.equal(status.textContent, 'Ready to install');
   assert.equal(changes, 1);
@@ -76,11 +85,11 @@ test('a package without an install source offers removal only', async t => {
   const { createPackageControls } = await import('../../web/app/packages/controls');
   const controls = createPackageControls({ id, title: 'Model package runtime-model (version 1)', installer });
   document.body.append(controls);
-  await settle();
   const visible = () => [...controls.querySelectorAll('button')].filter(button => !button.hidden).map(button => button.textContent);
+  await until(() => visible().includes('Remove package'), 'the installed package to show its Remove button');
   assert.deepEqual(visible(), ['Remove package']);
   [...controls.querySelectorAll('button')].find(button => button.textContent === 'Remove package')!.click();
-  await settle();
+  await until(() => controls.querySelector('p[role=status]')!.textContent === 'Removed', 'the removed state');
   assert.equal(await installer.status(id), null);
   assert.deepEqual(visible(), []);
   assert.equal(controls.querySelector('p[role=status]')!.textContent, 'Removed');

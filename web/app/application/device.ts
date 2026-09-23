@@ -2,6 +2,7 @@ import { ApplicationError } from './contracts';
 import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
+import type { TakeRecovery } from '../worker/live-capture';
 
 export interface RuntimeRelease {
   runtimeId: string;
@@ -27,6 +28,8 @@ export interface DeviceOperations {
   unindexedFiles(): string[];
   readUnindexedFile(id: string): Promise<Blob>;
   removeUnindexedFiles(ids: string[]): Promise<void>;
+  /** Live takes whose tab closed before they were saved. */
+  takes: TakeRecovery;
 }
 
 export function createDeviceOperations(options: {
@@ -34,6 +37,7 @@ export function createDeviceOperations(options: {
   packages: PackageInstaller;
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
+  takes: TakeRecovery;
 }): DeviceOperations {
   const { store } = options;
   return {
@@ -49,5 +53,6 @@ export function createDeviceOperations(options: {
       return store.blobs.get(id);
     },
     removeUnindexedFiles: ids => store.removeUnindexedFiles(ids),
+    takes: options.takes,
   };
 }

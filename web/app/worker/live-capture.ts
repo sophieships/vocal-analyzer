@@ -3,6 +3,7 @@ import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/cont
 import type { LiveCapture, LiveEvent } from '../application/operations';
 import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
 import { ARCHIVE_LIMITS } from '../storage/interchange';
+import type { TakeLog } from '../storage/takes';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
 import type { LiveRequest } from './live-protocol';
 
@@ -21,6 +22,8 @@ export interface BrowserLiveOptions {
   manifestUrl: string;
   expectedApplicationSha256?: string;
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<{ job_id: string }>;
+  /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
+  takes?: Pick<TakeLog, 'begin'>;
 }
 
 // Saved takes use the native recorder's format (realtime/recorder.py): mono
@@ -102,6 +105,17 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let state: 'starting' | 'running' | 'finalizing' | 'closed' = 'starting';
       let chunks: ArrayBuffer[] = [];
       let sampleCount = 0;
+      // A write failure after Stop is not reported: the take in memory is being saved, and a
+      // failed save hands it back for download.
+      const log = options.takes?.begin({ sampleRate, maxSamples, settings: resolvedSettings, label: finalize?.label ?? null }, error => {
+        if (state === 'running') interrupt(new ApplicationError('RECORDING_STORAGE_FAILED',
+          `The recording could not be written to browser storage. ${errorInfo(error).message}`));
+      });
+      // The log is deleted once the take is saved or nothing of it is kept; otherwise it stays
+      // for recovery on the next start.
+      function endLog(keep: boolean) {
+        if (log) void (keep ? log.close() : log.remove()).catch(error => console.warn('The unsaved copy of the take could not be updated; it will be offered again on the next start.', error));
+      }
       let queue: { samples: ArrayBuffer; timestamp: number; sequence: number }[] = [];
       let inFlight: number | undefined;
       let sequence = 0;
@@ -115,10 +129,14 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           lease.worker.onmessageerror = null; lease.release(); lease = undefined; }
         queue = []; inFlight = undefined;
       }
-      function close() { state = 'closed'; chunks = []; release(); }
+      // Closing a running take keeps its log; a finalizing take's log follows the save outcome.
+      function close() {
+        if (state === 'running') endLog(true); else if (state === 'starting') endLog(false);
+        state = 'closed'; chunks = []; release();
+      }
       function fail(error: unknown) {
         if (state === 'closed') return;
-        close();
+        endLog(false); close();
         onEvent({ type: 'error', error: errorInfo(error) });
       }
       // Ends the take and saves the audio captured so far. A failure while
@@ -134,8 +152,9 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         const file = recordingFile(chunks, sampleCount, sampleRate);
         chunks = [];
         void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label)
-          .then(result => { if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
+          .then(result => { endLog(false); if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
           .catch(error => {
+            endLog(true);
             if (state === 'closed') return;
             state = 'closed';
             const cause = errorInfo(error);
@@ -199,12 +218,14 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
             throw new ApplicationError('INVALID_AUDIO', 'Captured PCM is invalid.');
           const room = maxSamples - sampleCount;
           if (samples.byteLength / 4 >= room) {
-            chunks.push(pcm16(new Float32Array(samples, 0, room)).buffer); sampleCount = maxSamples;
+            const last = pcm16(new Float32Array(samples, 0, room)).buffer;
+            chunks.push(last); sampleCount = maxSamples; log?.append(last);
             interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the ${durationLabel(maxSamples / sampleRate)} limit.`));
             return;
           }
           const timestamp = sampleCount / sampleRate;
-          chunks.push(pcm16(new Float32Array(samples)).buffer); sampleCount += samples.byteLength / 4;
+          const pcm = pcm16(new Float32Array(samples)).buffer;
+          chunks.push(pcm); sampleCount += samples.byteLength / 4; log?.append(pcm);
           if (queue.length === MAX_PREVIEW_CHUNKS) {
             const dropped = queue.shift()!; droppedPackets += 1; droppedSamples += dropped.samples.byteLength / 4;
           }
@@ -215,9 +236,56 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording cancelled before live analysis was ready.')); return; }
           save();
         },
-        discard() { if (state !== 'closed') { close(); onEvent({ type: 'discarded' }); } },
+        discard() { if (state !== 'closed') { endLog(false); close(); onEvent({ type: 'discarded' }); } },
         close,
       };
     },
+  };
+}
+
+/** A live take whose tab closed before the take was saved. */
+export interface InterruptedTake {
+  id: string;
+  /** Null when the log was written by a version this one cannot read. */
+  startedAt: string | null;
+  durationSeconds: number | null;
+  label: string | null;
+  /** False for a log this version cannot read: it can be downloaded as raw bytes or discarded. */
+  savable: boolean;
+}
+export interface TakeRecovery {
+  list(): Promise<InterruptedTake[]>;
+  /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
+  file(id: string): Promise<File>;
+  /** Saves the take through the live save path and queues its analysis, then deletes the log. */
+  save(id: string): Promise<{ job_id: string }>;
+  discard(id: string): Promise<void>;
+}
+
+export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock'>,
+  finalize: BrowserLiveOptions['finalize']): TakeRecovery {
+  async function recording(id: string) {
+    const { record, chunks } = await takes.read(id);
+    if (!record) return { record, file: new File(chunks, `unsaved-take-${id}.pcm`, { type: 'application/octet-stream' }) };
+    const sampleCount = chunks.reduce((total, chunk) => total + chunk.byteLength / BYTES_PER_SAMPLE, 0);
+    return { record, sampleCount, file: recordingFile(chunks, sampleCount, record.sampleRate) };
+  }
+  return {
+    async list() {
+      return (await takes.list()).map(({ id, record }) => ({
+        id, startedAt: record?.startedAt ?? null, label: record?.label ?? null, savable: !!record,
+        durationSeconds: record ? record.sampleCount / record.sampleRate : null,
+      }));
+    },
+    async file(id) { return (await recording(id)).file; },
+    save: id => takes.withLock(id, async () => {
+      const { record, sampleCount, file } = await recording(id);
+      if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
+      if (sampleCount! < record.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
+      const accepted = await finalize(file, record.settings, 'analyze', record.label ?? undefined);
+      await takes.remove(id);
+      return accepted;
+    }),
+    discard: id => takes.withLock(id, () => takes.remove(id)),
   };
 }
