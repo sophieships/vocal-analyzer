@@ -1,6 +1,7 @@
 """Representative acoustic inputs built from the existing deterministic test helpers."""
 
 import shutil
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -14,9 +15,45 @@ from tests.helpers.streaming_audio import (
     vowel_like_harmonic,
 )
 
+WAVE_FORMAT_IEEE_FLOAT = 3
 
-def write_fixtures(output: Path, speech: Path) -> list[dict]:
-    shutil.copyfile(speech, output / speech.name)
+
+def write_float32_wav(path: Path, sound: parselmouth.Sound) -> None:
+    """Write a mono WAVE_FORMAT_IEEE_FLOAT file; Praat saves only integer PCM."""
+    data = sound.values[0].astype("<f4").tobytes()
+    rate = int(sound.sampling_frequency)
+    fmt = struct.pack("<HHIIHHH", WAVE_FORMAT_IEEE_FLOAT, 1, rate, rate * 4, 4, 32, 0)
+    fact = struct.pack("<I", sound.n_samples)
+    chunks = b"".join(
+        name + struct.pack("<I", len(body)) + body
+        for name, body in [(b"fmt ", fmt), (b"fact", fact), (b"data", data)]
+    )
+    path.write_bytes(b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks)
+
+
+def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
+    """Write the fixture files to ``output`` and return the case manifest.
+
+    Each case's ``settings`` are overrides of the application's default analysis
+    settings, limited to fields the application lets a user change.
+    """
+    speech_path = fixtures / "cmu-slt-a0001.wav"
+    committed = [
+        speech_path,
+        fixtures / "cmu-slt-a0001-mono.mp3",
+        fixtures / "cmu-slt-a0001-stereo-44100.mp3",
+    ]
+    for path in committed:
+        shutil.copyfile(path, output / path.name)
+    speech = parselmouth.Sound(str(speech_path))
+    speech.save(str(output / "cmu-slt-a0001-24bit.wav"), "WAV_24")
+    speech.save(str(output / "cmu-slt-a0001.aiff"), "AIFF")
+    write_float32_wav(output / "cmu-slt-a0001-float32.wav", speech)
+    speech_formats = [
+        "cmu-slt-a0001-24bit.wav",
+        "cmu-slt-a0001.aiff",
+        "cmu-slt-a0001-float32.wav",
+    ]
     low = vowel_like_harmonic(f0_hz=80, duration_s=1.2)
     noisy = vowel_like_harmonic(f0_hz=180, duration_s=1.2)
     noisy_samples = noisy.samples + deterministic_noise(duration_s=1.2, amplitude=0.03).samples
@@ -49,27 +86,24 @@ def write_fixtures(output: Path, speech: Path) -> list[dict]:
             "WAV",
         )
     cases = [
-        {"id": name, "file": name, "config": {}, "expected": "complete"}
-        for name in [speech.name, *audio]
+        {"id": name, "file": name, "settings": {}, "expected": "complete"}
+        for name in [*(path.name for path in committed), *speech_formats, *audio]
     ]
     for case in cases:
-        if case["id"] == "short.wav":
-            case.update(expected="rejected", error_type="AudioTooShortError")
-        elif case["id"] == "silence.wav":
-            case.update(expected="rejected", error_type="UnusableAudioError")
-    for case_id, filename, config in [
-        ("speech-fixed-pitch", speech.name, {"adaptive_pitch": False}),
+        if case["id"] in {"short.wav", "silence.wav"}:
+            case.update(expected="rejected", error_code="INVALID_AUDIO")
+    for case_id, filename, settings in [
+        ("speech-fixed-pitch", speech_path.name, {"adaptive_pitch": False}),
+        ("speech-fixed-ceiling", speech_path.name, {"optimize_formant_ceiling": False}),
+        ("speech-whole-recording", speech_path.name, {"formant_mode": "whole"}),
+        ("speech-per-vowel", speech_path.name, {"formant_mode": "per_vowel"}),
         (
-            "speech-fixed-ceiling",
-            speech.name,
-            {
-                "optimize_formant_ceiling": False,
-                "max_formant": 5500,
-            },
+            "48k-narrow-pitch-range",
+            "vowel-180-48000.wav",
+            {"pitch_floor": 100.0, "pitch_ceiling": 300.0},
         ),
-        ("speech-whole-recording", speech.name, {"formant_mode": "whole"}),
-        ("speech-per-vowel", speech.name, {"formant_mode": "per_vowel"}),
-        ("48k-without-preprocess", "vowel-180-48000.wav", {"preprocess": False}),
     ]:
-        cases.append({"id": case_id, "file": filename, "config": config, "expected": "complete"})
+        cases.append(
+            {"id": case_id, "file": filename, "settings": settings, "expected": "complete"}
+        )
     return cases

@@ -1,4 +1,11 @@
-"""Shared native/browser acoustic report probe, using the production engine."""
+"""Run one recording through the browser application's production entry point.
+
+The request matches the one the application's acoustic worker
+(``web/app/worker/acoustic.worker.ts``) passes to ``browser_entry.analyze_json``:
+the default configuration, preferences and analysis settings from
+``web/app/application/catalog.json``, with the fixture's setting overrides, and no
+speaker model installed.
+"""
 
 import json
 import os
@@ -10,47 +17,38 @@ os.environ.setdefault("VOCAL_ANALYZER_CONFIG_DIR", "/tmp/vocal-praat-spike/confi
 
 import numpy as np
 import parselmouth
-
-from vocal_analyzer.engine.analyzer import AnalysisConfig
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
-from vocal_analyzer.pipeline import (
-    PipelineCapabilities,
-    analysis_settings_payload,
-    run_analysis_pipeline,
-)
+from browser_entry import analyze_json
 
 
-def run_report(path, config_overrides=None):
-    start = time.perf_counter()
-    config = AnalysisConfig(**(config_overrides or {}))
-    sound = parselmouth.Sound(str(path))
-    profile = resolve_effective_profile(
-        get_profile(config.goal_profile), {}, show_classification=True
-    )
-    report = run_analysis_pipeline(
-        sound,
-        config=config,
-        profile=profile,
-        show_classification=True,
-        analysis_settings=analysis_settings_payload(config, model="small", backend="auto"),
-        capabilities=PipelineCapabilities(),
-        transcript_status={
-            "state": "unavailable",
-            "message": "Transcription unavailable for this recording.",
-        },
-    ).report
-    report["provenance"] = {
+def environment():
+    """Versions and architecture of the interpreter running the analysis."""
+    return {
         "python": platform.python_version(),
         "numpy": np.__version__,
         "parselmouth": parselmouth.__version__,
         "praat": parselmouth.PRAAT_VERSION,
         "architecture": platform.machine(),
-        "elapsed_seconds": time.perf_counter() - start,
+        "system": platform.system(),
     }
-    return report
 
 
-if __name__ == "__main__":
-    import sys
+def analysis_request(path, defaults, settings):
+    config = defaults["config"]
+    return {
+        "path": str(path),
+        "settings": config["analysis_settings"] | settings,
+        "config": config,
+        "preferences": defaults["preferences"],
+        "speakerUnavailableReason": "model_not_installed",
+    }
 
-    print(json.dumps(run_report(sys.argv[1]), allow_nan=False))
+
+def run_report(path, defaults, settings):
+    """Return the entry point's outcome (``report`` or ``error``) and its duration."""
+    start = time.perf_counter()
+    encoded = analyze_json(
+        json.dumps(analysis_request(path, defaults, settings)),
+        lambda message: None,
+        lambda: False,
+    )
+    return json.loads(encoded), time.perf_counter() - start

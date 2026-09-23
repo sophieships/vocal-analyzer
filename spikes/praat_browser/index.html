@@ -22,15 +22,15 @@ button.onclick = () => {
   document.querySelector('#status').textContent = data.status;
   if (data.result || data.error) {
    window.probeResult = data;
-   const displayed = data.result ? Object.fromEntries(
-    Object.entries(data.result).map(([name, item]) => [name, item.report ? {
-     status: item.status, versions: item.report.provenance,
+   const displayed = data.result ? {environment: data.result.environment, results: Object.fromEntries(
+    Object.entries(data.result.results).map(([name, item]) => [name, item.report ? {
+     status: item.status, elapsed_seconds: item.elapsed_seconds,
      pitch: item.report.analysis.pitch.median,
      harmonicity: item.report.analysis.harmonicity,
      voice_quality: item.report.analysis.voice_quality,
      metrics: item.report.metrics.length,
     } : item])
-   ) : data;
+   )} : data;
    document.querySelector('#output').textContent = JSON.stringify(displayed, null, 2);
    const download = document.createElement('a');
    download.textContent = 'Download complete report JSON';

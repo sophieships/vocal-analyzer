@@ -63,8 +63,10 @@ the previous application tabs to close before activation.
 runtime** workflow run (`runtime_run_id`) from the same commit. The run must be a manual (`workflow_dispatch`)
 run, which compiles the runtime from source; pull-request runs reuse a cached compiled
 runtime and are rejected. It fails unless that run's
-`comparison.json` reports a passed release gate against the reference architecture
-declared in `web/browser-runtime/runtime.lock.json`. Set exactly one of two inputs:
+`browser-evidence/matrix.json` lists Chromium, Firefox and WebKit and each engine's
+`browser-evidence/<engine>/comparison.json` reports a passed release gate for this
+commit and this runtime manifest, against the reference architecture declared in
+`web/browser-runtime/runtime.lock.json`. Set exactly one of two inputs:
 `live_origin`, the HTTPS origin that serves the release that is live now, or
 `first_release` when no release has been published. With `live_origin` the workflow
 copies the live release with `check.mjs --url ... --save` and assembles with

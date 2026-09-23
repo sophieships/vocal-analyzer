@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -15,7 +16,8 @@ parser.add_argument("--runtime-dir", type=Path, required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 
-manifest = json.loads((args.runtime_dir / "manifest.json").read_text())
+manifest_bytes = (args.runtime_dir / "manifest.json").read_bytes()
+manifest = json.loads(manifest_bytes)
 if manifest["schema_version"] != 1:
     raise ValueError("Unsupported runtime manifest version")
 for artifact in [
@@ -35,8 +37,32 @@ for name in ["index.html", "worker.js", "report.py", "suite.py"]:
     shutil.copyfile(Path(__file__).parent / name, args.output / name)
 shutil.copyfile(root / "web/browser-runtime/operations.py", args.output / "operations.py")
 shutil.copytree(args.runtime_dir, args.output / "runtime", dirs_exist_ok=True)
-fixtures = write_fixtures(args.output, root / "spikes/fixtures/cmu-slt-a0001.wav")
+fixtures = write_fixtures(args.output, root / "spikes/fixtures")
 (args.output / "fixtures.json").write_text(json.dumps(fixtures))
+catalog = json.loads((root / "web/app/application/catalog.json").read_text())
+(args.output / "request-defaults.json").write_text(
+    json.dumps({"config": catalog["config"], "preferences": catalog["preferences"]})
+)
+
+
+def git(*command):
+    return subprocess.check_output(["git", *command], cwd=root, text=True).strip()
+
+
+# The Pages release names a runtime by the SHA-256 of its manifest.json
+# (web/deploy/assemble.mjs); runtime_id additionally names the runtime recipe.
+(args.output / "harness.json").write_text(
+    json.dumps(
+        {
+            "commit": git("rev-parse", "HEAD"),
+            "uncommitted_changes": bool(git("status", "--porcelain", "--untracked-files=no")),
+            "runtime_id": manifest["runtime_id"],
+            "runtime_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+            "application_sha256": manifest["application"]["sha256"],
+            "application_source_revision": manifest["application"]["source_revision"],
+        }
+    )
+)
 with zipfile.ZipFile(args.runtime_dir / manifest["parselmouth"]["path"]) as wheel:
     (args.output / "package-sizes.json").write_text(
         json.dumps(

@@ -61,17 +61,29 @@ jobs:
             assert.equal(run.headSha, process.env.GITHUB_SHA);
             assert.equal(run.workflowName, "Browser acoustic runtime");'
           gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
-      - name: Require the passed browser release gate
+      - name: Require the passed browser release gate in Chromium, Firefox and WebKit
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
             import assert from "node:assert/strict";
-            const { gate } = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/runtime-artifact/comparison.json"));
+            import { createHash } from "node:crypto";
+            const artifact = process.env.RUNNER_TEMP + "/runtime-artifact";
             const lock = JSON.parse(fs.readFileSync("web/browser-runtime/runtime.lock.json"));
-            assert.deepEqual(gate.failures, []);
-            assert.equal(gate.passed, true);
-            assert.equal(gate.reference_architecture, lock.parity.reference_architecture);
-            assert.equal(gate.native_oracle.architecture, lock.parity.reference_architecture);'
+            const runtimeHash = createHash("sha256").update(fs.readFileSync(artifact + "/wasm-build/distribution/manifest.json")).digest("hex");
+            const matrix = JSON.parse(fs.readFileSync(artifact + "/browser-evidence/matrix.json"));
+            const engines = ["chromium", "firefox", "webkit"];
+            assert.deepEqual(Object.keys(matrix.browsers).sort(), engines);
+            assert.equal(matrix.passed, true);
+            for (const engine of engines) {
+              const { gate } = JSON.parse(fs.readFileSync(`${artifact}/browser-evidence/${engine}/comparison.json`));
+              assert.deepEqual(gate.failures, [], engine);
+              assert.equal(gate.passed, true, engine);
+              assert.equal(gate.browser.engine, engine);
+              assert.equal(gate.commit, process.env.GITHUB_SHA, engine);
+              assert.equal(gate.runtime.manifest_sha256, runtimeHash, engine);
+              assert.equal(gate.reference_architecture, lock.parity.reference_architecture, engine);
+              assert.equal(gate.native_oracle.architecture, lock.parity.reference_architecture, engine);
+            }'
       - name: Build and check browser application
         run: |
           npm ci

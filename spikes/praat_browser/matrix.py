@@ -22,11 +22,13 @@ script_dir = Path(__file__).resolve().parent
 args.output.mkdir(parents=True, exist_ok=True)
 manifest = json.loads((args.site / "runtime/manifest.json").read_text())
 fixtures = json.loads((args.site / "fixtures.json").read_text())
+native = json.loads(args.native.read_text())
 results = {
-    "runtime_id": manifest["runtime_id"],
+    "passed": False,
+    "harness": json.loads((args.site / "harness.json").read_text()),
     "runtime_versions": manifest["versions"],
     "wheel_sha256": manifest["parselmouth"]["sha256"],
-    "application_sha256": manifest["application"]["sha256"],
+    "native_oracle": native["environment"],
     "fixture_manifest_sha256": hashlib.sha256(
         (args.site / "fixtures.json").read_bytes()
     ).hexdigest(),
@@ -71,6 +73,9 @@ for specification in args.browser:
                 stderr=err,
             )
         evidence["comparison_exit_code"] = comparison.returncode
+        # compare.py writes nothing when it raises; comparison.log then holds the error.
+        written = (destination / "comparison.json").read_text()
+        evidence["gate"] = json.loads(written)["gate"] if written else None
         report = json.loads((destination / "browser.json").read_text())
         evidence["browser"] = report["browser"]
         evidence["observations"] = report["observations"]
@@ -81,9 +86,12 @@ for specification in args.browser:
         evidence["execution_exit_code"] == 0 and evidence["comparison_exit_code"] == 0
     )
     results["browsers"][engine] = evidence
+    results["passed"] = all(
+        result["passed_existing_gate"] for result in results["browsers"].values()
+    )
     (args.output / "matrix.json").write_text(json.dumps(results, indent=2) + "\n")
     print(
         f"{engine}: execution={execution.returncode}, comparison={evidence['comparison_exit_code']}"
     )
-if not all(result["passed_existing_gate"] for result in results["browsers"].values()):
+if not results["passed"]:
     raise SystemExit(1)
