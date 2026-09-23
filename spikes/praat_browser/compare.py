@@ -3,7 +3,8 @@
 Aggregate metrics use the repository's existing tolerances. Displayed metrics,
 missingness, evidence, summaries, warnings, settings and method versions must match
 exactly, and the native oracle must run on the reference architecture declared in
-``web/browser-runtime/runtime.lock.json``.
+``web/browser-runtime/runtime.lock.json``. Both runs must use the same prepared
+site, and its runtime application must be built from the harness commit.
 """
 
 import json
@@ -72,7 +73,6 @@ def compare_report(a, b):
             ),
         }
     return {
-        "provenance": {"native": a["provenance"], "browser": b["provenance"]},
         "metrics": metrics,
         "tracks": compare_tracks(a, b),
         "metric_displays_equal": a["metrics"] == b["metrics"],
@@ -103,12 +103,38 @@ def report_failures(fixture, result):
 
 def compare(native, browser, reference_architecture):
     """Return the comparison and gate result for a native suite and a browser run."""
-    results = browser["result"]
-    fixtures, failures, oracles = {}, [], {}
-    if native.keys() != results.keys():
+    run = browser["result"]
+    harness, oracle, interpreter = native["harness"], native["environment"], run["environment"]
+    expected_results, results = native["results"], run["results"]
+    fixtures, failures = {}, []
+    if run["harness"] != harness:
+        failures.append("Native and browser runs used different prepared sites")
+    if browser["runtime"]["id"] != harness["runtime_id"]:
+        failures.append(
+            f"Browser loaded runtime {browser['runtime']['id']}, "
+            f"not the prepared runtime {harness['runtime_id']}"
+        )
+    if harness["application_source_revision"] != harness["commit"]:
+        failures.append(
+            f"Runtime application was built from {harness['application_source_revision']}, "
+            f"not the harness commit {harness['commit']}"
+        )
+    if harness["uncommitted_changes"]:
+        failures.append(f"The harness ran with uncommitted changes to {harness['commit']}")
+    failures.extend(
+        f"native/browser {component} versions differ"
+        for component in VERSION_COMPONENTS
+        if oracle[component] != interpreter[component]
+    )
+    if oracle["architecture"] != reference_architecture:
+        failures.append(
+            f"Native oracle architecture {oracle['architecture']} is not the "
+            f"declared reference architecture {reference_architecture}"
+        )
+    if expected_results.keys() != results.keys():
         failures.append("Native/browser fixture identities differ")
-    for fixture in sorted(native.keys() & results.keys()):
-        expected, actual = native[fixture], results[fixture]
+    for fixture in sorted(expected_results.keys() & results.keys()):
+        expected, actual = expected_results[fixture], results[fixture]
         if expected["status"] == "rejected":
             equal = expected == actual
             fixtures[fixture] = {"native": expected, "browser": actual, "equal": equal}
@@ -118,32 +144,29 @@ def compare(native, browser, reference_architecture):
         if actual["status"] != "complete":
             failures.append(f"{fixture}: browser did not complete")
             continue
-        if expected["config"] != actual["config"]:
+        if expected["settings"] != actual["settings"]:
             failures.append(f"{fixture}: native/browser input settings differ")
             continue
-        a, b = expected["report"], actual["report"]
-        failures.extend(
-            f"{fixture}: native/browser {component} versions differ"
-            for component in VERSION_COMPONENTS
-            if a["provenance"][component] != b["provenance"][component]
-        )
-        oracle = {key: a["provenance"][key] for key in ("architecture", *VERSION_COMPONENTS)}
-        oracles[json.dumps(oracle, sort_keys=True)] = oracle
-        fixtures[fixture] = {"input_settings": expected["config"]} | compare_report(a, b)
+        fixtures[fixture] = {
+            "input_settings": expected["settings"],
+            "elapsed_seconds": {
+                "native": expected["elapsed_seconds"],
+                "browser": actual["elapsed_seconds"],
+            },
+        } | compare_report(expected["report"], actual["report"])
         failures.extend(report_failures(fixture, fixtures[fixture]))
-    if len(oracles) != 1:
-        failures.append("Native oracle provenance differs between fixtures")
-    native_oracle = next(iter(oracles.values())) if len(oracles) == 1 else None
-    if native_oracle is not None and native_oracle["architecture"] != reference_architecture:
-        failures.append(
-            f"Native oracle architecture {native_oracle['architecture']} is not the "
-            f"declared reference architecture {reference_architecture}"
-        )
     gate = {
         "passed": not failures,
+        "commit": harness["commit"],
+        "runtime": {
+            "id": harness["runtime_id"],
+            "manifest_sha256": harness["runtime_manifest_sha256"],
+            "application_sha256": harness["application_sha256"],
+        },
         "reference_architecture": reference_architecture,
-        "native_oracle": native_oracle,
+        "native_oracle": oracle,
         "browser": browser.get("browser"),
+        "browser_interpreter": interpreter,
         "failures": failures,
     }
     return {"gate": gate, "fixtures": fixtures}

@@ -4,32 +4,29 @@ import json
 import math
 from pathlib import Path
 
-from report import run_report
+from report import environment, run_report
 
-from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
+SPEECH = "cmu-slt-a0001.wav"
 
 
 def run_suite(directory, progress=None):
     directory = Path(directory)
+    defaults = json.loads((directory / "request-defaults.json").read_text())
     results = {}
     for case in json.loads((directory / "fixtures.json").read_text()):
         filename = case["file"]
         case_id = case["id"]
         if progress is not None:
             progress(case_id)
-        try:
-            report = run_report(directory / filename, case["config"])
-        except (AudioTooShortError, UnusableAudioError) as error:
-            if case["expected"] != "rejected" or type(error).__name__ != case["error_type"]:
-                raise
-            results[case_id] = {
-                "status": "rejected",
-                "error": str(error),
-                "error_type": type(error).__name__,
-            }
+        outcome, elapsed = run_report(directory / filename, defaults, case["settings"])
+        if "error" in outcome:
+            if case["expected"] != "rejected" or outcome["error"]["code"] != case["error_code"]:
+                raise AssertionError(f"{case_id}: unexpected error {outcome['error']}")
+            results[case_id] = {"status": "rejected", "error": outcome["error"]}
             continue
         if case["expected"] == "rejected":
             raise AssertionError(f"{case_id}: expected input rejection")
+        report = outcome["report"]
         analysis = report["analysis"]
         required = {
             "pitch": analysis["pitch"]["median"],
@@ -40,19 +37,32 @@ def run_suite(directory, progress=None):
         }
         for name, value in required.items():
             if value is None or not math.isfinite(value):
-                raise AssertionError(f"{filename}: {name} is missing or nonfinite")
+                raise AssertionError(f"{case_id}: {name} is missing or nonfinite")
         for name in ["pitch_contour", "formant_tracks", "intensity_contour"]:
             if not report["timeline"][name]:
-                raise AssertionError(f"{filename}: {name} is empty")
-        results[case_id] = {"status": "complete", "config": case["config"], "report": report}
+                raise AssertionError(f"{case_id}: {name} is empty")
+        results[case_id] = {
+            "status": "complete",
+            "settings": case["settings"],
+            "elapsed_seconds": elapsed,
+            "report": report,
+        }
     if progress is not None:
         progress("speech_repeat.wav")
-    repeated = run_report(directory / "cmu-slt-a0001.wav")
-    original = results["cmu-slt-a0001.wav"]["report"]
-    if repeated["timeline"] != original["timeline"]:
+    outcome, elapsed = run_report(directory / SPEECH, defaults, {})
+    if outcome["report"]["timeline"] != results[SPEECH]["report"]["timeline"]:
         raise AssertionError("Repeated speech changed its timeline in the same interpreter")
-    results["speech_repeat.wav"] = {"status": "complete", "config": {}, "report": repeated}
-    return results
+    results["speech_repeat.wav"] = {
+        "status": "complete",
+        "settings": {},
+        "elapsed_seconds": elapsed,
+        "report": outcome["report"],
+    }
+    return {
+        "harness": json.loads((directory / "harness.json").read_text()),
+        "environment": environment(),
+        "results": results,
+    }
 
 
 if __name__ == "__main__":

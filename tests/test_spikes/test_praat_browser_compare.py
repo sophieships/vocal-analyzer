@@ -12,9 +12,18 @@ from spikes.praat_browser import compare
 VERSIONS = {"python": "3.13.2", "numpy": "2.2.5", "parselmouth": "0.4.7", "praat": "6.1.38"}
 
 
-def report(architecture: str = "x86_64") -> dict:
+HARNESS = {
+    "commit": "a" * 40,
+    "uncommitted_changes": False,
+    "runtime_id": "runtime-1",
+    "runtime_manifest_sha256": "b" * 64,
+    "application_sha256": "c" * 64,
+    "application_source_revision": "a" * 40,
+}
+
+
+def report() -> dict:
     return {
-        "provenance": VERSIONS | {"architecture": architecture, "elapsed_seconds": 1.0},
         "analysis": {
             "pitch": {"median": 200.0},
             "formants": {"f1_median": 500.0},
@@ -34,37 +43,94 @@ def report(architecture: str = "x86_64") -> dict:
     }
 
 
-def suites(native_architecture: str = "x86_64") -> tuple[dict, dict]:
-    rejected = {"status": "rejected", "error": "silent", "error_type": "UnusableAudioError"}
-    native = {
-        "speech.wav": {"status": "complete", "config": {}, "report": report(native_architecture)},
-        "silence.wav": rejected,
-    }
-    browser_report = report("wasm32")
-    browser = {
-        "result": {
-            "speech.wav": {"status": "complete", "config": {}, "report": browser_report},
-            "silence.wav": dict(rejected),
+def suite(architecture: str) -> dict:
+    rejected = {"status": "rejected", "error": {"code": "INVALID_AUDIO", "message": "silent"}}
+    return {
+        "harness": dict(HARNESS),
+        "environment": VERSIONS | {"architecture": architecture, "system": "Linux"},
+        "results": {
+            "speech.wav": {
+                "status": "complete",
+                "settings": {},
+                "elapsed_seconds": 1.0,
+                "report": report(),
+            },
+            "silence.wav": rejected,
         },
-        "browser": {"engine": "chromium", "version": "153.0"},
     }
-    return native, browser
+
+
+def suites(native_architecture: str = "x86_64") -> tuple[dict, dict]:
+    browser = {
+        "result": suite("wasm32"),
+        "runtime": {"id": "runtime-1"},
+        "browser": {"engine": "chromium", "version": "153.0", "architecture": "x64"},
+    }
+    return suite(native_architecture), browser
 
 
 def browser_report(browser: dict) -> dict:
-    return browser["result"]["speech.wav"]["report"]
+    return browser["result"]["results"]["speech.wav"]["report"]
 
 
-def test_matching_reports_pass_and_record_the_native_oracle() -> None:
+def test_matching_reports_pass_and_record_the_evidence_identity() -> None:
     native, browser = suites()
 
     gate = compare.compare(native, browser, "x86_64")["gate"]
 
     assert gate["passed"] is True
     assert gate["failures"] == []
-    assert gate["native_oracle"] == VERSIONS | {"architecture": "x86_64"}
+    assert gate["commit"] == HARNESS["commit"]
+    assert gate["runtime"] == {
+        "id": "runtime-1",
+        "manifest_sha256": HARNESS["runtime_manifest_sha256"],
+        "application_sha256": HARNESS["application_sha256"],
+    }
+    assert gate["native_oracle"] == VERSIONS | {"architecture": "x86_64", "system": "Linux"}
     assert gate["reference_architecture"] == "x86_64"
-    assert gate["browser"] == {"engine": "chromium", "version": "153.0"}
+    assert gate["browser"] == {"engine": "chromium", "version": "153.0", "architecture": "x64"}
+
+
+def test_runtime_built_from_another_commit_fails() -> None:
+    native, browser = suites()
+    for run in (native, browser["result"]):
+        run["harness"]["application_source_revision"] = "d" * 40
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [
+        f"Runtime application was built from {'d' * 40}, not the harness commit {'a' * 40}"
+    ]
+
+
+def test_uncommitted_changes_fail() -> None:
+    native, browser = suites()
+    for run in (native, browser["result"]):
+        run["harness"]["uncommitted_changes"] = True
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [f"The harness ran with uncommitted changes to {'a' * 40}"]
+
+
+def test_browser_loading_another_runtime_fails() -> None:
+    native, browser = suites()
+    browser["runtime"]["id"] = "runtime-2"
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [
+        "Browser loaded runtime runtime-2, not the prepared runtime runtime-1"
+    ]
+
+
+def test_runs_from_different_prepared_sites_fail() -> None:
+    native, browser = suites()
+    browser["result"]["harness"]["runtime_manifest_sha256"] = "e" * 64
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == ["Native and browser runs used different prepared sites"]
 
 
 def test_display_mismatch_fails_even_when_numbers_are_within_tolerance() -> None:
@@ -116,7 +182,10 @@ def test_track_frame_count_mismatch_fails_without_raising() -> None:
 
 def test_changed_rejection_fails() -> None:
     native, browser = suites()
-    browser["result"]["silence.wav"]["error"] = "different message"
+    browser["result"]["results"]["silence.wav"]["error"] = {
+        "code": "INVALID_AUDIO",
+        "message": "different message",
+    }
 
     gate = compare.compare(native, browser, "x86_64")["gate"]
 
@@ -137,11 +206,11 @@ def test_native_oracle_on_another_architecture_fails() -> None:
 
 def test_native_version_mismatch_fails() -> None:
     native, browser = suites()
-    browser_report(browser)["provenance"]["numpy"] = "2.3.0"
+    browser["result"]["environment"]["numpy"] = "2.3.0"
 
     gate = compare.compare(native, browser, "x86_64")["gate"]
 
-    assert gate["failures"] == ["speech.wav: native/browser numpy versions differ"]
+    assert gate["failures"] == ["native/browser numpy versions differ"]
 
 
 @pytest.mark.parametrize(("native_architecture", "exit_code"), [("x86_64", 0), ("arm64", 1)])

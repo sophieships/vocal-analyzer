@@ -53,10 +53,11 @@ json.dumps(dict(python=platform.python_version(), numpy=numpy.__version__,
     const fixtures = JSON.parse(new TextDecoder().decode(fixtureBytes));
     pyodide.FS.writeFile('/home/pyodide/fixtures.json', fixtureBytes);
     const filenames = new Set(fixtures.map(fixture => fixture.file));
-    for (const name of [...filenames, 'report.py', 'suite.py', 'operations.py']) {
+    const harnessFiles = ['report.py', 'suite.py', 'operations.py', 'harness.json', 'request-defaults.json'];
+    for (const name of [...filenames, ...harnessFiles]) {
       pyodide.FS.writeFile(`/home/pyodide/${name}`, await get(name));
     }
-    observe('Analyzing fixtures through production engine');
+    observe('Analyzing fixtures through the production entry point');
     pyodide.globals.set('report_progress', name => observe(`Analyzing ${name}`));
     const result = await pyodide.runPythonAsync(`
 from suite import run_suite
