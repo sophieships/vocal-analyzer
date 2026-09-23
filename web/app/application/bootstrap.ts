@@ -15,7 +15,7 @@ const browserContext = applicationMode === 'browser'
 const browserApplication: BrowserApplication | null = browserContext ? createBrowserApplication(browserContext) : null;
 /** Browser-only storage, backup and package operations; null in the native build. */
 export let device: (() => Promise<DeviceOperations>) | null = browserContext ? () => browserContext.then(context => context.device) : null;
-export function installDevice(operations: DeviceOperations | null): void { device = operations ? async () => operations : null; }
+export function installDevice(operations: DeviceOperations | Promise<DeviceOperations> | null): void { device = operations ? async () => operations : null; }
 export let application: ApplicationOperations = browserApplication
   ? browserApplication
   : createHttpApplication({

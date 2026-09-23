@@ -88,6 +88,10 @@ export function importReplacedEditsText(): string {
   return 'Unsaved Settings changes were replaced by the preferences on this device after the import.';
 }
 
+export function importPreferencesUnreadText(reason: string): string {
+  return `The imported preferences could not be read (${reason}); reload the page to apply them.`;
+}
+
 export function exportSummary(bytes: number): string {
   return `Backup downloaded (${formatBytes(bytes)}). Keep the file somewhere other than this browser.`;
 }
