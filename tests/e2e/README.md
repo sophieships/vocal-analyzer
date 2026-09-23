@@ -18,6 +18,14 @@ files). The fixture runtime has the files and checksums that assembly verifies b
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution.
 
+`service-worker-lifecycle.spec.mjs` assembles further releases from the same build
+(`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
+deployment replaces a site. Opening Practice installs the release's fixture runtime
+through the application. Playwright's WebKit cannot run those tests: its ephemeral
+contexts have no origin private file system for the application's store, and its
+persistent contexts drop the page's Cache Storage writes. The hard reload test runs only
+in Chromium, through the DevTools protocol.
+
 Each test gets a new browser context, so the service worker installs from scratch. A test
 that needs to take the site offline starts its own `startPreview` server and closes it;
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the

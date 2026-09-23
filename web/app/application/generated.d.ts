@@ -276,6 +276,24 @@ export type StageKind2 = string | null;
 export type TargetHigh = number | null;
 export type TargetLow = number | null;
 export type Timestamp1 = string;
+/**
+ * A practice-session summary submitted from the Practice surface.
+ *
+ * The server stamps the timestamp; the client supplies the small summary it
+ * computed from the live session.
+ */
+export type PracticeRecordCreate = PracticeRecordCreate1 & PracticeRecordCreate2;
+export type PracticeRecordCreate1 =
+  | {
+      percent_in_target: number;
+      target_high: number;
+      target_low: number;
+    }
+  | {
+      percent_in_target?: null;
+      target_high?: null;
+      target_low?: null;
+    };
 export type DispersionEstimator1 = string | null;
 export type DurationSeconds2 = number;
 export type Exercise1 = string | null;
@@ -311,13 +329,13 @@ export type TargetHigh2 = number | null;
 export type TargetLow2 = number | null;
 export type Timestamp2 = string;
 export type Items1 = PracticeRecordView1[];
-export type DefaultTimelineZoom = string;
-export type ResonanceUnit = string;
+export type DefaultTimelineZoom = "phrase" | "full";
+export type ResonanceUnit = "dispersion_hz" | "vtl_cm";
 export type Fields = string[];
 export type Id3 = string;
 export type Type1 = string;
-export type FeedbackMode3 = string;
-export type GenderCoding = string;
+export type FeedbackMode3 = "guide" | "glance" | "blind";
+export type GenderCoding = "inherit" | "on" | "off";
 export type Anchor = number | null;
 export type High = number | null;
 export type Low = number | null;
@@ -1905,13 +1923,7 @@ export interface PracticeRecordView {
   target_low: TargetLow;
   timestamp: Timestamp1;
 }
-/**
- * A practice-session summary submitted from the Practice surface.
- *
- * The server stamps the timestamp; the client supplies the small summary it
- * computed from the live session.
- */
-export interface PracticeRecordCreate {
+export interface PracticeRecordCreate2 {
   dispersion_estimator?: DispersionEstimator1;
   duration_seconds: DurationSeconds2;
   exercise?: Exercise1;
@@ -2320,7 +2332,7 @@ export interface SessionSummary {
   filename?: string | null;
   has_audio?: boolean;
   headlines?: {
-    [k: string]: number | null;
+    [k: string]: number;
   };
   id: string;
   label?: string | null;

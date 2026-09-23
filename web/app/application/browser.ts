@@ -1,6 +1,7 @@
 import catalogData from './catalog.json';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
+import { sessionHeadlines } from './headlines';
 import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import type { BrowserStore } from '../storage/store';
@@ -195,7 +196,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {items: sessions.map(session => ({
         id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
         duration_seconds: session.result.analysis.audio_info.duration_seconds,
-        headlines: Object.fromEntries(['f0', 'formant_dispersion', 'pitch_expressiveness'].map(key => [key, session.result.metrics?.find(metric => metric.key === key)?.value ?? null])),
+        headlines: sessionHeadlines(session.result),
         analysis_method_version: session.result.analysis.analysis_method_version ?? '1',
       })), next_cursor: null,
       errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};
@@ -228,9 +229,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async listPracticeRecords() { return {items: await (await contextForUse()).store.listPracticeRecords()}; },
     async createPracticeRecord(record) {
       validate('PracticeRecordCreate', record);
-      if ((record.target_low == null) !== (record.target_high == null)
-        || (record.target_low != null && record.target_high! <= record.target_low)
-        || (record.percent_in_target == null) !== (record.target_low == null)) throw new ApplicationError('PRACTICE_INVALID', 'Target bounds and the in-target score must be provided together.');
+      // The schema carries the all-or-nothing band; it cannot compare the two bounds.
+      if (record.target_low != null && record.target_high! <= record.target_low) throw new ApplicationError('PRACTICE_INVALID', 'target_high must be greater than target_low.');
       const value = validate('PracticeRecord', {
         duration_seconds: record.duration_seconds, id: record.record_id ?? crypto.randomUUID(), timestamp: new Date().toISOString(), retention_dropped_count: 0,
         ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','dispersion_estimator','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id'].map(key => [key, record[key as keyof typeof record] ?? null])),

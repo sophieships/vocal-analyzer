@@ -497,11 +497,11 @@ gender-classification, or clinical validation claims.
 
 ## Current Scope
 
-- `public-seed-v19-harmonic-sibilant-methods` is the active whole-recording continuity
+- `public-seed-v20-voicing-boundary` is the active whole-recording continuity
   baseline with clean git provenance and complete review artifacts.
-- `sustained-vowel-v16-harmonic-methods` is the active formant-anchor baseline
+- `sustained-vowel-v17-voicing-boundary` is the active formant-anchor baseline
   for sustained vowels with clean git provenance and complete review artifacts.
-- `gold-standard-v0.6-harmonic-sibilant-methods` is the active registry-pinned blessed
+- `gold-standard-v0.7-voicing-boundary` is the active registry-pinned blessed
   baseline for selected acoustic pitch, formant, and synthetic voice-quality
   acoustic checks with clean git provenance and complete review artifacts.
 - `pvqd-rated-v0.1` (296 human-rated files, suite `pvqd-pilot`) is the active

@@ -582,7 +582,7 @@ function storageEntries(window) {
 // live session. Each row's delete control names its row for screen readers.
 async function railRowsReadLikeHome() {
   const live = { ...summary("live1", "2026-06-03T09:30:00Z"), filename: "realtime-session.wav", duration_seconds: 75.4, headlines: { f0: 201.6 } };
-  const plain = { ...summary("s1", "2026-06-02T10:00:00Z"), label: "Morning glide", headlines: { f0: null } };
+  const plain = { ...summary("s1", "2026-06-02T10:00:00Z"), label: "Morning glide", headlines: {} };
   const server = new FakeServer({ items: [live, plain] });
   const { doc } = await boot(server);
   for (const session of [live, plain]) {

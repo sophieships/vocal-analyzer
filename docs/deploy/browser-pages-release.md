@@ -23,9 +23,25 @@ node web/deploy/assemble.mjs \
   --app-dir src/vocal_analyzer/web/build \
   --runtime-dir /tmp/vocal-wasm-build/distribution \
   --docs-dir src/vocal_analyzer/web/docs/en \
-  --output /tmp/vocal-pages-release
+  --output /tmp/vocal-pages-release \
+  --previous-release /path/to/previous/pages-release
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release
 ```
+
+`--previous-release` names the assembled directory of the release that is live now.
+A tab of that release keeps its shell until all its tabs close, and installs that
+release's runtime from `/runtime/<manifest-sha256>/` on first use. Assembly copies the
+previous runtime directory and its source parts into the new release after checking them
+against their checksums, and the sources page lists them. Omit it only for the first
+release. The Pages workflow does not pass it yet; add it when the deployment step has the
+previous release archive.
+
+To withdraw a release whose page fails before it can register an update, assemble the
+next release with `--revoke <shell version>` (the `version` in the broken release's
+`shell-manifest.json`). The list is written to `/revoked-releases.json` and carried into
+later releases assembled with `--previous-release`. An installed worker of a listed
+version unregisters and reloads its pages when one of them next opens the application
+online, so they load the new release from the network.
 
 The output directory must be new. The existing docs builder renders the help pages
 with the canonical reference bands. Assembly copies them under `/docs/`, preserving
@@ -43,7 +59,9 @@ Network bootstrap requests revalidate; a new shell installs completely and waits
 the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
-runtime** workflow run from the same commit. It fails unless that run's
+runtime** workflow run from the same commit. The run must be a manual (`workflow_dispatch`)
+run, which compiles the runtime from source; pull-request runs reuse a cached compiled
+runtime and are rejected. It fails unless that run's
 `comparison.json` reports a passed release gate against the reference architecture
 declared in `web/browser-runtime/runtime.lock.json`. Its output is a 90-day GitHub Actions
 artifact for testing and deployment. That retention is temporary: archive releases

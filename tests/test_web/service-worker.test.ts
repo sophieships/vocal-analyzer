@@ -21,7 +21,9 @@ function worker(version: string, caches: CacheStorage, fetcher: typeof fetch) {
     install: () => { let done!: Promise<void>; listeners.install!({ waitUntil: (promise: Promise<void>) => { done = promise; } }); return done; },
     fetch: (path: string, mode = 'cors', method = 'GET') => {
       let response: Promise<Response> | undefined;
-      listeners.fetch!({ request: { url: new URL(path, origin).href, method, mode }, respondWith: (promise: Promise<Response>) => { response = promise; } });
+      // The browser ignores the outcome of a lifetime promise, such as the revoked-release check.
+      listeners.fetch!({ request: { url: new URL(path, origin).href, method, mode }, respondWith: (promise: Promise<Response>) => { response = promise; },
+        waitUntil: (promise: Promise<unknown>) => { promise.catch(() => {}); } });
       return response;
     },
   };
