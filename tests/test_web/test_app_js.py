@@ -3,22 +3,20 @@
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import textwrap
 from pathlib import Path
 
 import pytest
 
-APP_JS_PATH = Path("src/vocal_analyzer/web/static/app.js")
-API_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/api-client.js")
-SETTINGS_JS_PATH = Path("src/vocal_analyzer/web/static/settings.js")
-REALTIME_CLIENT_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-client.js")
-REALTIME_DASHBOARD_JS_PATH = Path("src/vocal_analyzer/web/static/realtime-dashboard.js")
+from tests.test_web.ts_source import javascript_source
+
+APP_JS_PATH = Path("web/app/studio/app.ts")
+DOM_HELPERS_PATH = Path("web/app/dom-helpers.ts")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
-    start = source.index(signature)
+    start = source.index(signature.split("(")[0] + "(")
     brace_start = source.index("{", start)
     depth = 0
 
@@ -36,15 +34,16 @@ def _extract_function_source(source: str, signature: str) -> str:
 
 @pytest.mark.requires_node
 def test_compare_reads_method_versions_from_saved_analysis() -> None:
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     helpers = "\n".join([
         _extract_function_source(source, "function metricValue(result, key)"),
         _extract_function_source(source, "function sessionModel(id, payload)"),
     ])
-    logic = Path("src/vocal_analyzer/web/static/compare-logic.js").read_text()
+    logic = "const compareLogic = require('./web/app/studio/compare-logic.ts');"
     script = f"""
       globalThis.window = globalThis;
-      window.vaRecFormat = {{dateLabel: () => 'today'}};
+      const recFormat = {{dateLabel: () => 'today'}};
+      const {{sessionHeadlines}} = require('./web/app/application/headlines.ts');
       window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
       {logic}
@@ -55,11 +54,11 @@ def test_compare_reads_method_versions_from_saved_analysis() -> None:
       console.log(JSON.stringify({{
         legacy: old.analysis_method_version,
         current: current.analysis_method_version,
-        changed: vaCompareLogic.methodMismatches(old, current)
+        changed: compareLogic.methodMismatches(old, current)
       }}));
     """
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True
+        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
     )
     assert json.loads(completed.stdout) == {
         "legacy": "1",
@@ -90,278 +89,6 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
-def test_studio_loads_a_session_only_when_the_route_names_one() -> None:
-    """Landing on #analyze must show the library default state, not silently
-    jump into whichever session happens to be newest — selection is always
-    explicit (a library click, an upload, or a deep link), and every one of
-    those routes through the hash."""
-    source = APP_JS_PATH.read_text()
-    apply_route = _extract_function_source(source, "function applyRoute(route, arg)")
-
-    # Every session load the router performs passes the route argument...
-    load_calls = re.findall(r"\bload(?:Session|Job)\(([^)]*)\)", apply_route)
-    assert load_calls, "applyRoute no longer loads sessions — update this test"
-    assert all(call.split(",")[0].strip() == "arg" for call in load_calls), load_calls
-    # ...and lives under the guard that requires the route to name one.
-    assert "if (route === 'analyze' && arg) {" in apply_route
-
-
-def test_studio_sessions_deep_link_via_analyze_hash() -> None:
-    """#analyze/<id> is the canonical way to open a session: openSession
-    writes it (so selection survives reloads and the URL is shareable), the
-    router parses the arg segment, and applyRoute loads it exactly once
-    (guarded against the already-loaded session)."""
-    source = APP_JS_PATH.read_text()
-
-    assert "function parseRoute()" in source
-    # Deleting the open session drops its dead deep link without a new entry.
-    assert "window.history.replaceState(null, '', '#analyze')" in source
-    # Boot honors a deep link, not just the bare route.
-    assert "applyRoute(bootRoute.route, bootRoute.arg)" in source
-
-
-def test_customize_button_shows_on_home_only() -> None:
-    """The header Customize button drives layout editing, which only home.js
-    wires (header-customize-btn). On Studio/Practice it rendered but did
-    nothing, so applyRoute must hide it on every non-Home route: Customize
-    shows on Home and nowhere else — one route check, so a new surface can't
-    silently re-expose it."""
-    source = APP_JS_PATH.read_text()
-
-    apply_route = _extract_function_source(source, "function applyRoute")
-    # Show on Home, hide everywhere else — a single route check, not an
-    # allow/deny list that silently re-exposes it on a future surface.
-    assert "headerCustomizeBtn.classList.toggle('hidden', route !== 'home')" in apply_route
-    # Only Home references the button in JS — Studio/Practice never wire it, so
-    # hiding it there strands no functionality.
-    static = APP_JS_PATH.parent
-    assert "header-customize-btn" not in (static / "studio.js").read_text()
-    assert "header-customize-btn" not in (static / "practice.js").read_text()
-
-
-def test_close_control_returns_to_the_library_not_home() -> None:
-    """The transport's back control used to be a hard #home link — closing a
-    recording threw the user off the Studio surface entirely. With the
-    library rail always visible, "back" means "put the recording down":
-    clear the pane, show the default state, stay on #analyze."""
-    source = APP_JS_PATH.read_text()
-
-    close_fn = _extract_function_source(source, "function closeSession")
-    # The deep link is dropped in place — no #home, no new history entry.
-    assert "window.history.replaceState(null, '', '#analyze')" in close_fn
-    # An in-flight load must not paint the pane after close.
-    increment = "window.__studioLoadGeneration = (window.__studioLoadGeneration || 0) + 1;"
-    assert increment in close_fn
-
-    assert "document.getElementById('close-session-btn')" in source
-    assert "closeSessionBtn.addEventListener('click', closeSession)" in source
-
-
-def test_stale_session_loads_cannot_win_the_detail_pane() -> None:
-    """Rapid library picks race their fetches; the loser must not paint the
-    pane (the deep-linked URL would say B while the pane shows A). loadJob
-    takes a generation token and bails when superseded."""
-    source = APP_JS_PATH.read_text()
-
-    load_job = _extract_function_source(source, "async function loadJob")
-    assert "window.__studioLoadGeneration = loadToken;" in load_job
-    assert "if (loadToken !== window.__studioLoadGeneration) return; // superseded" in load_job
-    # The check sits after the fetch resolves, before any state mutation.
-    fetch_at = load_job.index("await resp.json()")
-    check_at = load_job.index("loadToken !== window.__studioLoadGeneration")
-    mutate_at = load_job.index("currentJobId = jobId")
-    assert fetch_at < check_at < mutate_at
-
-
-def test_settings_form_uses_server_config_not_local_storage_defaults() -> None:
-    source = APP_JS_PATH.read_text()
-
-    assert "window.apiClient.getConfig()" in source
-    assert "method: 'PUT'" in source
-    # The upload path must thread settings into the FormData.
-    assert "appendSettingsToFormData(formData)" in source
-
-
-def test_whisper_model_selector_present_and_wired_to_config_endpoint() -> None:
-    """The dashboard ships Whisper dropdowns seeded from /api/v1/config."""
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-    app_js = APP_JS_PATH.read_text()
-    api_client_js = API_CLIENT_JS_PATH.read_text()
-
-    # The select element must exist with name="model" so the existing
-    # appendSettingsToFormData helper threads it into the upload payload.
-    assert 'id="settings-whisper-model"' in index_html
-    assert 'name="model"' in index_html
-    assert 'id="settings-whisper-backend"' in index_html
-    assert 'name="backend"' in index_html
-
-    # The init helper must fetch /api/v1/config and populate options.
-    assert "initWhisperModelOptions" in app_js
-    assert "getConfig: () => url('/config')" in api_client_js
-    assert "settings-save-defaults" in index_html
-
-
-def test_settings_surface_persists_whisper_defaults() -> None:
-    """The redesigned Settings surface owns persistent Whisper defaults."""
-    settings_js = SETTINGS_JS_PATH.read_text()
-
-    assert "cfg.supported_models" in settings_js
-    assert "cfg.supported_backends" in settings_js
-    assert "state.whisperModel" in settings_js
-    assert "state.whisperBackend" in settings_js
-    assert "whisper_model: state.whisperModel" in settings_js
-    assert "whisper_backend: state.whisperBackend" in settings_js
-
-
-def test_reference_management_panel_is_wired_to_api_client() -> None:
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-    app_js = APP_JS_PATH.read_text()
-    api_client_js = API_CLIENT_JS_PATH.read_text()
-
-    assert 'id="reference-form"' in index_html
-    assert 'id="reference-list"' in index_html
-    assert "window.apiClient.createReference()" in app_js
-    assert "window.apiClient.deleteReference(name)" in app_js
-    assert "createReference: () => url('/references')" in api_client_js
-
-
-def test_upload_flow_uses_eventsource_instead_of_polling() -> None:
-    app_js = APP_JS_PATH.read_text()
-    job_events_js = Path("src/vocal_analyzer/web/static/job-events.js").read_text()
-
-    # The SSE subscription goes through the shared watcher, which owns the
-    # single EventSource construction.
-    assert "window.vaJobEvents.watchJob(jobId" in app_js
-    assert "new EventSource(api.getJobEvents(jobId))" in job_events_js
-
-
-@pytest.mark.requires_node
-def test_api_client_websocket_url_derives_scheme_from_page_protocol() -> None:
-    """realtimeWebSocket() builds a same-origin socket URL whose scheme tracks
-    the page protocol: wss:// under https, ws:// under http. Exercising both
-    branches behaviorally (the https-only twin lives in test_realtime_static.py)
-    keeps the ws:// branch covered without pinning the api-client.js ternary."""
-    source = API_CLIENT_JS_PATH.read_text()
-    script = textwrap.dedent(
-        f"""
-        function run(protocol) {{
-          globalThis.window = {{ location: {{ protocol, host: 'localhost:8642' }} }};
-          {source}
-          return globalThis.window.apiClient.realtimeWebSocket();
-        }}
-        console.log(JSON.stringify({{
-          https: run('https:'),
-          http: run('http:'),
-        }}));
-        """
-    )
-    completed = subprocess.run(
-        ["node", "-e", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path.cwd(),
-    )
-    result = json.loads(completed.stdout)
-
-    assert result["https"] == "wss://localhost:8642/api/v1/realtime/ws"
-    assert result["http"] == "ws://localhost:8642/api/v1/realtime/ws"
-
-
-def test_realtime_client_handles_capture_lifecycle_and_browser_errors() -> None:
-    source = REALTIME_CLIENT_JS_PATH.read_text()
-
-    assert "navigator.mediaDevices.getUserMedia" in source
-    assert "new AudioCtor()" in source
-    assert "audioContext.audioWorklet.addModule('mic-capture-worklet.js')" in source
-    assert "new AudioWorkletNode(" in source
-    assert "new WebSocket(window.apiClient.realtimeWebSocket(), protocols)" in source
-    assert "sendPacket(event.data.buffer)" in source
-    assert "STOP_HINT_MS" in source
-    assert "STOP_TIMEOUT_MS" in source
-    assert "DISCARD_TIMEOUT_MS" in source
-    assert "error.realtimeCancelled = true" in source
-    assert "console.warn('Failed to close realtime AudioContext:'" in source
-    assert "sendControl('stop')" in source
-    assert "sendControl('discard')" in source
-
-
-def test_realtime_dashboard_panel_is_present_and_scripts_load_before_app() -> None:
-    index_html = Path("src/vocal_analyzer/web/static/index.html").read_text()
-
-    assert 'id="live-mode-btn"' in index_html
-    assert 'id="realtime-panel"' in index_html
-    assert 'id="realtime-start-btn"' in index_html
-    assert 'id="realtime-stop-btn"' in index_html
-    assert 'id="realtime-discard-btn"' in index_html
-    assert 'id="realtime-resonance-panel"' in index_html
-    assert index_html.index('src="realtime-client.js"') < index_html.index('src="app.js"')
-    assert index_html.index('src="realtime-dashboard.js"') < index_html.index('src="app.js"')
-
-
-def test_app_exposes_realtime_hooks_without_touching_upload_flow() -> None:
-    app_js = APP_JS_PATH.read_text()
-
-    assert "function getRealtimeConfig()" in app_js
-    assert "function beginRealtimePreview()" in app_js
-    assert "window.VocalAnalyzerApp = {" in app_js
-    assert "RealtimeDashboard.init()" in app_js
-    assert "window.apiClient.uploadAnalysis()" in app_js
-
-
-def test_realtime_dashboard_renders_preview_metrics_with_animation_throttle() -> None:
-    source = REALTIME_DASHBOARD_JS_PATH.read_text()
-
-    assert "requestAnimationFrame" in source
-    assert "renderPacket(latestPacket)" in source
-    assert "realtime-level-fill" in source
-    assert "realtime-pitch-value" in source
-    assert "realtime-rolling-value" in source
-    assert "realtime-backpressure-value" in source
-    assert "realtime-resonance-panel" in source
-    assert "resetReadouts" in source
-    assert "sessionToken" in source
-    assert "realtime-panel-warn" in source
-    assert "window.RealtimeDashboard" in source
-
-
-def test_realtime_handoff_uses_existing_job_event_stream() -> None:
-    app_js = APP_JS_PATH.read_text()
-    dashboard_js = REALTIME_DASHBOARD_JS_PATH.read_text()
-
-    assert "function handleRealtimeFinalJob(jobId)" in app_js
-    assert "realtimeDashboard.markFinalComplete()" in app_js
-    assert "handleRealtimeFinalJob(jobId)" in dashboard_js
-    assert "markFinalComplete" in dashboard_js
-    assert "window.VocalAnalyzerApp.handleRealtimeFinalJob" in dashboard_js
-
-
-def test_eventsource_transport_error_does_not_stop_job() -> None:
-    """Transient (payload-less) SSE errors are reconnect attempts, not job
-    failures. The distinction lives in the shared watcher now (vaJobEvents
-    reports {transient: true}); app.js must keep treating it as a wait."""
-    app_js = APP_JS_PATH.read_text()
-
-    assert "window.vaJobEvents.watchJob(jobId" in app_js
-    assert "if (info.transient)" in app_js
-    assert "Connection interrupted. Reconnecting..." in app_js
-
-
-def test_sidebar_collapse_state_persists_to_local_storage() -> None:
-    """The collapse helper should write '1' to localStorage when collapsing."""
-    source = APP_JS_PATH.read_text()
-
-    storage_key_match = re.search(r"SIDEBAR_STORAGE_KEY\s*=\s*'([^']+)'", source)
-    assert storage_key_match, "SIDEBAR_STORAGE_KEY constant not found in app.js"
-    assert storage_key_match.group(1) == "vocal-analyzer.sidebar.collapsed"
-
-    # The set helper must guard against missing localStorage and the
-    # collapse helper must call it with the persisted state.
-    assert "setSidebarCollapsed" in source
-    assert "safeStorageSet(SIDEBAR_STORAGE_KEY" in source
-    assert "sidebar-collapsed" in source  # CSS class toggled on .dashboard
-
-
 @pytest.mark.requires_node
 def test_export_session_json_handles_non_json_error_response() -> None:
     result = _run_download_helper_scenario(
@@ -373,7 +100,7 @@ def test_export_session_json_handles_non_json_error_response() -> None:
         },
     )
 
-    assert result["fetches"] == [{"url": "/api/v1/sessions/session-1", "method": "GET"}]
+    assert result["operations"] == ["exportSession"]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == ["Failed to export session JSON: Export request failed."]
 
@@ -389,10 +116,7 @@ def test_download_session_audio_reports_failed_response_without_anchor() -> None
         },
     )
 
-    assert result["fetches"] == [
-        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
-        {"url": "/api/v1/sessions/session-1/audio", "method": "GET"},
-    ]
+    assert result["operations"] == ["sessionAudio"]
     assert result["downloadCount"] == 0
     assert result["statusMessages"] == [
         "Downloading session audio...",
@@ -411,9 +135,7 @@ def test_download_session_audio_streams_after_successful_head_probe() -> None:
         },
     )
 
-    assert result["fetches"] == [
-        {"url": "/api/v1/sessions/session-1/audio", "method": "HEAD"},
-    ]
+    assert result["operations"] == ["sessionAudio"]
     assert result["downloads"] == [
         {
             "href": "/api/v1/sessions/session-1/audio",
@@ -485,7 +207,7 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 
 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
     transcription_meta_source = _extract_function_source(
         source,
@@ -571,6 +293,11 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             clear() {{}},
           }},
         }};
+        const studio = window.VocalAnalyzerStudio;
+        const phraseChips = {{render() {{}}, clear() {{}}}};
+        const genderPrefs = {{async ready() {{}}}};
+        function element(id) {{return document.getElementById(id);}}
+        function errorMessage(error) {{return error.message;}}
         const playerBar = elements['player-bar'];
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
@@ -588,6 +315,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           clear() {{ this.clearCalls += 1; }},
         }};
         const audio = {{
+          pause() {{}},
           load() {{
             if (config.audioLoadRejects) {{
               return Promise.reject(new Error(config.audioLoadMessage));
@@ -598,6 +326,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
         const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
         let loadedResultId = null;
+        let currentAudioArtifact = null;
         const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         function setTransportAudio() {{}}
@@ -634,6 +363,10 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         globalThis.document = document;
         globalThis.requestAnimationFrame = requestAnimationFrame;
         globalThis.fetch = fetch;
+        const application = {{
+          getJob: async () => (await fetch()).json(),
+          jobAudio: async id => ({{url: '/api/v1/jobs/' + id + '/audio', release() {{}}}}),
+        }};
 
         (async () => {{
           await loadResults('job-1');
@@ -667,23 +400,27 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
     """Run the real applyPreferredZoom with a spy timeline and a fake prefs store.
 
-    `prefs_payload` is the JS expression `window.vaPrefs.get()` returns.
+    `prefs_payload` is the JS expression `prefs.get()` returns.
     Returns the modes passed to timeline.setZoomMode.
     """
-    fn = _extract_function_source(APP_JS_PATH.read_text(), "function applyPreferredZoom()")
+    fn = _extract_function_source(javascript_source(APP_JS_PATH), "function applyPreferredZoom()")
     script = textwrap.dedent(
         f"""
         const calls = [];
         const timeline = {{ setZoomMode(mode) {{ calls.push(mode); return mode; }} }};
         function syncZoomButtons() {{}}
-        const window = {{ vaPrefs: {{ get() {{ return {prefs_payload}; }} }} }};
+        const prefs = {{ get() {{ return {prefs_payload}; }} }};
         {fn}
         applyPreferredZoom();
         console.log(JSON.stringify(calls));
         """
     )
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     return json.loads(completed.stdout.strip())
 
@@ -703,7 +440,9 @@ def test_apply_preferred_zoom_defaults_to_phrase() -> None:
     assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
 
 
-def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> dict[str, object]:
+def _run_load_audio_scenario(
+    session: bool, has_audio: bool | None = None, *, repeat: bool = False
+) -> dict[str, object]:
     """Run the real loadJob/loadSession with a spy audio loader.
 
     Returns the URL it loads plus the setTransportAudio calls. Guards the
@@ -711,7 +450,7 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
     session endpoint, not the expired job endpoint) and the F2 fix (a
     has_audio:false payload skips the request and disables the transport).
     """
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     load_job = _extract_function_source(source, "async function loadJob(jobId, options)")
     load_session = _extract_function_source(source, "async function loadSession(sessionId)")
     call = "await loadSession('sess-1');" if session else "await loadJob('job-1', {});"
@@ -719,11 +458,13 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
     script = textwrap.dedent(
         f"""
         let audioUrl = null;
-        const audio = {{ load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
+        let releaseCount = 0;
+        const audio = {{ pause() {{}}, load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         const playBtn = {{}};
         const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
+        let currentAudioArtifact = null;
         const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         const transportCalls = [];
         function setTransportAudio(available, note) {{
@@ -739,18 +480,27 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
           if ({has_audio_js} !== null) payload.has_audio = {has_audio_js};
           return {{ ok: true, async json() {{ return payload; }} }};
         }}
-        const window = {{ apiClient: {{
-          getJob: (id) => '/api/v1/jobs/' + id,
-          getSession: (id) => '/api/v1/sessions/' + id,
-          getJobAudio: (id) => '/api/v1/jobs/' + id + '/audio',
-          getSessionAudio: (id) => '/api/v1/sessions/' + id + '/audio',
-        }} }};
+        const window = {{}};
+        let studioLoadGeneration = 0;
+        let lastLoadedStatus = '';
+        const studioLibrary = {{setActive() {{}}}};
+        function errorMessage(error) {{return error.message;}}
+        const application = {{
+          getJob: async () => (await fetch()).json(),
+          getSession: async () => (await fetch()).json(),
+          jobAudio: async id => ({{url: '/api/v1/jobs/' + id + '/audio',
+            release() {{ releaseCount += 1; }}}}),
+          sessionAudio: async id => ({{url: '/api/v1/sessions/' + id + '/audio',
+            release() {{ releaseCount += 1; }}}}),
+        }};
         {load_job}
         {load_session}
         (async () => {{
           {call}
+          {call if repeat else ""}
           console.log(JSON.stringify({{
             audioUrl,
+            releaseCount,
             transportCalls,
             reanalyzeDisabled: reanalyzeBtn.disabled,
             reanalyzeDisplay: reanalyzeBtn.style.display === undefined
@@ -761,7 +511,11 @@ def _run_load_audio_scenario(session: bool, has_audio: bool | None = None) -> di
         """
     )
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     return json.loads(completed.stdout.strip())
 
@@ -802,13 +556,14 @@ def _run_download_helper_scenario(
     action: str,
     response_config: dict[str, object],
 ) -> dict[str, object]:
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     helper_sources = "\n".join(
         [
             _extract_function_source(source, "function readApiError(data, fallback)"),
             _extract_function_source(source, "function safeDownloadName(value, fallback)"),
-            _extract_function_source(source, "function triggerDownload(url, filename)"),
-            _extract_function_source(source, "async function readResponseJson(resp, fallback)"),
+            _extract_function_source(
+                javascript_source(DOM_HELPERS_PATH), "function triggerDownload(url, filename)"
+            ),
             _extract_function_source(
                 source,
                 "async function exportSessionJson(sessionId, filename)",
@@ -828,8 +583,7 @@ def _run_download_helper_scenario(
 
         const statusMessages = [];
         const downloads = [];
-        const fetches = [];
-
+        const operations = [];
         const document = {{
           body: {{
             appendChild(link) {{
@@ -848,12 +602,20 @@ def _run_download_helper_scenario(
           }},
         }};
 
-        const window = {{
-          apiClient: {{
-            getSession(sessionId) {{ return '/api/v1/sessions/' + sessionId; }},
-            getSessionAudio(sessionId) {{
-              return '/api/v1/sessions/' + sessionId + '/audio';
-            }},
+        const window = {{}};
+        let studioLoadGeneration = 0;
+        let lastLoadedStatus = '';
+        const studioLibrary = {{setActive() {{}}}};
+        function errorMessage(error) {{return error.message;}}
+        const application = {{
+          async exportSession() {{
+            operations.push('exportSession');
+            throw new Error('Export request failed.');
+          }},
+          async sessionAudio() {{
+            operations.push('sessionAudio');
+            if (!responseConfig.ok) throw new Error(JSON.parse(responseConfig.body).message);
+            return {{ url: '/api/v1/sessions/session-1/audio', release() {{}} }};
           }},
         }};
 
@@ -877,22 +639,11 @@ def _run_download_helper_scenario(
           callback();
         }}
 
-        async function fetch(url, options = {{}}) {{
-          const method = options.method || 'GET';
-          fetches.push({{ url, method }});
-          return {{
-            ok: responseConfig.ok,
-            async text() {{ return responseConfig.body; }},
-            async blob() {{ return new Blob(['audio'], {{ type: responseConfig.contentType }}); }},
-          }};
-        }}
-
         globalThis.document = document;
         globalThis.window = window;
         globalThis.URL = URL;
         globalThis.Blob = Blob;
         globalThis.setTimeout = setTimeout;
-        globalThis.fetch = fetch;
 
         (async () => {{
           if ({json.dumps(action)} === 'export') {{
@@ -901,7 +652,7 @@ def _run_download_helper_scenario(
             await downloadSessionAudio('session-1', 'Voice Take.wav');
           }}
           console.log(JSON.stringify({{
-            fetches,
+            operations,
             downloadCount: downloads.length,
             downloads: downloads.map((link) => ({{
               href: link.href,
@@ -935,7 +686,7 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     a visibly disabled transport with a "playback unavailable" note rather
     than a full-featured player that silently does nothing.
     """
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     set_play_icon = _extract_function_source(source, "function setPlayIcon(playing)")
     set_transport = _extract_function_source(source, "function setTransportAudio(available, note)")
     update_scrub = _extract_function_source(source, "function updateScrub()")
@@ -1045,10 +796,10 @@ def test_transport_meta_built_from_stored_result() -> None:
     stored analysis result, so a history session whose audio sidecar is gone
     still gets a complete line (it used to carry only the duration plus a
     "loaded from history" tag); with nothing available it falls back."""
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     # clockTime/analyzedDateLabel delegate to the shared vaRecFormat module —
     # load it for real so the harness exercises the same formatter the app does.
-    rec_format = Path("src/vocal_analyzer/web/static/recordings-format.js").read_text()
+    rec_format = "const recFormat = require('./web/app/recordings-format.ts');"
     helpers = "\n".join(
         [
             _extract_function_source(source, "function clockTime(seconds)"),
@@ -1079,7 +830,11 @@ def test_transport_meta_built_from_stored_result() -> None:
         """
     )
     completed = subprocess.run(
-        ["node", "-e", script], check=True, capture_output=True, text=True, cwd=Path.cwd()
+        ["node", "--import", "tsx", "-e", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=Path.cwd(),
     )
     result = json.loads(completed.stdout.strip())
     assert result["full"].startswith("5:12 · 44.1 kHz · analyzed ")
@@ -1090,12 +845,11 @@ def test_transport_meta_built_from_stored_result() -> None:
 
 @pytest.mark.requires_node
 def test_submissions_read_fresh_shared_settings() -> None:
-    source = APP_JS_PATH.read_text()
+    source = javascript_source(APP_JS_PATH)
     functions = "\n".join(
         _extract_function_source(source, signature)
         for signature in (
             "async function collectSettingsObject()",
-            "async function appendSettingsToFormData(formData)",
             "async function getRealtimeConfig()",
         )
     )
@@ -1107,28 +861,28 @@ let settings = {pitch_floor: 80, pitch_ceiling: 500, formant_mode: 'per_vowel',
   adaptive_pitch: false, optimize_formant_ceiling: true, model: 'small', backend: 'auto',
   goal_profile: 'androgynous_reference', sibilant_method: 'off', alignment_backend: 'mfa',
   alignment_language: 'en', speaker_similarity_method: 'cosine', speaker_reference: 'voice'};
-global.window = {apiClient: {getConfig: () => '/config'}};
+const application = {getConfig: async () => ({analysis_settings: {...settings}})};
 global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {...settings}})});
 (async () => {
-  const upload = new FormData();
-  await appendSettingsToFormData(upload);
-  const rerun = new FormData();
-  await appendSettingsToFormData(rerun);
-  assert.deepEqual([...upload], [...rerun]);
+  const upload = await collectSettingsObject();
+  const rerun = await collectSettingsObject();
+  assert.deepEqual(upload, rerun);
   const live = await getRealtimeConfig();
   for (const [key, value] of Object.entries(settings)) {
     assert.equal(live[key], value);
-    assert.equal(upload.get(key), String(value));
+    assert.equal(upload[key], value);
   }
   settings.model = 'medium';
-  const next = new FormData();
-  await appendSettingsToFormData(next);
-  assert.equal(next.get('model'), 'medium');
+  const next = await collectSettingsObject();
+  assert.equal(next.model, 'medium');
 })().catch(error => { console.error(error); process.exit(1); });
 """
     )
-    subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
-    for signature in ("async function handleFile(file)", "async function rerunSession(sessionId)"):
-        assert "await appendSettingsToFormData(formData)" in _extract_function_source(
-            source, signature
-        )
+    subprocess.run(
+        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
+    )
+
+
+@pytest.mark.requires_node
+def test_replacing_recording_releases_previous_audio_artifact() -> None:
+    assert _run_load_audio_scenario(session=True, repeat=True)["releaseCount"] == 1

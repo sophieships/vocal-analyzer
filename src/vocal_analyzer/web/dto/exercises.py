@@ -7,7 +7,13 @@ from vocal_analyzer.exercises.library import (
     SessionPlan,
     SessionStage,
 )
-from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint
+from vocal_analyzer.exercises.models import (
+    ExerciseDefinition,
+    ExerciseKind,
+    ExerciseMetric,
+    ExerciseTargetPoint,
+    StageKind,
+)
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.web.dto._base import BaseDTO
 
@@ -43,14 +49,15 @@ class ExerciseDefinitionView(BaseDTO):
     schema_version: str
     id: str
     title: str
-    kind: str
-    metric: str
+    scoring_enabled: bool = True
+    kind: ExerciseKind
+    metric: ExerciseMetric
     duration_s: float
     tolerance: float
     targets: tuple[ExerciseTargetPointView, ...]
     summary: str
     cue: str
-    stage_kind: str
+    stage_kind: StageKind
 
     @classmethod
     def from_domain(cls, exercise: ExerciseDefinition) -> ExerciseDefinitionView:
@@ -59,6 +66,7 @@ class ExerciseDefinitionView(BaseDTO):
             id=exercise.id,
             title=exercise.title,
             kind=exercise.kind,
+            scoring_enabled=exercise.scoring_enabled,
             metric=exercise.metric,
             duration_s=exercise.duration_s,
             tolerance=exercise.tolerance,
@@ -71,7 +79,7 @@ class ExerciseDefinitionView(BaseDTO):
 
 class SessionStageView(BaseDTO):
     exercise_id: str
-    stage_kind: str
+    stage_kind: StageKind
     title: str
     duration_s: float
 

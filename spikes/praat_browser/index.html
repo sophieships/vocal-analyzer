@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Praat browser report probe</title>
+<style>
+body {font: 16px system-ui; max-width: 80rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fafafa}
+button {font: inherit; padding: .65rem 1rem} pre {white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px}
+</style>
+<h1>Praat browser report probe</h1>
+<button id="run">Run fixture suite</button>
+<p id="status" role="status">Ready</p>
+<pre id="output"></pre>
+<script type="module">
+const button = document.querySelector('#run');
+button.onclick = () => {
+ button.disabled = true;
+ window.probeProgress = [];
+ const worker = new Worker('./worker.js', { type: 'module' });
+ worker.onmessage = ({data}) => {
+  window.probeProgress.push({status: data.status, elapsed_ms: performance.now()});
+  document.querySelector('#status').textContent = data.status;
+  if (data.result || data.error) {
+   window.probeResult = data;
+   const displayed = data.result ? {environment: data.result.environment, results: Object.fromEntries(
+    Object.entries(data.result.results).map(([name, item]) => [name, item.report ? {
+     status: item.status, elapsed_seconds: item.elapsed_seconds,
+     pitch: item.report.analysis.pitch.median,
+     harmonicity: item.report.analysis.harmonicity,
+     voice_quality: item.report.analysis.voice_quality,
+     metrics: item.report.metrics.length,
+    } : item])
+   )} : data;
+   document.querySelector('#output').textContent = JSON.stringify(displayed, null, 2);
+   const download = document.createElement('a');
+   download.textContent = 'Download complete report JSON';
+   download.download = 'browser-report.json';
+   download.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+   document.querySelector('#status').after(download);
+   button.disabled = false;
+   worker.terminate();
+  }
+ };
+ worker.onerror = (event) => {
+  window.probeResult = {status: 'failed', error: event.message};
+  document.querySelector('#status').textContent = event.message;
+  button.disabled = false;
+ };
+};
+</script>
+</html>

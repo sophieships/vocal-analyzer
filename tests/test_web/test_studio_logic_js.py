@@ -1,4 +1,4 @@
-"""Node-driven unit tests for studio-logic.js (the Studio's pure logic).
+"""Node-driven unit tests for studio-logic.ts (the Studio's pure logic).
 
 Covers the branch matrix the DOM golden can't reach with its single fixture:
 the verdict phrasing across classifications + the gender-off fallback, the
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-STUDIO_LOGIC_JS = Path("src/vocal_analyzer/web/static/studio-logic.js")
+STUDIO_LOGIC_JS = Path("web/app/studio/studio-logic.ts")
 
 HARNESS = r"""
 const fs = require('fs');
@@ -22,8 +22,7 @@ const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const L = globalThis.vaStudioLogic;
+const L = require(require("path").resolve(p));
 
 function metrics(pitchClass, resClass) {
   return [
@@ -396,7 +395,7 @@ def test_studio_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(STUDIO_LOGIC_JS)],
+        ["node", "--import", "tsx", str(harness), str(STUDIO_LOGIC_JS)],
         capture_output=True,
         text=True,
         timeout=60,
@@ -414,17 +413,18 @@ def test_studio_fallback_matches_registry(tmp_path: Path) -> None:
 
     dump = tmp_path / "dump.cjs"
     dump.write_text(
-        "const fs=require('fs');const vm=require('vm');global.window=undefined;"
-        f"vm.runInThisContext(fs.readFileSync({str(STUDIO_LOGIC_JS)!r},'utf8'));"
-        "process.stdout.write(JSON.stringify(globalThis.vaStudioLogic.FALLBACK_FAMILY));",
+        f"const logic = require({str(STUDIO_LOGIC_JS.resolve())!r});"
+        "process.stdout.write(JSON.stringify(logic.FALLBACK_FAMILY));",
         encoding="utf-8",
     )
-    out = subprocess.run(["node", str(dump)], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(
+        ["node", "--import", "tsx", str(dump)], capture_output=True, text=True, timeout=60
+    )
     assert out.returncode == 0, out.stderr
     js_map = json.loads(out.stdout)
     py_map = {key: family.value for key, family in _METRIC_FAMILIES.items()}
     assert js_map == py_map, (
-        "studio-logic.js FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
+        "studio-logic.ts FALLBACK_FAMILY drifted from metric_registry._METRIC_FAMILIES"
     )
 
 
@@ -437,14 +437,15 @@ def test_studio_short_labels_match_registry(tmp_path: Path) -> None:
 
     dump = tmp_path / "dump.cjs"
     dump.write_text(
-        "const fs=require('fs');const vm=require('vm');global.window=undefined;"
-        f"vm.runInThisContext(fs.readFileSync({str(STUDIO_LOGIC_JS)!r},'utf8'));"
-        "process.stdout.write(JSON.stringify(globalThis.vaStudioLogic.FALLBACK_SHORT_LABEL));",
+        f"const logic = require({str(STUDIO_LOGIC_JS.resolve())!r});"
+        "process.stdout.write(JSON.stringify(logic.FALLBACK_SHORT_LABEL));",
         encoding="utf-8",
     )
-    out = subprocess.run(["node", str(dump)], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(
+        ["node", "--import", "tsx", str(dump)], capture_output=True, text=True, timeout=60
+    )
     assert out.returncode == 0, out.stderr
     js_map = json.loads(out.stdout)
     assert js_map == dict(_SHORT_LABELS), (
-        "studio-logic.js FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
+        "studio-logic.ts FALLBACK_SHORT_LABEL drifted from metric_registry._SHORT_LABELS"
     )

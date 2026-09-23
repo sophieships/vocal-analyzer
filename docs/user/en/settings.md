@@ -58,14 +58,39 @@ profile targets, see [Goal profiles](/docs/profiles).
 
 ## Transcription
 
+Installed app only. The browser version does not transcribe and does not
+show this section.
+
 - **Whisper backend** — Auto (fastest available), MLX (Apple Silicon), or
   faster-whisper. Backends that are not installed are disabled and
   annotated, with a warning if the saved backend is missing.
 - **Whisper model** — the model size used for transcription. Larger models
   are more accurate but slower on CPU.
 
-Transcription powers word segments, sibilant word-gating, and the vowel
-panels; see [Sibilants](/docs/sibilants).
+Transcription powers word segments and sibilant word-gating; see
+[Sibilants](/docs/sibilants).
+
+## Remote access
+
+Installed app only. If you open the installed app through a remote
+address that requires an access key, enter the key here. It is stored in
+this browser only.
+
+## Storage on this device
+
+Browser version only. Shows how much browser storage the app uses and
+whether the browser has agreed to keep it persistent, with a **Keep
+storage persistent** button when it has not. **Export backup** and
+**Import backup** save and restore your recordings, results, preferences
+and practice records as a `.vab` file. See
+[Storage and privacy](/docs/storage-privacy).
+
+## Downloaded packages
+
+Browser version only. Shows the analysis runtime, the software the app
+downloads into the browser to run analyses, with links to its source
+code, licenses and notices. You can remove it here; the app downloads it
+again the next time it needs it.
 
 ## Layout
 
@@ -80,9 +105,14 @@ A save bar shows a status line ("Unsaved changes — press Save to apply.",
 defaults** and **Save changes** (enabled only when there are valid, unsaved
 edits).
 
-Under the hood your preferences are split so a partial failure only
-re-sends the affected half: profile, gender-coding default, and whisper
-settings persist to the app config, while target overrides and display
-preferences persist to a separate preferences file. Everything is stored
-locally on the machine running the server — see
-[Storage and privacy](/docs/storage-privacy).
+Where your settings are stored depends on the version:
+
+- **In the browser version**, they are stored in this browser, with your
+  recordings.
+- **In the installed app**, preferences are split so a partial failure
+  only re-sends the affected half: profile, gender-coding default, and
+  whisper settings persist to the app config, while target overrides and
+  display preferences persist to a separate preferences file, on the
+  machine running the server.
+
+See [Storage and privacy](/docs/storage-privacy).

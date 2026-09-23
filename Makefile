@@ -59,13 +59,15 @@ sync: ## Install all extras and test dependencies (web, transcribe, neural, docs
 	uv sync --extra web --extra transcribe --extra neural --group docs
 
 .PHONY: dev-serve
-dev-serve: ## Run the web UI locally (needs `make sync` first)
+dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
 	uv run vocal-analyzer serve
 
 ## Personal server — run natively at login, reach it from your other devices
 
 .PHONY: service-install
-service-install: ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
+service-install: ## Install or update + (re)start the login service: npm ci, frontend build, native serve on 127.0.0.1:8642
+	$(MAKE) web-install
+	$(MAKE) web-build
 	scripts/install_service.sh
 
 .PHONY: service-uninstall
@@ -80,18 +82,61 @@ tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/depl
 tailnet-off: ## Stop exposing the server to the tailnet
 	scripts/tailnet.sh off
 
-## Front-end assets (Tailwind CSS bundle — committed; runtime stays buildless)
+## Front-end assets (Vite modules + committed Tailwind CSS)
 
-.PHONY: web-install
-web-install: ## Install front-end build deps (Tailwind CLI + self-hosted fonts)
+# Targets that run the front-end toolchain install it first, and again whenever
+# package-lock.json changes. `npm ci` rewrites node_modules/.package-lock.json.
+NODE_DEPS := node_modules/.package-lock.json
+
+$(NODE_DEPS): package-lock.json
 	npm ci
 
+.PHONY: web-install
+web-install: ## Install front-end build dependencies
+	npm ci
+
+.PHONY: web-build
+web-build: $(NODE_DEPS) ## Build the frontend for FastAPI and root-hosted static delivery
+	npm run build
+
+.PHONY: web-typecheck
+web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
+	npm run typecheck
+
+.PHONY: web-test
+web-test: $(NODE_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
+
+.PHONY: check-contracts
+check-contracts: $(NODE_DEPS) ## Verify the generated application validators and types match schema.json
+	node web/app/application/generate.mjs --check
+
+.PHONY: web-e2e-install
+web-e2e-install: ## Install the Playwright browsers that web-e2e uses
+	node_modules/.bin/playwright install chromium firefox webkit
+
+.PHONY: web-e2e
+web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E2E_ARGS=--project=chromium)
+	node_modules/.bin/playwright test -c tests/e2e $(E2E_ARGS)
+
+.PHONY: web-e2e-runtime
+web-e2e-runtime: ## Product checks with the real acoustic runtime in Chromium and Firefox (E2E_RUNTIME_DIR=distribution or E2E_RELEASE=assembled release)
+	node_modules/.bin/playwright test -c tests/e2e/runtime $(E2E_ARGS)
+
+.PHONY: web-dev
+web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
+	npm run dev
+
+.PHONY: web-preview
+web-preview: $(NODE_DEPS) ## Preview the static production bundle
+	npm run preview
+
 .PHONY: css
-css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
+css: $(NODE_DEPS) ## Rebuild the committed CSS bundle from web/ui-src
 	npm run css
 
 .PHONY: css-check
-css-check: ## Verify the committed CSS bundle matches web/ui-src
+css-check: $(NODE_DEPS) ## Verify the committed CSS bundle matches web/ui-src
 	npm run css
 	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
 
@@ -106,11 +151,11 @@ css-check-auto: ## Verify the committed CSS bundle only if the toolchain is inst
 	fi
 
 .PHONY: css-watch
-css-watch: ## Rebuild the CSS bundle on every change (dev loop)
+css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
 
 .PHONY: fonts
-fonts: ## Re-copy self-hosted fonts from node_modules into static/fonts
+fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
 
 .PHONY: css-auto
@@ -122,13 +167,21 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 		echo "Run 'make web-install' first if you intend to change the UI."; \
 	fi
 
+# The jsdom DOM tests skip when their node_modules are missing, unless
+# VOCAL_REQUIRE_GOLDEN=1. The test targets install them (again whenever the
+# lockfile changes) and set the variable, so a local gate runs them as CI does.
+GOLDEN_DEPS := tests/web_golden/node_modules/.package-lock.json
+
+$(GOLDEN_DEPS): tests/web_golden/package-lock.json
+	npm ci --prefix tests/web_golden
+
 .PHONY: test
-test: ## Run the test suite in parallel (pytest-xdist)
-	uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
+test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
 
 .PHONY: test-serial
-test-serial: ## Run the test suite serially (escape hatch for debugging)
-	uv run pytest -q -m "not performance"
+test-serial: web-build $(GOLDEN_DEPS) ## Run the test suite serially (escape hatch for debugging)
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance"
 
 .PHONY: test-perf
 test-perf: ## Run sustained timing/scaling contracts outside the ordinary gate
@@ -143,7 +196,7 @@ typecheck: ## Run mypy across the whole package
 	uv run mypy src/vocal_analyzer
 
 .PHONY: verify
-verify: check-hooks lint typecheck test ## Run standard local verification
+verify: check-hooks lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -155,10 +208,10 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
-test-coverage: ## Run non-regression tests with coverage summary
+test-coverage: web-build ## Run non-regression tests with coverage summary
 	uv run pytest -m "not regression and not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi

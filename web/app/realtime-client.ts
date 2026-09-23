@@ -1,0 +1,220 @@
+import { application } from './application/bootstrap';
+import type { Contracts } from './application/contracts';
+import type { LiveCapture, LiveEvent } from './application/operations';
+import microphoneWorkletUrl from './mic-capture-worklet.ts?worker&url';
+
+export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'discarding';
+export interface RealtimeCallbacks {
+  onPacket?(packet: Contracts['RealtimePacket']): void;
+  onStarted?(config: Contracts['RealtimeConfig']): void;
+  // `notice` says why capture ended early when the take was saved after an
+  // interruption rather than a Stop.
+  onStopped?(jobId: string | null, notice?: string): void;
+  onDiscarded?(): void;
+  // `recording` is the unsaved take when saving it failed.
+  onError?(message: string, recording?: File): void;
+  onStatus?(message: string): void;
+  // The take is being saved; discard is ignored from here until it ends.
+  onSaving?(): void;
+}
+export interface RealtimeStartOptions {
+  packetDurationMs?: number;
+  config?: Contracts['RealtimeStart'];
+  finalize?: { mode: 'hold'; label?: string };
+}
+export interface RealtimeController {
+  start(options?: RealtimeStartOptions): Promise<void>;
+  stop(): void;
+  discard(): void;
+  getState(): RealtimeState;
+}
+const DEFAULT_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality'];
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+function audioConstructor(): typeof AudioContext | undefined {
+  return globalThis.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+}
+export function detectSupport(): { ok: boolean; reason?: string } {
+  if (!window.isSecureContext && !LOCAL_HOSTS.has(window.location.hostname)) return { ok: false, reason: 'Microphone capture requires a secure context.' };
+  if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'This browser does not expose microphone capture.' };
+  if (!audioConstructor()) return { ok: false, reason: 'This browser does not support AudioContext.' };
+  if (!globalThis.AudioWorkletNode) return { ok: false, reason: 'This browser does not support AudioWorklet.' };
+  return { ok: true };
+}
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'Microphone permission was denied.';
+    if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return 'No microphone was found.';
+    return error.message;
+  }
+  return 'Failed to start microphone capture.';
+}
+class CaptureCancelledError extends Error {
+  readonly realtimeCancelled = true;
+  constructor() { super('Realtime capture was cancelled.'); }
+}
+
+export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
+  let state: RealtimeState = 'idle';
+  let stream: MediaStream | undefined;
+  let context: AudioContext | undefined;
+  let source: MediaStreamAudioSourceNode | undefined;
+  let worklet: AudioWorkletNode | undefined;
+  let mute: GainNode | undefined;
+  let capture: LiveCapture | undefined;
+  let generation = 0;
+  let receivedFrames = 0;
+  let expectedSequence = 0;
+  let stopRequested = false;
+  let rejectStart: ((error: Error) => void) | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let hint: ReturnType<typeof setTimeout> | undefined;
+  let interruption: string | undefined;
+  let saving = false;
+  const visibility = () => { if (document.visibilityState === 'hidden' && state === 'running') interrupted('Recording stopped when the tab became inactive.'); };
+  const deviceChange = () => {
+    const deviceId = stream?.getAudioTracks()[0]?.getSettings().deviceId;
+    if (!deviceId || state !== 'running') return;
+    void navigator.mediaDevices.enumerateDevices().then(devices => {
+      if (state === 'running' && !devices.some(device => device.kind === 'audioinput' && device.deviceId === deviceId)) interrupted('The selected microphone disconnected.');
+    }).catch(error => interrupted(errorMessage(error)));
+  };
+  function clearTimers() { if (timeout !== undefined) clearTimeout(timeout); if (hint !== undefined) clearTimeout(hint); timeout = undefined; hint = undefined; }
+  function stopTracks() { stream?.getTracks().forEach(track => { track.onended = null; track.stop(); }); }
+  function releaseMicrophone() {
+    document.removeEventListener('visibilitychange', visibility);
+    navigator.mediaDevices?.removeEventListener('devicechange', deviceChange);
+    if (worklet) { worklet.port.onmessage = null; worklet.disconnect(); worklet = undefined; }
+    source?.disconnect(); source = undefined; mute?.disconnect(); mute = undefined;
+    stopTracks(); stream = undefined;
+    if (context) { context.onstatechange = null; void context.close().catch(error => console.warn('Failed to close microphone:', error)); context = undefined; }
+  }
+  function cleanup() {
+    generation++; clearTimers();
+    const reject = rejectStart; rejectStart = undefined; reject?.(new CaptureCancelledError());
+    releaseMicrophone();
+    const active = capture; capture = undefined; active?.close();
+    state = 'idle'; stopRequested = false; interruption = undefined; saving = false;
+  }
+  function awaitFinalization() {
+    stopRequested = true; state = 'stopping'; clearTimers(); callbacks.onSaving?.();
+    timeout = setTimeout(() => { if (state === 'stopping') { cleanup(); callbacks.onError?.('Final analysis did not finish. Check History before recording again.'); } }, 120000);
+    hint = setTimeout(() => { if (state === 'stopping') callbacks.onStatus?.('Final analysis is still running. Keep this tab open or check History.'); }, 30000);
+  }
+  // A microphone-side failure after capture started finalizes the take like
+  // Stop does. The PCM that revealed a gap is never sent, so the saved audio
+  // is contiguous.
+  function interrupted(message: string) {
+    if (state === 'idle' || saving) return;
+    if ((state === 'running' || state === 'stopping') && capture?.isOpen()) {
+      interruption = message;
+      releaseMicrophone(); awaitFinalization();
+      callbacks.onStatus?.(message + ' Saving the recorded take...');
+      saving = true; capture.stop();
+      return;
+    }
+    cleanup(); callbacks.onError?.(message + ' The interrupted recording was not saved.');
+  }
+  function handleEvent(event: LiveEvent, started: () => void) {
+    if (event.type === 'packet') callbacks.onPacket?.(event.packet);
+    else if (event.type === 'started') { if (!stopRequested) callbacks.onStarted?.(event.config); started(); }
+    else if (event.type === 'interrupted') {
+      interruption = event.error.message; saving = true;
+      releaseMicrophone(); awaitFinalization();
+      callbacks.onStatus?.(interruption + ' Saving the recorded take...');
+    }
+    else if (event.type === 'stopped') { const notice = interruption; cleanup(); callbacks.onStopped?.(event.jobId, notice); }
+    else if (event.type === 'discarded') { cleanup(); callbacks.onDiscarded?.(); }
+    else if (event.type === 'error') {
+      const reject = rejectStart; rejectStart = undefined;
+      if (reject) { reject(new Error(event.error.message)); cleanup(); }
+      else {
+        const message = interruption ? interruption + ' ' + event.error.message : event.error.message;
+        cleanup(); callbacks.onError?.(message, event.recording);
+      }
+    } else if (event.type === 'closed' && state !== 'idle') {
+      const message = event.code === 1008 ? 'The server refused this connection. Check the access key in Settings.' : 'Realtime connection closed.';
+      const reject = rejectStart; rejectStart = undefined; cleanup();
+      if (reject) reject(new Error(message)); else callbacks.onError?.(message);
+    }
+  }
+  function finishStop() {
+    if (state !== 'stopping') return;
+    stopTracks();
+    if (!capture?.isOpen()) { cleanup(); callbacks.onError?.('Realtime connection was not ready to finalize.'); return; }
+    callbacks.onStatus?.('Final analysis running...');
+    saving = true; capture.stop();
+  }
+  function receivePcm(data: unknown) {
+    if (!data || typeof data !== 'object' || !('type' in data)) return;
+    if (data.type === 'capture-error') { interrupted('Microphone capture fell behind.'); return; }
+    if (data.type === 'flushed') {
+      if (!('totalFrames' in data) || data.totalFrames !== receivedFrames) { interrupted('Microphone recording lost samples.'); return; }
+      finishStop(); return;
+    }
+    if (data.type !== 'pcm' || (state !== 'running' && state !== 'stopping')) return;
+    if (!('buffer' in data) || !(data.buffer instanceof ArrayBuffer) || !('sequence' in data) ||
+        data.sequence !== expectedSequence || !('startFrame' in data) || data.startFrame !== receivedFrames ||
+        !('frameCount' in data) || data.frameCount !== data.buffer.byteLength / 4 ||
+        !('sampleRate' in data) || data.sampleRate !== context?.sampleRate) { interrupted('Microphone recording lost samples.'); return; }
+    try {
+      if (!capture?.isOpen()) throw new Error('Realtime connection was lost while streaming audio.');
+      capture.sendAudio(data.buffer);
+      receivedFrames += data.buffer.byteLength / 4; expectedSequence++;
+      worklet?.port.postMessage({ type: 'ack', sequence: data.sequence });
+    } catch (error) { interrupted(errorMessage(error)); }
+  }
+  return {
+    async start(options = {}) {
+      if (state !== 'idle') throw new Error('Realtime capture is already running.');
+      const support = detectSupport(); if (!support.ok) throw new Error(support.reason);
+      const token = ++generation; state = 'starting'; receivedFrames = 0; expectedSequence = 0;
+      callbacks.onStatus?.('Requesting microphone...');
+      try {
+        const acquired = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw new CaptureCancelledError(); }
+        stream = acquired;
+        stream.getTracks().forEach(track => { track.onended = () => interrupted('Microphone access ended.'); });
+        const AudioCtor = audioConstructor()!; context = new AudioCtor();
+        if (!context.audioWorklet) throw new Error('This browser does not support AudioWorklet.');
+        await context.audioWorklet.addModule(microphoneWorkletUrl);
+        if (token !== generation) throw new CaptureCancelledError();
+        const packetDurationMs = options.packetDurationMs ?? 20;
+        const config: Contracts['RealtimeStart'] = { schema_version: 'realtime-config-v1', pitch_floor_hz: 75,
+          pitch_ceiling_hz: 600, enabled_metrics: DEFAULT_METRICS, rolling_window_s: 2,
+          packet_duration_s: packetDurationMs / 1000, ...options.config,
+          sample_rate_hz: Math.round(context.sampleRate), channel_count: 1 };
+        await new Promise<void>((resolve, reject) => {
+          rejectStart = reject;
+          capture = application.startLive(config, event => {
+            if (token === generation) handleEvent(event, () => { rejectStart = undefined; resolve(); });
+          }, options.finalize);
+        });
+        if (token !== generation) throw new CaptureCancelledError();
+        if (stopRequested) return;
+        source = context.createMediaStreamSource(stream);
+        worklet = new AudioWorkletNode(context, 'mic-capture-processor', { processorOptions: { packetDurationMs } });
+        mute = context.createGain(); mute.gain.value = 0;
+        worklet.port.onmessage = ({ data }) => receivePcm(data);
+        state = 'running';
+        source.connect(worklet); worklet.connect(mute).connect(context.destination);
+        if (context.state === 'suspended') await context.resume();
+        if (token !== generation) throw new CaptureCancelledError();
+        context.onstatechange = () => { if (state === 'running' && context?.state !== 'running') interrupted('Audio capture was interrupted.'); };
+        document.addEventListener('visibilitychange', visibility);
+        navigator.mediaDevices.addEventListener('devicechange', deviceChange);
+        callbacks.onStatus?.('Live preview running.');
+      } catch (error) { if (token === generation) cleanup(); if (error instanceof CaptureCancelledError) throw error; throw new Error(errorMessage(error)); }
+    },
+    stop() {
+      if (state === 'idle' || state === 'stopping') return;
+      awaitFinalization();
+      if (worklet) worklet.port.postMessage({ type: 'flush' }); else finishStop();
+    },
+    discard() { if (state === 'idle' || state === 'discarding' || saving) return; state = 'discarding'; stopRequested = true;
+      clearTimers(); timeout = setTimeout(() => { if (state === 'discarding') { cleanup(); callbacks.onDiscarded?.(); } }, 5000);
+      stopTracks(); if (capture?.isOpen()) capture.discard(); else { cleanup(); callbacks.onDiscarded?.(); }
+    },
+    getState: () => state,
+  };
+}
+export const realtimeClient = { isSupported: detectSupport, create };

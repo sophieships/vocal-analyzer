@@ -1,14 +1,9 @@
-"""Static wiring coverage for the Settings surface (settings.js).
+"""Behaviour coverage for the Settings surface (web/app/settings.ts).
 
-settings.js is DOM- and fetch-heavy, so (like test_practice_static.py) these
-tests pin the contract-critical wiring as source assertions; the branchy band
-math is node-tested via settings-logic.js instead.
-
-The capability-gating of the whisper-backend selector is the one branch worth
-driving through a real DOM (a source assertion can't prove an <option> ends up
-disabled with its annotation, nor that a persisted-but-unavailable backend is
-kept rather than silently rewritten), so those cases boot settings.js under
-jsdom — the same runtime the analyzer/home DOM goldens use.
+The band math is node-tested via settings-logic.ts. These tests boot
+settings.ts under jsdom with a stubbed application and drive the whisper
+backend selector, the gender switch, Save and a failed load, then read the
+resulting controls and status line.
 """
 
 from __future__ import annotations
@@ -23,99 +18,27 @@ import pytest
 
 pytestmark = pytest.mark.xdist_group(name="settings_dom")
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
+STATIC_DIR = Path("web/app")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
-SETTINGS_LOGIC_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings-logic.js"
-SETTINGS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "settings.js"
-DOM_HELPERS_JS = REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static" / "dom-helpers.js"
-
-
-def test_gender_switch_persists_on_click() -> None:
-    """The gender-coding control is a role="switch" — it must write
-    show_classification the moment it flips, not wait for the distant Save
-    button (flip-and-navigate used to silently discard the change)."""
-    source = (STATIC_DIR / "settings.js").read_text()
-
-    start = source.index("function toggleGender")
-    toggle = source[start : source.index("function rebaselineGender")]
-    # The write goes through the shared resolver (which also clears the
-    # per-page exceptions), with a bare config PUT as the fallback.
-    assert "G.setGlobal(next)" in toggle
-    assert 'JSON.stringify({ show_classification: next })' in toggle
-    assert '"PUT"' in toggle
-    # A failed write reconciles against GET /config (not a blind revert —
-    # a concurrent Save's config PUT may have persisted a different value),
-    # falling back to the pre-toggle value when the GET also fails.
-    assert "fetch(api.getConfig())" in toggle
-    assert "rebaselineGender(saved)" in toggle
-
-
-def test_save_writes_config_even_when_the_prefs_patch_fails() -> None:
-    """config.toml and preferences.json are independent stores — a 422 from
-    the target-band PATCH must not silently skip the profile/gender/whisper
-    PUT. The PATCH failure is recorded and the chain continues to config."""
-    source = (STATIC_DIR / "settings.js").read_text()
-
-    start = source.index("function save()")
-    save = source[start : source.index("// ── load + activation")]
-    assert "prefsError = err" in save
-    assert save.index("prefsError = err") < save.index('"PUT"'), (
-        "the PATCH rejection handler must come before the config PUT "
-        "so the chain continues instead of short-circuiting"
-    )
-    assert "Saved your profile and transcription, but not your targets" in save
-
-
-def test_failed_settings_load_reports_instead_of_bricking_save() -> None:
-    """A rejected load() left baseline null: Save stayed disabled forever
-    while the status said "No unsaved changes". The catch must flag
-    configLoadFailed so the reload prompt shows."""
-    source = (STATIC_DIR / "settings.js").read_text()
-
-    start = source.index("function load()")
-    load = source[start : source.index("function activate()")]
-    catch_block = load[load.index("Settings load failed") :]
-    assert "state.configLoadFailed = true" in catch_block
-    assert "syncControls()" in catch_block
-
-
-def test_gender_switch_rebaselines_only_its_own_field() -> None:
-    """Persisting the switch must not bless (or dirty) other pending form
-    edits: the dirty-check baseline moves surgically, gender field only."""
-    source = (STATIC_DIR / "settings.js").read_text()
-
-    start = source.index("function rebaselineGender")
-    rebaseline = source[start : source.index("function resetDefaults")]
-    assert "base.gender = value" in rebaseline
-    assert "JSON.parse(state.baseline)" in rebaseline
-    assert "if (state.baseline === null) return" in rebaseline
-
-
-def test_gender_switch_success_preserves_pending_edits_status() -> None:
-    """An immediate gender write must not imply that pending Save-gated
-    settings were persisted too."""
-    source = (STATIC_DIR / "settings.js").read_text()
-
-    start = source.index("function toggleGender")
-    toggle = source[start : source.index("function rebaselineGender")]
-    assert "if (isDirty()) message += \" Other changes still need Save.\"" in toggle
-    assert "Most changes apply across Analyze, Practice, and Home" in source
-    assert "Gender coding applies immediately." in source
+SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
 
 
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
 
-# Boots settings-logic.js + settings.js in a jsdom window with stubbed
-# apiClient / vaPrefs / fetch, activates the Settings surface, drains the async
+# Bundles settings.ts, the application bootstrap and gender-prefs.ts into a
+# jsdom window with a stubbed application, activates the Settings surface, drains the async
 # load(), and reports the whisper-backend <select> state (per-option disabled +
 # text, the select's value, and the status line) for each named scenario.
 _DOM_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const [logicPath, settingsPath, domHelpersPath] = process.argv.slice(2);
+const [settingsPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
+const path = require('path');
+const root = path.resolve(path.dirname(settingsPath), '../..');
+const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
+let bundle;
 
 const profilesDoc = {
   profiles: [{
@@ -134,10 +57,209 @@ const prefsDoc = {
   display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
 };
 
+const settle = async (n = 12) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+};
+// Waits up to five seconds for `condition`; the caller records the state either way.
+const waitFor = async (condition) => {
+  const deadline = Date.now() + 5000;
+  while (!condition() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
+};
+const RUNTIME_ID = 'runtime-1';
+const MODEL_ID = 'speaker@2';
+
+// Browser-only storage operations with in-memory state; `log` records what Settings asked for.
+// `importPreferences` stands for the preferences a backup import writes to storage.
+function fakeDevice(window, spec, log, importPreferences) {
+  const installed = new Map([
+    [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
+      schema_version: 1, runtime_id: RUNTIME_ID,
+      pyodide: { files: [{
+        path: 'pyodide.wasm', sha256: '', size_bytes: 10000000, uncompressed_size_bytes: 24000000,
+      }] },
+      parselmouth: { path: 'parselmouth.whl', sha256: '', size_bytes: 1000000 },
+      application: { path: 'app.whl', sha256: '', size_bytes: 300000 },
+    } }],
+    [MODEL_ID, { id: MODEL_ID, manifestUrl: '/packages/speaker/manifest.json', manifest: {
+      schema_version: 1, kind: 'model', package_id: 'speaker', version: '2',
+      assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
+    } }],
+  ]);
+  let unindexed = ['file-a', 'file-b'];
+  return {
+    state: { runtimeInUse: true },
+    release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
+      runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
+      sourcesUrl: 'http://localhost/sources.html' },
+    watchRuntimeDownload: () => () => {},
+    packages: {
+      status: async (id) => installed.get(id) || null,
+      list: async () => [...installed.values()],
+      install: async () => { throw new Error('install is not part of this scenario'); },
+      remove: async function (id) {
+        log.removedPackages.push(id);
+        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) {
+          throw new window.fixture.PackageInUseError(id);
+        }
+        installed.delete(id);
+      },
+    },
+    usage: async (request) => {
+      log.usageRequests.push(!!request);
+      return { usage: 42000000, quota: 1200000000,
+        persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort' };
+    },
+    exportBackup: async () => new window.Blob(['backup bytes']),
+    importBackup: async (file) => {
+      if (spec.import_fails) throw new window.Error('the file is not a backup');
+      log.imported.push(file.name);
+      importPreferences();
+      return { imported: 2, skipped: 1 };
+    },
+    unindexedFiles: () => [...unindexed],
+    readUnindexedFile: async (id) =>
+      new window.Blob([id === 'file-a' ? 'RIFF\0\0\0\0WAVE' : 'OggS']),
+    removeUnindexedFiles: async (ids) => {
+      log.removedFiles.push(...ids);
+      unindexed = unindexed.filter((id) => !ids.includes(id));
+    },
+  };
+}
+
+async function driveDevice(window, scenario, device, log) {
+  const doc = window.document;
+  const button = (root, text) => Array.from(root.querySelectorAll('button'))
+    .find((b) => b.textContent === text && !b.hidden);
+  const rowOf = (text) => button(doc, text).closest('.set-row');
+  const entry = (id) => doc.querySelector(`[data-package="${id}"]`);
+  const help = (id) => entry(id) && entry(id).querySelector('p.set-help').textContent;
+  const out = { downloads: [], confirms: [] };
+  window.URL.createObjectURL = (blob) => `blob:fixture/${out.downloads.length}`;
+  window.URL.revokeObjectURL = () => {};
+  // jsdom's Blob has no arrayBuffer(); every supported browser does.
+  if (!window.Blob.prototype.arrayBuffer) {
+    window.Blob.prototype.arrayBuffer = function () {
+      return new Promise((resolve) => {
+        const reader = new window.FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsArrayBuffer(this);
+      });
+    };
+  }
+  doc.addEventListener('click', (event) => {
+    const link = event.target;
+    if (link.tagName !== 'A' || !link.download) return;
+    out.downloads.push(link.download);
+    event.preventDefault();
+  }, true);
+  let confirmAnswer = false;
+  window.confirm = (message) => { out.confirms.push(message); return confirmAnswer; };
+  const persistBtn = button(doc, 'Keep storage persistent');
+  const storageRow = persistBtn.parentElement;
+  out.initial = {
+    usage: storageRow.querySelector('p.text-sm').textContent,
+    persistence: storageRow.querySelector('p[role=status]').textContent,
+    packageTitles: Array.from(doc.querySelectorAll('[data-package] h2')).map((h) => h.textContent),
+    packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]'))
+      .map((p) => p.textContent),
+    runtimeHelp: help(RUNTIME_ID),
+    modelHelp: help(MODEL_ID),
+    runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
+      .map((a) => [a.textContent, a.getAttribute('href')]),
+    unindexedHidden: rowOf('Delete files').hidden,
+    unindexedText: rowOf('Delete files').querySelector('.set-help').textContent,
+  };
+  persistBtn.click();
+  await settle();
+  out.persistence = storageRow.querySelector('p[role=status]').textContent;
+  out.persistButtonHidden = persistBtn.hidden;
+
+  button(doc, 'Export backup').click();
+  await settle();
+  const backupStatus = rowOf('Export backup').querySelector('p[role=status]');
+  out.exportStatus = backupStatus.textContent;
+  out.exportDownloads = [...out.downloads];
+
+  const input = doc.querySelector('input[type=file][accept=".vab"]');
+  const backup = new window.File(['vab'], 'old-phone.vab');
+  Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
+  if (scenario.device.edit_before_import) {
+    doc.querySelector('button[data-value="full"]').click();
+    await settle();
+  }
+  const readsBeforeImport = log.preferenceReads;
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle(24);
+  out.importStatus = backupStatus.textContent;
+  out.afterImport = {
+    preferenceReads: log.preferenceReads - readsBeforeImport,
+    sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
+    shownResonanceUnit: doc
+      .querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
+      .getAttribute('data-value'),
+    shownTimelineZoom: doc
+      .querySelector('button.on[data-value="full"], button.on[data-value="phrase"]')
+      .getAttribute('data-value'),
+    sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
+    genderSwitch: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
+  };
+  const saveButton = Array.from(doc.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Save changes');
+  const patchesBeforeSave = log.preferencePatches.length;
+  saveButton.click();
+  await settle();
+  out.afterImport.patchesFromSave = log.preferencePatches.slice(patchesBeforeSave);
+
+  button(entry(RUNTIME_ID), 'Remove package').click();
+  await settle();
+  out.inUseStatus = entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
+  device.state.runtimeInUse = false;
+  button(entry(RUNTIME_ID), 'Remove package').click();
+  await settle(24);
+  out.afterRemoval = {
+    runtimeHelp: help(RUNTIME_ID),
+    runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
+  };
+  out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
+    .filter((b) => !b.hidden).map((b) => b.textContent);
+  button(entry(MODEL_ID), 'Remove package').click();
+  await settle(24);
+  out.modelEntryPresent = !!entry(MODEL_ID);
+
+  out.downloads = [];
+  button(doc, 'Download files').click();
+  await settle();
+  out.unindexedDownloads = out.downloads;
+  out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
+  button(doc, 'Delete files').click();
+  await settle();
+  out.removedAfterDeclining = [...log.removedFiles];
+  confirmAnswer = true;
+  button(doc, 'Delete files').click();
+  await settle();
+  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.set-row'))
+    .find((row) => row.textContent.includes('Files without a database entry')).hidden;
+  return out;
+}
+
+// Chooses a backup while this browser's storage is still opening, then lets it open.
+async function importBeforeStoreOpens(window, openStore, log) {
+  const input = window.document.querySelector('input[type=file][accept=".vab"]');
+  const status = input.parentElement.querySelector('p[role=status]');
+  Object.defineProperty(input, 'files', { configurable: true,
+    value: [new window.File(['vab'], 'old-phone.vab')] });
+  input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await settle();
+  const beforeOpen = { status: status.textContent, imported: [...log.imported] };
+  openStore();
+  await waitFor(() => status.textContent.startsWith('Imported'));
+  return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
+}
+
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#settings', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#home', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   const configDoc = {
@@ -149,37 +271,73 @@ async function render(scenario) {
     supported_backends: ['auto', 'faster-whisper', 'mlx'],
     capabilities: scenario.capabilities,
   };
-  window.apiClient = { getConfig: () => '/api/v1/config', listProfiles: () => '/api/v1/profiles' };
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
   localPrefs.surface_display = {studio: {gender_coding: 'off'}};
   const globalCalls = [];
   let notifications = 0;
-  window.vaPrefs = {
-    get: () => localPrefs,
-    load: () => Promise.resolve(prefsDoc),
-    patch: (body) => {
-      Object.assign(localPrefs, body);
-      return Promise.resolve(localPrefs);
+  window.structuredClone = structuredClone;
+  window.eval(bundle);
+  const configUpdates = [];
+  let configReads = 0;
+  const deviceLog = {
+    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
+    preferencePatches: [],
+  };
+  window.fixture.installApplication({
+    getConfig: async () => {
+      configReads++;
+      if (configReads === 1) return configDoc;
+      if (scenario.reconcile === 'fail') throw new Error('config read failed');
+      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
+      return configDoc;
     },
-  };
-  window.fetch = (url) => {
-    let body = prefsDoc;
-    if (url === '/api/v1/config') body = configDoc;
-    else if (url === '/api/v1/profiles') body = profilesDoc;
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
-  };
-  const inject = (path) => {
-    const s = window.document.createElement('script');
-    s.textContent = fs.readFileSync(path, 'utf8');
-    window.document.body.appendChild(s);
-  };
-  inject(domHelpersPath);
-  inject(logicPath);
-  inject(require('path').join(require('path').dirname(settingsPath), 'gender-prefs.js'));
-  const setGlobal = window.vaGenderPrefs.setGlobal;
-  window.vaGenderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
-  window.vaGenderPrefs.subscribe(() => { notifications++; });
-  inject(settingsPath);
+    updateConfig: async (update) => {
+      configUpdates.push(update);
+      if (scenario.fail_gender_write && 'show_classification' in update) {
+        throw new Error('config write failed');
+      }
+      return Object.assign(configDoc, update);
+    },
+    getProfiles: async () => profilesDoc,
+    getCapabilities: async () => {
+      if (scenario.fail_capabilities) throw new Error('capabilities failed');
+      return {environment: scenario.environment || 'http'};
+    },
+    getPreferences: async () => {
+      deviceLog.preferenceReads++;
+      if (scenario.device && scenario.device.prefs_read_fails && deviceLog.imported.length) {
+        throw new window.Error('preferences are locked');
+      }
+      return JSON.parse(JSON.stringify(localPrefs));
+    },
+    patchPreferences: async (body) => {
+      deviceLog.preferencePatches.push(body);
+      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
+        throw new Error('prefs patch rejected');
+      }
+      return Object.assign(localPrefs, body);
+    },
+    authStatus: async () => ({required: false}),
+  });
+  const setGlobal = window.fixture.genderPrefs.setGlobal;
+  window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
+  window.fixture.genderPrefs.subscribe(() => { notifications++; });
+  let device = null;
+  let openStore = null;
+  if (scenario.device) {
+    device = fakeDevice(window, scenario.device, deviceLog, () => {
+      localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
+      configDoc.show_classification = false;
+    });
+    device.packages.owner = device;
+    if (scenario.device.opens_late) {
+      const opening = new Promise((resolve) => { openStore = () => resolve(device); });
+      window.fixture.installDevice(opening);
+    } else {
+      window.fixture.installDevice(device);
+    }
+  }
+  window.fixture.settings.activate();
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   const select = window.document.querySelector('select[aria-label="Whisper backend"]');
   if (!select) throw new Error('whisper backend <select> not found');
@@ -189,6 +347,11 @@ async function render(scenario) {
     select.value = scenario.select_backend;
     select.dispatchEvent(new window.Event('change', { bubbles: true }));
     for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  }
+  const genderSwitch = window.document.querySelector('[role="switch"]');
+  if (scenario.toggle_gender) {
+    genderSwitch.click();
+    for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   }
   const statusEl = window.document.querySelector('p.text-xs.text-fog2');
   const saveBtn = Array.from(window.document.querySelectorAll('button'))
@@ -203,8 +366,19 @@ async function render(scenario) {
     saveBtn.click();
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
   }
+  const deviceResult = !device ? null
+    : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
+    : await driveDevice(window, scenario, device, deviceLog);
   return {
+    device: deviceResult,
+    deviceLog,
+    browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
+      .every(node => node.hidden),
+    nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
+      .every(node => node.hidden),
     globalCalls,
+    configUpdates,
+    genderChecked: genderSwitch.getAttribute('aria-checked'),
     notifications,
     surfaceDisplay: localPrefs.surface_display,
     value: select.value,
@@ -219,6 +393,17 @@ async function render(scenario) {
 }
 
 (async () => {
+  const {pathToFileURL} = require('url');
+  const moduleEntry = path.join(root, 'tests/web_golden/module-entry.mjs');
+  const {bundleModule} = await import(pathToFileURL(moduleEntry).href);
+  bundle = (await bundleModule({contents: `
+    export {settings} from ${JSON.stringify(settingsPath)};
+    export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
+    export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
+    export {PackageInUseError}
+      from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
+    export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
+  `}, 'fixture')).toString();
   const out = {};
   for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
   process.stdout.write(JSON.stringify(out));
@@ -229,6 +414,54 @@ _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": F
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
 
 _DOM_SCENARIOS = {
+    "browser": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+    },
+    # Browser build with its storage operations: every storage, backup and
+    # package control is clicked; the browser grants persistent storage.
+    "browser_device": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True},
+    },
+    # The same, with an unsaved Settings edit (full timeline zoom) when the backup is imported.
+    "browser_device_import_dirty": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "edit_before_import": True},
+    },
+    # The same, with a backup chosen while this browser's storage is still opening.
+    "browser_device_opens_late": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "opens_late": True},
+    },
+    # The same, with a file that is not a backup.
+    "browser_device_import_fails": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "import_fails": True},
+    },
+    # The same, where the preferences cannot be read after the import.
+    "browser_device_prefs_unreadable": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "prefs_read_fails": True},
+    },
+    # The same, but the browser refuses persistent storage.
+    "browser_device_denied": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": False},
+    },
     "save_gender": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
         "whisper_backend": "mlx",
@@ -261,6 +494,46 @@ _DOM_SCENARIOS = {
     "no_backends_saved_mlx": {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "mlx",
+    },
+    # gender switch flipped while another edit is pending.
+    "toggle_gender_with_pending_edit": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "select_backend": "faster-whisper",
+        "toggle_gender": True,
+    },
+    "toggle_gender_clean": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+    },
+    # the gender write fails and a concurrent Save already stored "off".
+    "toggle_gender_write_fails_server_off": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+        "fail_gender_write": True,
+        "reconcile": "server_off",
+    },
+    # the gender write fails and the reconciling GET /config fails too.
+    "toggle_gender_write_and_reconcile_fail": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+        "fail_gender_write": True,
+        "reconcile": "fail",
+    },
+    "save_with_prefs_patch_rejected": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "select_backend": "faster-whisper",
+        "fail_prefs_patch": True,
+        "save": True,
+    },
+    "load_fails": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "fail_capabilities": True,
     },
     # an old server that omits the capabilities field entirely.
     "old_server_no_capabilities": {
@@ -314,7 +587,7 @@ def backend_selector(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
     result = subprocess.run(
-        ["node", str(harness), str(SETTINGS_LOGIC_JS), str(SETTINGS_JS), str(DOM_HELPERS_JS)],
+        ["node", str(harness), str(SETTINGS_JS)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -457,3 +730,214 @@ def test_save_and_reset_clear_gender_overrides_via_resolver(backend_selector):
             prefs["gender_coding"] == "inherit"
             for prefs in rendered["surfaceDisplay"].values()
         )
+
+
+def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict]) -> None:
+    assert backend_selector["browser"]["nativeSectionsHidden"] is True
+    assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
+    assert backend_selector["browser"]["status"] == "No unsaved changes."
+
+
+def test_native_settings_hides_browser_storage_controls(backend_selector: dict[str, dict]) -> None:
+    assert backend_selector["mlx_missing_saved_auto"]["browserSectionsHidden"] is True
+    assert backend_selector["browser_device"]["browserSectionsHidden"] is False
+    assert backend_selector["browser_device"]["nativeSectionsHidden"] is True
+
+
+def test_browser_settings_reports_storage_use_and_the_persistence_answer(
+    backend_selector: dict[str, dict],
+) -> None:
+    granted = backend_selector["browser_device"]
+    initial = granted["device"]["initial"]
+    assert initial["usage"] == "Using 42 MB of the 1.2 GB this browser allows for this site."
+    assert "not persistent yet" in initial["persistence"]
+    assert "will not delete your recordings" in granted["device"]["persistence"]
+    assert granted["device"]["persistButtonHidden"] is True
+    assert granted["deviceLog"]["usageRequests"][:2] == [False, True]
+    denied = backend_selector["browser_device_denied"]["device"]
+    assert "did not grant persistent storage" in denied["persistence"]
+    assert denied["persistButtonHidden"] is False
+
+
+def test_browser_settings_exports_and_imports_backups(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["browser_device"]
+    downloads = rendered["device"]["exportDownloads"]
+    assert len(downloads) == 1 and downloads[0].startswith("vocal-analyzer-backup-")
+    assert downloads[0].endswith(".vab")
+    assert rendered["device"]["exportStatus"].startswith("Backup downloaded (12 bytes).")
+    assert rendered["deviceLog"]["imported"] == ["old-phone.vab"]
+    assert rendered["device"]["importStatus"].startswith(
+        "Imported 2 recordings. Skipped 1 recording already on this device or deleted here"
+    )
+
+
+def test_browser_settings_imports_a_backup_chosen_before_storage_opens(
+    backend_selector: dict[str, dict],
+) -> None:
+    """A backup chosen while storage is still opening is imported once it opens (#642)."""
+    rendered = backend_selector["browser_device_opens_late"]["device"]
+    assert rendered["beforeOpen"] == {"status": "Importing old-phone.vab…", "imported": []}
+    assert rendered["afterOpen"]["imported"] == ["old-phone.vab"]
+    assert rendered["afterOpen"]["status"].startswith("Imported 2 recordings.")
+
+
+def test_browser_settings_shows_why_an_import_failed(backend_selector: dict[str, dict]) -> None:
+    failed = backend_selector["browser_device_import_fails"]
+    assert failed["device"]["importStatus"] == "Import failed: the file is not a backup"
+    assert failed["deviceLog"]["imported"] == []
+    unreadable = backend_selector["browser_device_prefs_unreadable"]["device"]["importStatus"]
+    assert unreadable.startswith("Imported 2 recordings.")
+    assert unreadable.endswith(
+        "The imported preferences could not be read (preferences are locked); "
+        "reload the page to apply them."
+    )
+
+
+def test_browser_settings_applies_imported_preferences_without_a_page_reload(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The backup import wrote a VTL resonance unit to storage. Settings reads preferences
+    again through the shared store, so every surface and the Settings form show it."""
+    rendered = backend_selector["browser_device"]
+    after_import = rendered["device"]["afterImport"]
+    assert after_import["preferenceReads"] == 1
+    assert after_import["sharedResonanceUnit"] == "vtl_cm"
+    assert after_import["shownResonanceUnit"] == "vtl_cm"
+    assert "Unsaved Settings changes" not in rendered["device"]["importStatus"]
+
+
+def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The backup import turned gender coding off in the stored config. The shared
+    gender-coding resolver, which other surfaces read, and the Settings switch follow it."""
+    after_import = backend_selector["browser_device"]["device"]["afterImport"]
+    assert after_import["sharedGenderDefault"] is False
+    assert after_import["genderSwitch"] == "false"
+
+
+def test_browser_settings_import_replaces_unsaved_edits_and_says_so(
+    backend_selector: dict[str, dict],
+) -> None:
+    """An unsaved edit (full timeline zoom) is replaced by the preferences after the import,
+    the import status says so, and a Save afterwards does not write the old edit back."""
+    rendered = backend_selector["browser_device_import_dirty"]
+    after_import = rendered["device"]["afterImport"]
+    assert after_import["shownResonanceUnit"] == "vtl_cm"
+    assert after_import["shownTimelineZoom"] == "phrase"
+    assert rendered["device"]["importStatus"].endswith(
+        "Unsaved Settings changes were replaced by the preferences on this device after the import."
+    )
+    assert all(
+        patch.get("display", {}).get("default_timeline_zoom") != "full"
+        for patch in after_import["patchesFromSave"]
+    )
+    assert rendered["saveDisabled"] is True
+
+
+def test_browser_settings_lists_packages_with_size_links_and_removal(
+    backend_selector: dict[str, dict],
+) -> None:
+    device = backend_selector["browser_device"]["device"]
+    initial = device["initial"]
+    assert initial["packageTitles"] == ["Analysis runtime", "Model package speaker (version 2)"]
+    assert initial["packageStatus"][0] == (
+        "Installed · 11 MB download · 25 MB of files on this device"
+    )
+    assert initial["runtimeHelp"].endswith(
+        "Removing the analysis runtime frees 25 MB. "
+        "It downloads again the next time you analyze a recording."
+    )
+    assert "frees 26 MB" in initial["modelHelp"]
+    assert initial["runtimeLinks"] == [
+        ["Source code and licenses", "http://localhost/sources.html"],
+        ["Notices", "http://localhost/runtime/NOTICES.md"],
+    ]
+    # Removal while an analysis or live recording holds the runtime says what is using it.
+    assert device["inUseStatus"] == (
+        "This package is in use by an analysis, a live recording or a download in this tab "
+        "or another Vocal Analyzer tab. Remove it after that finishes."
+    )
+    assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
+    assert device["afterRemoval"]["runtimeInstallVisible"] is True
+    # This release publishes no model packages, so an installed one can only be removed.
+    assert device["modelButtons"] == ["Remove package"]
+    assert device["modelEntryPresent"] is False
+    assert backend_selector["browser_device"]["deviceLog"]["removedPackages"] == [
+        "runtime-1",
+        "runtime-1",
+        "speaker@2",
+    ]
+
+
+def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confirmation(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["browser_device"]
+    device = rendered["device"]
+    assert device["initial"]["unindexedHidden"] is False
+    assert device["initial"]["unindexedText"].startswith("2 stored files have no entry")
+    assert device["unindexedDownloads"] == [
+        "vocal-analyzer-file-file-a.wav",
+        "vocal-analyzer-file-file-b.ogg",
+    ]
+    assert device["unindexedStatus"] == "Downloaded 2 files."
+    assert device["confirms"][0].startswith("Delete 2 stored files permanently?")
+    assert device["removedAfterDeclining"] == []
+    assert rendered["deviceLog"]["removedFiles"] == ["file-a", "file-b"]
+    assert device["unindexedHiddenAfterDelete"] is True
+
+
+def test_gender_switch_persists_on_click_and_keeps_other_edits_pending(
+    backend_selector: dict[str, dict],
+) -> None:
+    """Flipping the switch writes show_classification at once; a pending
+    edit elsewhere on the form stays unsaved and Save stays enabled."""
+    rendered = backend_selector["toggle_gender_with_pending_edit"]
+    assert rendered["globalCalls"] == [False]
+    assert {"show_classification": False} in rendered["configUpdates"]
+    assert rendered["genderChecked"] == "false"
+    assert rendered["status"] == (
+        "Gender coding off everywhere — saved. Other changes still need Save."
+    )
+    assert rendered["saveDisabled"] is False
+
+
+def test_gender_switch_alone_leaves_the_form_clean(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["toggle_gender_clean"]
+    assert rendered["status"] == "Gender coding off everywhere — saved."
+    assert rendered["saveDisabled"] is True
+
+
+def test_failed_gender_write_shows_the_server_value(backend_selector: dict[str, dict]) -> None:
+    """A failed write reconciles against GET /config rather than reverting
+    blindly, and falls back to the pre-toggle value when that GET fails."""
+    message = "Couldn't save gender coding — the switch shows the saved value."
+    server_off = backend_selector["toggle_gender_write_fails_server_off"]
+    assert server_off["genderChecked"] == "false"
+    assert server_off["status"] == message
+    assert server_off["saveDisabled"] is True
+    both_fail = backend_selector["toggle_gender_write_and_reconcile_fail"]
+    assert both_fail["genderChecked"] == "true"
+    assert both_fail["status"] == message
+    assert both_fail["saveDisabled"] is True
+
+
+def test_save_writes_config_even_when_the_prefs_patch_fails(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["save_with_prefs_patch_rejected"]
+    assert any(
+        update.get("whisper_backend") == "faster-whisper"
+        for update in rendered["configUpdates"]
+    ), "the config PUT must still run after the preferences PATCH is rejected"
+    assert rendered["status"] == (
+        "Saved your profile and transcription, but not your targets/display — try Save again."
+    )
+    assert rendered["saveDisabled"] is False, "the unsaved preferences half stays retryable"
+
+
+def test_failed_settings_load_shows_the_reload_prompt(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["load_fails"]
+    assert rendered["status"] == "Couldn't load your saved profile — reload to edit."
+    assert rendered["saveDisabled"] is True

@@ -1,0 +1,37 @@
+// mm:ss ("3:29"). Negative durations clamp to 0 (an unclamped copy once
+// rendered "-1:59"); null/NaN return null so each surface picks its own
+// placeholder ("—" on Home, omitted in the rail).
+export function clock(seconds: number | null | undefined) {
+  if (seconds == null || isNaN(seconds)) return null;
+  var s = Math.max(0, Math.round(seconds));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+// "Jun 7" (with the year when it differs from today's).
+export function dateLabel(timestamp: string | number | Date | null | undefined) {
+  if (!timestamp) return null;
+  var d = new Date(timestamp);
+  if (isNaN(d.getTime())) return null;
+  var opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  try {
+    return d.toLocaleDateString(undefined, opts);
+  } catch (_err) {
+    return null;
+  }
+}
+
+// Session display name; saved live-mic takes all share the internal
+// "realtime-session.wav" filename — read as "Live session" (the date and
+// median distinguish takes).
+export function displayName(session: { label?: string | null; filename?: string | null; id?: string } | null | undefined) {
+  var raw = (session && (session.label || session.filename || session.id)) || "";
+  return raw === "realtime-session.wav" ? "Live session" : raw;
+}
+
+// "median 189 Hz" — one rounding rule (Math.round) everywhere; toFixed(0)
+// on another surface could disagree by 1 Hz on the same recording.
+export function medianHz(f0: number | null | undefined) {
+  if (f0 == null || isNaN(f0)) return null;
+  return "median " + Math.round(f0) + " Hz";
+}

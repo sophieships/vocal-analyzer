@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
     Enrollment,
     EnrollmentNotFoundError,
     enrollment_dir,
     list_enrollments,
     load_enrollment,
-    sanitize_name,
     save_enrollment,
 )
 
@@ -285,7 +285,7 @@ def test_save_enrollment_cleans_up_tmp_on_os_error(
 ) -> None:
     # Force os.replace to fail after the tmp file has been written. The
     # tmp must not survive the failed save, or later runs see stale files.
-    import vocal_analyzer.storage.enrollments as storage_module
+    import vocal_analyzer.storage.atomic as storage_module
 
     def raise_os_error(_src: str, _dst: str) -> None:
         raise OSError("simulated rename failure")

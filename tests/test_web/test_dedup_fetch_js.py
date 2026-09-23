@@ -14,11 +14,9 @@ from pathlib import Path
 
 import pytest
 
-DEDUP_FETCH_JS = Path("src/vocal_analyzer/web/static/dedup-fetch.js")
+DEDUP_FETCH_JS = Path("web/app/application/request-cache.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 
@@ -36,8 +34,15 @@ globalThis.fetch = (url) => {
 };
 global.window = undefined;
 
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const D = globalThis.vaDedupFetch;
+const cache = require(require('path').resolve(p)).createRequestCache();
+const D = {
+  json: (url, options = {}) => cache.read(url, async () => {
+    const response = await globalThis.fetch(url);
+    if (!response.ok) throw Object.assign(new Error('request failed'), {status: response.status});
+    return response.json();
+  }, options.ttlMs),
+  invalidate: cache.invalidate,
+};
 
 const okResponse = (body) => ({ ok: true, json: async () => body });
 
@@ -139,7 +144,7 @@ def test_dedup_fetch(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(DEDUP_FETCH_JS)],
+        ["node", "--import", "tsx", str(harness), str(DEDUP_FETCH_JS)],
         capture_output=True,
         text=True,
         timeout=60,

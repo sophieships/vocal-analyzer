@@ -14,6 +14,7 @@ tooltip. Higher-level interpretation — the prose summary in
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
@@ -320,6 +321,8 @@ def evidence_status_for_metric(metric_key: str) -> dict[str, str] | None:
 
 
 def _evidence_status_for_display(display: MetricDisplay) -> dict[str, str] | None:
+    if display.value is None:
+        return None
     model_status = display.extras.get("model_evidence_status")
     if display.key == "voice_quality_perception" and model_status in {
         "experimental",
@@ -578,6 +581,35 @@ def _evidence_extras(
         "confidence": evidence.confidence,
         "confidence_reasons": list(evidence.reasons),
     }
+
+
+# Display strings for the token reason codes emitted by
+# ``_build_metric_evidence``. These are the same short phrases used in
+# summary-suffix rendering and CLI badges so all surfaces agree on how a
+# reason reads. New reason codes default to a readable slug; only
+# override here when the default is awkward.
+_REASON_DISPLAY: dict[str, str] = {
+    "low_snr": "low SNR",
+    "high_f0_burg_instability": "high F0 above 200 Hz",
+    "source_filter_coupling": "F0 close to F1",
+    "sample_rate_below_16khz": "sample rate below 16 kHz",
+    "insufficient_usable_formants": "fewer than 3 usable formants",
+    "high_f0_suppression": "high F0 above the suppression threshold",
+    "correction_failed": "H1-H2 correction fell back",
+    "voice_quality_extraction_failed": "voice-quality extraction failed",
+    "model_not_installed": "not part of the browser version yet",
+}
+
+
+def render_reasons(reasons: Sequence[str]) -> str:
+    """Render reason token codes as a comma-separated display string."""
+    return ", ".join(_REASON_DISPLAY.get(reason, reason.replace("_", " ")) for reason in reasons)
+
+
+# Speaker-similarity reasons that the report shows in place of a value. The
+# browser build ships without the speaker model (#633), so its reports say so.
+# Every other reason stays in ``metric_evidence`` only.
+_SHOWN_SPEAKER_REASONS: Final = frozenset({"model_not_installed"})
 
 
 # --- Builder -----------------------------------------------------------------
@@ -997,6 +1029,7 @@ def build_metric_displays(
             )
         )
 
+    speaker_evidence = result.metric_evidence.get("speaker_similarity")
     if result.speaker_similarity is not None:
         ss = result.speaker_similarity
         ss_extras: dict[str, object] = {
@@ -1006,7 +1039,7 @@ def build_metric_displays(
             "reference_model_name": ss.reference_model_name,
             "reference_model_version": ss.reference_model_version,
         }
-        ss_extras.update(_evidence_extras(result.metric_evidence.get("speaker_similarity")))
+        ss_extras.update(_evidence_extras(speaker_evidence))
         displays.append(
             MetricDisplay(
                 key="speaker_similarity",
@@ -1017,6 +1050,24 @@ def build_metric_displays(
                 formatted_value=f"{ss.cosine_similarity:.3f}",
                 tooltip=_TOOLTIPS["speaker_similarity"],
                 extras=ss_extras,
+            )
+        )
+    elif speaker_evidence is not None and _SHOWN_SPEAKER_REASONS.intersection(
+        speaker_evidence.reasons
+    ):
+        displays.append(
+            MetricDisplay(
+                key="speaker_similarity",
+                label="Speaker Similarity (cosine, vs enrolled reference)",
+                category=MetricCategory.SECONDARY,
+                value=None,
+                unit="",
+                formatted_value="",
+                tooltip=_TOOLTIPS["speaker_similarity"],
+                extras={
+                    **_evidence_extras(speaker_evidence),
+                    "unavailable_note": render_reasons(speaker_evidence.reasons),
+                },
             )
         )
 

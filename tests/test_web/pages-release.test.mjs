@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { execFile, spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { promisify } from 'node:util';
+import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
+import { startPreview } from '../../web/deploy/preview.mjs';
+import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture } from '../e2e/release-fixture.mjs';
+
+const root = resolve(import.meta.dirname, '../..');
+const execFileAsync = promisify(execFile);
+function command(script, args) {
+  return spawnSync(process.execPath, [resolve(root, 'web/deploy', script), ...args], { encoding: 'utf8' });
+}
+
+async function fixtures(directory, { applicationMode, ...runtimeOptions } = {}) {
+  const paths = { app: resolve(directory, 'app'), runtime: resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
+  await writeAppFixture(paths.app, { applicationMode });
+  await writeRuntimeFixture(paths.runtime, runtimeOptions);
+  await writeDocsFixture(paths.docs);
+  return paths;
+}
+
+test('Pages limits reject oversized assets and unsafe paths', () => {
+  checkLimits([{ path: 'exact.wasm', size_bytes: MAX_FILE_BYTES }]);
+  assert.throws(() => checkLimits([{ path: 'large.wasm', size_bytes: MAX_FILE_BYTES + 1 }]), /exceeds Pages/);
+  assert.throws(() => checkLimits(Array(20_001).fill({ size_bytes: 1 })), /files exceeds/);
+  assert.throws(() => localPath('/release', '../secret'), /Invalid release path/);
+});
+
+test('static assembly verifies runtime and reconstructs source parts without changing its manifest', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    const { app, runtime, docs, output } = await fixtures(directory, { sourceBytes: MAX_FILE_BYTES + 1 });
+    const args = ['--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output];
+    const assembled = command('assemble.mjs', args);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const release = JSON.parse(await readFile(resolve(output, 'release.json')));
+    assert.equal(release.source.parts.length, 2);
+    const shell = JSON.parse(await readFile(resolve(output, 'shell-manifest.json')));
+    assert.equal(shell.files.find(file => file.path === '/release.json').sha256, await digest(resolve(output, 'release.json')));
+    assert.equal(shell.files.find(file => file.path === '/docs/pitch.html').sha256, await digest(resolve(docs, 'pitch.html')));
+    assert.match(await readFile(resolve(output, 'docs/index.html'), 'utf8'), /href="\/docs\/pitch"/);
+    const sources = await readFile(resolve(output, 'sources.html'), 'utf8');
+    const runtimeBase = release.runtimeManifestUrl.slice(0, -'/manifest.json'.length);
+    for (const [href, content] of [[release.noticesUrl, NOTICES], [`${runtimeBase}/LICENSES/fixture/COPYING`, LICENSE], ['/licenses/fixture-LICENSE.txt', APP_LICENSE]]) {
+      assert.ok(sources.includes(`href="${href}"`), `sources.html links ${href}`);
+      assert.equal(await readFile(resolve(output, href.slice(1)), 'utf8'), content);
+    }
+    const checked = command('check.mjs', ['--dir', output]);
+    assert.equal(checked.status, 0, checked.stderr);
+    assert.notEqual(command('assemble.mjs', args).status, 0, 'existing output must survive');
+    await writeFile(resolve(runtime, 'wheel.whl'), 'tampered');
+    const rejected = command('assemble.mjs', [...args.slice(0, -1), resolve(directory, 'tampered')]);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Runtime checksum mismatch/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a release keeps the previous release runtime, its source parts and its revocations', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    const first = await fixtures(resolve(directory, 'first'));
+    assert.equal(assemble(first).status, 0);
+    const second = { ...await fixtures(resolve(directory, 'second'), { runtimeId: 'next-runtime', fill: 7 }), previous: first.output };
+    const assembled = assemble(second);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(first.output, 'release.json')));
+    const current = JSON.parse(await readFile(resolve(second.output, 'release.json')));
+    assert.notEqual(current.runtimeManifestUrl, old.runtimeManifestUrl);
+    for (const path of [old.runtimeManifestUrl, old.noticesUrl, ...old.source.parts.map(part => part.url)]) {
+      assert.equal(await digest(resolve(second.output, path.slice(1))), await digest(resolve(first.output, path.slice(1))), path);
+    }
+    const checked = command('check.mjs', ['--dir', second.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+    const preview = await startPreview({ dir: second.output });
+    try {
+      const notices = await fetch(`${preview.url}${old.noticesUrl}`);
+      assert.equal(notices.headers.get('content-type'), 'text/plain; charset=utf-8');
+      assert.match(await (await fetch(`${preview.url}/sources`)).text(), new RegExp(old.source.parts[0].sha256));
+    } finally { await preview.close(); }
+    const revoked = 'a'.repeat(64);
+    const third = { ...await fixtures(resolve(directory, 'third')), previous: second.output, revoke: [revoked] };
+    assert.equal(assemble(third).status, 0);
+    const fourth = { ...await fixtures(resolve(directory, 'fourth')), previous: third.output };
+    assert.equal(assemble(fourth).status, 0);
+    assert.deepEqual(JSON.parse(await readFile(resolve(fourth.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    assert.match(assemble({ ...await fixtures(resolve(directory, 'fifth')), revoke: ['latest'] }).stderr, /Invalid revoked shell version/);
+    await writeFile(resolve(first.output, old.runtimeManifestUrl.replace('manifest.json', 'wheel.whl').slice(1)), 'tampered');
+    const rejected = assemble({ ...second, output: resolve(directory, 'tampered') });
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Unverified runtime file: wheel.whl/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('the next release carries forward the runtime and revocations of a copy saved from the live deployment', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  let preview;
+  try {
+    const revoked = 'b'.repeat(64);
+    const live = { ...await fixtures(resolve(directory, 'live')), revoke: [revoked] };
+    assert.equal(assemble(live).status, 0);
+    preview = await startPreview({ dir: live.output });
+    const saved = resolve(directory, 'saved');
+    // check.mjs runs asynchronously: this process also serves the preview it requests.
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]);
+    await assert.rejects(execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url, '--save', saved]), /EEXIST/);
+    const next = { ...await fixtures(resolve(directory, 'next'), { runtimeId: 'next-runtime', fill: 7 }), previous: saved };
+    const assembled = assemble(next);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(live.output, 'release.json')));
+    for (const path of [old.runtimeManifestUrl, old.noticesUrl, ...old.source.parts.map(part => part.url)]) {
+      assert.equal(await digest(resolve(next.output, path.slice(1))), await digest(resolve(live.output, path.slice(1))), path);
+    }
+    assert.deepEqual(JSON.parse(await readFile(resolve(next.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    const checked = command('check.mjs', ['--dir', next.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('assembly rejects an application that was not built for the browser', async () => {
+  for (const applicationMode of ['http', null]) {
+    const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+    try {
+      const paths = await fixtures(directory, { applicationMode });
+      const rejected = assemble(paths);
+      assert.notEqual(rejected.status, 0, String(applicationMode));
+      assert.match(rejected.stderr, /VITE_APPLICATION_MODE=browser/);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  }
+});
+
+test('a Pages preview of the release serves notices and sources, and 404 for unknown paths', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  const paths = await fixtures(directory);
+  let preview;
+  try {
+    const assembled = assemble(paths);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    preview = await startPreview({ dir: paths.output });
+    const get = path => fetch(new URL(path, preview.url), { redirect: 'manual' });
+    const release = await (await get('/release.json')).json();
+    const notices = await get(release.noticesUrl);
+    assert.equal(await notices.text(), NOTICES);
+    assert.match(notices.headers.get('content-type'), /^text\/plain/);
+    const license = await get(release.noticesUrl.replace('NOTICES.md', 'LICENSES/fixture/COPYING'));
+    assert.equal(await license.text(), LICENSE);
+    assert.match(license.headers.get('content-type'), /^text\/plain/);
+    assert.equal((await get('/sources.html')).headers.get('location'), '/sources');
+    assert.match(await (await get('/sources')).text(), /<title>Vocal Analyzer source and licenses<\/title>/);
+    for (const path of ['/api/v1/sessions', '/studio', '/runtime/unknown/NOTICES.md']) {
+      const missing = await get(path);
+      assert.equal(missing.status, 404, path);
+      assert.match(await missing.text(), /Page not found/, path);
+      assert.equal(missing.headers.get('cache-control'), 'no-store', path);
+    }
+    // check.mjs runs asynchronously: this process also serves the preview it requests.
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

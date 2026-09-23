@@ -1,0 +1,90 @@
+import type { AnalysisSettings, Contracts, ErrorInfo } from './contracts';
+
+export type JobEvent =
+  | { type: 'progress'; progress: Contracts['JobProgress'] }
+  | { type: 'done'; jobId: string }
+  | { type: 'reconnecting'; attempt: number }
+  | { type: 'error'; error: ErrorInfo };
+export interface Subscription {
+  close(): void;
+}
+export interface AudioArtifact {
+  url: string;
+  release(): void;
+}
+export type LiveEvent =
+  | { type: 'started'; config: Contracts['RealtimeConfig'] }
+  | { type: 'packet'; packet: Contracts['RealtimePacket'] }
+  | { type: 'stopped'; jobId: string | null }
+  | { type: 'discarded' }
+  | { type: 'closed'; code: number }
+  // Capture ended early; the audio recorded so far is being saved and a
+  // `stopped` or `error` event follows.
+  | { type: 'interrupted'; error: ErrorInfo }
+  // `recording` is the captured take when saving it failed, so the caller
+  // can offer it for download.
+  | { type: 'error'; error: ErrorInfo; recording?: File };
+export interface LiveCapture extends Subscription {
+  isOpen(): boolean;
+  sendAudio(samples: ArrayBuffer): void;
+  stop(): void;
+  discard(): void;
+}
+export interface ApplicationOperations {
+  getTargets(): Promise<Contracts['Targets']>;
+  getExercises(): Promise<Contracts['ExerciseLibrary']>;
+  listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
+  createPracticeRecord(
+    record: Contracts['PracticeRecordCreate'],
+  ): Promise<Contracts['PracticeRecord']>;
+  deletePracticeRecord(id: string): Promise<void>;
+  listReferences(): Promise<Contracts['ReferenceList']>;
+  createReference(name: string, file: File): Promise<Contracts['Reference']>;
+  deleteReference(name: string): Promise<void>;
+  similarityTrajectory(reference?: string): Promise<Contracts['SimilarityTrajectory']>;
+  authStatus(): Promise<Contracts['AuthStatus']>;
+  checkAuth(): Promise<Contracts['AuthCheck']>;
+  getDocsLinks(): Promise<Contracts['DocsLinks']>;
+  getEvidenceStatus(): Promise<Contracts['EvidenceCatalog']>;
+  getBenchmarkHistory(suite?: string): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkRun(id: string): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkResults(id: string): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
+  getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
+  compareBenchmarks(metric: string, runIds: string[], entryId?: string): Promise<Contracts['BenchmarkPayload']>;
+  getCatalog(): Promise<Contracts['Catalog']>;
+  getConfig(): Promise<Contracts['AppConfig']>;
+  updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;
+  getCapabilities(): Promise<{
+    environment: 'http' | 'browser';
+    analysis: true;
+    live: boolean;
+    cancel: boolean;
+    optional: Contracts['AppConfig']['capabilities'];
+  }>;
+  getProfiles(): Promise<Contracts['Profiles']>;
+  getPreferences(): Promise<Contracts['Preferences']>;
+  patchPreferences(patch: Contracts['PreferencesPatch']): Promise<Contracts['Preferences']>;
+  listSessions(cursor?: string): Promise<Contracts['SessionList']>;
+  getSession(id: string): Promise<Contracts['Session']>;
+  deleteSession(id: string): Promise<void>;
+  sessionAudio(id: string): Promise<AudioArtifact>;
+  jobAudio(id: string): Promise<AudioArtifact>;
+  exportSession(id: string): Promise<Blob>;
+  startAnalysis(file: File, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
+  rerunSession(id: string, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
+  submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
+  getJob(id: string): Promise<Contracts['Job']>;
+  watchJob(
+    id: string,
+    onEvent: (event: JobEvent) => void,
+    options?: { maxReconnects?: number },
+  ): Subscription;
+  cancelJob(id: string): Promise<void>;
+  startLive(
+    config: Contracts['RealtimeStart'],
+    onEvent: (event: LiveEvent) => void,
+    finalize?: { mode: 'hold'; label?: string },
+    settings?: AnalysisSettings,
+  ): LiveCapture;
+}

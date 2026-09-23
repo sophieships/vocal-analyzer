@@ -1,4 +1,4 @@
-"""Node-driven unit tests for home-math.js (the Home surface's pure math).
+"""Node-driven unit tests for home-math.ts (the Home surface's pure math).
 
 These guard the edge cases the live browser check can't reach: out-of-band
 meter clamping, all-equal trend scales, optional similarity payload filtering,
@@ -12,21 +12,14 @@ from pathlib import Path
 
 import pytest
 
-HOME_MATH_JS = Path("src/vocal_analyzer/web/static/home-math.js")
-HOME_LOGIC_JS = Path("src/vocal_analyzer/web/static/home-logic.js")
+HOME_MATH_JS = Path("web/app/home-math.ts")
+HOME_LOGIC_JS = Path("web/app/home-logic.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [mathPath, logicPath] = process.argv.slice(2);
 global.window = undefined;
-// home-logic loads first: mergedActivity delegates its session-id resolution
-// to vaHomeLogic.linkedSessionId (with an inline fallback if it is absent), so
-// loading it here exercises the real integration rather than the fallback.
-vm.runInThisContext(fs.readFileSync(logicPath, 'utf8'), { filename: logicPath });
-vm.runInThisContext(fs.readFileSync(mathPath, 'utf8'), { filename: mathPath });
-const M = globalThis.vaHomeMath;
+const M = require(require("path").resolve(mathPath));
 
 // ledFraction: clamps, handles null/NaN/empty range
 assert.strictEqual(M.ledFraction(150, 100, 200), 0.5, 'mid');
@@ -514,7 +507,7 @@ def test_home_math(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(HOME_MATH_JS), str(HOME_LOGIC_JS)],
+        ["node", "--import", "tsx", str(harness), str(HOME_MATH_JS), str(HOME_LOGIC_JS)],
         capture_output=True,
         text=True,
         timeout=60,

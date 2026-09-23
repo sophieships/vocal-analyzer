@@ -59,6 +59,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
 
 - Python >= 3.11
 - [uv](https://docs.astral.sh/uv/) for project management
+- Node.js 22.12+ and npm for frontend development and building Python distributions from source
 
 ## Installation
 
@@ -104,13 +105,33 @@ to trim the extras baked into the image.
 After `make sync`:
 
 ```bash
+make web-install
 make dev-serve
 ```
 
+`make dev-serve` builds the frontend before starting FastAPI. For frontend
+iteration, run `make web-dev` alongside FastAPI; Vite proxies `/api` and `/docs`
+to port 8642 (`VOCAL_ANALYZER_API_URL` selects another backend). `make web-typecheck` checks TypeScript separately from bundling.
+`make web-build` writes `src/vocal_analyzer/web/build/`; serve that directory
+at the origin root for a static preview (`make web-preview`). The HTTP adapter
+requires the existing backend for data operations.
+
+The server checks the bundle at startup and exits with an error naming
+`make web-build` when `src/vocal_analyzer/web/build/` is missing or, in a
+source checkout, was built from different frontend sources (for example after
+a `git pull`).
+
+Python wheels include the production frontend; installed wheels need only
+Python. Building a wheel runs Vite, and runs `npm ci` first unless
+`node_modules` was installed from the current `package-lock.json`. Building or
+installing from a source distribution therefore needs Node.js 22.12+, npm and
+access to the npm registry. Docker builds the frontend in its Node stage.
+
 ### Personal server (run at login, use from your phone)
 
-`make service-install` keeps the server running natively as a login
-service, and `make tailnet-on` exposes it to your private Tailscale
+`make service-install` (needs Node.js 22.12+ and npm, like the rest of the
+local setup) builds the frontend and keeps the server running natively as a
+login service, and `make tailnet-on` exposes it to your private Tailscale
 network over HTTPS — the web UI then installs on a phone straight from
 Safari. See [docs/deploy/remote-access.md](docs/deploy/remote-access.md)
 for setup, the security model, and privacy notes.

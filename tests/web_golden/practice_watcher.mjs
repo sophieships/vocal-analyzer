@@ -1,8 +1,8 @@
 // jsdom harness for the Practice saved-analysis watcher behavioral test.
 //
 // Usage: node practice_watcher.mjs
-// Boots the Practice surface in jsdom (from the real index.html + static
-// scripts), then drives watchSavedAnalysis() through each exhaustion->probe
+// Boots the Practice surface in jsdom (from the real index.html and the
+// bundled application), then drives watchSavedAnalysis() through each exhaustion->probe
 // outcome and the superseded-watcher guard, writing a JSON object to stdout
 // mapping each case name to the resulting saved-note text. The pytest wrapper
 // (tests/test_web/test_practice_watcher_js.py) asserts the per-case text, so a
@@ -16,22 +16,13 @@
 // own fresh JSDOM so the module-level watcher state cannot leak between cases
 // (except the superseded case, which deliberately drives two takes in one).
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { VirtualConsole } from "jsdom";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
+exitOnUnhandledRejection();
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
-const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 const OPEN_WINDOWS = new Set();
 
 function closeAllWindows() {
@@ -48,69 +39,10 @@ function writeStdout(payload) {
   });
 }
 
-// The vendored Chart.js bundle would overwrite the beforeParse Chart stub —
-// stub it out (same contract as home_render.mjs / render.mjs).
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (url.endsWith(".css")) {
-      // Stylesheets are irrelevant here and the Tailwind bundle uses CSS
-      // jsdom's parser rejects.
-      return Promise.resolve(Buffer.from(""));
-    }
-    return super.fetch(url, options);
-  }
-}
-
-// Benign boot bodies so the shell initializes without throwing — the same
-// canned shapes home_render.mjs uses.
-function defaultFetchBodies() {
-  return {
-    config: { models: [], default_model: "", show_classification: true },
-    docsLinks: {},
-    sessions: {
-      items: [],
-      next_cursor: null,
-      targets: {
-        pitch: { low: 165, high: 255 },
-        resonance: { low: 1175, high: 1300 },
-      },
-    },
-    references: { references: [] },
-    practiceRecords: { items: [] },
-    preferences: {
-      schema_version: 1,
-      target_overrides: {},
-      layout: {},
-      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-    },
-    exercises: { exercises: [] },
-    uiCatalog: { surfaces: [] },
-  };
-}
-
 // Route the boot GETs to canned bodies and every GET /jobs/{id} probe to a
 // per-job responder the test installs. A responder returns a Response, or a
 // Promise (so the superseded/hung cases can defer or hang the probe).
 function makeFetchStub(bodies, probeResponders) {
-  const routes = [
-    [/\/api\/v1\/config/, "config"],
-    [/\/api\/v1\/docs-links/, "docsLinks"],
-    [/\/api\/v1\/practice-records/, "practiceRecords"],
-    [/\/api\/v1\/targets/, "sessions"],
-    [/\/api\/v1\/sessions/, "sessions"],
-    [/\/api\/v1\/references/, "references"],
-    [/\/api\/v1\/preferences/, "preferences"],
-    [/\/api\/v1\/exercises/, "exercises"],
-    [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
-  ];
   // GET /api/v1/jobs/{id} — the probe. Not /events (EventSource), /audio, or
   // /analyze (POST). The id is captured so the responder map is keyed by it.
   const probePattern = /\/api\/v1\/jobs\/([^/?]+)$/;
@@ -124,16 +56,12 @@ function makeFetchStub(bodies, probeResponders) {
       if (!responder) {
         throw new Error(`no probe responder installed for job ${jobId} (${url})`);
       }
-      return responder(init || {});
+      const response = await responder(init || {});
+      if (!response.ok) return response;
+      return jsonResponse({ id: jobId, ...await response.json() });
     }
-    for (const [pattern, key] of routes) {
-      if (pattern.test(url)) {
-        return new Response(JSON.stringify(bodies[key]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
-    }
+    const key = bootBodyKey(url);
+    if (key) return jsonResponse(bodies[key]);
     throw new Error(`harness fetch stub has no route for ${url}`);
   };
 }
@@ -142,8 +70,7 @@ function makeFetchStub(bodies, probeResponders) {
 // every FakeEventSource so a case can drive frames into the watcher's stream;
 // `probeResponders` is the job-id -> responder map the fetch stub consults.
 async function buildPractice(sources, probeResponders) {
-  const bodies = defaultFetchBodies();
-  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  const bodies = defaultBootBodies();
   const virtualConsole = new VirtualConsole();
   // Fail on script-load / console.error, but NOT on console.warn: the probe's
   // network-error and abort paths warn by design, and this harness exists to
@@ -155,33 +82,13 @@ async function buildPractice(sources, probeResponders) {
     process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
   });
 
-  const dom = new JSDOM(html, {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
-      window.Chart = class ChartStub {
-        constructor() {}
-        update() {}
-        destroy() {}
-        resize() {}
-      };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy({}, { get() { return () => undefined; } });
-      };
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
       window.fetch = makeFetchStub(bodies, probeResponders);
 
       // Capturing EventSource: record every instance and expose emit() so the
-      // test can push SSE frames (job-events.js reads {data} off the event).
+      // test can push SSE frames (the application's job watcher reads {data} off the event).
       window.EventSource = class {
         constructor(url) {
           this.url = url;
@@ -205,26 +112,18 @@ async function buildPractice(sources, probeResponders) {
     },
   });
   OPEN_WINDOWS.add(dom.window);
-
-  await new Promise((resolveLoad) => {
-    if (dom.window.document.readyState === "complete") {
-      resolveLoad();
-    } else {
-      dom.window.addEventListener("load", () => resolveLoad(), { once: true });
-    }
-  });
   await drainMicrotasks(8);
 
   const { window } = dom;
   window.location.hash = "practice";
-  window.VocalAnalyzerPractice.activate();
+  window.vaTestModules.practice.activate();
   await drainMicrotasks(8);
 
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.watchSavedAnalysis !== "function" || !hooks.ui) {
     throw new Error(
-      "window._practiceTestHooks.watchSavedAnalysis / ui not exposed — the " +
-        "test hook at the end of practice.js' IIFE must expose them.",
+      "window.vaTestModules.practiceTestHooks.watchSavedAnalysis / ui not exposed — the " +
+        "test hook at the end of practice module must export them.",
     );
   }
   return { window, hooks };
@@ -236,7 +135,7 @@ async function drainMicrotasks(rounds) {
   }
 }
 
-// job-events.js caps native reconnects at 10; the 11th payload-less error
+// The application's job watcher caps native reconnects at 10; the 11th payload-less error
 // crosses the cap and fires onError({exhausted:true}).
 function exhaust(source) {
   for (let i = 0; i < 11; i += 1) source.emit("error", undefined);
@@ -248,12 +147,6 @@ function findSource(sources, jobId) {
   return src;
 }
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
 
 // Drive one exhaustion->probe outcome: install the probe responder, start the
 // watcher, exhaust its SSE stream, let the probe settle, and return the note.
@@ -315,27 +208,13 @@ async function driveSuperseded() {
   return note.textContent;
 }
 
-// The shared watcher module is absent entirely: the note must degrade from the
-// caller's non-terminal "running" to the refresh hint, not stay pinned.
-async function driveNoJobEvents() {
-  const sources = [];
-  const { window, hooks } = await buildPractice(sources, {});
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "RUNNING"; // stands in for the caller's "…is running." note
-  window.vaJobEvents = null;
-  hooks.watchSavedAnalysis("noje");
-  await drainMicrotasks(2);
-  return note.textContent;
-}
-
-// watchJob returns null (no EventSource support): the attach-fallback must also
-// degrade the note to the refresh hint rather than leave it non-terminal.
-async function driveWatchJobNull() {
+// An unavailable watcher transport reports the existing refresh hint.
+async function driveWatchJobFailure() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {});
   const note = hooks.ui.savedNoteText;
   note.textContent = "RUNNING";
-  window.EventSource = undefined; // watchJob short-circuits to null
+  window.vaTestModules.application.watchJob = () => { throw new Error("Watcher unavailable"); };
   hooks.watchSavedAnalysis("nowatch");
   await drainMicrotasks(2);
   return note.textContent;
@@ -351,11 +230,7 @@ async function driveReadyThrowingRefresh() {
   });
   const note = hooks.ui.savedNoteText;
   note.textContent = "PENDING";
-  window.VocalAnalyzerHome = {
-    reload() {
-      throw new Error("home repaint boom");
-    },
-  };
+  window.vaTestModules.home.reload = () => { throw new Error("home repaint boom"); };
   hooks.watchSavedAnalysis("thrower");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);
@@ -382,28 +257,16 @@ async function driveSupersededLive() {
 
   // A late "done" on A's stream must be a no-op: the stream is closed, and even
   // if it were delivered the generation guard drops the note write.
-  sourceA.emit("done", "");
+  sourceA.emit("done", JSON.stringify({ job_id: "liveA" }));
   await drainMicrotasks(4);
   return { note: note.textContent, sourceAClosed: sourceA.closed };
 }
 
 // A hung probe: the responder never resolves except on abort. Intercept the
-// probe's abort timer (setTimeout) and fire it by hand, so the 10s
-// AbortController fires deterministically — no dependence on a real timer
-// racing the microtask drain. The probe then rejects (AbortError) and degrades
-// to the refresh hint instead of leaving "checking…" forever.
+// probe's deadline deterministically, so no real timer races the microtask drain.
 async function driveHung() {
   const sources = [];
-  const probeResponders = {
-    hung: (init) =>
-      new Promise((_res, reject) => {
-        init.signal.addEventListener("abort", () => {
-          const err = new Error("aborted");
-          err.name = "AbortError";
-          reject(err);
-        });
-      }),
-  };
+  const probeResponders = { hung: () => new Promise(() => {}) };
   const { window, hooks } = await buildPractice(sources, probeResponders);
   const note = hooks.ui.savedNoteText;
   note.textContent = "PENDING";
@@ -423,9 +286,9 @@ async function driveHung() {
     exhaust(findSource(sources, "hung"));
     await drainMicrotasks(2); // let the probe fetch start and hang
     if (typeof abortTimer !== "function") {
-      throw new Error("the saved-analysis probe did not arm a 10s abort timer");
+      throw new Error("the saved-analysis probe did not arm a 10s timeout timer");
     }
-    abortTimer(); // fire the timeout -> controller.abort()
+    abortTimer(); // fire the timeout -> the probe deadline
     await drainMicrotasks(8);
   } finally {
     window.setTimeout = realSetTimeout;
@@ -438,7 +301,7 @@ async function main() {
   try {
     const results = {};
     // Direct SSE terminal frames — the common case (no exhaustion / probe).
-    results.sse_done = await driveDirectFrame("sdone", "done", "");
+    results.sse_done = await driveDirectFrame("sdone", "done", JSON.stringify({ job_id: "sdone" }));
     results.sse_error = await driveDirectFrame(
       "serr",
       "error",
@@ -451,17 +314,16 @@ async function main() {
       jsonResponse({ status: "analyzing" }),
     );
     results.http_500 = await driveOutcome("srverr", () =>
-      jsonResponse({ detail: "boom" }, 500),
+      jsonResponse({ code: "INTERNAL_ERROR", message: "boom" }, 500),
     );
     results.probe_error = await driveOutcome("neterr", () =>
       Promise.reject(new Error("network down")),
     );
     results.gone_404 = await driveOutcome("gone", () =>
-      jsonResponse({ detail: "not found" }, 404),
+      jsonResponse({ code: "NOT_FOUND", message: "not found" }, 404),
     );
     results.hung_timeout = await driveHung();
-    results.no_job_events = await driveNoJobEvents();
-    results.watchjob_null = await driveWatchJobNull();
+    results.watchjob_failure = await driveWatchJobFailure();
     results.ready_throwing_refresh = await driveReadyThrowingRefresh();
     results.superseded = await driveSuperseded();
     results.superseded_live = await driveSupersededLive();

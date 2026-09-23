@@ -1,7 +1,7 @@
-"""Node-driven unit tests for the shared per-job SSE watcher (vaJobEvents).
+"""Node-driven unit tests for the shared per-job SSE watcher (job-events.ts).
 
-One implementation of the follow-a-job consumer that app.js/home.js/
-practice.js used to hand-copy. Pins the behaviors the copies had drifted on:
+One implementation of the follow-a-job consumer that studio/app.ts, home.ts and
+practice.ts used to hand-copy. Pins the behaviors the copies had drifted on:
 keepalive (non-JSON) progress frames are ignored instead of throwing, native
 reconnects are capped, and terminal errors carry the parsed payload. Skips
 without node.
@@ -14,10 +14,9 @@ from pathlib import Path
 
 import pytest
 
-JOB_EVENTS_JS = Path("src/vocal_analyzer/web/static/job-events.js")
+JOB_EVENTS_JS = Path("web/app/job-events.ts")
 
 HARNESS = r"""
-const fs = require('fs');
 const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
@@ -36,11 +35,12 @@ class FakeEventSource {
   close() { this.closed = true; }
 }
 globalThis.EventSource = FakeEventSource;
-global.window = undefined;
-globalThis.apiClient = { getJobEvents: (id) => '/jobs/' + id + '/events' };
-
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const J = globalThis.vaJobEvents;
+global.window = globalThis;
+globalThis.location = { origin: 'http://localhost' };
+(async () => {
+const {bundleModule} = await import(process.cwd() + '/tests/web_golden/module-entry.mjs');
+vm.runInThisContext((await bundleModule(p, 'JobModule')).toString(), {filename: p});
+const J = JobModule.jobEvents;
 
 // Progress frames: JSON parses through; keepalive/non-JSON is IGNORED (the
 // unguarded copy threw here and froze the Studio status line mid-analysis).
@@ -48,10 +48,12 @@ const J = globalThis.vaJobEvents;
   const seen = [];
   J.watchJob('a', { onProgress: (d) => seen.push(d) });
   const src = sources.pop();
-  src.emit('progress', JSON.stringify({ phase: 'pitch' }));
+  const first = { phase: 'pitch', fraction: .7, message: 'pitch', filename: null };
+  src.emit('progress', JSON.stringify(first));
   src.emit('progress', ': keepalive');
-  src.emit('snapshot', JSON.stringify({ message: 'hi' }));
-  assert.deepStrictEqual(seen, [{ phase: 'pitch' }, { message: 'hi' }]);
+  const second = { phase: 'analyzing', fraction: .7, message: 'hi', filename: null };
+  src.emit('snapshot', JSON.stringify(second));
+  assert.deepStrictEqual(seen, [first, second]);
   assert.strictEqual(src.closed, false);
 }
 
@@ -60,7 +62,7 @@ const J = globalThis.vaJobEvents;
   let done = 0;
   J.watchJob('b', { onDone: () => { done += 1; } });
   const src = sources.pop();
-  src.emit('done', '');
+  src.emit('done', JSON.stringify({ job_id: 'b' }));
   assert.strictEqual(done, 1);
   assert.strictEqual(src.closed, true);
 }
@@ -97,7 +99,8 @@ const J = globalThis.vaJobEvents;
   J.watchJob('e', { onError: (i) => infos.push(i) });
   const src = sources.pop();
   src.emit('error', 'not json');
-  assert.deepStrictEqual(infos[0], { message: 'Analysis failed', payload: null });
+  assert.strictEqual(infos[0].payload.code, 'CONTRACT_INVALID');
+  assert.strictEqual(src.closed, true);
 }
 
 // close() from the caller closes the source.
@@ -108,15 +111,16 @@ const J = globalThis.vaJobEvents;
   assert.strictEqual(src.closed, true);
 }
 
-// No apiClient -> null (callers guard).
+// No EventSource -> null (callers guard).
 {
-  const saved = globalThis.apiClient;
-  globalThis.apiClient = undefined;
+  const saved = globalThis.EventSource;
+  globalThis.EventSource = undefined;
   assert.strictEqual(J.watchJob('g', {}), null);
-  globalThis.apiClient = saved;
+  globalThis.EventSource = saved;
 }
 
 console.log('OK');
+})().catch(error => {console.error(error); process.exitCode = 1;});
 """
 
 

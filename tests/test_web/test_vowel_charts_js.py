@@ -1,4 +1,4 @@
-"""Node-driven unit tests for vowel-charts.js (pure layout models).
+"""Node-driven unit tests for vowel-charts.ts (pure layout models).
 
 Pins the geometry contracts of the client-rendered vowel panels: class
 ordering (u·o·a·e·i·ə), the per-class point cap (most stable segments win),
@@ -14,16 +14,16 @@ from pathlib import Path
 
 import pytest
 
-VOWEL_CHARTS_JS = Path("src/vocal_analyzer/web/static/vowel-charts.js")
+VOWEL_CHARTS_JS = Path("web/app/studio/vowel-charts.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-const vm = require('vm');
+require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const V = globalThis.vaVowelLogic;
+const chartModule = require(require("path").resolve(p));
+const V = chartModule;
 
 function seg(cls, f1, f2, stability) {
   return { vowel_class: cls, f1: f1, f2: f2, stability_score: stability == null ? 1 : stability };

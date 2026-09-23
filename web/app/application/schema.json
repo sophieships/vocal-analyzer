@@ -1,0 +1,6298 @@
+{
+  "$defs": {
+    "AlignedVowelSegment": {
+      "description": "A vowel phone interval normalized for future per-vowel analysis.",
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "vowel_class": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vowel Class"
+        },
+        "word_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Text"
+        }
+      },
+      "required": [
+        "label",
+        "start",
+        "end"
+      ],
+      "title": "AlignedVowelSegment",
+      "type": "object"
+    },
+    "Alignment": {
+      "description": "Aligned segment layers exposed by the web API.\n\nWord intervals can come from the transcript backend today. Phone and\nvowel intervals remain optional layers so unavailable models/languages\ncan be represented without breaking word-only or no-transcript flows.",
+      "properties": {
+        "backend_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Backend Name"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Language"
+        },
+        "phone_segments": {
+          "items": {
+            "$ref": "#/$defs/PhoneSegment"
+          },
+          "title": "Phone Segments",
+          "type": "array"
+        },
+        "phone_status": {
+          "$ref": "#/$defs/SegmentLayerStatus"
+        },
+        "requested_backend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Requested Backend"
+        },
+        "vowel_segments": {
+          "items": {
+            "$ref": "#/$defs/AlignedVowelSegment"
+          },
+          "title": "Vowel Segments",
+          "type": "array"
+        },
+        "vowel_status": {
+          "$ref": "#/$defs/SegmentLayerStatus"
+        },
+        "word_segments": {
+          "items": {
+            "$ref": "#/$defs/WordSegment"
+          },
+          "title": "Word Segments",
+          "type": "array"
+        },
+        "word_status": {
+          "$ref": "#/$defs/SegmentLayerStatus"
+        }
+      },
+      "required": [
+        "backend_name",
+        "requested_backend",
+        "language",
+        "word_status",
+        "phone_status",
+        "vowel_status"
+      ],
+      "title": "AlignmentData",
+      "type": "object"
+    },
+    "AnalysisReport": {
+      "properties": {
+        "alignment": {
+          "$ref": "#/$defs/Alignment"
+        },
+        "analysis": {
+          "$ref": "#/$defs/AnalysisResult"
+        },
+        "analysis_settings": {
+          "$ref": "#/$defs/AnalysisSettings"
+        },
+        "evidence_status": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "method_versions": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "metric_evidence": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MetricEvidence"
+          },
+          "type": "object"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricDisplay"
+          },
+          "type": "array"
+        },
+        "ranges": {
+          "additionalProperties": {
+            "properties": {
+              "androgynous": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "feminine": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "masculine": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "metric_name": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "metric_name",
+              "unit",
+              "masculine",
+              "androgynous",
+              "feminine"
+            ],
+            "type": "object"
+          },
+          "type": "object"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "target_directions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targets": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "timeline": {
+          "$ref": "#/$defs/Timeline"
+        },
+        "transcript": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transcript"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transcript_status": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vowel_bars_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vowel_space_svg": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "analysis"
+      ],
+      "type": "object"
+    },
+    "AnalysisResult": {
+      "properties": {
+        "analysis_method_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          ],
+          "default": null,
+          "title": "Analysis Method Version"
+        },
+        "audio_info": {
+          "$ref": "#/$defs/AudioInfo"
+        },
+        "f0_tilt_coherence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/F0TiltCoherence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "formants": {
+          "$ref": "#/$defs/FormantResult"
+        },
+        "goal_profile": {
+          "default": null,
+          "title": "Goal Profile",
+          "type": "string"
+        },
+        "harmonicity": {
+          "$ref": "#/$defs/HarmonicityResult"
+        },
+        "intensity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IntensityResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "measurement_warnings": {
+          "default": null,
+          "items": {
+            "type": "string"
+          },
+          "title": "Measurement Warnings",
+          "type": "array"
+        },
+        "metric_evidence": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MetricEvidence"
+          },
+          "default": null,
+          "title": "Metric Evidence",
+          "type": "object"
+        },
+        "pitch": {
+          "$ref": "#/$defs/PitchResult"
+        },
+        "sibilants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SibilantResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "speaker_similarity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpeakerSimilarityResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "spectral_tilt": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spectral Tilt"
+        },
+        "timestamp": {
+          "default": null,
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "voice_quality": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoiceQualityResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "voice_quality_perception": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VoiceQualityPerceptionResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "audio_info",
+        "pitch",
+        "formants",
+        "harmonicity"
+      ],
+      "title": "AnalysisResultWire",
+      "type": "object"
+    },
+    "AnalysisSettings": {
+      "additionalProperties": false,
+      "description": "Sidebar form values, before they're merged with persisted defaults.\n\nEvery field is optional. ``None`` means \"the client did not specify a\npreference; use the user-config default or the dataclass default\".",
+      "properties": {
+        "adaptive_pitch": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adaptive Pitch"
+        },
+        "alignment_backend": {
+          "anyOf": [
+            {
+              "enum": [
+                "transcript",
+                "mfa"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alignment Backend"
+        },
+        "alignment_language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alignment Language"
+        },
+        "backend": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "faster-whisper",
+                "mlx"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formant_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "whole",
+                "per_vowel",
+                "both"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Mode"
+        },
+        "goal_profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "feminine_reference",
+                "masculine_reference",
+                "androgynous_reference",
+                "custom_tracking_only"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "tiny",
+                "base",
+                "small",
+                "medium"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "optimize_formant_ceiling": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Optimize Formant Ceiling"
+        },
+        "pitch_ceiling": {
+          "anyOf": [
+            {
+              "maximum": 1200.0,
+              "minimum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Ceiling"
+        },
+        "pitch_floor": {
+          "anyOf": [
+            {
+              "maximum": 600.0,
+              "minimum": 40.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Floor"
+        },
+        "sibilant_method": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "energy",
+                "word_gated"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speaker_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker Reference"
+        },
+        "speaker_similarity_method": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "cosine"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "AnalysisSettings",
+      "type": "object"
+    },
+    "AppConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_settings": {
+          "$ref": "#/$defs/AnalysisSettings"
+        },
+        "capabilities": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "title": "Capabilities",
+          "type": "object"
+        },
+        "goal_profile": {
+          "title": "Goal Profile",
+          "type": "string"
+        },
+        "show_classification": {
+          "title": "Show Classification",
+          "type": "boolean"
+        },
+        "supported_backends": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Backends",
+          "type": "array"
+        },
+        "supported_models": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supported Models",
+          "type": "array"
+        },
+        "whisper_backend": {
+          "title": "Whisper Backend",
+          "type": "string"
+        },
+        "whisper_model": {
+          "title": "Whisper Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_settings",
+        "whisper_model",
+        "whisper_backend",
+        "supported_models",
+        "supported_backends",
+        "goal_profile",
+        "show_classification",
+        "capabilities"
+      ],
+      "title": "AppConfigView",
+      "type": "object"
+    },
+    "AudioInfo": {
+      "description": "Metadata about the analyzed audio file.",
+      "properties": {
+        "duration_seconds": {
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "estimated_snr_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Snr Db"
+        },
+        "file_path": {
+          "title": "File Path",
+          "type": "string"
+        },
+        "num_channels": {
+          "title": "Num Channels",
+          "type": "integer"
+        },
+        "recording_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Recording Date"
+        },
+        "sample_rate": {
+          "title": "Sample Rate",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "duration_seconds",
+        "sample_rate",
+        "num_channels",
+        "file_path"
+      ],
+      "title": "AudioInfo",
+      "type": "object"
+    },
+    "AuthCheck": {
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
+    },
+    "AuthStatus": {
+      "properties": {
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "required"
+      ],
+      "type": "object"
+    },
+    "BenchmarkPayload": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "BlockType": {
+      "description": "A legal block type on a surface.\n\n- ``addable``: the user may add (another) one via \"+ Add block\".\n- ``singleton``: at most one instance may appear on the surface.\n- ``accepts_fields``: the block holds field ids (a metric channel / patch\n  bay). ``allowed_fields`` lists the legal ids; empty means \"any known\n  metric field\".",
+      "properties": {
+        "accepts_fields": {
+          "default": false,
+          "title": "Accepts Fields",
+          "type": "boolean"
+        },
+        "addable": {
+          "default": false,
+          "title": "Addable",
+          "type": "boolean"
+        },
+        "allowed_fields": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Fields",
+          "type": "array"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "singleton": {
+          "default": true,
+          "title": "Singleton",
+          "type": "boolean"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "label"
+      ],
+      "title": "BlockType",
+      "type": "object"
+    },
+    "Catalog": {
+      "properties": {
+        "fields": {
+          "items": {
+            "properties": {
+              "family": {
+                "type": "string"
+              },
+              "is_family_default": {
+                "type": "boolean"
+              },
+              "key": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "family",
+              "is_family_default"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "surfaces": {
+          "items": {
+            "$ref": "#/$defs/SurfaceCatalog"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "surfaces",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "ConfigUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "goal_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Goal Profile"
+        },
+        "show_classification": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Show Classification"
+        },
+        "whisper_backend": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Whisper Backend"
+        },
+        "whisper_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Whisper Model"
+        }
+      },
+      "title": "ConfigUpdate",
+      "type": "object"
+    },
+    "DisplayPrefs": {
+      "description": "Display-only preferences (resonance unit + default timeline zoom).",
+      "properties": {
+        "default_timeline_zoom": {
+          "default": "phrase",
+          "enum": [
+            "phrase",
+            "full"
+          ],
+          "title": "Default Timeline Zoom",
+          "type": "string"
+        },
+        "resonance_unit": {
+          "default": "dispersion_hz",
+          "enum": [
+            "dispersion_hz",
+            "vtl_cm"
+          ],
+          "title": "Resonance Unit",
+          "type": "string"
+        }
+      },
+      "title": "DisplayPrefs",
+      "type": "object"
+    },
+    "DisplayPrefsDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "default_timeline_zoom": {
+          "default": "phrase",
+          "enum": [
+            "phrase",
+            "full"
+          ],
+          "title": "Default Timeline Zoom",
+          "type": "string"
+        },
+        "resonance_unit": {
+          "default": "dispersion_hz",
+          "enum": [
+            "dispersion_hz",
+            "vtl_cm"
+          ],
+          "title": "Resonance Unit",
+          "type": "string"
+        }
+      },
+      "title": "DisplayPrefsDTO",
+      "type": "object"
+    },
+    "DocsLinks": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "EvidenceCatalog": {
+      "properties": {
+        "metrics": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "schema_version": {
+          "type": "string"
+        },
+        "tiers": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "validation_boundary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "type": "object"
+    },
+    "ExerciseDefinition": {
+      "description": "A schema-versioned realtime exercise ready for scoring.",
+      "properties": {
+        "cue": {
+          "default": "",
+          "title": "Cue",
+          "type": "string"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "constant_pitch",
+            "pitch_glide",
+            "pitch_stair",
+            "chant",
+            "intonation",
+            "resonance_target",
+            "sovte_warmup",
+            "phrase_read",
+            "carryover_prompt"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "pitch_hz",
+            "formant_dispersion_hz"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "exercise-definition-v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scoring_enabled": {
+          "default": true,
+          "title": "Scoring Enabled",
+          "type": "boolean"
+        },
+        "stage_kind": {
+          "default": "drill",
+          "enum": [
+            "warmup",
+            "drill",
+            "phrase",
+            "carryover"
+          ],
+          "title": "Stage Kind",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/ExerciseTargetPoint"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "tolerance": {
+          "title": "Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "kind",
+        "metric",
+        "duration_s",
+        "tolerance",
+        "targets"
+      ],
+      "title": "ExerciseDefinition",
+      "type": "object"
+    },
+    "ExerciseDefinitionView": {
+      "additionalProperties": false,
+      "properties": {
+        "cue": {
+          "title": "Cue",
+          "type": "string"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "constant_pitch",
+            "pitch_glide",
+            "pitch_stair",
+            "chant",
+            "intonation",
+            "resonance_target",
+            "sovte_warmup",
+            "phrase_read",
+            "carryover_prompt"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "pitch_hz",
+            "formant_dispersion_hz"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "scoring_enabled": {
+          "default": true,
+          "title": "Scoring Enabled",
+          "type": "boolean"
+        },
+        "stage_kind": {
+          "enum": [
+            "warmup",
+            "drill",
+            "phrase",
+            "carryover"
+          ],
+          "title": "Stage Kind",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/ExerciseTargetPointView"
+          },
+          "title": "Targets",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "tolerance": {
+          "title": "Tolerance",
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "title",
+        "kind",
+        "metric",
+        "duration_s",
+        "tolerance",
+        "targets",
+        "summary",
+        "cue",
+        "stage_kind"
+      ],
+      "title": "ExerciseDefinitionView",
+      "type": "object"
+    },
+    "ExerciseFrameScore": {
+      "description": "Per-packet exercise target adherence.",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "exercise_id": {
+          "title": "Exercise Id",
+          "type": "string"
+        },
+        "metric": {
+          "enum": [
+            "pitch_hz",
+            "formant_dispersion_hz"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "observed_value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Value"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "target_met",
+              "below_target",
+              "above_target",
+              "unvoiced",
+              "missing_metric",
+              "live_preview",
+              "pitch_ambiguous",
+              "experimental_resonance",
+              "uncalibrated_estimator"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "exercise-score-v2",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "target_value": {
+          "title": "Target Value",
+          "type": "number"
+        },
+        "timestamp_s": {
+          "title": "Timestamp S",
+          "type": "number"
+        },
+        "within_target": {
+          "title": "Within Target",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "exercise_id",
+        "timestamp_s",
+        "metric",
+        "target_value",
+        "observed_value",
+        "error",
+        "within_target",
+        "score",
+        "reasons"
+      ],
+      "title": "ExerciseFrameScore",
+      "type": "object"
+    },
+    "ExerciseLibrary": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ExerciseDefinitionView"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "profile": {
+          "$ref": "#/$defs/ExerciseTargetProfileView"
+        },
+        "schema_version": {
+          "default": "exercise-library-v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "session_plan": {
+          "$ref": "#/$defs/SessionPlanView"
+        }
+      },
+      "required": [
+        "profile",
+        "items",
+        "session_plan"
+      ],
+      "title": "ExerciseLibraryView",
+      "type": "object"
+    },
+    "ExerciseTargetPoint": {
+      "description": "One timestamped target point in an exercise contour.",
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "value"
+      ],
+      "title": "ExerciseTargetPoint",
+      "type": "object"
+    },
+    "ExerciseTargetPointView": {
+      "additionalProperties": false,
+      "properties": {
+        "time_s": {
+          "title": "Time S",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "time_s",
+        "value"
+      ],
+      "title": "ExerciseTargetPointView",
+      "type": "object"
+    },
+    "ExerciseTargetProfileView": {
+      "additionalProperties": false,
+      "properties": {
+        "history_count": {
+          "title": "History Count",
+          "type": "integer"
+        },
+        "pitch_anchor_hz": {
+          "title": "Pitch Anchor Hz",
+          "type": "number"
+        },
+        "pitch_high_hz": {
+          "title": "Pitch High Hz",
+          "type": "number"
+        },
+        "pitch_low_hz": {
+          "title": "Pitch Low Hz",
+          "type": "number"
+        },
+        "resonance_anchor_hz": {
+          "title": "Resonance Anchor Hz",
+          "type": "number"
+        }
+      },
+      "required": [
+        "pitch_anchor_hz",
+        "pitch_low_hz",
+        "pitch_high_hz",
+        "resonance_anchor_hz",
+        "history_count"
+      ],
+      "title": "ExerciseTargetProfileView",
+      "type": "object"
+    },
+    "F0TiltCoherence": {
+      "description": "F0/spectral-tilt percentile-position coherence.\n\nCompares the percentile position of median F0 within the active\nprofile's pitch band against the percentile position of spectral tilt\n(corrected H1*-H2*, falling back to raw H1-H2) within the\nspectral_tilt band. The score is descriptive percentile math; the\nclassification labels (matched/neutral/divergent) describe whether\nthe two cues sit at similar positions within the active bands. Both\napply under every built-in profile today.\n\nThe whole record is omitted from ``AnalysisResult`` (set to ``None``)\nwhen either input is missing \u2014 there is no \"insufficient data\" state\ninside this dataclass. Per-metric caveats ride on\n``metric_evidence[\"f0_tilt_coherence\"]`` instead of a sibling field\nhere.",
+      "properties": {
+        "classification": {
+          "enum": [
+            "matched",
+            "neutral",
+            "divergent"
+          ],
+          "title": "Classification",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score",
+        "classification"
+      ],
+      "title": "F0TiltCoherence",
+      "type": "object"
+    },
+    "FormantAggregate": {
+      "description": "Three-formant aggregate used as the per-vowel analysis summary.\n\nAlso returned transiently by ``FormantResult.primary_aggregate()`` to\nprovide a uniform interface across analysis modes.",
+      "properties": {
+        "f1_median": {
+          "title": "F1 Median",
+          "type": "number"
+        },
+        "f2_median": {
+          "title": "F2 Median",
+          "type": "number"
+        },
+        "f3_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F3 Median"
+        }
+      },
+      "required": [
+        "f1_median",
+        "f2_median",
+        "f3_median"
+      ],
+      "title": "FormantAggregate",
+      "type": "object"
+    },
+    "FormantResult": {
+      "description": "Formant frequency analysis results for one or more analysis modes.",
+      "properties": {
+        "available_modes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "f1_median": {
+          "type": "number"
+        },
+        "f2_median": {
+          "type": "number"
+        },
+        "f3_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "f4_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formant_ceiling_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "formant_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "num_voiced_frames": {
+          "title": "Num Voiced Frames",
+          "type": "integer"
+        },
+        "per_vowel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerVowelFormantAnalysis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "vtl_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "whole_recording": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WholeRecordingFormantAnalysis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "FormantResult",
+      "type": "object"
+    },
+    "HarmonicityResult": {
+      "description": "Harmonics-to-noise ratio (HNR) analysis results.",
+      "properties": {
+        "mean_hnr_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Hnr Db"
+        }
+      },
+      "required": [
+        "mean_hnr_db"
+      ],
+      "title": "HarmonicityResult",
+      "type": "object"
+    },
+    "IntensityResult": {
+      "description": "Whole-recording mean intensity from Praat's uncalibrated contour.",
+      "properties": {
+        "mean_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Db"
+        }
+      },
+      "title": "IntensityResult",
+      "type": "object"
+    },
+    "Job": {
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OperationError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phase": {
+          "type": "string"
+        },
+        "progress": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "held",
+            "queued",
+            "analyzing",
+            "transcribing",
+            "done",
+            "error"
+          ]
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "type": "object"
+    },
+    "JobAccepted": {
+      "properties": {
+        "job_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id"
+      ],
+      "type": "object"
+    },
+    "JobProgress": {
+      "properties": {
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "message": {
+          "type": "string"
+        },
+        "phase": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "fraction",
+        "message",
+        "filename"
+      ],
+      "type": "object"
+    },
+    "LayoutBlock": {
+      "description": "One ordered block on a surface: ``{id, type, fields?}``.\n\n``id`` is the unique slot identity, ``type`` selects the block registry\nrender fn, and ``fields`` (optional) holds the metric/field ids shown in the\nblock. Catalog-legality is enforced separately (ui_catalog.validate_layout).",
+      "properties": {
+        "fields": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "LayoutBlock",
+      "type": "object"
+    },
+    "LayoutBlockDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "LayoutBlockDTO",
+      "type": "object"
+    },
+    "MetricCategory": {
+      "description": "Where a metric should appear in a typical dashboard layout.\n\n- PRIMARY: cues with a reference-band overlay (F0, formant-dispersion\n  resonance proxy). Rendered as spectrum bars / gauges in the\n  top-of-page summary. The overlays are reference bands, not\n  classifications of the speaker.\n- COHERENCE: cross-metric descriptive cues (e.g. F0/spectral-tilt\n  coherence). Rendered as a tile between PRIMARY and SECONDARY.\n- SECONDARY: descriptive scalar metrics (HNR, VTL, expressiveness, etc.).\n  Rendered as a tile grid with hover tooltips.\n- DETAIL: low-level raw measurements (F1/F2/F3 medians, frame counts)\n  typically rendered as a definition list at the bottom of a report.\n- WARNING: measurement caution strings surfaced from the analyzer.",
+      "enum": [
+        "primary",
+        "coherence",
+        "secondary",
+        "detail",
+        "warning"
+      ],
+      "title": "MetricCategory",
+      "type": "string"
+    },
+    "MetricDisplay": {
+      "description": "A labeled, formatted metric ready to render in any output format.\n\n``value`` is the underlying numeric value (or ``None`` for warnings and\nother text-only entries). ``formatted_value`` is what every renderer\nshould display verbatim \u2014 keeping it on the registry guarantees the web\ndashboard, HTML report, and Markdown report all show the same number of\ndecimal places for the same metric.",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/MetricCategory"
+        },
+        "classification": {
+          "default": "",
+          "title": "Classification",
+          "type": "string"
+        },
+        "extras": {
+          "additionalProperties": true,
+          "title": "Extras",
+          "type": "object"
+        },
+        "family": {
+          "$ref": "#/$defs/MetricFamily",
+          "default": "Other"
+        },
+        "formatted_value": {
+          "default": "",
+          "title": "Formatted Value",
+          "type": "string"
+        },
+        "is_family_default": {
+          "default": false,
+          "title": "Is Family Default",
+          "type": "boolean"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "short_label": {
+          "default": "",
+          "title": "Short Label",
+          "type": "string"
+        },
+        "tooltip": {
+          "default": "",
+          "title": "Tooltip",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "key",
+        "label",
+        "category"
+      ],
+      "title": "MetricDisplay",
+      "type": "object"
+    },
+    "MetricEvidence": {
+      "description": "Per-metric confidence and rationale for UI surfacing.\n\nParallel to (not a replacement for) ``measurement_warnings``. The\nwarnings list is a flat, human-readable string set; this record is\nthe structured per-metric equivalent that lets the UI (CLI badges,\nHTML report, web payload) mark individual tiles as degraded and\ncite why.\n\n``confidence`` is a four-level ordinal:\n    high        \u2014 no known caveat\n    moderate    \u2014 minor caveat; value still usable\n    low         \u2014 value present but flagged for user caution\n    unavailable \u2014 value missing / could not be computed\n``reasons`` are short token codes (e.g. ``\"low_snr\"``) meant to be\nmapped to display strings by the renderer; they are not prose.",
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "reasons": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "confidence"
+      ],
+      "title": "MetricEvidence",
+      "type": "object"
+    },
+    "MetricFamily": {
+      "description": "The vocal dimension a metric belongs to.\n\nFamilies group the flat metric list into the patch-bays the redesigned\nsurfaces render (see the prototypes). Each family declares a single\n*canonical default field* (``_FAMILY_DEFAULT_KEYS``); every surface shows\nthat field by default, so cross-surface consistency is enforced here in the\nregistry rather than by matching three frontend files. Users can customize\naway from the default per-surface, but the default is uniform.\n\nThe values are the human labels the patch-bays use.",
+      "enum": [
+        "Pitch",
+        "Resonance",
+        "Weight & quality",
+        "Spectral & sibilants",
+        "Other"
+      ],
+      "title": "MetricFamily",
+      "type": "string"
+    },
+    "OperationError": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "PerVowelEvidence": {
+      "description": "Coverage evidence for a per-vowel formant analysis.\n\nDescriptive-only \u2014 captures how many segments / vowel classes a result\nwas built from, and which language model's vowel centres were used to\ngroup them. Attached to :class:`PerVowelFormantAnalysis` so renderers\ncan flag narrow-coverage results without re-counting the lists.",
+      "properties": {
+        "language_model": {
+          "default": "english_heuristic",
+          "title": "Language Model",
+          "type": "string"
+        },
+        "mean_stability": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mean Stability"
+        },
+        "segment_count": {
+          "title": "Segment Count",
+          "type": "integer"
+        },
+        "vowel_class_count": {
+          "title": "Vowel Class Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "segment_count",
+        "vowel_class_count"
+      ],
+      "title": "PerVowelEvidence",
+      "type": "object"
+    },
+    "PerVowelFormantAnalysis": {
+      "description": "Per-vowel segmented formant analysis.",
+      "properties": {
+        "aggregate": {
+          "$ref": "#/$defs/FormantAggregate"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PerVowelEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "formant_ceiling_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Ceiling Hz"
+        },
+        "vowel_segments": {
+          "items": {
+            "$ref": "#/$defs/VowelSegment"
+          },
+          "title": "Vowel Segments",
+          "type": "array"
+        },
+        "vowel_summaries": {
+          "items": {
+            "$ref": "#/$defs/VowelClassSummary"
+          },
+          "title": "Vowel Summaries",
+          "type": "array"
+        }
+      },
+      "required": [
+        "aggregate"
+      ],
+      "title": "PerVowelFormantAnalysis",
+      "type": "object"
+    },
+    "PhoneSegment": {
+      "description": "A phone-level interval from an optional forced-alignment backend.",
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "word_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Word Text"
+        }
+      },
+      "required": [
+        "label",
+        "start",
+        "end"
+      ],
+      "title": "PhoneSegment",
+      "type": "object"
+    },
+    "PitchResult": {
+      "description": "Fundamental frequency (F0) analysis results.",
+      "properties": {
+        "effective_ceiling_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Ceiling Hz"
+        },
+        "effective_floor_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective Floor Hz"
+        },
+        "iqr_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iqr Hz"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        },
+        "mean": {
+          "title": "Mean",
+          "type": "number"
+        },
+        "median": {
+          "title": "Median",
+          "type": "number"
+        },
+        "min": {
+          "title": "Min",
+          "type": "number"
+        },
+        "p25_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P25 Hz"
+        },
+        "p5_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P5 Hz"
+        },
+        "p75_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P75 Hz"
+        },
+        "p95_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P95 Hz"
+        },
+        "percentage_voiced": {
+          "title": "Percentage Voiced",
+          "type": "number"
+        },
+        "pitch_dynamism_quotient": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Dynamism Quotient"
+        },
+        "range": {
+          "title": "Range",
+          "type": "number"
+        },
+        "std_dev": {
+          "title": "Std Dev",
+          "type": "number"
+        },
+        "std_dev_semitones": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Std Dev Semitones"
+        }
+      },
+      "required": [
+        "mean",
+        "median",
+        "min",
+        "max",
+        "std_dev",
+        "range",
+        "percentage_voiced"
+      ],
+      "title": "PitchResult",
+      "type": "object"
+    },
+    "PracticeRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feedback Mode"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "retention_dropped_count": {
+          "title": "Retention Dropped Count",
+          "type": "integer"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Low"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "duration_seconds",
+        "percent_in_target",
+        "exercise",
+        "exercise_id",
+        "exercise_adherence",
+        "dispersion_estimator",
+        "retention_dropped_count",
+        "median_pitch_hz",
+        "median_dispersion_hz",
+        "target_low",
+        "target_high",
+        "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id"
+      ],
+      "title": "PracticeRecordView",
+      "type": "object"
+    },
+    "PracticeRecordCreate": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "number"
+            },
+            "target_high": {
+              "type": "number"
+            },
+            "target_low": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "target_low",
+            "target_high",
+            "percent_in_target"
+          ]
+        },
+        {
+          "properties": {
+            "percent_in_target": {
+              "type": "null"
+            },
+            "target_high": {
+              "type": "null"
+            },
+            "target_low": {
+              "type": "null"
+            }
+          }
+        }
+      ],
+      "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "minimum": 0,
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Feedback Mode"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Plan Id"
+        },
+        "record_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Record Id"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Low"
+        }
+      },
+      "required": [
+        "duration_seconds"
+      ],
+      "title": "PracticeRecordCreate",
+      "type": "object"
+    },
+    "PracticeRecordList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PracticeRecordView"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "PracticeRecordList",
+      "type": "object"
+    },
+    "PracticeRecordView": {
+      "additionalProperties": false,
+      "properties": {
+        "dispersion_estimator": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dispersion Estimator"
+        },
+        "duration_seconds": {
+          "title": "Duration Seconds",
+          "type": "number"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise"
+        },
+        "exercise_adherence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Adherence"
+        },
+        "exercise_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exercise Id"
+        },
+        "feedback_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Feedback Mode"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "median_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Dispersion Hz"
+        },
+        "median_pitch_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median Pitch Hz"
+        },
+        "percent_in_target": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Percent In Target"
+        },
+        "plan_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Plan Id"
+        },
+        "retention_dropped_count": {
+          "title": "Retention Dropped Count",
+          "type": "integer"
+        },
+        "self_rating": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Self Rating"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "stage_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stage Kind"
+        },
+        "target_high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target High"
+        },
+        "target_low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Low"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp",
+        "duration_seconds",
+        "percent_in_target",
+        "exercise",
+        "exercise_id",
+        "exercise_adherence",
+        "dispersion_estimator",
+        "retention_dropped_count",
+        "median_pitch_hz",
+        "median_dispersion_hz",
+        "target_low",
+        "target_high",
+        "session_id",
+        "self_rating",
+        "feedback_mode",
+        "stage_kind",
+        "plan_id"
+      ],
+      "title": "PracticeRecordView",
+      "type": "object"
+    },
+    "Preferences": {
+      "description": "The full preferences document.",
+      "properties": {
+        "display": {
+          "$ref": "#/$defs/DisplayPrefs"
+        },
+        "layout": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/LayoutBlock"
+            },
+            "type": "array"
+          },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
+          },
+          "title": "Layout",
+          "type": "object"
+        },
+        "schema_version": {
+          "const": 2
+        },
+        "surface_display": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SurfaceDisplayPrefs"
+          },
+          "propertyNames": {
+            "enum": [
+              "home",
+              "studio",
+              "practice"
+            ]
+          },
+          "title": "Surface Display",
+          "type": "object"
+        },
+        "target_overrides": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TargetOverride"
+          },
+          "title": "Target Overrides",
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version"
+      ],
+      "title": "Preferences",
+      "type": "object"
+    },
+    "PreferencesPatch": {
+      "additionalProperties": false,
+      "description": "Partial update. Omitted sections are untouched; a ``target_overrides``\nmetric (or ``surface_display`` surface) mapped to ``null`` clears it.",
+      "properties": {
+        "display": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisplayPrefsDTO"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "items": {
+                  "$ref": "#/$defs/LayoutBlockDTO"
+                },
+                "type": "array"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Layout"
+        },
+        "surface_display": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/SurfaceDisplayDTO"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Surface Display"
+        },
+        "target_overrides": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TargetOverrideDTO"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Overrides"
+        }
+      },
+      "title": "PreferencesPatch",
+      "type": "object"
+    },
+    "ProfileView": {
+      "additionalProperties": false,
+      "properties": {
+        "classify_metrics": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Classify Metrics",
+          "type": "array"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "display_name": {
+          "title": "Display Name",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "target_bands": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/TargetBandView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Target Bands",
+          "type": "object"
+        },
+        "target_labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Target Labels",
+          "type": "object"
+        }
+      },
+      "required": [
+        "key",
+        "display_name",
+        "description",
+        "target_labels",
+        "classify_metrics",
+        "target_bands"
+      ],
+      "title": "ProfileView",
+      "type": "object"
+    },
+    "Profiles": {
+      "additionalProperties": false,
+      "properties": {
+        "default_profile": {
+          "title": "Default Profile",
+          "type": "string"
+        },
+        "profiles": {
+          "items": {
+            "$ref": "#/$defs/ProfileView"
+          },
+          "title": "Profiles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "profiles",
+        "default_profile"
+      ],
+      "title": "ProfilesView",
+      "type": "object"
+    },
+    "RealtimeConfig": {
+      "description": "Client-selected realtime analysis settings.\n\n``enabled_metrics=()`` is valid for transport/recorder-only tests that\nshould accept PCM without running preview metric modules.",
+      "properties": {
+        "channel_count": {
+          "default": 1,
+          "title": "Channel Count",
+          "type": "integer"
+        },
+        "enabled_metrics": {
+          "default": [
+            "levels",
+            "pitch",
+            "rolling_pitch",
+            "sibilants",
+            "quality"
+          ],
+          "items": {
+            "enum": [
+              "levels",
+              "pitch",
+              "rolling_pitch",
+              "sibilants",
+              "quality",
+              "resonance"
+            ],
+            "type": "string"
+          },
+          "title": "Enabled Metrics",
+          "type": "array"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExerciseDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "min_level_dbfs": {
+          "default": -50.0,
+          "title": "Min Level Dbfs",
+          "type": "number"
+        },
+        "packet_duration_s": {
+          "default": 0.02,
+          "title": "Packet Duration S",
+          "type": "number"
+        },
+        "pitch_ceiling_hz": {
+          "default": 600.0,
+          "title": "Pitch Ceiling Hz",
+          "type": "number"
+        },
+        "pitch_floor_hz": {
+          "default": 75.0,
+          "title": "Pitch Floor Hz",
+          "type": "number"
+        },
+        "rolling_window_s": {
+          "default": 2.0,
+          "title": "Rolling Window S",
+          "type": "number"
+        },
+        "sample_rate_hz": {
+          "default": 16000,
+          "title": "Sample Rate Hz",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "realtime-config-v1"
+        }
+      },
+      "title": "RealtimeConfig",
+      "type": "object"
+    },
+    "RealtimeFrameMetrics": {
+      "description": "One live frame of level, voicing, and preview pitch data.",
+      "properties": {
+        "clipping_fraction": {
+          "default": 0.0,
+          "title": "Clipping Fraction",
+          "type": "number"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F0 Hz"
+        },
+        "peak_dbfs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Peak Dbfs"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "rms_dbfs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rms Dbfs"
+        },
+        "timestamp_s": {
+          "title": "Timestamp S",
+          "type": "number"
+        },
+        "voiced": {
+          "title": "Voiced",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "timestamp_s",
+        "duration_s",
+        "voiced",
+        "confidence"
+      ],
+      "title": "RealtimeFrameMetrics",
+      "type": "object"
+    },
+    "RealtimeInputMetrics": {
+      "description": "Immediate audio-input measurements for a packet.",
+      "properties": {
+        "clipping_fraction": {
+          "title": "Clipping Fraction",
+          "type": "number"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "is_silence": {
+          "default": false,
+          "title": "Is Silence",
+          "type": "boolean"
+        },
+        "peak": {
+          "title": "Peak",
+          "type": "number"
+        },
+        "rms": {
+          "title": "Rms",
+          "type": "number"
+        },
+        "sample_count": {
+          "title": "Sample Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sample_count",
+        "duration_s",
+        "rms",
+        "peak",
+        "clipping_fraction"
+      ],
+      "title": "RealtimeInputMetrics",
+      "type": "object"
+    },
+    "RealtimePacket": {
+      "description": "One transient packet emitted by the realtime analyzer.",
+      "properties": {
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExerciseFrameScore"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "frame": {
+          "$ref": "#/$defs/RealtimeFrameMetrics"
+        },
+        "input": {
+          "$ref": "#/$defs/RealtimeInputMetrics"
+        },
+        "packet_index": {
+          "title": "Packet Index",
+          "type": "integer"
+        },
+        "quality": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealtimeQualityEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "resonance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealtimeResonanceEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rolling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealtimeRollingMetrics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "realtime-packet-v2"
+        },
+        "sibilants": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RealtimeSibilantEstimate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "$ref": "#/$defs/RealtimeStatus"
+        },
+        "timestamp_s": {
+          "title": "Timestamp S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "packet_index",
+        "timestamp_s",
+        "input",
+        "frame"
+      ],
+      "title": "RealtimePacket",
+      "type": "object"
+    },
+    "RealtimeQualityEstimate": {
+      "description": "Live voice-quality proxy values, not final voice-quality fields.",
+      "properties": {
+        "brightness": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brightness"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "periodicity": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Periodicity"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "spectral_slope_db_per_octave": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spectral Slope Db Per Octave"
+        }
+      },
+      "required": [
+        "confidence"
+      ],
+      "title": "RealtimeQualityEstimate",
+      "type": "object"
+    },
+    "RealtimeResonanceEstimate": {
+      "description": "Experimental live resonance preview values.",
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "f1_median_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F1 Median Hz"
+        },
+        "f2_median_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F2 Median Hz"
+        },
+        "f3_median_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F3 Median Hz"
+        },
+        "formant_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Dispersion Hz"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "confidence"
+      ],
+      "title": "RealtimeResonanceEstimate",
+      "type": "object"
+    },
+    "RealtimeRollingMetrics": {
+      "description": "Trailing-window pitch distribution and voicing statistics.",
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "iqr_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Iqr F0 Hz"
+        },
+        "median_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median F0 Hz"
+        },
+        "p25_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P25 F0 Hz"
+        },
+        "p5_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P5 F0 Hz"
+        },
+        "p75_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P75 F0 Hz"
+        },
+        "p95_f0_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P95 F0 Hz"
+        },
+        "percentage_voiced": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Percentage Voiced"
+        },
+        "pitch_dynamism_quotient": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Dynamism Quotient"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "std_dev_semitones": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Std Dev Semitones"
+        },
+        "window_duration_s": {
+          "title": "Window Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "window_duration_s",
+        "confidence"
+      ],
+      "title": "RealtimeRollingMetrics",
+      "type": "object"
+    },
+    "RealtimeSibilantEstimate": {
+      "description": "Rolling aggregate for heuristic sibilant-like fricative candidates.",
+      "properties": {
+        "center_of_gravity_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Center Of Gravity Hz"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "moderate",
+            "low",
+            "unavailable"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "kurtosis": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kurtosis"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "segment_count": {
+          "default": 0,
+          "title": "Segment Count",
+          "type": "integer"
+        },
+        "skewness": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skewness"
+        },
+        "spread_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spread Hz"
+        },
+        "total_duration_s": {
+          "default": 0.0,
+          "title": "Total Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "confidence"
+      ],
+      "title": "RealtimeSibilantEstimate",
+      "type": "object"
+    },
+    "RealtimeStart": {
+      "additionalProperties": false,
+      "description": "Client-selected realtime analysis settings.\n\n``enabled_metrics=()`` is valid for transport/recorder-only tests that\nshould accept PCM without running preview metric modules.",
+      "properties": {
+        "adaptive_pitch": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adaptive Pitch"
+        },
+        "alignment_backend": {
+          "anyOf": [
+            {
+              "enum": [
+                "transcript",
+                "mfa"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alignment Backend"
+        },
+        "alignment_language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alignment Language"
+        },
+        "backend": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "faster-whisper",
+                "mlx"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "channel_count": {
+          "default": 1,
+          "title": "Channel Count",
+          "type": "integer"
+        },
+        "enabled_metrics": {
+          "default": [
+            "levels",
+            "pitch",
+            "rolling_pitch",
+            "sibilants",
+            "quality"
+          ],
+          "items": {
+            "enum": [
+              "levels",
+              "pitch",
+              "rolling_pitch",
+              "sibilants",
+              "quality",
+              "resonance"
+            ],
+            "type": "string"
+          },
+          "title": "Enabled Metrics",
+          "type": "array"
+        },
+        "exercise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExerciseDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "formant_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "whole",
+                "per_vowel",
+                "both"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Mode"
+        },
+        "goal_profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "feminine_reference",
+                "masculine_reference",
+                "androgynous_reference",
+                "custom_tracking_only"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_level_dbfs": {
+          "default": -50.0,
+          "title": "Min Level Dbfs",
+          "type": "number"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "enum": [
+                "tiny",
+                "base",
+                "small",
+                "medium"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "optimize_formant_ceiling": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Optimize Formant Ceiling"
+        },
+        "packet_duration_s": {
+          "default": 0.02,
+          "title": "Packet Duration S",
+          "type": "number"
+        },
+        "pitch_ceiling": {
+          "anyOf": [
+            {
+              "maximum": 1200.0,
+              "minimum": 100.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Ceiling"
+        },
+        "pitch_ceiling_hz": {
+          "default": 600.0,
+          "title": "Pitch Ceiling Hz",
+          "type": "number"
+        },
+        "pitch_floor": {
+          "anyOf": [
+            {
+              "maximum": 600.0,
+              "minimum": 40.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Floor"
+        },
+        "pitch_floor_hz": {
+          "default": 75.0,
+          "title": "Pitch Floor Hz",
+          "type": "number"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "rolling_window_s": {
+          "default": 2.0,
+          "title": "Rolling Window S",
+          "type": "number"
+        },
+        "sample_rate_hz": {
+          "default": 16000,
+          "title": "Sample Rate Hz",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "realtime-config-v1"
+        },
+        "sibilant_method": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "energy",
+                "word_gated"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "speaker_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker Reference"
+        },
+        "speaker_similarity_method": {
+          "anyOf": [
+            {
+              "enum": [
+                "off",
+                "cosine"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "RealtimeConfig",
+      "type": "object"
+    },
+    "RealtimeStatus": {
+      "description": "Transport and worker status attached to a packet.",
+      "properties": {
+        "analysis_latency_ms": {
+          "default": 0.0,
+          "title": "Analysis Latency Ms",
+          "type": "number"
+        },
+        "dropped_packets": {
+          "default": 0,
+          "title": "Dropped Packets",
+          "type": "integer"
+        },
+        "dropped_samples": {
+          "default": 0,
+          "title": "Dropped Samples",
+          "type": "integer"
+        },
+        "queue_depth": {
+          "default": 0,
+          "title": "Queue Depth",
+          "type": "integer"
+        },
+        "reasons": {
+          "items": {
+            "enum": [
+              "live_preview",
+              "pitch_ambiguous",
+              "trailing_window",
+              "warming_up",
+              "insufficient_signal",
+              "insufficient_voiced_frames",
+              "clipping_detected",
+              "low_snr",
+              "queue_backpressure",
+              "dropped_packets",
+              "final_only",
+              "experimental"
+            ],
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        }
+      },
+      "title": "RealtimeStatus",
+      "type": "object"
+    },
+    "Reference": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "created_at"
+      ],
+      "title": "ReferenceView",
+      "type": "object"
+    },
+    "ReferenceList": {
+      "additionalProperties": false,
+      "properties": {
+        "references": {
+          "items": {
+            "$ref": "#/$defs/ReferenceView"
+          },
+          "title": "References",
+          "type": "array"
+        }
+      },
+      "required": [
+        "references"
+      ],
+      "title": "ReferenceList",
+      "type": "object"
+    },
+    "ReferenceView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "created_at"
+      ],
+      "title": "ReferenceView",
+      "type": "object"
+    },
+    "SegmentLayerStatus": {
+      "description": "Availability state for one aligned segment layer.",
+      "properties": {
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Message"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "available",
+            "unavailable",
+            "error"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "reason"
+      ],
+      "title": "SegmentLayerStatus",
+      "type": "object"
+    },
+    "Session": {
+      "properties": {
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_audio": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "$ref": "#/$defs/AnalysisReport"
+        },
+        "timestamp": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "filename",
+        "timestamp",
+        "result",
+        "has_audio"
+      ],
+      "type": "object"
+    },
+    "SessionArchive": {
+      "properties": {
+        "artifacts": {
+          "items": {
+            "properties": {
+              "byteLength": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "audio",
+                  "report",
+                  "embedding"
+                ]
+              },
+              "mediaType": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "format": {
+          "const": "vocal-analyzer-session"
+        },
+        "session": {
+          "$ref": "#/$defs/Session"
+        },
+        "version": {
+          "const": 1
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "session",
+        "artifacts"
+      ],
+      "type": "object"
+    },
+    "SessionList": {
+      "properties": {
+        "errored": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/SessionSummary"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target_directions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targets": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "SessionPlanView": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "schema_version": {
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/SessionStageView"
+          },
+          "title": "Stages",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "plan_id",
+        "title",
+        "rationale",
+        "stages"
+      ],
+      "title": "SessionPlanView",
+      "type": "object"
+    },
+    "SessionStageView": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "exercise_id": {
+          "title": "Exercise Id",
+          "type": "string"
+        },
+        "stage_kind": {
+          "enum": [
+            "warmup",
+            "drill",
+            "phrase",
+            "carryover"
+          ],
+          "title": "Stage Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exercise_id",
+        "stage_kind",
+        "title",
+        "duration_s"
+      ],
+      "title": "SessionStageView",
+      "type": "object"
+    },
+    "SessionSummary": {
+      "properties": {
+        "analysis_method_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          ]
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_audio": {
+          "type": "boolean"
+        },
+        "headlines": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "propertyNames": {
+            "enum": [
+              "f0",
+              "formant_dispersion",
+              "pitch_expressiveness"
+            ]
+          },
+          "type": "object"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timestamp": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "SibilantResult": {
+      "description": "Heuristic sibilant-like fricative spectral moments.\n\nValues are descriptive only. The default method comes from an energy-based\ndetector; optional word/phone-gated methods still use the same acoustic\ndetector inside narrower timing windows. Renderers should surface the\nmethod and confidence metadata instead of treating the measurements as\nclassified targets.",
+      "properties": {
+        "center_of_gravity_hz": {
+          "title": "Center Of Gravity Hz",
+          "type": "number"
+        },
+        "kurtosis": {
+          "title": "Kurtosis",
+          "type": "number"
+        },
+        "method": {
+          "default": "energy",
+          "enum": [
+            "energy",
+            "word_gated",
+            "phone_gated"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "segment_count": {
+          "title": "Segment Count",
+          "type": "integer"
+        },
+        "skewness": {
+          "title": "Skewness",
+          "type": "number"
+        },
+        "spread_hz": {
+          "title": "Spread Hz",
+          "type": "number"
+        },
+        "total_duration_s": {
+          "title": "Total Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "center_of_gravity_hz",
+        "spread_hz",
+        "skewness",
+        "kurtosis",
+        "segment_count",
+        "total_duration_s"
+      ],
+      "title": "SibilantResult",
+      "type": "object"
+    },
+    "SimilarityTrajectory": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "items": {
+            "$ref": "#/$defs/SimilarityTrajectoryPointView"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimilarityTrajectoryReferenceView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unavailable_session_count": {
+          "title": "Unavailable Session Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference",
+        "points",
+        "unavailable_session_count"
+      ],
+      "title": "SimilarityTrajectoryView",
+      "type": "object"
+    },
+    "SimilarityTrajectoryPointView": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "similarity": {
+          "title": "Similarity",
+          "type": "number"
+        },
+        "timestamp": {
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "label",
+        "timestamp",
+        "similarity"
+      ],
+      "title": "SimilarityTrajectoryPointView",
+      "type": "object"
+    },
+    "SimilarityTrajectoryReferenceView": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "earliest_session",
+            "speaker_reference"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "label",
+        "created_at",
+        "embedding_model_name",
+        "embedding_model_version"
+      ],
+      "title": "SimilarityTrajectoryReferenceView",
+      "type": "object"
+    },
+    "SpeakerSimilarityResult": {
+      "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgement of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalised embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
+      "properties": {
+        "cosine_similarity": {
+          "title": "Cosine Similarity",
+          "type": "number"
+        },
+        "embedding_model_name": {
+          "title": "Embedding Model Name",
+          "type": "string"
+        },
+        "embedding_model_version": {
+          "title": "Embedding Model Version",
+          "type": "string"
+        },
+        "reference_model_name": {
+          "title": "Reference Model Name",
+          "type": "string"
+        },
+        "reference_model_version": {
+          "title": "Reference Model Version",
+          "type": "string"
+        },
+        "reference_name": {
+          "title": "Reference Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cosine_similarity",
+        "reference_name",
+        "embedding_model_name",
+        "embedding_model_version",
+        "reference_model_name",
+        "reference_model_version"
+      ],
+      "title": "SpeakerSimilarityResult",
+      "type": "object"
+    },
+    "SurfaceCatalog": {
+      "properties": {
+        "block_types": {
+          "items": {
+            "$ref": "#/$defs/BlockType"
+          },
+          "title": "Block Types",
+          "type": "array"
+        },
+        "max_blocks": {
+          "title": "Max Blocks",
+          "type": "integer"
+        },
+        "surface": {
+          "title": "Surface",
+          "type": "string"
+        }
+      },
+      "required": [
+        "surface",
+        "max_blocks",
+        "block_types"
+      ],
+      "title": "SurfaceCatalog",
+      "type": "object"
+    },
+    "SurfaceDisplayDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "feedback_mode": {
+          "default": "guide",
+          "enum": [
+            "guide",
+            "glance",
+            "blind"
+          ],
+          "title": "Feedback Mode",
+          "type": "string"
+        },
+        "gender_coding": {
+          "default": "inherit",
+          "enum": [
+            "inherit",
+            "on",
+            "off"
+          ],
+          "title": "Gender Coding",
+          "type": "string"
+        }
+      },
+      "title": "SurfaceDisplayDTO",
+      "type": "object"
+    },
+    "SurfaceDisplayPrefs": {
+      "description": "Display overrides scoped to one surface (currently gender coding only).\n\nComplements the global ``DisplayPrefs``: the global object holds app-wide\ndisplay choices, this one holds the per-surface exceptions. ``inherit``\nmeans \"no exception here \u2014 follow the global default\".",
+      "properties": {
+        "feedback_mode": {
+          "default": "guide",
+          "enum": [
+            "guide",
+            "glance",
+            "blind"
+          ],
+          "title": "Feedback Mode",
+          "type": "string"
+        },
+        "gender_coding": {
+          "default": "inherit",
+          "enum": [
+            "inherit",
+            "on",
+            "off"
+          ],
+          "title": "Gender Coding",
+          "type": "string"
+        }
+      },
+      "title": "SurfaceDisplayPrefs",
+      "type": "object"
+    },
+    "TargetBandView": {
+      "additionalProperties": false,
+      "description": "One profile target band, preserving integer and float wire values.",
+      "properties": {
+        "high": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Low"
+        }
+      },
+      "required": [
+        "low",
+        "high"
+      ],
+      "title": "TargetBandView",
+      "type": "object"
+    },
+    "TargetOverride": {
+      "description": "A user override of a metric's target band (and optional exercise anchor).\n\nAll fields optional so a partial edit is expressible. ``low``/``high``\nreshape the band the active profile targets; ``anchor`` feeds the exercise\ntarget derivation. Domain validation (low < high, clamp to the metric\ndomain) lives at the Settings write path (PR 8); the store only enforces\ntypes and the low < high ordering when both are present.",
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor"
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Low"
+        }
+      },
+      "title": "TargetOverride",
+      "type": "object"
+    },
+    "TargetOverrideDTO": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Anchor"
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "High"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Low"
+        }
+      },
+      "title": "TargetOverrideDTO",
+      "type": "object"
+    },
+    "Targets": {
+      "properties": {
+        "target_directions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "targets": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "targets",
+        "target_directions"
+      ],
+      "type": "object"
+    },
+    "Timeline": {
+      "description": "Frame-by-frame contour data for the web timeline visualization.",
+      "properties": {
+        "duration": {
+          "title": "Duration",
+          "type": "number"
+        },
+        "formant_tracks": {
+          "items": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Formant Tracks",
+          "type": "array"
+        },
+        "intensity_contour": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Intensity Contour",
+          "type": "array"
+        },
+        "phone_segments": {
+          "items": {
+            "$ref": "#/$defs/PhoneSegment"
+          },
+          "title": "Phone Segments",
+          "type": "array"
+        },
+        "pitch_contour": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Pitch Contour",
+          "type": "array"
+        },
+        "vowel_segments": {
+          "items": {
+            "$ref": "#/$defs/AlignedVowelSegment"
+          },
+          "title": "Vowel Segments",
+          "type": "array"
+        },
+        "waveform_sample_rate": {
+          "title": "Waveform Sample Rate",
+          "type": "number"
+        },
+        "waveform_samples": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Waveform Samples",
+          "type": "array"
+        },
+        "word_segments": {
+          "items": {
+            "$ref": "#/$defs/WordSegment"
+          },
+          "title": "Word Segments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "duration",
+        "pitch_contour",
+        "formant_tracks",
+        "intensity_contour",
+        "waveform_samples",
+        "waveform_sample_rate"
+      ],
+      "title": "TimelineData",
+      "type": "object"
+    },
+    "Transcript": {
+      "description": "Complete transcription result with optional per-segment formants.",
+      "properties": {
+        "backend_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Backend Name"
+        },
+        "full_text": {
+          "title": "Full Text",
+          "type": "string"
+        },
+        "model_name": {
+          "title": "Model Name",
+          "type": "string"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/TranscriptSegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "vowel_formants": {
+          "items": {
+            "$ref": "#/$defs/VowelFormant"
+          },
+          "title": "Vowel Formants",
+          "type": "array"
+        }
+      },
+      "required": [
+        "full_text",
+        "segments",
+        "model_name",
+        "vowel_formants"
+      ],
+      "title": "TranscriptResult",
+      "type": "object"
+    },
+    "TranscriptSegment": {
+      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, per-word confidence, etc.). The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "start",
+        "end"
+      ],
+      "title": "TranscriptSegment",
+      "type": "object"
+    },
+    "VoiceQualityPerceptionResult": {
+      "description": "PVQD-validated CAPE-V voice-quality perception predictions.",
+      "properties": {
+        "breathiness": {
+          "title": "Breathiness",
+          "type": "number"
+        },
+        "evidence_status": {
+          "default": "externally_validated",
+          "title": "Evidence Status",
+          "type": "string"
+        },
+        "model_name": {
+          "title": "Model Name",
+          "type": "string"
+        },
+        "model_version": {
+          "title": "Model Version",
+          "type": "string"
+        },
+        "roughness": {
+          "title": "Roughness",
+          "type": "number"
+        },
+        "severity": {
+          "title": "Severity",
+          "type": "number"
+        },
+        "strain": {
+          "title": "Strain",
+          "type": "number"
+        },
+        "uncertainty_mae": {
+          "title": "Uncertainty Mae",
+          "type": "number"
+        }
+      },
+      "required": [
+        "severity",
+        "roughness",
+        "breathiness",
+        "strain",
+        "uncertainty_mae",
+        "model_name",
+        "model_version"
+      ],
+      "title": "VoiceQualityPerceptionResult",
+      "type": "object"
+    },
+    "VoiceQualityResult": {
+      "description": "Structured voice-quality metrics with preferred-metric dispatch and validation.",
+      "properties": {
+        "alpha_ratio_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alpha Ratio Db"
+        },
+        "corrected_h1_h2_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Corrected H1 H2 Db"
+        },
+        "correction_failed": {
+          "default": false,
+          "title": "Correction Failed",
+          "type": "boolean"
+        },
+        "cpps_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpps Db"
+        },
+        "h1_a3_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "H1 A3 Db"
+        },
+        "hammarberg_index_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hammarberg Index Db"
+        },
+        "jitter_local_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Jitter Local Percent"
+        },
+        "preferred_metric": {
+          "anyOf": [
+            {
+              "enum": [
+                "residual_h1",
+                "h1_a3",
+                "corrected_h1_h2",
+                "raw_h1_h2"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Metric"
+        },
+        "raw_h1_h2_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw H1 H2 Db"
+        },
+        "raw_h1_h2_suppressed_at_high_f0": {
+          "default": false,
+          "title": "Raw H1 H2 Suppressed At High F0",
+          "type": "boolean"
+        },
+        "residual_h1_db": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Residual H1 Db"
+        },
+        "shimmer_local_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shimmer Local Percent"
+        },
+        "spectral_slope_db_per_oct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spectral Slope Db Per Oct"
+        }
+      },
+      "title": "VoiceQualityResult",
+      "type": "object"
+    },
+    "VowelClassSummary": {
+      "description": "Aggregated formant statistics for a vowel class.",
+      "properties": {
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "f1_median": {
+          "title": "F1 Median",
+          "type": "number"
+        },
+        "f1_std": {
+          "title": "F1 Std",
+          "type": "number"
+        },
+        "f2_median": {
+          "title": "F2 Median",
+          "type": "number"
+        },
+        "f2_std": {
+          "title": "F2 Std",
+          "type": "number"
+        },
+        "f3_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F3 Median"
+        },
+        "vowel_class": {
+          "enum": [
+            "close-front",
+            "mid-front",
+            "open",
+            "mid-back",
+            "close-back",
+            "mid-central"
+          ],
+          "title": "Vowel Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "vowel_class",
+        "count",
+        "f1_median",
+        "f2_median",
+        "f3_median",
+        "f1_std",
+        "f2_std"
+      ],
+      "title": "VowelClassSummary",
+      "type": "object"
+    },
+    "VowelFormant": {
+      "description": "Formant measurements for a specific segment of speech.",
+      "properties": {
+        "f1_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F1 Median"
+        },
+        "f2_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F2 Median"
+        },
+        "f3_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F3 Median"
+        },
+        "num_frames": {
+          "title": "Num Frames",
+          "type": "integer"
+        },
+        "segment": {
+          "$ref": "#/$defs/TranscriptSegment"
+        }
+      },
+      "required": [
+        "segment",
+        "f1_median",
+        "f2_median",
+        "f3_median",
+        "num_frames"
+      ],
+      "title": "VowelFormant",
+      "type": "object"
+    },
+    "VowelSegment": {
+      "description": "A detected vowel segment with per-segment formant values.",
+      "properties": {
+        "duration": {
+          "title": "Duration",
+          "type": "number"
+        },
+        "end_time": {
+          "title": "End Time",
+          "type": "number"
+        },
+        "f1": {
+          "title": "F1",
+          "type": "number"
+        },
+        "f2": {
+          "title": "F2",
+          "type": "number"
+        },
+        "f3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "F3"
+        },
+        "stability_score": {
+          "title": "Stability Score",
+          "type": "number"
+        },
+        "start_time": {
+          "title": "Start Time",
+          "type": "number"
+        },
+        "vowel_class": {
+          "enum": [
+            "close-front",
+            "mid-front",
+            "open",
+            "mid-back",
+            "close-back",
+            "mid-central"
+          ],
+          "title": "Vowel Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start_time",
+        "end_time",
+        "duration",
+        "f1",
+        "f2",
+        "f3",
+        "stability_score",
+        "vowel_class"
+      ],
+      "title": "VowelSegment",
+      "type": "object"
+    },
+    "WholeRecordingFormantAnalysis": {
+      "description": "Whole-recording voiced-frame formant medians.",
+      "properties": {
+        "f1_median": {
+          "title": "F1 Median",
+          "type": "number"
+        },
+        "f2_median": {
+          "title": "F2 Median",
+          "type": "number"
+        },
+        "f3_median": {
+          "title": "F3 Median",
+          "type": "number"
+        },
+        "f4_median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "F4 Median"
+        },
+        "formant_ceiling_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Ceiling Hz"
+        },
+        "formant_dispersion_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formant Dispersion Hz"
+        },
+        "num_voiced_frames": {
+          "title": "Num Voiced Frames",
+          "type": "integer"
+        },
+        "vtl_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vtl Cm"
+        }
+      },
+      "required": [
+        "f1_median",
+        "f2_median",
+        "f3_median",
+        "num_voiced_frames"
+      ],
+      "title": "WholeRecordingFormantAnalysis",
+      "type": "object"
+    },
+    "WordSegment": {
+      "description": "A transcribed word with timing info for timeline display.\n\nThis class intentionally duplicates the field shape of\n``vocal_analyzer.models.transcription.TranscriptSegment``. They look\nalike today but mean different things and are expected to drift:\n\n* ``TranscriptSegment`` is the engine-level Whisper output. It will\n  grow language-model fields over time (no_speech_prob, language\n  hint, optional confidence) that timeline rendering does not need.\n* ``WordSegment`` is the render-safe subset that the Canvas\n  timeline serializes into the dashboard payload. It will stay\n  narrow (text + timing) so the frontend can rely on a stable\n  shape regardless of what Whisper grows on the engine side.\n\nCollapsing them now would either force unwanted Whisper metadata\ninto the timeline payload or force premature abstraction. The\nduplication is the contract.",
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "start",
+        "end"
+      ],
+      "title": "WordSegment",
+      "type": "object"
+    },
+    "WorkerEvent": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "capabilities": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "ready"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "capabilities"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "progress": {
+              "$ref": "#/$defs/JobProgress"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "progress"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "progress"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "artifacts": {
+              "items": {
+                "properties": {
+                  "byteLength": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "audio",
+                      "report",
+                      "embedding"
+                    ]
+                  },
+                  "mediaType": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            "type": {
+              "const": "result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result",
+            "artifacts"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "properties": {
+                "exercises": {
+                  "$ref": "#/$defs/ExerciseLibrary"
+                },
+                "targets": {
+                  "$ref": "#/$defs/Targets"
+                }
+              },
+              "required": [
+                "targets",
+                "exercises"
+              ],
+              "type": "object"
+            },
+            "type": {
+              "const": "practice-result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "cancelled"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/OperationError"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "error"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "error"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WorkerRequest": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "audio": {
+              "properties": {
+                "byteLength": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "audio",
+                    "report",
+                    "embedding"
+                  ]
+                },
+                "mediaType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "filename": {
+              "type": "string"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "referenceEmbedding": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 256,
+                  "minItems": 256,
+                  "type": "array"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "settings": {
+              "$ref": "#/$defs/AnalysisSettings"
+            },
+            "speakerEmbedding": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 256,
+                  "minItems": 256,
+                  "type": "array"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "speakerUnavailableReason": {
+              "type": "string"
+            },
+            "type": {
+              "const": "analyze"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "audio",
+            "filename",
+            "settings",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "report": {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "present"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "report",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "reports": {
+              "items": {
+                "$ref": "#/$defs/AnalysisReport"
+              },
+              "type": "array"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "practice"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "reports",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "cancel"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "artifacts": {
+              "items": {
+                "properties": {
+                  "byteLength": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "audio",
+                      "report",
+                      "embedding"
+                    ]
+                  },
+                  "mediaType": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": {
+              "const": "release"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "artifacts"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "AnalysisReport": {
+      "$ref": "#/$defs/AnalysisReport"
+    },
+    "AnalysisSettings": {
+      "$ref": "#/$defs/AnalysisSettings"
+    },
+    "AppConfig": {
+      "$ref": "#/$defs/AppConfig"
+    },
+    "AuthCheck": {
+      "$ref": "#/$defs/AuthCheck"
+    },
+    "AuthStatus": {
+      "$ref": "#/$defs/AuthStatus"
+    },
+    "BenchmarkPayload": {
+      "$ref": "#/$defs/BenchmarkPayload"
+    },
+    "Catalog": {
+      "$ref": "#/$defs/Catalog"
+    },
+    "ConfigUpdate": {
+      "$ref": "#/$defs/ConfigUpdate"
+    },
+    "DocsLinks": {
+      "$ref": "#/$defs/DocsLinks"
+    },
+    "EvidenceCatalog": {
+      "$ref": "#/$defs/EvidenceCatalog"
+    },
+    "ExerciseLibrary": {
+      "$ref": "#/$defs/ExerciseLibrary"
+    },
+    "Job": {
+      "$ref": "#/$defs/Job"
+    },
+    "JobAccepted": {
+      "$ref": "#/$defs/JobAccepted"
+    },
+    "JobProgress": {
+      "$ref": "#/$defs/JobProgress"
+    },
+    "OperationError": {
+      "$ref": "#/$defs/OperationError"
+    },
+    "PracticeRecord": {
+      "$ref": "#/$defs/PracticeRecord"
+    },
+    "PracticeRecordCreate": {
+      "$ref": "#/$defs/PracticeRecordCreate"
+    },
+    "PracticeRecordList": {
+      "$ref": "#/$defs/PracticeRecordList"
+    },
+    "Preferences": {
+      "$ref": "#/$defs/Preferences"
+    },
+    "PreferencesPatch": {
+      "$ref": "#/$defs/PreferencesPatch"
+    },
+    "Profiles": {
+      "$ref": "#/$defs/Profiles"
+    },
+    "RealtimeConfig": {
+      "$ref": "#/$defs/RealtimeConfig"
+    },
+    "RealtimePacket": {
+      "$ref": "#/$defs/RealtimePacket"
+    },
+    "RealtimeStart": {
+      "$ref": "#/$defs/RealtimeStart"
+    },
+    "Reference": {
+      "$ref": "#/$defs/Reference"
+    },
+    "ReferenceList": {
+      "$ref": "#/$defs/ReferenceList"
+    },
+    "Session": {
+      "$ref": "#/$defs/Session"
+    },
+    "SessionArchive": {
+      "$ref": "#/$defs/SessionArchive"
+    },
+    "SessionList": {
+      "$ref": "#/$defs/SessionList"
+    },
+    "SimilarityTrajectory": {
+      "$ref": "#/$defs/SimilarityTrajectory"
+    },
+    "Targets": {
+      "$ref": "#/$defs/Targets"
+    },
+    "WorkerEvent": {
+      "$ref": "#/$defs/WorkerEvent"
+    },
+    "WorkerRequest": {
+      "$ref": "#/$defs/WorkerRequest"
+    }
+  },
+  "required": [],
+  "title": "ApplicationContracts",
+  "type": "object"
+}

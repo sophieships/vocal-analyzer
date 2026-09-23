@@ -2,15 +2,38 @@
   "name": "vocal-analyzer-web",
   "version": "0.0.0",
   "private": true,
-  "description": "Front-end build pipeline for the vocal-analyzer web UI. Produces the committed CSS bundle served by FastAPI; the app itself stays buildless at runtime.",
+  "description": "Vite and strict TypeScript build for the vocal-analyzer web UI.",
   "scripts": {
     "css": "tailwindcss -i web/ui-src/input.css -o src/vocal_analyzer/web/static/dist/app.css --minify",
     "css:watch": "tailwindcss -i web/ui-src/input.css -o src/vocal_analyzer/web/static/dist/app.css --watch",
-    "fonts": "node web/ui-src/copy-fonts.mjs"
+    "fonts": "node web/ui-src/copy-fonts.mjs",
+    "build": "vite build",
+    "dev": "vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "contracts:generate": "node web/app/application/generate.mjs",
+    "contracts:test": "tsx --test tests/test_web/application-contracts.test.ts",
+    "storage:test": "tsx --test tests/test_web/browser-storage.test.ts"
   },
   "devDependencies": {
     "@fontsource/archivo": "^5.2.5",
     "@fontsource/martian-mono": "^5.2.5",
-    "@tailwindcss/cli": "4.3.0"
+    "@playwright/test": "1.58.2",
+    "@tailwindcss/cli": "4.3.0",
+    "@types/node": "^22.20.4",
+    "chart.js": "^4.4.7",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.5",
+    "json-schema-to-typescript": "^16.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.6"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "onnxruntime-web": "1.24.3"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

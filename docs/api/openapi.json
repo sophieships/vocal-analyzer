@@ -517,10 +517,25 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "constant_pitch",
+              "pitch_glide",
+              "pitch_stair",
+              "chant",
+              "intonation",
+              "resonance_target",
+              "sovte_warmup",
+              "phrase_read",
+              "carryover_prompt"
+            ],
             "title": "Kind",
             "type": "string"
           },
           "metric": {
+            "enum": [
+              "pitch_hz",
+              "formant_dispersion_hz"
+            ],
             "title": "Metric",
             "type": "string"
           },
@@ -528,7 +543,18 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "scoring_enabled": {
+            "default": true,
+            "title": "Scoring Enabled",
+            "type": "boolean"
+          },
           "stage_kind": {
+            "enum": [
+              "warmup",
+              "drill",
+              "phrase",
+              "carryover"
+            ],
             "title": "Stage Kind",
             "type": "string"
           },
@@ -695,6 +721,39 @@
       },
       "PracticeRecordCreate": {
         "additionalProperties": false,
+        "anyOf": [
+          {
+            "properties": {
+              "percent_in_target": {
+                "type": "number"
+              },
+              "target_high": {
+                "type": "number"
+              },
+              "target_low": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "target_low",
+              "target_high",
+              "percent_in_target"
+            ]
+          },
+          {
+            "properties": {
+              "percent_in_target": {
+                "type": "null"
+              },
+              "target_high": {
+                "type": "null"
+              },
+              "target_low": {
+                "type": "null"
+              }
+            }
+          }
+        ],
         "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
         "properties": {
           "dispersion_estimator": {
@@ -1350,6 +1409,12 @@
             "type": "string"
           },
           "stage_kind": {
+            "enum": [
+              "warmup",
+              "drill",
+              "phrase",
+              "carryover"
+            ],
             "title": "Stage Kind",
             "type": "string"
           },
@@ -2381,7 +2446,7 @@
     },
     "/api/v1/preferences": {
       "get": {
-        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.js store fetches this once on boot and caches it.",
+        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.ts store fetches this once on boot and caches it.",
         "operationId": "get_preferences_api_v1_preferences_get",
         "responses": {
           "200": {

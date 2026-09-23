@@ -1,4 +1,4 @@
-"""REST API routes for the vocal-analyzer web frontend."""
+"""Native job scheduling, inference, event transport, and report persistence."""
 
 from __future__ import annotations
 
@@ -22,63 +22,35 @@ from typing import Any, Final, Literal
 from fastapi import UploadFile
 
 from vocal_analyzer.cli.config import load_config
-from vocal_analyzer.engine.alignment import (
-    DEFAULT_ALIGNMENT_LANGUAGE,
-    AlignmentBackendError,
-    AlignmentUnavailableError,
-    build_alignment_data,
-)
-from vocal_analyzer.engine.analyzer import (
-    AnalysisConfig,
-    AnalysisWorkspace,
-    SpeakerEmbeddingData,
-    prepare_analysis_workspace,
-    try_compute_speaker_embedding,
-)
-from vocal_analyzer.engine.analyzer import (
-    analyze_workspace as _analyze_workspace,
-)
+from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
+from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisWorkspace, SpeakerEmbeddingData
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.timeline import (
-    extract_timeline_from_workspace as _extract_timeline_from_workspace,
+from vocal_analyzer.engine.native_inference import (
+    try_compute_speaker_embedding,
+    try_compute_speaker_similarity,
 )
-from vocal_analyzer.models.profiles import (
-    EXPRESSIVENESS_METRIC,
-    PITCH_METRIC,
-    RESONANCE_METRIC,
+from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.models.results import SpeakerSimilarityResult
+from vocal_analyzer.pipeline import (
+    PipelineCancelledError,
+    PipelineCapabilities,
+    analysis_settings_payload,
+    run_analysis_pipeline,
 )
-from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.models.timeline import (
-    AlignmentData,
-    AlignmentLayerState,
-    SegmentLayerStatus,
-    TimelineData,
-)
-from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     save_session_embedding,
 )
-from vocal_analyzer.summaries.interpreter import generate_summary
-from vocal_analyzer.summaries.metric_registry import (
-    build_evidence_status,
-    build_metric_displays,
-    metric_display_to_dict,
-)
-from vocal_analyzer.visualizations.vowel_charts import (
-    render_vowel_bars_svg,
-    render_vowel_space_svg,
-)
 from vocal_analyzer.web import results_view
 from vocal_analyzer.web.audio_policy import require_audio_suffix
-from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
     CODE_JOB_NOT_COMPLETE,
@@ -173,98 +145,6 @@ _OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
         "onnxruntime",
     }
 )
-
-
-# Headline metrics surfaced per session (Home library + standing strip + trend).
-# One canonical default field per family, matching the registry policy so Home
-# and Studio agree (resonance = formant dispersion). The storage layer owns the
-# key set — it denormalizes exactly these scalars into the jobs table — so this
-# is an alias of that single source of truth, not a second copy to keep in sync.
-def run_workspace_analysis(
-    workspace: AnalysisWorkspace,
-    *,
-    config: AnalysisConfig,
-    transcript_segments: list[TranscriptSegment] | None = None,
-    speaker_embedding: SpeakerEmbeddingData | None = None,
-) -> AnalysisResult:
-    """Analyze an already-prepared acoustic workspace."""
-    return _analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=transcript_segments,
-        speaker_embedding=speaker_embedding,
-    )
-
-
-def extract_timeline_from_prepared_workspace(workspace: AnalysisWorkspace) -> TimelineData:
-    """Extract timeline data from a prepared workspace."""
-    return _extract_timeline_from_workspace(workspace)
-
-
-def _unavailable_alignment_data(
-    *,
-    requested_backend: str,
-    language: str,
-    state: AlignmentLayerState = "unavailable",
-    reason: str,
-    message: str,
-) -> AlignmentData:
-    status = SegmentLayerStatus(state=state, reason=reason, message=message)
-    return AlignmentData(
-        backend_name=None,
-        requested_backend=requested_backend,
-        language=language,
-        word_status=status,
-        phone_status=status,
-        vowel_status=status,
-    )
-
-
-def _safe_build_alignment_data(
-    *,
-    transcript: TranscriptResult | None,
-    requested_backend: str,
-    language: str,
-) -> AlignmentData:
-    """Build alignment payloads without relabeling alignment failures."""
-    try:
-        if requested_backend != "transcript":
-            logger.info(
-                "Alignment backend %r requested; using transcript fallback "
-                "until forced alignment is wired into the web path.",
-                requested_backend,
-            )
-        return build_alignment_data(
-            transcript=transcript,
-            requested_backend=requested_backend,
-            language=language,
-        )
-    except (AlignmentBackendError, AlignmentUnavailableError) as exc:
-        logger.info("Alignment unavailable for web payload: %s", exc)
-        return _unavailable_alignment_data(
-            requested_backend=requested_backend,
-            language=language,
-            reason="alignment_unavailable",
-            message=str(exc),
-        )
-    except Exception:
-        logger.exception("Alignment payload construction failed.")
-        return _unavailable_alignment_data(
-            requested_backend=requested_backend,
-            language=language,
-            state="error",
-            reason="alignment_error",
-            message="Alignment failed, so aligned segment layers are unavailable.",
-        )
-
-
-def _attach_alignment_to_timeline(
-    timeline: TimelineData,
-    alignment_data: AlignmentData,
-) -> None:
-    timeline.word_segments = list(alignment_data.word_segments)
-    timeline.phone_segments = list(alignment_data.phone_segments)
-    timeline.vowel_segments = list(alignment_data.vowel_segments)
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
@@ -993,168 +873,43 @@ def _run_analysis(
                 ),
             }
 
-        if not _update_job(
-            job_id,
-            attempt=attempt,
-            status="analyzing",
-            progress="Extracting pitch, formants, HNR...",
-        ):
-            return
-        workspace = prepare_analysis_workspace(
-            sound,
-            config=config,
-        )
-        session_embedding, embedding_reason = try_compute_speaker_embedding(
-            workspace.sound,
-            workspace.audio_info.sample_rate,
-        )
-        if session_embedding is None:
-            logger.info(
-                "Session embedding unavailable for job %s (%s).",
-                job_id,
-                embedding_reason or "unknown",
+        def progress(message: str) -> None:
+            if not _update_job(job_id, attempt=attempt, status="analyzing", progress=message):
+                raise PipelineCancelledError()
+
+        def resolve_speaker(workspace: AnalysisWorkspace) -> tuple[
+            SpeakerEmbeddingData | None, tuple[SpeakerSimilarityResult | None, str | None]
+        ]:
+            embedding, reason = try_compute_speaker_embedding(
+                workspace.sound, workspace.audio_info.sample_rate,
             )
-        analysis_kwargs: dict[str, Any] = {
-            "config": config,
-            "transcript_segments": transcript.segments if transcript is not None else None,
-        }
-        if session_embedding is not None:
-            # Avoid a second WeSpeaker inference when this analysis also has a
-            # named speaker-similarity reference enabled.
-            analysis_kwargs["speaker_embedding"] = session_embedding
-        result = run_workspace_analysis(workspace, **analysis_kwargs)
-        analysis_payload = result.to_dict()
-        selected_formant_ceiling = workspace.selected_formant_ceiling_hz
-        pitch_median = result.pitch.median
+            if embedding is None:
+                logger.info("Session embedding unavailable for job %s (%s).", job_id, reason)
+            return embedding, try_compute_speaker_similarity(
+                workspace.sound, workspace.audio_info.sample_rate, config,
+                speaker_embedding=embedding,
+            )
 
-        if not _update_job(job_id, attempt=attempt, progress="Building timeline data..."):
-            return
-        timeline = extract_timeline_from_prepared_workspace(workspace)
-
-        # Alignment payloads are independent of segment-level formants.
-        # Keep this outside the segment-formants try block so alignment
-        # failures do not get mislabeled as formant failures and vice versa.
-        transcript_data = None
-        alignment_data = _safe_build_alignment_data(
-            transcript=transcript,
-            requested_backend=requested_alignment_backend,
-            language=resolved_alignment_language,
+        profile = resolve_effective_profile(
+            get_profile(config.goal_profile), results_view._preference_overrides(),
+            show_classification=True,
         )
-        _attach_alignment_to_timeline(timeline, alignment_data)
-
-        # Attach segment-level formants now that analysis is done.
-        # Guarded by the voiced_times rehydration-landmine check (#83)
-        # because extract_segment_formants dereferences it directly.
-        if transcript is not None:
-            if result.voiced_times is None:
-                logger.error(
-                    "Rehydration landmine hit for job %s: AnalysisResult.voiced_times "
-                    "sidecar is missing on a live analysis result. This indicates a "
-                    "bug in the analyzer pipeline — voiced_times should always be "
-                    "populated by the pitch frame track during fresh analysis.",
-                    job_id,
-                )
-                transcript_status = {
-                    "state": "error",
-                    "message": (
-                        "Internal error: analysis state is incomplete "
-                        "(voiced_times sidecar missing). Please retry the "
-                        "analysis; if the problem persists, re-record the audio."
-                    ),
-                }
-            else:
-                try:
-                    from vocal_analyzer.engine.vowel_formants import (
-                        extract_segment_formants,
-                    )
-
-                    vowel_formants = extract_segment_formants(
-                        workspace.sound,
-                        transcript.segments,
-                        result.voiced_times,
-                        max_formant=selected_formant_ceiling,
-                        pitch_median_hz=pitch_median,
-                        formant_obj=(
-                            workspace.formant_analysis.formant
-                            if workspace.formant_analysis is not None
-                            else None
-                        ),
-                        # The reused Burg object shares the whole-recording
-                        # ceiling; pass it so out-of-band readings are discarded
-                        # here too (#421), not just when a local object is built.
-                        ceiling_hz=selected_formant_ceiling,
-                    )
-                    transcript.vowel_formants = vowel_formants
-                    transcript_data = transcript.to_dict()
-                except Exception:
-                    logger.exception(
-                        "Segment-formant extraction failed during web analysis for job %s.",
-                        job_id,
-                    )
-                    transcript_status = {
-                        "state": "error",
-                        "message": (
-                            "Segment-level formants failed, so these results do "
-                            "not include transcript data."
-                        ),
-                    }
-
-        # Build the canonical metric displays + a data-only summary paragraph.
-        # Route through the resolved profile so saved target-band overrides and
-        # the gender-coding toggle take effect (behavior-preserving by default).
-        effective_profile = results_view._effective_profile_for_result(result)
-        metric_displays = build_metric_displays(result, goal_profile=effective_profile)
-        metric_payloads = [metric_display_to_dict(m) for m in metric_displays]
-        summary = generate_summary(
-            result, profile=effective_profile, show_classification=load_config().show_classification
-        )
-
-        # Render vowel charts server-side via the shared visualizations
-        # module so the dashboard mirrors the standalone HTML report.
-        vowel_space_svg = render_vowel_space_svg(result) or None
-        vowel_bars_svg = render_vowel_bars_svg(result) or None
-
-        # Build ranges info for the frontend
-        ranges_data = {
-            name: results_view._serialize_range(rng)
-            for name, rng in results_view.FRONTEND_RANGES.items()
-        }
-
-        web_result_blob = {
-            "analysis": analysis_payload,
-            "analysis_settings": analysis_settings_payload(
-                config,
-                model=effective_model,
-                backend=effective_backend,
+        output = run_analysis_pipeline(
+            sound, config=config, profile=profile,
+            show_classification=user_config.show_classification,
+            analysis_settings=analysis_settings_payload(
+                config, model=effective_model, backend=effective_backend,
                 alignment_backend=requested_alignment_backend,
                 alignment_language=resolved_alignment_language,
             ),
-            "timeline": timeline.to_dict(),
-            "alignment": alignment_data.to_dict(),
-            "transcript": transcript_data,
-            "transcript_status": transcript_status,
-            "metrics": metric_payloads,
-            "metric_evidence": {
-                name: evidence.to_dict() for name, evidence in result.metric_evidence.items()
-            },
-            "evidence_status": build_evidence_status(metric_displays),
-            "summary": summary,
-            "ranges": ranges_data,
-            # The {low, high} band the user's resolved profile targets per
-            # lead metric (overrides applied) — what the Studio verdict and
-            # bay meters measure deltas against. None per metric when the
-            # profile targets nothing (tracking-only).
-            "target_directions": dict(effective_profile.target_directions),
-            "targets": {
-                "pitch": results_view._target_band(effective_profile, PITCH_METRIC),
-                "resonance": results_view._target_band(effective_profile, RESONANCE_METRIC),
-                "expressiveness": results_view._target_band(
-                    effective_profile, EXPRESSIVENESS_METRIC
-                ),
-            },
-            "vowel_space_svg": vowel_space_svg,
-            "vowel_bars_svg": vowel_bars_svg,
-        }
+            capabilities=PipelineCapabilities(),
+            transcript=transcript, transcript_status=transcript_status,
+            alignment_backend=requested_alignment_backend,
+            alignment_language=resolved_alignment_language,
+            resolve_speaker=resolve_speaker, progress=progress,
+        )
+        session_embedding = output.speaker_embedding
+        web_result_blob = output.report
 
         if session_embedding is not None:
             vector, model_name, model_version = session_embedding
@@ -1181,6 +936,8 @@ def _run_analysis(
 
         _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
 
+    except PipelineCancelledError:
+        return
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
         _mark_job_terminal(job_id, attempt=attempt, status="error", error=str(e))
     except Exception as e:

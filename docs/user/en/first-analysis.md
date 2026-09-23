@@ -12,36 +12,50 @@ end. For the *what do the numbers mean?* version, see
 
 ## Prerequisites
 
-- Vocal Analyzer running locally. The easiest path is
-  `make up` (Docker, all optional extras baked in) and opening
-  <http://localhost:8642>. The `make sync && make dev-serve` path works
-  too if you prefer `uv` directly; the `web` extra includes the
-  WebSocket runtime needed for live microphone feedback.
-- A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif`, prepared per
+- Vocal Analyzer open in your browser:
+  - **In the browser version**, open the app's web page. Nothing needs to
+    be installed. The first analysis downloads the analysis software
+    into the browser, which can take a minute on a slow connection;
+    later analyses reuse it, also without a network connection.
+  - **In the installed app**, start the local server. The easiest path is
+    `make up` (Docker, all optional extras baked in) and opening
+    <http://localhost:8642>. The `make sync && make dev-serve` path works
+    too if you prefer `uv` directly; the `web` extra includes the
+    WebSocket runtime needed for live microphone feedback.
+- A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif` (other formats,
+  such as `.flac` or `.m4a`, are not accepted), prepared per
   [Recording tips](/docs/recording-tips).
 
 ## Step 1 — upload a recording
 
-Click **Upload Audio** in the header (or drag a file onto the page). The
-upload limit is 500 MB; most speech recordings are well under 5 MB.
+Click **Upload recordings** on Home or **Upload audio file** in Studio,
+or drop a file on Home's **Drop recordings to analyze** area. In the
+installed app the upload limit is 500 MB; most speech recordings are
+well under 5 MB.
 
 A progress bar shows the status:
 
 - *Queued for analysis* — waiting for an analysis worker.
 - *Loading audio…*, *Extracting pitch, formants, HNR…*, *Building
   timeline data…* — pipeline progress.
-- *Transcribing with Whisper…* — optional transcription step if Whisper
-  is installed and transcription is enabled.
+- *Transcribing with Whisper…* — optional transcription step in the
+  installed app, if Whisper is installed. The browser version does not
+  transcribe.
 - *Complete* — results are ready.
 
-The web UI polls the backend every few seconds. For short recordings
-this finishes in a few seconds; for long recordings with transcription
-on it can take several minutes, especially on CPU-only hardware.
+For short recordings this finishes in a few seconds. In the installed
+app, long recordings with transcription can take several minutes,
+especially on CPU-only hardware.
 
-> **Note:** If the job stays in one progress state for more than 30
-> minutes, the backend watchdog flips it to **error** with a message
-> suggesting a shorter recording or a smaller Whisper model. The
+> **Note:** In the installed app, if the job stays in one progress state
+> for more than 30 minutes, the server marks it as **error** with a
+> message suggesting a shorter recording or a smaller Whisper model. The
 > dashboard surfaces that message directly.
+
+In the browser version, the analysis runs in the browser tab. Keep the
+tab open until it finishes. If you close the tab during an analysis,
+the recording is kept and appears as a failed analysis with a **Retry**
+button the next time you open the app.
 
 ## Step 2 — scan the dashboard
 

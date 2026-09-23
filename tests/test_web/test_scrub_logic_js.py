@@ -1,4 +1,4 @@
-"""Node-driven unit tests for scrub-logic.js (the transport scrubber's keyboard
+"""Node-driven unit tests for scrub-logic.ts (the transport scrubber's keyboard
 step/clamp math). Pins the seek behavior the role="slider" scrubber exposes to
 keyboard users: arrows nudge ±1 s (±5 s with Shift), Home/End jump to the
 bounds, every result is clamped to [0, duration], and a non-seek key returns
@@ -12,16 +12,16 @@ from pathlib import Path
 
 import pytest
 
-SCRUB_LOGIC_JS = Path("src/vocal_analyzer/web/static/scrub-logic.js")
+SCRUB_LOGIC_JS = Path("web/app/studio/scrub-logic.ts")
 
 HARNESS = r"""
 const fs = require('fs');
-const vm = require('vm');
+require(require.resolve('tsx/cjs', { paths: [process.cwd()] }));
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const S = globalThis.vaScrubLogic;
+const chartModule = require(require("path").resolve(p));
+const S = chartModule;
 const seek = S.seekTimeFromKey;
 
 // Arrow keys nudge ±1 s from the current time. Per the WAI-ARIA slider

@@ -1,4 +1,4 @@
-"""jsdom coverage for timeline.js' design-token colour resolution (#352).
+"""jsdom coverage for timeline.ts' design-token colour resolution (#352).
 
 The pure hex/parse helpers are node-tested in test_timeline_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised
@@ -55,9 +55,14 @@ def _require_dom_runtime() -> None:
 
 
 _HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const paths = process.argv.slice(2); // timeline-math, timeline
+const { pathToFileURL } = require('url');
+const [timelinePath] = process.argv.slice(2);
+
+(async () => {
+const { bundleModule } = await import(
+  pathToFileURL(process.cwd() + '/tests/web_golden/module-entry.mjs').href
+);
 
 const dom = new JSDOM(
   '<!doctype html><html><body></body></html>',
@@ -69,13 +74,11 @@ const { window } = dom;
 const warns = [];
 window.console.warn = (...a) => warns.push(a.map(String).join(' '));
 
-for (const p of paths) {
-  const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
-  window.document.body.appendChild(s);
-}
+const script = window.document.createElement('script');
+script.textContent = (await bundleModule(timelinePath, 'chartModule')).toString();
+window.document.body.appendChild(script);
 
-const TR = window.TimelineRenderer;
+const TR = window.chartModule.TimelineRenderer;
 const resolve = TR.resolveTokenRgba;
 
 const out = {};
@@ -103,6 +106,7 @@ out.warns = warns.slice();
 out.waveFallbackHeld = TR.TL.wave === waveFallback;
 
 console.log(JSON.stringify(out));
+})().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
 """
 
 
@@ -112,12 +116,9 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     harness.write_text(_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    scripts = [
-        STATIC_DIR / "timeline-math.js",
-        STATIC_DIR / "timeline.js",
-    ]
     result = subprocess.run(
-        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        ["node", str(harness), "web/app/studio/timeline.ts"],
+        cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=120,

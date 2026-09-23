@@ -1,5 +1,15 @@
 # syntax=docker/dockerfile:1.7
 
+# ---------- frontend ----------
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.ts tsconfig.json ./
+COPY web ./web
+COPY src/vocal_analyzer/web/static ./src/vocal_analyzer/web/static
+RUN npm run typecheck && npm run build
+
 # ---------- builder ----------
 FROM python:3.11-slim-bookworm AS builder
 ARG TARGETARCH
@@ -34,6 +44,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && uv sync --frozen --no-dev --no-editable --no-install-project $EXTRA_FLAGS
 
 COPY src ./src
+COPY --from=frontend /build/src/vocal_analyzer/web/build ./src/vocal_analyzer/web/build
 COPY benchmarks ./benchmarks
 COPY scripts/build_docs.py scripts/hatch_build.py ./scripts/
 COPY docs/user ./docs/user

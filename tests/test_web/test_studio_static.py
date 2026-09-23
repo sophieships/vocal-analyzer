@@ -1,18 +1,15 @@
-"""Static wiring coverage for the Studio detail pane (studio.js).
+"""Behaviour coverage for the Studio detail pane (web/app/studio/studio.ts).
 
-studio.js is DOM-heavy, so (per project convention) the contract-critical
-wiring is pinned as source assertions; the pure helpers live in
-studio-logic.js and are node-tested in test_studio_logic_js.py.
-
-The gender-coding pill's click is the one interaction driven through a real
-DOM (jsdom, like test_settings_static.py's capability harness): studio's old
-local el() silently ignored the ``on`` option, so the pill was inert on click
-— the shared vaDom.el made the handler live, and only a real dispatched click
-can prove it stays that way.
+The pure helpers live in studio-logic.ts and are node-tested in
+test_studio_logic_js.py. These tests render a take under jsdom and drive the
+gender-coding pill (a real dispatched click, since studio's old local el()
+once dropped the handler), the perception spectrum it gates, the .reveal
+entrance settling, and the resonance-unit preference.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -21,38 +18,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_web.test_app_js import _run_load_results_scenario
+
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
-
-
-def test_perception_spectrum_honors_the_gender_coding_toggle() -> None:
-    """Settings promises gender coding off means "raw values and your own
-    target band only" — and the masculine/androgynous/feminine spectrum IS
-    that overlay. The rows must be gated on codingOn (they used to render
-    from `ranges` unconditionally, so the toggle never touched them), with
-    the footnote saying where the target band still shows."""
-    source = (STATIC_DIR / "studio.js").read_text()
-
-    assert "if (codingOn && hasBands(ranges.pitch))" in source
-    assert "if (codingOn && hasBands(ranges.formant_dispersion))" in source
-    assert "Reference bands hidden" in source
-    assert "var spectrumFootnote = codingOn" in source
-
-
-def test_reveal_animation_settles_after_render() -> None:
-    """The .reveal entrance must not be able to freeze a block translucent
-    (the verdict repeatedly screenshotted stuck at partial opacity after
-    re-render/navigation). Every rendered .reveal block drops the class on
-    animationend, with a timeout fallback for the paths where the animation
-    is interrupted and the event never fires."""
-    source = (STATIC_DIR / "studio.js").read_text()
-
-    assert "function settleReveals(root)" in source
-    assert 'node.addEventListener("animationend", settle, { once: true })' in source
-    assert "setTimeout(settle, 900)" in source
-    assert source.count("settleReveals(document.getElementById(") == 3
+WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 
 def _require_dom_runtime() -> None:
@@ -82,14 +54,12 @@ def _require_dom_runtime() -> None:
         )
 
 
-# Boots studio.js under jsdom with a recording vaGenderPrefs stub, renders a
+# Loads studio.ts under jsdom with a recording genderPrefs stub, renders a
 # take, clicks the gender-coding pill, and reports what the click did: the
 # setSurface(surface, mode) call and the pill's state after the subscription
 # re-render. Fails loudly (exit 1) on any missing wiring.
 _PILL_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-const paths = process.argv.slice(2); // dom-helpers, descriptors, studio-logic, studio
 
 const dom = new JSDOM(
   '<!doctype html><html><body>'
@@ -99,14 +69,19 @@ const dom = new JSDOM(
   { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+const {prefs} = require(appDir + '/prefs.ts');
 
 // Recording stub for the shared per-surface gender-prefs resolver: effective()
 // serves the current flag, setSurface() records the write, flips the flag and
-// notifies (the optimistic-update contract of the real gender-prefs.js).
+// notifies (the optimistic-update contract of the real gender-prefs.ts).
 const state = { on: true };
 const calls = [];
 const subscribers = [];
-window.vaGenderPrefs = {
+Object.assign(genderPrefs, {
   effective: () => state.on,
   setSurface: (surface, mode) => {
     calls.push([surface, mode]);
@@ -115,27 +90,41 @@ window.vaGenderPrefs = {
     return Promise.resolve();
   },
   subscribe: (fn) => subscribers.push(fn),
-};
+});
 
-for (const p of paths) {
-  const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
-  window.document.body.appendChild(s);
-}
+const {studio} = require(appDir + '/studio/studio.ts');
 
 const metric = (key, label, value, unit) => ({
   key, label, category: 'primary', value, unit,
   formatted_value: value + ' ' + unit, classification: 'feminine',
   tooltip: '', extras: {},
 });
-window.VocalAnalyzerStudio.render({
+studio.render({
   metrics: [
     metric('f0', 'Median pitch', 200, 'Hz'),
     metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
   ],
-  ranges: {},
+  ranges: {
+    pitch: {masculine: {low: 85, high: 145}, androgynous: {low: 145, high: 175},
+      feminine: {low: 175, high: 255}},
+    formant_dispersion: {masculine: {low: 950, high: 1080}, androgynous: {low: 1080, high: 1160},
+      feminine: {low: 1160, high: 1300}},
+  },
   targets: {},
 });
+
+const view = () => ({
+  spectrumTracks: window.document.querySelectorAll('#studio-top .spec').length,
+  text: window.document.getElementById('studio-top').textContent,
+});
+const reveals = (id) => window.document.querySelectorAll('#' + id + ' .reveal').length;
+const topRevealsBeforeAnimationEnd = reveals('studio-top');
+window.document.querySelectorAll('#studio-top .reveal').forEach((node) => {
+  node.dispatchEvent(new window.Event('animationend'));
+});
+const topRevealsAfterAnimationEnd = reveals('studio-top');
+const bayRevealsBeforeTimeout = reveals('studio-bays');
+const viewOn = view();
 
 const pillOn = window.document.querySelector('#studio-top button[role="switch"]');
 if (!pillOn) throw new Error('gender-coding pill not rendered');
@@ -147,38 +136,34 @@ const before = {
 pillOn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 
 const pillAfter = window.document.querySelector('#studio-top button[role="switch"]');
-console.log(JSON.stringify({
-  before,
-  calls,
-  after: pillAfter
-    ? { checked: pillAfter.getAttribute('aria-checked'), text: pillAfter.textContent }
-    : null,
-}));
+const viewOff = view();
+setTimeout(() => {
+  console.log(JSON.stringify({
+    before,
+    calls,
+    after: pillAfter
+      ? { checked: pillAfter.getAttribute('aria-checked'), text: pillAfter.textContent }
+      : null,
+    viewOn,
+    viewOff,
+    topRevealsBeforeAnimationEnd,
+    topRevealsAfterAnimationEnd,
+    bayRevealsBeforeTimeout,
+    revealsAfterTimeout: reveals('studio-top') + reveals('studio-bays'),
+  }));
+}, 950);
 """
 
 
-def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) -> None:
-    """Clicking the pill must fire toggleGenderCoding → setSurface('studio', …).
-
-    This was a latent bug: studio's old local el() had no ``on`` branch, so the
-    pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
-    silently dropped its click handler and was inert. The shared vaDom.el wired
-    it live — this drives a real jsdom click to pin that behavior, including
-    the subscription re-render flipping the pill to its new state.
-    """
+@pytest.fixture(scope="module")
+def pill_run(tmp_path_factory: pytest.TempPathFactory) -> dict:
     _require_dom_runtime()
-    harness = tmp_path / "harness.cjs"
+    harness = tmp_path_factory.mktemp("studio_pill") / "harness.cjs"
     harness.write_text(_PILL_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    scripts = [
-        STATIC_DIR / "dom-helpers.js",
-        STATIC_DIR / "descriptors.js",
-        STATIC_DIR / "studio-logic.js",
-        STATIC_DIR / "studio.js",
-    ]
     result = subprocess.run(
-        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -186,7 +171,19 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
         check=False,
     )
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
-    out = json.loads(result.stdout.strip())
+    return json.loads(result.stdout.strip())
+
+
+def test_gender_pill_click_writes_the_studio_surface_override(pill_run: dict) -> None:
+    """Clicking the pill must fire toggleGenderCoding → setSurface('studio', …).
+
+    This was a latent bug: studio's old local el() had no ``on`` branch, so the
+    pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
+    silently dropped its click handler and was inert. The shared el() wired
+    it live — this drives a real jsdom click to pin that behavior, including
+    the subscription re-render flipping the pill to its new state.
+    """
+    out = pill_run
 
     # Rendered on: the switch reflects the effective flag.
     assert out["before"]["checked"] == "true"
@@ -201,16 +198,39 @@ def test_gender_pill_click_writes_the_studio_surface_override(tmp_path: Path) ->
     assert "off" in out["after"]["text"]
 
 
-# Boots studio.js under jsdom with a mutable resonance-unit pref, renders a
-# dispersion headline, flips the unit and fires the vaPrefs subscriber, then
+def test_perception_spectrum_honors_the_gender_coding_toggle(pill_run: dict) -> None:
+    """Gender coding off means raw values and the user's own target band
+    only: the masculine/androgynous/feminine spectrum rows disappear and the
+    footnote says where the target band still shows."""
+    out = pill_run
+
+    assert out["viewOn"]["spectrumTracks"] == 2
+    assert "Reference overlay, not a verdict" in out["viewOn"]["text"]
+    assert out["viewOff"]["spectrumTracks"] == 0
+    assert (
+        "Reference bands hidden — your own target band still shows on the meters below."
+        in out["viewOff"]["text"]
+    )
+
+
+def test_reveal_animation_settles_after_render(pill_run: dict) -> None:
+    """A rendered .reveal block drops the class on animationend, and after a
+    timeout when the event never fires, so no block stays translucent."""
+    out = pill_run
+
+    assert out["topRevealsBeforeAnimationEnd"] > 0
+    assert out["topRevealsAfterAnimationEnd"] == 0
+    assert out["bayRevealsBeforeTimeout"] > 0
+    assert out["revealsAfterTimeout"] == 0
+
+
+# Loads studio.ts under jsdom with a mutable resonance-unit pref, renders a
+# dispersion headline, flips the unit and fires the prefs subscriber, then
 # fires it again with the SAME unit — reporting the headline text at each step
 # and whether a guard-marker survived the same-unit notify (proving the
 # lastResonanceUnit guard short-circuits the re-render).
 _RESONANCE_UNIT_HARNESS = r"""
-const fs = require('fs');
 const { JSDOM } = require('jsdom');
-// paths: dom-helpers, descriptors, settings-logic, studio-logic, studio
-const paths = process.argv.slice(2);
 
 const dom = new JSDOM(
   '<!doctype html><html><body>'
@@ -220,33 +240,34 @@ const dom = new JSDOM(
   { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+const {prefs} = require(appDir + '/prefs.ts');
 
 // Mutable resonance-unit pref + a manual subscriber list (the shared prefs
 // store contract: get() returns the cached prefs, subscribe(fn) registers a
-// change listener). studio.js subscribes at load and re-renders on a unit flip.
+// change listener). studio.ts subscribes at load and re-renders on a unit flip.
 const prefState = { unit: 'vtl_cm' };
 const prefsSubs = [];
-window.vaPrefs = {
+Object.assign(prefs, {
   get: () => ({ display: { resonance_unit: prefState.unit } }),
   subscribe: (fn) => { prefsSubs.push(fn); return () => {}; },
-};
+});
 function firePrefs() { prefsSubs.slice().forEach((fn) => fn()); }
 
 // Gender coding holds ON and unchanging so it never triggers its own re-render.
-window.vaGenderPrefs = { effective: () => true, subscribe: () => () => {} };
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
 
-for (const p of paths) {
-  const s = window.document.createElement('script');
-  s.textContent = fs.readFileSync(p, 'utf8');
-  window.document.body.appendChild(s);
-}
+const {studio} = require(appDir + '/studio/studio.ts');
 
 const metric = (key, label, value, unit) => ({
   key, label, category: 'primary', value, unit,
   formatted_value: value + ' ' + unit, classification: 'feminine',
   tooltip: '', extras: {},
 });
-window.VocalAnalyzerStudio.render({
+studio.render({
   metrics: [
     metric('f0', 'Median pitch', 200, 'Hz'),
     metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
@@ -278,11 +299,11 @@ console.log(JSON.stringify({ initial, afterFlip, markerSurvived }));
 def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     tmp_path: Path,
 ) -> None:
-    """studio.js honors display.resonance_unit and guards its re-render.
+    """studio.ts honors display.resonance_unit and guards its re-render.
 
-    keyNumber renders the formant-dispersion headline through vaSettingsLogic:
+    keyNumber renders the formant-dispersion headline through settings-logic.ts:
     1200 Hz shows as 14.6 cm under vtl_cm. A live unit flip (a Settings display
-    change, delivered via the shared vaPrefs notification) re-renders the take
+    change, delivered via the shared prefs notification) re-renders the take
     so the headline swaps to 1200 Hz — but the lastResonanceUnit guard must
     stop the SAME shared notification (fired for unrelated prefs / gender flips)
     from looping or double-rendering: a same-unit notify leaves the rendered
@@ -293,15 +314,8 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     harness.write_text(_RESONANCE_UNIT_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    scripts = [
-        STATIC_DIR / "dom-helpers.js",
-        STATIC_DIR / "descriptors.js",
-        STATIC_DIR / "settings-logic.js",
-        STATIC_DIR / "studio-logic.js",
-        STATIC_DIR / "studio.js",
-    ]
     result = subprocess.run(
-        ["node", str(harness), *[str(REPO_ROOT / s) for s in scripts]],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -325,3 +339,134 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
         "guard is not short-circuiting the re-render"
     )
 
+
+# Renders reports produced by the browser build's Python entry point
+# (web/browser-runtime/browser_entry.py) through studio.ts under jsdom and
+# prints the text of the patch-bay host for each.
+_BROWSER_REPORT_HARNESS = r"""
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+
+const dom = new JSDOM(
+  '<!doctype html><html><body>'
+    + '<div id="studio-top"></div><div id="studio-bays"></div>'
+    + '<div id="vowel-charts-grid"></div>'
+    + '</body></html>',
+  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+);
+const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
+const {studio} = require(appDir + '/studio/studio.ts');
+
+const out = {};
+for (const [name, path] of Object.entries(JSON.parse(process.argv[2]))) {
+  studio.render(JSON.parse(fs.readFileSync(path, 'utf-8')));
+  const notMeasured = window.document.querySelector('#studio-bays [data-block="not_measured"]');
+  out[name] = {
+    bays: window.document.getElementById('studio-bays').textContent,
+    notMeasured: notMeasured ? notMeasured.textContent : null,
+  };
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> Path:
+    """Analyze ``sound`` through the browser entry point with a speaker reference set."""
+    spec = importlib.util.spec_from_file_location(
+        "browser_entry", REPO_ROOT / "web" / "browser-runtime" / "browser_entry.py"
+    )
+    assert spec is not None and spec.loader is not None
+    browser_entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(browser_entry)
+    audio = tmp_path / "take.wav"
+    sound.scale_peak(0.5)
+    sound.save(str(audio), "WAV")
+    request = {
+        "path": str(audio),
+        "settings": {"speaker_reference": "me"},
+        "config": {
+            "goal_profile": "feminine_reference",
+            "whisper_model": "base",
+            "whisper_backend": "auto",
+        },
+        "preferences": {},
+        "speakerUnavailableReason": speaker_unavailable_reason,
+    }
+    response = json.loads(
+        browser_entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+    )
+    report = tmp_path / f"{speaker_unavailable_reason}.json"
+    report.write_text(json.dumps(response["report"]), encoding="utf-8")
+    return report
+
+
+def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
+    tmp_path: Path, sine_200hz
+) -> None:
+    """A browser report without a speaker model explains why there is no similarity.
+
+    The browser build ships no speaker model (#630, #633), so a take analyzed
+    with a speaker reference comes back ``model_not_installed``. Studio must
+    say plainly that speaker similarity is not part of the browser version and
+    must not point at an install or download step. Other unavailable reasons
+    (here the native ``model_not_downloaded``) keep rendering nothing.
+    """
+    _require_dom_runtime()
+    reports = {
+        "browser": str(_browser_report(tmp_path, sine_200hz, "model_not_installed")),
+        "native_reason": str(_browser_report(tmp_path, sine_200hz, "model_not_downloaded")),
+    }
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(_BROWSER_REPORT_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    result = subprocess.run(
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            json.dumps(reports),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    out = json.loads(result.stdout.strip())
+
+    assert out["browser"]["notMeasured"] is not None, "no 'Not measured' section rendered"
+    assert (
+        "Speaker similarity — not part of the browser version yet" in out["browser"]["notMeasured"]
+    )
+    bays = out["browser"]["bays"].lower()
+    assert "install" not in bays and "download" not in bays
+
+    assert out["native_reason"]["notMeasured"] is None
+
+
+@pytest.mark.requires_node
+def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, sine_200hz) -> None:
+    """The browser version has no transcription, so its reports must not warn about it (#641)."""
+    report = json.loads(
+        _browser_report(tmp_path, sine_200hz, "model_not_installed").read_text(encoding="utf-8")
+    )
+
+    result = _run_load_results_scenario(
+        {
+            "buildSummaryThrows": False,
+            "transcriptStatus": report["transcript_status"],
+            "transcript": report["transcript"],
+        }
+    )
+
+    assert result["statusMessages"] == []

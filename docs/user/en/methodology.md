@@ -84,6 +84,7 @@ below are the plain-language expansions users see.
 | `no_reference`                   | No enrolled reference is available for the selected name.                                                         |
 | `onnxruntime_not_available`      | Neural extra (`uv sync --extra neural`) is not installed.                                                         |
 | `model_not_downloaded`           | The speaker-embedding model file is not present locally.                                                          |
+| `model_not_installed`            | The browser version does not include speaker similarity yet; the speaker model is not shipped with it.            |
 | `model_integrity_mismatch`       | The speaker-embedding model file did not match the expected checksum.                                             |
 | `audio_too_short`                | Recording is shorter than the minimum duration the similarity pipeline can use.                                   |
 | `embedding_model_mismatch`       | The enrolled reference used a different embedding model than the current build.                                  |

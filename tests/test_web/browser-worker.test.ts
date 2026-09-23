@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ApplicationError } from '../../web/app/application/contracts';
+import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
+import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
+
+class FakeWorker implements WorkerPort {
+  onmessage: WorkerPort['onmessage'] = null;
+  onerror: WorkerPort['onerror'] = null;
+  onmessageerror: WorkerPort['onmessageerror'] = null;
+  terminated = false;
+  messages: any[] = [];
+  postMessage(message: unknown, transfer?: Transferable[]) {
+    this.messages.push(structuredClone(message, { transfer }));
+  }
+  terminate() { this.terminated = true; }
+  event(event: Record<string, unknown>) {
+    const { request } = this.messages.at(-1);
+    this.onmessage?.({ data: { version: 1, jobId: request.jobId, requestId: request.requestId, generation: request.generation, ...event } } as MessageEvent);
+  }
+}
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+const report = {
+  analysis: {
+    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
+    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
+    formants: {}, harmonicity: { mean_hnr_db: null },
+  },
+};
+function task(jobId: string): AnalysisTask {
+  return {
+    jobId, requestId: `request-${jobId}`, generation: 1,
+    file: new File(['source'], 'voice.wav', { type: 'audio/wav' }), settings: {},
+    preferences: { schema_version: 2 },
+    config: { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,
+      supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' },
+  };
+}
+function setup() {
+  const workers: FakeWorker[] = [];
+  const runtime = new BrowserAnalysisRuntime({ manifestUrl: 'https://example.test/runtime/manifest.json', createWorker: () => {
+    const worker = new FakeWorker(); workers.push(worker); return worker;
+  } });
+  return { runtime, workers };
+}
+const cancelled = (error: unknown) => error instanceof ApplicationError && error.code === 'CANCELLED';
+
+test('serializes analyses and transfers disposable bytes while preserving source input', async () => {
+  const { runtime, workers } = setup();
+  const first = task('one');
+  const a = runtime.analyze(first);
+  const b = runtime.analyze(task('two'));
+  await flush();
+  assert.equal(workers[0].messages.length, 1);
+  assert.equal(await first.file.text(), 'source');
+  assert.equal(new TextDecoder().decode(workers[0].messages[0].bytes), 'source');
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  assert.deepEqual(await a, report);
+  await flush();
+  assert.equal(workers[0].messages.length, 2);
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await b;
+  runtime.dispose();
+});
+
+test('cancel/retry recreates worker and rejects stale delivery even with same store generation', async () => {
+  const { runtime, workers } = setup();
+  const a = runtime.analyze(task('one'));
+  const rejected = assert.rejects(a, cancelled);
+  await flush();
+  const staleHandler = workers[0].onmessage!;
+  const staleRequest = workers[0].messages[0].request;
+  runtime.cancel('one');
+  await rejected;
+  assert.equal(workers[0].terminated, true);
+  const b = runtime.analyze(task('one'));
+  await flush();
+  staleHandler({ data: { ...staleRequest, type: 'result', result: report, artifacts: [] } } as MessageEvent);
+  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  assert.deepEqual(await b, report);
+  runtime.dispose();
+});
+
+test('crashed workers fail active jobs and queued work restarts lazily', async () => {
+  const { runtime, workers } = setup();
+  const a = runtime.analyze(task('one'));
+  const rejected = assert.rejects(a, /crashed/);
+  const b = runtime.analyze(task('two'));
+  await flush();
+  workers[0].onerror!({ message: 'worker crashed' } as ErrorEvent);
+  await rejected;
+  await flush();
+  assert.equal(workers[0].terminated, true);
+  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  await b;
+  workers[1].onerror!({ message: 'idle crash' } as ErrorEvent);
+  const c = runtime.analyze(task('three'));
+  await flush();
+  assert.equal(workers.length, 3);
+  workers[2].event({ type: 'result', result: report, artifacts: [] });
+  await c;
+  runtime.dispose();
+});
+
+test('live reservation waits for active analysis and holds queued batch until released', async () => {
+  const { runtime, workers } = setup();
+  const a = runtime.analyze(task('one'));
+  const lease = runtime.reserveLive();
+  const b = runtime.analyze(task('two'));
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await a;
+  const live = await lease;
+  assert.equal(workers[0].messages.length, 1);
+  live.release();
+  live.release();
+  await flush();
+  assert.equal(workers.length, 2);
+  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  await b;
+  runtime.dispose();
+});
+
+test('queued cancellation removes input before dispatch and abort signals terminate active work', async () => {
+  const { runtime, workers } = setup();
+  const controller = new AbortController();
+  const a = runtime.analyze(task('one'), undefined, controller.signal);
+  const b = runtime.analyze(task('two'));
+  const rejectedA = assert.rejects(a, cancelled);
+  const rejectedB = assert.rejects(b, cancelled);
+  runtime.cancel('two');
+  await rejectedB;
+  await flush();
+  controller.abort();
+  await rejectedA;
+  assert.equal(workers.length, 1);
+  assert.equal(workers[0].messages.length, 1);
+  runtime.dispose();
+});
+
+test('malformed responses fail the job and clear worker-owned references', async () => {
+  const { runtime, workers } = setup();
+  const result = runtime.analyze(task('one'));
+  const rejected = assert.rejects(result, /Invalid WorkerEvent/);
+  await flush();
+  workers[0].event({ type: 'result', result: { broken: true }, artifacts: [] });
+  await rejected;
+  assert.equal(workers[0].terminated, true);
+  runtime.dispose();
+});
+
+test('queued live reservation can be cancelled without interrupting the active batch', async () => {
+  const { runtime, workers } = setup();
+  const result = runtime.analyze(task('one'));
+  const abort = new AbortController();
+  const lease = runtime.reserveLive(abort.signal);
+  const rejected = assert.rejects(lease, cancelled);
+  abort.abort();
+  await rejected;
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await result;
+  assert.equal(workers[0].terminated, false);
+  assert.equal(workers[0].onmessage, null);
+  runtime.dispose();
+});
+
+test('live reservations made while the worker is leased wait their turn; an aborted one is withdrawn', async () => {
+  const { runtime, workers } = setup();
+  const first = await runtime.reserveLive();
+  const abort = new AbortController();
+  const withdrawn = runtime.reserveLive(abort.signal);
+  const rejected = assert.rejects(withdrawn, cancelled);
+  let granted = false;
+  const second = runtime.reserveLive().then(lease => { granted = true; return lease; });
+  abort.abort();
+  await rejected;
+  await flush();
+  assert.equal(granted, false);
+  first.release();
+  const lease = await second;
+  assert.equal(workers.length, 2);
+  assert.equal(lease.worker, workers[1]);
+  lease.release();
+  runtime.dispose();
+});
+
+test('incompatible runtime fails before fetching or executing application assets', async () => {
+  const { getRuntime } = await import('../../web/app/worker/runtime');
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return Response.json({
+      schema_version: 1, runtime_id: 'incompatible',
+      versions: { pyodide: '0.1', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' },
+      pyodide: { index_url: 'pyodide/', files: [asset('pyodide/pyodide.mjs')] },
+      parselmouth: asset('parselmouth.whl'),
+      application: { ...asset('application.zip'), source_revision: 'test', worker_protocol_version: 1 },
+      source: asset('source.tar.gz'), build_record: asset('build.json'),
+    });
+  };
+  try {
+    await assert.rejects(getRuntime('https://example.test/manifest.json'), error => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE');
+    assert.deepEqual(calls, ['https://example.test/manifest.json']);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
+  const { build } = await import('esbuild');
+  const { runInNewContext } = await import('node:vm');
+  const bundled = await build({
+    entryPoints: ['web/app/worker/acoustic.worker.ts'], bundle: true, write: false,
+    format: 'iife', logLevel: 'silent', plugins: [{
+      name: 'runtime-test', setup(builder) {
+        builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
+        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;' }));
+      },
+    }],
+  });
+  const events: any[] = [];
+  const files = new Map<string, Uint8Array>();
+  const globals = new Map<string, unknown>();
+  let finishCleanup: (() => void) | undefined;
+  const context: Record<string, any> = {
+    ArrayBuffer, Uint8Array, URL, crypto,
+    testPython: {
+      FS: { writeFile: (name: string, value: Uint8Array) => files.set(name, value), unlink: (name: string) => files.delete(name) },
+      globals,
+      runPythonAsync: async (code: string) => code.includes('gc.collect')
+        ? new Promise<void>(resolve => { finishCleanup = resolve; }) : JSON.stringify({ report }),
+    },
+    postMessage: (event: unknown) => events.push(event),
+  };
+  runInNewContext(bundled.outputFiles[0].text, context);
+  const send = (id: string) => {
+    const { file, ...input } = task(id);
+    context.onmessage({ data: { request: { ...input, version: 1, type: 'analyze', filename: file.name,
+      audio: { id, kind: 'audio', byteLength: 6 } }, bytes: new ArrayBuffer(6), manifestUrl: 'https://example.test/runtime.json' } });
+  };
+  send('first');
+  await flush();
+  assert.ok(finishCleanup);
+  assert.equal(events.filter(event => event.type === 'result').length, 0);
+  assert.equal(files.size, 0);
+  assert.equal(globals.size, 0);
+  finishCleanup();
+  await flush();
+  assert.equal(events.filter(event => event.type === 'result').length, 1);
+  send('second');
+  await flush();
+  finishCleanup!();
+  await flush();
+  assert.equal(events.filter(event => event.type === 'error').length, 0);
+  assert.equal(events.filter(event => event.type === 'result').length, 2);
+});
+
+test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {
+  const { asPipelineEmbedding, SPEAKER_IDENTITY } = await import('../../web/app/inference/speaker-identity');
+  const embedding = asPipelineEmbedding({ schema_version: 2, ...SPEAKER_IDENTITY,
+    embedding: [1, ...Array(255).fill(0)] });
+  const { runtime, workers } = setup();
+  const input = { ...task('speaker'), speakerEmbedding: embedding, referenceEmbedding: embedding,
+    speakerUnavailableReason: 'model_not_installed',
+    modelProvenance: [{ id: SPEAKER_IDENTITY.model_name, version: SPEAKER_IDENTITY.model_version,
+      sha256: SPEAKER_IDENTITY.artifact_sha256 }] };
+  const result = runtime.analyze(input);
+  await flush();
+  const sent = workers[0].messages[0].request;
+  assert.deepEqual(sent.speakerEmbedding, embedding);
+  assert.deepEqual(sent.referenceEmbedding, embedding);
+  assert.equal(sent.speakerUnavailableReason, 'model_not_installed');
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await result;
+  const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] as [number[], string, string] };
+  await assert.rejects(runtime.analyze(malformed), error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');
+  assert.equal(workers[0].messages.length, 1);
+  runtime.dispose();
+});

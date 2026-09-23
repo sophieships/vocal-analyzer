@@ -1,4 +1,4 @@
-"""Node-driven unit tests for auth-fetch.js (the shared-secret header wrapper).
+"""Node-driven unit tests for auth-fetch.ts (the shared-secret header wrapper).
 
 Covers the pure request/header decisions and the fetch wrapper's behaviour
 against a fake window + localStorage, without a DOM. Skips without node.
@@ -11,16 +11,13 @@ from pathlib import Path
 
 import pytest
 
-AUTH_FETCH_JS = Path("src/vocal_analyzer/web/static/auth-fetch.js")
+AUTH_FETCH_JS = Path("web/app/auth-fetch.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
+const { resolve: resolvePath } = require('path');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
-global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const A = globalThis.vaAuthFetch;
+const A = require(resolvePath(p));
 
 // ── isMutatingApiRequest ────────────────────────────────────────────────────
 ['POST', 'PUT', 'PATCH', 'DELETE'].forEach((m) => {
@@ -74,44 +71,44 @@ assert.strictEqual(A.getKey(w), null, 'blank clears the key');
 const throwing = { localStorage: { getItem() { throw new Error('nope'); } } };
 assert.strictEqual(A.getKey(throwing), null, 'throwing store -> null');
 
-// ── install: wraps fetch, attaches header only on mutating api + key present ─
-function installedWin(key) {
+// ── authorizedFetch: attaches header only on mutating API requests with a key ─
+function authorizedWin(key) {
   const calls = [];
   const w = fakeWin();
   if (key) A.setKey(w, key);
   w.fetch = function (input, init) { calls.push({ input, init }); return 'RESP'; };
-  A.install(w);
+  w.fetch = A.authorizedFetch(w.fetch, w);
   return { w, calls };
 }
 
 // with a key: mutating api request gets the header
-let env = installedWin('topsecret');
+let env = authorizedWin('topsecret');
 assert.strictEqual(env.w.fetch('/api/v1/jobs', { method: 'POST' }), 'RESP', 'passes result');
 assert.strictEqual(env.calls[0].init.headers['X-Vocal-Auth'], 'topsecret');
 
 // with a key: GET is left untouched (no header, original init object passed)
-env = installedWin('topsecret');
+env = authorizedWin('topsecret');
 const getInit = { method: 'GET' };
 env.w.fetch('/api/v1/sessions', getInit);
 assert.strictEqual(env.calls[0].init, getInit, 'GET init passed unchanged (same reference)');
 
 // with a key: non-api mutation untouched
-env = installedWin('topsecret');
+env = authorizedWin('topsecret');
 env.w.fetch('/upload', { method: 'POST' });
 assert.ok(!env.calls[0].init.headers || !env.calls[0].init.headers['X-Vocal-Auth'],
   'non-api POST gets no auth header');
 
 // without a key: mutating api request is left as-is (localhost zero-config)
-env = installedWin(null);
+env = authorizedWin(null);
 const noKeyInit = { method: 'POST' };
 env.w.fetch('/api/v1/jobs', noKeyInit);
 assert.strictEqual(env.calls[0].init, noKeyInit, 'no key -> init passed unchanged');
 
-// install is idempotent (no double wrap)
-env = installedWin('topsecret');
+// Creating another authorized wrapper preserves the existing fetch.
+env = authorizedWin('topsecret');
 const wrapped = env.w.fetch;
-A.install(env.w);
-assert.strictEqual(env.w.fetch, wrapped, 'second install is a no-op');
+A.authorizedFetch(env.w.fetch, env.w);
+assert.strictEqual(env.w.fetch, wrapped, 'wrapper creation leaves the supplied fetch unchanged');
 
 // ── authErrorMessage: one shared message, auth statuses only ────────────────
 const msg401 = A.authErrorMessage(401);
@@ -133,7 +130,7 @@ def test_auth_fetch(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(AUTH_FETCH_JS)],
+        ["node", "--import", "tsx", str(harness), str(AUTH_FETCH_JS)],
         capture_output=True,
         text=True,
         timeout=60,

@@ -66,9 +66,9 @@ overlays and the percentage-of-band positioning go away.
 
 ## Changing the active profile
 
-Today, the profile is set at analysis time via the CLI config file
-or the web form. The dashboard does not have a live profile-switcher
-UI in v1 — changing profile requires a rerun of the analysis with
+Today, the profile is set on the **Settings** page (in the installed
+app, also through the CLI config file). The dashboard does not have a
+live profile-switcher UI in v1 — changing profile requires a rerun of the analysis with
 the new profile selected. See
 [Configuration](/docs/configuration) for where the `goal_profile`
 setting lives.

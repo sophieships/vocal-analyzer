@@ -48,6 +48,9 @@ tmp/
 # Audio test files (keep repo clean)
 *.wav
 *.mp3
+# Committed MP3 fixtures for the browser parity harness (spikes/fixtures/README.md)
+!spikes/fixtures/cmu-slt-a0001-mono.mp3
+!spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3
 *.flac
 *.ogg
 *.m4a
@@ -59,6 +62,8 @@ tmp/
 !tests/fixtures/web/**/*.json
 # The PWA manifest is a committed static asset, not analysis output.
 !src/vocal_analyzer/web/static/manifest.json
+# Release evidence records are committed, not analysis output.
+!docs/deploy/evidence/*.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/
@@ -92,9 +97,8 @@ benchmarks/perf/fixtures/*.aiff
 # Mismatch artifact written by the DOM golden harness on failure
 tests/fixtures/web/*_actual.html
 
-# Front-end build (Tailwind CSS pipeline). The compiled bundle is committed so
-# the running app stays buildless; only node_modules is ignored. These rules
-# override the broad `dist/` and `*.json` ignores above.
+# Front-end dependencies and generated Vite output are ignored. Tailwind CSS
+# remains committed; these rules override the broad ignores above.
 node_modules/
 !package.json
 !package-lock.json
@@ -102,3 +106,9 @@ node_modules/
 !src/vocal_analyzer/web/static/dist/*.css
 
 /src/vocal_analyzer/web/docs/
+
+!tsconfig.json
+# Generated application boundary schema.
+!web/app/application/schema.json
+
+!web/app/application/catalog.json

@@ -17,6 +17,10 @@ acoustic result. These layers are optional timing aids:
 - **Vowels** are the subset of phone intervals that can feed the
   per-vowel formant path.
 
+Alignment layers are available only in the installed app. The browser
+version does not transcribe or align, so its results have no word,
+phone or aligned vowel layers.
+
 The acoustic measurements still come from Praat/Parselmouth. Alignment
 layers only say where to look in time; they do not replace the acoustic
 extractors.

@@ -1,0 +1,149 @@
+{
+  "_comment": "Same entries as home_capped.json. The user expands the full list, leaves Home and comes back: Home reopens with the capped list.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "sess-a",
+          "timestamp": "2026-01-02T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "oldest-session.wav",
+          "headlines": {
+            "f0": 175
+          }
+        },
+        {
+          "id": "sess-b",
+          "timestamp": "2026-01-04T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "mid-session.wav",
+          "headlines": {
+            "f0": 178
+          }
+        },
+        {
+          "id": "sess-c",
+          "timestamp": "2026-01-06T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "newer-session.wav",
+          "headlines": {
+            "f0": 181
+          }
+        },
+        {
+          "id": "sess-d",
+          "timestamp": "2026-01-08T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "newest-session.wav",
+          "headlines": {
+            "f0": 184
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      },
+      "target_directions": {}
+    },
+    "practiceRecords": {
+      "items": [
+        {
+          "id": "prac-1",
+          "timestamp": "2026-01-01T10:00:00Z",
+          "duration_seconds": 30,
+          "exercise": "Take 1",
+          "percent_in_target": 51,
+          "median_pitch_hz": 181,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "prac-3",
+          "timestamp": "2026-01-03T10:00:00Z",
+          "duration_seconds": 30,
+          "exercise": "Take 3",
+          "percent_in_target": 53,
+          "median_pitch_hz": 183,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "prac-5",
+          "timestamp": "2026-01-05T10:00:00Z",
+          "duration_seconds": 30,
+          "exercise": "Take 5",
+          "percent_in_target": 55,
+          "median_pitch_hz": 185,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "prac-7",
+          "timestamp": "2026-01-07T10:00:00Z",
+          "duration_seconds": 30,
+          "exercise": "Take 7",
+          "percent_in_target": 57,
+          "median_pitch_hz": 187,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "click": "[data-block='recordings'] button.nav-link[aria-expanded='false']"
+    },
+    {
+      "hash": "practice"
+    },
+    {
+      "hash": "home"
+    }
+  ]
+}

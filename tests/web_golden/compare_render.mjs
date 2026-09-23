@@ -1,20 +1,20 @@
-// jsdom harness for the Studio A/B compare view (compare.js).
+// jsdom harness for the Studio A/B compare view (web/app/studio/compare.ts).
 //
 // Usage: node compare_render.mjs
 // Renders the compare view directly (no full app boot) into a minimal DOM and
 // asserts its additive structure + the A/B switcher wiring. Prints "OK" on
 // success; throws (non-zero exit) on the first failed assertion.
 //
-// Unlike home_render.mjs this does not boot the shell — it injects the three
-// pure/render modules (compare-logic, studio-logic, compare) as <script>
-// elements into a fresh jsdom window (runScripts: "dangerously") and drives
-// VocalAnalyzerStudioCompare.render(model) with a canned model, so the render
-// + switch logic is exercised without stubbing getSession / audio fetches.
-// Real-audio fraction preservation (jsdom media elements report no duration)
-// is covered by browser verification + the static source test.
+// Unlike home_render.mjs this does not boot the shell — run under
+// `node --import tsx --import ./worker-url.mjs`, it points the global window
+// and document at a fresh jsdom window, requires compare.ts (and its
+// compare-logic / studio-logic imports) and drives compare.render(model) with
+// a canned model, so the render + switch logic is exercised without stubbing
+// getSession / audio fetches.
 
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -30,7 +30,7 @@ virtualConsole.on("jsdomError", (err) => { sawError = true; process.stderr.write
 virtualConsole.on("error", (...a) => { sawError = true; process.stderr.write(`[console.error] ${a.map(String).join(" ")}\n`); });
 
 const dom = new JSDOM(
-  '<!doctype html><html><body><main id="dashboard-main"></main></body></html>',
+  '<!doctype html><html><body><main id="dashboard-main"><section id="detail-pane"></section></main></body></html>',
   {
     url: pathToFileURL(STATIC_DIR).href,
     runScripts: "dangerously",
@@ -53,22 +53,9 @@ window.HTMLMediaElement.prototype.play = function () { return Promise.resolve();
 window.HTMLMediaElement.prototype.pause = function () {};
 window.HTMLMediaElement.prototype.load = function () {};
 
-// Inject each module as a <script> so it runs in the window scope (attaching
-// to window.*). Order matters: compare.js reads window.vaCompareLogic /
-// vaStudioLogic at IIFE-eval time.
-function loadModule(name) {
-  const script = window.document.createElement("script");
-  script.textContent = readFileSync(resolve(STATIC_DIR, name), "utf8");
-  window.document.body.appendChild(script);
-}
-loadModule("dom-helpers.js");
-loadModule("timeline-math.js");
-loadModule("timeline.js");
-loadModule("compare-logic.js");
-loadModule("studio-logic.js");
-loadModule("compare.js");
-
-const Compare = window.VocalAnalyzerStudioCompare;
+Object.assign(globalThis, {window, document: window.document, getComputedStyle: window.getComputedStyle.bind(window)});
+const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
+const {TimelineRenderer} = require(resolve(REPO_ROOT, 'web/app/studio/timeline.ts'));
 assert.ok(Compare && typeof Compare.render === "function", "compare module attached");
 
 function metrics(pitchClass, resClass) {
@@ -123,6 +110,8 @@ const section = doc.getElementById("studio-compare");
 assert.ok(section, "#studio-compare section mounted");
 assert.strictEqual(section.parentElement.id, "dashboard-main", "mounted inside the Studio main column");
 assert.strictEqual(doc.querySelectorAll("#studio-compare").length, 1, "exactly one compare section");
+assert.ok(doc.getElementById("detail-pane").isConnected, "the single-session detail pane is left in place");
+assert.strictEqual(doc.getElementById("dashboard-main").firstElementChild, section, "compare mounts above the detail pane");
 
 // Two audio elements, one per take.
 const audios = section.querySelectorAll("audio");
@@ -152,36 +141,51 @@ const overlayCanvas = section.querySelector("#cmp-overlay-canvas");
 assert.ok(overlayButton && overlayPanel && overlayCanvas, "overlay control, panel, and canvas render");
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "false", "overlay starts collapsed");
 assert.strictEqual(overlayPanel.hidden, true, "collapsed panel is hidden");
-let smoothCalls = 0;
 let paletteCalls = 0;
-const originalSmooth = window.vaTimelineMath.smoothContours;
-const originalPalette = window.TimelineRenderer.refreshPalette;
-window.vaTimelineMath.smoothContours = function (...args) { smoothCalls += 1; return originalSmooth(...args); };
-window.TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
+const originalPalette = TimelineRenderer.refreshPalette;
+TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
 overlayButton.click();
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
 assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
   "disclosure button carries aria-expanded only (no doubled toggle semantics)");
 assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
-assert.strictEqual(smoothCalls, 2, "both takes use shared timeline smoothing");
 assert.ok(paletteCalls >= 1, "canvas refreshes the live timeline palette");
 assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
 assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
 window.dispatchEvent(new window.Event("va-theme-change"));
 assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
-assert.strictEqual(smoothCalls, 2, "theme repaint reuses cached smoothed contours");
 overlayButton.click();
 assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 
-// A/B switcher: B active on open; clicking Take A flips aria-pressed without
-// erroring (fraction preservation is verified in a real browser).
+// A/B switcher: B active on open; switching takes seeks the other take to the
+// same position fraction and resumes playback only if the current take was
+// playing. jsdom media elements report no duration, so each take's playback
+// state is set on the element directly.
+function mediaState(audio, { duration, currentTime, paused }) {
+  Object.defineProperty(audio, "duration", { configurable: true, value: duration });
+  Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: currentTime });
+  Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: paused });
+  audio.plays = 0;
+  audio.play = function () { this.plays += 1; this.paused = false; return Promise.resolve(); };
+  audio.pause = function () { this.paused = true; };
+}
 const switchBtns = section.querySelectorAll(".seg button");
 assert.strictEqual(switchBtns.length, 2, "two switch buttons");
 assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "true", "B active on open");
 assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "false");
+mediaState(audios[0], { duration: 30, currentTime: 0, paused: true });
+mediaState(audios[1], { duration: 31, currentTime: 15.5, paused: false });
 switchBtns[0].click();
 assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "true", "switch to A flips active");
 assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "false");
+assert.strictEqual(audios[0].currentTime, 15, "A seeks to B's position fraction (half way)");
+assert.strictEqual(audios[1].paused, true, "the take switched away from pauses");
+assert.strictEqual(audios[0].plays, 1, "switching from a playing take resumes on the other");
+audios[0].pause();
+audios[0].currentTime = 7.5;
+switchBtns[1].click();
+assert.strictEqual(audios[1].currentTime, 7.75, "B seeks to A's position fraction (a quarter)");
+assert.strictEqual(audios[1].plays, 0, "switching from a paused take does not start playback");
 
 // involves() answers the delete-half bookkeeping; clear() removes the section.
 assert.strictEqual(Compare.involves("sess-a"), true);

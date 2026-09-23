@@ -1,0 +1,132 @@
+// Inputs of web/deploy/assemble.mjs: small stand-ins, the real application build, and the inputs
+// recovered from an assembled release. The runtime fixture has the shape
+// and checksums that assembly and the package installer verify but no Pyodide, so a release
+// assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
+// option adds a loader that is enough for live capture.
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { inventory, isDeploymentPath, localPath, readJson } from '../../web/deploy/release.mjs';
+
+export const ROOT = resolve(import.meta.dirname, '../..');
+export const NOTICES = 'Fixture runtime notices';
+export const LICENSE = 'Fixture license text';
+export const APP_LICENSE = 'Fixture web application license';
+
+async function write(path, contents) {
+  await mkdir(resolve(path, '..'), { recursive: true });
+  await writeFile(path, contents);
+}
+
+// A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
+// capture: the version check, starting a live session with the requested configuration, packets
+// (none) and closing. Any other Python, such as the practice targets, fails.
+const FAKE_PYODIDE = `export async function loadPyodide() {
+  const globals = new Map();
+  return {
+    FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
+    globals: { set: (name, value) => globals.set(name, value), delete: name => globals.delete(name) },
+    async loadPackage() {},
+    unpackArchive() {},
+    async runPythonAsync(code) {
+      if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
+      if (code.includes('BrowserRealtimeSession(')) return globals.get('_live_config_json');
+      if (code.includes('_live_session.accept_pcm(')) return '[]';
+      if (code.includes('del _live_session') || code.includes('gc.collect()')) return undefined;
+      throw new Error('The fixture runtime cannot run this Python');
+    },
+  };
+}
+`;
+// The smallest valid WebAssembly module: the magic number and version.
+const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
+// `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
+// With `pyodide`, the runtime loads in the acoustic worker (see FAKE_PYODIDE) and live capture runs.
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false } = {}) {
+  await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
+  await write(resolve(runtime, 'NOTICES.md'), NOTICES);
+  const contents = {
+    'pyodide/pyodide.asm.wasm': Buffer.alloc(10, fill), 'wheel.whl': Buffer.alloc(10, fill), 'application.zip': Buffer.alloc(10, fill),
+    'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
+    ...pyodide && {
+      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': FAKE_PYODIDE,
+      'pyodide/python_stdlib.zip': Buffer.alloc(10, fill), 'pyodide/pyodide-lock.json': '{}', 'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
+    },
+  };
+  const files = {};
+  for (const [name, bytes] of Object.entries(contents)) {
+    await write(resolve(runtime, name), bytes);
+    files[name] = { path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: Buffer.byteLength(bytes) };
+  }
+  const manifest = { schema_version: 1, runtime_id: runtimeId,
+    versions: pyodide ? { pyodide: '0.29.5', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' } : { pyodide: 'fixture' },
+    pyodide: { index_url: 'pyodide/', files: Object.values(files).filter(file => file.path.startsWith('pyodide/')) },
+    parselmouth: files['wheel.whl'], application: { ...files['application.zip'], source_revision: 'test-revision', worker_protocol_version: 1 },
+    source: files['corresponding-source.tar.gz'], build_record: files['build-record.json'] };
+  await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify(manifest));
+  await writeChecksums(runtime);
+  return manifest;
+}
+
+async function writeChecksums(runtime) {
+  const files = (await inventory(runtime)).filter(file => file.path !== 'SHA256SUMS');
+  await writeFile(resolve(runtime, 'SHA256SUMS'), files.map(file => `${file.sha256}  ${file.path}\n`).join(''));
+}
+
+// A copy of a real runtime distribution under another identity, for a release that updates
+// the runtime: the files are the same, the manifest differs.
+export async function writeRuntimeCopy(source, runtime, runtimeId) {
+  await cp(source, runtime, { recursive: true });
+  const manifest = await readJson(resolve(runtime, 'manifest.json'));
+  await writeFile(resolve(runtime, 'manifest.json'), JSON.stringify({ ...manifest, runtime_id: runtimeId }));
+  await writeChecksums(runtime);
+}
+
+// The application build, docs and runtime distribution that an assembled release was made from,
+// so that tests can assemble further releases from them.
+export async function extractReleaseInputs(release, directory) {
+  const paths = { app: resolve(directory, 'app'), docs: resolve(directory, 'docs'), runtime: resolve(directory, 'runtime') };
+  for (const file of await inventory(release)) {
+    if (isDeploymentPath(file.path)) continue;
+    await mkdir(resolve(localPath(paths.app, file.path), '..'), { recursive: true });
+    await cp(localPath(release, file.path), localPath(paths.app, file.path));
+  }
+  await cp(resolve(release, 'docs'), paths.docs, { recursive: true });
+  const descriptor = await readJson(resolve(release, 'release.json'));
+  await cp(localPath(release, descriptor.runtimeManifestUrl.slice(1).replace(/manifest\.json$/, '')), paths.runtime, { recursive: true });
+  // Assembly publishes the runtime's source archive in parts and leaves it out of the runtime directory.
+  const archive = localPath(paths.runtime, (await readJson(resolve(paths.runtime, 'manifest.json'))).source.path);
+  await writeFile(archive, '');
+  for (const part of descriptor.source.parts) await appendFile(archive, await readFile(localPath(release, part.url.slice(1))));
+  return paths;
+}
+
+export async function writeDocsFixture(docs) {
+  await write(resolve(docs, 'manifest.json'), JSON.stringify({ index: 'Help', pitch: 'Pitch' }));
+  await write(resolve(docs, 'index.html'), '<!doctype html><title>Help</title><a href="/docs/pitch">Pitch</a>');
+  await write(resolve(docs, 'pitch.html'), '<!doctype html><title>Pitch</title>');
+}
+
+// A hand-written stand-in for a Vite build, for tests of assembly alone.
+export async function writeAppFixture(app, { applicationMode = 'browser' } = {}) {
+  await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
+  await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
+  await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
+  await write(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', applicationMode, files: ['/index.html'] }));
+}
+
+// The real application, built as the Pages release builds it.
+export function buildBrowserApp(app) {
+  const build = spawnSync(resolve(ROOT, 'node_modules/.bin/vite'), ['build', '--outDir', app, '--emptyOutDir', '--logLevel', 'error'], {
+    cwd: ROOT, encoding: 'utf8', env: { ...process.env, VITE_APPLICATION_MODE: 'browser' },
+  });
+  if (build.status !== 0) throw new Error(`vite build failed:\n${build.stdout}${build.stderr}`);
+}
+
+export function assemble({ app, runtime, docs, output, previous, revoke = [] }) {
+  return spawnSync(process.execPath, [resolve(ROOT, 'web/deploy/assemble.mjs'),
+    '--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output,
+    ...previous ? ['--previous-release', previous] : [], ...revoke.flatMap(version => ['--revoke', version])], { encoding: 'utf8' });
+}

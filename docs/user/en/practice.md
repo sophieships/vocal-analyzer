@@ -36,7 +36,7 @@ per-visit only and is never saved.
 ## Choosing what to work on
 
 A sticky transport bar holds an **Exercise** selector ("Free practice" plus
-the server's exercises), a live status and input-level readout, and
+the app's exercises), a live status and input-level readout, and
 **Start** / **Stop**.
 
 ## Live gauges and feedback fading
@@ -122,6 +122,8 @@ Exercises whose live estimate is not calibrated to their offline target remain
 unscored.
 The pitch ring and trace expand to include high exercise targets.
 
-The practice log retains the newest 500 records. A save that exceeds this limit
-reports how many oldest records were removed, and the server logs a warning.
+In the installed app, the practice log retains the newest 500 records. A save
+that exceeds this limit reports how many oldest records were removed, and the
+server logs a warning. The browser version keeps every practice record until
+you delete it.
 Studio loads every session page, so older sessions remain available for Compare.

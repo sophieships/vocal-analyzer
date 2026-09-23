@@ -11,13 +11,17 @@ analysis overrides:
 
 - The web app's **Settings** page holds the choices that persist across Home,
   Studio, and Practice: goal profile and target bands, gender coding,
-  resonance unit, timeline zoom, and Whisper model/backend.
+  resonance unit, timeline zoom, and (in the installed app) Whisper
+  model/backend.
 - The Studio upload flow uses tuned analysis defaults. It does not expose the
   old analysis-settings sidebar.
-- Use `vocal-analyzer analyze` when a particular recording needs an advanced
-  per-run override such as pitch bounds, formant mode, sibilant method, or a
-  speaker reference. Run `vocal-analyzer analyze --help` for the current list.
+- In the installed app, use the command-line tool `vocal-analyzer analyze`
+  when a particular recording needs an advanced per-run override such as
+  pitch bounds, formant mode, sibilant method, or a speaker reference. Run
+  `vocal-analyzer analyze --help` for the current list.
 
+The browser version has no command-line tool, so the per-run overrides on
+this page are not available there; it always uses the tuned defaults.
 Most recordings need neither a Settings change nor a CLI override.
 
 ## Pitch floor and ceiling
@@ -68,7 +72,8 @@ lacks the high-frequency content the detector needs).
 
 ## Speaker reference (optional)
 
-After enrolling a reference via the CLI, pass its name with
+Installed app only; the browser version does not include speaker
+similarity. After enrolling a reference via the CLI, pass its name with
 `--speaker-reference`. This turns on the speaker-similarity tile and runs the
 embedding comparison against that reference. See [Speaker
 similarity](/docs/speaker-similarity).
@@ -86,6 +91,8 @@ range. To pin a ceiling for a reproducibility experiment, use the CLI's
 `--max-formant` option for that analysis.
 
 ## Whisper model
+
+Installed app only; the browser version does not transcribe.
 
 Drop-down listing the Whisper model sizes supported in this build.
 Choices include `tiny`, `base`, `small`, `medium`, `large`.
@@ -114,8 +121,12 @@ See [Recording tips](/docs/recording-tips) and
 
 ## Transcription availability
 
-Transcription is enabled automatically when a Whisper model is
-available. If the `transcribe` optional extra is not installed, the
+The browser version does not include transcription. Core acoustic
+metrics run as usual; timeline words and word/phone-gated analysis are
+unavailable.
+
+In the installed app, transcription is enabled automatically when a
+Whisper model is available. If the `transcribe` optional extra is not installed, the
 dashboard surfaces an "unavailable" transcription status with an
 install hint (`uv sync --extra transcribe`).
 
@@ -133,23 +144,29 @@ profiles](/docs/profiles) for the full list and dashboard behavior.
 
 When an analysis fails it is kept as a failed row in the Studio
 library (with its error message, plus Retry and Delete), so nothing
-disappears silently. A background sweep then reclaims failed analyses —
+disappears silently.
+
+**In the browser version**, failed analyses stay in the library until you
+delete them.
+
+**In the installed app**, a background sweep reclaims failed analyses —
 and any audio they still hold — once they are older than
 `errored_job_retention_days` (default **14**; set `0` to disable the
 sweep and keep failures until you delete them by hand). The sweep only
 ever touches failed analyses, never saved sessions, held takes, or
 in-progress jobs.
 
-The server runs the sweep at startup and, while it remains running, once every
-24 hours. Periodic runs are single-flight and stop with the server, so a
-long-lived tailnet/PWA deployment still honors the retention window without a
-restart. Each run re-reads the configured window, so with a zero-day setting
-the retention pass reclaims nothing — and changing the value takes effect on
-the next run without a restart. (Deferred cleanup of deletions you initiated
-yourself still completes on the same schedule regardless of the retention
-setting; that is finishing your own deletes, not retention policy.)
+The server runs the sweep at startup and, while it remains running, once
+every 24 hours. Periodic runs are single-flight and stop with the server,
+so a server left running for a long time still honors the retention
+window without a restart. Each run re-reads the configured window, so
+with a zero-day setting the retention pass reclaims nothing — and
+changing the value takes effect on the next run without a restart.
+(Deferred cleanup of deletions you initiated yourself still completes on
+the same schedule regardless of the retention setting; that is finishing
+your own deletes, not retention policy.)
 
-This is a persisted CLI scalar, alongside `goal_profile` in
+The setting is a persisted CLI scalar, alongside `goal_profile` in
 `config.toml`:
 
 ```

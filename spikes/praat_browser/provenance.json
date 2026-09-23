@@ -1,0 +1,257 @@
+{
+  "recorded_date": "2026-09-22",
+  "application_source_revision": "fb675a5d975896a1eb0882a28e6aa211d226d48d",
+  "browser": {
+    "version": "153.0.8010.53",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "runtime": {
+    "schema_version": 1,
+    "runtime_id": "parselmouth-0.4.7-pyodide-0.29.5-r1",
+    "versions": {
+      "pyodide": "0.29.5",
+      "python": "3.13.2",
+      "numpy": "2.2.5",
+      "parselmouth": "0.4.7",
+      "praat": "6.1.38",
+      "emscripten": "4.0.9",
+      "pyodide_build": "0.39.0",
+      "pybind11": "2.13.6",
+      "platformdirs": "4.11.12"
+    },
+    "pyodide": {
+      "index_url": "pyodide/",
+      "files": [
+        {
+          "path": "pyodide/ffi.d.ts",
+          "sha256": "4cef95f06d393712a6e2de2fed2ec11edca1669099a8bec9780b579fbfe2a313",
+          "size_bytes": 44174
+        },
+        {
+          "path": "pyodide/numpy-2.2.5-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+          "sha256": "800c98edc0c864dfa49f07005680c699b4b42b84eae1f8cb19d35b3634e7f05c",
+          "size_bytes": 2823762
+        },
+        {
+          "path": "pyodide/package.json",
+          "sha256": "d4803005d5a661faecd1046b8cdd31e61e0859c56e707bcf9fba08946dcc9cba",
+          "size_bytes": 3018
+        },
+        {
+          "path": "pyodide/pyodide-lock.json",
+          "sha256": "14d2c2dba101277999e17135e653d8f15389ad1437f53eae213bf0c3cdff723d",
+          "size_bytes": 122027
+        },
+        {
+          "path": "pyodide/pyodide.asm.js",
+          "sha256": "356c42f69e1695397e9d8670bd3c2e678248cde76e18bdae1731e848537b47d7",
+          "size_bytes": 1074322
+        },
+        {
+          "path": "pyodide/pyodide.asm.wasm",
+          "sha256": "54309a5a2cfd757b1f0fdbc9093c92503f7b341500110329d932487183912718",
+          "size_bytes": 8647684
+        },
+        {
+          "path": "pyodide/pyodide.d.ts",
+          "sha256": "c7a01eac48509c9b73d8c683053b536856ee4d68ed7583f05c2e09a96ad9cc6b",
+          "size_bytes": 65547
+        },
+        {
+          "path": "pyodide/pyodide.js",
+          "sha256": "7f832a350240263d9946a9c3c877f7bcdab6c37d6dc65f72cd3be5905dca62dd",
+          "size_bytes": 18597
+        },
+        {
+          "path": "pyodide/pyodide.mjs",
+          "sha256": "510ca14305230018f50c40fb81be673afd68080e70ce7733fcce6600dd6a1714",
+          "size_bytes": 17616
+        },
+        {
+          "path": "pyodide/python",
+          "sha256": "75c993490871f2e2d6b4e41481bfc9f1f509a15b69a230cb1d6c8c43f3c98633",
+          "size_bytes": 1689
+        },
+        {
+          "path": "pyodide/python.bat",
+          "sha256": "19627332f1cbf0116076b9ac12de9b4ed20e9cadcc37f365f0af9e9ed8ae914e",
+          "size_bytes": 3963
+        },
+        {
+          "path": "pyodide/python.exe",
+          "sha256": "ff250e09d613d6718b5fb5775ce78608ccf44cd45461d4116bbb5bd4e0e13e24",
+          "size_bytes": 1433600
+        },
+        {
+          "path": "pyodide/python_cli_entry.mjs",
+          "sha256": "c13b3e1703eafb7b161cc1052ca4598618aa456ca56a1902350dff9d64e5cdd1",
+          "size_bytes": 7753
+        },
+        {
+          "path": "pyodide/python_stdlib.zip",
+          "sha256": "831fd1e535084b972f87c6a35275de3d236efd5166f5e77ce89497710635e73c",
+          "size_bytes": 2424003
+        }
+      ]
+    },
+    "parselmouth": {
+      "path": "praat_parselmouth-0.4.7-cp313-cp313-pyemscripten_2025_0_wasm32.whl",
+      "sha256": "9818b10bb872258bc9103a4c8c7fcd7eaaedeb518e86e9d4bf4fa28ee4998b80",
+      "size_bytes": 7121823
+    },
+    "application": {
+      "path": "application.zip",
+      "sha256": "a25ee2d4011040806e090d390263f341ae86f6266ef5b0b6babc45d3c8ee8966",
+      "size_bytes": 176939,
+      "source_revision": "fb675a5d975896a1eb0882a28e6aa211d226d48d"
+    },
+    "source": {
+      "path": "corresponding-source.tar.gz",
+      "sha256": "015e3fb0fef0206f28139142d5655606593080406750fcc58ba0737c12fbf635",
+      "size_bytes": 67335057
+    },
+    "build_record": {
+      "path": "build-record.json",
+      "sha256": "24b0f527c98395df8b38184e19740d3850a3bf7b47ed97277f22b985b26c91a0",
+      "size_bytes": 1307
+    }
+  },
+  "operations": {
+    "array_ownership": {
+      "status": "passed",
+      "result": {
+        "dtype": "float64",
+        "samples": 53680,
+        "retains_owner": true
+      }
+    },
+    "stereo_resample": {
+      "status": "passed",
+      "result": {
+        "sample_rate_hz": 22050,
+        "samples": 73978
+      }
+    },
+    "direct_and_command_dispatch": {
+      "status": "passed",
+      "result": {
+        "intensity_frames": 307,
+        "f1_hz": 585.20382808288
+      }
+    },
+    "spectral_and_multi_object": {
+      "status": "passed",
+      "result": {
+        "cpps_db": 7.5,
+        "jitter_percent": 1.666,
+        "shimmer_percent": 6.003,
+        "spectrum_bins": 32769
+      }
+    },
+    "file_roundtrips": {
+      "status": "passed",
+      "result": {
+        "WAV": {
+          "samples": 53680,
+          "channels": 1
+        },
+        "AIFF": {
+          "samples": 53680,
+          "channels": 1
+        },
+        "FLAC": {
+          "samples": 53680,
+          "channels": 1
+        }
+      }
+    },
+    "exceptions_and_recovery": {
+      "status": "passed",
+      "result": {
+        "expected_errors": [
+          "PraatError",
+          "PraatError"
+        ],
+        "recovered": true
+      }
+    }
+  },
+  "observations": [
+    {
+      "stage": "Loading pinned Pyodide",
+      "elapsed_ms": 2.399999976158142,
+      "wasm_linear_memory_capacity_bytes": null,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Loading pinned NumPy",
+      "elapsed_ms": 935.3000000119209,
+      "wasm_linear_memory_capacity_bytes": 20971520,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Loading source-built Parselmouth",
+      "elapsed_ms": 1113.800000011921,
+      "wasm_linear_memory_capacity_bytes": 30212096,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Loading application package",
+      "elapsed_ms": 1247.8999999761581,
+      "wasm_linear_memory_capacity_bytes": 30212096,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Runtime initialized",
+      "elapsed_ms": 1622.5999999642372,
+      "wasm_linear_memory_capacity_bytes": 198508544,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Analyzing fixtures through production engine",
+      "elapsed_ms": 1630.199999988079,
+      "wasm_linear_memory_capacity_bytes": 198508544,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Checking binding operations",
+      "elapsed_ms": 7386.099999964237,
+      "wasm_linear_memory_capacity_bytes": 238223360,
+      "js_heap_used_bytes": null
+    },
+    {
+      "stage": "Analysis complete",
+      "elapsed_ms": 8566.199999988079,
+      "wasm_linear_memory_capacity_bytes": 238223360,
+      "js_heap_used_bytes": null
+    }
+  ],
+  "network": {
+    "total_requests": 19,
+    "methods": [
+      "GET"
+    ],
+    "remote_hosts": []
+  },
+  "fixtures": {
+    "vowel-250-stereo-44100.wav": {
+      "sha256": "6f0f19b509767ae902583b28ef0da4baf66d690723bb13df6869be4d1b2b5e9e",
+      "bytes": 176444
+    },
+    "cmu-slt-a0001.wav": {
+      "sha256": "7862eb2cccb56875910f6bf46f9b8d26dac36e7672829aabe3956b0837ae122e",
+      "bytes": 107404
+    },
+    "vowel-120.wav": {
+      "sha256": "86dd87102e9df72383115c5d66091784c360e98c3944ecd8220ef2672374ae07",
+      "bytes": 32044
+    },
+    "silence.wav": {
+      "sha256": "643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc",
+      "bytes": 32044
+    }
+  },
+  "scope": "Shared production acoustic report and six binding probes. Optional model inference and product lifecycle are separate gates.",
+  "reproducibility": "Two clean pinned source builds succeeded; macOS logical/resolved path normalization discrepancy was explained and corrected afterward. This evidence predates the mapping fix; byte-identical rebuilt wheels remain a release check."
+}

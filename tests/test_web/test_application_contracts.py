@@ -1,0 +1,110 @@
+"""Canonical schema freshness and HTTP adapter compatibility with FastAPI payloads."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from tests.test_web import test_api
+from vocal_analyzer.web.dto.practice import PracticeRecordCreate
+
+client = test_api.client
+
+
+@pytest.mark.parametrize(
+    "script,export,artifact",
+    [
+        ("dump_application_contracts", "build_schema", "schema.json"),
+        ("dump_browser_catalog", "browser_catalog", "catalog.json"),
+    ],
+)
+def test_application_schema_matches_python_models(script, export, artifact):
+    spec = importlib.util.spec_from_file_location("contracts", f"scripts/{script}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert (
+        json.loads(Path(f"web/app/application/{artifact}").read_text()) == getattr(module, export)()
+    )
+
+
+@pytest.mark.requires_node
+def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatch):
+    job_id = test_api._upload_with_analysis(client)
+    paths = [
+        "/config",
+        "/ui/catalog",
+        "/profiles",
+        "/preferences",
+        "/targets",
+        "/exercises",
+        "/practice-records",
+        "/references",
+        "/docs-links",
+        "/evidence-status",
+        "/sessions?limit=50",
+        f"/jobs/{job_id}",
+        f"/sessions/{job_id}",
+        f"/jobs/{job_id}/events",
+    ]
+    responses = {}
+    for path in paths:
+        response = client.get("/api/v1" + path)
+        assert response.status_code == 200, response.text
+        responses["/api/v1" + path] = response.text
+    audio = client.head(f"/api/v1/sessions/{job_id}/audio")
+    assert audio.status_code == 200
+    with client.websocket_connect("/api/v1/realtime/ws") as socket:
+        socket.send_json({"type": "start", "config": {"sample_rate_hz": 16000}})
+        started = socket.receive_json()
+        assert started["type"] == "started"
+        socket.send_json({"type": "discard"})
+        discarded = socket.receive_json()
+        assert discarded["type"] == "discarded"
+    fixture = tmp_path / "http.json"
+    fixture.write_text(
+        json.dumps({"jobId": job_id, "responses": responses, "liveMessages": [started, discarded]})
+    )
+    monkeypatch.setenv("VA_HTTP_FIXTURE", str(fixture))
+    # `make web-test` runs the rest of this file; only the fixture-driven test runs here.
+    completed = subprocess.run(
+        [
+            "node_modules/.bin/tsx",
+            "--test",
+            "--test-name-pattern=HTTP adapter consumes actual FastAPI Studio payloads",
+            "tests/test_web/application-contracts.test.ts",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())
+
+
+@pytest.mark.parametrize(
+    "case", RULE_CASES["preferences_patch"], ids=lambda case: case["name"]
+)
+def test_preferences_patch_rules_match_shared_cases(client, tmp_path, monkeypatch, case):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    response = client.patch("/api/v1/preferences", json=case["patch"])
+    assert response.status_code == (200 if case["valid"] else 422), response.text
+
+
+@pytest.mark.parametrize(
+    "case", RULE_CASES["practice_record_create"], ids=lambda case: case["name"]
+)
+def test_practice_record_rules_match_shared_cases(case):
+    if case["valid"]:
+        PracticeRecordCreate.model_validate(case["record"])
+    else:
+        with pytest.raises(ValidationError):
+            PracticeRecordCreate.model_validate(case["record"])

@@ -1,0 +1,122 @@
+name: Browser Pages release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      runtime_run_id:
+        description: Successful Browser acoustic runtime run for this exact commit
+        required: true
+        type: string
+      live_origin:
+        description: HTTPS origin serving the release that is live now (its runtime stays published for one more release)
+        required: false
+        type: string
+      first_release:
+        description: No release is live yet (leave live_origin empty)
+        required: false
+        type: boolean
+        default: false
+      revoke_shell_versions:
+        description: Shell versions of broken releases to revoke, separated by spaces (see docs/deploy/browser-pages-release.md)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUNTIME_RUN_ID: ${{ inputs.runtime_run_id }}
+      LIVE_ORIGIN: ${{ inputs.live_origin }}
+      FIRST_RELEASE: ${{ inputs.first_release }}
+      REVOKE_SHELL_VERSIONS: ${{ inputs.revoke_shell_versions }}
+      VITE_APPLICATION_MODE: browser
+    steps:
+      - uses: actions/checkout@v6
+      - name: Isolate application data
+        run: |
+          echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/pages-data" >> "$GITHUB_ENV"
+          echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/pages-config" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@v8.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Require successful runtime evidence from this commit
+        run: |
+          [[ "$RUNTIME_RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUNTIME_RUN_ID" > "$RUNNER_TEMP/runtime-run.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/runtime-run.json"));
+            assert.equal(run.conclusion, "success");
+            // Pull-request runs reuse a cached compiled runtime; releases use a clean build.
+            assert.equal(run.event, "workflow_dispatch");
+            assert.equal(run.head_sha, process.env.GITHUB_SHA);
+            // The workflow file identifies the run. Until the file is on the default branch,
+            // GitHub gives its path as the workflow name, so the name cannot be compared.
+            assert.equal(run.path, ".github/workflows/browser-runtime.yml");'
+          gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
+      - name: Require the passed browser release gate in Chromium, Firefox and WebKit
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            import { createHash } from "node:crypto";
+            const artifact = process.env.RUNNER_TEMP + "/runtime-artifact";
+            const lock = JSON.parse(fs.readFileSync("web/browser-runtime/runtime.lock.json"));
+            const runtimeHash = createHash("sha256").update(fs.readFileSync(artifact + "/wasm-build/distribution/manifest.json")).digest("hex");
+            const matrix = JSON.parse(fs.readFileSync(artifact + "/browser-evidence/matrix.json"));
+            const engines = ["chromium", "firefox", "webkit"];
+            assert.deepEqual(Object.keys(matrix.browsers).sort(), engines);
+            assert.equal(matrix.passed, true);
+            for (const engine of engines) {
+              const { gate } = JSON.parse(fs.readFileSync(`${artifact}/browser-evidence/${engine}/comparison.json`));
+              assert.deepEqual(gate.failures, [], engine);
+              assert.equal(gate.passed, true, engine);
+              assert.equal(gate.browser.engine, engine);
+              assert.equal(gate.commit, process.env.GITHUB_SHA, engine);
+              assert.equal(gate.runtime.manifest_sha256, runtimeHash, engine);
+              assert.equal(gate.reference_architecture, lock.parity.reference_architecture, engine);
+              assert.equal(gate.native_oracle.architecture, lock.parity.reference_architecture, engine);
+            }'
+      - name: Build and check browser application
+        run: |
+          npm ci
+          npm run typecheck
+          npm run contracts:test
+          node --test tests/test_web/pages-release.test.mjs
+          npm run build
+          make docs
+      # Tabs of the live release keep installing its runtime from this deployment, so the new
+      # release carries it forward from a verified copy of the live origin, the only record of
+      # what is deployed.
+      - name: Assemble and validate the immutable release
+        run: |
+          if [[ "$FIRST_RELEASE" == true && -z "$LIVE_ORIGIN" ]]; then
+            echo "First release: no previous runtime to carry forward."
+            previous=()
+          elif [[ "$FIRST_RELEASE" == false && -n "$LIVE_ORIGIN" ]]; then
+            node web/deploy/check.mjs --url "$LIVE_ORIGIN" --save "$RUNNER_TEMP/live-release"
+            previous=(--previous-release "$RUNNER_TEMP/live-release")
+          else
+            echo "::error::Set live_origin to the origin serving the live release, or set first_release when no release is live (not both)."
+            exit 1
+          fi
+          revoke=()
+          for shell_version in $REVOKE_SHELL_VERSIONS; do revoke+=(--revoke "$shell_version"); done
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
+          node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-pages-${{ github.sha }}
+          path: ${{ runner.temp }}/pages-release
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

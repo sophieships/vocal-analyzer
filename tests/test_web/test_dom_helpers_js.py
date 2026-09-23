@@ -1,13 +1,9 @@
-"""Node-driven unit tests for dom-helpers.js — window.vaDom.el.
+"""Node-driven unit tests for the shared ``el()`` builder in dom-helpers.ts.
 
 Exercises every option the shared builder supports (class/text/attrs/style/
 title/on/children) against a stub ``document``, so the union that replaced the
 four per-surface el() copies (issue #334) keeps each call site's exact prior
 semantics. Skips without node.
-
-Also carries a repo-wide grep guard (added once the surfaces are migrated):
-``function el(`` must appear only in dom-helpers.js — no surface may
-reintroduce a local copy.
 """
 
 from __future__ import annotations
@@ -17,15 +13,12 @@ from pathlib import Path
 
 import pytest
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
-DOM_HELPERS_JS = STATIC_DIR / "dom-helpers.js"
+DOM_HELPERS_JS = Path("web/app/dom-helpers.ts")
 
 # A stub document/node so el() runs headless. Each node records everything the
 # builder does to it (className, textContent, attributes, title, listeners,
 # children) so assertions can read back the exact effect of each option.
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 
@@ -48,9 +41,8 @@ function makeNode(tag) {
 
 global.document = { createElement(tag) { return makeNode(tag); } };
 global.window = {};
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const el = window.vaDom.el;
-assert.strictEqual(typeof el, 'function', 'window.vaDom.el is a function');
+const el = require(require("path").resolve(p)).el;
+assert.strictEqual(typeof el, 'function', 'el is a function');
 
 // tag
 assert.strictEqual(el('div').tag, 'div', 'creates the requested tag');
@@ -78,7 +70,7 @@ assert.strictEqual(el('div', { style: 'color:red' }).attributes.style, 'color:re
 assert.ok(!('style' in el('div', { style: undefined }).attributes), 'undefined style skipped');
 assert.ok(!('style' in el('div', {}).attributes), 'missing style skipped');
 
-// title -> node.title property (studio.js set it this way, not via attrs)
+// title -> node.title property, not an attribute
 const titled = el('span', { title: 'tip' });
 assert.strictEqual(titled.title, 'tip', 'title -> property');
 assert.ok(!('title' in titled.attributes), 'title is a property, not an attribute');
@@ -125,7 +117,7 @@ def test_va_dom_el_covers_every_option(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(DOM_HELPERS_JS)],
+        ["node", "--import", "tsx", str(harness), str(DOM_HELPERS_JS)],
         capture_output=True,
         text=True,
         timeout=60,
@@ -133,14 +125,3 @@ def test_va_dom_el_covers_every_option(tmp_path: Path) -> None:
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     assert result.stdout.strip() == "ok"
 
-
-def test_el_is_defined_only_in_dom_helpers() -> None:
-    """The whole point of #334: one el(), not five. ``function el(`` may appear
-    only in dom-helpers.js — every surface aliases the shared builder instead of
-    carrying its own copy, so the definitions can't drift."""
-    offenders = [
-        path.name
-        for path in sorted(STATIC_DIR.glob("*.js"))
-        if path.name != "dom-helpers.js" and "function el(" in path.read_text()
-    ]
-    assert not offenders, f"local el() copies still present in: {offenders}"

@@ -1,0 +1,107 @@
+import { application } from './application/bootstrap';
+import { ApplicationError, type Contracts } from './application/contracts';
+import type { ApplicationOperations } from './application/operations';
+
+export type Preferences = Contracts['Preferences'];
+export type PreferencesPatch = Contracts['PreferencesPatch'];
+type PreferencesOperations = Pick<ApplicationOperations, 'getPreferences' | 'patchPreferences'>;
+export interface PrefsStore {
+  get(): Preferences | null;
+  load(): Promise<Preferences>;
+  reload(): Promise<Preferences>;
+  subscribe(listener: (state: Preferences | null) => void): () => void;
+  patch(update: PreferencesPatch, optimisticNext?: Preferences | null): Promise<Preferences>;
+}
+
+export function createStore(options: {
+  operations?: PreferencesOperations;
+  onError?: (error: unknown) => void;
+} = {}): PrefsStore {
+  const operations = options.operations || {
+    getPreferences: () => application.getPreferences(),
+    patchPreferences: (patch: PreferencesPatch) => application.patchPreferences(patch),
+  };
+  let state: Preferences | null = null;
+  const listeners: Array<(state: Preferences | null) => void> = [];
+  let loadPromise: Promise<Preferences> | null = null;
+  // `writes` counts successful patches. A read issued before a patch succeeded holds older
+  // preferences than the patch response, so it is not applied. While a patch is pending, a read
+  // does not replace the optimistic state; it becomes the state that a failed patch restores.
+  let writes = 0;
+  const pending = new Set<{ previous: Preferences | null }>();
+
+  function notify() {
+    for (const listener of listeners) {
+      try { listener(state); }
+      catch (error) { console.error('prefs subscriber threw; continuing', error); }
+    }
+  }
+
+  function subscribe(listener: (state: Preferences | null) => void) {
+    listeners.push(listener);
+    if (state !== null) listener(state);
+    return () => {
+      const index = listeners.indexOf(listener);
+      if (index !== -1) listeners.splice(index, 1);
+    };
+  }
+
+  function fetchPreferences(): Promise<Preferences> {
+    const writesAtRequest = writes;
+    const request = operations.getPreferences().then((data) => {
+      if (writes !== writesAtRequest) return state ?? data;
+      for (const write of pending) write.previous = data;
+      if (pending.size && state !== null) return state;
+      state = data;
+      notify();
+      return data;
+    }).catch((error: unknown) => {
+      if (loadPromise === request) loadPromise = null;
+      throw error;
+    });
+    loadPromise = request;
+    return request;
+  }
+
+  function load(): Promise<Preferences> {
+    return loadPromise || fetchPreferences();
+  }
+
+  /** Reads preferences again, for when they changed outside this store (another tab, an import). */
+  function reload(): Promise<Preferences> {
+    return fetchPreferences();
+  }
+
+  async function patch(body: PreferencesPatch, optimisticNext?: Preferences | null) {
+    const write = { previous: state };
+    pending.add(write);
+    if (optimisticNext != null) {
+      state = optimisticNext;
+      notify();
+    }
+    try {
+      const server = await operations.patchPreferences(body);
+      writes += 1;
+      state = server;
+      notify();
+      return server;
+    } catch (error) {
+      state = write.previous;
+      notify();
+      options.onError?.(error);
+      // The write was refused because the stored preferences changed after this page read them.
+      if (error instanceof ApplicationError && error.code === 'PREFERENCES_CONFLICT') {
+        reload().catch((reloadError: unknown) => {
+          console.warn('prefs: preferences could not be read after a write conflict', reloadError);
+        });
+      }
+      throw error;
+    } finally {
+      pending.delete(write);
+    }
+  }
+
+  return { load, reload, get: () => state, subscribe, patch };
+}
+
+export const prefs = createStore();

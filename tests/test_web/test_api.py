@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer import pipeline
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
@@ -47,6 +48,7 @@ from vocal_analyzer.storage.session_embeddings import (
     load_session_embedding,
     save_session_embedding,
 )
+from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -57,8 +59,10 @@ from vocal_analyzer.web import (
 from vocal_analyzer.web.app import create_app
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
-WEB_RUN_WORKSPACE_ANALYSIS = f"{WEB_RUNTIME}.run_workspace_analysis"
-WEB_EXTRACT_TIMELINE = f"{WEB_RUNTIME}.extract_timeline_from_prepared_workspace"
+PRESENTATION = "vocal_analyzer.summaries.presentation"
+
+WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
+WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
 
 
 class _FakeAnalysisResult:
@@ -323,7 +327,7 @@ def client(tmp_path, monkeypatch):
         formant_analysis=SimpleNamespace(formant=object()),
     )
     monkeypatch.setattr(
-        analysis_runtime,
+        pipeline,
         "prepare_analysis_workspace",
         lambda *_args, **_kwargs: workspace,
     )
@@ -422,7 +426,7 @@ def _analysis_patches(
     patches = [
         load_audio_patch,
         patch(
-            f"{WEB_RUNTIME}.prepare_analysis_workspace",
+            "vocal_analyzer.pipeline.prepare_analysis_workspace",
             return_value=workspace,
         ),
         patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=_FakeAnalysisResult()),
@@ -431,7 +435,7 @@ def _analysis_patches(
             f"{WEB_RUNTIME}.try_compute_speaker_embedding",
             return_value=(None, "model_not_downloaded"),
         ),
-        patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."),
+        patch(f"{PRESENTATION}.generate_summary", return_value="Looks good."),
     ]
     if include_transcript:
         patches.extend(
@@ -509,7 +513,9 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     """Settings overrides reach AnalysisConfig via the upload route."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["pitch_floor"] = config.pitch_floor
         captured["pitch_ceiling"] = config.pitch_ceiling
         captured["formant_mode"] = config.formant_mode
@@ -528,7 +534,7 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
                 return_value=(None, "model_not_downloaded"),
             )
         )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -588,7 +594,8 @@ def test_upload_persists_private_session_embedding(client):
     vector = np.array([0.6, 0.8], dtype=np.float32)
     captured: dict[str, object] = {}
 
-    def fake_analysis(workspace, *, config, transcript_segments=None, speaker_embedding=None):
+    def fake_analysis(workspace, *, config, transcript_segments=None, speaker_embedding=None,
+                      speaker_similarity_outcome=None):
         captured["speaker_embedding"] = speaker_embedding
         return _FakeAnalysisResult()
 
@@ -695,7 +702,7 @@ def test_upload_forwards_explicit_model_to_transcription(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -760,7 +767,7 @@ def test_upload_uses_configured_default_when_model_omitted(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -1067,7 +1074,9 @@ def test_upload_rejects_unparseable_boolean_setting(client):
 def test_upload_accepts_speaker_similarity_fields(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -1086,7 +1095,7 @@ def test_upload_accepts_speaker_similarity_fields(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -1108,7 +1117,9 @@ def test_upload_accepts_speaker_similarity_fields(client):
 def test_upload_speaker_reference_alone_implies_cosine(client):
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["method"] = config.speaker_similarity_method
         return _FakeAnalysisResult()
 
@@ -1126,7 +1137,7 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -1176,7 +1187,9 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     # stays off and reference stays None.
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -1195,7 +1208,7 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
                 return_value=_FakeTimeline(),
             )
         )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -2153,7 +2166,7 @@ def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=fake_result))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="Looks good."))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -2338,7 +2351,9 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         stack.enter_context(
-            patch(f"{WEB_RUNTIME}.build_alignment_data", return_value=fake_alignment)
+            patch(
+                "vocal_analyzer.pipeline.build_alignment_data", return_value=fake_alignment,
+            )
         )
         resp = _upload(client, alignment_backend="mfa")
 
@@ -2365,7 +2380,7 @@ def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                f"{WEB_RUNTIME}.build_alignment_data",
+                "vocal_analyzer.pipeline.build_alignment_data",
                 side_effect=AlignmentBackendError("mfa model missing"),
             )
         )
@@ -2387,7 +2402,7 @@ def test_upload_alignment_unexpected_error_surfaces_error_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                f"{WEB_RUNTIME}.build_alignment_data",
+                "vocal_analyzer.pipeline.build_alignment_data",
                 side_effect=RuntimeError("serializer bug"),
             )
         )
@@ -2457,7 +2472,7 @@ def test_upload_surfaces_distinct_status_on_rehydration_landmine(client, caplog)
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         # Transcription succeeds; the landmine is independent and must
         # still surface with its distinct message.
         stub_transcript = SimpleNamespace(
@@ -3264,7 +3279,7 @@ def test_get_session_returns_full_blob(client):
 
 def test_get_session_metrics_carry_classification_regardless_of_global_flag(client):
     """Classification is a display decision the CLIENT gates per surface
-    (vaGenderPrefs: surface_display override → global default). The web read
+    (gender-prefs.ts: surface_display override → global default). The web read
     path therefore always attaches it — a surface pinned "on" needs the data
     even while the global default is off. Config isolation comes from the
     client fixture."""
@@ -3349,8 +3364,8 @@ def test_target_band_none_for_tracking_only_profile():
     )
 
     profile = get_profile("custom_tracking_only")
-    assert results_view._target_band(profile, PITCH_METRIC) is None
-    assert results_view._target_band(profile, RESONANCE_METRIC) is None
+    assert presentation.target_band(profile, PITCH_METRIC) is None
+    assert presentation.target_band(profile, RESONANCE_METRIC) is None
 
 
 def test_get_session_targets_follow_saved_overrides(client):
@@ -3480,7 +3495,7 @@ def test_get_session_survives_display_pipeline_surprises(client, monkeypatch, ca
     def _boom(*_args, **_kwargs):
         raise AttributeError("display pipeline surprise")
 
-    monkeypatch.setattr(results_view, "build_metric_displays", _boom)
+    monkeypatch.setattr(presentation, "build_metric_displays", _boom)
 
     with caplog.at_level(logging.ERROR, logger=results_view.logger.name):
         resp = client.get(f"/api/v1/sessions/{session_id}")
@@ -3514,7 +3529,7 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     def _boom(*_args, **_kwargs):
         raise RuntimeError("summary prose surprise")
 
-    monkeypatch.setattr(results_view, "generate_summary", _boom)
+    monkeypatch.setattr(presentation, "generate_summary", _boom)
 
     with caplog.at_level(logging.WARNING, logger=results_view.logger.name):
         served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
@@ -3896,7 +3911,7 @@ def test_web_payload_carries_f0_tilt_coherence_when_present(client):
             )
         )
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3925,7 +3940,9 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
     """End-to-end: a goal_profile form value must reach analyze_sound's config."""
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -3933,7 +3950,7 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -3959,7 +3976,9 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
 
@@ -3967,7 +3986,7 @@ def test_rerun_session_threads_goal_profile_to_analysis_config(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -3992,7 +4011,9 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["sibilant_method"] = config.sibilant_method
         return _FakeAnalysisResult()
 
@@ -4000,7 +4021,7 @@ def test_rerun_session_threads_sibilant_method_to_analysis_config(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -4064,7 +4085,9 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
         return _FakeAnalysisResult()
@@ -4073,7 +4096,7 @@ def test_rerun_session_threads_speaker_similarity_to_analysis_config(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
@@ -4243,7 +4266,9 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
         },
     )
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
         return _FakeAnalysisResult().with_word_gated_sibilants()
@@ -4292,7 +4317,9 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
         },
     )
 
-    def fake_analyze_sound(workspace_arg, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        workspace_arg, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["analysis_workspace"] = workspace_arg
         captured["segments"] = transcript_segments
         return _FakeAnalysisResult()
@@ -4309,7 +4336,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
-                f"{WEB_RUNTIME}.prepare_analysis_workspace",
+                "vocal_analyzer.pipeline.prepare_analysis_workspace",
                 return_value=workspace,
             )
         )
@@ -4332,7 +4359,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
                 side_effect=fake_extract_segment_formants,
             )
         )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="Looks good."))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="Looks good."))
 
         resp = _upload(client)
 
@@ -4430,7 +4457,9 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
 
     captured: dict[str, object] = {}
 
-    def fake_analyze_sound(sound, *, config, transcript_segments=None):
+    def fake_analyze_sound(
+        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+    ):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
         return _FakeAnalysisResult().with_word_gated_sibilants()
@@ -4452,7 +4481,7 @@ def test_rerun_session_word_gated_transcribes_before_analyze(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analyze_sound))
         stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{WEB_RUNTIME}.generate_summary", return_value="ok"))
+        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
         stack.enter_context(
             patch(
                 "vocal_analyzer.engine.transcription.transcribe_audio",
@@ -4576,8 +4605,8 @@ def test_patch_preferences_persists_practice_feedback_mode(client, tmp_path, mon
 
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
     """A PATCH that names one surface_display field must not reset the others:
-    gender-coding writes (gender-prefs.js) and feedback-mode writes
-    (practice.js) are independent controls that share the storage object."""
+    gender-coding writes (gender-prefs.ts) and feedback-mode writes
+    (practice.ts) are independent controls that share the storage object."""
     from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
@@ -5592,7 +5621,7 @@ def test_write_summary_uses_resolved_policy(client, coding):
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
         summary = stack.enter_context(
-            patch(f"{WEB_RUNTIME}.generate_summary", wraps=generate_summary)
+            patch(f"{PRESENTATION}.generate_summary", wraps=generate_summary)
         )
         response = _upload(client)
     assert response.status_code == 200

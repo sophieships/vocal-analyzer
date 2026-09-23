@@ -15,13 +15,12 @@ from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.realtime.recorder import PcmRecorder
+from vocal_analyzer.realtime.transport import decode_float32_pcm, decode_pcm_frame
 from vocal_analyzer.web.realtime_sessions import (
     ActiveRealtimeSessionLimitError,
     RealtimeSession,
     RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
-    decode_float32_pcm,
-    decode_pcm_frame,
 )
 
 

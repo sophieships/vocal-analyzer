@@ -1,0 +1,41 @@
+// Practice live capture with the network off, once the runtime package is installed. The
+// release's fixture runtime has a stand-in Pyodide loader that is enough to start live capture
+// (release-fixture.mjs); the browsers supply a fake microphone.
+import { expect, test } from '@playwright/test';
+import { fakeMicrophone } from './browsers.mjs';
+import { assembleRelease, site } from './releases.mjs';
+
+test.use({ launchOptions: fakeMicrophone() });
+
+test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+  const { release, dir } = await assembleRelease({ pyodide: true });
+  const server = await site({ dir });
+  try {
+    await page.goto(server.url);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    // Opening Practice loads its targets, which installs the runtime package.
+    await page.evaluate(() => { location.hash = '#practice'; });
+    await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
+    await server.close();
+    // The release's runtime on the network is unreachable: neither the closed server nor the HTTP
+    // cache answers. The HTTP cache holds it only if the page loaded the runtime from there.
+    expect(await page.evaluate(url => fetch(url).then(() => 'online', () => 'offline'), release.runtimeManifestUrl),
+      'the runtime was loaded from the network URL rather than the installed package').toBe('offline');
+    await page.reload();
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.evaluate(() => { location.hash = '#practice'; });
+    const start = page.getByRole('button', { name: 'Start' });
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect(page.getByText('Listening…')).toBeVisible();
+    // A take shorter than one second of audio is not kept.
+    await page.waitForTimeout(2000);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    // Stopping keeps the take in the browser store and opens its recap.
+    await expect(page.getByText('Take recap')).toBeVisible();
+    await expect(page.getByText(/^0:0[2-9] practiced$/)).toBeVisible();
+  } finally {
+    await server.close();
+  }
+});

@@ -1,0 +1,52 @@
+# Acoustic worker ownership
+
+`BrowserAnalysisRuntime` serializes `analyze` and `presentReport` requests. Each
+request carries the store's job generation plus a unique request ID. The scheduler
+also maintains an internal worker epoch; termination invalidates every callback
+from that worker even when a retry reuses a store generation.
+
+The application adapter saves the source `File` in the local store before calling
+`analyze`, renews its durable claim while running, and commits the result through
+`completeJob` with the original owner and generation. A false completion result
+means another claimant took over the job, the job was cancelled, or its session
+was deleted. The adapter discards that result and reports the job's stored state. The scheduler transfers a fresh `ArrayBuffer`; callers
+retain their original source for retries.
+
+`cancel` terminates active native computation. Queued work is removed before audio
+bytes are read. The next request recreates the worker lazily. Pipeline checkpoints
+also handle cancellation received during asynchronous initialization. Worker
+errors terminate its heap; successful requests delete Python globals and temporary
+files, collect Python garbage, and clear main-thread callbacks.
+
+`reserveLive(signal?)` waits for the active batch, then grants exclusive ownership.
+Reservations made while the worker is leased wait their turn in request order, ahead of
+queued batches; aborting the signal withdraws a waiting reservation. New batches stay
+queued until the lease is released. The lease supplies the raw
+worker port to the typed live/inference protocol adapter. Release terminates the
+worker and resumes queued work. Callers must release a lease in `finally`.
+
+The runtime checks the manifest's worker protocol and pinned scientific versions
+before loading code. SHA-256 and size checks cover the Python application,
+Parselmouth, NumPy, runtime JavaScript/WASM, lockfile and standard library. Internal
+Pyodide fetches consume the verified bytes. The manifest URL pins one runtime per
+worker; an application hash can additionally pin a release.
+
+Run lifecycle tests with:
+
+```sh
+node_modules/.bin/tsx --test tests/test_web/browser-worker.test.ts
+make web-typecheck web-build
+```
+
+## Browser verification
+
+On 2026-09-22, Chromium 153.0.8010.53 on macOS executed this worker against the
+source-built `parselmouth-0.4.7-pyodide-0.29.5-r1` distribution and the shared Python
+application bundle. Three consecutive analyses of `cmu-slt-a0001.wav` completed
+in one worker, followed by saved-report presentation. All four results passed the
+public report validator, included 31 display metrics, and reported median pitch
+188.8 Hz, matching the native adapter run. Invalid WAV bytes returned
+`INVALID_AUDIO`. The repeated-job check caught a terminal-publication race; the
+worker now finishes asynchronous Python cleanup before releasing its result.
+The deferred-cleanup regression test executes the bundled worker and verifies
+that the next request begins after ownership is released.

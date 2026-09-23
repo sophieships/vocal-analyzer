@@ -1,4 +1,4 @@
-"""Targeted regression tests for summary.js rendering behavior."""
+"""Targeted regression tests for web/app/studio/summary.ts rendering behavior."""
 
 from __future__ import annotations
 
@@ -9,13 +9,10 @@ from pathlib import Path
 
 import pytest
 
-SUMMARY_JS_PATH = Path("src/vocal_analyzer/web/static/summary.js")
+from .ts_source import javascript_source
 
-# Every API that parses a string as HTML — the whole XSS class, not just the
-# one spelling of it. Kept in sync with the equivalent guard in
-# test_benchmarks_js.py. (The document sink is split so this guard file itself
-# never carries the flagged token.)
-RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
+SUMMARY_JS_PATH = Path("web/app/studio/summary.ts")
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -142,8 +139,8 @@ def _build_summary_test_harness(build_summary_source: str, payload_literal: str)
 
 
 def _run_build_summary(payload_literal: str) -> dict:
-    source = SUMMARY_JS_PATH.read_text()
-    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    source = javascript_source(SUMMARY_JS_PATH)
+    build_summary_source = _extract_function_source(source, "function buildSummary(input)")
     # PRIMARY_METRIC_TARGETS lives at module scope; pull it in alongside
     # buildSummary so the harness has the same lookup table the production
     # script uses.
@@ -172,8 +169,8 @@ def _run_build_summary_capturing_error(payload_literal: str) -> str:
     the production code stopped throwing, both of which deserve a
     visible diagnostic instead of an opaque downstream assertion.
     """
-    source = SUMMARY_JS_PATH.read_text()
-    build_summary_source = _extract_function_source(source, "function buildSummary(result)")
+    source = javascript_source(SUMMARY_JS_PATH)
+    build_summary_source = _extract_function_source(source, "function buildSummary(input)")
     metrics_decl = _extract_statement_source(source, "const PRIMARY_METRIC_TARGETS")
     harness = _build_summary_test_harness(
         f"{metrics_decl}\n{build_summary_source}",
@@ -262,7 +259,7 @@ def test_build_summary_renders_metric_registry_driven_spectrum() -> None:
 
 @pytest.mark.requires_node
 def test_render_tile_grid_emits_secondary_metric_tiles_with_tooltips() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -391,7 +388,7 @@ def test_render_tile_grid_surfaces_confidence_chip_and_method_footer() -> None:
     so switching sibilant methods changed the numbers with no visible
     signal that the method or confidence changed.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -501,7 +498,7 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
     metric sits at full ``high`` with no caveats; the chip must only
     appear when extras opt in to it.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
     counter_decl = "let _tileTooltipCounter = 0;\n"
 
@@ -573,7 +570,7 @@ def test_render_tile_grid_omits_confidence_and_method_when_extras_empty() -> Non
 
 @pytest.mark.requires_node
 def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(
         source,
         "function renderEvidenceStatus(container, evidenceStatus)",
@@ -671,7 +668,7 @@ def test_render_evidence_status_outputs_tier_summary_and_boundary() -> None:
 
 @pytest.mark.requires_node
 def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
 
     script = textwrap.dedent(
@@ -732,25 +729,39 @@ def test_render_tile_grid_shows_empty_message_when_no_secondary_metrics() -> Non
     assert "No secondary metrics" in output["firstChildText"]
 
 
-def test_render_vowel_charts_function_uses_dom_parser_for_svg_injection() -> None:
-    """The injectSvg helper must avoid raw-HTML sinks entirely.
+def test_render_vowel_charts_shows_only_the_cards_that_have_a_chart() -> None:
+    """A vowel chart card is shown when the result carries its SVG and hidden,
+    with its old chart removed, when it does not."""
+    from .test_compare_dom import _require_runtime
 
-    DOMParser keeps the injection scoped to actual SVG nodes — it's the
-    safer pattern even though SVG content from the server is trusted.
-    """
-    source = SUMMARY_JS_PATH.read_text()
-    inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
-
-    # The helper must use DOMParser, never any string-parsed-as-HTML sink.
-    assert "DOMParser" in inject_source
-    for sink in RAW_HTML_SINKS:
-        assert sink not in inject_source, f"raw-HTML sink reintroduced: {sink}"
-
-    # And the wrapper must hide the card when there's no SVG.
-    render_source = _extract_function_source(source, "function renderVowelCharts(result)")
-    assert "vowel-space-card" in render_source
-    assert "vowel-bars-card" in render_source
-    assert "hidden" in render_source
+    _require_runtime()
+    script = r"""
+const assert = require('node:assert/strict');
+const { JSDOM } = require('./tests/web_golden/node_modules/jsdom');
+const {window} = new JSDOM(`
+  <div id="vowel-space-card"><div id="vowel-space-host"></div></div>
+  <div id="vowel-bars-card"><div id="vowel-bars-host"></div></div>`);
+Object.assign(globalThis, {window, document: window.document, DOMParser: window.DOMParser});
+const {renderVowelCharts} = require('./web/app/studio/summary.ts');
+const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+const card = id => document.getElementById(id);
+renderVowelCharts({vowel_space_svg: svg, vowel_bars_svg: svg});
+assert.equal(card('vowel-space-card').hidden, false);
+assert.equal(card('vowel-bars-card').hidden, false);
+assert.ok(card('vowel-bars-host').querySelector('rect'));
+renderVowelCharts({vowel_space_svg: svg});
+assert.equal(card('vowel-space-card').hidden, false);
+assert.equal(card('vowel-bars-card').hidden, true);
+assert.equal(card('vowel-bars-host').childElementCount, 0);
+window.close();
+"""
+    completed = subprocess.run(
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), "-e", script],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr
 
 
 def test_inject_svg_logs_every_failure_path() -> None:
@@ -768,7 +779,7 @@ def test_inject_svg_logs_every_failure_path() -> None:
     Both failure paths must now log to console.error so a regression is
     one devtools-open away from being diagnosed.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     inject_source = _extract_function_source(source, "function injectSvg(host, svgString)")
 
     # Both the parser-error path and the thrown-exception path must log.
@@ -779,7 +790,7 @@ def test_inject_svg_logs_every_failure_path() -> None:
 
 @pytest.mark.requires_node
 def test_render_detail_list_emits_dt_dd_pairs_for_detail_metrics() -> None:
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderDetailList(container, metrics)")
 
     script = textwrap.dedent(
@@ -950,7 +961,7 @@ def test_render_tile_grid_renders_learn_more_link_when_docs_url_present() -> Non
     link to the corresponding docs page; absent ``docsUrl`` the tile
     must render as before without the link.
     """
-    source = SUMMARY_JS_PATH.read_text()
+    source = javascript_source(SUMMARY_JS_PATH)
     fn_source = _extract_function_source(source, "function renderTileGrid(container, metrics)")
 
     script = textwrap.dedent(
@@ -1071,3 +1082,83 @@ def test_build_summary_accepts_empty_metrics_array() -> None:
     assert result["tileCalls"] == 1
     assert result["evidenceCalls"] == 1
     assert result["detailCalls"] == 1
+
+
+@pytest.mark.requires_node
+def test_inject_svg_rejects_active_markup_and_preserves_generated_charts() -> None:
+    from tests.test_visualizations.test_vowel_charts import _make_result
+    from vocal_analyzer.visualizations.vowel_charts import (
+        render_vowel_bars_svg,
+        render_vowel_space_svg,
+    )
+
+    from .test_compare_dom import _require_runtime
+
+    _require_runtime()
+    result = _make_result()
+    charts = [render_vowel_space_svg(result), render_vowel_bars_svg(result)]
+    script = r"""
+const assert = require('node:assert/strict');
+const { JSDOM } = require('./tests/web_golden/node_modules/jsdom');
+const {window} = new JSDOM('<div id="chart"></div>', {
+  url: 'https://example.test', runScripts: 'dangerously',
+});
+Object.assign(globalThis, {window, document: window.document, DOMParser: window.DOMParser});
+const {injectSvg} = require('./web/app/studio/summary.ts');
+const host = document.getElementById('chart');
+const charts = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const errors = [];
+console.error = (...args) => errors.push(args);
+for (const svg of charts) {
+  injectSvg(host, svg);
+  const expected = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+  assert.ok(host.firstElementChild.isEqualNode(expected), 'generated chart is preserved');
+  assert.ok(host.querySelector('text'));
+  assert.ok(host.querySelector('title'));
+}
+assert.equal(errors.length, 0);
+const wrap = (body, attrs = '') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" ${attrs}>${body}</svg>`;
+const malicious = [
+  '<svg><broken',
+  '<svg xmlns="http://www.w3.org/1999/xhtml" onload="alert(1)"/>',
+  wrap('', 'onload="window.compromised = true"'),
+  wrap('<script>window.compromised = true</script>'),
+  wrap('<foreignObject><div xmlns="http://www.w3.org/1999/xhtml">unsafe</div></foreignObject>'),
+  wrap('<image href="https://example.test/track"/>'),
+  wrap('<use href="https://example.test/active.svg#payload"/>'),
+  wrap('<a href="javascript:alert(1)"><text>link</text></a>'),
+  wrap('<circle onclick="window.compromised = true"/>'),
+  wrap('<circle fill="url(https://example.test/paint.svg#fill)"/>'),
+  wrap('<circle stroke="url(#paint)"/>'),
+  wrap('<circle style="fill:url(https://example.test/paint.svg#fill)"/>'),
+  wrap('', 'style="max-width:400px;background:url(https://example.test/track)"'),
+  wrap('<style>@import "https://example.test/stylesheet";</style>'),
+  wrap('<animate attributeName="onload" values="alert(1)"/>'),
+  wrap('<set attributeName="href" to="javascript:alert(1)"/>'),
+  wrap('<circle xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.test"/>'),
+  wrap('<?xml-stylesheet href="https://example.test/style.css"?>'),
+  '<!DOCTYPE svg [<!ENTITY label "unsafe">]>' + wrap('<text>&label;</text>'),
+];
+for (const svg of malicious) {
+  injectSvg(host, charts[0]);
+  const before = errors.length;
+  injectSvg(host, svg);
+  assert.equal(host.querySelector('svg'), null, svg);
+  assert.equal(host.querySelector('.vowel-chart-fallback').textContent,
+    'Chart unavailable for this recording.');
+  assert.ok(errors.length > before, 'rejected SVG is reported');
+}
+assert.equal(window.compromised, undefined);
+injectSvg(host, charts[1]);
+assert.ok(host.querySelector('rect'), 'a valid chart renders after rejected input');
+window.close();
+"""
+    completed = subprocess.run(
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), "-e", script],
+        input=json.dumps(charts),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr

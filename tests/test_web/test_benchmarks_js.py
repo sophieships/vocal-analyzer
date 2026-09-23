@@ -1,4 +1,4 @@
-"""Regression tests for benchmarks.js.
+"""Regression tests for the benchmark dashboard.
 
 Mirrors test_summary_js.py: a static guard that the dashboard never writes
 innerHTML (issue #329 — one missed esc() on API-sourced text was an XSS), plus
@@ -15,38 +15,73 @@ from pathlib import Path
 
 import pytest
 
-STATIC_DIR = Path("src/vocal_analyzer/web/static")
-BENCHMARKS_JS_PATH = STATIC_DIR / "benchmarks.js"
-DOM_HELPERS_JS_PATH = STATIC_DIR / "dom-helpers.js"
+BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
+
+MODULE_SETUP = """
+import vm from 'node:vm';
+import { bundleModule } from './tests/web_golden/module-entry.mjs';
+global.window = {
+  location: {origin: 'http://localhost'},
+};
+vm.runInThisContext((await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString());
+"""
 
 
-def _extract_function_source(source: str, signature: str) -> str:
-    start = source.index(signature)
-    brace_start = source.index("{", start)
-    depth = 0
-    for idx in range(brace_start, len(source)):
-        char = source[idx]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return source[start : idx + 1]
-    raise ValueError(f"Could not extract function body for: {signature}")
-
-
-def test_benchmark_run_meta_surfaces_subset() -> None:
-    source = BENCHMARKS_JS_PATH.read_text()
-
-    # The meta panel is now built with createElement via metaItem(); the
-    # subset label + its 'all' fallback still surface, just without raw HTML.
-    assert "metaItem('Subset:', data.metadata.subset || 'all')" in source
+@pytest.mark.requires_node
+def test_run_detail_shows_the_subset_or_all() -> None:
+    """Clicking a recent run shows its metadata; a run without a subset
+    reads as the full suite."""
+    script = textwrap.dedent(
+        """
+        import { createRequire } from 'node:module';
+        import { bundleModule } from './tests/web_golden/module-entry.mjs';
+        const { JSDOM } = createRequire(process.cwd() + '/tests/web_golden/')('jsdom');
+        const dom = new JSDOM(`<!doctype html><body>
+          <p id="bench-history-empty"></p><canvas id="bench-history-chart"></canvas>
+          <table><tbody id="bench-runs-body"></tbody></table>
+          <section id="bench-run-detail" hidden><div id="bench-run-meta"></div></section>
+        </body>`, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true });
+        const { window } = dom;
+        window.Chart = class { update() {} destroy() {} };
+        window.HTMLCanvasElement.prototype.getContext = () =>
+          new Proxy({}, { get: () => () => undefined });
+        const script = window.document.createElement('script');
+        script.textContent = (await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString();
+        window.document.body.appendChild(script);
+        const runs = { full: { metadata: { suite: 'smoke' } },
+          subset: { metadata: { suite: 'smoke', subset: 'pvqd' } } };
+        const application = {
+          getBenchmarkHistory: async () => ({ records: [
+            { run_id: 'full', timestamp: '2026-01-01T00:00:00Z', suite: 'smoke' },
+            { run_id: 'subset', timestamp: '2026-01-02T00:00:00Z', suite: 'smoke' },
+          ] }),
+          getBenchmarkTolerances: async () => ({}),
+          getBenchmarkRun: async (id) => runs[id],
+          getBenchmarkResults: async () => ({ results: [] }),
+        };
+        window.Benchmarks.createBenchmarkDashboard(() => application).activate();
+        const settle = async () => {
+          for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+        };
+        await settle();
+        const meta = [];
+        for (const row of window.document.querySelectorAll('#bench-runs-body tr')) {
+          row.click();
+          await settle();
+          meta.push(window.document.getElementById('bench-run-meta').textContent);
+        }
+        window.close();
+        console.log(JSON.stringify(meta));
+        """
+    )
+    newest, oldest = _run_node(script)
+    assert "Subset: pvqd" in newest
+    assert "Subset: all" in oldest
 
 
 # Every API that parses a string as HTML — the whole XSS class the refactor
-# removed, not just the one spelling of it. Kept in sync with the equivalent
-# guard in test_summary_js.py. (The document sink is split so this guard file
-# itself never carries the flagged token.)
+# removed, not just the one spelling of it. (The document sink is split so this
+# guard file itself never carries the flagged token.)
 RAW_HTML_SINKS = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document" + ".write")
 
 
@@ -61,7 +96,7 @@ def test_benchmarks_js_never_writes_raw_html() -> None:
 
 def _run_node(script: str) -> dict:
     completed = subprocess.run(
-        ["node", "-e", script],
+        ["node", "--input-type=module", "-e", script],
         check=True,
         capture_output=True,
         text=True,
@@ -72,14 +107,10 @@ def _run_node(script: str) -> dict:
 
 @pytest.mark.requires_node
 def test_entry_label_and_short_branch_formatting() -> None:
-    source = BENCHMARKS_JS_PATH.read_text()
-    entry_label = _extract_function_source(source, "function entryLabel(entryId)")
-    short_branch = _extract_function_source(source, "function shortBranch(branch)")
-
     script = textwrap.dedent(
         f"""
-        {entry_label}
-        {short_branch}
+        {MODULE_SETUP}
+        const {{entryLabel, shortBranch}} = Benchmarks;
         console.log(JSON.stringify({{
           controlEntry: entryLabel('control-mixed-vowels'),
           plainEntry: entryLabel('speaker-01'),
@@ -104,12 +135,7 @@ def test_entry_label_and_short_branch_formatting() -> None:
 @pytest.mark.requires_node
 def test_metric_cell_builds_td_nodes_for_each_status() -> None:
     """metricCell returns a <td> DOM node (not an HTML string) built via the
-    shared vaDom.el, with the pass/fail/expected copy intact."""
-    dom_helpers = DOM_HELPERS_JS_PATH.read_text()
-    metric_cell = _extract_function_source(
-        BENCHMARKS_JS_PATH.read_text(), "function metricCell(detail)"
-    )
-
+    shared dom-helpers.ts el(), with the pass/fail/expected copy intact."""
     script = textwrap.dedent(
         f"""
         function makeNode(tag) {{
@@ -125,10 +151,8 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
           }};
         }}
         global.document = {{ createElement(t) {{ return makeNode(t); }} }};
-        global.window = {{}};
-        {dom_helpers}
-        var el = window.vaDom.el;
-        {metric_cell}
+        {MODULE_SETUP}
+        const {{metricCell}} = Benchmarks;
 
         function summarize(node) {{
           return {{
@@ -172,3 +196,54 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
         "bench-metric-expected",
     ]
     assert fail_cell["children"][1]["text"] == "expected 150.0 (±5.0), off by 50.0"
+
+
+@pytest.mark.requires_node
+def test_benchmark_capability_state_and_typed_payloads() -> None:
+    script = textwrap.dedent(
+        f"""
+        {MODULE_SETUP}
+        function makeNode() {{
+          return {{ hidden: true, children: [], textContent: '', style: {{}},
+            setAttribute() {{}}, addEventListener() {{}},
+            appendChild(c) {{ this.children.push(c); }},
+            replaceChildren(...children) {{ this.children = children; }},
+            classList: {{toggle() {{}}}},
+          }};
+        }}
+        const hosts = Object.fromEntries(['history', 'drilldown'].map(
+          key => ['bench-' + key + '-empty', makeNode()]));
+        global.document = {{
+          getElementById(id) {{ return hosts[id] || null; }},
+          querySelector() {{ return null; }}, querySelectorAll() {{ return []; }},
+          createElement() {{ return makeNode(); }},
+        }};
+        global.window.fetch = async () => new Response(JSON.stringify({{
+          code: 'CAPABILITY_UNSUPPORTED',
+          message: 'Benchmark history is available in the local server.',
+        }}), {{status: 501}});
+        Benchmarks.createBenchmarkDashboard().activate();
+        await new Promise(resolve => setImmediate(resolve));
+        vm.runInThisContext((await bundleModule('web/app/benchmark-data.ts', 'Data')).toString());
+        const missing = Data.benchmarkResults({{has_baseline: true, results: [{{
+          entry_id: 'missing', classifications: {{}},
+          metric_details: {{pitch: {{
+            value: null, status: 'fail', expected: 200, allowed: 5, delta: null,
+          }}}},
+        }}]}});
+        let malformed = false;
+        try {{ Data.benchmarkRecords({{records: [{{pass_count: 'many'}}]}}); }}
+        catch {{ malformed = true; }}
+        console.log(JSON.stringify({{
+          message: hosts['bench-history-empty'].children[0].textContent,
+          hidden: hosts['bench-history-empty'].hidden,
+          missing: missing.results[0].metric_details.pitch.value,
+          malformed,
+        }}));
+        """
+    )
+    out = _run_node(script)
+    assert out["message"] == "Benchmark history is available in the local server."
+    assert out["hidden"] is False
+    assert out["missing"] is None
+    assert out["malformed"] is True

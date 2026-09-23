@@ -1,0 +1,105 @@
+"""Resolve live display state for analysis and session result payloads."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from vocal_analyzer.engine.method_versions import method_version
+from vocal_analyzer.models.profiles import (
+    EXPRESSIVENESS_METRIC,
+    PITCH_METRIC,
+    RESONANCE_METRIC,
+    VoiceGoalProfile,
+)
+from vocal_analyzer.models.ranges import (
+    FORMANT_DISPERSION_RANGES,
+    PITCH_RANGES,
+    MetricRanges,
+)
+from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS
+from vocal_analyzer.summaries.interpreter import generate_summary
+from vocal_analyzer.summaries.metric_registry import (
+    build_evidence_status,
+    build_metric_displays,
+    metric_display_to_dict,
+)
+
+FRONTEND_RANGES: dict[str, MetricRanges] = {
+    "pitch": PITCH_RANGES,
+    "formant_dispersion": FORMANT_DISPERSION_RANGES,
+}
+
+
+def expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
+    """Return the effective profile's expressiveness target band."""
+    return target_band(profile, EXPRESSIVENESS_METRIC)
+
+
+def target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float] | None:
+    """Return the low/high target band for a metric."""
+    band = profile.target_bands.get(metric_key)
+    if band is None:
+        return None
+    return {"low": band.low, "high": band.high}
+
+
+def serialize_range(rng: MetricRanges) -> dict[str, Any]:
+    """Convert a metric range into the payload expected by the frontend."""
+    return {
+        "metric_name": rng.metric_name,
+        "unit": rng.unit,
+        "masculine": {"low": rng.masculine.low, "high": rng.masculine.high},
+        "androgynous": {"low": rng.androgynous.low, "high": rng.androgynous.high},
+        "feminine": {"low": rng.feminine.low, "high": rng.feminine.high},
+    }
+
+
+def present_metrics(result: AnalysisResult, profile: VoiceGoalProfile) -> dict[str, Any]:
+    """Resolve display metrics and target bands from explicit profile preferences."""
+    displays = build_metric_displays(result, goal_profile=profile)
+    return {
+        "metrics": [metric_display_to_dict(metric) for metric in displays],
+        "evidence_status": build_evidence_status(displays),
+        "method_versions": {
+            key: method_version(result.analysis_method_version, DISPLAY_METRIC_PATHS[key][0])
+            for key in ("f0", "formant_dispersion", "pitch_expressiveness")
+        },
+        "target_directions": dict(profile.target_directions),
+        "targets": {
+            "pitch": target_band(profile, PITCH_METRIC),
+            "resonance": target_band(profile, RESONANCE_METRIC),
+            "expressiveness": expressiveness_band(profile),
+        },
+    }
+
+
+def present_summary(
+    result: AnalysisResult,
+    profile: VoiceGoalProfile,
+    *,
+    show_classification: bool,
+) -> str:
+    """Build prose using the display preference while retaining metric classifications."""
+    return generate_summary(result, profile=profile, show_classification=show_classification)
+
+
+def present_report(
+    stored: dict[str, Any], *, profile: VoiceGoalProfile, show_classification: bool,
+) -> dict[str, Any]:
+    """Refresh a saved report's display from explicit current preferences."""
+    result = AnalysisResult.from_dict(stored["analysis"])
+    return {
+        **stored,
+        **present_metrics(result, profile),
+        "summary": present_summary(result, profile, show_classification=show_classification),
+    }
+
+
+def present_targets(profile: VoiceGoalProfile) -> dict[str, Any]:
+    """Resolve practice targets for an explicit effective profile."""
+    return {"targets": {
+        "pitch": target_band(profile, PITCH_METRIC),
+        "resonance": target_band(profile, RESONANCE_METRIC),
+        "expressiveness": expressiveness_band(profile),
+    }, "target_directions": dict(profile.target_directions)}

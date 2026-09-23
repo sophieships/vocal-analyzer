@@ -1,18 +1,47 @@
-# Agent guide — vocal-analyzer
-Claude Code reads this file via the `@AGENTS.md` import in `CLAUDE.md` — edit only this file.
-Use `uv`, not bare `python`/`pytest`; canonical verification is `uv run pytest -q -n 8 --dist loadgroup` (or `make test`; override with `PYTEST_WORKERS=N`) and `uv run ruff check src tests benchmarks`; use `make test-serial` (plain `uv run pytest -q`) when a parallel run obscures a failure.
-The test suite isolates itself: `tests/conftest.py` points `VOCAL_ANALYZER_DATA_DIR`/`VOCAL_ANALYZER_CONFIG_DIR` at a temp directory before `vocal_analyzer` is imported and aborts the run if a store still resolves the real user directory; set those two variables yourself for any other process (scripts, ad-hoc servers, agents) that must not touch real sessions.
-Run the web UI with `make up` (docker compose, all extras baked in) or `make sync && make dev-serve` locally — plain `uv sync --extra web` silently skips whisper transcription and WeSpeaker similarity.
-The `Makefile` lists every canonical run command; prefer it (or the `uv run ...` form it wraps) over ad-hoc invocations.
-Commit style here is small and scoped: `fix(...)`, `test(...)`, `docs(...)`, `feat(...)`.
-When both formant modes exist, whole-recording stays the continuity baseline for history/benchmarks/comparisons; per-vowel is additive.
-Benchmark normalization intentionally strips raw `vowel_segments`/`vowel_summaries` and compares aggregate metrics only.
-When merging PRs, always use `gh pr merge --merge` (merge commit, not squash or rebase).
-CI runs on the self-hosted `fleet` runner named by the `CI_RUNNER` repository variable (set it to `ubuntu-latest` if the runner host is down); open PRs as drafts, push once per PR after the local gate passes, and mark a PR ready only when it should merge — Benchmark Smoke skips drafts, and in a stacked run only the integration PR is marked ready.
-Benchmark suites (`uv run python -m benchmarks.run`) take 5-10 min; run with `run_in_background` and wait for the completion notification — never poll in a loop.
-The web UI is a buildless vanilla-JS redesign across four hash-routed surfaces — Home (`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`), Settings (`#settings`) — with Home driven by a block registry (`descriptors.js`); the legacy Analyze dashboard shell still uses `app.css`/`summary.js` and is migrated (and cleaned up) last.
-Styling is Tailwind v4 compiled to a committed bundle (`src/vocal_analyzer/web/static/dist/app.css`); after editing `web/ui-src/input.css` or `tokens.css`, run `make css` and commit the rebuilt bundle. Tokens, theming, components, and fonts are documented in `docs/design/design-system.md`.
-Each metric family declares one canonical default field in the registry (resonance = formant dispersion in Hz; VTL cm is a derived display unit, never a 0–100 score); every surface renders that default and customization is per-surface and additive (`docs/design/canonical-default-metrics.md`).
-Web prefs split by concern: `config.toml` (`cli/config.py`) holds scalars (`goal_profile`, `show_classification`, whisper); `preferences.json` (`web/preferences.py`) holds structured prefs (`target_overrides`, per-surface `layout`, `display`, per-surface `surface_display`) via GET/PATCH `/api/v1/preferences`, with layouts catalog-validated (`ui_catalog.py validate_layout`) against GET `/api/v1/ui/catalog`.
-Gender coding is display-only and resolved client-side by `gender-prefs.js` (per-surface `surface_display[surface].gender_coding` override → global `show_classification` default; the Settings global switch resets page overrides); web session payloads always carry classification — the CLI still honors the config flag in its own output.
-Build DOM with `createElement`/`textContent`/`setAttribute` rather than raw-HTML setters (the `injectSvg` helper is unit-tested to use `DOMParser`, not `innerHTML` — `test_summary_js.py`); pure UI logic goes in window-attached IIFE modules (e.g. `descriptors.js`, `*-logic.js`) that are node-tested without a DOM.
+# vocal-analyzer — Agent Guide
+
+Claude Code loads this file through the `@AGENTS.md` import in `CLAUDE.md`; edit this
+file, never `CLAUDE.md`. It holds only what the code, the Makefile and `docs/` do not
+already say. Where it disagrees with the source, the source is right and this file
+needs fixing.
+
+## Running and verifying
+
+- Run Makefile targets, not the commands they wrap; `make help` lists them.
+  `make verify` is the local gate before a push and `make ci` mirrors GitHub CI.
+- Install with `make sync` and `make web-install`. A partial `uv sync --extra web`
+  installs cleanly but silently disables transcription and speaker similarity.
+- pytest isolates its own data directories. Any other process that must not touch the
+  user's real sessions (a script, an ad-hoc server, a subagent) needs
+  `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` pointed at a temp directory.
+- The CSS bundle is committed. After editing `web/ui-src/`, run `make css` and commit
+  the rebuilt bundle.
+- A benchmark suite runs for several minutes; start it in the background and resume on
+  its completion notification.
+
+## Pull requests
+
+- Open PRs as drafts, push after the local gate passes, and mark a PR ready only when
+  it should merge. Benchmark Smoke skips drafts, so marking a PR ready starts it. In a
+  stack of PRs, only the integration PR is marked ready.
+- PR CI runs on the self-hosted runner named by the `CI_RUNNER` repository variable.
+  If that runner is offline, set the variable to `ubuntu-latest`.
+- Merge with `gh pr merge --merge`, never squash or rebase.
+- Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
+
+## Invariants
+
+- Whole-recording formants are the continuity baseline for history, benchmarks and
+  comparisons, so older sessions stay comparable. Per-vowel formants add to them and
+  never replace them.
+- Each metric family has one canonical default field, and every surface shows it
+  (`docs/design/canonical-default-metrics.md`). Resonance is formant dispersion in Hz;
+  vocal-tract length in cm is a display unit, never a 0–100 score.
+- Gender coding is a display preference applied in the browser. Web payloads always
+  carry the classification; the CLI applies `show_classification` to its own output.
+- Scalar settings live in `config.toml`; structured web preferences live in
+  `preferences.json` behind `/api/v1/preferences`, and layouts are validated against
+  the UI catalog.
+- Frontend code builds DOM with `createElement`, `textContent` and `setAttribute`
+  because rendered strings include user labels and transcripts. Raw-HTML setters such
+  as `innerHTML` are not used.

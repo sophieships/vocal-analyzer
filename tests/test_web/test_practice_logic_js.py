@@ -1,4 +1,4 @@
-"""Node-driven unit tests for practice-logic.js (the Practice surface math).
+"""Node-driven unit tests for practice-logic.ts (the Practice surface math).
 
 Covers the feedback-state thresholds, the session summary (% in target +
 medians), the pitch fraction clamp, and the ring geometry — without a DOM or a
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-PRACTICE_LOGIC_JS = Path("src/vocal_analyzer/web/static/practice-logic.js")
+PRACTICE_LOGIC_JS = Path("web/app/practice-logic.ts")
 
 HARNESS = r"""
 const fs = require('fs');
@@ -20,8 +20,7 @@ const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const L = globalThis.vaPracticeLogic;
+const L = require(require('path').resolve(p));
 
 // pitchState: in / near (above) / near (just below) / out / null
 assert.strictEqual(L.pitchState(160, 145, 175), 'in', 'inside band');
@@ -567,7 +566,7 @@ def test_practice_logic(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(PRACTICE_LOGIC_JS)],
+        ["node", "--import", "tsx", str(harness), str(PRACTICE_LOGIC_JS)],
         capture_output=True,
         text=True,
         timeout=60,

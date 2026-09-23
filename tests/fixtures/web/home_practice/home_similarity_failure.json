@@ -1,0 +1,35 @@
+{
+  "_comment": "The optional similarity-trajectory fetch fails with a 500. Home logs it and still paints the session list.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s1",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 45,
+          "label": "still-listed.wav",
+          "headlines": {
+            "f0": 190
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    }
+  },
+  "routes": [
+    {
+      "url": "/api/v1/sessions/similarity-trajectory",
+      "status": 500
+    }
+  ],
+  "expectConsole": [
+    "Home: failed to load similarity trajectory"
+  ]
+}

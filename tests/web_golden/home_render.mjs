@@ -10,9 +10,9 @@
 // the process alive.
 //
 // Sibling to render.mjs (the analyzer dashboard golden). Where that
-// harness drives one fixed renderer (window._renderResultPayload), this
+// harness drives one fixed renderer (renderResultPayload), this
 // one boots the same shell but is *scenario-driven*: a JSON file seeds
-// the boot-time fetch responses (so home.js' loadSessions/loadPractice
+// the boot-time fetch responses (so home.ts' loadSessions/loadPractice
 // paint real rows) and selects which surface to serialize. The Practice
 // post-stop summary scenario additionally seeds the practice take's
 // samples and drives the real finishSession via its test hook, exercising
@@ -27,26 +27,24 @@
 //                                      // surface paints, so a scenario can
 //                                      // drive interactive render branches
 //                                      // (e.g. expanding a practice cluster)
+//     "routes": [{ "method": "DELETE", "url": "/api/v1/sessions/s1",
+//                  "status": 204, "body": {...} }],  // optional, see routeResponse
+//     "confirm": true,                // optional: window.confirm's answer
+//     "expectConsole": ["substring"], // optional: warnings the scenario must emit
+//     "steps": [...]                  // optional: run after clicks, see runStep
 //   }
 
 import { readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { basename } from "node:path";
 
-import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+import { VirtualConsole } from "jsdom";
 
+import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { serialize } from "./serialize.mjs";
 
-process.on("unhandledRejection", (reason) => {
-  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
-  process.stderr.write(`unhandled rejection: ${message}\n`);
-  process.exit(1);
-});
+exitOnUnhandledRejection();
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
-const INDEX_HTML_PATH = resolve(STATIC_DIR, "index.html");
 const OPEN_WINDOWS = new Set();
 
 function closeWindow(window) {
@@ -68,134 +66,60 @@ function writeStdout(payload) {
   });
 }
 
-// External URLs the harness stubs with an empty body (matched by
-// String.prototype.includes). Anything else rejects so a new CDN
-// dependency cannot be silently swallowed — same contract as render.mjs.
-// The app currently has zero CDN dependencies (Chart.js is vendored).
-const STUBBED_EXTERNAL_URLS = [];
-
-// Local scripts stubbed with an empty body — same contract as render.mjs:
-// the vendored Chart.js bundle would overwrite the beforeParse Chart stub.
-const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
-
-class HarnessResourceLoader extends ResourceLoader {
-  fetch(url, options) {
-    if (url.startsWith("http://") || url.startsWith("https://")) {
-      const stubbed = STUBBED_EXTERNAL_URLS.some((needle) => url.includes(needle));
-      if (!stubbed) {
-        return Promise.reject(
-          new Error(
-            `harness blocked unknown external URL: ${url}. ` +
-              "If this is an intentional new dependency, add it to " +
-              "STUBBED_EXTERNAL_URLS in home_render.mjs and decide how it " +
-              "should be stubbed.",
-          ),
-        );
-      }
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
-      return Promise.resolve(Buffer.from(""));
-    }
-    if (url.endsWith(".css")) {
-      // Stylesheets don't affect the DOM-structure assertions and the
-      // production Tailwind bundle uses CSS jsdom's parser rejects.
-      return Promise.resolve(Buffer.from(""));
-    }
-    return super.fetch(url, options);
+// A scenario route answers any request whose method matches and whose URL
+// matches the `url` regular expression, ahead of the boot routes. Routes added later (by a step)
+// take precedence, so a step can change what a boot GET returns. A route
+// without a body answers an empty body with its status. A route with
+// `"hold": "name"` answers only when a `{ "release": "name" }` step runs.
+function routeResponse(controls, method, url) {
+  const routes = controls.routes;
+  for (let i = routes.length - 1; i >= 0; i -= 1) {
+    const route = routes[i];
+    if ((route.method || "GET") !== method || !new RegExp(route.url).test(url)) continue;
+    const status = route.status || 200;
+    const respond = () => ("body" in route
+      ? jsonResponse(route.body, status)
+      : new Response(null, { status }));
+    if (!route.hold) return respond();
+    return new Promise((resolveHeld) => {
+      (controls.held[route.hold] ||= []).push(() => resolveHeld(respond()));
+    });
   }
-}
-
-// Default boot responses: the same benign canned shapes render.mjs uses,
-// so the shell initializes without throwing. A scenario can override any
-// route's JSON body via its `fetch` map (keyed by the names below).
-function defaultFetchBodies() {
-  return {
-    config: { models: [], default_model: "", show_classification: true },
-    docsLinks: {},
-    sessions: {
-      items: [],
-      next_cursor: null,
-      targets: {
-        pitch: { low: 165, high: 255 },
-        resonance: { low: 1175, high: 1300 },
-      },
-    },
-    similarityTrajectory: {
-      reference: null,
-      points: [],
-      unavailable_session_count: 0,
-    },
-    references: { references: [] },
-    practiceRecords: { items: [] },
-    preferences: {
-      schema_version: 1,
-      target_overrides: {},
-      layout: {},
-      display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-    },
-    exercises: { exercises: [] },
-    uiCatalog: { surfaces: [] },
-  };
+  return null;
 }
 
 function makeFetchStub(bodies, controls) {
-  // Order matters: /docs-links must be checked before the looser /docs
-  // patterns, and /practice-records before /sessions etc. Each entry is a
-  // [regex, bodyKey] — the body is taken from `bodies[key]` so a scenario's
-  // overrides flow through.
-  const routes = [
-    [/\/api\/v1\/config/, "config"],
-    [/\/api\/v1\/docs-links/, "docsLinks"],
-    [/\/api\/v1\/practice-records/, "practiceRecords"],
-    [/\/api\/v1\/sessions\/similarity-trajectory/, "similarityTrajectory"],
-    [/\/api\/v1\/targets/, "sessions"],
-    [/\/api\/v1\/sessions/, "sessions"],
-    [/\/api\/v1\/references/, "references"],
-    [/\/api\/v1\/preferences/, "preferences"],
-    [/\/api\/v1\/exercises/, "exercises"],
-    [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
-  ];
-
+  // Routes come from boot-fetch.mjs; the body is taken from `bodies[key]`
+  // so a scenario's overrides flow through.
   return async (input, init) => {
     const url = typeof input === "string" ? input : input.url;
     const method = (init && init.method) || "GET";
-    // The render scenarios only READ. Every non-GET call in the surfaces
-    // under test is the save/discard/delete/upload wiring the tests are
-    // supposed NOT to reach (the Home scenarios never click delete/upload;
-    // the Practice summary scenario only renders the recap, never clicks
-    // Save/Discard). So a mutating call here means that wiring fired during
-    // render — a regression. Fail loudly rather than answering a benign 200
-    // that would let it pass silently (mirrors the unrouted-GET throw below).
+    // A scenario route may answer a mutating call the scenario drives on
+    // purpose (a confirmed delete, a preference toggle).
+    const routed = routeResponse(controls, method, url);
+    if (routed) return routed;
+    // Any other mutating call is save/discard/delete/upload wiring the
+    // scenario did not drive, so it fired during render — a regression.
+    // Fail loudly rather than answering a benign 200 that would let it pass
+    // silently (mirrors the unrouted-GET throw below).
     if (method !== "GET") {
       throw new Error(
         `harness fetch stub received an unexpected ${method} ${url}. ` +
-          "The Home/Practice render scenarios only read; a mutating call " +
-          "means save/discard/delete/upload wiring fired during render.",
+          "No scenario route answers it, so save/discard/delete/upload " +
+          "wiring fired during render.",
       );
     }
-    for (const [pattern, key] of routes) {
-      if (pattern.test(url)) {
-        if (key === "preferences" && controls.delayPreferencesPastSafety) {
-          return new Promise((resolvePreferences) => {
-            controls.resolvePreferences = () => resolvePreferences(
-              new Response(JSON.stringify(bodies[key]), {
-                status: 200,
-                headers: { "Content-Type": "application/json" },
-              }),
-            );
-          });
-        }
-        return new Response(JSON.stringify(bodies[key]), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
-      }
+    const key = bootBodyKey(url);
+    if (key === "preferences" && controls.delayPreferencesPastSafety) {
+      return new Promise((resolvePreferences) => {
+        controls.resolvePreferences = () => resolvePreferences(jsonResponse(bodies[key]));
+      });
     }
+    if (key) return jsonResponse(bodies[key]);
     throw new Error(
       `harness fetch stub has no route for ${url}. ` +
         "If this is an intentional new boot-time call, add a route in " +
-        "makeFetchStub() (and a default body in defaultFetchBodies()).",
+        "boot-fetch.mjs (BOOT_ROUTES and defaultBootBodies()).",
     );
   };
 }
@@ -204,8 +128,19 @@ async function buildJsdom(bodies, options = {}) {
   const controls = {
     delayPreferencesPastSafety: Boolean(options.delayPreferencesPastSafety),
     resolvePreferences: null,
+    routes: options.routes || [],
+    held: {},
+    eventSources: [],
+    expectConsole: options.expectConsole || [],
+    seenConsole: new Set(),
   };
-  const html = readFileSync(INDEX_HTML_PATH, "utf8");
+  // Warnings the scenario declares as expected are recorded, not failures.
+  const expected = (args) => {
+    const text = args.map(String).join(" ");
+    const match = controls.expectConsole.find((needle) => text.includes(needle));
+    if (match) controls.seenConsole.add(match);
+    return Boolean(match);
+  };
   const virtualConsole = new VirtualConsole();
   // Any error-class signal from the page fails the run (the pytest wrapper
   // treats stderr output as a failure), so a console.warn from a broken
@@ -214,63 +149,25 @@ async function buildJsdom(bodies, options = {}) {
     process.stderr.write(`[jsdom] ${err.message}\n`);
   });
   virtualConsole.on("error", (...args) => {
+    if (expected(args)) return;
     process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`);
   });
   virtualConsole.on("warn", (...args) => {
+    if (expected(args)) return;
     process.stderr.write(`[console.warn] ${args.map(String).join(" ")}\n`);
   });
 
-  const dom = new JSDOM(html, {
-    url: pathToFileURL(INDEX_HTML_PATH).href,
-    runScripts: "dangerously",
-    resources: new HarnessResourceLoader(),
-    pretendToBeVisual: true,
+  const dom = await bootAppShell({
     virtualConsole,
     beforeParse(window) {
       // Freeze time so dateLabel()/"This month" formatting is deterministic.
       const FROZEN_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
-      const RealDate = window.Date;
-      class FrozenDate extends RealDate {
-        constructor(...args) {
-          if (args.length === 0) {
-            super(FROZEN_NOW);
-          } else {
-            super(...args);
-          }
-        }
-        static now() {
-          return FROZEN_NOW;
-        }
-      }
-      window.Date = FrozenDate;
-
-      window.Chart = class ChartStub {
-        constructor() {}
-        update() {}
-        destroy() {}
-        resize() {}
-      };
-      window.Chart.register = () => {};
-      window.Chart.defaults = { font: {}, color: "" };
-
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy(
-          {},
-          {
-            get() {
-              return () => undefined;
-            },
-          },
-        );
-      };
-
-      window.requestAnimationFrame = (cb) => {
-        window.queueMicrotask(() => cb(window.performance.now()));
-        return 0;
-      };
-      window.cancelAnimationFrame = () => {};
-
+      installClock(window, () => FROZEN_NOW);
       window.fetch = makeFetchStub(bodies, controls);
+      // jsdom has no structuredClone; the preferences store clones the
+      // document for optimistic writes (the gender-coding toggle).
+      window.structuredClone = structuredClone;
+      if ("confirm" in options) window.confirm = () => options.confirm;
 
       // The delayed-preferences scenario advances both Home's 4s data timer
       // and 10s preference diagnostic immediately. Its preferences response
@@ -289,22 +186,24 @@ async function buildJsdom(bodies, options = {}) {
 
       // Practice's start() guards on window.RealtimeClient; the harness
       // never starts a live take, but keep a no-op so the surface boots.
+      // Job-event streams are recorded so an `sse` step can emit into them.
       window.EventSource = class {
-        constructor() {}
-        addEventListener() {}
-        close() {}
+        constructor(url) {
+          this.url = url;
+          this.listeners = {};
+          controls.eventSources.push(this);
+        }
+        addEventListener(type, listener) {
+          (this.listeners[type] ||= []).push(listener);
+        }
+        close() {
+          this.closed = true;
+        }
       };
     },
   });
   OPEN_WINDOWS.add(dom.window);
-
-  await new Promise((resolveLoad) => {
-    if (dom.window.document.readyState === "complete") {
-      resolveLoad();
-    } else {
-      dom.window.addEventListener("load", () => resolveLoad(), { once: true });
-    }
-  });
+  dom.controls = controls;
 
   // Drain microtasks queued by the startup fetches so the first-visit
   // reveal (state.ready -> render) has run before we serialize.
@@ -356,15 +255,15 @@ async function setHashAndWait(window, hash) {
 
 // Seed the practice take's state and drive the real finishSession, so the
 // post-Stop recap renders from data exactly as a live Stop would — minus
-// the un-unit-testable live-mic streaming. Reads the same test hooks the
-// surface attaches at the end of its IIFE.
+// the un-unit-testable live-mic streaming. Reads practiceTestHooks, which
+// practice.ts exports and tests/web_golden/app-entry.ts re-exports.
 function renderPracticeSummary(window, seed) {
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
     throw new Error(
-      "window._practiceTestHooks is not exposed — the test hook at the " +
-        "end of practice.js' IIFE failed to attach. Check that it still " +
-        "reads `window._practiceTestHooks = { finishSession, state };`.",
+      "window.vaTestModules.practiceTestHooks is not exposed — check that " +
+        "practice.ts still exports practiceTestHooks with { finishSession, state } " +
+        "and that tests/web_golden/app-entry.ts re-exports it.",
     );
   }
   const state = hooks.state;
@@ -402,11 +301,11 @@ function renderPracticeSummary(window, seed) {
 // asserted so a patch that reports failure (falling back to a full render in
 // production) fails the scenario loudly.
 function driveHomeInflight(window, seed) {
-  const hooks = window._homeTestHooks;
+  const hooks = window.vaTestModules.homeTestHooks;
   if (!hooks || typeof hooks.patchInflightRow !== "function" || !hooks.state) {
     throw new Error(
-      "window._homeTestHooks is not exposed — the test hook at the end of " +
-        "home.js' IIFE must expose { state, render, patchInflightRow }.",
+      "window.vaTestModules.homeTestHooks is not exposed — home.ts must export " +
+        "homeTestHooks with { state, render, patchInflightRow }.",
     );
   }
   for (const job of seed.jobs || []) {
@@ -437,11 +336,11 @@ function driveHomeInflight(window, seed) {
 // prove stats accumulate under a faded feedback mode (glance/blind) without any
 // microphone. Skips finishSession: this is the *live* half, not the recap.
 function drivePracticePackets(window, seed) {
-  const hooks = window._practiceTestHooks;
+  const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
     throw new Error(
-      "window._practiceTestHooks.handlePacket is not exposed — the test hook " +
-        "at the end of practice.js' IIFE must expose { handlePacket, state }.",
+      "window.vaTestModules.practiceTestHooks.handlePacket is not exposed — practice.ts " +
+        "must export practiceTestHooks with { handlePacket, state }.",
     );
   }
   const state = hooks.state;
@@ -505,6 +404,99 @@ function drivePracticePackets(window, seed) {
   }
 }
 
+// One post-paint scenario step. Each step is an object with one action:
+//   { "click": "css selector" }      click (must match, like `clicks`)
+//   { "hash": "practice" }           navigate, e.g. away from and back to Home
+//   { "call": "reload" }             await home.reload() ("await": false
+//                                    starts it without waiting)
+//   { "release": "name" }            answer the requests a held route kept
+//   { "sse": "url regex", "event": "done", "data": {...}, "repeat": 1 }
+//                                    emit an event on the open job streams
+//                                    whose URL matches (no data: a dropped
+//                                    connection)
+//   { "sseClosed": "url regex" }     fail if a matching job stream is open
+//   { "upload": ["take.wav"] }       choose these files in Home's upload input
+//   { "routes": [...] }              add routes that answer later requests
+//   { "waitMs": 1100 }               let real timers run
+//   { "throwOnce": "studioLibrary.refresh", "message": "..." }
+//                                    make the next call of this exported
+//                                    module function throw, then restore it
+//   { "markPaint": true }            remember the current Home <main> content
+//   { "expectRepaint": false }       fail unless the content was (or was not)
+//                                    rebuilt since the last markPaint
+async function runStep(window, controls, paint, step, scenarioPath) {
+  const firstBlock = () => {
+    const main = window.document.querySelector("#home-view main.va-home");
+    return main ? main.firstElementChild : null;
+  };
+  if (step.click) {
+    const target = window.document.querySelector(step.click);
+    if (!target) throw new Error(`step click matched nothing: ${step.click} in ${scenarioPath}`);
+    target.click();
+  } else if (step.hash) {
+    await setHashAndWait(window, step.hash);
+  } else if (step.call === "reload") {
+    const reload = window.vaTestModules.home.reload();
+    if (step.await !== false) await reload;
+  } else if (step.release) {
+    const held = controls.held[step.release] || [];
+    if (!held.length) throw new Error(`release found no held request: ${step.release} in ${scenarioPath}`);
+    delete controls.held[step.release];
+    held.forEach((answer) => answer());
+  } else if (step.routes) {
+    controls.routes.push(...step.routes);
+  } else if (step.sse) {
+    const sources = controls.eventSources.filter(
+      (source) => !source.closed && new RegExp(step.sse).test(source.url),
+    );
+    if (!sources.length) throw new Error(`sse step found no open stream: ${step.sse} in ${scenarioPath}`);
+    for (let i = 0; i < (step.repeat || 1); i += 1) {
+      for (const source of sources) {
+        const init = "data" in step ? { data: JSON.stringify(step.data) } : {};
+        const event = new window.MessageEvent(step.event, init);
+        for (const listener of source.listeners[step.event] || []) listener(event);
+      }
+    }
+  } else if (step.sseClosed) {
+    const open = controls.eventSources.filter(
+      (source) => !source.closed && new RegExp(step.sseClosed).test(source.url),
+    );
+    if (open.length) throw new Error(`job stream still open: ${step.sseClosed} in ${scenarioPath}`);
+  } else if (step.upload) {
+    const input = window.document.querySelector("#home-view input[type='file']");
+    if (!input) throw new Error(`upload step found no file input in ${scenarioPath}`);
+    const files = step.upload.map((name) => new window.File(["RIFF"], name, { type: "audio/wav" }));
+    Object.defineProperty(input, "files", { value: files, configurable: true });
+    input.dispatchEvent(new window.Event("change"));
+  } else if (step.throwOnce) {
+    const [moduleName, fnName] = step.throwOnce.split(".");
+    const target = window.vaTestModules[moduleName];
+    if (!target || typeof target[fnName] !== "function") {
+      throw new Error(`throwOnce names no exported function: ${step.throwOnce} in ${scenarioPath}`);
+    }
+    const original = target[fnName];
+    target[fnName] = () => {
+      target[fnName] = original;
+      throw new Error(step.message);
+    };
+  } else if (step.waitMs) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
+  } else if (step.markPaint) {
+    paint.main = firstBlock();
+    if (!paint.main) throw new Error(`markPaint found no Home content in ${scenarioPath}`);
+  } else if ("expectRepaint" in step) {
+    const repainted = firstBlock() !== paint.main;
+    if (repainted !== step.expectRepaint) {
+      throw new Error(
+        `expected Home ${step.expectRepaint ? "to" : "not to"} repaint in ${scenarioPath}`,
+      );
+    }
+  } else {
+    throw new Error(`unknown scenario step ${JSON.stringify(step)} in ${scenarioPath}`);
+  }
+  await drainMicrotasks(4);
+}
+
 // Render one scenario in its own fresh JSDOM and return the normalized
 // serialized DOM of its target view. Throws on a missing target root so
 // the caller (main) can fail the whole run — the pytest wrapper treats a
@@ -513,17 +505,21 @@ async function renderScenario(scenarioPath) {
   const scenario = JSON.parse(readFileSync(scenarioPath, "utf8"));
   const view = scenario.view || "home";
 
-  const bodies = defaultFetchBodies();
+  const bodies = defaultBootBodies();
   Object.assign(bodies, scenario.fetch || {});
 
-  const dom = await buildJsdom(bodies, {
+  const options = {
     delayPreferencesPastSafety: scenario.delayPreferencesPastSafety,
-  });
+    routes: [...(scenario.routes || [])],
+    expectConsole: scenario.expectConsole || [],
+  };
+  if ("confirm" in scenario) options.confirm = scenario.confirm;
+  const dom = await buildJsdom(bodies, options);
   const { window } = dom;
   try {
     if (view === "practice") {
       await setHashAndWait(window, "practice");
-      window.VocalAnalyzerPractice.activate();
+      window.vaTestModules.practice.activate();
       await drainMicrotasks(8);
       // A scenario with `packets` drives the live path (feedback-mode tests);
       // otherwise it seeds the post-Stop recap via finishSession.
@@ -537,7 +533,7 @@ async function renderScenario(scenarioPath) {
       // Home boots on the default (empty) hash; re-activate so the seeded
       // fetch bodies repaint deterministically regardless of boot timing.
       await setHashAndWait(window, "home");
-      window.VocalAnalyzerHome.activate();
+      window.vaTestModules.home.activate();
       await drainMicrotasks(8);
       // Optional: seed in-flight uploads and drive the SSE-progress row patch.
       if (scenario.homeInflight) {
@@ -558,6 +554,16 @@ async function renderScenario(scenarioPath) {
       }
       target.click();
       await drainMicrotasks(3);
+    }
+
+    const paint = { main: null };
+    for (const step of scenario.steps || []) {
+      await runStep(window, dom.controls, paint, step, scenarioPath);
+    }
+    for (const needle of dom.controls.expectConsole) {
+      if (!dom.controls.seenConsole.has(needle)) {
+        throw new Error(`expected console output never appeared: ${needle} in ${scenarioPath}`);
+      }
     }
 
     const rootId = view === "practice" ? "practice-view" : "home-view";

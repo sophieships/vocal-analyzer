@@ -1,4 +1,4 @@
-// jsdom harness for the Studio phrase-consistency chips (phrase-consistency.js).
+// jsdom harness for the Studio phrase-consistency chips (web/app/studio/phrase-consistency.ts).
 //
 // Usage: node phrase_render.mjs
 // Renders the chips directly (no full app boot) into a minimal DOM with a
@@ -7,11 +7,12 @@
 // Prints "OK" on success; throws (non-zero exit) on the first failure.
 
 import assert from "node:assert";
-import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, VirtualConsole } from "jsdom";
+
+import { bundleModule } from "./module-entry.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
@@ -29,16 +30,11 @@ const dom = new JSDOM(
 );
 const { window } = dom;
 
-function loadModule(name) {
-  const script = window.document.createElement("script");
-  script.textContent = readFileSync(resolve(STATIC_DIR, name), "utf8");
-  window.document.body.appendChild(script);
-}
-loadModule("dom-helpers.js");
-loadModule("phrase-logic.js");
-loadModule("phrase-consistency.js");
+const script = window.document.createElement("script");
+script.textContent = (await bundleModule("web/app/studio/phrase-consistency.ts", "phraseModule")).toString();
+window.document.body.appendChild(script);
 
-const Chips = window.VocalAnalyzerPhraseChips;
+const Chips = window.phraseModule;
 assert.ok(Chips && typeof Chips.render === "function", "phrase chips module attached");
 const doc = window.document;
 

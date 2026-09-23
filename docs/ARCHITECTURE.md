@@ -27,7 +27,7 @@ Diagram design rule:
 
 | Aspect | Choice |
 |--------|--------|
-| **Product shape** | Single-user CLI plus a local FastAPI dashboard (upload analysis, live-mic practice, history/comparison, and a developer benchmark view); no hosted multi-user service |
+| **Product shape** | Single-user CLI plus a local FastAPI dashboard (upload analysis, live-mic practice, history/comparison, and a developer benchmark view), and a static browser build of the same UI that runs the analysis on the visitor's device (§7b); no hosted multi-user service |
 | **Core computation** | Python orchestration around **Parselmouth** (Praat) for F0, formants, HNR, intensity, and spectral measures, plus NumPy-only sibilant heuristics and optional ONNX (speaker embedding) / Whisper (transcription) tiers |
 | **Domain logic** | Research-derived **reference bands** (`models/ranges.py`) + a **metric display registry** (`summaries/metric_registry.py`) + **plain-English interpretation** (`summaries/interpreter.py`). Bands act as overlays; acoustic cues are correlates of perception, not determinants. |
 | **Persistence** | Local SQLite job index plus JSON/audio sidecars under the OS user data directory (`platformdirs`); structured web preferences in `preferences.json` |
@@ -77,10 +77,11 @@ flowchart LR
 
 **External runtime:** Praat is used through `praat-parselmouth`; the CLI and the
 web process each load audio into a `parselmouth.Sound` and run Praat-backed
-algorithms in-process. The browser only ever talks to the **local** FastAPI app
-over same-origin HTTP, Server-Sent Events (job progress), and a WebSocket (live
-mic preview) — there is no remote service. Whisper transcription models and the
-WeSpeaker ONNX embedding are optional, user-provided, and loaded on demand.
+algorithms in-process. In the server build, the browser only ever talks to the
+**local** FastAPI app over same-origin HTTP, Server-Sent Events (job progress),
+and a WebSocket (live mic preview) — there is no remote service. Whisper
+transcription models and the WeSpeaker ONNX embedding are optional,
+user-provided, and loaded on demand.
 
 ---
 
@@ -104,7 +105,7 @@ flowchart TB
         Bench[Benchmark router /api/v1/benchmarks]
         RT[Realtime WebSocket /api/v1/realtime/ws]
         DocsR[User-docs router /docs]
-        Static[Static vanilla-JS UI]
+        Static[Vite-built TypeScript UI]
         Prefs[(config.toml + preferences.json)]
     end
 
@@ -160,11 +161,12 @@ baselines for the developer dashboard; it never drives analysis.
 | `vocal_analyzer.realtime` | Transient live-preview DTOs and the streaming engine (levels, pitch, rolling stats, sibilants, quality, resonance, ring buffer, recorder). Packets are separate from `AnalysisResult`; finalization submits captured audio back through the normal job pipeline. |
 | `vocal_analyzer.models` | Mostly-frozen dataclasses: `AnalysisResult` and its substructures, plus `ranges` (reference bands), `profiles` (goal-profile overlays), `timeline`/`transcription` (alignment + transcript payloads), and `acoustics` (shared constants) |
 | `vocal_analyzer.summaries` | **`metric_registry.build_metric_displays`** — the single profile-aware metric-display contract every surface renders — and **`interpreter.generate_summary`** → a short data-only narrative using reference-band framing |
+| `vocal_analyzer.pipeline` | **`run_analysis_pipeline`** — one complete report (engine analysis, timeline, alignment, metric presentation and charts) from explicit adapter inputs; shared by the native web runtime and the browser (Pyodide) runtime, so it sits above `engine` and `summaries` |
 | `vocal_analyzer.exercises` | Guided realtime voice exercises: typed definitions/models, an adaptive library seeded from the user's own history, target profiles, and frame/session scoring |
 | `vocal_analyzer.perception` | Optional PVQD CAPE-V voice-quality perception model (feature export, ridge model, prediction, validation) gated behind the `[perception]` extra |
 | `vocal_analyzer.visualizations` | Shared vowel-space / per-vowel SVG chart builders consumed by the HTML report and the web dashboard |
 | `vocal_analyzer.storage` | **`JobStore`** — SQLite job index plus `jobs/<id>/job.json`, `result.json`, and audio sidecars; **`enrollments`** stores user speaker references |
-| `vocal_analyzer.web` | FastAPI app factory, REST/benchmark/realtime/docs routers, request/response DTOs (`web/dto`), structured error envelope, SSE job events, preferences/UI-catalog/practice-record stores, and the buildless static UI under `web/static` (see §7b) |
+| `vocal_analyzer.web` | FastAPI app factory, REST/benchmark/realtime/docs routers, request/response DTOs (`web/dto`), structured error envelope, SSE job events, preferences/UI-catalog/practice-record stores, and the static mount that serves the Vite build of the TypeScript UI (see §7b) |
 
 The **`benchmarks/`** tree at repo root is a **sibling** to `src/`: it imports `vocal_analyzer` as a library and adds corpus download, normalization, batch runs, baselines, and history logging. Its Python modules and committed public baseline JSON ship in the wheel so the benchmark dashboard can import/read them from an installed environment. Generated caches, run artifacts, private-local data, perf fixtures, and audio payloads stay excluded.
 
@@ -186,6 +188,7 @@ flowchart BT
     history_cmd[cli.history_cmd]
     display[cli.display]
     webapi[web API modules]
+    pipe[pipeline]
 
     analyzer[engine.analyzer]
     audio[engine.audio]
@@ -229,6 +232,11 @@ flowchart BT
     webapi --> interpreter
     webapi --> jobs
     webapi --> enroll
+    webapi --> pipe
+    pipe --> analyzer
+    pipe --> timeline
+    pipe --> registry
+    pipe --> interpreter
 
     analyzer --> audio
     analyzer --> pitch
@@ -490,15 +498,32 @@ Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and
 a sandbox CSP; unverified artifacts download as attachments. See
 [the realtime API](api/realtime.md) for the wire contract.
 
-**Static UI (the `§7b` anchor referenced in §4).** The front-end under
-`web/static` is a **buildless vanilla-JS** redesign across four hash-routed
-surfaces — Home (`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`),
-Settings (`#settings`) — plus a developer benchmark dashboard and the realtime
-dashboard. Pure UI logic lives in window-attached IIFE modules
-(`descriptors.js`, `*-logic.js`, `*-math.js`) that are node-tested without a
-DOM; rendering builds nodes with `createElement`/`textContent` (not raw-HTML
-setters). Styling is Tailwind v4 compiled to the committed
-`web/static/dist/app.css` bundle.
+**Static UI (the `§7b` anchor referenced in §4).** The front-end is strict
+TypeScript under the repository's top-level `web/app/`, built by Vite
+(`vite.config.ts`, `make web-build`) from the page shell in
+`src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`,
+which is the directory FastAPI serves. It has four hash-routed surfaces — Home
+(`#home`), Analyze/Studio (`#analyze`), Practice (`#practice`), Settings
+(`#settings`) — plus a developer benchmark dashboard and the realtime dashboard.
+Studio code is in `web/app/studio/`; pure UI logic lives in ES modules
+(`*-logic.ts`, `*-math.ts`) that are tested without a DOM. Rendering builds
+nodes with `createElement`/`textContent` (not raw-HTML setters). Styling is
+Tailwind v4 compiled to the committed `web/static/dist/app.css` bundle.
+
+The UI calls one `ApplicationOperations` interface
+(`web/app/application/`). The build-time `VITE_APPLICATION_MODE` selects its
+implementation:
+
+- `http` (default): calls the FastAPI routers above.
+- `browser`: the static browser product. Analysis runs in a Web Worker
+  (`web/app/worker/`) on Pyodide with a pinned WASM build of Parselmouth
+  (`web/browser-runtime/`); sessions, recordings and preferences are stored in
+  IndexedDB and OPFS (`web/app/storage/`); the runtime is installed as a
+  hash-verified package that a service worker serves offline
+  (`web/app/packages/`). Speaker-embedding and transcription code in
+  `web/app/inference/` is not yet connected to the surfaces.
+  Releases are assembled by `web/deploy/` and published to Cloudflare Pages; see
+  [the Pages release guide](deploy/browser-pages-release.md).
 
 ## 7c. Realtime live-preview subsystem
 
@@ -672,7 +697,7 @@ real computation rather than cache hits.
   import path reaches onnxruntime without the caller explicitly
   using the neural API.
 - **Sibilant-like fricatives.** `engine/sibilants.py:extract_sibilant_moments` is a dependency-free, NumPy-only heuristic. Batch analysis first uses the canonical 16 kHz resampling and fixed 1–8 kHz moment band so preprocessing choices cannot change the definition. It frames audio at 25 ms with a 10 ms hop, applies a Hamming window, gates candidates by high-band energy ratio, absolute high-band floor, zero-crossing rate, sample rate, and proximity to voiced frames, then merges candidate frames into short segments. Segments below the /s/-like CoG floor are rejected so lower-band frication does not masquerade as /s/. The public payload is `AnalysisResult.sibilants: SibilantResult | None`, containing aggregate CoG, spread, skewness, kurtosis, segment count, total duration, and method only. `AnalysisConfig.sibilant_method` defaults to `energy`; `off` disables extraction; `word_gated` narrows the same spectral detector to transcript word windows or aligned `/s z/` phone windows when a phone layer is present. `_build_metric_evidence` publishes the `sibilants` confidence key with `heuristic_detector`, `word_gated`, `phone_gated`, `no_sibilant_detected`, `sample_rate_below_16khz`, `low_snr`, `sibilant_low_coverage`, and timing-unavailable reasons. The default heuristic path is capped at moderate; timing-gated paths can reach high only when timing and spectral evidence agree. The metric registry emits CoG as SECONDARY and the remaining moments as DETAIL; web, Markdown, rich CLI, and HTML reports inherit that path or add matching detail rows where they still bypass the registry.
-- **Speaker similarity (opt-in, user-enrolled).** `engine/neural/speaker_embedding.py:compute_speaker_embedding` runs the pinned WeSpeaker VoxCeleb ResNet34 LM checkpoint (manifest: `WESPEAKER_VOXCELEB_RESNET34_MANIFEST`) on a Kaldi-style 80-bin log-mel fbank (`engine/neural/features.py:compute_fbank_features`, pure numpy) and L2-normalises the 256-d output so `engine/neural/speaker_similarity.py:cosine_similarity` reduces to a dot product. References are user-enrolled JSON files under `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"` (`storage/enrollments.py`); no default references ship because a bundled reference would turn a tracking cue into a judgement against someone else's voice. `AnalysisConfig.speaker_similarity_method` defaults to `"off"` — the feature requires both a user-downloaded ONNX file and a named enrollment. `analyzer.py:_try_compute_speaker_similarity` walks a hard gate chain (method, reference, sample rate, `neural.is_available()`, model-file presence, enrollment load, model-vs-manifest match, embedding integrity) and emits one of twelve reason codes on failure — `speaker_similarity_disabled`, `no_reference`, `sample_rate_below_16khz`, `onnxruntime_not_available`, `model_not_downloaded`, `enrollment_not_found`, `enrollment_malformed`, `embedding_model_mismatch`, `model_integrity_mismatch`, `audio_too_short`, `embedding_unusable`, `inference_failed` — which `_build_metric_evidence` packages into `MetricEvidence`. Confidence caps at **moderate** on success with a single `descriptive_cue` reason; this is tracking against a user's own enrollment, not speaker verification. See `docs/neural/wespeaker.md` for the download command, expected sha256, and enrollment workflow.
+- **Speaker similarity (opt-in, user-enrolled).** `engine/neural/speaker_embedding.py:compute_speaker_embedding` runs the pinned WeSpeaker VoxCeleb ResNet34 LM checkpoint (manifest: `WESPEAKER_VOXCELEB_RESNET34_MANIFEST`) on a Kaldi-style 80-bin log-mel fbank (`engine/neural/features.py:compute_fbank_features`, pure numpy) and L2-normalises the 256-d output so `engine/neural/speaker_similarity.py:cosine_similarity` reduces to a dot product. References are user-enrolled JSON files under `platformdirs.user_data_dir("vocal-analyzer") / "enrollments"` (`storage/enrollments.py`); no default references ship because a bundled reference would turn a tracking cue into a judgement against someone else's voice. `AnalysisConfig.speaker_similarity_method` defaults to `"off"` — the feature requires both a user-downloaded ONNX file and a named enrollment. `engine/neural/speaker_similarity.py:resolve_speaker_similarity` walks one gate chain for both the native and browser adapters (method, reference, sample rate, `neural.is_available()`, model-file presence, enrollment load, model-vs-manifest match, embedding integrity) and emits one of thirteen reason codes on failure — `speaker_similarity_disabled`, `no_reference`, `sample_rate_below_16khz`, `onnxruntime_not_available`, `model_not_downloaded`, `model_not_installed` (browser build, which ships no speaker model), `enrollment_not_found`, `enrollment_malformed`, `embedding_model_mismatch`, `model_integrity_mismatch`, `audio_too_short`, `embedding_unusable`, `inference_failed` — which `_build_metric_evidence` packages into `MetricEvidence`. Confidence caps at **moderate** on success with a single `descriptive_cue` reason; this is tracking against a user's own enrollment, not speaker verification. See `docs/neural/wespeaker.md` for the download command, expected sha256, and enrollment workflow.
 - **Intensity, CPPS, and perturbation.** `engine/intensity.py:extract_intensity` reports mean intensity from Praat's intensity contour; it is uncalibrated (relative dB), so it is descriptive context for within-recording comparison, not an absolute loudness measure. `engine/voice_quality.py:extract_cpps` adds smoothed cepstral peak prominence as a periodicity/clarity cue, and `extract_perturbation_measures` adds local jitter and shimmer. All three are descriptive complements landing on `IntensityResult` / `VoiceQualityResult`; none are overlaid on the reference bands.
 - **PVQD voice-quality perception (optional, corpus-scoped validation).** `perception/pvqd_voice_quality.py:predict_pvqd_voice_quality` applies a packaged ridge artifact to four CAPE-V targets (severity, roughness, breathiness and strain). Its `uncertainty_mae` is a model-level validation MAE, not an individual confidence interval. Prediction requires a matching feature schema, compatible measurement methods, at least 80% finite features, finite HNR/CPPS/jitter/shimmer, and usable signal quality. Partial eligible feature vectors receive an experimental evidence tier. Refusals preserve specific reasons in `metric_evidence`; disabled prediction and a missing artifact are distinct cases. The shipped method-1 model refuses newly corrected method-2 harmonic inputs with `incompatible_model` pending reviewed model promotion. Validation is limited to the documented PVQD CAPE-V task; it does not establish perceived gender, clinical diagnosis or outcomes. The `[perception]` extra contains training dependencies; runtime prediction itself uses the committed JSON coefficients and NumPy.
 - **Metric display registry.** `summaries/metric_registry.py` is the single contract for *how* a metric is shown: `build_metric_displays` returns one `MetricDisplay` per metric key, tagged with a `MetricFamily` (Pitch / Resonance / Weight & quality / Spectral & sibilants / Other) and a `MetricCategory` (PRIMARY / COHERENCE / SECONDARY / DETAIL / WARNING). Each family declares one canonical default key (resonance = `formant_dispersion`). Because every surface (CLI, HTML, web JSON, Markdown, benchmarks) renders from this one call, a label/family/category change propagates everywhere and stays profile-aware.

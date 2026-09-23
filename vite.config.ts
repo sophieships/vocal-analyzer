@@ -1,0 +1,149 @@
+import {
+  cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { relative, resolve, sep } from "node:path";
+import { defineConfig, type Plugin } from "vite";
+import { buildSync } from "esbuild";
+
+const source = resolve(import.meta.dirname, "src/vocal_analyzer/web/static");
+const apiTarget = process.env.VOCAL_ANALYZER_API_URL || "http://127.0.0.1:8642";
+const publicDir = resolve(import.meta.dirname, "node_modules/.cache/vocal-public");
+const pyodideLoader = resolve(import.meta.dirname, "web/app/worker/runtime.ts");
+
+// Copy static PWA assets, icons and third-party license texts into the release.
+rmSync(publicDir, { recursive: true, force: true });
+mkdirSync(publicDir, { recursive: true });
+for (const name of [
+  "manifest.json", "favicon.svg", "favicon.ico", "apple-touch-icon.png",
+  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "vendor", "licenses",
+]) {
+  cpSync(resolve(source, name), resolve(publicDir, name), { recursive: true });
+}
+
+buildSync({
+  entryPoints: [resolve(import.meta.dirname, "web/app/theme-init.ts")],
+  outfile: resolve(publicDir, "theme.js"),
+  bundle: true,
+  format: "iife",
+  target: "es2022",
+  minify: true,
+});
+
+function shellManifest(): Plugin {
+  // The mode the application code was built with (application/bootstrap.ts), recorded so that
+  // release assembly can reject a build that would call a server API.
+  let applicationMode = "http";
+  return {
+    name: "vocal-shell-manifest",
+    enforce: "post",
+    configResolved(config) {
+      applicationMode = config.env.VITE_APPLICATION_MODE ?? applicationMode;
+    },
+    generateBundle(_options, bundle) {
+      const contents = new Map<string, string | Uint8Array>();
+      for (const output of Object.values(bundle)) {
+        contents.set(output.fileName, output.type === "chunk" ? output.code : output.source);
+      }
+      const collectPublic = (directory: string): void => {
+        for (const entry of readdirSync(directory, { withFileTypes: true })) {
+          const path = resolve(directory, entry.name);
+          if (entry.isDirectory()) collectPublic(path);
+          else contents.set(relative(publicDir, path), readFileSync(path));
+        }
+      };
+      collectPublic(publicDir);
+      const names = [...contents.keys()].sort();
+      const hash = createHash("sha256");
+      const files = names.map((name) => {
+        const bytes = Buffer.from(contents.get(name)!);
+        const sha256 = createHash("sha256").update(bytes).digest("hex");
+        if (name !== "package-service-worker.js") {
+          hash.update(name + "\0" + sha256 + "\0");
+        }
+        return { path: "/" + name, sha256, size_bytes: bytes.byteLength };
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "shell-manifest.json",
+        source: JSON.stringify({ version: hash.digest("hex"), applicationMode, files }),
+      });
+    },
+  };
+}
+
+// Files and directories whose contents determine the bundle, relative to the
+// repository root. The server compares them with the recorded hashes at
+// startup in a source checkout and refuses to serve a bundle built from
+// different sources (vocal_analyzer.web.frontend_bundle).
+const bundleInputs = [
+  "package-lock.json",
+  "vite.config.ts",
+  "web/app",
+  "src/vocal_analyzer/web/static",
+];
+
+function hashInputs(): Record<string, string> {
+  const files: Record<string, string> = {};
+  const visit = (path: string): void => {
+    if (statSync(path).isDirectory()) {
+      for (const entry of readdirSync(path)) {
+        if (!entry.startsWith(".")) visit(resolve(path, entry));
+      }
+      return;
+    }
+    const name = relative(import.meta.dirname, path).split(sep).join("/");
+    files[name] = createHash("sha256").update(readFileSync(path)).digest("hex");
+  };
+  for (const input of bundleInputs) visit(resolve(import.meta.dirname, input));
+  return files;
+}
+
+function sourceFingerprint(): Plugin {
+  let files: Record<string, string> = {};
+  return {
+    name: "vocal-source-fingerprint",
+    apply: "build",
+    buildStart() {
+      files = hashInputs();
+    },
+    writeBundle(options) {
+      writeFileSync(
+        resolve(options.dir!, "build-sources.json"),
+        JSON.stringify({ inputs: bundleInputs, files }),
+      );
+    },
+  };
+}
+
+export default defineConfig({
+  root: source,
+  base: "/",
+  publicDir,
+  // Only the native server checks the fingerprint; the static browser release
+  // would publish repository paths for nothing.
+  plugins: [
+    shellManifest(),
+    ...(process.env.VITE_APPLICATION_MODE === "browser" ? [] : [sourceFingerprint()]),
+  ],
+  worker: {
+    format: "es",
+    rollupOptions: {
+      output: {
+        // Workers that load Pyodide go to their own directory. The release serves that
+        // directory with a Content-Security-Policy that allows the eval Pyodide needs.
+        entryFileNames: (chunk) => chunk.name === "service-worker" ? "package-service-worker.js"
+          : chunk.moduleIds.includes(pyodideLoader) ? "assets/pyodide-worker/[name]-[hash].js"
+            : "assets/[name]-[hash].js",
+      },
+    },
+  },
+  build: {
+    outDir: "../build",
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+  },
+  server: {
+    proxy: { "/api": { target: apiTarget, ws: true }, "/docs": apiTarget },
+  },
+});

@@ -1,18 +1,19 @@
 // jsdom harness for the Studio library's optimistic-delete reconciliation
-// (#347). It boots studio-library.js in isolation (plus its shared deps —
-// dom-helpers.js, recordings-format.js, and dedup-fetch.js, the coalescing
-// layer the reconciliation must not trust blindly) against a controllable
-// fetch, then drives the removeLocal → refresh sequence and asserts:
+// (#347). It loads web/app/studio/studio-library.ts through tsx, backed by the
+// real HTTP application (whose read cache coalesces concurrent GETs, the layer
+// the reconciliation must not trust blindly) over a controllable fetch, then
+// drives the removeLocal → refresh sequence and asserts:
 //   1. the deleted row does NOT reappear when the reconciling refresh fails;
 //   2. a later successful refresh still reconciles to server truth;
 //   3. an ambient /sessions GET already in flight at delete time (whose
 //      response predates the delete) cannot be shared by the reconciling
-//      refresh — removeLocal invalidates the deduper entry, so reconciliation
-//      fetches fresh and the pruned row stays gone.
+//      refresh — the DELETE clears the application's read cache, so
+//      reconciliation fetches fresh and the pruned row stays gone.
 //
 // Usage: node studio_delete.mjs   (no args; prints "OK" on success)
 
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert";
@@ -23,20 +24,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
-function readStatic(name) {
-  return readFileSync(resolve(STATIC_DIR, name), "utf8");
-}
 
-// dom-helpers + recordings-format are studio-library's load-time module deps;
-// dedup-fetch is loaded too so refresh() exercises the real coalescing layer
-// (phase 5 is specifically about it). Inlined in index.html's order so the
-// module under test aliases the real shared modules, not stubs.
 const html = `<!doctype html><html><body>
   <div id="studio-library"></div>
-  <script>${readStatic("dedup-fetch.js")}</script>
-  <script>${readStatic("dom-helpers.js")}</script>
-  <script>${readStatic("recordings-format.js")}</script>
-  <script>${readStatic("studio-library.js")}</script>
 </body></html>`;
 
 const virtualConsole = new VirtualConsole();
@@ -60,12 +50,15 @@ const dom = new JSDOM(html, {
   virtualConsole,
   url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
   beforeParse(window) {
-    window.apiClient = { listSessions: (cursor) => "/api/v1/sessions" + (cursor ? "?cursor=" + cursor : "") };
     window.fetch = (...args) => fetchImpl(...args);
   },
 });
 
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
+console.warn = (...args) => warnings.push(args.map(String).join(' '));
+const {application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.ts'));
+const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function rows() {
   return Array.from(window.document.querySelectorAll(".lib-row")).map((r) =>
@@ -81,7 +74,7 @@ async function drain(rounds = 6) {
 
 function listResponse(items) {
   // Node's global Response (jsdom does not expose one on window here).
-  return new Response(JSON.stringify({ items }), {
+  return new Response(JSON.stringify({ items, next_cursor: null }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
@@ -92,7 +85,6 @@ function session(id) {
 }
 
 async function main() {
-  const Lib = window.VocalAnalyzerStudioLibrary;
   assert.ok(Lib && typeof Lib.removeLocal === "function", "removeLocal is exported");
 
   // Phase 1: initial load paints two rows.
@@ -134,13 +126,14 @@ async function main() {
 
   // Phase 5 (the coalescing window): an ambient /sessions GET is already in
   // flight when the delete confirms. Its response is the PRE-delete snapshot;
-  // if the reconciling refresh shared it via vaDedupFetch, the pruned row
-  // would blink back with no signal. removeLocal invalidates the deduper
-  // entry, so the reconciliation starts a FRESH fetch.
+  // if the reconciling refresh shared it through the application's read
+  // cache, the pruned row would blink back with no signal. The DELETE clears
+  // that cache, so the reconciliation starts a FRESH fetch.
   let resolveStale;
   const staleGate = new Promise((r) => { resolveStale = r; });
   let fetchCount = 0;
-  fetchImpl = () => {
+  fetchImpl = (url, init) => {
+    if (init?.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
     fetchCount += 1;
     if (fetchCount === 1) {
       // The ambient request: held open across the delete, resolves with the
@@ -151,11 +144,12 @@ async function main() {
     return Promise.resolve(listResponse([session("sB")]));
   };
 
-  // Ambient caller starts the stale GET (coalesced under the sessions URL).
-  const ambient = window.vaDedupFetch.json(window.apiClient.listSessions());
+  // Ambient caller starts the stale GET (cached under the sessions path).
+  const ambient = application.listSessions();
   assert.strictEqual(fetchCount, 1, "the ambient GET is in flight");
 
-  // Server confirms sA's delete → prune + invalidate, then reconcile.
+  // Server confirms sA's delete → prune, then reconcile.
+  await application.deleteSession("sA");
   Lib.removeLocal("sA");
   await drain(1);
   assert.deepStrictEqual(rows(), ["sB"], "the confirmed-gone row is pruned");
@@ -176,12 +170,11 @@ async function main() {
   );
 
   const all = Array.from({length:120}, (_, i) => session("page-" + i));
-  window.vaDedupFetch.invalidate(window.apiClient.listSessions());
   const cursors = [];
   fetchImpl = async (url) => {
     const offset = Number(new URL(url, "http://localhost").searchParams.get("cursor") || 0);
     cursors.push(offset);
-    return new Response(JSON.stringify({items:all.slice(offset, offset+50), next_cursor:offset+50<120 ? String(offset+50) : null}));
+    return new Response(JSON.stringify({items:all.slice(offset, offset+50), next_cursor:offset+50<120 ? String(offset+50) : null}), {headers: {"Content-Type": "application/json"}});
   };
   await Lib.refresh();
   assert.strictEqual(rows().length,120,"all three pages render in Studio");

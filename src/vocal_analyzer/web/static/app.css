@@ -1680,8 +1680,8 @@ footer {
      So the indicator has to ride inside the smaller scrollport instead of
      reaching for the rail's edge, and pulling it up also removes the vertical
      overflow above (scrollHeight == clientHeight again). 6px clears both
-     regimes; the budget and its arithmetic are pinned by
-     PHONE_INDICATOR_BUDGET_PX in tests/test_web/test_static_assets.py. The
+     regimes: with Home's 49px scrollport and the active link's bottom at 36px,
+     a 2px bar hung more than 13px below the link starts losing pixels. The
      cost is deliberate: on overlay-scrollbar engines (most phones, where the
      first regime holds) the bar now sits ~14.5px above the rail's bottom edge
      — an underline under the link rather than a rule on the rail's edge. A
@@ -1716,7 +1716,7 @@ footer {
    toggle sat off-screen behind a horizontal scroll nothing signposts, and any
    engine that lets that overflow escape reports it as a document-level
    horizontal scrollbar (#463). Home overflowed where Settings did not because
-   Customize is shown on Home alone (app.js applyRoute) — one action wider.
+   Customize is shown on Home alone (studio/app.ts applyRoute) — one action wider.
    Compact the rail below `sm` instead of scrolling it: the full form needs
    ~615px once fallback font metrics widen it, and 640px is the first Tailwind
    breakpoint at or above that. The waveform mark then keeps the Home link on
@@ -1774,7 +1774,7 @@ footer {
   min-height: calc(100vh - 4rem);
 }
 
-/* Studio is a master–detail view: the library rail (studio-library.js) on
+/* Studio is a master–detail view: the library rail (studio/studio-library.ts) on
    the left, the analysis pane on the right. Below the lg breakpoint the rail
    stacks above the pane as a capped scrollable strip. */
 #analyzer-view .dashboard {

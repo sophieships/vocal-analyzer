@@ -1,6 +1,6 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-vaRecFormat is the single copy of the mm:ss / "Jun 7" / "Live session" /
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live session" /
 "median N Hz" language rendered on Home rows, the Studio library rail, and
 the Studio header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
@@ -14,16 +14,13 @@ from pathlib import Path
 
 import pytest
 
-RECORDINGS_FORMAT_JS = Path("src/vocal_analyzer/web/static/recordings-format.js")
+RECORDINGS_FORMAT_JS = Path("web/app/recordings-format.ts")
 
 HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
 const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
-vm.runInThisContext(fs.readFileSync(p, 'utf8'), { filename: p });
-const F = globalThis.vaRecFormat;
+const F = require(require("path").resolve(p));
 
 // clock: mm:ss, negatives clamp (a drifted copy once rendered "-1:59"),
 // null/NaN return null so each surface picks its own placeholder.
@@ -69,7 +66,7 @@ def test_recordings_format(tmp_path: Path) -> None:
     harness = tmp_path / "harness.cjs"
     harness.write_text(HARNESS, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(harness), str(RECORDINGS_FORMAT_JS)],
+        ["node", "--import", "tsx", str(harness), str(RECORDINGS_FORMAT_JS)],
         capture_output=True,
         text=True,
         timeout=60,

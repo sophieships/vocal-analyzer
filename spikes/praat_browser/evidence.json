@@ -1,0 +1,965 @@
+{
+  "cmu-slt-a0001.wav": {
+    "provenance": {
+      "native": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.40581033402122557
+      },
+      "browser": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 2.2203
+      }
+    },
+    "metrics": {
+      "pitch.mean": {
+        "native": 199.0,
+        "browser": 199.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.median": {
+        "native": 188.8,
+        "browser": 188.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.min": {
+        "native": 151.3,
+        "browser": 151.3,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.max": {
+        "native": 311.8,
+        "browser": 311.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev": {
+        "native": 26.7,
+        "browser": 26.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev_semitones": {
+        "native": 2.21,
+        "browser": 2.21,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.range": {
+        "native": 160.4,
+        "browser": 160.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.percentage_voiced": {
+        "native": 0.619,
+        "browser": 0.619,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f1_median": {
+        "native": 597.4,
+        "browser": 597.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f2_median": {
+        "native": 1715.2,
+        "browser": 1715.2,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f3_median": {
+        "native": 2978.1,
+        "browser": 2978.1,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f4_median": {
+        "native": 4064.9,
+        "browser": 4064.9,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_ceiling_hz": {
+        "native": 5000.0,
+        "browser": 5000.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_dispersion_hz": {
+        "native": 1166.5,
+        "browser": 1166.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.vtl_cm": {
+        "native": 15.0,
+        "browser": 15.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f1_median": {
+        "native": 661.3,
+        "browser": 661.3,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f2_median": {
+        "native": 1698.1,
+        "browser": 1698.1,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f3_median": {
+        "native": 2406.3,
+        "browser": 2406.4,
+        "absolute_delta": 0.09999999999990905,
+        "within_existing_tolerance": true
+      },
+      "harmonicity.mean_hnr_db": {
+        "native": 18.4,
+        "browser": 18.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "intensity.mean_db": {
+        "native": 66.22,
+        "browser": 66.22,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.raw_h1_h2_db": {
+        "native": 4.77,
+        "browser": 4.77,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.corrected_h1_h2_db": {
+        "native": 8.38,
+        "browser": 8.38,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.h1_a3_db": {
+        "native": 21.06,
+        "browser": 21.06,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.residual_h1_db": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.cpps_db": {
+        "native": 7.49,
+        "browser": 7.5,
+        "absolute_delta": 0.009999999999999787,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.jitter_local_percent": {
+        "native": 1.659,
+        "browser": 1.659,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.shimmer_local_percent": {
+        "native": 6.008,
+        "browser": 6.008,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.center_of_gravity_hz": {
+        "native": 6695.5,
+        "browser": 6695.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.spread_hz": {
+        "native": 661.5,
+        "browser": 661.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.skewness": {
+        "native": -3.244,
+        "browser": -3.244,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.kurtosis": {
+        "native": 19.034,
+        "browser": 19.034,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      }
+    },
+    "tracks": {
+      "pitch_contour": {
+        "native_count": 604,
+        "browser_count": 604,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "formant_tracks": {
+        "native_count": 529,
+        "browser_count": 529,
+        "max_absolute_delta": 15.599999999999909,
+        "missingness_mismatches": 0
+      },
+      "intensity_contour": {
+        "native_count": 565,
+        "browser_count": 565,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "waveform_samples": {
+        "native_count": 4129,
+        "browser_count": 4129,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      }
+    },
+    "metric_displays_equal": false,
+    "evidence_equal": true,
+    "summary_equal": true,
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
+  },
+  "vowel-120.wav": {
+    "provenance": {
+      "native": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.11572779202833772
+      },
+      "browser": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.5926999999999998
+      }
+    },
+    "metrics": {
+      "pitch.mean": {
+        "native": 120.0,
+        "browser": 120.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.median": {
+        "native": 120.0,
+        "browser": 120.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.min": {
+        "native": 120.0,
+        "browser": 120.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.max": {
+        "native": 120.0,
+        "browser": 120.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev_semitones": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.range": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.percentage_voiced": {
+        "native": 1.0,
+        "browser": 1.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f1_median": {
+        "native": 526.2,
+        "browser": 526.2,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f2_median": {
+        "native": 1102.5,
+        "browser": 1102.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f3_median": {
+        "native": 1719.7,
+        "browser": 1719.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f4_median": {
+        "native": 2605.3,
+        "browser": 2605.3,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_ceiling_hz": {
+        "native": 4500.0,
+        "browser": 4500.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_dispersion_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "formants.vtl_cm": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f1_median": {
+        "native": 526.2,
+        "browser": 526.2,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f2_median": {
+        "native": 1102.6,
+        "browser": 1102.6,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f3_median": {
+        "native": 1719.7,
+        "browser": 1719.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "harmonicity.mean_hnr_db": {
+        "native": 62.9,
+        "browser": 62.9,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "intensity.mean_db": {
+        "native": 79.76,
+        "browser": 79.76,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.raw_h1_h2_db": {
+        "native": -5.29,
+        "browser": -5.29,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.corrected_h1_h2_db": {
+        "native": -3.53,
+        "browser": -3.53,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.h1_a3_db": {
+        "native": 2.42,
+        "browser": 2.42,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.residual_h1_db": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.cpps_db": {
+        "native": 18.71,
+        "browser": 18.71,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.jitter_local_percent": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.shimmer_local_percent": {
+        "native": 0.005,
+        "browser": 0.005,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.center_of_gravity_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.spread_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.skewness": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.kurtosis": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      }
+    },
+    "tracks": {
+      "pitch_contour": {
+        "native_count": 113,
+        "browser_count": 113,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "formant_tracks": {
+        "native_count": 152,
+        "browser_count": 152,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "intensity_contour": {
+        "native_count": 105,
+        "browser_count": 105,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "waveform_samples": {
+        "native_count": 4000,
+        "browser_count": 4000,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      }
+    },
+    "metric_displays_equal": true,
+    "evidence_equal": true,
+    "summary_equal": true,
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
+  },
+  "vowel-250-stereo-44100.wav": {
+    "provenance": {
+      "native": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.1490683329757303
+      },
+      "browser": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.6482000000000001
+      }
+    },
+    "metrics": {
+      "pitch.mean": {
+        "native": 250.0,
+        "browser": 250.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.median": {
+        "native": 250.0,
+        "browser": 250.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.min": {
+        "native": 250.0,
+        "browser": 250.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.max": {
+        "native": 250.0,
+        "browser": 250.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev_semitones": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.range": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.percentage_voiced": {
+        "native": 1.0,
+        "browser": 1.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f1_median": {
+        "native": 521.5,
+        "browser": 521.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f2_median": {
+        "native": 1155.9,
+        "browser": 1155.9,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f3_median": {
+        "native": 1730.7,
+        "browser": 1730.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f4_median": {
+        "native": 2623.5,
+        "browser": 2623.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_ceiling_hz": {
+        "native": 4500.0,
+        "browser": 4500.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_dispersion_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "formants.vtl_cm": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f1_median": {
+        "native": 521.5,
+        "browser": 521.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f2_median": {
+        "native": 1155.8,
+        "browser": 1155.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f3_median": {
+        "native": 1730.7,
+        "browser": 1730.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "harmonicity.mean_hnr_db": {
+        "native": 67.4,
+        "browser": 67.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "intensity.mean_db": {
+        "native": 82.09,
+        "browser": 82.09,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.raw_h1_h2_db": {
+        "native": -5.71,
+        "browser": -5.71,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.corrected_h1_h2_db": {
+        "native": 9.69,
+        "browser": 9.69,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.h1_a3_db": {
+        "native": 7.8,
+        "browser": 7.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.residual_h1_db": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.cpps_db": {
+        "native": 15.83,
+        "browser": 15.84,
+        "absolute_delta": 0.009999999999999787,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.jitter_local_percent": {
+        "native": 0.0,
+        "browser": 0.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.shimmer_local_percent": {
+        "native": 0.001,
+        "browser": 0.001,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.center_of_gravity_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.spread_hz": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.skewness": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "sibilants.kurtosis": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      }
+    },
+    "tracks": {
+      "pitch_contour": {
+        "native_count": 243,
+        "browser_count": 243,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "formant_tracks": {
+        "native_count": 152,
+        "browser_count": 152,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "intensity_contour": {
+        "native_count": 227,
+        "browser_count": 227,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "waveform_samples": {
+        "native_count": 4000,
+        "browser_count": 4000,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      }
+    },
+    "metric_displays_equal": false,
+    "evidence_equal": true,
+    "summary_equal": true,
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
+  },
+  "silence.wav": {
+    "native": {
+      "status": "rejected",
+      "error": "Recording contains no voiced audio and cannot be analyzed reliably."
+    },
+    "browser": {
+      "status": "rejected",
+      "error": "Recording contains no voiced audio and cannot be analyzed reliably."
+    },
+    "equal": true
+  },
+  "speech_repeat.wav": {
+    "provenance": {
+      "native": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 0.38000299996929243
+      },
+      "browser": {
+        "python": "3.13.2",
+        "numpy": "2.2.5",
+        "parselmouth": "0.4.7",
+        "praat": "6.1.38",
+        "elapsed_seconds": 2.099
+      }
+    },
+    "metrics": {
+      "pitch.mean": {
+        "native": 199.0,
+        "browser": 199.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.median": {
+        "native": 188.8,
+        "browser": 188.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.min": {
+        "native": 151.3,
+        "browser": 151.3,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.max": {
+        "native": 311.8,
+        "browser": 311.8,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev": {
+        "native": 26.7,
+        "browser": 26.7,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.std_dev_semitones": {
+        "native": 2.21,
+        "browser": 2.21,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.range": {
+        "native": 160.4,
+        "browser": 160.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "pitch.percentage_voiced": {
+        "native": 0.619,
+        "browser": 0.619,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f1_median": {
+        "native": 597.4,
+        "browser": 597.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f2_median": {
+        "native": 1715.2,
+        "browser": 1715.2,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f3_median": {
+        "native": 2978.1,
+        "browser": 2978.1,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.f4_median": {
+        "native": 4064.9,
+        "browser": 4064.9,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_ceiling_hz": {
+        "native": 5000.0,
+        "browser": 5000.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.formant_dispersion_hz": {
+        "native": 1166.5,
+        "browser": 1166.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.vtl_cm": {
+        "native": 15.0,
+        "browser": 15.0,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f1_median": {
+        "native": 661.3,
+        "browser": 661.3,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f2_median": {
+        "native": 1698.1,
+        "browser": 1698.1,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "formants.per_vowel.aggregate.f3_median": {
+        "native": 2406.3,
+        "browser": 2406.4,
+        "absolute_delta": 0.09999999999990905,
+        "within_existing_tolerance": true
+      },
+      "harmonicity.mean_hnr_db": {
+        "native": 18.4,
+        "browser": 18.4,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "intensity.mean_db": {
+        "native": 66.22,
+        "browser": 66.22,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.raw_h1_h2_db": {
+        "native": 4.77,
+        "browser": 4.77,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.corrected_h1_h2_db": {
+        "native": 8.38,
+        "browser": 8.38,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.h1_a3_db": {
+        "native": 21.06,
+        "browser": 21.06,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.residual_h1_db": {
+        "native": null,
+        "browser": null,
+        "absolute_delta": null,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.cpps_db": {
+        "native": 7.49,
+        "browser": 7.5,
+        "absolute_delta": 0.009999999999999787,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.jitter_local_percent": {
+        "native": 1.659,
+        "browser": 1.659,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "voice_quality.shimmer_local_percent": {
+        "native": 6.008,
+        "browser": 6.008,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.center_of_gravity_hz": {
+        "native": 6695.5,
+        "browser": 6695.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.spread_hz": {
+        "native": 661.5,
+        "browser": 661.5,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.skewness": {
+        "native": -3.244,
+        "browser": -3.244,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      },
+      "sibilants.kurtosis": {
+        "native": 19.034,
+        "browser": 19.034,
+        "absolute_delta": 0.0,
+        "within_existing_tolerance": true
+      }
+    },
+    "tracks": {
+      "pitch_contour": {
+        "native_count": 604,
+        "browser_count": 604,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "formant_tracks": {
+        "native_count": 529,
+        "browser_count": 529,
+        "max_absolute_delta": 15.599999999999909,
+        "missingness_mismatches": 0
+      },
+      "intensity_contour": {
+        "native_count": 565,
+        "browser_count": 565,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      },
+      "waveform_samples": {
+        "native_count": 4129,
+        "browser_count": 4129,
+        "max_absolute_delta": 0.0,
+        "missingness_mismatches": 0
+      }
+    },
+    "metric_displays_equal": false,
+    "evidence_equal": true,
+    "summary_equal": true,
+    "warnings_equal": true,
+    "settings_equal": true,
+    "method_versions_equal": true
+  }
+}

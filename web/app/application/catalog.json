@@ -1,0 +1,1073 @@
+{
+  "catalog": {
+    "fields": [
+      {
+        "family": "Pitch",
+        "is_family_default": true,
+        "key": "f0"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "f0_tilt_coherence"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "pitch_expressiveness"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "f0_distribution"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "pitch_range"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "pitch_dynamism_quotient"
+      },
+      {
+        "family": "Pitch",
+        "is_family_default": false,
+        "key": "percentage_voiced"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": true,
+        "key": "formant_dispersion"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "vtl_cm"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "f1_median"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "f2_median"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "f3_median"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "f4_median"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "formant_ceiling_hz"
+      },
+      {
+        "family": "Resonance",
+        "is_family_default": false,
+        "key": "per_vowel_coverage"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": true,
+        "key": "hnr_db"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "cpps_db"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "voice_quality"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "residual_h1_db"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "voice_quality_perception"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "jitter_local"
+      },
+      {
+        "family": "Weight & quality",
+        "is_family_default": false,
+        "key": "shimmer_local"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": true,
+        "key": "alpha_ratio"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "hammarberg_index"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "spectral_slope"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "sibilant_cog"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "sibilant_spread"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "sibilant_skewness"
+      },
+      {
+        "family": "Spectral & sibilants",
+        "is_family_default": false,
+        "key": "sibilant_kurtosis"
+      }
+    ],
+    "surfaces": [
+      {
+        "block_types": [
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Welcome / headline",
+            "singleton": true,
+            "type": "hero"
+          },
+          {
+            "accepts_fields": true,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Standing strip (channels)",
+            "singleton": true,
+            "type": "standing_strip"
+          },
+          {
+            "accepts_fields": true,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Progress over time",
+            "singleton": true,
+            "type": "progress_chart"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Recordings library",
+            "singleton": true,
+            "type": "recordings"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Upload dropzone",
+            "singleton": true,
+            "type": "upload"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Suggested focus",
+            "singleton": true,
+            "type": "suggested_focus"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "This month (sessions \u00b7 streak \u00b7 practiced)",
+            "singleton": true,
+            "type": "this_month"
+          },
+          {
+            "accepts_fields": true,
+            "addable": true,
+            "allowed_fields": [],
+            "label": "Extra metric channel",
+            "singleton": false,
+            "type": "metric_channel"
+          }
+        ],
+        "max_blocks": 10,
+        "surface": "home"
+      },
+      {
+        "block_types": [
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Transport",
+            "singleton": true,
+            "type": "transport"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Verdict + key numbers",
+            "singleton": true,
+            "type": "verdict"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Perception spectrum",
+            "singleton": true,
+            "type": "spectrum"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Timeline",
+            "singleton": true,
+            "type": "timeline"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Transcript",
+            "singleton": true,
+            "type": "transcript"
+          },
+          {
+            "accepts_fields": true,
+            "addable": true,
+            "allowed_fields": [],
+            "label": "Metric patch bay",
+            "singleton": false,
+            "type": "patch_bay"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Vowel space / per-vowel",
+            "singleton": true,
+            "type": "vowel_charts"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Evidence legend",
+            "singleton": true,
+            "type": "evidence_legend"
+          }
+        ],
+        "max_blocks": 14,
+        "surface": "studio"
+      },
+      {
+        "block_types": [
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Exercise selector",
+            "singleton": true,
+            "type": "exercise_select"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Guided session ladder",
+            "singleton": true,
+            "type": "session_plan"
+          },
+          {
+            "accepts_fields": true,
+            "addable": false,
+            "allowed_fields": [
+              "f0",
+              "formant_dispersion"
+            ],
+            "label": "Feedback ring",
+            "singleton": true,
+            "type": "ring"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Exercise contour score",
+            "singleton": true,
+            "type": "exercise_contour"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "External-focus cue",
+            "singleton": true,
+            "type": "cue"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Target band",
+            "singleton": true,
+            "type": "target_band"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Live trace",
+            "singleton": true,
+            "type": "trace"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Session summary",
+            "singleton": true,
+            "type": "summary"
+          }
+        ],
+        "max_blocks": 8,
+        "surface": "practice"
+      }
+    ]
+  },
+  "config": {
+    "analysis_settings": {
+      "adaptive_pitch": true,
+      "alignment_backend": "transcript",
+      "alignment_language": "en",
+      "backend": "auto",
+      "formant_mode": "both",
+      "goal_profile": "feminine_reference",
+      "model": "small",
+      "optimize_formant_ceiling": true,
+      "pitch_ceiling": 600.0,
+      "pitch_floor": 75.0,
+      "sibilant_method": "energy",
+      "speaker_reference": null,
+      "speaker_similarity_method": "off"
+    },
+    "capabilities": {
+      "speaker_similarity": {
+        "model_present": false,
+        "onnxruntime": false
+      },
+      "transcription": {
+        "faster_whisper": false,
+        "mlx": false
+      }
+    },
+    "goal_profile": "feminine_reference",
+    "show_classification": true,
+    "supported_backends": [
+      "auto",
+      "faster-whisper",
+      "mlx"
+    ],
+    "supported_models": [
+      "tiny",
+      "base",
+      "small",
+      "medium"
+    ],
+    "whisper_backend": "auto",
+    "whisper_model": "small"
+  },
+  "docs_links": {
+    "alpha_ratio": "/docs/voice-quality#ltas-complements",
+    "cpps_db": "/docs/voice-quality#cpps",
+    "duration_seconds": "/docs/dashboard#detailed-measurements",
+    "f0": "/docs/pitch#median-f0",
+    "f0_distribution": "/docs/pitch#f0-distribution",
+    "f0_tilt_coherence": "/docs/coherence",
+    "f1_median": "/docs/formants#f1-f2-f3-medians",
+    "f2_median": "/docs/formants#f1-f2-f3-medians",
+    "f3_median": "/docs/formants#f1-f2-f3-medians",
+    "f4_median": "/docs/formants#f1-f2-f3-medians",
+    "formant_ceiling_hz": "/docs/formants#formant-ceiling",
+    "formant_dispersion": "/docs/formants#formant-dispersion",
+    "hammarberg_index": "/docs/voice-quality#ltas-complements",
+    "hnr_db": "/docs/hnr",
+    "jitter_local": "/docs/voice-quality#perturbation-measures",
+    "num_voiced_frames": "/docs/formants#voiced-frames",
+    "per_vowel_coverage": "/docs/formants#per-vowel-coverage",
+    "percentage_voiced": "/docs/pitch#percentage-voiced",
+    "pitch_dynamism_quotient": "/docs/pitch#pitch-dynamism-quotient",
+    "pitch_expressiveness": "/docs/pitch#pitch-expressiveness",
+    "pitch_range": "/docs/pitch#pitch-range",
+    "residual_h1_db": "/docs/voice-quality#preferred-metric-ladder",
+    "sample_rate": "/docs/dashboard#detailed-measurements",
+    "shimmer_local": "/docs/voice-quality#perturbation-measures",
+    "sibilant_cog": "/docs/sibilants#center-of-gravity",
+    "sibilant_kurtosis": "/docs/sibilants#kurtosis",
+    "sibilant_skewness": "/docs/sibilants#skewness",
+    "sibilant_spread": "/docs/sibilants#spread",
+    "speaker_similarity": "/docs/speaker-similarity",
+    "spectral_slope": "/docs/voice-quality#ltas-complements",
+    "voice_quality": "/docs/voice-quality#preferred-metric-ladder",
+    "voice_quality_perception": "/docs/voice-quality#pvqd-perception",
+    "vtl_cm": "/docs/formants#vocal-tract-length"
+  },
+  "evidence": {
+    "metrics": [
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "alpha_ratio",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "cpps_db",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "duration_seconds",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "f0",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "f0_distribution",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "f0_tilt_coherence",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "f1_median",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "f2_median",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "f3_median",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "f4_median",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "formant_ceiling_hz",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "formant_dispersion",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "hammarberg_index",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "hnr_db",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "intensity",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "jitter_local",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "num_voiced_frames",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "per_vowel_coverage",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "per_vowel_formants",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "percentage_voiced",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "pitch_dynamism_quotient",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "pitch_expressiveness",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "pitch_range",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "key": "residual_h1_db",
+        "label": "Experimental",
+        "tier": "experimental"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "sample_rate",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "key": "shimmer_local",
+        "label": "Externally anchored",
+        "tier": "externally anchored"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "sibilant_cog",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "sibilant_kurtosis",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "sibilant_skewness",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "sibilant_spread",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "key": "speaker_similarity",
+        "label": "Experimental",
+        "tier": "experimental"
+      },
+      {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "key": "spectral_slope",
+        "label": "Descriptive only",
+        "tier": "descriptive only"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "voice_quality",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      },
+      {
+        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "key": "voice_quality_perception",
+        "label": "Externally validated perception",
+        "tier": "externally validated perception"
+      },
+      {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "key": "vtl_cm",
+        "label": "Continuity-tested",
+        "tier": "continuity-tested"
+      }
+    ],
+    "schema_version": "metric-evidence-status-v1",
+    "tiers": {
+      "continuity-tested": {
+        "description": "Tracked against blessed benchmark baselines to catch regression drift over time.",
+        "label": "Continuity-tested"
+      },
+      "descriptive only": {
+        "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",
+        "label": "Descriptive only"
+      },
+      "experimental": {
+        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
+        "label": "Experimental"
+      },
+      "externally anchored": {
+        "description": "Selected acoustic pitch/formant checks against external or review-pinned references inside the gold-standard benchmark lane.",
+        "label": "Externally anchored"
+      },
+      "externally validated perception": {
+        "description": "Predicted human voice-quality ratings validated against PVQD CAPE-V listener/SLP ratings with held-out uncertainty.",
+        "label": "Externally validated perception"
+      }
+    },
+    "validation_boundary": "Evidence status for acoustic metrics and explicitly labeled PVQD voice-quality perception metrics only. These tiers do not claim perceived gender, listener-gender classification, clinical, or outcome validation."
+  },
+  "exercises": {
+    "items": [
+      {
+        "cue": "Hum through a straw (or an 'mmm') and feel the buzz on your lips \u2014 easy and forward, like you're about to say 'mm-hm'. No number to hit.",
+        "duration_s": 8.0,
+        "id": "sovte-warmup",
+        "kind": "sovte_warmup",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "warmup",
+        "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 8.0,
+            "value": 180.0
+          }
+        ],
+        "title": "Warmup \u2014 straw hum",
+        "tolerance": 30.0
+      },
+      {
+        "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
+        "duration_s": 8.0,
+        "id": "constant-pitch",
+        "kind": "constant_pitch",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "drill",
+        "summary": "Hold a steady pitch near your recent median.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 8.0,
+            "value": 180.0
+          }
+        ],
+        "title": "Constant Pitch",
+        "tolerance": 12.0
+      },
+      {
+        "cue": "Let the note float up and over \u2014 bright and light, like calling to a friend across a small room. If it feels effortful, shrink the glide.",
+        "duration_s": 8.0,
+        "id": "pitch-glide",
+        "kind": "pitch_glide",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "drill",
+        "summary": "Glide across your recent comfortable pitch span.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 160.0
+          },
+          {
+            "time_s": 8.0,
+            "value": 200.0
+          }
+        ],
+        "title": "Pitch Glide",
+        "tolerance": 18.0
+      },
+      {
+        "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
+        "duration_s": 10.0,
+        "id": "pitch-stair",
+        "kind": "pitch_stair",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "drill",
+        "summary": "Step between low, middle, and high targets.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 160.0
+          },
+          {
+            "time_s": 2.5,
+            "value": 180.0
+          },
+          {
+            "time_s": 5.0,
+            "value": 200.0
+          },
+          {
+            "time_s": 7.5,
+            "value": 180.0
+          },
+          {
+            "time_s": 10.0,
+            "value": 160.0
+          }
+        ],
+        "title": "Pitch Stair",
+        "tolerance": 16.0
+      },
+      {
+        "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
+        "duration_s": 10.0,
+        "id": "chant",
+        "kind": "chant",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "drill",
+        "summary": "Keep the tone narrow around your recent pitch anchor.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 10.0,
+            "value": 180.0
+          }
+        ],
+        "title": "Chant",
+        "tolerance": 10.0
+      },
+      {
+        "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
+        "duration_s": 9.0,
+        "id": "intonation-arc",
+        "kind": "intonation",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "drill",
+        "summary": "Practice a small phrase-like pitch arc.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 3.0,
+            "value": 192.0
+          },
+          {
+            "time_s": 6.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 9.0,
+            "value": 200.0
+          }
+        ],
+        "title": "Intonation Arc",
+        "tolerance": 16.0
+      },
+      {
+        "cue": "Keep the sound bright and forward \u2014 imagine the tone landing behind your top teeth, in a smaller, sunnier space.",
+        "duration_s": 10.0,
+        "id": "resonance-target",
+        "kind": "resonance_target",
+        "metric": "formant_dispersion_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": false,
+        "stage_kind": "drill",
+        "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 1100.0
+          },
+          {
+            "time_s": 10.0,
+            "value": 1100.0
+          }
+        ],
+        "title": "Resonance Target",
+        "tolerance": 600.0
+      },
+      {
+        "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
+        "duration_s": 9.0,
+        "id": "phrase-read",
+        "kind": "phrase_read",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "phrase",
+        "summary": "Read a short line aloud, keeping the same brightness you built.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 3.0,
+            "value": 192.0
+          },
+          {
+            "time_s": 6.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 9.0,
+            "value": 200.0
+          }
+        ],
+        "title": "Phrase \u2014 read a line",
+        "tolerance": 18.0
+      },
+      {
+        "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
+        "duration_s": 8.0,
+        "id": "carryover-prompt",
+        "kind": "carryover_prompt",
+        "metric": "pitch_hz",
+        "schema_version": "exercise-definition-v1",
+        "scoring_enabled": true,
+        "stage_kind": "carryover",
+        "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+        "targets": [
+          {
+            "time_s": 0.0,
+            "value": 180.0
+          },
+          {
+            "time_s": 8.0,
+            "value": 180.0
+          }
+        ],
+        "title": "Carryover \u2014 say it like you'd say it",
+        "tolerance": 24.0
+      }
+    ],
+    "profile": {
+      "history_count": 0,
+      "pitch_anchor_hz": 180.0,
+      "pitch_high_hz": 200.0,
+      "pitch_low_hz": 160.0,
+      "resonance_anchor_hz": 1100.0
+    },
+    "schema_version": "exercise-library-v1",
+    "session_plan": {
+      "plan_id": "guided-bright",
+      "rationale": "A brightness-leaning starter ladder \u2014 it will adapt as you log practice.",
+      "schema_version": "session-plan-v1",
+      "stages": [
+        {
+          "duration_s": 120.0,
+          "exercise_id": "sovte-warmup",
+          "stage_kind": "warmup",
+          "title": "Warmup \u2014 straw hum"
+        },
+        {
+          "duration_s": 180.0,
+          "exercise_id": "resonance-target",
+          "stage_kind": "drill",
+          "title": "Resonance Target"
+        },
+        {
+          "duration_s": 120.0,
+          "exercise_id": "phrase-read",
+          "stage_kind": "phrase",
+          "title": "Phrase \u2014 read a line"
+        },
+        {
+          "duration_s": 120.0,
+          "exercise_id": "carryover-prompt",
+          "stage_kind": "carryover",
+          "title": "Carryover \u2014 say it like you'd say it"
+        }
+      ],
+      "title": "Bright & steady"
+    }
+  },
+  "preferences": {
+    "display": {
+      "default_timeline_zoom": "phrase",
+      "resonance_unit": "dispersion_hz"
+    },
+    "layout": {},
+    "schema_version": 2,
+    "surface_display": {},
+    "target_overrides": {}
+  },
+  "profiles": {
+    "default_profile": "feminine_reference",
+    "profiles": [
+      {
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "description": "Overlay targets for pitch, resonance, and expressiveness. Default profile; preserves the historical interpretation.",
+        "display_name": "Feminine reference",
+        "key": "feminine_reference",
+        "target_bands": {
+          "expressiveness": {
+            "high": 6.0,
+            "low": 3.0
+          },
+          "pitch": {
+            "high": 255,
+            "low": 165
+          },
+          "resonance": {
+            "high": 1300,
+            "low": 1175
+          }
+        },
+        "target_labels": {
+          "expressiveness": "feminine",
+          "pitch": "feminine",
+          "resonance": "feminine"
+        }
+      },
+      {
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "display_name": "Masculine reference",
+        "key": "masculine_reference",
+        "target_bands": {
+          "expressiveness": {
+            "high": 6.0,
+            "low": 3.0
+          },
+          "pitch": {
+            "high": 155,
+            "low": 90
+          },
+          "resonance": {
+            "high": 1100,
+            "low": 990
+          }
+        },
+        "target_labels": {
+          "expressiveness": "masculine",
+          "pitch": "masculine",
+          "resonance": "masculine"
+        }
+      },
+      {
+        "classify_metrics": [
+          "pitch",
+          "resonance"
+        ],
+        "description": "Overlay targets for pitch, resonance, and expressiveness.",
+        "display_name": "Androgynous reference",
+        "key": "androgynous_reference",
+        "target_bands": {
+          "expressiveness": {
+            "high": 6.0,
+            "low": 3.0
+          },
+          "pitch": {
+            "high": 165,
+            "low": 155
+          },
+          "resonance": {
+            "high": 1175,
+            "low": 1100
+          }
+        },
+        "target_labels": {
+          "expressiveness": "androgynous",
+          "pitch": "androgynous",
+          "resonance": "androgynous"
+        }
+      },
+      {
+        "classify_metrics": [],
+        "description": "Render raw measurements with no reference band overlay. Use this profile to track changes over time without committing to a target.",
+        "display_name": "Tracking only (no target)",
+        "key": "custom_tracking_only",
+        "target_bands": {},
+        "target_labels": {}
+      }
+    ]
+  },
+  "schema_version": 1,
+  "session_headline_keys": [
+    "f0",
+    "formant_dispersion",
+    "pitch_expressiveness"
+  ]
+}

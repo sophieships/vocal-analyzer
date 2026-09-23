@@ -1,0 +1,47 @@
+// Builds the real application in browser mode, assembles it with fixture runtime and docs,
+// and serves the release with Pages semantics for the whole run.
+//
+// The acoustic runtime configuration (runtime/playwright.config.mjs) sets the metadata
+// `acousticRuntime` and needs a real runtime: either E2E_RUNTIME_DIR, a runtime distribution
+// that is assembled with this build, or E2E_RELEASE, an assembled release that is served as it
+// is and whose application, docs and runtime are extracted for the releases that tests assemble.
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+import { startPreview } from '../../web/deploy/preview.mjs';
+import { assemble, buildBrowserApp, extractReleaseInputs, writeDocsFixture, writeRuntimeFixture } from './release-fixture.mjs';
+
+async function assembleRelease(directory, runtime) {
+  const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
+  buildBrowserApp(paths.app);
+  await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, 'assets/pyodide-worker/pyodide-policy-probe.js'));
+  if (!runtime) await writeRuntimeFixture(paths.runtime);
+  await writeDocsFixture(paths.docs);
+  const assembled = assemble(paths);
+  if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
+  return paths;
+}
+
+export default async function globalSetup(config) {
+  const { E2E_RELEASE: release, E2E_RUNTIME_DIR: runtime } = process.env;
+  if (config.metadata.acousticRuntime && !release && !runtime) {
+    throw new Error('The acoustic runtime tests need E2E_RUNTIME_DIR (a runtime distribution) or E2E_RELEASE (an assembled release)');
+  }
+  const directory = await mkdtemp(resolve(tmpdir(), 'vocal-e2e-'));
+  let paths;
+  if (!config.metadata.acousticRuntime) paths = await assembleRelease(directory);
+  else if (release) paths = { output: resolve(release), ...await extractReleaseInputs(release, directory) };
+  else paths = await assembleRelease(directory, resolve(runtime));
+  const preview = await startPreview({ dir: paths.output });
+  process.env.E2E_ORIGIN = preview.url;
+  process.env.E2E_RELEASE_DIR = paths.output;
+  // Tests that deploy further releases assemble them from the same build, docs and runtime.
+  process.env.E2E_APP_DIR = paths.app;
+  process.env.E2E_DOCS_DIR = paths.docs;
+  process.env.E2E_RUNTIME_SOURCE_DIR = paths.runtime;
+  process.env.E2E_WORK_DIR = directory;
+  return async () => {
+    await preview.close();
+    await rm(directory, { recursive: true, force: true });
+  };
+}

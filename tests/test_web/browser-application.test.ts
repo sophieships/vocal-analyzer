@@ -1,0 +1,384 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { IDBFactory } from 'fake-indexeddb';
+import { memoryLocks } from './web-locks-fixture';
+import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
+import { ApplicationError, validate } from '../../web/app/application/contracts';
+import { openBrowserStore } from '../../web/app/storage/store';
+import { request, transaction } from '../../web/app/storage/database';
+import type { BlobRepository } from '../../web/app/storage/blobs';
+import catalog from '../../web/app/application/catalog.json';
+import ruleCases from '../fixtures/web/contract_rule_cases.json';
+import { BrowserSpeakerInference } from '../../web/app/inference/speaker';
+import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
+import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
+import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
+import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
+import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
+
+const report = validate('AnalysisReport', {
+  analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
+  timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
+});
+async function setup(locks: LockManager | null = memoryLocks()) {
+  const files = new Map<string, Blob>();
+  const blobs: BlobRepository = {
+    async put(id, blob) {files.set(id, blob);},
+    async get(id) {return files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));},
+    async remove(id) {files.delete(id);},
+    async keys() {return [...files.keys()];},
+  };
+  let now = 1000;
+  const options = {indexedDB: new IDBFactory(), blobs, channel: null, locks, now: () => now};
+  const store = await openBrowserStore(options);
+  const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
+    async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
+    async presentReport(value) {return value;}, cancel() {}, dispose() {},
+  }, metadata: async () => ({targets: {targets: {}, target_directions: {}}, exercises: validate('ExerciseLibrary', catalog.exercises)})};
+  return {context, options, files, advance: (delta: number) => { now += delta; }};
+}
+function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
+  return new Promise(resolve => {
+    const subscription = app.watchJob(id, event => {
+      if (event.type === 'done' || event.type === 'error') {subscription.close(); resolve(event.type);}
+    });
+  });
+}
+
+test('upload saves original audio and report, reload plays, rerun compares, export and delete persist', async () => {
+  const {context, options} = await setup();
+  const app = createBrowserApplication(context);
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+  const store = await openBrowserStore(options);
+  const reopened = createBrowserApplication({...context, store});
+  const original = await reopened.getSession(accepted.job_id);
+  assert.deepEqual(original.result, report);
+  const audio = await reopened.sessionAudio(accepted.job_id);
+  assert.equal(await (await fetch(audio.url)).text(), 'source');
+  audio.release(); audio.release();
+  await assert.rejects(fetch(audio.url));
+  const rerun = await reopened.rerunSession(accepted.job_id, {adaptive_pitch: false});
+  assert.notEqual(rerun.job_id, accepted.job_id);
+  assert.equal(await terminal(reopened, rerun.job_id), 'done');
+  assert.equal((await reopened.listSessions()).items.length, 2);
+  assert.equal(JSON.parse(await (await reopened.exportSession(accepted.job_id)).text()).id, accepted.job_id);
+  await reopened.deleteSession(accepted.job_id);
+  assert.equal((await reopened.listSessions()).items.length, 1);
+  await assert.rejects(reopened.getSession(accepted.job_id), {code: 'NOT_FOUND'});
+  reopened.dispose(); store.close();
+});
+
+test('failed and cancelled analyses retain source audio and retry the same recording identity', async () => {
+  const {context} = await setup();
+  let fail = true;
+  context.runtime.analyze = async () => {if (fail) throw new ApplicationError('PACKAGE_FAILURE', 'Runtime unavailable'); return report;};
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'PACKAGE_FAILURE');
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
+  fail = false;
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'done');
+  context.runtime.analyze = (_task, _progress, signal) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(new ApplicationError('CANCELLED', 'Cancelled')), {once: true}));
+  const next = await app.startAnalysis(new File(['source'], 'cancel.wav'), {});
+  await app.cancelJob(next.job_id);
+  assert.equal((await app.getJob(next.job_id)).error?.code, 'CANCELLED');
+  assert.equal(await (await context.store.jobAudio(next.job_id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
+test('saving a recording asks for persistent storage, and a refused request keeps the recording', async () => {
+  const {context} = await setup();
+  let savedWhenRequested!: (ids: string[]) => void;
+  const requested = new Promise<string[]>(resolve => { savedWhenRequested = resolve; });
+  context.requestPersistence = async () => {
+    savedWhenRequested((await context.store.listJobs()).map(job => job.id));
+    throw new DOMException('Not allowed', 'NotAllowedError');
+  };
+  const app = createBrowserApplication(context);
+  const held = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');
+  assert.deepEqual(await requested, [held.job_id]);
+  assert.equal((await app.getJob(held.job_id)).status, 'held');
+  assert.equal(await (await context.store.jobAudio(held.job_id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
+test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {
+  const {context} = await setup();
+  const first = createBrowserApplication(context), second = createBrowserApplication(context);
+  await first.getPreferences(); await second.getPreferences();
+  await first.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
+  await assert.rejects(second.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
+  await assert.rejects(first.patchPreferences({layout: {studio: [{id: 'x', type: 'unknown'}]}}));
+  const record = {duration_seconds: 3, record_id: 'stable'};
+  assert.equal((await first.createPracticeRecord(record)).id, 'stable');
+  await first.createPracticeRecord(record);
+  assert.equal((await first.listPracticeRecords()).items.length, 1);
+  await first.deletePracticeRecord('stable');
+  assert.equal((await first.listPracticeRecords()).items.length, 0);
+  first.dispose(); second.dispose(); context.store.close();
+});
+
+test('an analysis whose lease lapsed without a takeover saves its result', async () => {
+  const {context, advance} = await setup();
+  context.runtime.analyze = async () => { advance(10 * 60_000); return report; };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  assert.equal((await app.getJob(id)).status, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+});
+
+test('without Web Locks, an analysis taken over by another tab reports the stored outcome instead of an expired claim', async () => {
+  const {context, options, advance} = await setup(null);
+  const other = await openBrowserStore(options);
+  let finish!: () => void;
+  const started = new Promise<void>(resolve => {
+    context.runtime.analyze = () => { resolve(); return new Promise(done => { finish = () => done(report); }); };
+  });
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  const outcome = terminal(app, id);
+  await started;
+  advance(10 * 60_000);
+  const takeover = await other.claimJob(id, 'other-tab');
+  assert.ok(takeover);
+  const session = {id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report};
+  assert.equal(await other.completeJob(id, takeover.generation, 'other-tab', session), true);
+  finish();
+  assert.equal(await outcome, 'done');
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); other.close(); context.store.close();
+});
+
+test('an unreadable recording ends its job in an error state', async () => {
+  const {context, files} = await setup();
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.finalizeRecording(new File(['source'], 'lost.wav'), {}, 'hold');
+  files.delete((await context.store.getJobRecord(id)).audioId);
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'RECORDING_UNREADABLE');
+  app.dispose(); context.store.close();
+});
+
+test('a result whose session identity is already taken ends the job in an error state', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  context.runtime.analyze = async task => {
+    const {store} = context;
+    const record = {session: {id: task.jobId, filename: 'other.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report}, audioId: null, audioType: null, provenance: (await store.getJobRecord(task.jobId)).provenance};
+    await transaction(store.database, ['sessions'], 'readwrite', async tx => { await request(tx.objectStore('sessions').add(record, task.jobId)); });
+    return report;
+  };
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  assert.equal((await app.getJob(id)).error?.code, 'SESSION_EXISTS');
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
+test('the saved session records the models the analysis used', async () => {
+  const {context} = await setup();
+  const models = [{id: 'speaker-model', version: 'LM', sha256: 'a'.repeat(64)}];
+  context.beforeAnalysis = async task => ({...task, modelProvenance: models});
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models, models);
+  app.dispose(); context.store.close();
+});
+
+test('a failure saving session data fails the job, keeps the recording and succeeds on retry', async () => {
+  const {context} = await setup();
+  const saved: string[] = [];
+  let fail = true;
+  context.beforeSessionSaved = async session => {
+    if (fail) throw new ApplicationError('STORAGE_FAILURE', 'Speaker history could not be saved.');
+    saved.push(session.id);
+  };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'error');
+  const {error} = await app.getJob(id);
+  assert.equal(error?.code, 'STORAGE_FAILURE');
+  assert.equal(error?.message, 'Speaker history could not be saved.');
+  assert.equal((await app.listSessions()).items.length, 0);
+  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
+  fail = false;
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'done');
+  assert.deepEqual(saved, [id]);
+  assert.equal((await app.listSessions()).items.length, 1);
+  app.dispose(); context.store.close();
+});
+
+/** Speaker hooks over the real scheduler's live reservations; `hold` keeps each speaker model inference running until released. */
+function withSpeaker(context: BrowserContext, hold = false) {
+  const acoustic = new BrowserAnalysisRuntime({manifestUrl: 'https://test.invalid/runtime/manifest.json',
+    createWorker: () => new FakeWorker(worker => setImmediate(() => worker.reply({kind: 'speaker-features', frames: 1, features: new Float32Array(80)})))});
+  const held: Array<() => void> = [];
+  let reservations = 0;
+  const speaker = new BrowserSpeakerInference({
+    manifestUrl: 'https://test.invalid/runtime/manifest.json',
+    runtime: {reserveLive: signal => { reservations += 1; return acoustic.reserveLive(signal); }},
+    packages: {
+      async status() { return {manifest}; },
+      async acquire() { return {manifest: manifest as any, readAsset: async () => new Uint8Array([1]), release() {}}; },
+      async remove() {},
+    },
+    createWorker: () => new FakeWorker(worker => {
+      const reply = () => worker.reply({type: 'complete', embedding});
+      if (hold) held.push(reply); else setImmediate(reply);
+    }),
+  });
+  const analyzed: string[] = [];
+  context.runtime.analyze = async task => {
+    if (task.speakerEmbedding) analyzed.push(task.jobId);
+    return report;
+  };
+  Object.assign(context, speakerAnalysisHooks(speaker, new BrowserSpeakerHistory(context.store, speaker)));
+  return {analyzed, held, reservations: () => reservations, dispose: () => acoustic.dispose()};
+}
+async function until(condition: () => boolean) {
+  for (let turn = 0; turn < 1000 && !condition(); turn++) await new Promise(resolve => setImmediate(resolve));
+  assert.ok(condition());
+}
+
+test('analyses queued together each get a speaker embedding', () => withWorkerGlobal(async () => {
+  const {context} = await setup();
+  const speaker = withSpeaker(context, true);
+  const app = createBrowserApplication(context);
+  try {
+    const ids = await Promise.all(['one.wav', 'two.wav'].map(async name => (await app.startAnalysis(new File(['source'], name), {})).job_id));
+    const outcomes = Promise.all(ids.map(id => terminal(app, id)));
+    // The second analysis asks for the worker while the first speaker inference still holds it.
+    await until(() => speaker.held.length === 1 && speaker.reservations() === 2);
+    speaker.held[0]();
+    await until(() => speaker.held.length === 2);
+    speaker.held[1]();
+    assert.deepEqual(await outcomes, ['done', 'done']);
+    assert.deepEqual(speaker.analyzed.sort(), [...ids].sort());
+    for (const id of ids) {
+      assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models.map(model => model.id), [SPEAKER_IDENTITY.model_name, 'wespeaker-preprocessing']);
+    }
+    const saved = await context.store.getSetting<Array<{session_id: string}>>('speaker-embeddings');
+    assert.deepEqual(saved?.map(row => row.session_id).sort(), [...ids].sort());
+  } finally { app.dispose(); speaker.dispose(); context.store.close(); }
+}));
+
+test('cancelling an analysis waiting for the speaker model ends it as cancelled', () => withWorkerGlobal(async () => {
+  const {context} = await setup();
+  const speaker = withSpeaker(context, true);
+  const app = createBrowserApplication(context);
+  try {
+    const first = (await app.startAnalysis(new File(['source'], 'one.wav'), {})).job_id;
+    await until(() => speaker.held.length === 1);
+    const second = (await app.startAnalysis(new File(['source'], 'two.wav'), {})).job_id;
+    await until(() => speaker.reservations() === 2);
+    const cancelled = terminal(app, second);
+    await app.cancelJob(second);
+    assert.equal(await cancelled, 'error');
+    assert.equal((await app.getJob(second)).error?.code, 'CANCELLED');
+    const done = terminal(app, first);
+    speaker.held[0]();
+    assert.equal(await done, 'done');
+    assert.deepEqual(speaker.analyzed, [first]);
+    assert.equal(speaker.held.length, 1);
+  } finally { app.dispose(); speaker.dispose(); context.store.close(); }
+}));
+
+async function logged(errors: {mock: {callCount(): number}}, count: number) {
+  for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));
+}
+
+test('startup failures are logged and later operations report the storage error', async t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const unavailable = new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
+  const failed = createBrowserApplication(Promise.reject(unavailable));
+  await logged(errors, 1);
+  assert.equal(errors.mock.calls[0]?.arguments[1], unavailable);
+  await assert.rejects(failed.getJob('any'), {code: 'STORAGE_UNAVAILABLE'});
+  failed.dispose();
+
+  const {context} = await setup();
+  const broken = new ApplicationError('CONTRACT_INVALID', 'A saved job is unreadable.');
+  context.store.listJobs = async () => { throw broken; };
+  const app = createBrowserApplication(context);
+  await logged(errors, 2);
+  assert.equal(errors.mock.calls[1]?.arguments[1], broken);
+  app.dispose(); context.store.close();
+});
+
+test('reading targets or exercises does not make a stale preference edit current', async () => {
+  const {context, options} = await setup();
+  const tab = createBrowserApplication(context);
+  const store = await openBrowserStore(options);
+  const other = createBrowserApplication({...context, store});
+  await tab.getPreferences();
+  await other.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
+  await tab.getTargets();
+  await tab.getExercises();
+  await assert.rejects(tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
+  assert.equal((await tab.getPreferences()).display?.resonance_unit, 'vtl_cm');
+  assert.equal((await tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}})).display?.resonance_unit, 'dispersion_hz');
+  tab.dispose(); other.dispose(); context.store.close(); store.close();
+});
+
+test('browser preference and practice-record rules accept and reject the same inputs as the Python API', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  const verdict = (attempt: Promise<unknown>) => attempt.then(() => true, (error: unknown) => {
+    assert.ok(error instanceof ApplicationError, String(error));
+    return false;
+  });
+  for (const {name, patch, valid} of ruleCases.preferences_patch) {
+    assert.equal(await verdict(app.patchPreferences(patch as never)), valid, name);
+  }
+  for (const {name, record, valid} of ruleCases.practice_record_create) {
+    assert.equal(await verdict(app.createPracticeRecord(record as never)), valid, name);
+  }
+  app.dispose(); context.store.close();
+});
+
+test('session list headlines carry only the shared headline keys and leave out null values', async () => {
+  const {context} = await setup();
+  const metric = (key: string, value: number | null) => ({key, label: key, category: 'primary' as const, value});
+  const scored = {...report, metrics: [metric('f0', 210), metric('formant_dispersion', null), metric('hnr', 12)]};
+  const app = createBrowserApplication({...context, runtime: {...context.runtime, async analyze() { return scored; }}});
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  const sessions = validate('SessionList', await app.listSessions());
+  assert.deepEqual(sessions.items[0].headlines, {f0: 210});
+  app.dispose(); context.store.close();
+});
+
+test('listing recordings does not download the analysis runtime; targets appear once it is downloaded', async () => {
+  const {context} = await setup();
+  const targets = validate('Targets', {targets: {pitch: {low: 165, high: 255}}, target_directions: {pitch: 'higher'}});
+  let downloads = 0;
+  let downloaded = false;
+  const app = createBrowserApplication({...context, metadata: async (_config, _preferences, options) => {
+    if (!downloaded) {
+      if (options?.download === false) throw new ApplicationError('RUNTIME_NOT_DOWNLOADED', 'The analysis runtime is not downloaded.');
+      downloads++;
+      downloaded = true;
+    }
+    return {targets, exercises: validate('ExerciseLibrary', catalog.exercises)};
+  }});
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  const listed = validate('SessionList', await app.listSessions());
+  assert.equal(listed.items.length, 1);
+  assert.equal(listed.targets, undefined);
+  assert.equal(downloads, 0);
+  assert.deepEqual(await app.getTargets(), targets);
+  assert.equal(downloads, 1);
+  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, targets.targets);
+  app.dispose(); context.store.close();
+});

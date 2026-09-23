@@ -1,4 +1,4 @@
-from scripts.ci_changes import needs_full_suite
+from scripts.ci_changes import needs_browser_e2e, needs_full_suite, needs_packaged_artifacts
 
 
 def test_docs_only_skips_full_suite() -> None:
@@ -8,3 +8,44 @@ def test_docs_only_skips_full_suite() -> None:
 def test_runtime_and_tooling_changes_run_full_suite() -> None:
     for path in ("Dockerfile", "compose.yml", "scripts/install_service.sh", "src/app.py"):
         assert needs_full_suite([path]), path
+
+
+def test_frontend_changes_verify_built_and_packaged_app() -> None:
+    for path in (
+        "web/app/main.ts",
+        "vite.config.ts",
+        "tsconfig.json",
+        "package-lock.json",
+        "src/vocal_analyzer/web/static/index.html",
+    ):
+        assert needs_full_suite([path]), path
+        assert needs_packaged_artifacts([path]), path
+    assert not needs_packaged_artifacts(["docs/deploy/pages-browser-port-spec.md"])
+
+
+def test_browser_release_changes_run_browser_tests() -> None:
+    for path in (
+        "web/app/packages/service-worker.ts",
+        "web/deploy/assemble.mjs",
+        "tests/e2e/service-worker.spec.mjs",
+        "tests/test_web/pages-release.test.mjs",
+        "vite.config.ts",
+        "package-lock.json",
+    ):
+        assert needs_browser_e2e([path]), path
+    for path in (
+        "docs/deploy/browser-pages-release.md",
+        "src/vocal_analyzer/engine/pitch.py",
+        "tests/test_ci_changes.py",
+    ):
+        assert not needs_browser_e2e([path]), path
+
+
+def test_browser_port_sources_run_full_suite_without_packaging() -> None:
+    for path in (
+        "web/deploy/assemble.mjs",
+        "web/browser-speech/binding.cpp",
+        "web/browser-runtime/operations.py",
+    ):
+        assert needs_full_suite([path]), path
+        assert not needs_packaged_artifacts([path]), path

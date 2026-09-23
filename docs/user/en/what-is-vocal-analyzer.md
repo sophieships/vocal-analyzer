@@ -8,10 +8,19 @@ category: getting-started
 
 Vocal Analyzer is a local, open-source tool that takes a short voice
 recording and produces a dashboard of acoustic measurements relevant to
-the perception of gender in voice. It runs offline: your audio never
-leaves your computer, and the published web UI in this project is
-primarily designed for single-user local use via Docker (`make up`) or
-the `uv`-managed dev server (`make dev-serve`).
+the perception of gender in voice. The analysis runs on your own device,
+and your recordings are not sent anywhere. It comes in two versions:
+
+- **The browser version** runs entirely in your web browser. Nothing
+  needs to be installed, and your recordings and results are stored in
+  that browser.
+- **The installed app** runs a local server on your computer, with
+  Docker (`make up`) or the `uv`-managed dev server (`make dev-serve`),
+  and adds a command-line tool and optional transcription and speaker
+  similarity.
+
+See [Storage and privacy](/docs/storage-privacy) for where each version
+keeps your data.
 
 ## Who it is for
 
@@ -27,8 +36,8 @@ the `uv`-managed dev server (`make dev-serve`).
 
 - Extracts pitch (fundamental frequency, F0), formants (F1/F2/F3), voice
   quality (spectral tilt, CPPS, LTAS complements), harmonicity (HNR),
-  heuristic sibilant frication, intensity, and — when a reference is
-  enrolled — speaker-embedding similarity.
+  heuristic sibilant frication, intensity, and — in the installed app,
+  when a reference is enrolled — speaker-embedding similarity.
 - Overlays reference bands on the primary cues (pitch and a formant-
   dispersion resonance proxy) so a number like "175 Hz" lands in a
   visible context instead of floating alone.
@@ -36,7 +45,8 @@ the `uv`-managed dev server (`make dev-serve`).
   sample rate below 16 kHz, F0 above a per-metric reliability ceiling,
   formant-tracking instability) so the dashboard can soften its claims.
 - Produces a timeline view for inspecting the recording frame by frame
-  with pitch, formants, and — optionally — transcription overlays.
+  with pitch, formants, and — optionally, in the installed app —
+  transcription overlays.
 - Persists analyses locally so you can compare recordings over time.
 
 ## What it does **not** do

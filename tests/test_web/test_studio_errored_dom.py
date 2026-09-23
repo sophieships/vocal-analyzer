@@ -1,10 +1,10 @@
 """Behavioral DOM test for the Studio library's failed-analysis group (#348).
 
 An analysis that errors server-side used to be invisible: Home's inflight map is
-page-session-only and the Studio done-list excludes it. studio-library.js now
+page-session-only and the Studio done-list excludes it. studio-library.ts now
 renders errored jobs as a distinct group (quiet heading, .lib-row-errored rows
 carrying the failure message), with Retry and Delete affordances. This drives
-studio-library.js in jsdom through render → retry → delete and asserts the
+studio-library.ts in jsdom through render → retry → delete and asserts the
 behavior end to end.
 
 Skips locally without node + jsdom; fails loudly under CI (VOCAL_REQUIRE_GOLDEN).
@@ -22,6 +22,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_errored.mjs"
 HARNESS_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
+WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 
 def _require_runtime() -> None:
@@ -47,7 +48,7 @@ def _require_runtime() -> None:
 def test_errored_group_renders_retries_and_deletes() -> None:
     _require_runtime()
     proc = subprocess.run(
-        ["node", str(HARNESS)],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(HARNESS)],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,

@@ -1,0 +1,119 @@
+name: Browser acoustic runtime
+
+on:
+  workflow_dispatch:
+  pull_request:
+    # The analysis import closure bundled into application.zip, the runtime recipe and
+    # lock, the parity harness, and the aggregate tolerances the gate applies.
+    paths:
+      - web/browser-runtime/**
+      - spikes/praat_browser/**
+      - src/vocal_analyzer/__init__.py
+      - src/vocal_analyzer/pipeline.py
+      - src/vocal_analyzer/engine/**
+      - src/vocal_analyzer/models/**
+      - src/vocal_analyzer/perception/**
+      - src/vocal_analyzer/summaries/**
+      - src/vocal_analyzer/visualizations/**
+      - benchmarks/metric_lookup.py
+      - benchmarks/tolerances.py
+      - .github/workflows/browser-runtime.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-probe:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      # Manual runs, which the Pages release consumes, run the parity matrix in all three
+      # engines. Pull requests run Chromium only to save runner time.
+      PARITY_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && 'chromium firefox webkit' || 'chromium' }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Isolate application data
+        run: |
+          echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/browser-runtime-data" >> "$GITHUB_ENV"
+          echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/browser-runtime-config" >> "$GITHUB_ENV"
+      - name: Install pinned cross-build tools
+        run: |
+          uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
+          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" --require-hashes -r web/browser-runtime/build-requirements.txt
+          echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      # The compiled runtime (Parselmouth wheel, build record, Emscripten license files)
+      # depends only on the inputs build.py hashes into its key; build.py checks the key
+      # and file hashes recorded in the cache before using it. Pull requests restore it.
+      # Manual runs, which the Pages release consumes, never restore: they compile from
+      # source and save the result for pull requests based on the dispatched branch.
+      - name: Compute compiled runtime cache key
+        id: compiled
+        run: echo "key=browser-wasm-compiled-$(python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --print-compiled-key)" >> "$GITHUB_OUTPUT"
+      - name: Restore compiled runtime
+        id: restore-compiled
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
+      - name: Build source and assemble static distribution
+        run: |
+          clean=--clean
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
+          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$RUNNER_TEMP/wasm-compiled" $clean
+      - name: Save compiled runtime
+        if: steps.restore-compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
+      - name: Install native oracle and browser
+        run: |
+          uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"
+          python -c 'import json; d=json.load(open("web/browser-runtime/runtime.lock.json"))["versions"]; print("numpy=="+d["numpy"]); print("praat-parselmouth=="+d["parselmouth"]); print("platformdirs=="+d["platformdirs"])' > "$RUNNER_TEMP/native-requirements.txt"
+          uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
+          npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
+          read -ra browsers <<< "$PARITY_BROWSERS"
+          "$RUNNER_TEMP/browser-probe/node_modules/.bin/playwright" install --with-deps "${browsers[@]}"
+      - name: Run the native oracle
+        env:
+          PYTHONPATH: src:.:web/browser-runtime
+        run: |
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/prepare.py "$RUNNER_TEMP/browser-site" --runtime-dir "$RUNNER_TEMP/wasm-build/distribution"
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/suite.py "$RUNNER_TEMP/browser-site" > "$RUNNER_TEMP/native-suite.json"
+      # This step is the browser release gate. It fails if any engine fails. Each
+      # browser-evidence/<engine>/comparison.json records that engine's gate result, and
+      # browser-evidence/matrix.json records all of them with the commit, the runtime
+      # hash, the native oracle and the browser identities; the Pages release requires
+      # a passed gate in all three engines.
+      - name: Release gate - run the parity matrix against the reference-architecture native oracle
+        env:
+          PYTHONPATH: src:.:web/browser-runtime
+          NODE_PATH: ${{ runner.temp }}/browser-probe/node_modules
+          PRAAT_PROBE_TIMEOUT_MS: '900000'
+        run: |
+          browsers=()
+          for browser in $PARITY_BROWSERS; do browsers+=(--browser "$browser"); done
+          "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: browser-runtime-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/wasm-build/distribution
+            ${{ runner.temp }}/native-suite.json
+            ${{ runner.temp }}/browser-evidence
+          # The distribution's LICENSES include dot-directories (numpy_source/.spin);
+          # without them web/deploy/assemble.mjs cannot assemble a release.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

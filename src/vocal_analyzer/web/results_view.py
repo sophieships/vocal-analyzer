@@ -7,39 +7,16 @@ from typing import Any
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.models.profiles import (
-    EXPRESSIVENESS_METRIC,
-    PITCH_METRIC,
-    RESONANCE_METRIC,
     BandOverride,
     VoiceGoalProfile,
     get_profile,
     resolve_effective_profile,
 )
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
-    MetricRanges,
-)
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.summaries.interpreter import generate_summary
-from vocal_analyzer.summaries.metric_registry import (
-    build_evidence_status,
-    build_metric_displays,
-    metric_display_to_dict,
-)
+from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web.preferences import load_preferences
 
 logger = logging.getLogger(__name__)
-
-FRONTEND_RANGES: dict[str, MetricRanges] = {
-    "pitch": PITCH_RANGES,
-    "formant_dispersion": FORMANT_DISPERSION_RANGES,
-}
-
-
-def _expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
-    """Return the effective profile's expressiveness target band."""
-    return _target_band(profile, EXPRESSIVENESS_METRIC)
 
 
 def _preference_overrides() -> dict[str, BandOverride]:
@@ -69,25 +46,6 @@ def _current_effective_profile() -> VoiceGoalProfile:
     )
 
 
-def _target_band(profile: VoiceGoalProfile, metric_key: str) -> dict[str, float] | None:
-    """Return the low/high target band for a metric."""
-    band = profile.target_bands.get(metric_key)
-    if band is None:
-        return None
-    return {"low": band.low, "high": band.high}
-
-
-def _serialize_range(rng: MetricRanges) -> dict[str, Any]:
-    """Convert a metric range into the payload expected by the frontend."""
-    return {
-        "metric_name": rng.metric_name,
-        "unit": rng.unit,
-        "masculine": {"low": rng.masculine.low, "high": rng.masculine.high},
-        "androgynous": {"low": rng.androgynous.low, "high": rng.androgynous.high},
-        "feminine": {"low": rng.feminine.low, "high": rng.feminine.high},
-    }
-
-
 def _result_with_live_metrics(
     stored: dict[str, Any] | None, session_id: str
 ) -> dict[str, Any] | None:
@@ -100,16 +58,8 @@ def _result_with_live_metrics(
     try:
         result = AnalysisResult.from_dict(analysis_payload)
         effective_profile = _effective_profile_for_result(result)
-        metric_displays = build_metric_displays(result, goal_profile=effective_profile)
         refreshed = dict(stored)
-        refreshed["metrics"] = [metric_display_to_dict(m) for m in metric_displays]
-        refreshed["evidence_status"] = build_evidence_status(metric_displays)
-        refreshed["target_directions"] = dict(effective_profile.target_directions)
-        refreshed["targets"] = {
-            "pitch": _target_band(effective_profile, PITCH_METRIC),
-            "resonance": _target_band(effective_profile, RESONANCE_METRIC),
-            "expressiveness": _expressiveness_band(effective_profile),
-        }
+        refreshed.update(presentation.present_metrics(result, effective_profile))
     except Exception:
         # Deliberate stale fallback: the display degrades to the frozen
         # at-analysis-time payload rather than a 500. ERROR, not warning — a
@@ -124,8 +74,8 @@ def _result_with_live_metrics(
         return stored
     try:
         # Rebuild prose with the current display policy while preserving reference classes.
-        refreshed["summary"] = generate_summary(
-            result, profile=effective_profile, show_classification=load_config().show_classification
+        refreshed["summary"] = presentation.present_summary(
+            result, effective_profile, show_classification=load_config().show_classification
         )
     except Exception:
         logger.warning(

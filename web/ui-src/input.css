@@ -2,8 +2,7 @@
  * Tailwind entry for the vocal-analyzer web UI.
  *
  * Built with the Tailwind v4 CLI (`make css`) into the committed bundle
- * src/vocal_analyzer/web/static/dist/app.css, which FastAPI serves directly —
- * so the running app stays buildless (see CLAUDE.md / the redesign plan).
+ * src/vocal_analyzer/web/static/dist/app.css, which Vite includes in the production bundle.
  *
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
  * `@theme`: the Tailwind build tree-shakes `@theme` vars that no utility class
@@ -19,6 +18,7 @@
 /* Scan the served HTML/JS for the utility classes actually used. */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
 @source "../../src/vocal_analyzer/web/static/**/*.js";
+@source "../app/**/*.ts";
 
 @theme {
   --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif;
@@ -944,7 +944,7 @@
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
     color: var(--amber-ink);
   }
-  /* — Studio A/B compare view (compare.js) — */
+  /* — Studio A/B compare view (studio/compare.ts) — */
   .studio-compare {
     border: 1px solid var(--line);
     border-radius: 0.9rem;
@@ -1041,7 +1041,7 @@
     }
   }
 
-  /* — phrase-consistency chips over the transcript (phrase-consistency.js) — */
+  /* — phrase-consistency chips over the transcript (studio/phrase-consistency.ts) — */
   .pc-chip {
     display: inline-flex;
     align-items: center;

@@ -19,6 +19,3 @@ change needs updates in these places:
 - docs registry pointers in `src/vocal_analyzer/web/docs_registry.py`
 - user docs under `docs/user/en/` and regenerated output via `make docs`
 - focused tests plus benchmark normalization/comparison behavior
-
-Whole-recording formants stay the continuity baseline for history, comparisons,
-and benchmarks. Per-vowel analysis is additive.

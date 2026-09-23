@@ -13,22 +13,20 @@ from starlette.responses import Response
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
-from vocal_analyzer.exercises.library import (
-    build_exercise_library,
-    build_session_plan,
-)
-from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
 )
 from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.pipeline import analysis_settings_payload
+from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
 )
-from vocal_analyzer.web import analysis_runtime, results_view
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
-from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings, analysis_settings_payload
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.dto.practice import (
@@ -162,12 +160,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
                 exc_info=True,
             )
             continue
-    profile = derive_exercise_target_profile(results)
-    exercises = build_exercise_library(profile)
-    session_plan = build_session_plan(profile, exercises)
-    return ExerciseLibraryView.from_domain(
-        profile=profile, exercises=exercises, session_plan=session_plan
-    )
+    return ExerciseLibraryView.model_validate(present_exercise_library(results))
 
 
 def _config_view_response(config: UserConfig) -> AppConfigView:
@@ -227,7 +220,7 @@ async def get_preferences() -> JSONResponse:
     """Return the user's structured web preferences (the redesign's store).
 
     Target-band overrides, per-surface layout descriptors, and display prefs.
-    The frontend prefs.js store fetches this once on boot and caches it.
+    The frontend prefs.ts store fetches this once on boot and caches it.
     """
     # Do not add a plain response model: TargetOverride.to_dict omits unset
     # values and LayoutBlock.to_dict omits empty fields. exclude_none is too
@@ -458,7 +451,7 @@ async def get_profiles() -> ProfilesView:
     for profile in BUILTIN_PROFILES.values():
         target_bands: dict[str, TargetBandView | None] = {}
         for metric in profile.target_labels:
-            band = results_view._target_band(profile, metric)
+            band = presentation.target_band(profile, metric)
             target_bands[metric] = (
                 None if band is None else TargetBandView(low=band["low"], high=band["high"])
             )

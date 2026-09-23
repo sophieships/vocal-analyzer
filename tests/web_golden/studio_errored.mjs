@@ -1,19 +1,19 @@
-// jsdom harness for the Studio library's failed-analysis group (#348). It boots
-// studio-library.js in isolation (plus its shared deps — dom-helpers.js,
-// recordings-format.js, dedup-fetch.js) against a controllable fetch, then
-// drives, in order:
+// jsdom harness for the Studio library's failed-analysis group (#348). It loads
+// web/app/studio/studio-library.ts through tsx against a controllable session
+// list, then drives, in order:
 //   1. render: an errored job renders as a distinct .lib-row-errored row
 //      carrying its error message (via textContent — no raw HTML), never as a
 //      selectable session row, under its own quiet heading;
-//   2. retry: the Retry control reports the job id to app.js (onRetry) and
+//   2. retry: the Retry control reports the job id to app.ts (onRetry) and
 //      optimistically drops the row;
-//   3. delete: the Delete control reports the id to app.js (onDelete), and
+//   3. delete: the Delete control reports the id to app.ts (onDelete), and
 //      removeLocal prunes the errored row — a failing reconcile refresh must
 //      not resurrect it.
 //
 // Usage: node studio_errored.mjs   (no args; prints "OK" on success)
 
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert";
@@ -24,16 +24,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
-function readStatic(name) {
-  return readFileSync(resolve(STATIC_DIR, name), "utf8");
-}
 
 const html = `<!doctype html><html><body>
   <div id="studio-library"></div>
-  <script>${readStatic("dedup-fetch.js")}</script>
-  <script>${readStatic("dom-helpers.js")}</script>
-  <script>${readStatic("recordings-format.js")}</script>
-  <script>${readStatic("studio-library.js")}</script>
 </body></html>`;
 
 const virtualConsole = new VirtualConsole();
@@ -53,15 +46,20 @@ const dom = new JSDOM(html, {
   virtualConsole,
   url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
   beforeParse(window) {
-    window.apiClient = {
-      listSessions: () => "/api/v1/sessions",
-      analyzeHeldJob: (id) => "/api/v1/jobs/" + id + "/analyze",
-    };
     window.fetch = (...args) => fetchImpl(...args);
   },
 });
 
 const { window } = dom;
+Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
+console.warn = (...args) => warnings.push(args.map(String).join(' '));
+const {installApplication, application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.ts'));
+installApplication({...application, listSessions: async (cursor) => {
+  const response = await fetchImpl('/api/v1/sessions' + (cursor ? '?cursor=' + cursor : ''));
+  if (!response.ok) throw new Error('Session list failed');
+  return response.json();
+}});
+const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function erroredRows() {
   return Array.from(window.document.querySelectorAll(".lib-row-errored")).map((r) =>
@@ -102,7 +100,6 @@ function errored(id, message) {
 }
 
 async function main() {
-  const Lib = window.VocalAnalyzerStudioLibrary;
   assert.ok(Lib, "library module booted");
 
   const retried = [];
@@ -115,7 +112,7 @@ async function main() {
   });
   Lib.init({
     onSelect() {},
-    // Errored rows flag themselves so app.js can pick accurate confirm copy.
+    // Errored rows flag themselves so app.ts can pick accurate confirm copy.
     onDelete(id, opts) { deleted.push({ id, errored: !!(opts && opts.errored) }); },
     onCompare() {},
     onRetry(id) { retried.push(id); },
@@ -141,21 +138,21 @@ async function main() {
     "the failed-analysis group has its own heading",
   );
 
-  // Phase 2 — retry: the Retry control reports the id to app.js (onRetry) and
-  // app.js's removeErrored drops the row optimistically.
+  // Phase 2 — retry: the Retry control reports the id to app.ts (onRetry) and
+  // app.ts's removeErrored drops the row optimistically.
   const retryBtn = window.document.querySelector(
     '.lib-row-errored[data-errored-id="e1"] .lib-row-retry',
   );
   assert.ok(retryBtn, "the errored row has a Retry control");
   retryBtn.dispatchEvent(new window.Event("click"));
   await drain();
-  assert.deepStrictEqual(retried, ["e1"], "Retry reports the job id to app.js");
+  assert.deepStrictEqual(retried, ["e1"], "Retry reports the job id to app.ts");
 
   Lib.removeErrored("e1");
   await drain(1);
   assert.deepStrictEqual(erroredRows(), ["e2"], "removeErrored drops the retried row");
 
-  // Phase 3 — delete: the Delete control routes through app.js's shared
+  // Phase 3 — delete: the Delete control routes through app.ts's shared
   // onDelete, and removeLocal prunes the errored row (a failing reconcile
   // refresh must not resurrect it — #347).
   const delBtn = window.document.querySelector(
@@ -169,7 +166,7 @@ async function main() {
     "Delete reports the job id with the errored flag (accurate confirm copy)",
   );
 
-  Lib.removeLocal("e2"); // app.js's confirmed-delete optimistic drop
+  Lib.removeLocal("e2"); // app.ts's confirmed-delete optimistic drop
   await drain(1);
   assert.deepStrictEqual(erroredRows(), [], "removeLocal prunes the errored row too");
   fetchImpl = async () => { throw new Error("network down"); };
@@ -180,7 +177,7 @@ async function main() {
     "a failed post-delete refresh does not resurrect the errored row",
   );
 
-  // Phase 4 — busy: while a retry request is outstanding (app.js drives the
+  // Phase 4 — busy: while a retry request is outstanding (app.ts drives the
   // flag), the row's controls disable so a double-click can't double-submit.
   fetchImpl = async () => listResponse({ items: [], errored: [errored("b1", "boom")] });
   await Lib.refresh();

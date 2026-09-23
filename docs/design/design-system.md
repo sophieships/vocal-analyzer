@@ -1,7 +1,6 @@
 # Web design system
 
-The redesigned web UI (Home / Analyze / Practice / Settings) is **buildless
-vanilla JavaScript** styled with **Tailwind CSS v4 compiled to a committed
+The redesigned web UI (Home / Analyze / Practice / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
@@ -10,23 +9,23 @@ summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
 ## Surfaces & rendering
 
 - Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus a
-  dev-only `#benchmarks`) — toggled by `app.js` (`ROUTES`). `home.js`,
-  `practice.js`, and `settings.js` self-activate on their route via a
-  `hashchange` listener; the Analyze view's content is rendered by `studio.js`
-  (`window.VocalAnalyzerStudio.render`), driven imperatively from `app.js` when
-  a result loads.
-- **Home** is descriptor-driven: blocks are registered render fns (via
-  `descriptors.js`'s `registerBlock`, called from `home.js`) and the surface
-  renders an ordered layout
-  (`DEFAULT_HOME_LAYOUT`, or the saved `preferences.layout.home`). The Customize
-  edit mode is built from the pure reducers in `descriptors.js`.
+  dev-only `#benchmarks`) — toggled by `web/app/studio/app.ts` (`ROUTES`).
+  `home.ts`, `practice.ts`, and `settings.ts` activate on their route via a
+  `hashchange` listener; the Analyze view's content is rendered by
+  `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a
+  result loads.
+- **Home** is descriptor-driven: `home.ts` registers block render functions
+  on a registry from `descriptors.ts` (`createBlockRegistry`) and renders an
+  ordered layout (`DEFAULT_HOME_LAYOUT`, or the saved
+  `preferences.layout.home`). The Customize edit mode is built from the pure
+  reducers in `descriptors.ts`.
 - The **Analyze** dashboard *shell* (sidebar settings form, history list,
   player bar, benchmark view) is still the legacy markup styled by the
   unmigrated `app.css`; its content (verdict / spectrum / timeline) was
   restyled in the redesign. Removing `app.css` waits on that shell migrating.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
-  raw-HTML setters; the `injectSvg` helper is unit-tested to use `DOMParser`
-  instead of `innerHTML` (`test_summary_js.py`).
+  raw-HTML setters; the `injectSvg` helper (`studio/summary.ts`) parses SVG
+  with `DOMParser` instead of `innerHTML`.
 
 ## Design tokens
 
@@ -47,10 +46,10 @@ hardcode hex values in JS or component CSS.
 
 ## Theming
 
-- `theme.js` runs **synchronously in `<head>`** to set `data-theme` from
-  `localStorage` (or the OS `prefers-color-scheme`) **before first paint**, so
-  there's no flash. `window.vaTheme.toggle()` flips it; the header toggle wires
-  to it.
+- `/theme.js` (built from `web/app/theme-init.ts` as a classic script) runs
+  **synchronously in `<head>`** to set `data-theme` from `localStorage` (or
+  the OS `prefers-color-scheme`) **before first paint**, so there's no flash.
+  `theme.toggle()` in `web/app/theme.ts` flips it; the header toggle calls it.
 - The legacy `#benchmark-view` is pinned dark via scoped token
   re-declarations (it predates full theming); every other surface, Studio
   included, follows the toggle.
@@ -95,7 +94,7 @@ compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
 - `make css-watch` — rebuild on change (dev loop).
 - `make css-auto` — rebuild only if the toolchain is installed (used by `make
   up`); otherwise the committed bundle is served as-is.
-- `make web-install` — install the Tailwind CLI + fonts; `make fonts` — re-copy
+- `make web-install` — install Vite, TypeScript, the Tailwind CLI, and fonts; `make fonts` — re-copy
   the woff2 files.
 
 CI fails when the committed `dist/app.css` is stale, so contributors can run
@@ -134,8 +133,8 @@ surfaces to parity and locked in these deliberate divergences:
 
 ### Timeline smoothing parameters
 
-`timeline.js` smooths contours in the time domain once at load
-(`vaTimelineMath`), then downsamples per frame:
+`studio/timeline.ts` smooths contours in the time domain once at load
+(`studio/timeline-math.ts`), then downsamples per frame:
 
 - Pitch: moving median over a **180 ms** window (keeps intonation visible).
 - Client-derived dispersion: **450 ms** window (the per-frame series is far
@@ -146,10 +145,26 @@ surfaces to parity and locked in these deliberate divergences:
 
 ### Canvas theming
 
-Canvases can't read `var()` at draw time: `timeline.js` resolves its palette
+Canvases can't read `var()` at draw time: `studio/timeline.ts` resolves its palette
 from the live tokens via `getComputedStyle` (`refreshPalette()`) and repaints
-on the `va-theme-change` event that `theme.js` dispatches on every theme
+on the `va-theme-change` event that `web/app/theme.ts` dispatches on every theme
 switch. A drift test pins every referenced token to plain hex in both theme
 blocks of `tokens.css`. New canvas/SVG surfaces should follow the same
 pattern (or stick to `var()`-capable SVG, like the vowel panels and trend
 chart do).
+
+## Module build
+
+`src/vocal_analyzer/web/static/index.html` is the page shell and loads
+`web/app/main.ts`, which imports the surface modules in their initialization
+order. Frontend code is strict TypeScript with explicit imports under
+`web/app/`. The one JavaScript module is the generated contract validator
+`web/app/application/validators.js`, typed by `validators.d.ts`.
+
+Run `make web-typecheck web-build` after changes. Vite fingerprints application
+assets, fonts, workers and the AudioWorklet. The PWA manifest, icons, vendored
+Chart.js, the pre-paint `theme.js` and the package service worker
+(`/package-service-worker.js`) keep stable public URLs. The build also writes
+`shell-manifest.json`, which lists every file with its SHA-256. The generated
+`src/vocal_analyzer/web/build/` is shared by FastAPI, Python wheels, Docker,
+and root-hosted static previews.
