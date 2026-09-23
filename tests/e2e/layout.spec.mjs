@@ -6,12 +6,13 @@ import { expect, test } from '@playwright/test';
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
 // The browser application opens its recording store in the origin private file system when it
-// starts. Playwright's WebKit on macOS rejects navigator.storage.getDirectory() with
-// UnknownError, so Home stays on "Preferences unavailable" and a Practice feedback-mode change
-// is reverted. Tests that need a started application skip where that call fails.
+// starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
+// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
+// Practice feedback-mode change is reverted. Tests that need a started application skip where
+// the origin private file system is unavailable.
 async function skipWithoutFileSystem(page) {
   await page.goto('/');
-  const works = await page.evaluate(() => navigator.storage.getDirectory().then(() => true, () => false));
+  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
   test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
 }
 
