@@ -7,18 +7,22 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
 import tarfile
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 LOCK = json.loads((HERE / "runtime.lock.json").read_text())
 EPOCH = LOCK["build"]["source_date_epoch"]
+LICENSE_NAME = re.compile(r"licen[cs]e|copying|copyright|notice", re.IGNORECASE)
+# Source files such as getcopyright.c match the name pattern but are not notices.
+CODE_SUFFIXES = {".c", ".cc", ".cpp", ".h", ".hpp", ".py", ".js", ".ts", ".html", ".png"}
 
 
 def run(*command, cwd=None, env=None):
@@ -67,9 +71,34 @@ def prepare(work):
     return source
 
 
+def generated_flags(build_ninja, required):
+    """Return the compile and link flags CMake generated, requiring flags on every compile.
+
+    Pyodide-build rewrites CFLAGS/CXXFLAGS/LDFLAGS, so the requested values are not
+    evidence of what the compiler received; the generated commands are.
+    """
+    lines = [line.strip() for line in build_ninja.splitlines()]
+    compile_flags = sorted(
+        {line.removeprefix("FLAGS = ") for line in lines if line.startswith("FLAGS = ")}
+    )
+    if not compile_flags:
+        raise ValueError("Generated compiler command inventory has no FLAGS lines")
+    for flags in compile_flags:
+        missing = [flag for flag in required if flag not in flags]
+        if missing:
+            raise ValueError(f"Generated compiler commands lost required flags: {missing}")
+    link_flags = sorted(
+        {line.removeprefix("LINK_FLAGS = ") for line in lines if line.startswith("LINK_FLAGS = ")}
+    )
+    return compile_flags, link_flags
+
+
 def build(work, source):
     verify(HERE / LOCK["build"]["requirements"], LOCK["build"]["requirements_sha256"])
-    for requirement in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+    for line in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
+        if not line or line[0].isspace():
+            continue
+        requirement = line.removesuffix("\\").strip()
         name, version = requirement.split("==")
         if importlib.metadata.version(name) != version:
             raise ValueError(f"Install the locked build requirements: {requirement}")
@@ -132,33 +161,17 @@ def build(work, source):
     ninja_files = list((source / "_skbuild").glob("*/cmake-build/build.ninja"))
     if len(ninja_files) != 1:
         raise ValueError("Expected one generated compiler command inventory")
-    compile_flags = sorted(
-        {
-            line.strip().removeprefix("FLAGS = ")
-            for line in ninja_files[0].read_text().splitlines()
-            if line.strip().startswith("FLAGS = ")
-        }
+    compile_flags, link_flags = generated_flags(
+        ninja_files[0].read_text(), ("-fno-fast-math", "-ffp-contract=off", prefix_flags)
     )
-    for flags in compile_flags:
-        if "-DNDEBUG" in flags and any(
-            required not in flags
-            for required in ("-fno-fast-math", "-ffp-contract=off", prefix_flags)
-        ):
-            raise ValueError("Generated compiler commands lost required arithmetic or path flags")
     record = {
         "compile_flags": compile_flags,
+        "link_flags": link_flags,
         "host": platform.platform(),
         "host_python": platform.python_version(),
         "compiler": subprocess.check_output(["emcc", "--version"], env=env, text=True),
         "build_environment": {
-            key: env[key]
-            for key in (
-                "SOURCE_DATE_EPOCH",
-                "CFLAGS",
-                "CXXFLAGS",
-                "LDFLAGS",
-                "PARSELMOUTH_EXTRA_CMAKE_ARGS",
-            )
+            key: env[key] for key in ("SOURCE_DATE_EPOCH", "PARSELMOUTH_EXTRA_CMAKE_ARGS")
         },
         "lock_sha256": sha256(HERE / "runtime.lock.json"),
         "wheel_sha256": sha256(next((work / "wheel").glob("*.whl"))),
@@ -226,6 +239,53 @@ def application_bundle(destination):
             archive.writestr(info, path.read_bytes())
 
 
+def is_license(name):
+    path = PurePosixPath(name)
+    return path.suffix.lower() not in CODE_SUFFIXES and LICENSE_NAME.search(path.name) is not None
+
+
+def collect_licenses(archives, emscripten, destination):
+    """Copy license files from source archives, the Emscripten system libraries and
+    the committed notices (libraries Pyodide links without a source archive, and
+    Praat's bundled libraries whose notices live only in source headers)."""
+    for source in archives:
+        with tarfile.open(source) as archive:
+            for entry in archive:
+                if entry.isfile() and is_license(entry.name):
+                    target = destination / source.stem / Path(*Path(entry.name).parts[1:])
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with archive.extractfile(entry) as file:
+                        target.write_bytes(file.read())
+    # Emscripten links musl, libc++ and compiler-rt from system/lib into the WASM.
+    paths = [emscripten / "LICENSE"]
+    paths.extend(
+        p for p in (emscripten / "system/lib").rglob("*") if p.is_file() and is_license(p.name)
+    )
+    for path in paths:
+        target = destination / "emscripten" / path.relative_to(emscripten)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    shutil.copytree(HERE / "licenses", destination, dirs_exist_ok=True)
+
+
+def verify_notices(output):
+    """Require a license file and a NOTICES.md reference for every shipped component."""
+    build_tools = {
+        line.split("==")[0].replace("-", "_")
+        for line in (HERE / LOCK["build"]["requirements"]).read_text().splitlines()
+    }
+    uncovered = sorted(set(LOCK["versions"]) - set(LOCK["notices"]) - build_tools)
+    if uncovered:
+        raise ValueError(f"Components without license notices: {', '.join(uncovered)}")
+    notices = (output / "NOTICES.md").read_text()
+    for component, paths in LOCK["notices"].items():
+        for path in paths:
+            if not (output / "LICENSES" / path).is_file():
+                raise ValueError(f"License file missing for {component}: LICENSES/{path}")
+            if f"LICENSES/{path}" not in notices:
+                raise ValueError(f"NOTICES.md does not reference LICENSES/{path}")
+
+
 def metadata(path, base):
     result = {
         "path": path.relative_to(base).as_posix(),
@@ -286,17 +346,12 @@ def package(work, wheel, output):
     shutil.copyfile(HERE / "NOTICES.md", output / "NOTICES.md")
     shutil.copyfile(HERE / "runtime.lock.json", output / "runtime.lock.json")
     shutil.copyfile(work / "build-record.json", output / "build-record.json")
-    for source in sorted((work / "downloads").glob("*.tar")):
-        with tarfile.open(source) as archive:
-            for entry in archive:
-                name = Path(entry.name)
-                if entry.isfile() and name.name.upper().startswith(
-                    ("LICENSE", "COPYING", "NOTICE")
-                ):
-                    target = output / "LICENSES" / source.stem / Path(*name.parts[1:])
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with archive.extractfile(entry) as file:
-                        target.write_bytes(file.read())
+    collect_licenses(
+        sorted((work / "downloads").glob("*.tar")),
+        next((work / "sdk").glob("*/upstream/emscripten")),
+        output / "LICENSES",
+    )
+    verify_notices(output)
     manifest = {
         "schema_version": 1,
         "runtime_id": LOCK["runtime_id"],
@@ -319,7 +374,30 @@ def package(work, wheel, output):
         "build_record": metadata(output / "build-record.json", output),
         "required_capabilities": ["webassembly", "worker"],
         "licenses": [
-            {"title": "GNU GPL-3.0-or-later", "url": "https://www.gnu.org/licenses/gpl-3.0.html"}
+            {
+                "title": "Combined runtime: GNU GPL-3.0-or-later",
+                "url": "https://www.gnu.org/licenses/gpl-3.0.html",
+            },
+            {
+                "title": "Praat: GNU GPL-2.0-or-later",
+                "url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+            },
+            {
+                "title": "Pyodide: MPL-2.0",
+                "url": "https://github.com/pyodide/pyodide/blob/0.29.5/LICENSE",
+            },
+            {
+                "title": "CPython: PSF License",
+                "url": "https://github.com/python/cpython/blob/v3.13.2/LICENSE",
+            },
+            {
+                "title": "NumPy: BSD-3-Clause",
+                "url": "https://github.com/numpy/numpy/blob/v2.2.5/LICENSE.txt",
+            },
+            {
+                "title": "Emscripten: MIT or NCSA",
+                "url": "https://github.com/emscripten-core/emscripten/blob/4.0.9/LICENSE",
+            },
         ],
     }
     package_hash = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
