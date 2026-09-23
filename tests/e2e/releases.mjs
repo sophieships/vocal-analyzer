@@ -1,0 +1,71 @@
+// Releases assembled during a test and served one after another at one origin, as Pages
+// deployments replace a site, and what a page reads about the installed shell and runtime.
+import { expect } from '@playwright/test';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { startPreview } from '../../web/deploy/preview.mjs';
+import { assemble, writeRuntimeFixture } from './release-fixture.mjs';
+
+// Assembles a release from the build that global-setup made, with its own fixture runtime.
+export async function assembleRelease(runtimeOptions, { app = process.env.E2E_APP_DIR, previous, revoke } = {}) {
+  const directory = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'release-'));
+  const paths = { app, docs: process.env.E2E_DOCS_DIR, runtime: resolve(directory, 'runtime'), output: resolve(directory, 'release'), previous, revoke };
+  await writeRuntimeFixture(paths.runtime, runtimeOptions);
+  const assembled = assemble(paths);
+  if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
+  return readRelease(paths.output);
+}
+
+export async function readRelease(dir) {
+  const read = async name => JSON.parse(await readFile(resolve(dir, name), 'utf8'));
+  return { dir, release: await read('release.json'), shell: await read('shell-manifest.json') };
+}
+
+// Serves one release, then replaces every file with the next one at the same origin, as a
+// Pages deployment does.
+export async function site(first) {
+  let preview = await startPreview({ dir: first.dir });
+  const { port } = new URL(preview.url);
+  let open = true;
+  return {
+    url: preview.url,
+    deploy: async next => { await preview.close(); preview = await startPreview({ dir: next.dir, port: Number(port) }); },
+    close: async () => { if (open) await preview.close(); open = false; },
+  };
+}
+
+export async function openInstalledApplication(page, url) {
+  await page.goto(url);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+}
+
+export const openPractice = page => page.evaluate(() => { location.hash = '#practice'; });
+
+// The SHA-256 of the runtime manifest that the worker serves from the installed package, or
+// null while the package is not installed.
+export const installedManifestSha256 = (page, id) => page.evaluate(async id => {
+  const response = await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`);
+  if (!response.ok) return null;
+  const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}, id);
+
+export const applicationCaches = (page, pattern = /^vocal-(shell|package)-/) => page.evaluate(async source => (await caches.keys()).filter(name => new RegExp(source).test(name)).sort(), pattern.source);
+export const shellCaches = page => applicationCaches(page, /^vocal-shell-/);
+
+// True when no page holds the package's lease or installs it.
+export const packageUnused = (page, id) => page.evaluate(id => navigator.locks.request(`vocal-package:${id}`, { ifAvailable: true }, lock => lock !== null), id);
+
+const waiting = page => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+
+// Opens release N, deploys N+1, and returns a new page of N+1 once N+1 has activated.
+export async function update(context, page, server, next) {
+  await server.deploy(next);
+  await page.reload();
+  await expect.poll(() => waiting(page)).toBe(true);
+  await page.close();
+  const updated = await context.newPage();
+  await openInstalledApplication(updated, server.url);
+  expect(await updated.evaluate(() => fetch('/release.json').then(response => response.json()))).toEqual(next.release);
+  return updated;
+}
