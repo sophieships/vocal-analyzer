@@ -87,10 +87,23 @@ source-archive splitting mechanism does not implement model reassembly.
 
 The generated `_headers` configures COOP `same-origin`, COEP `require-corp`, and CORP
 `same-origin`, plus microphone permission for the current origin. Fonts and runtime
-assets are served from that origin. WASM uses `application/wasm`. CSP allows the pinned
-Pyodide/Emscripten glue's generated JavaScript evaluation and WASM compilation with
-`unsafe-eval` and `wasm-unsafe-eval`; workers may use same-origin and blob URLs.
-`connect-src 'self'` restricts network destinations. Uploaded audio is read through
+assets are served from that origin. WASM uses `application/wasm`. The page CSP allows
+WASM compilation (`wasm-unsafe-eval`) but not JavaScript evaluation; workers may use
+same-origin and blob URLs. Only the Pyodide worker scripts, which Vite emits under
+`/assets/pyodide-worker/`, get a separate policy that also allows `unsafe-eval` and
+blob: module scripts: `runtime.ts` imports the verified Pyodide loader from blob: URLs,
+and the pinned Emscripten glue evaluates generated JavaScript. A worker takes its policy
+from its own response, so `_headers` removes the page policy for those scripts
+(`! Content-Security-Policy`) before setting theirs; otherwise Pages appends the second
+value and the browser enforces both. `connect-src 'self'` restricts network destinations.
+
+Assembly writes `/404.html`, so Pages answers unknown paths, including `/api/v1/*`, with
+HTTP 404 instead of treating the site as a single-page app. It also rejects an application
+build whose `shell-manifest.json` does not record `applicationMode: "browser"`; the Vite
+build records the `VITE_APPLICATION_MODE` it used. The service worker opens the cached
+application only for `/` and `/index.html`, and help pages under `/docs/`; source,
+notice, license and unknown paths go to the network. Notices and license files are
+served as `text/plain`. The source page fills in its own origin in the download commands. Uploaded audio is read through
 local file APIs. A request audit still checks that no private content leaves through
 same-origin requests.
 
@@ -103,8 +116,13 @@ which Pages otherwise joins. [Cloudflare header rules](https://developers.cloudf
 
 ## Preview, smoke, and production
 
-Use Cloudflare's local Pages runtime to apply the assembled `_headers` rules and
-its static routing behavior before deployment:
+`make web-e2e` builds the application, assembles it with a small fixture runtime, and
+tests the release through the real service worker in Chromium, Firefox and WebKit
+([tests/e2e](../../tests/e2e/README.md)). It serves the release with
+`web/deploy/preview.mjs`, a local server that follows the Pages routing and `_headers`
+rules the release depends on. For a release candidate, use Cloudflare's local Pages
+runtime to apply the assembled `_headers` rules and its static routing behavior before
+deployment:
 
 ```sh
 CI=1 WRANGLER_SEND_METRICS=false npx --yes wrangler@4.136.1 pages dev \
@@ -137,7 +155,8 @@ node web/deploy/check.mjs --url "$PREVIEW_ORIGIN"
 ```
 
 The origin checker downloads all published assets, verifies hashes and reconstructed
-source, and asserts HTTPS, MIME, isolation, cache, and CSP headers. Cloudflare Access
+source, and asserts HTTPS, MIME, isolation, cache, and CSP headers, the Pyodide worker
+policy, and 404 responses for unknown paths. Cloudflare Access
 must be configured to admit the smoke browser and asset verifier if the preview is
 protected. This command does not log into Access. Repeat it against the final hostname
 after promotion. Pages can normalize `.html` paths; both the source page and its

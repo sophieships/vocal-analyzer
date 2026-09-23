@@ -111,6 +111,14 @@ web-test: $(NODE_DEPS) ## Run the node test files (tests/test_web/*.test.ts and 
 check-contracts: $(NODE_DEPS) ## Verify the generated application validators and types match schema.json
 	node web/app/application/generate.mjs --check
 
+.PHONY: web-e2e-install
+web-e2e-install: ## Install the Playwright browsers that web-e2e uses
+	node_modules/.bin/playwright install chromium firefox webkit
+
+.PHONY: web-e2e
+web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E2E_ARGS=--project=chromium)
+	node_modules/.bin/playwright test -c tests/e2e $(E2E_ARGS)
+
 .PHONY: web-dev
 web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev

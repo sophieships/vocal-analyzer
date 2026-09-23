@@ -26,6 +26,8 @@ The Pages assembler finalizes `shell-manifest.json` with each built file and
 version. The worker verifies the whole shell before installation; a failed upgrade
 leaves the active application available. A new worker waits until all tabs using
 the previous shell close. Its `/release.json` stays pinned to its own verified shell.
+Navigations to `/`, `/index.html` and `/docs/` use the cached shell; every other page,
+including the source, notice and license pages, comes from the network.
 Security and content-type headers are retained for offline navigation.
 
 Runtime/model bytes are served from `/runtime-packages/<package-id>/` after verified
@@ -35,5 +37,6 @@ the site's Sources page. Installers do not download the source archive.
 
 The installer requires a secure context, CacheStorage, Web Crypto and Web Locks.
 Model manifests declare additional capabilities such as WebAssembly and Workers.
-Run `make web-test` for lifecycle/integrity tests. Browser release testing must also
-cover an airplane-mode reload and analysis with the assembled distribution.
+Run `make web-test` for lifecycle/integrity tests and `make web-e2e` for routing through
+the real worker in an assembled release. Browser release testing must also cover an
+airplane-mode reload and analysis with the assembled distribution.

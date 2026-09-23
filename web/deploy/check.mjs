@@ -43,6 +43,7 @@ checkLimits(delivery.files);
 const shell = await json('/shell-manifest.json');
 assert.equal(shell.version, shellVersion(shell.files), 'Shell version mismatch');
 assert.ok(shell.files.some(file => file.path === '/release.json'), 'Shell must pin release.json');
+assert.equal(shell.applicationMode, 'browser', 'Application was not built with VITE_APPLICATION_MODE=browser');
 for (const file of shell.files) {
   const published = delivery.files.find(asset => '/' + asset.path === file.path);
   assert.ok(published, 'Missing shell asset: ' + file.path);
@@ -62,10 +63,24 @@ if (root) {
 } else {
   const entry = await response('/');
   const csp = entry.headers.get('content-security-policy') || '';
-  assert.match(csp, /script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'/);
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval';/);
   assert.match(csp, /connect-src 'self';/);
   assert.match(entry.headers.get('content-type') || '', /^text\/html/);
   await entry.body.cancel();
+  const pyodideWorkers = delivery.files.filter(file => file.path.startsWith('assets/pyodide-worker/'));
+  assert.ok(pyodideWorkers.length, 'Release has no Pyodide worker');
+  for (const file of pyodideWorkers) {
+    const worker = await response(`/${file.path}`);
+    const policy = worker.headers.get('content-security-policy') || '';
+    assert.doesNotMatch(policy, /,/, `${file.path}: more than one Content-Security-Policy`);
+    assert.match(policy, /script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';/, `${file.path}: Pyodide worker policy`);
+    await worker.body.cancel();
+  }
+  for (const path of ['/api/v1/sessions', '/no-such-page']) {
+    const missing = await fetch(new URL(path, origin), { cache: 'no-store', redirect: 'manual' });
+    assert.equal(missing.status, 404, `${path}: unknown paths must return 404, not the application`);
+    await missing.body?.cancel();
+  }
 }
 for (const file of delivery.files) {
   if (root) await verifyFile(root, file);
