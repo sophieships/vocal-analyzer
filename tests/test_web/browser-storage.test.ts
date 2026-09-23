@@ -11,6 +11,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import catalogs from '../../web/app/application/catalog.json';
 import { createDeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
+import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 
 class MemoryBlobs implements BlobRepository {
   files = new Map<string, Blob>();
@@ -302,6 +303,44 @@ test('practice records use independent transactional keys across tabs and surviv
   await other.deletePracticeRecord('practice-one');
   assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
   store.close(); other.close(); target.store.close();
+});
+
+test('a deleted practice record or speaker reference stays deleted when any backup is imported', async () => {
+  const practice = (id: string) => validate('PracticeRecord', {
+    id, timestamp: '2026-09-22T00:00:00Z', duration_seconds: 5,
+    median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
+    feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
+    stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
+    dispersion_estimator: null, retention_dropped_count: 0,
+  });
+  const reference = (name: string) => ({ name, created_at: `2026-09-22T00:00:0${name.length}Z`, source_sha256: name, speaker: { embedding: [name.length] } });
+  const source = await setup();
+  for (const id of ['kept', 'deleted']) await source.store.createPracticeRecord(practice(id));
+  await source.store.putSetting('speaker-references', [reference('me'), reference('old')]);
+  const older = await source.store.exportArchive();
+  const target = await setup();
+  await target.store.importArchive(older);
+  const history = new BrowserSpeakerHistory(target.store, null as never);
+  await target.store.deletePracticeRecord('deleted');
+  await history.deleteReference('old');
+
+  await target.store.importArchive(older, { duplicates: 'skip' });
+  assert.deepEqual((await target.store.listPracticeRecords()).map(row => row.id), ['kept']);
+  assert.deepEqual((await history.listReferences()).references.map(row => row.name), ['me']);
+
+  // The source device never deleted them, so its newer backup still has them next to new items.
+  await source.store.createPracticeRecord(practice('new'));
+  await source.store.updateSetting<unknown[]>('speaker-references', rows => [...rows ?? [], reference('added')]);
+  await target.store.importArchive(await source.store.exportArchive(), { duplicates: 'skip' });
+  assert.deepEqual((await target.store.listPracticeRecords()).map(row => row.id).sort(), ['kept', 'new']);
+  assert.deepEqual((await history.listReferences()).references.map(row => row.name), ['me', 'added']);
+
+  // A reference enrolled at another time under a deleted name is a different item and is imported.
+  const other = await setup();
+  await other.store.putSetting('speaker-references', [{ ...reference('old'), created_at: '2026-09-23T00:00:00Z' }]);
+  await target.store.importArchive(await other.store.exportArchive(), { duplicates: 'skip' });
+  assert.deepEqual((await history.listReferences()).references.map(row => [row.name, row.created_at]).at(-1), ['old', '2026-09-23T00:00:00Z']);
+  source.store.close(); target.store.close(); other.store.close();
 });
 
 async function rewriteArchive(blob: Blob, change: (manifest: any) => void): Promise<Blob> {

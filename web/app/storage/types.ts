@@ -36,6 +36,16 @@ export interface ModelArtifact {
   byteLength: number;
   mediaType: string;
 }
+/**
+ * Keys in the `tombstones` store. A session tombstone is keyed by the bare session id; other deleted
+ * items use array keys, which never equal a string key. A speaker reference is identified by its name
+ * and enrollment time, so a later enrollment under the same name is a different item.
+ */
+export const tombstoneKey = {
+  practiceRecord: (id: string): IDBValidKey => ['practice-record', id],
+  speakerReference: (row: { name: string; created_at?: unknown }): IDBValidKey =>
+    ['speaker-reference', row.name, typeof row.created_at === 'string' ? row.created_at : ''],
+};
 export interface StoreChange { kind: 'sessions' | 'jobs' | 'preferences' | 'settings' | 'models'; id?: string }
 
 export function validateProvenance(value: unknown): AnalysisProvenance {

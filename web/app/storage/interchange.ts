@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { request, transaction } from './database';
 import type { BrowserStore } from './store';
-import { validateProvenance } from './types';
+import { tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -153,6 +153,8 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
  *   absent sessions are dropped, so an import never brings back data of a deleted recording.
  * - Speaker references: a backup reference is added when no local reference has the same name.
  * - Any other setting (app config, practice records): written only when the key is absent here.
+ * - A practice record or speaker reference deleted here has a tombstone and is never imported, from a
+ *   backup of any age.
  */
 type Preferences = PreferencesSnapshot['value'];
 function mergePreferences(local: Preferences, imported: Preferences): Preferences {
@@ -224,8 +226,19 @@ export async function importArchive(
       }
       const settings = tx.objectStore('settings');
       const published = new Set(accepted.map(row => row.session.id));
+      const tombstones = tx.objectStore('tombstones');
       for (const setting of manifest.settings) {
-        const value = mergeSetting(setting.key, await request(settings.get(setting.key)), setting.value, published);
+        let imported = setting.value;
+        if (setting.key.startsWith('practice-record:')
+          && await request(tombstones.get(tombstoneKey.practiceRecord((imported as { id: string }).id)))) continue;
+        if (setting.key === REFERENCES_KEY && Array.isArray(imported)) {
+          const retained = [];
+          for (const row of imported) {
+            if (typeof row?.name !== 'string' || !await request(tombstones.get(tombstoneKey.speakerReference(row)))) retained.push(row);
+          }
+          imported = retained;
+        }
+        const value = mergeSetting(setting.key, await request(settings.get(setting.key)), imported, published);
         if (value !== undefined) await request(settings.put(value, setting.key));
       }
       for (const [original, id] of staged) {
