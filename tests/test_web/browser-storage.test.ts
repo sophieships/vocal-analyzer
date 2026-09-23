@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
+import { memoryLocks } from './web-locks-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
@@ -37,7 +38,7 @@ async function setup() {
   const blobs = new MemoryBlobs();
   const indexedDB = new IDBFactory();
   let now = 1000;
-  const options = { indexedDB, blobs, channel: null, now: () => now };
+  const options = { indexedDB, blobs, channel: null, locks: memoryLocks(), now: () => now };
   const store = await openBrowserStore(options);
   return { store, blobs, options, advance: (delta: number) => { now += delta; } };
 }
@@ -72,6 +73,7 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   const [a, b] = await Promise.all([store.claimJob('one', 'a', 100), other.claimJob('one', 'b', 100)]);
   assert.equal(Number(!!a) + Number(!!b), 1);
   const first = a ?? b!;
+  await first.release();
   advance(101);
   const newer = await other.claimJob('one', 'new');
   assert.ok(newer);
@@ -79,6 +81,7 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   await store.cancelJob('one');
   assert.equal(await other.completeJob('one', newer.generation, 'new', session('one')), false);
   assert.equal((await other.getJob('one')).error?.code, 'CANCELLED');
+  await newer.release();
   await other.retryJob('one');
   assert.equal((await other.getJob('one')).status, 'queued');
   assert.equal((await other.listJobs()).length, 1);
@@ -92,6 +95,67 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   assert.equal(await store.completeJob('two', claim!.generation, 'a', session('two')), false);
   assert.deepEqual(await store.listSessions(), []);
   store.close(); other.close();
+});
+
+test('a claim whose lease lapsed without a takeover still renews and completes', async () => {
+  const { store, advance } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  const claim = await store.claimJob('one', 'hidden-tab', 100);
+  advance(10_000);
+  assert.equal(await store.renewClaim('one', claim!.generation, 'hidden-tab', 100), true);
+  advance(10_000);
+  assert.equal(await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')), true);
+  assert.equal((await store.getJob('one')).status, 'done');
+  assert.deepEqual(await store.getSession('one'), session('one'));
+  store.close();
+});
+
+test('a claim whose recording cannot be read leaves the job failed with its error', async () => {
+  const { store, blobs } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  blobs.files.delete((await store.getJobRecord('one')).audioId);
+  await assert.rejects(store.claimJob('one', 'tab-a'), { code: 'RECORDING_UNREADABLE' });
+  const job = await store.getJob('one');
+  assert.equal(job.status, 'error');
+  assert.equal(job.error?.code, 'RECORDING_UNREADABLE');
+  assert.equal(await store.claimJob('one', 'tab-b'), null);
+  store.close();
+});
+
+test('a claim whose tab still holds its lock survives another tab opening after the lease lapsed', async () => {
+  const { store, options, advance } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  const claim = await store.claimJob('one', 'hidden-tab', 100);
+  advance(10_000);
+  const other = await openBrowserStore(options);
+  assert.equal((await other.getJob('one')).status, 'analyzing');
+  assert.equal(await other.claimJob('one', 'other-tab'), null);
+  assert.equal(await store.completeJob('one', claim!.generation, 'hidden-tab', session('one')), true);
+  await claim!.release();
+  assert.deepEqual(await other.getSession('one'), session('one'));
+  store.close(); other.close();
+});
+
+test('a claim whose lock was released without completing is interrupted when another tab opens', async () => {
+  const { store, options, advance } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  await (await store.claimJob('one', 'closed-tab', 100))!.release();
+  advance(10_000);
+  const other = await openBrowserStore(options);
+  assert.equal((await other.getJob('one')).error?.code, 'INTERRUPTED');
+  store.close(); other.close();
+});
+
+test('the recording read error propagates when the failed claim cannot be recorded', async t => {
+  const errors = t.mock.method(console, 'error', () => {});
+  const { store, blobs } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
+  blobs.files.delete((await store.getJobRecord('one')).audioId);
+  const saveFailure = new Error('database closed');
+  store.failJob = async () => { throw saveFailure; };
+  await assert.rejects(store.claimJob('one', 'tab-a'), { code: 'RECORDING_UNREADABLE' });
+  assert.equal(errors.mock.calls[0]?.arguments[1], saveFailure);
+  store.close();
 });
 
 test('stale preferences reject, merge per field, and preserve nullable scientific targets', async () => {
@@ -113,7 +177,7 @@ test('recovery expires abandoned jobs and staged blobs while keeping live writes
   const { store, blobs, advance } = await setup();
   await saved(store);
   await store.createJob({ id: 'pending', status: 'queued' }, new Blob(['pending']), provenance);
-  await store.claimJob('pending', 'crashed', 100);
+  await (await store.claimJob('pending', 'crashed', 100))!.release();
   const staged = await store.stageBlob(new Blob(['interrupted']));
   await store.recover();
   assert.ok(blobs.files.has(staged));
@@ -319,7 +383,7 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
     legacy.onsuccess = () => { legacy.result.close(); resolve(); };
     legacy.onerror = () => reject(legacy.error);
   });
-  const store = await openBrowserStore({ indexedDB, blobs, channel: null });
+  const store = await openBrowserStore({ indexedDB, blobs, channel: null, locks: memoryLocks() });
   assert.equal(store.database.version, 2);
   assert.equal((await store.getSessionRecord('one')).audioType, '');
   assert.equal(await (await store.sessionAudio('one')).text(), 'older audio');

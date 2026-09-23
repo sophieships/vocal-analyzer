@@ -3,9 +3,20 @@ name: Browser acoustic runtime
 on:
   workflow_dispatch:
   pull_request:
+    # The analysis import closure bundled into application.zip, the runtime recipe and
+    # lock, the parity harness, and the aggregate tolerances the gate applies.
     paths:
       - web/browser-runtime/**
       - spikes/praat_browser/**
+      - src/vocal_analyzer/__init__.py
+      - src/vocal_analyzer/pipeline.py
+      - src/vocal_analyzer/engine/**
+      - src/vocal_analyzer/models/**
+      - src/vocal_analyzer/perception/**
+      - src/vocal_analyzer/summaries/**
+      - src/vocal_analyzer/visualizations/**
+      - benchmarks/metric_lookup.py
+      - benchmarks/tolerances.py
       - .github/workflows/browser-runtime.yml
 
 permissions:
@@ -34,10 +45,34 @@ jobs:
       - name: Install pinned cross-build tools
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
-          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" -r web/browser-runtime/build-requirements.txt
+          uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" --require-hashes -r web/browser-runtime/build-requirements.txt
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      # The compiled runtime (Parselmouth wheel, build record, Emscripten license files)
+      # depends only on the inputs build.py hashes into its key; build.py checks the key
+      # and file hashes recorded in the cache before using it. Pull requests restore it.
+      # Manual runs, which the Pages release consumes, never restore: they compile from
+      # source and save the result for pull requests based on the dispatched branch.
+      - name: Compute compiled runtime cache key
+        id: compiled
+        run: echo "key=browser-wasm-compiled-$(python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --print-compiled-key)" >> "$GITHUB_OUTPUT"
+      - name: Restore compiled runtime
+        id: restore-compiled
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
       - name: Build source and assemble static distribution
-        run: python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build"
+        run: |
+          clean=--clean
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
+          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$RUNNER_TEMP/wasm-compiled" $clean
+      - name: Save compiled runtime
+        if: steps.restore-compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
       - name: Install native oracle and browser
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"
@@ -54,6 +89,12 @@ jobs:
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/suite.py "$RUNNER_TEMP/browser-site" > "$RUNNER_TEMP/native-suite.json"
           CHROME="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
           node spikes/praat_browser/run.cjs "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/browser-evidence" "$CHROME"
+      # This step is the browser release gate. comparison.json records its result and
+      # the native oracle's architecture and versions; the Pages release requires it.
+      - name: Release gate - compare against the reference-architecture native oracle
+        env:
+          PYTHONPATH: src:.
+        run: |
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/compare.py "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence/browser.json" > "$RUNNER_TEMP/comparison.json"
       - uses: actions/upload-artifact@v7
         if: always()

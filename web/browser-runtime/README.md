@@ -11,7 +11,7 @@ Use a fresh work directory outside the checkout and a Python 3.13 build environm
 
 ```sh
 uv venv --python 3.13.2 /tmp/vocal-wasm-tools
-uv pip install --python /tmp/vocal-wasm-tools/bin/python -r web/browser-runtime/build-requirements.txt
+uv pip install --python /tmp/vocal-wasm-tools/bin/python --require-hashes -r web/browser-runtime/build-requirements.txt
 export PATH="/tmp/vocal-wasm-tools/bin:$PATH"
 export CMAKE_BUILD_PARALLEL_LEVEL=4
 export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-wasm-data
@@ -22,7 +22,28 @@ python web/browser-runtime/build.py /tmp/vocal-wasm-build
 In agent sessions, run this command through
 `notify-when-done` and continue other work until the completion notification.
 Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
+
+`--compiled-cache DIR` reuses the compiled runtime (the Parselmouth wheel,
+`build-record.json` and the Emscripten license files) from `DIR` when the key recorded
+there equals the key of the current inputs: this script, `runtime.lock.json`, the
+build requirements, the patches, the host OS, architecture and Python, and the work
+directory path. `--print-compiled-key` prints that key. Every cached file is checked
+against its recorded SHA-256 before use. On a different key, or with `--clean`, the
+script compiles from source and replaces the contents of `DIR`. Downloads and the
+distribution, including `application.zip`, are always rebuilt. Pull-request CI runs
+restore `DIR` from the GitHub Actions cache; manual runs, which the Pages release
+requires, build with `--clean` and save the cache.
 Its artifact contains the distribution, native/browser fixture output and comparison.
+
+`build-requirements.txt` pins every build tool with its distribution hashes. After
+changing a pin, regenerate the hashes and update `requirements_sha256` in
+`runtime.lock.json`:
+
+```sh
+uv pip compile web/browser-runtime/build-requirements.txt --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-unknown-linux-gnu \
+  --no-header --no-annotate -o web/browser-runtime/build-requirements.txt
+```
 
 The script verifies downloaded source hashes before extracting them, uses a pinned
 Emsdk revision, applies Pyodide's SDK patches, and builds a single-threaded WASM
@@ -46,6 +67,13 @@ disabled. The source archive includes the exact patch and binding replacement.
 `application.zip` contains the scientific-report modules and platformdirs. Optional
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
+`LICENSES/` holds the license files from every source archive, the Emscripten
+system libraries linked into the WASM and the committed `licenses/` texts. Those
+cover the libraries Pyodide links without a pinned source archive and, under
+`licenses/praat/`, the notices of Praat's bundled permissively licensed libraries,
+which live only in source file headers upstream. The `notices` section of
+`runtime.lock.json` names the license files of each shipped component; packaging
+fails if one is missing or `NOTICES.md` does not reference it.
 `SHA256SUMS` covers every distributed file, including the generated manifest.
 Generated wheels and runtime binaries stay outside Git.
 
@@ -58,8 +86,11 @@ Successful execution still requires the native/browser comparison gate.
 Build twice in separate directories with the same checkout and pinned host Python.
 Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
 timestamps, sorts paths and normalizes source permissions; compiler file paths map
-to `/build`. `build-record.json` records host/compiler identity, actual compiler
-flags and the input lock hash. Host identity and absolute diagnostic flag paths in
+to `/build`. `build-record.json` records host/compiler identity, the input lock
+hash, and the compile and link flags read from the generated `build.ninja`.
+Pyodide-build rewrites `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so the record does not
+list the requested values. The build fails unless the inventory has compile lines
+and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping. Host identity and absolute diagnostic flag paths in
 that record can differ across machines; its hash also changes the manifest and
 checksum inventory. Explain any wheel-content differences before release.
 
@@ -69,7 +100,9 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 
 ## Validation boundary
 
-The CI fixture gate exercises production report paths in a real Chromium worker.
+The CI fixture gate exercises production report paths in a real Chromium worker
+and compares them with a native oracle on the reference architecture declared in
+`runtime.lock.json`.
 The operation inventory, missingness/error checks, timings, memory observations
 and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
 mobile memory limits and broader acoustic parity remain release gates in #581.

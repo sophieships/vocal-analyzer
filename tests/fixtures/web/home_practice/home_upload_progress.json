@@ -1,0 +1,38 @@
+{
+  "_comment": "The user uploads take.wav; the analysis job's stream then reports progress. Home updates that upload row's bar and label in place instead of rebuilding the surface.",
+  "view": "home",
+  "steps": [
+    {
+      "routes": [
+        {
+          "method": "POST",
+          "url": "/api/v1/jobs$",
+          "body": {
+            "job_id": "job-up"
+          }
+        }
+      ]
+    },
+    {
+      "upload": [
+        "take.wav"
+      ]
+    },
+    {
+      "markPaint": true
+    },
+    {
+      "sse": "/api/v1/jobs/job-up/events",
+      "event": "progress",
+      "data": {
+        "phase": "formants",
+        "fraction": 0.3,
+        "message": "extracting formants",
+        "filename": "take.wav"
+      }
+    },
+    {
+      "expectRepaint": false
+    }
+  ]
+}

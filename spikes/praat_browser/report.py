@@ -12,12 +12,12 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig
-from vocal_analyzer.engine.pipeline import (
+from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
+from vocal_analyzer.pipeline import (
     PipelineCapabilities,
     analysis_settings_payload,
     run_analysis_pipeline,
 )
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 
 
 def run_report(path, config_overrides=None):
@@ -44,6 +44,7 @@ def run_report(path, config_overrides=None):
         "numpy": np.__version__,
         "parselmouth": parselmouth.__version__,
         "praat": parselmouth.PRAAT_VERSION,
+        "architecture": platform.machine(),
         "elapsed_seconds": time.perf_counter() - start,
     }
     return report

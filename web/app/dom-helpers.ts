@@ -38,10 +38,22 @@ export function errorMessage(error: unknown): string {
 }
 
 export function triggerDownload(url: string, filename: string): void {
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+// Offers a take that could not be saved for download.
+export function recordingDownloadButton(recording: File, className?: string): HTMLButtonElement {
+  return el("button", {
+    class: className, text: "Download the take", attrs: { type: "button" },
+    on: { click() {
+      const url = URL.createObjectURL(recording);
+      triggerDownload(url, recording.name);
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } },
+  });
 }

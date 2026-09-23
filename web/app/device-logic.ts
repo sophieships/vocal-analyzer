@@ -23,23 +23,31 @@ export function packageSizes(manifest: PackageManifest): { download: number; unp
   };
 }
 
-/** Title for an installed package other than the current release's analysis runtime. */
-export function packageTitle(manifest: PackageManifest): string {
+/** Title for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
+export function packageTitle(id: string, manifest: PackageManifest | null): string {
+  if (!manifest) return `Damaged package ${id}`;
   return 'runtime_id' in manifest ? 'Previous analysis runtime' : `Model package ${manifest.package_id} (version ${manifest.version})`;
 }
 
-export function runtimeHelp(unpackedBytes: number | null): string {
+/** `unpackedBytes` is null when the runtime is not downloaded, 'damaged' when its files no longer verify. */
+export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
   const about = 'Praat and Python compiled for the browser, released under the GPL. Vocal Analyzer needs it to analyze recordings.';
+  if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
   if (unpackedBytes === null) return `${about} It is not downloaded yet; it downloads the first time you analyze a recording.`;
   return `${about} Removing the analysis runtime frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
 }
 
-/** Help for an installed package other than the current release's analysis runtime. */
-export function otherPackageHelp(manifest: PackageManifest): string {
+/** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */
+export function otherPackageHelp(manifest: PackageManifest | null): string {
+  if (!manifest) return 'Vocal Analyzer does not use a package that no longer verifies. Removing it frees the space it takes.';
   const frees = formatBytes(packageSizes(manifest).unpacked);
   return 'runtime_id' in manifest
     ? `This version of Vocal Analyzer no longer uses this runtime. Removing it frees ${frees}.`
     : `Removing this package frees ${frees}. Features that use it are unavailable until it is installed again.`;
+}
+
+export function damagedPackageText(): string {
+  return 'Damaged: the downloaded files no longer verify.';
 }
 
 export function usageText(usage: StorageUsage): string {

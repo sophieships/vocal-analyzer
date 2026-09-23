@@ -1,6 +1,6 @@
-import { PackageInstaller, type InstallProgress } from './installer';
+import { PackageDamagedError, PackageInstaller, type InstallProgress } from './installer';
 import { errorMessage } from '../dom-helpers';
-import { formatBytes, packageSizes } from '../device-logic';
+import { damagedPackageText, formatBytes, packageSizes } from '../device-logic';
 import { registerPackageWorker } from './register';
 
 export interface PackageControlsOptions {
@@ -40,7 +40,16 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
       `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
   const refresh = async () => {
-    const installed = await installer.status(options.id);
+    let installed;
+    try {
+      installed = await installer.status(options.id);
+    } catch (error) {
+      if (!(error instanceof PackageDamagedError)) throw error;
+      install.hidden = true;
+      remove.hidden = false;
+      status.textContent = damagedPackageText();
+      return;
+    }
     install.hidden = Boolean(installed);
     remove.hidden = !installed;
     if (!installed) { status.textContent = 'Ready to install'; return; }

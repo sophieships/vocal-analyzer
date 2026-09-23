@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS } from '../../web/app/worker/live-capture';
+import test, { mock } from 'node:test';
+import { ApplicationError } from '../../web/app/application/contracts';
+import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
+import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, MAX_RECORDING_SECONDS, maxRecordingSamples } from '../../web/app/worker/live-capture';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
 import type { LiveRequest } from '../../web/app/worker/live-protocol';
 import type { WorkerPort } from '../../web/app/worker/scheduler';
@@ -36,15 +38,15 @@ test('droppable bounded previews retain complete original recording at source ra
   assert.equal(next.droppedPackets, 9 - MAX_PREVIEW_CHUNKS);
   assert.equal(next.timestamp, 0.6);
   capture.stop(); await flush();
-  assert.equal(saved?.size, 44 + 16000 * 4);
+  assert.equal(saved?.size, 44 + 16000 * 2);
   const bytes = await saved!.arrayBuffer();
   assert.equal(new DataView(bytes).getUint32(24, true), 16000);
-  const samples = new Float32Array(bytes.slice(44));
-  assert.equal(samples[0], 0); assert.equal(samples[15999], Math.fround(0.9));
+  const samples = new Int16Array(bytes.slice(44));
+  assert.equal(samples[0], 0); assert.equal(samples[15999], 29490);
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'saved' });
 });
 
-test('worker interruptions discard incomplete takes and queued cancellation aborts reservation', async () => {
+test('an interruption before one second of audio keeps nothing and aborts the reservation', async () => {
   const worker = new FakeWorker(); const events: LiveEvent[] = [];
   let signal: AbortSignal | undefined; let finalized = false;
   const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
@@ -56,4 +58,88 @@ test('worker interruptions discard incomplete takes and queued cancellation abor
   capture.sendAudio(new Float32Array(1600).buffer); worker.onerror!({} as ErrorEvent);
   assert.equal(capture.isOpen(), false); assert.equal(signal?.aborted, true);
   assert.equal(finalized, false); assert.equal(events.at(-1)?.type, 'error');
+});
+
+async function recording(options: { sampleRate?: number; save?: () => Promise<{ job_id: string }> } = {}) {
+  const worker = new FakeWorker(); const events: LiveEvent[] = [];
+  const saves: { file: File; mode: string; label?: string }[] = [];
+  const liveConfig = { ...config, sample_rate_hz: options.sampleRate ?? 16000 };
+  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
+    runtime: { reserveLive: async () => ({ worker, release() {} }) },
+    finalize: async (file, _settings, mode, label) => { saves.push({ file, mode, label }); return (options.save ?? (async () => ({ job_id: 'held' })))(); },
+  });
+  const capture = runtime.startLive(liveConfig, event => events.push(event), { mode: 'hold', label: 'Practice' });
+  await flush(); worker.reply({ type: 'started', config: liveConfig });
+  return { worker, events, saves, capture };
+}
+const twoSeconds = (capture: { sendAudio(samples: ArrayBuffer): void }) => {
+  for (let i = 0; i < 20; i++) capture.sendAudio(new Float32Array(1600).fill(0.25).buffer);
+};
+
+const previewFailures: [string, (worker: FakeWorker) => void][] = [
+  ['worker crash', worker => worker.onerror!({} as ErrorEvent)],
+  ['unreadable worker message', worker => worker.onmessageerror!({} as MessageEvent)],
+  ['worker error response', worker => worker.reply({ type: 'error', error: { code: 'LIVE_FAILED', message: 'Preview failed.' } })],
+  ['malformed packet', worker => worker.reply({ type: 'packets', sequence: 7, packets: [] })],
+];
+for (const [name, breakPreview] of previewFailures) {
+  test(`a preview failure keeps the recorded take: ${name}`, async () => {
+    const { worker, events, saves, capture } = await recording();
+    twoSeconds(capture); breakPreview(worker); await flush();
+    assert.equal(capture.isOpen(), false);
+    assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'stopped']);
+    assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
+    assert.equal(saves.length, 1); assert.equal(saves[0].mode, 'hold'); assert.equal(saves[0].label, 'Practice');
+    assert.equal(saves[0].file.size, 44 + 32000 * 2);
+  });
+}
+
+test('a live worker that stops responding keeps the recorded take', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const { events, saves, capture } = await recording();
+    twoSeconds(capture); mock.timers.tick(30000); await flush();
+    const interrupted = events.find(event => event.type === 'interrupted');
+    assert.match(interrupted?.type === 'interrupted' ? interrupted.error.message : '', /stopped responding/);
+    assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
+    assert.equal(saves[0].file.size, 44 + 32000 * 2);
+  } finally { mock.timers.reset(); }
+});
+
+test('the duration limit keeps audio up to the limit and saves it', async () => {
+  const sampleRate = 8000; const chunk = 700000;
+  const { events, saves, capture } = await recording({ sampleRate });
+  while (capture.isOpen()) capture.sendAudio(new Float32Array(chunk).fill(0.5).buffer);
+  await flush();
+  const interrupted = events.find(event => event.type === 'interrupted');
+  assert.ok(interrupted?.type === 'interrupted');
+  assert.equal(interrupted.error.code, 'RESOURCE_EXHAUSTED');
+  assert.match(interrupted.error.message, /10-minute limit/);
+  assert.equal(saves[0].file.size, 44 + MAX_RECORDING_SECONDS * sampleRate * 2);
+  assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
+});
+
+test('the recording limit is the stated duration at 48 kHz and fits a backup artifact at any rate', () => {
+  assert.equal(maxRecordingSamples(48000) / 48000, MAX_RECORDING_SECONDS);
+  assert.ok(44 + maxRecordingSamples(192000) * 2 <= ARCHIVE_LIMITS.artifactBytes);
+});
+
+test('a save failure on stop hands the take back for download', async () => {
+  const { events, capture } = await recording({ save: async () => { throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'); } });
+  twoSeconds(capture); capture.stop(); await flush();
+  const last = events.at(-1);
+  assert.ok(last?.type === 'error');
+  assert.equal(last.error.code, 'STORAGE_QUOTA');
+  assert.match(last.error.message, /could not be saved\. Browser storage is full\. Download the take/);
+  assert.equal(last.recording?.size, 44 + 32000 * 2);
+  const samples = new Int16Array((await last.recording!.arrayBuffer()).slice(44));
+  assert.equal(samples[31999], 8192);
+});
+
+test('a save failure after a preview failure hands the take back for download', async () => {
+  const { worker, events, capture } = await recording({ save: async () => { throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'); } });
+  twoSeconds(capture); worker.onerror!({} as ErrorEvent); await flush();
+  assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'error']);
+  const last = events.at(-1);
+  assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
 });

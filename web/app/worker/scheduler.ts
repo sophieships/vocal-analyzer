@@ -2,6 +2,9 @@ import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
 import { isCurrentEvent, parseWorkerEvent, parseWorkerRequest, WORKER_PROTOCOL_VERSION } from '../application/worker-protocol';
 import type { WorkerRequest } from '../application/worker-protocol';
+import type { AnalysisProvenance } from '../storage/types';
+
+type AnalyzeRequest = Extract<WorkerRequest, { type: 'analyze' }>;
 
 export interface WorkerPort {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -23,6 +26,10 @@ export interface AnalysisTask {
   settings: AnalysisSettings;
   preferences: Contracts['Preferences'];
   config: Contracts['AppConfig'];
+  speakerEmbedding?: AnalyzeRequest['speakerEmbedding'];
+  referenceEmbedding?: AnalyzeRequest['referenceEmbedding'];
+  speakerUnavailableReason?: string;
+  modelProvenance?: AnalysisProvenance['models'];
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
 type PracticeTask = Omit<AnalysisTask, 'file' | 'settings'> & { reports: AnalysisReport[] };
@@ -50,7 +57,7 @@ export class BrowserAnalysisRuntime {
   private worker?: WorkerPort;
   private epoch = 0;
   private closed = false;
-  private live?: LivePending;
+  private live: LivePending[] = [];
   private liveActive = false;
 
   constructor(private readonly options: RuntimeOptions) {}
@@ -106,16 +113,16 @@ export class BrowserAnalysisRuntime {
   reserveLive(signal?: AbortSignal): Promise<LiveLease> {
     if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     if (signal?.aborted) return Promise.reject(cancelled());
-    if (this.live || this.liveActive) return Promise.reject(new ApplicationError('JOB_CONFLICT', 'Live capture already owns the worker.'));
     return new Promise((resolve, reject) => {
       const abort = () => {
-        if (this.live !== pending) return;
-        this.live = undefined;
+        const index = this.live.indexOf(pending);
+        if (index === -1) return;
+        this.live.splice(index, 1);
         pending.detach();
         reject(cancelled());
       };
       const pending = { resolve, reject, detach: () => signal?.removeEventListener('abort', abort) };
-      this.live = pending;
+      this.live.push(pending);
       signal?.addEventListener('abort', abort, { once: true });
       void this.pump();
     });
@@ -124,9 +131,10 @@ export class BrowserAnalysisRuntime {
   dispose(): void {
     this.closed = true;
     this.resetWorker();
-    this.live?.reject(cancelled());
-    this.live?.detach();
-    this.live = undefined;
+    for (const live of this.live.splice(0)) {
+      live.detach();
+      live.reject(cancelled());
+    }
     this.liveActive = false;
     for (const pending of this.queue.splice(0)) {
       pending.detach();
@@ -169,9 +177,8 @@ export class BrowserAnalysisRuntime {
 
   private async pump(): Promise<void> {
     if (this.closed || this.active || this.liveActive) return;
-    if (this.live) {
-      const live = this.live;
-      this.live = undefined;
+    const live = this.live.shift();
+    if (live) {
       live.detach();
       this.liveActive = true;
       try {
@@ -235,6 +242,9 @@ export class BrowserAnalysisRuntime {
       const request: WorkerRequest = 'file' in pending.task ? {
         ...identity, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
         audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
+        ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
+        ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
+        ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
       } : 'report' in pending.task ? { ...identity, type: 'present', report: pending.task.report }
         : { ...identity, type: 'practice', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,

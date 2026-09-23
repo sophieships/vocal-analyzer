@@ -27,10 +27,13 @@ test('sizes are reported in decimal units with the unpacked size of the runtime 
 });
 
 test('packages other than the current runtime say what removal frees and what stops working', () => {
-  assert.equal(L.packageTitle(model), 'Model package speaker (version 2)');
+  assert.equal(L.packageTitle('speaker@2', model), 'Model package speaker (version 2)');
   assert.match(L.otherPackageHelp(model), /frees 26 MB\. Features that use it are unavailable/);
-  assert.equal(L.packageTitle(runtime), 'Previous analysis runtime');
+  assert.equal(L.packageTitle('runtime-0', runtime), 'Previous analysis runtime');
   assert.match(L.otherPackageHelp(runtime), /no longer uses this runtime\. Removing it frees 25 MB/);
+  assert.equal(L.packageTitle('speaker@1', null), 'Damaged package speaker@1');
+  assert.match(L.otherPackageHelp(null), /no longer verifies/);
+  assert.match(L.runtimeHelp('damaged'), /no longer verify; it downloads again the next time you analyze a recording/);
 });
 
 test('import summary reports imported and skipped recordings and that local data was kept', () => {

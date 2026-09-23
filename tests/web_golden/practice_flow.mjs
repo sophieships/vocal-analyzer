@@ -1,0 +1,1106 @@
+import { appHtml, appScript } from "./module-entry.mjs";
+// jsdom harness for the Practice take lifecycle behaviour tests.
+//
+// Usage: node practice_flow.mjs
+// Boots the real Practice surface in jsdom and drives it the way a user and
+// the realtime transport would: button clicks, select changes, hash
+// navigation, and the realtime client's callbacks (onStarted, onPacket,
+// onStopped, onDiscarded, onError, onStatus) delivered by a fake client the
+// harness installs in place of realtimeClient.create. The application
+// operations Practice calls (targets, exercises, preferences, held-job
+// submit/delete, practice-record create, job watch) are replaced with
+// recording fakes, so a case can assert what was sent and control what comes
+// back. Each case runs in its own fresh JSDOM and returns a JSON-able object
+// of what the user would see (text, visibility, disabled state) plus the
+// recorded calls; tests/test_web/test_practice_flow_js.py asserts on it.
+//
+// Sibling to home_render.mjs (Home/Practice DOM rendered from seeded state)
+// and practice_watcher.mjs (the saved-analysis SSE watcher).
+
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { JSDOM, ResourceLoader, VirtualConsole } from "jsdom";
+
+import { bootBodyKey, defaultBootBodies, installFetchClasses, jsonResponse } from "./boot-fetch.mjs";
+
+process.on("unhandledRejection", (reason) => {
+  const message = reason instanceof Error ? reason.stack || reason.message : String(reason);
+  process.stderr.write(`unhandled rejection: ${message}\n`);
+  process.exit(1);
+});
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..");
+const INDEX_HTML_PATH = resolve(REPO_ROOT, "src/vocal_analyzer/web/static/index.html");
+// The guided-ladder exercise library (four exercises, one per stage kind, and
+// a four-stage session plan) shared with the home_render scenarios.
+const GUIDED_EXERCISES = JSON.parse(readFileSync(
+  resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
+)).fetch.exercises;
+const STUBBED_LOCAL_SCRIPTS = ["vendor/chart.umd.js"];
+const OPEN_WINDOWS = new Set();
+
+class HarnessResourceLoader extends ResourceLoader {
+  fetch(url, options) {
+    const entry = appScript(url);
+    if (entry) return entry;
+    if (url.startsWith("http://") || url.startsWith("https://")) {
+      return Promise.reject(new Error(`harness blocked unknown external URL: ${url}`));
+    }
+    if (STUBBED_LOCAL_SCRIPTS.some((needle) => url.endsWith(needle))) {
+      return Promise.resolve(Buffer.from(""));
+    }
+    if (url.endsWith(".css")) return Promise.resolve(Buffer.from(""));
+    return super.fetch(url, options);
+  }
+}
+
+function deferred() {
+  let resolveIt;
+  let rejectIt;
+  const promise = new Promise((res, rej) => { resolveIt = res; rejectIt = rej; });
+  return { promise, resolve: resolveIt, reject: rejectIt };
+}
+
+async function drain(rounds = 6) {
+  for (let i = 0; i < rounds; i += 1) await new Promise((r) => setImmediate(r));
+}
+
+// The fake realtime client: records start options and stop calls, and exposes
+// the callbacks Practice registered so a case can deliver transport events.
+class FakeClient {
+  constructor(callbacks) {
+    this.cb = callbacks;
+    this.starts = [];
+    this.stops = 0;
+    this.startResult = Promise.resolve();
+  }
+  start(options) {
+    this.starts.push(options);
+    return this.startResult;
+  }
+  stop() { this.stops += 1; }
+  discard() {}
+  getState() { return "idle"; }
+}
+
+// Boot the shell, replace Practice's collaborators with recording fakes, and
+// navigate to #practice. `options.bodies` overrides boot fetch bodies;
+// `options.pendingPreferences` holds the preferences GET until
+// ctx.resolvePreferences(); `options.ops` overrides individual application
+// operations before Practice activates.
+async function boot(options = {}) {
+  const bodies = defaultBootBodies();
+  Object.assign(bodies, options.bodies || {});
+  const clock = { now: Date.UTC(2026, 0, 15, 12, 0, 0) };
+  const logs = [];
+  const preferencesGate = deferred();
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
+  // Practice logs expected failures (a failed save, delete or load) at warn
+  // or error severity; each case asserts the logs it expects.
+  virtualConsole.on("error", (...args) => logs.push(["error", args.map(String).join(" ")]));
+  virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
+
+  const dom = new JSDOM(appHtml(), {
+    url: pathToFileURL(INDEX_HTML_PATH).href,
+    runScripts: "dangerously",
+    resources: new HarnessResourceLoader(),
+    pretendToBeVisual: true,
+    virtualConsole,
+    beforeParse(window) {
+      const RealDate = window.Date;
+      class ClockDate extends RealDate {
+        constructor(...args) {
+          if (args.length === 0) super(clock.now);
+          else super(...args);
+        }
+        static now() { return clock.now; }
+      }
+      window.Date = ClockDate;
+      installFetchClasses(window);
+      // jsdom lacks structuredClone; the preference store clones through it.
+      window.structuredClone = structuredClone;
+      window.Chart = class ChartStub { update() {} destroy() {} resize() {} };
+      window.Chart.register = () => {};
+      window.Chart.defaults = { font: {}, color: "" };
+      window.HTMLCanvasElement.prototype.getContext = function () {
+        return new Proxy({}, { get() { return () => undefined; } });
+      };
+      window.requestAnimationFrame = (cb) => {
+        window.queueMicrotask(() => cb(window.performance.now()));
+        return 0;
+      };
+      window.cancelAnimationFrame = () => {};
+      window.EventSource = class { addEventListener() {} close() {} };
+      window.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input.url;
+        const method = (init && init.method) || "GET";
+        if (method !== "GET") throw new Error(`unexpected ${method} ${url} through fetch`);
+        const key = bootBodyKey(url);
+        if (!key) throw new Error(`harness fetch stub has no route for ${url}`);
+        if (key === "preferences" && options.pendingPreferences) {
+          await preferencesGate.promise;
+        }
+        return jsonResponse(bodies[key]);
+      };
+    },
+  });
+  const { window } = dom;
+  OPEN_WINDOWS.add(window);
+  await new Promise((res) => {
+    if (window.document.readyState === "complete") res();
+    else window.addEventListener("load", () => res(), { once: true });
+  });
+  await drain(8);
+
+  const M = window.vaTestModules;
+  const calls = [];
+  const clients = [];
+  const record = (op, fn) => (...args) => {
+    calls.push({ op, args: JSON.parse(JSON.stringify(args)) });
+    return fn(...args);
+  };
+  const watchers = [];
+  const application = M.application;
+  const ops = {
+    submitHeldJob: (id) => Promise.resolve({ job_id: id }),
+    createPracticeRecord: (body) => Promise.resolve({ ...body, id: body.record_id }),
+    deleteSession: () => Promise.resolve(),
+    jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
+    // The fake server applies a PATCH to its stored preferences, which later
+    // GETs answer from.
+    patchPreferences: (patch) => {
+      bodies.preferences = mergePrefs(bodies.preferences, patch);
+      return Promise.resolve(JSON.parse(JSON.stringify(bodies.preferences)));
+    },
+    ...(options.ops || {}),
+  };
+  for (const [name, fn] of Object.entries(ops)) application[name] = record(name, fn);
+  application.watchJob = (jobId, onEvent) => {
+    const watcher = { jobId, onEvent, closed: false, close() { this.closed = true; } };
+    watchers.push(watcher);
+    return watcher;
+  };
+  const startResults = [];
+  M.realtimeClient.create = (callbacks) => {
+    const client = new FakeClient(callbacks);
+    if (startResults.length) client.startResult = startResults.shift();
+    clients.push(client);
+    return client;
+  };
+  M.app.getRealtimeConfig = async () => ({ schema_version: "realtime-config-v1" });
+  const refreshes = { home: 0, studio: 0 };
+  M.home.reload = () => { refreshes.home += 1; };
+  M.studioLibrary.refresh = () => { refreshes.studio += 1; };
+
+  // The 4 s first-paint safety timer: captured so a case can fire it.
+  const safetyTimers = [];
+  const realSetTimeout = window.setTimeout.bind(window);
+  window.setTimeout = (callback, delay, ...args) => {
+    if (delay === 4000) {
+      safetyTimers.push(() => callback(...args));
+      return 0;
+    }
+    return realSetTimeout(callback, delay, ...args);
+  };
+
+  const hooks = M.practiceTestHooks;
+  const ctx = {
+    window, M, hooks, ui: hooks.ui, state: hooks.state, calls, clients, watchers, logs,
+    refreshes, clock, safetyTimers, startResults, bodies,
+    resolvePreferences: () => preferencesGate.resolve(),
+    get client() { return clients[clients.length - 1]; },
+    callsOf: (op) => calls.filter((c) => c.op === op).map((c) => c.args),
+    async navigate(hash) {
+      const changed = new Promise((res) => window.addEventListener("hashchange", res, { once: true }));
+      window.location.hash = hash;
+      await changed;
+      await drain();
+    },
+    async click(node) {
+      node.click();
+      await drain();
+    },
+    async pick(value) {
+      const select = hooks.ui.exerciseSelect;
+      select.value = value;
+      select.dispatchEvent(new window.Event("change", { bubbles: true }));
+      await drain();
+    },
+    async startTake() {
+      await ctx.click(hooks.ui.startBtn);
+      ctx.client.cb.onStarted({});
+      await drain();
+      return ctx.client;
+    },
+    async sing(f0s, extra = {}) {
+      for (const f0 of f0s) {
+        ctx.client.cb.onPacket(voiced(f0, extra));
+      }
+      await drain();
+    },
+    // A voiced take stopped at `seconds` and finalized into held job `jobId`.
+    async takeToRecap({ jobId = "job-1", seconds = 30, f0s = [200, 200, 200, 200, 200] } = {}) {
+      await ctx.startTake();
+      await ctx.sing(f0s);
+      clock.now += seconds * 1000;
+      await ctx.click(hooks.ui.stopBtn);
+      ctx.client.cb.onStopped(jobId);
+      await drain();
+    },
+  };
+  await ctx.navigate("practice");
+  return ctx;
+}
+
+function mergePrefs(base, patch) {
+  const out = JSON.parse(JSON.stringify(base));
+  for (const [key, value] of Object.entries(patch)) {
+    if (value && typeof value === "object" && !Array.isArray(value) && out[key] && typeof out[key] === "object") {
+      out[key] = mergePrefs(out[key], value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function voiced(f0, extra = {}) {
+  return {
+    frame: { voiced: true, f0_hz: f0, duration_s: 1.0, rms_dbfs: -18, ...(extra.frame || {}) },
+    ...(extra.resonance ? { resonance: extra.resonance } : {}),
+    ...(extra.exercise ? { exercise: extra.exercise } : {}),
+  };
+}
+
+// One realtime ExerciseFrameScore for a pitch exercise.
+function exerciseScore(exerciseId, timestampS, withinTarget) {
+  return {
+    schema_version: "exercise-score-v1", exercise_id: exerciseId, timestamp_s: timestampS,
+    metric: "pitch_hz", target_value: 190, observed_value: withinTarget ? 191 : 240,
+    error: withinTarget ? 1 : 50, within_target: withinTarget, score: withinTarget ? 0.95 : 0.1,
+    reasons: ["live_preview"],
+  };
+}
+
+function silent() {
+  return { frame: { voiced: false, f0_hz: null, duration_s: 1.0, rms_dbfs: -60 } };
+}
+
+// Visible unless the node or an ancestor is display:none or carries the
+// router's `hidden` class.
+function shown(node) {
+  if (!node || !node.isConnected) return false;
+  for (let current = node; current; current = current.parentElement) {
+    if (current.style.display === "none" || current.classList.contains("hidden")) return false;
+  }
+  return true;
+}
+
+function text(node) {
+  return node ? node.textContent : null;
+}
+
+// What the transport and recap show right now.
+function snapshot(ctx) {
+  const { ui } = ctx;
+  return {
+    status: text(ui.status),
+    startDisabled: ui.startBtn.disabled,
+    stopDisabled: ui.stopBtn.disabled,
+    selectDisabled: ui.exerciseSelect.disabled,
+    liveDotIdle: ui.liveDot.classList.contains("idle"),
+    recapShown: shown(ui.recapPanel),
+    gaugesShown: shown(ui.gaugePanel),
+    headline: text(ui.summaryHeadline),
+    recapDelta: text(ui.recapDelta),
+    saveShown: shown(ui.saveBtn),
+    saveDisabled: ui.saveBtn.disabled,
+    discardDisabled: ui.discardBtn.disabled,
+    saveError: shown(ui.saveError) ? text(ui.saveError) : null,
+    savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
+    cells: [text(ui.timeInTargetText), text(ui.inTargetPctText)],
+    cellLabels: [text(ui.timeInTargetLabel), text(ui.inTargetLabel)],
+    targetText: text(ui.targetText),
+    resTargetText: text(ui.resTargetText),
+  };
+}
+
+function gauges(ctx) {
+  return ctx.state.gauges.map((g) => ({
+    title: g.def.title,
+    numeral: text(g.hz),
+    unit: text(g.unitLabel),
+    lo: text(g.loLabel),
+    hi: text(g.hiLabel),
+    edgesHidden: g.loLabel.getAttribute("visibility") === "hidden",
+    spoken: text(g.live),
+  }));
+}
+
+function lastRecord(ctx) {
+  const records = ctx.callsOf("createPracticeRecord");
+  return records.length ? records[records.length - 1][0] : null;
+}
+
+function guidedBodies() {
+  return { exercises: JSON.parse(JSON.stringify(GUIDED_EXERCISES)) };
+}
+
+function errorLogs(ctx) {
+  return ctx.logs.filter(([level]) => level === "error").map(([, message]) => message);
+}
+
+function warnLogs(ctx) {
+  return ctx.logs.filter(([level]) => level === "warn").map(([, message]) => message);
+}
+
+const CASES = {
+  async start_request_for_picked_exercise() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("phrase-read");
+    await ctx.click(ctx.ui.startBtn);
+    const options = ctx.client.starts[0];
+    return { exercise: options.config.exercise, finalize: options.finalize };
+  },
+
+  async start_request_for_free_practice() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.click(ctx.ui.startBtn);
+    const options = ctx.client.starts[0];
+    return { hasExercise: "exercise" in options.config, finalize: options.finalize };
+  },
+
+  async startup_window() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    const idle = snapshot(ctx);
+    await ctx.click(ctx.ui.startBtn);
+    const starting = snapshot(ctx);
+    ctx.ui.startBtn.disabled = false; // a second click that reaches start()
+    await ctx.click(ctx.ui.startBtn);
+    ctx.client.cb.onStatus("Requesting microphone permission…");
+    await drain();
+    const preAckStatus = text(ctx.ui.status);
+    await ctx.pick("phrase-read");
+    const refusedPick = { value: ctx.ui.exerciseSelect.value, title: text(ctx.ui.exerciseTitle) };
+    ctx.client.cb.onStarted({});
+    await drain();
+    const running = snapshot(ctx);
+    const entryDisabledWhileRunning = ctx.ui.sessionEntryBtn.disabled;
+    ctx.client.cb.onStatus("Live preview running.");
+    await drain();
+    return {
+      idle, starting, running, entryDisabledWhileRunning, clients: ctx.clients.length, preAckStatus, refusedPick,
+      statusAfterClientHint: text(ctx.ui.status),
+    };
+  },
+
+  async stop_and_recap() {
+    const ctx = await boot();
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200, 200]);
+    ctx.clock.now += 30_000;
+    await ctx.click(ctx.ui.stopBtn);
+    const finishing = snapshot(ctx);
+    ctx.clock.now += 10_000; // the stop round trip
+    ctx.ui.stopBtn.disabled = false; // a second click that reaches stop()
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    const { ui } = ctx;
+    const readOrder = [ui.recapPlayer, ui.ratingBlock, ui.numbersBlock, ui.summaryActions]
+      .map((node) => ({ node, name: node === ui.recapPlayer ? "listen" : node === ui.ratingBlock
+        ? "rate" : node === ui.numbersBlock ? "numbers" : "actions" }))
+      .sort((a, b) => (a.node.compareDocumentPosition(b.node) & 4 ? -1 : 1))
+      .map((entry) => entry.name);
+    return {
+      finishing, recap: snapshot(ctx), stops: ctx.client.stops,
+      audioCalls: ctx.callsOf("jobAudio"),
+      audioSrc: ui.recapAudio.getAttribute("src"),
+      numbersBlurred: ui.numbersBlock.classList.contains("blurred"),
+      readOrder,
+    };
+  },
+
+  async save_linked() {
+    const submit = deferred();
+    const ctx = await boot({ ops: { submitHeldJob: () => submit.promise } });
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.ratingDots[3]);
+    const rated = { numbersBlurred: ctx.ui.numbersBlock.classList.contains("blurred") };
+    await ctx.click(ctx.ui.saveBtn);
+    const inFlight = snapshot(ctx);
+    await ctx.click(ctx.ui.discardBtn);
+    submit.resolve({ job_id: "job-1" });
+    await drain();
+    const saved = snapshot(ctx);
+    const link = ctx.ui.savedNote.querySelector("a");
+    const watcher = ctx.watchers[0];
+    watcher.onEvent({ type: "done" });
+    await drain();
+    return {
+      rated, inFlight, saved,
+      link: link ? { text: text(link), href: link.getAttribute("href") } : null,
+      submitted: ctx.callsOf("submitHeldJob"),
+      deletes: ctx.callsOf("deleteSession"),
+      record: lastRecord(ctx),
+      watched: ctx.watchers.map((w) => w.jobId),
+      noteAfterDone: text(ctx.ui.savedNoteText),
+      refreshes: ctx.refreshes,
+    };
+  },
+
+  async save_submit_outcomes() {
+    const outcomes = {
+      not_found: new Error("gone"),
+      conflict_analyzing: { status: 409, details: { status: "analyzing" } },
+      conflict_error: { status: 409, details: { status: "error" } },
+      server_error: { status: 500, details: null },
+    };
+    const results = {};
+    for (const [name, spec] of Object.entries(outcomes)) {
+      const ctx = await boot({
+        ops: {
+          submitHeldJob: () => {
+            const AE = ctx.M.ApplicationError;
+            if (name === "not_found") return Promise.reject(new AE("NOT_FOUND", "gone", 404));
+            return Promise.reject(new AE("HTTP", "refused", spec.status, spec.details));
+          },
+        },
+      });
+      await ctx.takeToRecap({ jobId: "job-9" });
+      await ctx.click(ctx.ui.saveBtn);
+      const record = lastRecord(ctx);
+      results[name] = {
+        recordSessionId: record ? record.session_id : "no record",
+        after: snapshot(ctx),
+        watched: ctx.watchers.map((w) => w.jobId),
+        errors: errorLogs(ctx),
+      };
+      closeWindow(ctx.window);
+    }
+    return results;
+  },
+
+  async save_retry_and_refusal() {
+    let attempt = 0;
+    const ctx = await boot({
+      ops: {
+        createPracticeRecord: (body) => {
+          attempt += 1;
+          if (attempt === 1) return Promise.reject(new TypeError("Failed to fetch"));
+          if (attempt === 2) {
+            return Promise.reject(new ctx.M.ApplicationError("HTTP", "bad", 422));
+          }
+          return Promise.resolve({ ...body, id: body.record_id });
+        },
+      },
+    });
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.saveBtn);
+    const networkFailure = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    const refused = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    const saved = snapshot(ctx);
+    const firstTakeIds = ctx.callsOf("createPracticeRecord").map((args) => args[0].record_id);
+    await ctx.takeToRecap({ jobId: "job-2" });
+    const secondRecap = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    return {
+      networkFailure, refused, saved, firstTakeIds, secondRecap,
+      secondTakeId: lastRecord(ctx).record_id,
+      errors: errorLogs(ctx),
+    };
+  },
+
+  async save_records_the_take_as_practiced() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("phrase-read");
+    await ctx.startTake();
+    // The first voiced packet is the onset the voicing gate refuses; the
+    // other four score 3 of 4 frames on the contour.
+    [true, true, false, true, true].forEach((within, i) => {
+      ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore("phrase-read", i, within) }));
+    });
+    await drain();
+    ctx.clock.now += 30_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    await ctx.pick("sovte-warmup"); // changed between Stop and Save
+    await ctx.click(ctx.ui.saveBtn);
+    return { record: lastRecord(ctx) };
+  },
+
+  async resonance_exercise_scores_against_its_dispersion_range() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("resonance-target"); // targets 1100 Hz dispersion, tolerance 90
+    await ctx.startTake();
+    [1100, 1110, 1090, 1400, 1105].forEach((hz, i) => {
+      const score = {
+        ...exerciseScore("resonance-target", i, hz < 1200),
+        metric: "formant_dispersion_hz", target_value: 1100, observed_value: hz,
+      };
+      ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz }, exercise: score }));
+    });
+    await drain();
+    ctx.clock.now += 10_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    return {
+      headline: text(ctx.ui.summaryHeadline),
+      stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
+    };
+  },
+
+  async discard_deletes_the_held_take() {
+    const ctx = await boot();
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.discardBtn);
+    const after = snapshot(ctx);
+    return { after, deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
+  },
+
+  async discard_delete_failure_is_logged() {
+    const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.discardBtn);
+    return { after: snapshot(ctx), errors: errorLogs(ctx) };
+  },
+
+  async connection_drop_after_voice_keeps_the_take() {
+    const ctx = await boot();
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200]);
+    ctx.clock.now += 20_000;
+    ctx.client.cb.onError("Connection lost.");
+    await drain();
+    const recap = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    return { recap, submitted: ctx.callsOf("submitHeldJob"), record: lastRecord(ctx) };
+  },
+
+  async error_before_voice_resets() {
+    const ctx = await boot();
+    await ctx.startTake();
+    ctx.client.cb.onError("Microphone disconnected.");
+    await drain();
+    return { after: snapshot(ctx) };
+  },
+
+  async leave_mid_take_stops_and_keeps_the_recap() {
+    const ctx = await boot();
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200]);
+    ctx.clock.now += 12_000;
+    await ctx.navigate("home");
+    const stops = ctx.client.stops;
+    ctx.client.cb.onStopped("job-4");
+    await drain();
+    await ctx.navigate("practice");
+    return { stops, after: snapshot(ctx) };
+  },
+
+  async leave_during_startup_cancels() {
+    const results = {};
+    const terminals = {
+      stopped: (client) => client.cb.onStopped("job-5"),
+      discarded: (client) => client.cb.onDiscarded(),
+      error: (client) => client.cb.onError("Recording too short."),
+    };
+    for (const [name, deliver] of Object.entries(terminals)) {
+      const ctx = await boot();
+      await ctx.click(ctx.ui.startBtn);
+      await ctx.navigate("home");
+      const stops = ctx.client.stops;
+      ctx.client.cb.onStarted({}); // a started ack racing the stop
+      await drain();
+      const afterAck = snapshot(ctx);
+      deliver(ctx.client);
+      await drain();
+      await ctx.navigate("practice");
+      results[name] = { stops, afterAck, after: snapshot(ctx), deletes: ctx.callsOf("deleteSession") };
+      closeWindow(ctx.window);
+    }
+    return results;
+  },
+
+  async stale_client_cannot_reset_a_newer_take() {
+    const ctx = await boot();
+    // The first startup is abandoned while its microphone prompt is open: its
+    // start promise stays pending until after a newer take is running.
+    const firstStart = deferred();
+    ctx.startResults.push(firstStart.promise);
+    await ctx.click(ctx.ui.startBtn);
+    const first = ctx.client;
+    await ctx.navigate("home");
+    first.cb.onStopped(null);
+    await drain();
+    await ctx.navigate("practice");
+    const second = await ctx.startTake();
+    // The abandoned startup's late terminals land after the newer take began.
+    firstStart.reject(new Error("Permission denied."));
+    first.cb.onError("Permission denied.");
+    first.cb.onStopped("job-stale");
+    first.cb.onDiscarded();
+    first.cb.onStatus("Stale status.");
+    await drain();
+    const afterStale = snapshot(ctx);
+    await ctx.click(ctx.ui.stopBtn);
+    return {
+      afterStale, secondStops: second.stops, clients: ctx.clients.length,
+      deletes: ctx.callsOf("deleteSession"),
+    };
+  },
+
+  async loader_holds_until_targets_settle() {
+    const targets = deferred();
+    const ctx = await boot({ ops: { getTargets: () => targets.promise } });
+    const loader = ctx.ui.loader;
+    const holding = {
+      loaderShown: shown(loader),
+      loaderDisplay: loader.style.display,
+      loaderRole: loader.getAttribute("role"),
+      loaderLabel: loader.getAttribute("aria-label"),
+      mainShown: shown(ctx.ui.main),
+      barShown: shown(ctx.ui.bar),
+      targetText: text(ctx.ui.targetText),
+    };
+    targets.resolve(defaultBootBodies().sessions);
+    await drain();
+    const revealed = {
+      loaderShown: shown(loader), mainShown: shown(ctx.ui.main), barShown: shown(ctx.ui.bar),
+      targetText: text(ctx.ui.targetText),
+    };
+    // A warm revisit reveals at once even while its refresh is pending.
+    ctx.M.application.getTargets = () => new Promise(() => {});
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    return {
+      holding, revealed,
+      revisit: { loaderShown: shown(loader), mainShown: shown(ctx.ui.main) },
+    };
+  },
+
+  async loader_safety_timer_reveals_a_hung_load() {
+    const ctx = await boot({ ops: { getTargets: () => new Promise(() => {}) } });
+    const before = shown(ctx.ui.main);
+    ctx.safetyTimers.forEach((fire) => fire());
+    await drain();
+    return { before, after: shown(ctx.ui.main), loaderShown: shown(ctx.ui.loader) };
+  },
+
+  async target_refresh_failure_keeps_the_last_band() {
+    const ctx = await boot();
+    const loaded = snapshot(ctx);
+    ctx.M.application.getTargets = () => Promise.reject(new Error("HTTP 500"));
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    return { loaded, after: snapshot(ctx), warnings: warnLogs(ctx) };
+  },
+
+  async target_first_load_failure() {
+    const ctx = await boot({ ops: { getTargets: () => Promise.reject(new Error("HTTP 500")) } });
+    const after = snapshot(ctx);
+    const gauge = gauges(ctx)[0];
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    return {
+      after, gauge, recap: { recapDelta: text(ctx.ui.recapDelta) },
+      record: { target_low: record.target_low, target_high: record.target_high,
+        percent_in_target: record.percent_in_target },
+    };
+  },
+
+  async tracking_only_profile() {
+    const sessions = defaultBootBodies().sessions;
+    sessions.targets = { pitch: null, resonance: null };
+    const ctx = await boot({ bodies: { sessions } });
+    const idle = snapshot(ctx);
+    const gauge = gauges(ctx)[0];
+    await ctx.takeToRecap();
+    const recap = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    return {
+      idle, gauge, recap,
+      record: { target_low: record.target_low, target_high: record.target_high,
+        percent_in_target: record.percent_in_target, median_pitch_hz: record.median_pitch_hz },
+    };
+  },
+
+  async take_keeps_its_bands_until_resolved() {
+    const ctx = await boot();
+    // A revisit's targets refresh is still in flight when the take starts,
+    // and resolves with a moved band mid-take.
+    const refresh = deferred();
+    ctx.M.application.getTargets = () => refresh.promise;
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    await ctx.startTake();
+    const sessions = defaultBootBodies().sessions;
+    sessions.targets.pitch = { low: 300, high: 400 };
+    refresh.resolve(sessions);
+    await drain();
+    const midTake = snapshot(ctx);
+    await ctx.sing([200, 200, 200, 200, 200]);
+    const afterSinging = snapshot(ctx);
+    ctx.clock.now += 5_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    const recap = snapshot(ctx);
+    await ctx.click(ctx.ui.discardBtn);
+    return { midTake, afterSinging, recap, afterDiscard: snapshot(ctx) };
+  },
+
+  async failed_startup_thaws_the_bands() {
+    const ctx = await boot();
+    await ctx.startTake();
+    const sessions = defaultBootBodies().sessions;
+    sessions.targets.pitch = { low: 300, high: 400 };
+    ctx.M.application.getTargets = () => Promise.resolve(sessions);
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    const midTake = snapshot(ctx).targetText;
+    ctx.client.cb.onError("Microphone disconnected.");
+    await drain();
+    return { midTake, afterReset: snapshot(ctx).targetText };
+  },
+
+  async exercise_list_failure_retries_on_revisit() {
+    let attempt = 0;
+    const body = guidedBodies().exercises;
+    const ctx = await boot({
+      ops: {
+        getExercises: () => {
+          attempt += 1;
+          return attempt === 1 ? Promise.reject(new Error("HTTP 502")) : Promise.resolve(body);
+        },
+      },
+    });
+    const options = () => Array.from(ctx.ui.exerciseSelect.options).map((o) => o.value);
+    const afterFailure = options();
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    const afterRetry = options();
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
+  },
+
+  async gauge_picker_persists_the_choice() {
+    const ctx = await boot();
+    const initial = gauges(ctx).map((g) => g.title);
+    const initialLabels = snapshot(ctx).cellLabels;
+    await ctx.click(ctx.ui.gaugeButtons.resonance);
+    const resonance = {
+      gauges: gauges(ctx).map((g) => g.title),
+      pressed: ctx.ui.gaugeButtons.resonance.getAttribute("aria-pressed"),
+      labels: snapshot(ctx).cellLabels,
+    };
+    await ctx.click(ctx.ui.gaugeButtons.both);
+    return {
+      initial, initialLabels, resonance,
+      both: gauges(ctx).map((g) => g.title),
+      patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
+    };
+  },
+
+  async gauge_click_before_preferences_load() {
+    // Neither the preferences GET nor the PATCH has answered when the
+    // click lands. The GET was sent before the click, so it answers with the
+    // stored preferences from before the PATCH.
+    const patched = deferred();
+    const ctx = await boot({
+      pendingPreferences: true,
+      ops: { patchPreferences: () => patched.promise },
+    });
+    await ctx.click(ctx.ui.gaugeButtons.resonance);
+    const beforeLoad = gauges(ctx).map((g) => g.title);
+    const patches = ctx.callsOf("patchPreferences").map((args) => args[0]);
+    patched.resolve(JSON.parse(JSON.stringify(mergePrefs(ctx.bodies.preferences, patches[0]))));
+    await drain();
+    ctx.resolvePreferences();
+    await drain();
+    return { beforeLoad, patches, afterLoad: gauges(ctx).map((g) => g.title) };
+  },
+
+  async feedback_mode_persists_per_field() {
+    const ctx = await boot();
+    const control = text(ctx.ui.feedbackControl);
+    const label = text(ctx.ui.feedbackControl.previousElementSibling);
+    await ctx.click(ctx.ui.feedbackButtons.blind);
+    return {
+      control, label,
+      dataFb: ctx.ui.main.getAttribute("data-fb"),
+      pressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
+      patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
+    };
+  },
+
+  async manual_carryover_pick_practices_blind() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("carryover-prompt");
+    const picked = {
+      dataFb: ctx.ui.main.getAttribute("data-fb"),
+      blindPressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
+    };
+    await ctx.takeToRecap();
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    return {
+      picked,
+      record: { feedback_mode: record.feedback_mode, stage_kind: record.stage_kind,
+        plan_id: record.plan_id },
+    };
+  },
+
+  async resonance_readouts() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    const idle = gauges(ctx);
+    const aside = snapshot(ctx).resTargetText;
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200, 200, 200, 200],
+      { resonance: { formant_dispersion_hz: 1234 } });
+    const liveHz = gauges(ctx);
+    const liveCells = snapshot(ctx);
+    await ctx.M.prefs.patch({ display: { resonance_unit: "vtl_cm" } });
+    await drain();
+    ctx.clock.now += 5_000; // past the spoken readout's minimum gap
+    ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: 1234 } }));
+    await drain();
+    return {
+      idle, aside, liveHz, liveCells: { cells: liveCells.cells, labels: liveCells.cellLabels }, liveCm: gauges(ctx), asideCm: snapshot(ctx).resTargetText,
+    };
+  },
+
+  async gauge_info_tooltips() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    const { document } = ctx.window;
+    return ctx.state.gauges.map((g) => {
+      const button = g.root.querySelector("button.gauge-info");
+      const tip = button && document.getElementById(button.getAttribute("aria-describedby"));
+      return {
+        title: g.def.title,
+        buttonLabel: button && button.getAttribute("aria-label"),
+        tipRole: tip && tip.getAttribute("role"),
+        tipText: tip && tip.textContent,
+      };
+    });
+  },
+
+  async provenance_follows_overrides() {
+    const ctx = await boot();
+    const profile = [text(ctx.ui.pitchProvenance), text(ctx.ui.resProvenance)];
+    const editLinks = Array.from(ctx.window.document.querySelectorAll("#practice-view a"))
+      .filter((a) => a.textContent === "edit target")
+      .map((a) => a.getAttribute("href"));
+    await ctx.M.prefs.patch({ target_overrides: { pitch: { low: 170, high: 240 } } });
+    await drain();
+    return { profile, editLinks, overridden: [text(ctx.ui.pitchProvenance), text(ctx.ui.resProvenance)] };
+  },
+
+  async rail_describes_the_selected_exercise() {
+    const bodies = guidedBodies();
+    bodies.exercises.items[2].summary = "Read the line, lifting into the last word.";
+    const ctx = await boot({ bodies });
+    const free = { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
+      cueShown: shown(ctx.ui.cueCard) };
+    const contourShown = {};
+    for (const id of ["sovte-warmup", "resonance-target", "carryover-prompt", "phrase-read"]) {
+      await ctx.pick(id);
+      contourShown[id] = shown(ctx.ui.contourStrip);
+    }
+    return {
+      free, contourShown,
+      picked: { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
+        cue: text(ctx.ui.cueText), cueShown: shown(ctx.ui.cueCard) },
+    };
+  },
+
+  async guided_ladder_navigation() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    const view = () => ({
+      selectShown: shown(ctx.ui.exerciseSelect),
+      stepperShown: shown(ctx.ui.stepper),
+      label: text(ctx.ui.stepLabel),
+      exercise: ctx.state.exercise,
+      prevDisabled: ctx.ui.stepPrev.disabled,
+      nextDisabled: ctx.ui.stepNext.disabled,
+      exitDisabled: ctx.ui.freePracticeLink.disabled,
+      entryDisabled: ctx.ui.sessionEntryBtn.disabled,
+      entryTitle: text(ctx.ui.sessionEntryTitle),
+      context: shown(ctx.ui.sessionContext) ? text(ctx.ui.sessionContext) : null,
+    });
+    const free = view();
+    await ctx.click(ctx.ui.sessionEntryBtn);
+    const entered = view();
+    await ctx.click(ctx.ui.stepNext);
+    const next = view();
+    await ctx.click(ctx.ui.stepPrev);
+    const prev = view();
+    await ctx.click(ctx.ui.freePracticeLink);
+    const exited = view();
+    await ctx.click(ctx.ui.sessionEntryBtn);
+    await ctx.pick("carryover-prompt"); // diverges from the active rung
+    const divergentPick = view();
+    return { free, entered, next, prev, exited, divergentPick };
+  },
+
+  async guided_ladder_take_lifecycle() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    const label = () => text(ctx.ui.stepLabel);
+    await ctx.click(ctx.ui.sessionEntryBtn);
+    await ctx.startTake();
+    const running = { next: ctx.ui.stepNext.disabled, exit: ctx.ui.freePracticeLink.disabled };
+    await ctx.sing([180, 180, 180, 180, 180]);
+    ctx.clock.now += 10_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    const recapLocked = {
+      next: ctx.ui.stepNext.disabled, exit: ctx.ui.freePracticeLink.disabled,
+      saveHintShown: shown(ctx.ui.saveHint),
+    };
+    ctx.ui.stepNext.disabled = false; // a click that reaches the handler anyway
+    await ctx.click(ctx.ui.stepNext);
+    const labelAfterLockedClick = label();
+    await ctx.pick("carryover-prompt"); // a pick while the recap decision pends
+    const labelAfterRecapPick = label();
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    const afterSave = label();
+    // An empty take (no voiced audio) dismissed with Discard keeps the rung.
+    await ctx.startTake();
+    ctx.clock.now += 3_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-2");
+    await drain();
+    const emptySaveShown = shown(ctx.ui.saveBtn);
+    await ctx.click(ctx.ui.discardBtn);
+    const afterEmptyDiscard = label();
+    // A discarded real take still completes its rung.
+    await ctx.takeToRecap({ jobId: "job-3", seconds: 10, f0s: [200, 200, 200, 200, 200] });
+    await ctx.click(ctx.ui.discardBtn);
+    const afterRealDiscard = label();
+    // Finish the remaining rungs.
+    await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
+    await ctx.click(ctx.ui.saveBtn);
+    await ctx.takeToRecap({ jobId: "job-5", seconds: 10, f0s: [200, 200, 200, 200, 200] });
+    await ctx.click(ctx.ui.saveBtn);
+    const context = text(ctx.ui.sessionContext);
+    await ctx.click(ctx.ui.freePracticeLink);
+    return {
+      running, recapLocked, labelAfterLockedClick, labelAfterRecapPick, afterSave,
+      record: { stage_kind: record.stage_kind, plan_id: record.plan_id,
+        exercise_id: record.exercise_id, self_rating: record.self_rating },
+      emptySaveShown, afterEmptyDiscard, afterRealDiscard,
+      completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
+    };
+  },
+
+  async onset_frame_is_gated_from_the_take() {
+    const ctx = await boot();
+    await ctx.startTake();
+    // Alternating single voiced frames: each is an onset the gate refuses.
+    ctx.client.cb.onPacket(silent());
+    ctx.client.cb.onPacket(voiced(200));
+    ctx.client.cb.onPacket(silent());
+    ctx.client.cb.onPacket(voiced(200));
+    ctx.client.cb.onPacket(silent());
+    await drain();
+    ctx.clock.now += 5_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    return {
+      recap: snapshot(ctx),
+      stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
+    };
+  },
+
+  async voicing_gate_rearms_for_each_take() {
+    const ctx = await boot();
+    await ctx.takeToRecap({ f0s: [200, 200, 200, 200, 200] }); // ends voiced
+    await ctx.click(ctx.ui.discardBtn);
+    await ctx.startTake();
+    ctx.client.cb.onPacket(voiced(200)); // the new take's first voiced frame
+    ctx.client.cb.onPacket(silent());
+    await drain();
+    ctx.clock.now += 5_000;
+    await ctx.click(ctx.ui.stopBtn);
+    ctx.client.cb.onStopped("job-2");
+    await drain();
+    return { recap: snapshot(ctx) };
+  },
+
+  async ambiguous_pitch_holds_the_gauge() {
+    const ctx = await boot();
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200]);
+    const before = gauges(ctx)[0].numeral;
+    ctx.clock.now += 500; // past the numeral's refresh pacing
+    ctx.client.cb.onPacket(voiced(230, { frame: { reasons: ["live_preview", "pitch_ambiguous"] } }));
+    await drain();
+    return { before, afterAmbiguous: gauges(ctx)[0].numeral };
+  },
+
+  async new_take_starts_every_counter_fresh() {
+    const ctx = await boot();
+    await ctx.takeToRecap();
+    const recap = snapshot(ctx);
+    const recapTrace = ctx.ui.trace.getAttribute("d");
+    await ctx.click(ctx.ui.saveBtn);
+    const afterSave = snapshot(ctx);
+    await ctx.startTake();
+    const newTake = snapshot(ctx);
+    return { recap, recapTrace, afterSave, newTake, newTakeTrace: ctx.ui.trace.getAttribute("d") };
+  },
+};
+
+function closeWindow(window) {
+  if (!OPEN_WINDOWS.delete(window)) return;
+  window.close();
+}
+
+async function main() {
+  const only = process.argv.slice(2);
+  const results = {};
+  for (const [name, run] of Object.entries(CASES)) {
+    if (only.length && !only.includes(name)) continue;
+    try {
+      results[name] = await run();
+    } catch (err) {
+      throw new Error(`case ${name} failed: ${err.stack || err.message}`);
+    } finally {
+      for (const window of OPEN_WINDOWS) window.close();
+      OPEN_WINDOWS.clear();
+    }
+  }
+  await new Promise((res, rej) => process.stdout.write(JSON.stringify(results), (e) => (e ? rej(e) : res())));
+}
+
+main().catch((err) => {
+  for (const window of OPEN_WINDOWS) window.close();
+  process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
+  process.exit(1);
+});

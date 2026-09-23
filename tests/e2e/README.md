@@ -1,0 +1,40 @@
+# Browser tests of the assembled release
+
+These Playwright tests run the real application, built with `VITE_APPLICATION_MODE=browser`
+and assembled by `web/deploy/assemble.mjs`, in Chromium, Firefox and WebKit.
+
+```sh
+make web-install
+make web-e2e-install                   # once: Playwright browsers for the pinned version
+make web-e2e                           # all three engines
+make web-e2e E2E_ARGS=--project=chromium
+```
+
+`global-setup.mjs` builds the application into a temporary directory, writes a fixture
+runtime and fixture help pages (`release-fixture.mjs`), assembles the release and serves it
+with `web/deploy/preview.mjs`, which follows the Cloudflare Pages routing and `_headers`
+rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assembled
+files). The fixture runtime has the files and checksums that assembly verifies but no
+Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
+distribution.
+
+`service-worker-lifecycle.spec.mjs` assembles further releases from the same build
+(`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
+deployment replaces a site. Opening Practice installs the release's fixture runtime
+through the application. Playwright's WebKit cannot run those tests: its ephemeral
+contexts have no origin private file system for the application's store, and its
+persistent contexts drop the page's Cache Storage writes. The hard reload test runs only
+in Chromium, through the DevTools protocol.
+
+Each test gets a new browser context, so the service worker installs from scratch. A test
+that needs to take the site offline starts its own `startPreview` server and closes it;
+the port gives it a separate origin. Playwright's `context.setOffline` does not stop the
+service worker's own requests in Chromium.
+
+`pyodide-policy-probe.js` is copied into the release's Pyodide worker directory. It
+reports whether the Content-Security-Policy there allows the steps the Pyodide loader
+takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
+checks run in files served by the release.
+
+`tests/test_web/pages-release.test.mjs` uses the same fixtures to test assembly and
+`web/deploy/check.mjs` without a browser.

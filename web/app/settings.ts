@@ -7,6 +7,7 @@ import { application, device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import * as DL from './device-logic';
 import { createPackageControls } from './packages/controls';
+import { PackageDamagedError } from './packages/installer';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
 
@@ -460,17 +461,19 @@ function renderPackages() {
       createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
         expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime",
         installer: operations.packages, onChange: changed }),
-      el("p", { class: "set-help", text: DL.runtimeHelp(runtime ? DL.packageSizes(runtime.manifest).unpacked : null) }),
+      el("p", { class: "set-help", text: DL.runtimeHelp(!runtime ? null
+        : runtime instanceof PackageDamagedError ? "damaged" : DL.packageSizes(runtime.manifest).unpacked) }),
       el("nav", { class: "flex items-center gap-4 text-sm mt-2", attrs: { "aria-label": "Analysis runtime source code and licenses" }, children: [
         el("a", { class: "underline underline-offset-2", text: "Source code and licenses", attrs: { href: release.sourcesUrl } }),
         el("a", { class: "underline underline-offset-2", text: "Notices", attrs: { href: release.noticesUrl } }),
       ] }),
     ] }));
     installed.filter(function (item) { return item.id !== release.runtimeId; }).forEach(function (item) {
+      const manifest = item instanceof PackageDamagedError ? null : item.manifest;
       deviceUi.packages.appendChild(el("div", { attrs: { "data-package": item.id }, children: [
-        createPackageControls({ id: item.id, manifestUrl: item.manifestUrl, title: DL.packageTitle(item.manifest),
-          installer: operations.packages, onChange: changed }),
-        el("p", { class: "set-help", text: DL.otherPackageHelp(item.manifest) }),
+        createPackageControls({ id: item.id, manifestUrl: item instanceof PackageDamagedError ? "" : item.manifestUrl,
+          title: DL.packageTitle(item.id, manifest), installer: operations.packages, onChange: changed }),
+        el("p", { class: "set-help", text: DL.otherPackageHelp(manifest) }),
       ] }));
     });
   }, function (err) {
