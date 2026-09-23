@@ -64,7 +64,8 @@ const RUNTIME_ID = 'runtime-1';
 const MODEL_ID = 'speaker@2';
 
 // Browser-only storage operations with in-memory state; `log` records what Settings asked for.
-function fakeDevice(window, spec, log) {
+// `importPreferences` stands for the preferences a backup import writes to storage.
+function fakeDevice(window, spec, log, importPreferences) {
   const installed = new Map([
     [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
       schema_version: 1, runtime_id: RUNTIME_ID,
@@ -104,6 +105,7 @@ function fakeDevice(window, spec, log) {
     exportBackup: async () => new window.Blob(['backup bytes']),
     importBackup: async (file) => {
       log.imported.push(file.name);
+      importPreferences();
       return { imported: 2, skipped: 1 };
     },
     unindexedFiles: () => [...unindexed],
@@ -173,9 +175,16 @@ async function driveDevice(window, scenario, device, log) {
   const input = doc.querySelector('input[type=file][accept=".vab"]');
   const backup = new window.File(['vab'], 'old-phone.vab');
   Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
+  const readsBeforeImport = log.preferenceReads;
   input.dispatchEvent(new window.Event('change', { bubbles: true }));
   await settle(24);
   out.importStatus = backupStatus.textContent;
+  out.afterImport = {
+    preferenceReads: log.preferenceReads - readsBeforeImport,
+    sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
+    shownResonanceUnit: doc.querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
+      .getAttribute('data-value'),
+  };
 
   button(entry(RUNTIME_ID), 'Remove package').click();
   await settle();
@@ -232,6 +241,9 @@ async function render(scenario) {
   window.eval(bundle);
   const configUpdates = [];
   let configReads = 0;
+  const deviceLog = {
+    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
+  };
   window.fixture.installApplication({
     getConfig: async () => {
       configReads++;
@@ -252,7 +264,10 @@ async function render(scenario) {
       if (scenario.fail_capabilities) throw new Error('capabilities failed');
       return {environment: scenario.environment || 'http'};
     },
-    getPreferences: async () => localPrefs,
+    getPreferences: async () => {
+      deviceLog.preferenceReads++;
+      return JSON.parse(JSON.stringify(localPrefs));
+    },
     patchPreferences: async (body) => {
       if (scenario.fail_prefs_patch && 'target_overrides' in body) {
         throw new Error('prefs patch rejected');
@@ -264,10 +279,11 @@ async function render(scenario) {
   const setGlobal = window.fixture.genderPrefs.setGlobal;
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
   window.fixture.genderPrefs.subscribe(() => { notifications++; });
-  const deviceLog = { usageRequests: [], removedPackages: [], removedFiles: [], imported: [] };
   let device = null;
   if (scenario.device) {
-    device = fakeDevice(window, scenario.device, deviceLog);
+    device = fakeDevice(window, scenario.device, deviceLog, () => {
+      localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
+    });
     device.packages.owner = device;
     window.fixture.installDevice(device);
   }
@@ -331,6 +347,7 @@ async function render(scenario) {
   bundle = (await bundleModule({contents: `
     export {settings} from ${JSON.stringify(settingsPath)};
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
+    export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
     export {PackageInUseError} from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
   `}, 'fixture')).toString();
@@ -671,6 +688,17 @@ def test_browser_settings_exports_and_imports_backups(backend_selector: dict[str
     assert rendered["device"]["importStatus"].startswith(
         "Imported 2 recordings. Skipped 1 recording already on this device or deleted here"
     )
+
+
+def test_browser_settings_applies_imported_preferences_without_a_page_reload(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The backup import wrote a VTL resonance unit to storage. Settings reads preferences
+    again through the shared store, so every surface and the Settings form show it."""
+    after_import = backend_selector["browser_device"]["device"]["afterImport"]
+    assert after_import["preferenceReads"] == 1
+    assert after_import["sharedResonanceUnit"] == "vtl_cm"
+    assert after_import["shownResonanceUnit"] == "vtl_cm"
 
 
 def test_browser_settings_lists_packages_with_size_links_and_removal(
