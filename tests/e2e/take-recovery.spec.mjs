@@ -2,28 +2,17 @@
 // fixture runtime has a stand-in Pyodide loader that is enough to start live capture
 // (release-fixture.mjs); Chromium supplies a fake microphone.
 import { expect, test } from '@playwright/test';
-import { mkdtemp } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { startPreview } from '../../web/deploy/preview.mjs';
-import { assemble, writeRuntimeFixture } from './release-fixture.mjs';
+import { fakeMicrophone } from './browsers.mjs';
+import { assembleRelease, site } from './releases.mjs';
 
-test.use({
-  launchOptions: [async ({ browserName }, use) => {
-    await use(browserName === 'chromium' ? { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } : {});
-  }, { scope: 'worker' }],
-});
+test.use({ launchOptions: fakeMicrophone() });
 
 test('a take whose tab crashed mid-capture is offered on the next load until it is discarded', async ({ context, page, browserName }) => {
   // Crashing a renderer (no pagehide, no visibility change, no unload) needs the DevTools protocol.
   test.skip(browserName !== 'chromium', 'The renderer crash is sent through the Chromium DevTools protocol');
-  const directory = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'release-'));
-  const paths = { app: process.env.E2E_APP_DIR, docs: process.env.E2E_DOCS_DIR, runtime: resolve(directory, 'runtime'), output: resolve(directory, 'release') };
-  await writeRuntimeFixture(paths.runtime, { pyodide: true });
-  const assembled = assemble(paths);
-  if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
-  const preview = await startPreview({ dir: paths.output });
+  const server = await site(await assembleRelease({ pyodide: true }));
   try {
-    await page.goto(`${preview.url}#practice`);
+    await page.goto(`${server.url}#practice`);
     const start = page.getByRole('button', { name: 'Start' });
     await expect(start).toBeEnabled();
     await start.click();
@@ -36,7 +25,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await crashed;
 
     const reopened = await context.newPage();
-    await reopened.goto(`${preview.url}#home`);
+    await reopened.goto(`${server.url}#home`);
     const offer = reopened.getByRole('region', { name: 'Unsaved recordings' });
     await expect(offer).toContainText(/A live take .*, 0:0[2-9] long, was recorded but not saved/);
     await expect(offer.getByRole('button', { name: 'Save and analyze' })).toBeVisible();
@@ -56,6 +45,6 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     }));
     expect(logged).toBe(0);
   } finally {
-    await preview.close();
+    await server.close();
   }
 });
