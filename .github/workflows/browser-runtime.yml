@@ -47,8 +47,32 @@ jobs:
           uv venv --python 3.13.2 "$RUNNER_TEMP/wasm-tools"
           uv pip install --python "$RUNNER_TEMP/wasm-tools/bin/python" --require-hashes -r web/browser-runtime/build-requirements.txt
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
+      # The compiled runtime (Parselmouth wheel, build record, Emscripten license files)
+      # depends only on the inputs build.py hashes into its key; build.py checks the key
+      # and file hashes recorded in the cache before using it. Pull requests restore it.
+      # Manual runs, which the Pages release consumes, never restore: they compile from
+      # source and save the result for pull requests based on the dispatched branch.
+      - name: Compute compiled runtime cache key
+        id: compiled
+        run: echo "key=browser-wasm-compiled-$(python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --print-compiled-key)" >> "$GITHUB_OUTPUT"
+      - name: Restore compiled runtime
+        id: restore-compiled
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
       - name: Build source and assemble static distribution
-        run: python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build"
+        run: |
+          clean=--clean
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
+          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$RUNNER_TEMP/wasm-compiled" $clean
+      - name: Save compiled runtime
+        if: steps.restore-compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/wasm-compiled
+          key: ${{ steps.compiled.outputs.key }}
       - name: Install native oracle and browser
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"

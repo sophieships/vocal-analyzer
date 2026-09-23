@@ -55,11 +55,16 @@ def extract(archive, destination):
     return next(destination.iterdir())
 
 
-def prepare(work):
+def download(work):
     sources = work / "downloads"
     for name, spec in LOCK["sources"].items():
         if "url" in spec:
             fetch(spec, sources / f"{name}.tar")
+    return sources
+
+
+def prepare(work):
+    sources = download(work)
     source = extract(sources / "parselmouth.tar", work / "source")
     binding = extract(sources / "pybind11.tar", work / "binding")
     shutil.rmtree(source / "pybind11")
@@ -177,6 +182,78 @@ def build(work, source):
         "wheel_sha256": sha256(next((work / "wheel").glob("*.whl"))),
     }
     (work / "build-record.json").write_text(json.dumps(record, indent=2) + "\n")
+    emscripten = sdk / "upstream/emscripten"
+    for path in emscripten_licenses(emscripten):
+        target = work / "emscripten-licenses" / path.relative_to(emscripten)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+
+
+# Build outputs that depend only on compiled_key() inputs, relative to the work directory.
+COMPILED = ("wheel", "build-record.json", "emscripten-licenses")
+
+
+def compiled_key(work):
+    """Hash every input of the COMPILED outputs.
+
+    The lock pins every downloaded archive by SHA-256, and build-record.json and the
+    -ffile-prefix-map flags record the work directory, so the key covers the lock,
+    the build tool pins, the patches, this script, the host and the work path.
+    """
+    files = [HERE / "build.py", HERE / "runtime.lock.json", HERE / LOCK["build"]["requirements"]]
+    files.extend(HERE / patch["path"] for patch in LOCK["build"]["patches"])
+    inputs = {
+        "files": {path.relative_to(HERE).as_posix(): sha256(path) for path in files},
+        "host": [platform.system(), platform.machine(), *platform.libc_ver()],
+        "host_python": platform.python_version(),
+        "work": str(work),
+    }
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+
+def compiled_files(root):
+    return sorted(
+        path.relative_to(root).as_posix()
+        for name in COMPILED
+        for path in ([root / name] if (root / name).is_file() else (root / name).rglob("*"))
+        if path.is_file()
+    )
+
+
+def restore_compiled(work, cache, key):
+    """Copy cached COMPILED outputs into work if the cache records this key.
+
+    Returns False when the cache is empty or was built from other inputs. A file that
+    differs from its recorded hash raises, since the cache content is then corrupt.
+    """
+    record_path = cache / "compiled-record.json"
+    if not record_path.is_file():
+        print(f"No compiled runtime in {cache}; building from source")
+        return False
+    record = json.loads(record_path.read_text())
+    if record["key"] != key:
+        print(
+            f"Compiled runtime in {cache} has key {record['key']}, not {key}; building from source"
+        )
+        return False
+    for name, digest in record["files"].items():
+        verify(cache / name, digest)
+    for name in record["files"]:
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cache / name, work / name)
+    print(f"Restored compiled runtime {key} from {cache}")
+    return True
+
+
+def store_compiled(work, cache, key):
+    shutil.rmtree(cache, ignore_errors=True)
+    files = {}
+    for name in compiled_files(work):
+        (cache / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(work / name, cache / name)
+        files[name] = sha256(cache / name)
+    record = {"key": key, "files": files}
+    (cache / "compiled-record.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
 def archive_sources(paths, destination):
@@ -244,6 +321,15 @@ def is_license(name):
     return path.suffix.lower() not in CODE_SUFFIXES and LICENSE_NAME.search(path.name) is not None
 
 
+def emscripten_licenses(emscripten):
+    # Emscripten links musl, libc++ and compiler-rt from system/lib into the WASM.
+    paths = [emscripten / "LICENSE"]
+    paths.extend(
+        p for p in (emscripten / "system/lib").rglob("*") if p.is_file() and is_license(p.name)
+    )
+    return paths
+
+
 def collect_licenses(archives, emscripten, destination):
     """Copy license files from source archives, the Emscripten system libraries and
     the committed notices (libraries Pyodide links without a source archive, and
@@ -256,12 +342,7 @@ def collect_licenses(archives, emscripten, destination):
                     target.parent.mkdir(parents=True, exist_ok=True)
                     with archive.extractfile(entry) as file:
                         target.write_bytes(file.read())
-    # Emscripten links musl, libc++ and compiler-rt from system/lib into the WASM.
-    paths = [emscripten / "LICENSE"]
-    paths.extend(
-        p for p in (emscripten / "system/lib").rglob("*") if p.is_file() and is_license(p.name)
-    )
-    for path in paths:
+    for path in emscripten_licenses(emscripten):
         target = destination / "emscripten" / path.relative_to(emscripten)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
@@ -348,7 +429,7 @@ def package(work, wheel, output):
     shutil.copyfile(work / "build-record.json", output / "build-record.json")
     collect_licenses(
         sorted((work / "downloads").glob("*.tar")),
-        next((work / "sdk").glob("*/upstream/emscripten")),
+        work / "emscripten-licenses",
         output / "LICENSES",
     )
     verify_notices(output)
@@ -415,13 +496,39 @@ def main():
         type=Path,
         help="Package a wheel from an earlier build in this work directory",
     )
+    parser.add_argument(
+        "--compiled-cache",
+        type=Path,
+        help="Reuse the compiled runtime from this directory when its key matches, "
+        "otherwise build from source and store the compiled runtime there",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="Build from source even when --compiled-cache matches, then replace the cache",
+    )
+    parser.add_argument(
+        "--print-compiled-key",
+        action="store_true",
+        help="Print the key of the compiled runtime for this work directory and exit",
+    )
     args = parser.parse_args()
     work = args.work.absolute()
+    if args.print_compiled_key:
+        print(compiled_key(work))
+        return
     if args.package_wheel:
         wheel = args.package_wheel.resolve()
     else:
-        source = prepare(work)
-        build(work, source)
+        cache = args.compiled_cache and args.compiled_cache.absolute()
+        key = compiled_key(work)
+        if cache and not args.clean and restore_compiled(work, cache, key):
+            download(work)
+        else:
+            source = prepare(work)
+            build(work, source)
+            if cache:
+                store_compiled(work, cache, key)
         (wheel,) = (work / "wheel").glob("*.whl")
     package(work, wheel, work / "distribution")
 

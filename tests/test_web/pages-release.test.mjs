@@ -15,10 +15,10 @@ function command(script, args) {
   return spawnSync(process.execPath, [resolve(root, 'web/deploy', script), ...args], { encoding: 'utf8' });
 }
 
-async function fixtures(directory, { applicationMode, sourceBytes } = {}) {
+async function fixtures(directory, { applicationMode, ...runtimeOptions } = {}) {
   const paths = { app: resolve(directory, 'app'), runtime: resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
   await writeAppFixture(paths.app, { applicationMode });
-  await writeRuntimeFixture(paths.runtime, { sourceBytes });
+  await writeRuntimeFixture(paths.runtime, runtimeOptions);
   await writeDocsFixture(paths.docs);
   return paths;
 }
@@ -56,6 +56,42 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     const rejected = command('assemble.mjs', [...args.slice(0, -1), resolve(directory, 'tampered')]);
     assert.notEqual(rejected.status, 0);
     assert.match(rejected.stderr, /Runtime checksum mismatch/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a release keeps the previous release runtime, its source parts and its revocations', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    const first = await fixtures(resolve(directory, 'first'));
+    assert.equal(assemble(first).status, 0);
+    const second = { ...await fixtures(resolve(directory, 'second'), { runtimeId: 'next-runtime', fill: 7 }), previous: first.output };
+    const assembled = assemble(second);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const old = JSON.parse(await readFile(resolve(first.output, 'release.json')));
+    const current = JSON.parse(await readFile(resolve(second.output, 'release.json')));
+    assert.notEqual(current.runtimeManifestUrl, old.runtimeManifestUrl);
+    for (const path of [old.runtimeManifestUrl, old.noticesUrl, ...old.source.parts.map(part => part.url)]) {
+      assert.equal(await digest(resolve(second.output, path.slice(1))), await digest(resolve(first.output, path.slice(1))), path);
+    }
+    const checked = command('check.mjs', ['--dir', second.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+    const preview = await startPreview({ dir: second.output });
+    try {
+      const notices = await fetch(`${preview.url}${old.noticesUrl}`);
+      assert.equal(notices.headers.get('content-type'), 'text/plain; charset=utf-8');
+      assert.match(await (await fetch(`${preview.url}/sources`)).text(), new RegExp(old.source.parts[0].sha256));
+    } finally { await preview.close(); }
+    const revoked = 'a'.repeat(64);
+    const third = { ...await fixtures(resolve(directory, 'third')), previous: second.output, revoke: [revoked] };
+    assert.equal(assemble(third).status, 0);
+    const fourth = { ...await fixtures(resolve(directory, 'fourth')), previous: third.output };
+    assert.equal(assemble(fourth).status, 0);
+    assert.deepEqual(JSON.parse(await readFile(resolve(fourth.output, 'revoked-releases.json'))).shellVersions, [revoked]);
+    assert.match(assemble({ ...await fixtures(resolve(directory, 'fifth')), revoke: ['latest'] }).stderr, /Invalid revoked shell version/);
+    await writeFile(resolve(first.output, old.runtimeManifestUrl.replace('manifest.json', 'wheel.whl').slice(1)), 'tampered');
+    const rejected = assemble({ ...second, output: resolve(directory, 'tampered') });
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /Unverified runtime file: wheel.whl/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 

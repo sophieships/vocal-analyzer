@@ -34,12 +34,14 @@ jobs:
       - name: Require successful runtime evidence from this commit
         run: |
           [[ "$RUNTIME_RUN_ID" =~ ^[0-9]+$ ]]
-          gh run view "$RUNTIME_RUN_ID" --json conclusion,headSha,workflowName > "$RUNNER_TEMP/runtime-run.json"
+          gh run view "$RUNTIME_RUN_ID" --json conclusion,event,headSha,workflowName > "$RUNNER_TEMP/runtime-run.json"
           node --input-type=module -e '
             import fs from "node:fs";
             import assert from "node:assert/strict";
             const run = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/runtime-run.json"));
             assert.equal(run.conclusion, "success");
+            // Pull-request runs reuse a cached compiled runtime; releases use a clean build.
+            assert.equal(run.event, "workflow_dispatch");
             assert.equal(run.headSha, process.env.GITHUB_SHA);
             assert.equal(run.workflowName, "Browser acoustic runtime");'
           gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"

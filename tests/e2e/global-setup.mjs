@@ -18,6 +18,10 @@ export default async function globalSetup() {
   const preview = await startPreview({ dir: paths.output });
   process.env.E2E_ORIGIN = preview.url;
   process.env.E2E_RELEASE_DIR = paths.output;
+  // Tests that deploy further releases assemble them from the same build and docs.
+  process.env.E2E_APP_DIR = paths.app;
+  process.env.E2E_DOCS_DIR = paths.docs;
+  process.env.E2E_WORK_DIR = directory;
   return async () => {
     await preview.close();
     await rm(directory, { recursive: true, force: true });
