@@ -12,6 +12,7 @@ import catalogs from '../../web/app/application/catalog.json';
 import { createDeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
+import type { TakeRecovery } from '../../web/app/worker/live-capture';
 
 class MemoryBlobs implements BlobRepository {
   files = new Map<string, Blob>();
@@ -492,7 +493,7 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
 });
 
 function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
-  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {},
+  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery,
     release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), noticesUrl: '/n', sourcesUrl: '/s' } });
 }
 

@@ -3,7 +3,8 @@ import type { BrowserContext } from './browser';
 import type { AnalysisSettings } from './contracts';
 import { openBrowserStore } from '../storage/store';
 import { BrowserAnalysisRuntime } from '../worker/scheduler';
-import { createBrowserLiveRuntime } from '../worker/live-capture';
+import { createBrowserLiveRuntime, createTakeRecovery } from '../worker/live-capture';
+import { openTakeLog } from '../storage/takes';
 import { PackageDamagedError, PackageInstaller, PackageNotInstalledError } from '../packages/installer';
 import type { InstallProgress, PackageLease } from '../packages/installer';
 import type { LiveLease } from '../worker/scheduler';
@@ -41,6 +42,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
 
 export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string) => Promise<{job_id: string}>): Promise<BrowserContext & {device: DeviceOperations}> {
   const store = await openBrowserStore();
+  const takes = await openTakeLog();
   const response = await fetch('/release.json', {cache: 'no-cache'});
   if (!response.ok) throw new ApplicationError('RELEASE_UNAVAILABLE', `Browser release metadata could not be loaded (${response.status}).`);
   const release = releaseDescriptor(await response.json());
@@ -142,7 +144,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     },
     live: createBrowserLiveRuntime({ runtime: { reserveLive },
       get manifestUrl() { return runtimeIdentity().manifestUrl; },
-      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize }),
+      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes }),
     ...speakerAnalysisHooks(speaker, history),
     capabilities: async () => {
       const capability = await speaker.capability();
@@ -168,10 +170,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     },
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
-    device: createDeviceOperations({store, packages, release, watchRuntimeDownload: listener => {
+    device: createDeviceOperations({store, packages, release, takes: createTakeRecovery(takes, finalize), watchRuntimeDownload: listener => {
       downloadListeners.add(listener);
       return () => downloadListeners.delete(listener);
     }}),
-    dispose: () => store.close(),
+    dispose: () => {store.close(); takes.close();},
   };
 }
