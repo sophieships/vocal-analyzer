@@ -18,7 +18,12 @@ export type LiveEvent =
   | { type: 'stopped'; jobId: string | null }
   | { type: 'discarded' }
   | { type: 'closed'; code: number }
-  | { type: 'error'; error: ErrorInfo };
+  // Capture ended early; the audio recorded so far is being saved and a
+  // `stopped` or `error` event follows.
+  | { type: 'interrupted'; error: ErrorInfo }
+  // `recording` is the captured take when saving it failed, so the caller
+  // can offer it for download.
+  | { type: 'error'; error: ErrorInfo; recording?: File };
 export interface LiveCapture extends Subscription {
   isOpen(): boolean;
   sendAudio(samples: ArrayBuffer): void;

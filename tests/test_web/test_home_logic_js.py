@@ -1,9 +1,9 @@
 """Node-driven unit tests for home-logic.ts (the Home activity delete/merge
-chain). These pin the branchy behavior that used to be inlined in home.js and
+chain). These pin the branchy behavior that used to be inlined in home.ts and
 was only reachable through source assertions (#345): the two-step delete
 (record then linked session), 404 tolerance on both legs, which-half failure
 messaging, the auth-refusal routing (#446: 401/403 through the shared
-vaAuthFetch copy pointing at Settings → Remote access), and the
+auth-fetch.ts copy pointing at Settings → Remote access), and the
 orphaned-session edge (a practice record whose session_id isn't in the loaded
 list resolves to null, so only the record is deleted). The auth legs import
 the shared auth helper. Skips when node is unavailable.

@@ -94,7 +94,7 @@ await writeFile(resolve(output, 'sources.html'), `<!doctype html><html lang="en"
 ${commands}
 cat ${parts.map(part => part.url.split('/').at(-1)).join(' ')} &gt; corresponding-source.tar.gz
 printf '%s  %s\\n' '${manifest.source.sha256}' corresponding-source.tar.gz | shasum -a 256 -c -
-tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul></html>\n`);
+tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><h3>Acoustic runtime</h3><ul>${runtimeFiles.filter(file => file.path.startsWith('LICENSES/')).map(file => `<li><a href="/${runtimeBase}/${file.path}">${file.path}</a></li>`).join('\n')}</ul><h3>Web application</h3><ul>${appFiles.filter(file => file.path.startsWith('licenses/')).map(file => `<li><a href="/${file.path}">${file.path}</a></li>`).join('\n')}</ul></html>\n`);
 // Pyodide's pinned Emscripten glue evaluates generated JavaScript as well as WASM.
 await writeFile(resolve(output, '_headers'), `/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'

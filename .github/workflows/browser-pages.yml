@@ -43,6 +43,17 @@ jobs:
             assert.equal(run.headSha, process.env.GITHUB_SHA);
             assert.equal(run.workflowName, "Browser acoustic runtime");'
           gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
+      - name: Require the passed browser release gate
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import assert from "node:assert/strict";
+            const { gate } = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/runtime-artifact/comparison.json"));
+            const lock = JSON.parse(fs.readFileSync("web/browser-runtime/runtime.lock.json"));
+            assert.deepEqual(gate.failures, []);
+            assert.equal(gate.passed, true);
+            assert.equal(gate.reference_architecture, lock.parity.reference_architecture);
+            assert.equal(gate.native_oracle.architecture, lock.parity.reference_architecture);'
       - name: Build and check browser application
         run: |
           npm ci

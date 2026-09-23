@@ -124,7 +124,7 @@ export function resolveTokenRgba(value: string | null, alpha: number) {
 }
 
 // One warn per broken token name across the process. refreshPalette re-runs on
-// every theme toggle AND every vaPrefs-driven repaint (Settings changes), so a
+// every theme toggle AND every prefs-driven repaint (Settings changes), so a
 // persistently unresolvable token would otherwise re-warn on each — dedupe it
 // to a single breadcrumb.
 var warnedTokens = (typeof Set === "function") ? new Set() : null;
@@ -673,7 +673,7 @@ export class TimelineRenderer {
         this.render();
       });
     });
-    // Theme toggles repaint the canvas with the new tokens (theme.js event).
+    // Theme toggles repaint the canvas with the new tokens (theme.ts event).
     window.addEventListener("va-theme-change", () => {
       refreshPalette();
       if (this.data) this.render();

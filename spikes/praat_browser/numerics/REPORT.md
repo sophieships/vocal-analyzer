@@ -1,4 +1,4 @@
-# Praat native/WASM frame-window residuals
+# Praat native arm64/WASM frame-window residuals
 
 The owned prototype runtime runs the full report with Parselmouth 0.4.7, Praat
 6.1.38, Python 3.13.2 and NumPy 2.2.5, matching the native oracle's versions. This
@@ -14,6 +14,14 @@ formant differences and the CPPS intermediate. Scientific code is unchanged.
 The native oracle is the macOS ARM64 Parselmouth wheel. Matching package versions
 does not imply matching native compiler flags. [summary.json](summary.json) preserves
 compact empirical observations. Raw matrices and logs are generated outputs.
+
+**Attribution.** The residuals below come from the native arm64 build, not from
+WASM. The arm64 macOS Parselmouth wheel computes frame times with fused
+multiply-add (FMA). A later run of native x86_64 with the same Parselmouth, Praat
+and NumPy versions produced output identical to the browser WASM build on all 17
+parity fixtures, with no aggregate, track or missingness differences
+([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Where this
+report says "native", read "native arm64 macOS".
 
 ## Observed report differences
 
@@ -122,9 +130,14 @@ residual as evidence of observed platform behavior.
 
 For #581, retain broader scientific release validation across corpus, browsers,
 devices and boundary cases. Avoid deriving a 15.6 Hz tolerance from this fixture.
-A native source build using `-fno-fast-math -ffp-contract=off` is the direct next
-controlled experiment for eliminating the demonstrated window-selection mismatch.
-That native source build has not been performed here.
+
+The native x86_64 comparison in #595 settled the attribution that a native build
+with `-fno-fast-math -ffp-contract=off` was proposed to test. Adding
+`-ffp-contract=off` to the browser runtime build produced identical output on all
+17 fixtures, because WebAssembly has no FMA instruction; that flag is build
+provenance, not a parity fix
+([#596](https://github.com/sophieships/vocal-analyzer/issues/596)). The voicing
+boundary fix is tracked in #595.
 
 Keep the production engine unchanged. A future frame-boundary convention change
 requires a shared numerical-method decision, validation and provenance.

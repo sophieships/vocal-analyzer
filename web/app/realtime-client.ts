@@ -7,10 +7,15 @@ export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'disc
 export interface RealtimeCallbacks {
   onPacket?(packet: Contracts['RealtimePacket']): void;
   onStarted?(config: Contracts['RealtimeConfig']): void;
-  onStopped?(jobId: string | null): void;
+  // `notice` says why capture ended early when the take was saved after an
+  // interruption rather than a Stop.
+  onStopped?(jobId: string | null, notice?: string): void;
   onDiscarded?(): void;
-  onError?(message: string): void;
+  // `recording` is the unsaved take when saving it failed.
+  onError?(message: string, recording?: File): void;
   onStatus?(message: string): void;
+  // The take is being saved; discard is ignored from here until it ends.
+  onSaving?(): void;
 }
 export interface RealtimeStartOptions {
   packetDurationMs?: number;
@@ -63,6 +68,8 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let rejectStart: ((error: Error) => void) | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let hint: ReturnType<typeof setTimeout> | undefined;
+  let interruption: string | undefined;
+  let saving = false;
   const visibility = () => { if (document.visibilityState === 'hidden' && state === 'running') interrupted('Recording stopped when the tab became inactive.'); };
   const deviceChange = () => {
     const deviceId = stream?.getAudioTracks()[0]?.getSettings().deviceId;
@@ -73,31 +80,57 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   };
   function clearTimers() { if (timeout !== undefined) clearTimeout(timeout); if (hint !== undefined) clearTimeout(hint); timeout = undefined; hint = undefined; }
   function stopTracks() { stream?.getTracks().forEach(track => { track.onended = null; track.stop(); }); }
-  function cleanup() {
-    generation++; clearTimers();
+  function releaseMicrophone() {
     document.removeEventListener('visibilitychange', visibility);
     navigator.mediaDevices?.removeEventListener('devicechange', deviceChange);
-    const reject = rejectStart; rejectStart = undefined; reject?.(new CaptureCancelledError());
     if (worklet) { worklet.port.onmessage = null; worklet.disconnect(); worklet = undefined; }
     source?.disconnect(); source = undefined; mute?.disconnect(); mute = undefined;
     stopTracks(); stream = undefined;
     if (context) { context.onstatechange = null; void context.close().catch(error => console.warn('Failed to close microphone:', error)); context = undefined; }
-    const active = capture; capture = undefined; active?.close();
-    state = 'idle'; stopRequested = false;
   }
+  function cleanup() {
+    generation++; clearTimers();
+    const reject = rejectStart; rejectStart = undefined; reject?.(new CaptureCancelledError());
+    releaseMicrophone();
+    const active = capture; capture = undefined; active?.close();
+    state = 'idle'; stopRequested = false; interruption = undefined; saving = false;
+  }
+  function awaitFinalization() {
+    stopRequested = true; state = 'stopping'; clearTimers(); callbacks.onSaving?.();
+    timeout = setTimeout(() => { if (state === 'stopping') { cleanup(); callbacks.onError?.('Final analysis did not finish. Check History before recording again.'); } }, 120000);
+    hint = setTimeout(() => { if (state === 'stopping') callbacks.onStatus?.('Final analysis is still running. Keep this tab open or check History.'); }, 30000);
+  }
+  // A microphone-side failure after capture started finalizes the take like
+  // Stop does. The PCM that revealed a gap is never sent, so the saved audio
+  // is contiguous.
   function interrupted(message: string) {
-    if (state === 'idle') return;
+    if (state === 'idle' || saving) return;
+    if ((state === 'running' || state === 'stopping') && capture?.isOpen()) {
+      interruption = message;
+      releaseMicrophone(); awaitFinalization();
+      callbacks.onStatus?.(message + ' Saving the recorded take...');
+      saving = true; capture.stop();
+      return;
+    }
     cleanup(); callbacks.onError?.(message + ' The interrupted recording was not saved.');
   }
   function handleEvent(event: LiveEvent, started: () => void) {
     if (event.type === 'packet') callbacks.onPacket?.(event.packet);
     else if (event.type === 'started') { if (!stopRequested) callbacks.onStarted?.(event.config); started(); }
-    else if (event.type === 'stopped') { cleanup(); callbacks.onStopped?.(event.jobId); }
+    else if (event.type === 'interrupted') {
+      interruption = event.error.message; saving = true;
+      releaseMicrophone(); awaitFinalization();
+      callbacks.onStatus?.(interruption + ' Saving the recorded take...');
+    }
+    else if (event.type === 'stopped') { const notice = interruption; cleanup(); callbacks.onStopped?.(event.jobId, notice); }
     else if (event.type === 'discarded') { cleanup(); callbacks.onDiscarded?.(); }
     else if (event.type === 'error') {
       const reject = rejectStart; rejectStart = undefined;
       if (reject) { reject(new Error(event.error.message)); cleanup(); }
-      else { cleanup(); callbacks.onError?.(event.error.message); }
+      else {
+        const message = interruption ? interruption + ' ' + event.error.message : event.error.message;
+        cleanup(); callbacks.onError?.(message, event.recording);
+      }
     } else if (event.type === 'closed' && state !== 'idle') {
       const message = event.code === 1008 ? 'The server refused this connection. Check the access key in Settings.' : 'Realtime connection closed.';
       const reject = rejectStart; rejectStart = undefined; cleanup();
@@ -108,8 +141,8 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     if (state !== 'stopping') return;
     stopTracks();
     if (!capture?.isOpen()) { cleanup(); callbacks.onError?.('Realtime connection was not ready to finalize.'); return; }
-    capture.stop();
     callbacks.onStatus?.('Final analysis running...');
+    saving = true; capture.stop();
   }
   function receivePcm(data: unknown) {
     if (!data || typeof data !== 'object' || !('type' in data)) return;
@@ -174,12 +207,10 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     },
     stop() {
       if (state === 'idle' || state === 'stopping') return;
-      stopRequested = true; state = 'stopping'; clearTimers();
-      timeout = setTimeout(() => { if (state === 'stopping') { cleanup(); callbacks.onError?.('Final analysis did not finish. Check History before recording again.'); } }, 120000);
-      hint = setTimeout(() => { if (state === 'stopping') callbacks.onStatus?.('Final analysis is still running. Keep this tab open or check History.'); }, 30000);
+      awaitFinalization();
       if (worklet) worklet.port.postMessage({ type: 'flush' }); else finishStop();
     },
-    discard() { if (state === 'idle' || state === 'discarding') return; state = 'discarding'; stopRequested = true;
+    discard() { if (state === 'idle' || state === 'discarding' || saving) return; state = 'discarding'; stopRequested = true;
       clearTimers(); timeout = setTimeout(() => { if (state === 'discarding') { cleanup(); callbacks.onDiscarded?.(); } }, 5000);
       stopTracks(); if (capture?.isOpen()) capture.discard(); else { cleanup(); callbacks.onDiscarded?.(); }
     },

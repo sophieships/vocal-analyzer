@@ -1,4 +1,4 @@
-"""Static wiring coverage for Studio A/B compare (compare.js + app.js).
+"""Static wiring coverage for Studio A/B compare (compare.ts + studio/app.ts).
 
 The DOM render + pure math are covered by test_compare_dom.py and
 test_compare_logic_js.py; these source assertions pin the contract-critical

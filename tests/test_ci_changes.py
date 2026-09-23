@@ -21,3 +21,13 @@ def test_frontend_changes_verify_built_and_packaged_app() -> None:
         assert needs_full_suite([path]), path
         assert needs_packaged_artifacts([path]), path
     assert not needs_packaged_artifacts(["docs/deploy/pages-browser-port-spec.md"])
+
+
+def test_browser_port_sources_run_full_suite_without_packaging() -> None:
+    for path in (
+        "web/deploy/assemble.mjs",
+        "web/browser-speech/binding.cpp",
+        "web/browser-runtime/operations.py",
+    ):
+        assert needs_full_suite([path]), path
+        assert not needs_packaged_artifacts([path]), path

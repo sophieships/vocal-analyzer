@@ -1,4 +1,4 @@
-"""Node-driven unit tests for home-math.js (the Home surface's pure math).
+"""Node-driven unit tests for home-math.ts (the Home surface's pure math).
 
 These guard the edge cases the live browser check can't reach: out-of-band
 meter clamping, all-equal trend scales, optional similarity payload filtering,
