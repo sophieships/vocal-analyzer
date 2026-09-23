@@ -12,7 +12,6 @@ from starlette.responses import Response
 
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
-from vocal_analyzer.engine.pipeline import analysis_settings_payload
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (
@@ -20,6 +19,7 @@ from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
 )
 from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.pipeline import analysis_settings_payload
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,

@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from vocal_analyzer.engine import pipeline
+from vocal_analyzer import pipeline
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
@@ -61,8 +61,8 @@ from vocal_analyzer.web.app import create_app
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
 PRESENTATION = "vocal_analyzer.summaries.presentation"
 
-WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.engine.pipeline.analyze_workspace"
-WEB_EXTRACT_TIMELINE = "vocal_analyzer.engine.pipeline.extract_timeline_from_workspace"
+WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
+WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
 
 
 class _FakeAnalysisResult:
@@ -426,7 +426,7 @@ def _analysis_patches(
     patches = [
         load_audio_patch,
         patch(
-            "vocal_analyzer.engine.pipeline.prepare_analysis_workspace",
+            "vocal_analyzer.pipeline.prepare_analysis_workspace",
             return_value=workspace,
         ),
         patch(WEB_RUN_WORKSPACE_ANALYSIS, return_value=_FakeAnalysisResult()),
@@ -2352,7 +2352,7 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.engine.pipeline.build_alignment_data", return_value=fake_alignment,
+                "vocal_analyzer.pipeline.build_alignment_data", return_value=fake_alignment,
             )
         )
         resp = _upload(client, alignment_backend="mfa")
@@ -2380,7 +2380,7 @@ def test_upload_alignment_backend_error_surfaces_unavailable_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.engine.pipeline.build_alignment_data",
+                "vocal_analyzer.pipeline.build_alignment_data",
                 side_effect=AlignmentBackendError("mfa model missing"),
             )
         )
@@ -2402,7 +2402,7 @@ def test_upload_alignment_unexpected_error_surfaces_error_status(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.engine.pipeline.build_alignment_data",
+                "vocal_analyzer.pipeline.build_alignment_data",
                 side_effect=RuntimeError("serializer bug"),
             )
         )
@@ -4336,7 +4336,7 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
         stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
         stack.enter_context(
             patch(
-                "vocal_analyzer.engine.pipeline.prepare_analysis_workspace",
+                "vocal_analyzer.pipeline.prepare_analysis_workspace",
                 return_value=workspace,
             )
         )

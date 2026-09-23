@@ -3,22 +3,24 @@
 import json
 from pathlib import Path
 
+import numpy as np
+
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.pipeline import (
+from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
+from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.pipeline import (
     PipelineCancelledError,
     PipelineCapabilities,
     analysis_settings_payload,
     resolve_analysis_config,
     run_analysis_pipeline,
 )
-from vocal_analyzer.exercises.library import present_exercise_library
-from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
-from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.summaries.presentation import present_report, present_targets
 
 
@@ -38,6 +40,13 @@ def present_json(encoded):
         show_classification=True,
     )
     return json.dumps({"report": report}, allow_nan=False)
+
+
+def _embedding(value):
+    if value is None:
+        return None
+    values, model_name, model_version = value
+    return np.asarray(values, dtype=np.float32), model_name, model_version
 
 
 def analyze_json(encoded, progress, cancelled):
@@ -70,8 +79,12 @@ def analyze_json(encoded, progress, cancelled):
             show_classification=True,
             analysis_settings=resolved,
             capabilities=PipelineCapabilities(
-                speaker_embedding_unavailable_reason="model_not_installed"
+                speaker_embedding_unavailable_reason=request.get(
+                    "speakerUnavailableReason", "model_not_installed"
+                )
             ),
+            speaker_embedding=_embedding(request.get("speakerEmbedding")),
+            reference_embedding=_embedding(request.get("referenceEmbedding")),
             transcript_status={
                 "state": "unavailable",
                 "message": "Transcription model is not installed.",

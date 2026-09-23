@@ -1,14 +1,9 @@
-"""Static wiring coverage for the Settings surface (web/app/settings.ts).
+"""Behaviour coverage for the Settings surface (web/app/settings.ts).
 
-settings.ts is DOM- and fetch-heavy, so (like test_practice_static.py) these
-tests pin the contract-critical wiring as source assertions; the branchy band
-math is node-tested via settings-logic.ts instead.
-
-The capability-gating of the whisper-backend selector is the one branch worth
-driving through a real DOM (a source assertion can't prove an <option> ends up
-disabled with its annotation, nor that a persisted-but-unavailable backend is
-kept rather than silently rewritten), so those cases boot settings.ts under
-jsdom — the same runtime the analyzer/home DOM goldens use.
+The band math is node-tested via settings-logic.ts. These tests boot
+settings.ts under jsdom with a stubbed application and drive the whisper
+backend selector, the gender switch, Save and a failed load, then read the
+resulting controls and status line.
 """
 
 from __future__ import annotations
@@ -28,76 +23,6 @@ STATIC_DIR = Path("web/app")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
-
-
-def test_gender_switch_persists_on_click() -> None:
-    """The gender-coding control is a role="switch" — it must write
-    show_classification the moment it flips, not wait for the distant Save
-    button (flip-and-navigate used to silently discard the change)."""
-    source = (STATIC_DIR / "settings.ts").read_text()
-
-    start = source.index("function toggleGender")
-    toggle = source[start : source.index("function rebaselineGender")]
-    # The shared resolver clears per-page exceptions with the global write.
-    assert "genderPrefs.setGlobal(next)" in toggle
-    # A failed write reconciles against GET /config (not a blind revert —
-    # a concurrent Save's config PUT may have persisted a different value),
-    # falling back to the pre-toggle value when the GET also fails.
-    assert "application.getConfig()" in toggle
-    assert "rebaselineGender(saved)" in toggle
-
-
-def test_save_writes_config_even_when_the_prefs_patch_fails() -> None:
-    """config.toml and preferences.json are independent stores — a 422 from
-    the target-band PATCH must not silently skip the profile/gender/whisper
-    PUT. The PATCH failure is recorded and the chain continues to config."""
-    source = (STATIC_DIR / "settings.ts").read_text()
-
-    start = source.index("function save()")
-    save = source[start : source.index("// ── load + activation")]
-    assert "prefsError = err" in save
-    assert save.index("prefsError = err") < save.index("application.updateConfig"), (
-        "the PATCH rejection handler must come before the config PUT "
-        "so the chain continues instead of short-circuiting"
-    )
-    assert "Saved your profile and transcription, but not your targets" in save
-
-
-def test_failed_settings_load_reports_instead_of_bricking_save() -> None:
-    """A rejected load() left baseline null: Save stayed disabled forever
-    while the status said "No unsaved changes". The catch must flag
-    configLoadFailed so the reload prompt shows."""
-    source = (STATIC_DIR / "settings.ts").read_text()
-
-    start = source.index("function load()")
-    load = source[start : source.index("function activate()")]
-    catch_block = load[load.index("Settings load failed") :]
-    assert "state.configLoadFailed = true" in catch_block
-    assert "syncControls()" in catch_block
-
-
-def test_gender_switch_rebaselines_only_its_own_field() -> None:
-    """Persisting the switch must not bless (or dirty) other pending form
-    edits: the dirty-check baseline moves surgically, gender field only."""
-    source = (STATIC_DIR / "settings.ts").read_text()
-
-    start = source.index("function rebaselineGender")
-    rebaseline = source[start : source.index("function resetDefaults")]
-    assert "base.gender = value" in rebaseline
-    assert "JSON.parse(state.baseline)" in rebaseline
-    assert "if (state.baseline === null) return" in rebaseline
-
-
-def test_gender_switch_success_preserves_pending_edits_status() -> None:
-    """An immediate gender write must not imply that pending Save-gated
-    settings were persisted too."""
-    source = (STATIC_DIR / "settings.ts").read_text()
-
-    start = source.index("function toggleGender")
-    toggle = source[start : source.index("function rebaselineGender")]
-    assert "if (isDirty()) message += \" Other changes still need Save.\"" in toggle
-    assert "Most changes apply across Analyze, Practice, and Home" in source
-    assert "Gender coding applies immediately." in source
 
 
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
@@ -153,13 +78,35 @@ async function render(scenario) {
   let notifications = 0;
   window.structuredClone = structuredClone;
   window.eval(bundle);
+  const configUpdates = [];
+  let configReads = 0;
   window.fixture.installApplication({
-    getConfig: async () => configDoc,
-    updateConfig: async (update) => Object.assign(configDoc, update),
+    getConfig: async () => {
+      configReads++;
+      if (configReads === 1) return configDoc;
+      if (scenario.reconcile === 'fail') throw new Error('config read failed');
+      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
+      return configDoc;
+    },
+    updateConfig: async (update) => {
+      configUpdates.push(update);
+      if (scenario.fail_gender_write && 'show_classification' in update) {
+        throw new Error('config write failed');
+      }
+      return Object.assign(configDoc, update);
+    },
     getProfiles: async () => profilesDoc,
-    getCapabilities: async () => ({environment: scenario.environment || 'http'}),
+    getCapabilities: async () => {
+      if (scenario.fail_capabilities) throw new Error('capabilities failed');
+      return {environment: scenario.environment || 'http'};
+    },
     getPreferences: async () => localPrefs,
-    patchPreferences: async (body) => Object.assign(localPrefs, body),
+    patchPreferences: async (body) => {
+      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
+        throw new Error('prefs patch rejected');
+      }
+      return Object.assign(localPrefs, body);
+    },
     authStatus: async () => ({required: false}),
   });
   const setGlobal = window.fixture.genderPrefs.setGlobal;
@@ -175,6 +122,11 @@ async function render(scenario) {
     select.value = scenario.select_backend;
     select.dispatchEvent(new window.Event('change', { bubbles: true }));
     for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  }
+  const genderSwitch = window.document.querySelector('[role="switch"]');
+  if (scenario.toggle_gender) {
+    genderSwitch.click();
+    for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
   }
   const statusEl = window.document.querySelector('p.text-xs.text-fog2');
   const saveBtn = Array.from(window.document.querySelectorAll('button'))
@@ -193,6 +145,8 @@ async function render(scenario) {
     nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
       .every(node => node.hidden),
     globalCalls,
+    configUpdates,
+    genderChecked: genderSwitch.getAttribute('aria-checked'),
     notifications,
     surfaceDisplay: localPrefs.surface_display,
     value: select.value,
@@ -262,6 +216,46 @@ _DOM_SCENARIOS = {
     "no_backends_saved_mlx": {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "mlx",
+    },
+    # gender switch flipped while another edit is pending.
+    "toggle_gender_with_pending_edit": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "select_backend": "faster-whisper",
+        "toggle_gender": True,
+    },
+    "toggle_gender_clean": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+    },
+    # the gender write fails and a concurrent Save already stored "off".
+    "toggle_gender_write_fails_server_off": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+        "fail_gender_write": True,
+        "reconcile": "server_off",
+    },
+    # the gender write fails and the reconciling GET /config fails too.
+    "toggle_gender_write_and_reconcile_fail": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "toggle_gender": True,
+        "fail_gender_write": True,
+        "reconcile": "fail",
+    },
+    "save_with_prefs_patch_rejected": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "select_backend": "faster-whisper",
+        "fail_prefs_patch": True,
+        "save": True,
+    },
+    "load_fails": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "fail_capabilities": True,
     },
     # an old server that omits the capabilities field entirely.
     "old_server_no_capabilities": {
@@ -464,3 +458,58 @@ def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict
     assert backend_selector["browser"]["nativeSectionsHidden"] is True
     assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
     assert backend_selector["browser"]["status"] == "No unsaved changes."
+
+
+def test_gender_switch_persists_on_click_and_keeps_other_edits_pending(
+    backend_selector: dict[str, dict],
+) -> None:
+    """Flipping the switch writes show_classification at once; a pending
+    edit elsewhere on the form stays unsaved and Save stays enabled."""
+    rendered = backend_selector["toggle_gender_with_pending_edit"]
+    assert rendered["globalCalls"] == [False]
+    assert {"show_classification": False} in rendered["configUpdates"]
+    assert rendered["genderChecked"] == "false"
+    assert rendered["status"] == (
+        "Gender coding off everywhere — saved. Other changes still need Save."
+    )
+    assert rendered["saveDisabled"] is False
+
+
+def test_gender_switch_alone_leaves_the_form_clean(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["toggle_gender_clean"]
+    assert rendered["status"] == "Gender coding off everywhere — saved."
+    assert rendered["saveDisabled"] is True
+
+
+def test_failed_gender_write_shows_the_server_value(backend_selector: dict[str, dict]) -> None:
+    """A failed write reconciles against GET /config rather than reverting
+    blindly, and falls back to the pre-toggle value when that GET fails."""
+    message = "Couldn't save gender coding — the switch shows the saved value."
+    server_off = backend_selector["toggle_gender_write_fails_server_off"]
+    assert server_off["genderChecked"] == "false"
+    assert server_off["status"] == message
+    assert server_off["saveDisabled"] is True
+    both_fail = backend_selector["toggle_gender_write_and_reconcile_fail"]
+    assert both_fail["genderChecked"] == "true"
+    assert both_fail["status"] == message
+    assert both_fail["saveDisabled"] is True
+
+
+def test_save_writes_config_even_when_the_prefs_patch_fails(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["save_with_prefs_patch_rejected"]
+    assert any(
+        update.get("whisper_backend") == "faster-whisper"
+        for update in rendered["configUpdates"]
+    ), "the config PUT must still run after the preferences PATCH is rejected"
+    assert rendered["status"] == (
+        "Saved your profile and transcription, but not your targets/display — try Save again."
+    )
+    assert rendered["saveDisabled"] is False, "the unsaved preferences half stays retryable"
+
+
+def test_failed_settings_load_shows_the_reload_prompt(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["load_fails"]
+    assert rendered["status"] == "Couldn't load your saved profile — reload to edit."
+    assert rendered["saveDisabled"] is True

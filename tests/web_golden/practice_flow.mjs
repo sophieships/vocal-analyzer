@@ -815,7 +815,8 @@ const CASES = {
 
   async gauge_click_before_preferences_load() {
     // Neither the preferences GET nor the PATCH has answered when the
-    // click lands.
+    // click lands. The GET was sent before the click, so it answers with the
+    // stored preferences from before the PATCH.
     const patched = deferred();
     const ctx = await boot({
       pendingPreferences: true,
@@ -824,8 +825,7 @@ const CASES = {
     await ctx.click(ctx.ui.gaugeButtons.resonance);
     const beforeLoad = gauges(ctx).map((g) => g.title);
     const patches = ctx.callsOf("patchPreferences").map((args) => args[0]);
-    ctx.bodies.preferences = mergePrefs(ctx.bodies.preferences, patches[0]);
-    patched.resolve(JSON.parse(JSON.stringify(ctx.bodies.preferences)));
+    patched.resolve(JSON.parse(JSON.stringify(mergePrefs(ctx.bodies.preferences, patches[0]))));
     await drain();
     ctx.resolvePreferences();
     await drain();

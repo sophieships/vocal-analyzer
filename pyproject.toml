@@ -24,7 +24,8 @@ web = [
     "websockets>=12",
     "python-multipart>=0.0.9",
 ]
-neural = ["onnxruntime>=1.17.0"]
+# Keep equal to onnxruntime-web in package.json, which the browser speaker package runs.
+neural = ["onnxruntime==1.24.3"]
 validation-comparators = [
     "librosa>=0.10",
     "opensmile>=2.6.0",
