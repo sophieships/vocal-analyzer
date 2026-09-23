@@ -98,6 +98,39 @@ def generated_flags(build_ninja, required):
     return compile_flags, link_flags
 
 
+def host_platform():
+    """Return the host OS, architecture and C library that the build depends on.
+
+    The kernel release in platform.platform() is left out: it changes with system
+    updates, is not a build input, and would make the build record differ between
+    builds that compiled_key() treats as equal.
+    """
+    return [platform.system(), platform.machine(), *platform.libc_ver()]
+
+
+def portable_record(record, work):
+    """Serialize the build record with the work directory written as /build.
+
+    The flags contain the work directory, both directly and inside the name that
+    pyodide-build derives from the xbuildenv download URL. Publishing them would name
+    the build machine's user and runner directories and make the runtime manifest hash
+    depend on where the build ran. The wheel maps the same directory to /build through
+    -ffile-prefix-map, so the record uses the same prefix. The xbuildenv directory is
+    written under the name that installing the locked Pyodide version would give it.
+    """
+    text = json.dumps(record, indent=2) + "\n"
+    installed = (work / "xbuildenv/xbuildenv").resolve().name
+    replacements = {}
+    for root in {work, work.resolve()}:
+        replacements[str(root / "xbuildenv" / installed)] = (
+            f"/build/xbuildenv/{LOCK['versions']['pyodide']}"
+        )
+        replacements[str(root)] = "/build"
+    for machine_specific in sorted(replacements, key=len, reverse=True):
+        text = text.replace(machine_specific, replacements[machine_specific])
+    return text
+
+
 def build(work, source):
     verify(HERE / LOCK["build"]["requirements"], LOCK["build"]["requirements_sha256"])
     for line in (HERE / LOCK["build"]["requirements"]).read_text().splitlines():
@@ -172,7 +205,7 @@ def build(work, source):
     record = {
         "compile_flags": compile_flags,
         "link_flags": link_flags,
-        "host": platform.platform(),
+        "host": "-".join(host_platform()),
         "host_python": platform.python_version(),
         "compiler": subprocess.check_output(["emcc", "--version"], env=env, text=True),
         "build_environment": {
@@ -181,7 +214,7 @@ def build(work, source):
         "lock_sha256": sha256(HERE / "runtime.lock.json"),
         "wheel_sha256": sha256(next((work / "wheel").glob("*.whl"))),
     }
-    (work / "build-record.json").write_text(json.dumps(record, indent=2) + "\n")
+    (work / "build-record.json").write_text(portable_record(record, work))
     emscripten = sdk / "upstream/emscripten"
     for path in emscripten_licenses(emscripten):
         target = work / "emscripten-licenses" / path.relative_to(emscripten)
@@ -196,15 +229,17 @@ COMPILED = ("wheel", "build-record.json", "emscripten-licenses")
 def compiled_key(work):
     """Hash every input of the COMPILED outputs.
 
-    The lock pins every downloaded archive by SHA-256, and build-record.json and the
-    -ffile-prefix-map flags record the work directory, so the key covers the lock,
+    The lock pins every downloaded archive by SHA-256, and the compiler receives the
+    work directory in -ffile-prefix-map and include paths, so the key covers the lock,
     the build tool pins, the patches, this script, the host and the work path.
+    build-record.json writes the work directory as /build; the hash of this script
+    in the key keeps a cache built by an earlier recording from being reused.
     """
     files = [HERE / "build.py", HERE / "runtime.lock.json", HERE / LOCK["build"]["requirements"]]
     files.extend(HERE / patch["path"] for patch in LOCK["build"]["patches"])
     inputs = {
         "files": {path.relative_to(HERE).as_posix(): sha256(path) for path in files},
-        "host": [platform.system(), platform.machine(), *platform.libc_ver()],
+        "host": host_platform(),
         "host_python": platform.python_version(),
         "work": str(work),
     }

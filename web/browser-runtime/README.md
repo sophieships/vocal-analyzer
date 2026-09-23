@@ -86,13 +86,15 @@ Successful execution still requires the native/browser comparison gate.
 Build twice in separate directories with the same checkout and pinned host Python.
 Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
 timestamps, sorts paths and normalizes source permissions; compiler file paths map
-to `/build`. `build-record.json` records host/compiler identity, the input lock
-hash, and the compile and link flags read from the generated `build.ninja`.
+to `/build`. `build-record.json` records the host OS, architecture, C library and
+Python, the compiler identity, the input lock hash, and the compile and link flags
+read from the generated `build.ninja`, with the work directory written as `/build`.
 Pyodide-build rewrites `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so the record does not
 list the requested values. The build fails unless the inventory has compile lines
-and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping. Host identity and absolute diagnostic flag paths in
-that record can differ across machines; its hash also changes the manifest and
-checksum inventory. Explain any wheel-content differences before release.
+and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping.
+Because the work directory is written as `/build`, the record is the same for builds
+in different directories on the same kind of host; its hash is part of the manifest
+and checksum inventory. Explain any wheel-content differences before release.
 
 The application revision and bundled source deliberately change with the checkout.
 NumPy and Pyodide are downloaded as exact upstream artifacts; Parselmouth is built
