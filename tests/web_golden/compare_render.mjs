@@ -11,8 +11,6 @@
 // compare-logic / studio-logic imports) and drives compare.render(model) with
 // a canned model, so the render + switch logic is exercised without stubbing
 // getSession / audio fetches.
-// Real-audio fraction preservation (jsdom media elements report no duration)
-// is covered by browser verification + the static source test.
 
 import assert from "node:assert";
 import { createRequire } from "node:module";
@@ -32,7 +30,7 @@ virtualConsole.on("jsdomError", (err) => { sawError = true; process.stderr.write
 virtualConsole.on("error", (...a) => { sawError = true; process.stderr.write(`[console.error] ${a.map(String).join(" ")}\n`); });
 
 const dom = new JSDOM(
-  '<!doctype html><html><body><main id="dashboard-main"></main></body></html>',
+  '<!doctype html><html><body><main id="dashboard-main"><section id="detail-pane"></section></main></body></html>',
   {
     url: pathToFileURL(STATIC_DIR).href,
     runScripts: "dangerously",
@@ -112,6 +110,8 @@ const section = doc.getElementById("studio-compare");
 assert.ok(section, "#studio-compare section mounted");
 assert.strictEqual(section.parentElement.id, "dashboard-main", "mounted inside the Studio main column");
 assert.strictEqual(doc.querySelectorAll("#studio-compare").length, 1, "exactly one compare section");
+assert.ok(doc.getElementById("detail-pane").isConnected, "the single-session detail pane is left in place");
+assert.strictEqual(doc.getElementById("dashboard-main").firstElementChild, section, "compare mounts above the detail pane");
 
 // Two audio elements, one per take.
 const audios = section.querySelectorAll("audio");
@@ -157,15 +157,35 @@ assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
 overlayButton.click();
 assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 
-// A/B switcher: B active on open; clicking Take A flips aria-pressed without
-// erroring (fraction preservation is verified in a real browser).
+// A/B switcher: B active on open; switching takes seeks the other take to the
+// same position fraction and resumes playback only if the current take was
+// playing. jsdom media elements report no duration, so each take's playback
+// state is set on the element directly.
+function mediaState(audio, { duration, currentTime, paused }) {
+  Object.defineProperty(audio, "duration", { configurable: true, value: duration });
+  Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: currentTime });
+  Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: paused });
+  audio.plays = 0;
+  audio.play = function () { this.plays += 1; this.paused = false; return Promise.resolve(); };
+  audio.pause = function () { this.paused = true; };
+}
 const switchBtns = section.querySelectorAll(".seg button");
 assert.strictEqual(switchBtns.length, 2, "two switch buttons");
 assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "true", "B active on open");
 assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "false");
+mediaState(audios[0], { duration: 30, currentTime: 0, paused: true });
+mediaState(audios[1], { duration: 31, currentTime: 15.5, paused: false });
 switchBtns[0].click();
 assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "true", "switch to A flips active");
 assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "false");
+assert.strictEqual(audios[0].currentTime, 15, "A seeks to B's position fraction (half way)");
+assert.strictEqual(audios[1].paused, true, "the take switched away from pauses");
+assert.strictEqual(audios[0].plays, 1, "switching from a playing take resumes on the other");
+audios[0].pause();
+audios[0].currentTime = 7.5;
+switchBtns[1].click();
+assert.strictEqual(audios[1].currentTime, 7.75, "B seeks to A's position fraction (a quarter)");
+assert.strictEqual(audios[1].plays, 0, "switching from a paused take does not start playback");
 
 // involves() answers the delete-half bookkeeping; clear() removes the section.
 assert.strictEqual(Compare.involves("sess-a"), true);

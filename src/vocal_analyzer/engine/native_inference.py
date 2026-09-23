@@ -20,8 +20,11 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
     InferenceFailedError,
     compute_speaker_embedding,
 )
-from vocal_analyzer.engine.neural.speaker_similarity import compare_speaker_embeddings
-from vocal_analyzer.models.results import SpeakerSimilarityResult
+from vocal_analyzer.engine.neural.speaker_similarity import (
+    SpeakerOutcome,
+    SpeakerReference,
+    resolve_speaker_similarity,
+)
 from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError, load_enrollment
 
 logger = logging.getLogger(__name__)
@@ -87,50 +90,53 @@ def try_compute_speaker_embedding(
     return _compute_available_speaker_embedding(sound, model_path)
 
 
-def _try_compute_speaker_similarity(
+def try_compute_speaker_similarity(
     sound: parselmouth.Sound,
     sample_rate_hz: int,
     config: AnalysisConfig,
     speaker_embedding: SpeakerEmbeddingData | None = None,
-) -> tuple[SpeakerSimilarityResult | None, str | None]:
-    """Resolve native prerequisites and compare through the shared embedding gates."""
-    if config.speaker_similarity_method != "cosine":
-        return None, "speaker_similarity_disabled"
-    if config.speaker_reference_name is None:
-        return None, "no_reference"
-    manifest = WESPEAKER_VOXCELEB_RESNET34_MANIFEST
-    model_path, reason = _speaker_embedding_prerequisite(sample_rate_hz)
-    if reason is not None or model_path is None:
-        return None, reason
+) -> SpeakerOutcome:
+    """Compare against the configured enrollment through the shared gate chain.
 
+    The embedding is computed only after the enrollment loads, unless the
+    caller already has one.
+    """
+    model_path: Path | None = None
+
+    def embedding_unavailable() -> str | None:
+        nonlocal model_path
+        model_path, reason = _speaker_embedding_prerequisite(sample_rate_hz)
+        return reason
+
+    def compute_embedding() -> tuple[SpeakerEmbeddingData | None, str | None]:
+        if speaker_embedding is not None:
+            return speaker_embedding, None
+        assert model_path is not None
+        return _compute_available_speaker_embedding(sound, model_path)
+
+    return resolve_speaker_similarity(
+        method=config.speaker_similarity_method,
+        reference_name=config.speaker_reference_name,
+        sample_rate_hz=sample_rate_hz,
+        embedding_unavailable=embedding_unavailable,
+        load_reference=_load_reference,
+        compute_embedding=compute_embedding,
+    )
+
+
+def _load_reference(name: str) -> tuple[SpeakerReference | None, str | None]:
     try:
-        enrollment = load_enrollment(config.speaker_reference_name)
+        enrollment = load_enrollment(name)
     except EnrollmentNotFoundError:
         return None, "enrollment_not_found"
     except (ValueError, KeyError, TypeError, OSError):
-        logger.exception(
-            "Failed to load enrollment %r",
-            config.speaker_reference_name,
-        )
+        logger.exception("Failed to load enrollment %r", name)
         return None, "enrollment_malformed"
-
-    if (
-        enrollment.embedding_model_name != manifest.name
-        or enrollment.embedding_model_version != manifest.version
-    ):
-        return None, "embedding_model_mismatch"
-
-    computed = speaker_embedding
-    if computed is None:
-        computed, reason = _compute_available_speaker_embedding(sound, model_path)
-        if reason is not None or computed is None:
-            return None, reason
-    return compare_speaker_embeddings(
-        computed,
+    return SpeakerReference(
+        enrollment.name,
         (
             np.asarray(enrollment.embedding, dtype=np.float32),
             enrollment.embedding_model_name,
             enrollment.embedding_model_version,
         ),
-        reference_name=enrollment.name,
-    )
+    ), None

@@ -97,7 +97,9 @@ async function handle(data: unknown): Promise<void> {
       py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
       written = true;
       envelope.bytes = undefined;
-      py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config, preferences }));
+      py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config, preferences,
+        speakerEmbedding: request.speakerEmbedding, referenceEmbedding: request.referenceEmbedding,
+        speakerUnavailableReason: request.speakerUnavailableReason }));
       py.globals.set('_browser_progress', progress);
       py.globals.set('_browser_cancelled', () => cancelled);
       const encoded = await py.runPythonAsync(`

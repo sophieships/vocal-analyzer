@@ -28,10 +28,10 @@ from vocal_analyzer.engine.constants import (
     PITCH_FLOOR_MAX,
     PITCH_FLOOR_MIN,
 )
-from vocal_analyzer.engine.pipeline import resolve_analysis_config
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import validate_profile_key
 from vocal_analyzer.models.speaker import sanitize_name
+from vocal_analyzer.pipeline import resolve_analysis_config
 from vocal_analyzer.web.dto._base import BaseDTO
 
 _TRUE_TOKENS = {"1", "true", "yes", "on"}

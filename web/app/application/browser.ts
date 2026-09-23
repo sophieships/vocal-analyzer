@@ -14,7 +14,8 @@ export interface BrowserContext {
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
   beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
-  onSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
+  /** Runs before the session is saved; a rejection fails the job, which keeps its recording for retry. */
+  beforeSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences']) => Promise<{
     targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
@@ -105,9 +106,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true, result,
       };
-      const saved = await store.completeJob(id, generation, owner, session);
-      if (saved && ctx.onSessionSaved) await ctx.onSessionSaved(session, task);
-      if (!saved) await publish(id);
+      if (ctx.beforeSessionSaved) await ctx.beforeSessionSaved(session, task);
+      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance)) await publish(id);
     } catch (error) {
       if (ctx && claim) {
         try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }

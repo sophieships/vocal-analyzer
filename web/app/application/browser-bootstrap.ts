@@ -8,6 +8,9 @@ import { PackageDamagedError, PackageInstaller, PackageNotInstalledError } from 
 import type { PackageLease } from '../packages/installer';
 import type { LiveLease } from '../worker/scheduler';
 import { registerPackageWorker } from '../packages/register';
+import { BrowserSpeakerInference } from '../inference/speaker';
+import { speakerAnalysisHooks } from '../inference/speaker-analysis';
+import { BrowserSpeakerHistory } from '../inference/speaker-history';
 import { showReleaseLinks } from './release-links';
 
 interface BrowserRelease {
@@ -44,6 +47,8 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   showReleaseLinks(footer, release);
   const packages = new PackageInstaller();
   let engine: BrowserAnalysisRuntime | undefined;
+  // The runtime the acoustic worker loaded; live capture and speaker jobs load the same one.
+  let engineIdentity: {manifestUrl: string; expectedApplicationSha256: string} | undefined;
   let registered: Promise<unknown> | undefined;
   let pruned = false;
   let disposed = false;
@@ -77,7 +82,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     try {
       if (!('application' in lease.manifest)) throw new ApplicationError('RELEASE_INVALID', 'The selected package is not an acoustic runtime.');
       if (disposed) throw closed();
-      engine ??= new BrowserAnalysisRuntime({manifestUrl: lease.manifestUrl, expectedApplicationSha256: lease.manifest.application.sha256});
+      if (!engine) {
+        engineIdentity = {manifestUrl: lease.manifestUrl, expectedApplicationSha256: lease.manifest.application.sha256};
+        engine = new BrowserAnalysisRuntime(engineIdentity);
+      }
       if (!pruned) {
         pruned = true;
         void packages.removeUnusedRuntimes(release.runtimeId).catch(error => console.warn('Removing old acoustic runtimes failed:', error));
@@ -106,6 +114,17 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       throw error;
     }
   }
+  // Read only after reserveLive resolves, which creates the engine.
+  const runtimeIdentity = () => {
+    if (!engineIdentity) throw new ApplicationError('RUNTIME_UNAVAILABLE', 'The acoustic runtime is not loaded.');
+    return engineIdentity;
+  };
+  const speaker = new BrowserSpeakerInference({
+    packages, runtime: { reserveLive },
+    get manifestUrl() { return runtimeIdentity().manifestUrl; },
+    get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; },
+  });
+  const history = new BrowserSpeakerHistory(store, speaker);
   return {
     store,
     identity: {id: release.runtimeId, version: release.runtimeManifestSha256},
@@ -113,9 +132,30 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       analyze: (task, progress, signal) => withRuntime(runtime => runtime.analyze(task, progress, signal)),
       presentReport: (report, context) => withRuntime(runtime => runtime.presentReport(report, context)),
       cancel: id => engine?.cancel(id),
-      dispose: () => {disposed = true; engine?.dispose();},
+      dispose: () => {disposed = true; speaker.cancel(); engine?.dispose();},
     },
-    live: createBrowserLiveRuntime({runtime: {reserveLive: signal => reserveLive(signal)}, manifestUrl: release.runtimeManifestUrl, finalize}),
+    live: createBrowserLiveRuntime({ runtime: { reserveLive },
+      get manifestUrl() { return runtimeIdentity().manifestUrl; },
+      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize }),
+    ...speakerAnalysisHooks(speaker, history),
+    capabilities: async () => {
+      const capability = await speaker.capability();
+      return {
+        transcription: { faster_whisper: false, mlx: false },
+        speaker_similarity: { onnxruntime: capability.state !== 'unsupported', model_present: capability.state === 'available',
+          available: capability.state === 'available', uninstalled: capability.state === 'uninstalled', incompatible: capability.state === 'incompatible',
+          unsupported: capability.state === 'unsupported', failed: capability.state === 'failed' },
+      };
+    },
+    references: {
+      listReferences: () => history.listReferences(),
+      createReference: async (name, file) => {
+        const reference = await history.enroll(file, name);
+        return { name: reference.name, created_at: reference.created_at, embedding_model_name: reference.speaker.model_name, embedding_model_version: reference.speaker.model_version };
+      },
+      deleteReference: name => history.deleteReference(name),
+      similarityTrajectory: async reference => history.trajectory((await store.listSessions()).map(session => session.id), reference),
+    },
     metadata: async (config, preferences) => {
       const reports = (await store.listSessions()).slice(0, 100).map(session => session.result);
       return withRuntime(runtime => runtime.practice(reports, config, preferences));
