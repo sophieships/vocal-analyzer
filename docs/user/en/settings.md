@@ -67,8 +67,8 @@ show this section.
 - **Whisper model** — the model size used for transcription. Larger models
   are more accurate but slower on CPU.
 
-Transcription powers word segments, sibilant word-gating, and the vowel
-panels; see [Sibilants](/docs/sibilants).
+Transcription powers word segments and sibilant word-gating; see
+[Sibilants](/docs/sibilants).
 
 ## Remote access
 

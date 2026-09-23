@@ -22,13 +22,15 @@ end. For the *what do the numbers mean?* version, see
     <http://localhost:8642>. The `make sync && make dev-serve` path works
     too if you prefer `uv` directly; the `web` extra includes the
     WebSocket runtime needed for live microphone feedback.
-- A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif`, prepared per
+- A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif` (other formats,
+  such as `.flac` or `.m4a`, are not accepted), prepared per
   [Recording tips](/docs/recording-tips).
 
 ## Step 1 — upload a recording
 
-Click **Upload Audio** in the header (or drag a file onto the page). In
-the installed app the upload limit is 500 MB; most speech recordings are
+Click **Upload recordings** on Home or **Upload audio file** in Studio,
+or drop a file on Home's **Drop recordings to analyze** area. In the
+installed app the upload limit is 500 MB; most speech recordings are
 well under 5 MB.
 
 A progress bar shows the status:

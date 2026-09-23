@@ -70,21 +70,29 @@ lower the input gain.
   vowels. A short paragraph from a book or a description of your day
   works well.
 
-## Uploading vs in-app recording
+## Uploading or recording in the app
 
-Vocal Analyzer accepts uploads via the **Upload Audio** button in the
-header and supports `.wav`, `.mp3`, `.aiff`, `.aif`, and several other
-formats. The installed app accepts uploads up to 500 MB, but most voice
-recordings are well under 5 MB.
+Both versions accept `.wav`, `.mp3`, `.aiff`, and `.aif` files. Upload
+them with **Upload recordings** on Home (or drop them on its **Drop
+recordings to analyze** area), or with **Upload audio file** in Studio.
+Other formats, such as `.flac` or `.m4a`, are not accepted; convert them
+to WAV first. The installed app accepts uploads up to 500 MB, but most
+voice recordings are well under 5 MB.
 
-In-app recording is not part of the current web UI — use whatever
-recorder you prefer (QuickTime, Voice Memos, Audacity, OBS, etc.) and
-then upload the resulting file.
+You can also record in the app, from your browser's microphone, in both
+versions. On the [Practice](/docs/practice) page, press **Start**, speak,
+and press **Stop**. **Save to practice log** keeps the take, analyzes it
+like an uploaded recording, and adds it to your recordings on Home;
+**Discard** throws it away. See
+[Live microphone preview](/docs/realtime) for microphone requirements
+and how the live numbers differ from the saved analysis.
 
-> **Note:** Prefer lossless formats (`.wav`, `.flac`) over lossy
-> formats (`.mp3`, `.m4a`) when possible. Lossy compression discards
-> high-frequency detail that sibilant and voice-quality metrics rely
-> on. The dashboard will still produce a result from an MP3, but the
+An external recorder (QuickTime, Voice Memos, Audacity, OBS, etc.) works
+too; save the file as WAV and upload it.
+
+> **Note:** Prefer an uncompressed format (`.wav` or `.aiff`) over
+> `.mp3` when possible. Lossy compression discards high-frequency detail
+> that sibilant and voice-quality metrics rely on. The dashboard will still produce a result from an MP3, but the
 > voice-quality ladder (see [Voice quality](/docs/voice-quality)) may
 > sit one rung lower than on an equivalent WAV.
 

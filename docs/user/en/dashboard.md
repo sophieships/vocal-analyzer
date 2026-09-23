@@ -127,8 +127,12 @@ recording, whereas the evidence dot describes the metric's broader support.
 
 ## Vowel panels
 
-When transcription found enough vowels, two panels render from the
-per-vowel data:
+When the analysis found vowels of enough distinct classes, two panels
+render from the per-vowel data. Vowels are found from the recording's
+sound (intensity peaks, voicing and stable formants), so these panels
+work without transcription, including in the browser version. In the
+installed app, aligned vowel intervals are used instead when phone
+alignment is available.
 
 - **Vowel space · F1 × F2** — a scatter of vowel clusters (u/o/a/e/i/ə)
   with labelled medians; wider spread means more articulation.

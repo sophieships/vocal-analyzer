@@ -135,9 +135,9 @@ variable. But systematic, large jumps usually point to one of:
 - **Spectrum bars empty:** the analysis did not produce valid pitch
   or dispersion values. Check for "unavailable" confidence and the
   reason codes listed above.
-- **Vowel space / per-vowel cards hidden:** vowel timing did not find
-  enough distinct classes, or the transcript/alignment layer needed for
-  timing was unavailable. These cards hide silently when empty rather
+- **Vowel space / per-vowel cards hidden:** vowel detection did not
+  find vowels of enough distinct classes, often because the recording is
+  short, quiet or has little varied speech. These cards hide silently when empty rather
   than showing a placeholder.
 - **History sidebar empty:** in the browser version, check that you
   opened the same web address as before (storage belongs to one
