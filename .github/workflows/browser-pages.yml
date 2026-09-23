@@ -50,7 +50,7 @@ jobs:
       - name: Require successful runtime evidence from this commit
         run: |
           [[ "$RUNTIME_RUN_ID" =~ ^[0-9]+$ ]]
-          gh run view "$RUNTIME_RUN_ID" --json conclusion,event,headSha,workflowName > "$RUNNER_TEMP/runtime-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUNTIME_RUN_ID" > "$RUNNER_TEMP/runtime-run.json"
           node --input-type=module -e '
             import fs from "node:fs";
             import assert from "node:assert/strict";
@@ -58,8 +58,10 @@ jobs:
             assert.equal(run.conclusion, "success");
             // Pull-request runs reuse a cached compiled runtime; releases use a clean build.
             assert.equal(run.event, "workflow_dispatch");
-            assert.equal(run.headSha, process.env.GITHUB_SHA);
-            assert.equal(run.workflowName, "Browser acoustic runtime");'
+            assert.equal(run.head_sha, process.env.GITHUB_SHA);
+            // The workflow file identifies the run. Until the file is on the default branch,
+            // GitHub gives its path as the workflow name, so the name cannot be compared.
+            assert.equal(run.path, ".github/workflows/browser-runtime.yml");'
           gh run download "$RUNTIME_RUN_ID" --name "browser-runtime-$GITHUB_SHA" --dir "$RUNNER_TEMP/runtime-artifact"
       - name: Require the passed browser release gate in Chromium, Firefox and WebKit
         run: |
