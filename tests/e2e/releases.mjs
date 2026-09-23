@@ -4,13 +4,16 @@ import { expect } from '@playwright/test';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
-import { assemble, writeRuntimeFixture } from './release-fixture.mjs';
+import { assemble, writeRuntimeCopy, writeRuntimeFixture } from './release-fixture.mjs';
 
-// Assembles a release from the build that global-setup made, with its own fixture runtime.
-export async function assembleRelease(runtimeOptions, { app = process.env.E2E_APP_DIR, previous, revoke } = {}) {
+// Assembles a release from the build that global-setup made. Its runtime is a fixture made with
+// `runtimeOptions`, or, with `runtimeSource`, a copy of that distribution under
+// `runtimeOptions.runtimeId`.
+export async function assembleRelease(runtimeOptions, { app = process.env.E2E_APP_DIR, previous, revoke, runtimeSource } = {}) {
   const directory = await mkdtemp(resolve(process.env.E2E_WORK_DIR, 'release-'));
   const paths = { app, docs: process.env.E2E_DOCS_DIR, runtime: resolve(directory, 'runtime'), output: resolve(directory, 'release'), previous, revoke };
-  await writeRuntimeFixture(paths.runtime, runtimeOptions);
+  if (runtimeSource) await writeRuntimeCopy(runtimeSource, paths.runtime, runtimeOptions.runtimeId);
+  else await writeRuntimeFixture(paths.runtime, runtimeOptions);
   const assembled = assemble(paths);
   if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
   return readRelease(paths.output);

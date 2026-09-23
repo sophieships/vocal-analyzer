@@ -119,6 +119,10 @@ web-e2e-install: ## Install the Playwright browsers that web-e2e uses
 web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E2E_ARGS=--project=chromium)
 	node_modules/.bin/playwright test -c tests/e2e $(E2E_ARGS)
 
+.PHONY: web-e2e-runtime
+web-e2e-runtime: ## Product checks with the real acoustic runtime in Chromium and Firefox (E2E_RUNTIME_DIR=distribution or E2E_RELEASE=assembled release)
+	node_modules/.bin/playwright test -c tests/e2e/runtime $(E2E_ARGS)
+
 .PHONY: web-dev
 web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev
