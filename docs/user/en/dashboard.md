@@ -94,9 +94,9 @@ A canvas plots your **pitch** (amber) and **resonance / formant dispersion**
 bands shaded. A **Phrase / Full** control zooms between a moving phrase
 window and the whole recording. Click to seek; the player follows.
 
-When a transcript is available, a synced **transcript** strip renders below
-the timeline, with phrase-consistency chips highlighting how steady each
-phrase was.
+When a transcript is available (installed app only), a synced
+**transcript** strip renders below the timeline, with phrase-consistency
+chips highlighting how steady each phrase was.
 
 ## Metric patch-bays
 
@@ -127,8 +127,12 @@ recording, whereas the evidence dot describes the metric's broader support.
 
 ## Vowel panels
 
-When transcription found enough vowels, two panels render from the
-per-vowel data:
+When the analysis found vowels of enough distinct classes, two panels
+render from the per-vowel data. Vowels are found from the recording's
+sound (intensity peaks, voicing and stable formants), so these panels
+work without transcription, including in the browser version. In the
+installed app, aligned vowel intervals are used instead when phone
+alignment is available.
 
 - **Vowel space · F1 × F2** — a scatter of vowel clusters (u/o/a/e/i/ə)
   with labelled medians; wider spread means more articulation.
@@ -140,14 +144,6 @@ failure clears them rather than showing the previous take's chart.
 
 Benchmark continuity is anchored to **whole-recording** formant mode; the
 per-vowel view is additive. See [Methodology](/docs/methodology).
-
-## Live microphone in Studio
-
-Studio also hosts a **Live Microphone** panel for a quick previewed take.
-Its previews, Stop/Discard behaviour, and how the final report differs from
-the live numbers are covered in [Live microphone preview](/docs/realtime).
-For a coached, structured practice session use the [Practice](/docs/practice)
-surface instead.
 
 ## Measurement warnings
 

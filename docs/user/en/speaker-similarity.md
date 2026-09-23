@@ -14,6 +14,10 @@ reference, according to a neural speaker-embedding model?" — not
 speaker verification, not a judgement of the voice, and not a
 substitute for the acoustic measures on the rest of the dashboard.
 
+> **Note:** Speaker similarity is available only in the installed app.
+> The browser version does not include it yet, so the tile, reference
+> controls and Home similarity chart do not appear there.
+
 > **Caveat:** Speaker-similarity confidence is capped at **moderate**
 > even in ideal conditions. Embedding models are sensitive to room
 > acoustics, mic, and prosody; a cosine-similarity swing of ±0.05

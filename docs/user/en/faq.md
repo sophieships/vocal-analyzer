@@ -80,11 +80,18 @@ Bad comparisons:
 
 ### Is my audio uploaded anywhere?
 
-No. Vocal Analyzer is designed for offline, local use. The web UI
-runs on your machine (`make up` or `make dev-serve`); uploads go to a
-local temporary directory; sessions persist under your local
-platform-data directory. No network calls leave your machine during
-analysis.
+No. Analysis runs on your own device in both versions.
+
+- **In the browser version**, the analysis runs inside your browser, and
+  recordings and results are stored in that browser's storage for the
+  site. The app downloads its own software from the site but does not
+  send your recordings, results or settings to it.
+- **In the installed app**, the web UI runs on your machine (`make up` or
+  `make dev-serve`); uploads go to a local temporary directory; sessions
+  persist under your local platform-data directory. No network calls
+  leave your machine during analysis.
+
+See [Storage and privacy](/docs/storage-privacy).
 
 ### Does this tool know what gender I am?
 
