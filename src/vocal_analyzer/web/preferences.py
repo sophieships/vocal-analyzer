@@ -23,6 +23,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
+from typing import Any, Literal, get_args
 
 from platformdirs import user_config_dir
 
@@ -36,30 +37,37 @@ PREFERENCES_FILENAME = "preferences.json"
 SCHEMA_VERSION = 2
 
 # Display-preference vocabularies. Kept here (not in the DTO) so the store is
-# self-validating regardless of which entry point writes it.
-RESONANCE_UNITS = ("dispersion_hz", "vtl_cm")
-TIMELINE_ZOOMS = ("phrase", "full")
-DEFAULT_RESONANCE_UNIT = "dispersion_hz"
-DEFAULT_TIMELINE_ZOOM = "phrase"  # decision #11: Phrase is the default; Full is a toggle
+# self-validating regardless of which entry point writes it. The Literal types
+# also reach the browser as enums in the exported application schema.
+ResonanceUnit = Literal["dispersion_hz", "vtl_cm"]
+TimelineZoom = Literal["phrase", "full"]
+RESONANCE_UNITS: tuple[ResonanceUnit, ...] = get_args(ResonanceUnit)
+TIMELINE_ZOOMS: tuple[TimelineZoom, ...] = get_args(TimelineZoom)
+DEFAULT_RESONANCE_UNIT: ResonanceUnit = "dispersion_hz"
+# decision #11: Phrase is the default; Full is a toggle
+DEFAULT_TIMELINE_ZOOM: TimelineZoom = "phrase"
 
 # Surfaces that may carry a saved layout. The catalog (ui_catalog.py) is the
 # authority on legal block ids per surface; this is only the set of valid keys.
-LAYOUT_SURFACES = ("home", "studio", "practice")
+LayoutSurface = Literal["home", "studio", "practice"]
+LAYOUT_SURFACES: tuple[LayoutSurface, ...] = get_args(LayoutSurface)
 
 # Per-surface gender-coding override: "inherit" follows the global
 # config.toml show_classification default; "on"/"off" pin that surface until
 # the user changes the global default again (Settings resets overrides so a
 # global change visibly applies everywhere).
-GENDER_CODING_MODES = ("inherit", "on", "off")
-DEFAULT_GENDER_CODING = "inherit"
+GenderCoding = Literal["inherit", "on", "off"]
+GENDER_CODING_MODES: tuple[GenderCoding, ...] = get_args(GenderCoding)
+DEFAULT_GENDER_CODING: GenderCoding = "inherit"
 
 # Self-controlled feedback fading on the Practice surface: "guide" shows the
 # live gauges, "glance" dims them (hover-to-peek), "blind" hides them for an
 # ear-first take. Practice-only in meaning, but stored on the shared
 # SurfaceDisplayPrefs so the field is uniform across surfaces (other surfaces
 # simply never read it). Default "guide" keeps today's always-on behaviour.
-FEEDBACK_MODES = ("guide", "glance", "blind")
-DEFAULT_FEEDBACK_MODE = "guide"
+FeedbackMode = Literal["guide", "glance", "blind"]
+FEEDBACK_MODES: tuple[FeedbackMode, ...] = get_args(FeedbackMode)
+DEFAULT_FEEDBACK_MODE: FeedbackMode = "guide"
 
 
 @dataclass(frozen=True)
@@ -133,8 +141,8 @@ class LayoutBlock:
 class DisplayPrefs:
     """Display-only preferences (resonance unit + default timeline zoom)."""
 
-    resonance_unit: str = DEFAULT_RESONANCE_UNIT
-    default_timeline_zoom: str = DEFAULT_TIMELINE_ZOOM
+    resonance_unit: ResonanceUnit = DEFAULT_RESONANCE_UNIT
+    default_timeline_zoom: TimelineZoom = DEFAULT_TIMELINE_ZOOM
 
     def __post_init__(self) -> None:
         if self.resonance_unit not in RESONANCE_UNITS:
@@ -163,8 +171,8 @@ class SurfaceDisplayPrefs:
     means "no exception here — follow the global default".
     """
 
-    gender_coding: str = DEFAULT_GENDER_CODING
-    feedback_mode: str = DEFAULT_FEEDBACK_MODE
+    gender_coding: GenderCoding = DEFAULT_GENDER_CODING
+    feedback_mode: FeedbackMode = DEFAULT_FEEDBACK_MODE
 
     def __post_init__(self) -> None:
         if self.gender_coding not in GENDER_CODING_MODES:
@@ -468,7 +476,9 @@ def apply_patch(
                 raise ValueError(
                     f"Unknown display field(s): {', '.join(sorted(unknown))}."
                 )
-            new_display = DisplayPrefs(**{**current.display.to_dict(), **dict(display)})
+            # The patch values are unchecked strings; __post_init__ validates them.
+            fields: dict[str, Any] = {**current.display.to_dict(), **dict(display)}
+            new_display = DisplayPrefs(**fields)
 
     new_surface_display = dict(current.surface_display)
     if surface_display is not None:
@@ -485,7 +495,7 @@ def apply_patch(
                         f"{', '.join(sorted(unknown))}."
                     )
                 base = new_surface_display.get(surface, SurfaceDisplayPrefs())
-                merged = {**base.to_dict(), **dict(sd)}
+                merged: dict[str, Any] = {**base.to_dict(), **dict(sd)}
                 new_surface_display[surface] = SurfaceDisplayPrefs(**merged)
 
     return Preferences(
