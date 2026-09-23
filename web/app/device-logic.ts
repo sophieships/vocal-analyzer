@@ -43,7 +43,7 @@ export function otherPackageHelp(manifest: PackageManifest | null): string {
   const frees = formatBytes(packageSizes(manifest).unpacked);
   return 'runtime_id' in manifest
     ? `This version of Vocal Analyzer no longer uses this runtime. Removing it frees ${frees}.`
-    : `Removing this package frees ${frees}. Features that use it are unavailable until it is installed again.`;
+    : `Removing this package frees ${frees}. This version of Vocal Analyzer cannot install it again.`;
 }
 
 export function damagedPackageText(): string {

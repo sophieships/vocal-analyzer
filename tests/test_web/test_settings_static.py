@@ -187,6 +187,8 @@ async function driveDevice(window, scenario, device, log) {
     runtimeHelp: help(RUNTIME_ID),
     runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
   };
+  out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
+    .filter((b) => !b.hidden).map((b) => b.textContent);
   button(entry(MODEL_ID), 'Remove package').click();
   await settle(24);
   out.modelEntryPresent = !!entry(MODEL_ID);
@@ -696,6 +698,8 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
     )
     assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
+    # This release publishes no model packages, so an installed one can only be removed.
+    assert device["modelButtons"] == ["Remove package"]
     assert device["modelEntryPresent"] is False
     assert backend_selector["browser_device"]["deviceLog"]["removedPackages"] == [
         "runtime-1",

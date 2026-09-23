@@ -5,7 +5,8 @@ import { registerPackageWorker } from './register';
 
 export interface PackageControlsOptions {
   id: string;
-  manifestUrl: string;
+  /** Where to install the package from. Without it only Remove is offered. */
+  manifestUrl?: string;
   expectedManifestSha256?: string;
   title: string;
   installer?: PackageInstaller;
@@ -31,6 +32,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   actions.append(install, cancel, remove);
   section.append(heading, status, progress, actions);
   let controller: AbortController | undefined;
+  const { manifestUrl } = options;
 
   const showProgress = (value: InstallProgress) => {
     progress.hidden = value.state === 'installed';
@@ -50,13 +52,14 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
       status.textContent = damagedPackageText();
       return;
     }
-    install.hidden = Boolean(installed);
+    install.hidden = Boolean(installed) || !manifestUrl;
     remove.hidden = !installed;
-    if (!installed) { status.textContent = 'Ready to install'; return; }
+    if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
     const { download, unpacked } = packageSizes(installed.manifest);
     status.textContent = `Installed · ${formatBytes(download)} download · ${formatBytes(unpacked)} of files on this device`;
   };
   install.addEventListener('click', () => {
+    if (!manifestUrl) return;
     controller = new AbortController();
     install.disabled = true;
     cancel.hidden = false;
@@ -64,7 +67,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
     void (async () => {
       try {
         await registerPackageWorker();
-        await installer.install(options.manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
+        await installer.install(manifestUrl, { packageId: options.id, signal: controller!.signal, expectedManifestSha256: options.expectedManifestSha256, onProgress: showProgress });
         await refresh();
         options.onChange?.();
       } catch (error) {

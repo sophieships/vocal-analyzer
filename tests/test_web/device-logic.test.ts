@@ -26,9 +26,9 @@ test('sizes are reported in decimal units with the unpacked size of the runtime 
   assert.match(L.runtimeHelp(null), /downloads the first time you analyze a recording/);
 });
 
-test('packages other than the current runtime say what removal frees and what stops working', () => {
+test('packages other than the current runtime say what removal frees and that they cannot be installed again', () => {
   assert.equal(L.packageTitle('speaker@2', model), 'Model package speaker (version 2)');
-  assert.match(L.otherPackageHelp(model), /frees 26 MB\. Features that use it are unavailable/);
+  assert.match(L.otherPackageHelp(model), /frees 26 MB\. This version of Vocal Analyzer cannot install it again\./);
   assert.equal(L.packageTitle('runtime-0', runtime), 'Previous analysis runtime');
   assert.match(L.otherPackageHelp(runtime), /no longer uses this runtime\. Removing it frees 25 MB/);
   assert.equal(L.packageTitle('speaker@1', null), 'Damaged package speaker@1');

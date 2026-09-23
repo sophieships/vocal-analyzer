@@ -468,11 +468,14 @@ function renderPackages() {
         el("a", { class: "underline underline-offset-2", text: "Notices", attrs: { href: release.noticesUrl } }),
       ] }),
     ] }));
+    // Other packages are offered for removal only: an earlier release's runtime is not used
+    // again, and this release publishes no model packages (speaker similarity is not in the
+    // browser version yet).
     installed.filter(function (item) { return item.id !== release.runtimeId; }).forEach(function (item) {
       const manifest = item instanceof PackageDamagedError ? null : item.manifest;
       deviceUi.packages.appendChild(el("div", { attrs: { "data-package": item.id }, children: [
-        createPackageControls({ id: item.id, manifestUrl: item instanceof PackageDamagedError ? "" : item.manifestUrl,
-          title: DL.packageTitle(item.id, manifest), installer: operations.packages, onChange: changed }),
+        createPackageControls({ id: item.id, title: DL.packageTitle(item.id, manifest),
+          installer: operations.packages, onChange: changed }),
         el("p", { class: "set-help", text: DL.otherPackageHelp(manifest) }),
       ] }));
     });

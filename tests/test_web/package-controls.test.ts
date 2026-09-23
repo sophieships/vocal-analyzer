@@ -69,3 +69,19 @@ test('removal waits only for the analysis or live recording that holds the packa
   assert.equal(status.textContent, 'Ready to install');
   assert.equal(changes, 1);
 });
+
+test('a package without an install source offers removal only', async t => {
+  const document = page(t);
+  const { installer, id } = await installedPackage(t);
+  const { createPackageControls } = await import('../../web/app/packages/controls');
+  const controls = createPackageControls({ id, title: 'Model package runtime-model (version 1)', installer });
+  document.body.append(controls);
+  await settle();
+  const visible = () => [...controls.querySelectorAll('button')].filter(button => !button.hidden).map(button => button.textContent);
+  assert.deepEqual(visible(), ['Remove package']);
+  [...controls.querySelectorAll('button')].find(button => button.textContent === 'Remove package')!.click();
+  await settle();
+  assert.equal(await installer.status(id), null);
+  assert.deepEqual(visible(), []);
+  assert.equal(controls.querySelector('p[role=status]')!.textContent, 'Removed');
+});
