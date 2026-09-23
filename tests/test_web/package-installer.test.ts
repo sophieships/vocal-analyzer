@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
+import { PackageDamagedError, PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
 import { packageCache } from '../../web/app/packages/cache';
 import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
 import { memoryCacheStorage } from './browser-cache-fixture';
@@ -63,7 +63,11 @@ test('pinned installed manifests can be reused after an offline reload', async t
   await installer.install(remote, options);
   globalThis.fetch = async () => { throw new Error('Airplane mode'); };
   assert.equal((await installer.install(remote, options)).id, options.packageId);
+  // A release naming other manifest bytes needs a download, and a failed one keeps the package.
+  await assert.rejects(installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }), /Airplane mode/);
+  server(t);
   await assert.rejects(installer.install(remote, { ...options, expectedManifestSha256: '0'.repeat(64) }), /integrity/);
+  assert.equal((await installer.status(options.packageId))?.manifestSha256, options.expectedManifestSha256);
 });
 
 test('corrupt and interrupted downloads never publish an installed package', async t => {
@@ -91,7 +95,9 @@ test('corrupted cache is detected and a retry repairs the package', async t => {
   const installed = await installer.install(remote);
   const cache = await env.caches.open(packageCache(installed.id));
   await cache.put(new URL('model.bin', installed.manifestUrl), new Response('corruption'));
-  assert.equal(await installer.status(installed.id), null);
+  await assert.rejects(installer.status(installed.id), PackageDamagedError);
+  await assert.rejects(installer.acquire(installed.id), PackageDamagedError);
+  assert.deepEqual((await installer.list()).map(entry => [entry.id, entry instanceof PackageDamagedError]), [[installed.id, true]]);
   await installer.install(remote);
   const lease = await installer.acquire(installed.id);
   assert.deepEqual(await lease.readAsset('model.bin'), contents);
@@ -118,6 +124,59 @@ test('an immutable package identity rejects different contents', async t => {
   globalThis.fetch = async () => new Response(JSON.stringify({ ...manifest, versions: { model: 'changed' } }));
   await assert.rejects(installer.install(remote), /different contents/);
   assert.ok(await installer.status('voice-model@1'));
+});
+
+function runtimeManifest(id: string, application: string) {
+  const file = (path: string, value: string) => ({ path, size_bytes: Buffer.byteLength(value), sha256: createHash('sha256').update(value).digest('hex') });
+  const files: Record<string, string> = { 'pyodide/pyodide.asm.wasm': 'wasm', 'wheel.whl': 'wheel', 'application.zip': application };
+  const value = {
+    schema_version: 1, runtime_id: id, versions: { pyodide: '1' },
+    pyodide: { index_url: 'pyodide/', files: [file('pyodide/pyodide.asm.wasm', 'wasm')] }, parselmouth: file('wheel.whl', 'wheel'),
+    application: { ...file('application.zip', application), source_revision: 'revision', worker_protocol_version: 1 },
+    source: file('source.tar.gz', 'source'), build_record: file('build-record.json', '{}'),
+  };
+  const bytes = JSON.stringify(value);
+  return { bytes, files, sha256: createHash('sha256').update(bytes).digest('hex'), url: `https://app.test/runtime/${id}-${application}/manifest.json` };
+}
+
+function serveRuntimes(t: { after(fn: () => void): void }, ...runtimes: ReturnType<typeof runtimeManifest>[]) {
+  const original = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = String(input);
+    const runtime = runtimes.find(item => url.startsWith(item.url.replace('manifest.json', '')))!;
+    return new Response(url === runtime.url ? runtime.bytes : runtime.files[url.slice(runtime.url.length - 'manifest.json'.length)]);
+  };
+  t.after(() => { globalThis.fetch = original; });
+}
+
+test('a release replaces an installed runtime that reused its identity with other contents', async t => {
+  const previous = runtimeManifest('runtime', 'first');
+  const current = runtimeManifest('runtime', 'second');
+  serveRuntimes(t, previous, current);
+  const installer = new PackageInstaller(environment());
+  await installer.install(previous.url, { packageId: 'runtime', expectedManifestSha256: previous.sha256 });
+  const replaced = await installer.install(current.url, { packageId: 'runtime', expectedManifestSha256: current.sha256 });
+  assert.equal(replaced.manifestSha256, current.sha256);
+  const lease = await installer.acquire('runtime');
+  assert.deepEqual(new TextDecoder().decode(await lease.readAsset('application.zip')), 'second');
+  lease.release();
+});
+
+test('old runtimes are removed once unused; the current runtime and models stay', async t => {
+  const old = runtimeManifest('runtime-old', 'old');
+  const held = runtimeManifest('runtime-held', 'held');
+  const current = runtimeManifest('runtime-current', 'current');
+  serveRuntimes(t, old, held, current);
+  const installer = new PackageInstaller(environment());
+  for (const runtime of [old, held, current]) await installer.install(runtime.url);
+  globalThis.fetch = async input => String(input).endsWith('manifest.json') ? new Response(JSON.stringify(manifest)) : new Response(contents);
+  await installer.install(remote);
+  const lease = await installer.acquire('runtime-held');
+  assert.deepEqual(await installer.removeUnusedRuntimes('runtime-current'), ['runtime-old']);
+  lease.release();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await installer.removeUnusedRuntimes('runtime-current'), ['runtime-held']);
+  assert.deepEqual((await installer.list()).map(entry => entry.id).sort(), ['runtime-current', 'voice-model@1']);
 });
 
 test('manifest validation rejects unsafe paths and allocation sizes', () => {
