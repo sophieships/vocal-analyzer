@@ -1,32 +1,53 @@
 # Praat browser report proof
 
-The shared production acoustic pipeline runs in a real Chromium Web Worker using
-our source-built Parselmouth 0.4.7 / Praat 6.1.38 runtime. Python 3.13.2 and NumPy
-2.2.5 match the native oracle. Pyodide 0.29.5 loads entirely from local static assets.
+The browser application's acoustic entry point, `browser_entry.analyze_json`
+(`web/browser-runtime/browser_entry.py`), runs in a real browser Web Worker using
+our source-built Parselmouth 0.4.7 / Praat 6.1.38 runtime, and natively on a
+matched oracle. Python 3.13.2 and NumPy 2.2.5 match the native oracle. Pyodide
+0.29.5 loads entirely from local static assets. The worker loads `browser_entry`
+from the runtime's `application.zip`, as the application does.
+
+For each fixture, `report.py` builds the request that the application's acoustic
+worker (`web/app/worker/acoustic.worker.ts`) sends: the default configuration,
+preferences and analysis settings from `web/app/application/catalog.json`, the
+fixture's overrides of settings a user can change, and no installed speaker model.
+The entry point decodes the file with `load_audio`, resolves the settings with
+`resolve_analysis_config` and returns the report or an `INVALID_AUDIO` error.
 The acoustic report includes metrics, evidence, summaries, timelines, acoustic
-vowel regions, charts, settings and method provenance. Optional inference and the
-product's storage/job lifecycle have separate integration gates.
+vowel regions, charts, settings and method provenance.
+
+## Fixtures
+
+`fixtures.py` writes the fixture files and `fixtures.json`, the case manifest:
+
+- the public-domain CMU SLT speech recording as 16-bit WAV, committed mono and
+  stereo 44.1 kHz MP3 encodings (`spikes/fixtures/README.md`), and 24-bit
+  WAVE_FORMAT_EXTENSIBLE WAV, float32 (WAVE_FORMAT_IEEE_FLOAT) WAV and AIFF
+  written from it;
+- generated 80–350 Hz vowels, stereo 44.1 kHz and 48 kHz audio, noise,
+  alternating voicing and clipping;
+- a 0.25 s recording and silence, which the entry point must reject with
+  `INVALID_AUDIO`;
+- speech with fixed pitch range, fixed formant ceiling, whole-recording and
+  per-vowel formant modes, and a 48 kHz vowel with a narrower pitch range.
+
+`suite.py` requires finite pitch, HNR, CPPS, jitter and shimmer and nonempty
+pitch, formant and intensity tracks for every completed case, and a repeated
+analysis of the speech recording must reproduce its timeline in the same
+interpreter. Six binding probes (`web/browser-runtime/operations.py`) cover array
+ownership, stereo/resampling, direct and command dispatch,
+CPPS/spectrum/perturbation, WAV/AIFF/FLAC roundtrips, and exception recovery.
 
 ## Recorded evidence
 
-The September 22, 2026 run used Chrome 153 on macOS ARM64. Exact artifact hashes,
-versions, binding results, loading observations and request inventory are in
-[provenance.json](provenance.json); native/browser comparisons are in
-[evidence.json](evidence.json).
+[provenance.json](provenance.json) and [evidence.json](evidence.json) record
+the September 22, 2026 run of the first version of this harness, which called
+Parselmouth directly rather than the entry point, on five fixtures with Chrome
+153 on macOS ARM64. Current evidence comes from the **Browser acoustic runtime**
+workflow's artifact (see
+[browser release validation](../../docs/deploy/browser-release-validation.md)).
 
-The public-domain CMU SLT speech fixture, generated 120 Hz vowel, stereo 44.1 kHz
-250 Hz vowel, silence rejection, and repeated speech report all pass. Six binding
-probes cover array ownership, stereo/resampling, direct and command dispatch,
-CPPS/spectrum/perturbation, WAV/AIFF/FLAC roundtrips, and exception recovery.
-MP3 decoding requires additional format coverage.
-
-All aggregate metrics satisfy the existing benchmark tolerances. Pitch, intensity
-and waveform serialized tracks match exactly on these fixtures. Report evidence,
-warnings, summary, settings, method versions, frame counts and missingness match.
-Speech CPPS differs by 0.01 dB, per-vowel aggregate F3 by 0.1 Hz, and serialized
-speech formant values by up to 15.6 Hz. Displayed values reflect these differences.
-
-The native oracle for this run was arm64 macOS. [The numerical
+The native oracle for that run was arm64 macOS. [The numerical
 investigation](numerics/REPORT.md) reproduced native arm64 FMA versus WASM
 separate multiply/add frame times. Native x86_64 matches the WASM build exactly
 on the parity fixtures ([#595](https://github.com/sophieships/vocal-analyzer/issues/595)). Last-bit time differences move selected
@@ -55,18 +76,20 @@ uv venv --python 3.13.2 /tmp/vocal-native-oracle
 uv pip install --python /tmp/vocal-native-oracle/bin/python numpy==2.2.5 praat-parselmouth==0.4.7 platformdirs==4.11.12
 export VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-praat-proof/data
 export VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-praat-proof/config
-export PYTHONPATH=src:.
+export PYTHONPATH=src:.:web/browser-runtime
 /tmp/vocal-native-oracle/bin/python spikes/praat_browser/prepare.py /tmp/vocal-praat-proof/site --runtime-dir /tmp/vocal-wasm-build/distribution
 /tmp/vocal-native-oracle/bin/python spikes/praat_browser/suite.py /tmp/vocal-praat-proof/site > /tmp/vocal-praat-proof/native.json
-node spikes/praat_browser/run.cjs /tmp/vocal-praat-proof/site /tmp/vocal-praat-proof/browser /path/to/chromium
-/tmp/vocal-native-oracle/bin/python spikes/praat_browser/compare.py /tmp/vocal-praat-proof/native.json /tmp/vocal-praat-proof/browser/browser.json > /tmp/vocal-praat-proof/comparison.json
+/tmp/vocal-native-oracle/bin/python spikes/praat_browser/matrix.py /tmp/vocal-praat-proof/site /tmp/vocal-praat-proof/native.json /tmp/vocal-praat-proof/matrix --browser chromium --browser firefox --browser webkit
 ```
 
-The runner needs Node's Playwright package (set `NODE_PATH` if installed outside
-the checkout) and a Chromium executable. It starts a loopback static server,
-saves result JSON, request inventory and screenshots, and closes both processes.
-Generated runtime binaries, reports and logs stay outside Git. CI runs the same
-source build and fixture gate and preserves its artifacts.
+`web/browser-runtime` on `PYTHONPATH` gives the native oracle the same
+`browser_entry` module that `application.zip` carries. `matrix.py` runs
+`run.cjs` and `compare.py` for each engine. The runner needs Node's Playwright
+package (set `NODE_PATH` if installed outside the checkout) and its browsers. It
+starts a loopback static server, saves result JSON, request inventory and
+screenshots, and closes both processes. Generated runtime binaries, reports and
+logs stay outside Git. CI runs the same source build and fixture gate and
+preserves its artifacts.
 
 ## Release boundaries
 
@@ -76,13 +99,18 @@ differences revealed macOS logical/resolved path aliases escaping compiler path
 normalization; the recipe now maps both aliases. Byte identity must be checked on
 corrected builds before claiming reproducible binary outputs.
 
-Cross-browser and physical-device coverage, longer recordings, interruption,
+Physical-device coverage, longer recordings, interruption,
 cancellation, storage, offline installation and optional inference extend this
 proof as their owning product issues land. The comparator rejects mismatched
 versions, aggregate regressions, structural/missingness differences, and changed
 displayed metrics, evidence, warnings, summaries, settings or method versions. It
 also rejects a native oracle that does not run on the reference architecture declared
 in `web/browser-runtime/runtime.lock.json`, so a comparison run on an arm64 Mac
-records its deltas but fails. Its output's `gate` object records the result, the
-failures and the oracle's architecture and versions. Raw-track deltas remain
+records its deltas but fails, and it rejects a runtime whose `application.zip` was
+not built from the commit the harness ran on, or a checkout with uncommitted changes
+to tracked files. Its output's `gate` object records the result, the failures, the
+commit, the runtime (`runtime_id`, the SHA-256 of the runtime's `manifest.json` that
+names it in a Pages release, and the `application.zip` hash), the oracle's
+architecture and versions, and the browser's name, version and host architecture.
+`matrix.json` records each engine's gate and whether all passed. Raw-track deltas remain
 visible evidence for the scientific release gate.

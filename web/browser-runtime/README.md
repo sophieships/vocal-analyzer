@@ -100,11 +100,12 @@ from its pinned source on each clean build. A wheel with another ABI is rejected
 
 ## Validation boundary
 
-The CI fixture gate exercises production report paths in a real Chromium worker
-and compares them with a native oracle on the reference architecture declared in
-`runtime.lock.json`.
+The CI fixture gate runs `browser_entry.analyze_json` in a real browser worker
+and compares its reports with a native oracle on the reference architecture
+declared in `runtime.lock.json`. Pull-request runs use Chromium; manual runs, which
+the Pages release requires, use Chromium, Firefox and WebKit.
 The operation inventory, missingness/error checks, timings, memory observations
-and acoustic comparison live in `spikes/praat_browser`. Cross-browser support,
+and acoustic comparison live in `spikes/praat_browser`. Physical-device support,
 mobile memory limits and broader acoustic parity remain release gates in #581.
 
 `operations.py FIXTURE.wav` runs focused direct-binding, command-dispatch,
