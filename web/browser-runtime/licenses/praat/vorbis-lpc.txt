@@ -1,0 +1,34 @@
+Linear prediction code by Jutta Degener and Carsten Bormann in libvorbis as bundled in
+Praat 6.1.38 (praat/external/vorbis/vorbis_lpc.cpp). The rest of libvorbis and libogg is covered
+by praat/external/vorbis/COPYING. Extracted verbatim from praat-parselmouth 0.4.7.
+
+--- praat/external/vorbis/vorbis_lpc.cpp, lines 17-43 (Praat 6.1.38 in praat-parselmouth 0.4.7)
+
+/* Some of these routines (autocorrelator, LPC coefficient estimator)
+   are derived from code written by Jutta Degener and Carsten Bormann;
+   thus we include their copyright below.  The entirety of this file
+   is freely redistributable on the condition that both of these
+   copyright notices are preserved without modification.  */
+
+/* Preserved Copyright: *********************************************/
+
+/* Copyright 1992, 1993, 1994 by Jutta Degener and Carsten Bormann,
+Technische Universita"t Berlin
+
+Any use of this software is permitted provided that this notice is not
+removed and that neither the authors nor the Technische Universita"t
+Berlin are deemed to have made any representations as to the
+suitability of this software for any purpose nor are held responsible
+for any defects of this software. THERE IS ABSOLUTELY NO WARRANTY FOR
+THIS SOFTWARE.
+
+As a matter of courtesy, the authors request to be informed about uses
+this software has found, about bugs in this software, and about any
+improvements that may be of general interest.
+
+Berlin, 28.11.1994
+Jutta Degener
+Carsten Bormann
+
+*********************************************************************/
+

@@ -1,13 +1,14 @@
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
-import type { AnalysisSettings, Contracts } from '../application/contracts';
+import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
 import type { LiveCapture, LiveEvent } from '../application/operations';
 import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
+import { ARCHIVE_LIMITS } from '../storage/interchange';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
 import type { LiveRequest } from './live-protocol';
 
 export const MAX_PREVIEW_CHUNKS = 4;
-export const MAX_RECORDING_BYTES = 64 * 1024 * 1024;
 export const MAX_RECORDING_SECONDS = 600;
+const WAV_HEADER_BYTES = 44;
 const WORKER_TIMEOUT_MS = 30000;
 const CONFIG_KEYS = ['schema_version', 'sample_rate_hz', 'channel_count', 'pitch_floor_hz',
   'pitch_ceiling_hz', 'min_level_dbfs', 'enabled_metrics', 'rolling_window_s',
@@ -23,7 +24,7 @@ export interface BrowserLiveOptions {
 }
 
 export function recordingFile(chunks: ArrayBuffer[], sampleCount: number, sampleRate: number): File {
-  const header = new ArrayBuffer(44);
+  const header = new ArrayBuffer(WAV_HEADER_BYTES);
   const view = new DataView(header);
   const word = (offset: number, value: string) => [...value].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
   word(0, 'RIFF'); view.setUint32(4, 36 + sampleCount * 4, true); word(8, 'WAVE');
@@ -32,6 +33,25 @@ export function recordingFile(chunks: ArrayBuffer[], sampleCount: number, sample
   view.setUint32(28, sampleRate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 32, true);
   word(36, 'data'); view.setUint32(40, sampleCount * 4, true);
   return new File([header, ...chunks], 'realtime-session.wav', { type: 'audio/wav' });
+}
+
+// A take is limited to MAX_RECORDING_SECONDS, and to what fits in one backup
+// archive artifact, which only matters above 48 kHz.
+export function maxRecordingSamples(sampleRate: number): number {
+  return Math.min(MAX_RECORDING_SECONDS * sampleRate, Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / 4));
+}
+
+function durationLabel(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.floor(seconds % 60);
+  return rest ? `${minutes} min ${rest} s` : `${minutes}-minute`;
+}
+
+function errorInfo(error: unknown): ErrorInfo {
+  return {
+    code: error instanceof ApplicationError ? error.code : 'LIVE_FAILED',
+    message: error instanceof Error ? error.message : String(error),
+  };
 }
 
 export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
@@ -45,6 +65,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       if (config.channel_count !== 1 || !config.sample_rate_hz)
         throw new ApplicationError('CONTRACT_INVALID', 'Browser capture requires mono PCM at its source rate.');
       const sampleRate = config.sample_rate_hz;
+      const maxSamples = maxRecordingSamples(sampleRate);
       const resolvedSettings = validateSettings({
         ...(start.profile !== undefined ? { goal_profile: start.profile } : {}),
         ...(start.pitch_floor_hz !== undefined ? { pitch_floor: start.pitch_floor_hz } : {}),
@@ -75,14 +96,41 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       function fail(error: unknown) {
         if (state === 'closed') return;
         close();
-        onEvent({ type: 'error', error: {
-          code: error instanceof ApplicationError ? error.code : 'LIVE_FAILED',
-          message: error instanceof Error ? error.message : String(error),
-        } });
+        onEvent({ type: 'error', error: errorInfo(error) });
+      }
+      // Ends the take and saves the audio captured so far. A failure while
+      // saving hands the take back in the error event for download.
+      function save(interruption?: ErrorInfo) {
+        state = 'finalizing'; release();
+        if (sampleCount < sampleRate) {
+          fail(interruption
+            ? new ApplicationError(interruption.code, interruption.message + ' Less than one second was recorded, so nothing was kept.')
+            : new ApplicationError('AUDIO_TOO_SHORT', 'Record at least one second before saving.'));
+          return;
+        }
+        const file = recordingFile(chunks, sampleCount, sampleRate);
+        chunks = [];
+        void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label)
+          .then(result => { if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
+          .catch(error => {
+            if (state === 'closed') return;
+            state = 'closed';
+            const cause = errorInfo(error);
+            onEvent({ type: 'error', recording: file, error: { code: cause.code,
+              message: `The recording could not be saved. ${cause.message} Download the take to keep it.` } });
+          });
+      }
+      // A failure after capture started keeps the audio recorded so far;
+      // losing the live preview never costs the recording.
+      function interrupt(error: unknown) {
+        if (state !== 'running') { fail(error); return; }
+        const info = errorInfo(error);
+        if (sampleCount >= sampleRate) onEvent({ type: 'interrupted', error: info });
+        save(info);
       }
       function armTimeout(ms = WORKER_TIMEOUT_MS) {
-        clearTimer(); timer = setTimeout(() => fail(new ApplicationError('LIVE_INTERRUPTED',
-          'Live analysis stopped responding. The interrupted recording was not saved.')), ms);
+        clearTimer(); timer = setTimeout(() => interrupt(new ApplicationError('LIVE_INTERRUPTED',
+          'Live analysis stopped responding.')), ms);
       }
       function post(request: LiveRequest, transfer?: Transferable[]) {
         if (!lease) throw new ApplicationError('LIVE_INTERRUPTED', 'The live worker is unavailable.');
@@ -99,13 +147,13 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       void options.runtime.reserveLive(reservation.signal).then(acquired => {
         if (state === 'closed') { acquired.release(); return; }
         lease = acquired;
-        acquired.worker.onerror = () => fail(new ApplicationError('LIVE_INTERRUPTED', 'The live worker restarted. Recording stopped.'));
-        acquired.worker.onmessageerror = () => fail(new ApplicationError('CONTRACT_INVALID', 'Live worker message could not be read.'));
+        acquired.worker.onerror = () => interrupt(new ApplicationError('LIVE_INTERRUPTED', 'The live worker restarted.'));
+        acquired.worker.onmessageerror = () => interrupt(new ApplicationError('CONTRACT_INVALID', 'Live worker message could not be read.'));
         acquired.worker.onmessage = ({ data }) => {
           try {
             const response = parseLiveResponse(data);
             if (response.id !== id || state === 'closed') return;
-            if (response.type === 'error') { fail(new ApplicationError(response.error.code, response.error.message)); return; }
+            if (response.type === 'error') { interrupt(new ApplicationError(response.error.code, response.error.message)); return; }
             if (response.type === 'started' && state === 'starting') {
               clearTimer(); state = 'running'; onEvent({ type: 'started', config: response.config });
             } else if (response.type === 'packets' && state === 'running') {
@@ -114,7 +162,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
               response.packets.forEach(packet => onEvent({ type: 'packet', packet }));
               pump();
             }
-          } catch (error) { fail(error); }
+          } catch (error) { interrupt(error); }
         };
         armTimeout(120000);
         post({ kind: 'live', version: LIVE_PROTOCOL, id, type: 'start', config,
@@ -126,13 +174,14 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           if (state !== 'running') throw new ApplicationError('LIVE_INTERRUPTED', 'Live capture is not running.');
           if (!samples.byteLength || samples.byteLength % 4 || !new Float32Array(samples).every(Number.isFinite))
             throw new ApplicationError('INVALID_AUDIO', 'Captured PCM is invalid.');
-          const count = samples.byteLength / 4;
-          if ((sampleCount + count) * 4 > MAX_RECORDING_BYTES || (sampleCount + count) / sampleRate > MAX_RECORDING_SECONDS) {
-            const error = new ApplicationError('RESOURCE_EXHAUSTED', 'Recording reached the browser capture limit. Start a shorter take.');
-            fail(error); throw error;
+          const room = maxSamples - sampleCount;
+          if (samples.byteLength / 4 >= room) {
+            chunks.push(samples.slice(0, room * 4)); sampleCount = maxSamples;
+            interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the ${durationLabel(maxSamples / sampleRate)} limit.`));
+            return;
           }
           const timestamp = sampleCount / sampleRate;
-          chunks.push(samples); sampleCount += count;
+          chunks.push(samples); sampleCount += samples.byteLength / 4;
           if (queue.length === MAX_PREVIEW_CHUNKS) {
             const dropped = queue.shift()!; droppedPackets += 1; droppedSamples += dropped.samples.byteLength / 4;
           }
@@ -141,13 +190,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         },
         stop() {
           if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording cancelled before live analysis was ready.')); return; }
-          state = 'finalizing'; release();
-          if (sampleCount < sampleRate) { fail(new ApplicationError('AUDIO_TOO_SHORT', 'Record at least one second before saving.')); return; }
-          const file = recordingFile(chunks, sampleCount, sampleRate);
-          chunks = [];
-          void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label)
-            .then(result => { if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
-            .catch(fail);
+          save();
         },
         discard() { if (state !== 'closed') { close(); onEvent({ type: 'discarded' }); } },
         close,

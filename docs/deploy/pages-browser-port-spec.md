@@ -127,7 +127,7 @@ them unsuitable as a continuously running analysis service.
 
 The repository locks Parselmouth 0.4.7. Start from that exact source and bundled Praat
 revision so changing runtime does not also change the measurement implementation.
-Record the native versions used by the parity oracle. If newer Python/pybind11 support
+Record the native versions and CPU architecture used by the parity oracle. If newer Python/pybind11 support
 requires a newer binding, keep the acoustic source version pinned where possible;
 any necessary Praat upgrade becomes an explicit measurement-version decision.
 

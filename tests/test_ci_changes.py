@@ -39,3 +39,13 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "tests/test_ci_changes.py",
     ):
         assert not needs_browser_e2e([path]), path
+
+
+def test_browser_port_sources_run_full_suite_without_packaging() -> None:
+    for path in (
+        "web/deploy/assemble.mjs",
+        "web/browser-speech/binding.cpp",
+        "web/browser-runtime/operations.py",
+    ):
+        assert needs_full_suite([path]), path
+        assert not needs_packaged_artifacts([path]), path

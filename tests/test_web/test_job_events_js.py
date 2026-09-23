@@ -1,7 +1,7 @@
-"""Node-driven unit tests for the shared per-job SSE watcher (vaJobEvents).
+"""Node-driven unit tests for the shared per-job SSE watcher (job-events.ts).
 
-One implementation of the follow-a-job consumer that app.js/home.js/
-practice.js used to hand-copy. Pins the behaviors the copies had drifted on:
+One implementation of the follow-a-job consumer that studio/app.ts, home.ts and
+practice.ts used to hand-copy. Pins the behaviors the copies had drifted on:
 keepalive (non-JSON) progress frames are ignored instead of throwing, native
 reconnects are capped, and terminal errors carry the parsed payload. Skips
 without node.

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
 import { startPreview } from '../../web/deploy/preview.mjs';
-import { assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture } from '../e2e/release-fixture.mjs';
+import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture } from '../e2e/release-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const execFileAsync = promisify(execFile);
@@ -43,7 +43,12 @@ test('static assembly verifies runtime and reconstructs source parts without cha
     assert.equal(shell.files.find(file => file.path === '/release.json').sha256, await digest(resolve(output, 'release.json')));
     assert.equal(shell.files.find(file => file.path === '/docs/pitch.html').sha256, await digest(resolve(docs, 'pitch.html')));
     assert.match(await readFile(resolve(output, 'docs/index.html'), 'utf8'), /href="\/docs\/pitch"/);
-    assert.equal(await digest(resolve(output, release.runtimeManifestUrl.slice(1))), await digest(resolve(runtime, 'manifest.json')));
+    const sources = await readFile(resolve(output, 'sources.html'), 'utf8');
+    const runtimeBase = release.runtimeManifestUrl.slice(0, -'/manifest.json'.length);
+    for (const [href, content] of [[release.noticesUrl, NOTICES], [`${runtimeBase}/LICENSES/fixture/COPYING`, LICENSE], ['/licenses/fixture-LICENSE.txt', APP_LICENSE]]) {
+      assert.ok(sources.includes(`href="${href}"`), `sources.html links ${href}`);
+      assert.equal(await readFile(resolve(output, href.slice(1)), 'utf8'), content);
+    }
     const checked = command('check.mjs', ['--dir', output]);
     assert.equal(checked.status, 0, checked.stderr);
     assert.notEqual(command('assemble.mjs', args).status, 0, 'existing output must survive');

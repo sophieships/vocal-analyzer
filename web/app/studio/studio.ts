@@ -13,7 +13,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
  * Renders, from one analysis result blob, into the Analyze surface:
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
  *   #studio-bays  — family-grouped patch-bay metrics + an evidence legend
- * Vowel panels are delegated to vowel-charts.js (VocalAnalyzerVowelCharts),
+ * Vowel panels are delegated to vowel-charts.ts,
  * client-rendered from the per-vowel analysis data.
  *
  * Resonance is led by formant dispersion in Hz (canonical default), VTL is
@@ -25,7 +25,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
 
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
-  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
   // so the call sites below stay untouched.
   function clear(node: HTMLElement | null) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
@@ -59,7 +59,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
   }
 
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
-  // The shared headline list (descriptors.js) — same metric set and labels as
+  // The shared headline list (descriptors.ts) — same metric set and labels as
   // Home's standing-strip channels, mirroring the server's headline keys.
 
   // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz
@@ -73,7 +73,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
   // carry no meaning at headline size). The classification caption is gone —
   // the verdict sentence above already says where each lead sits. The resonance
   // headline honors display.resonance_unit: dispersion Hz by default, VTL cm
-  // (derived, via vaSettingsLogic) when the user picks it.
+  // (derived, via settings-logic.ts) when the user picks it.
   function keyNumber(metric: Metric | null | undefined, label: string, key: string) {
     var vu = L.splitValueUnit(metric);
       if (key === "formant_dispersion" && resonanceUnit() === "vtl_cm" && SL && metric && metric.value != null) {
@@ -462,7 +462,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
 
   // A resonance-unit flip (Settings display pref) re-renders this take live so
   // the headline swaps between dispersion Hz and VTL cm without a reload. Guard
-  // on the unit changing so the shared vaPrefs notification (which also fires
+  // on the unit changing so the shared prefs notification (which also fires
   // for unrelated prefs and gender-coding flips) can't loop or double-render.
   {
     P.subscribe(function () {

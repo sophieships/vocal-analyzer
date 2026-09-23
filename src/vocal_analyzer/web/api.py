@@ -220,7 +220,7 @@ async def get_preferences() -> JSONResponse:
     """Return the user's structured web preferences (the redesign's store).
 
     Target-band overrides, per-surface layout descriptors, and display prefs.
-    The frontend prefs.js store fetches this once on boot and caches it.
+    The frontend prefs.ts store fetches this once on boot and caches it.
     """
     # Do not add a plain response model: TargetOverride.to_dict omits unset
     # values and LayoutBlock.to_dict omits empty fields. exclude_none is too

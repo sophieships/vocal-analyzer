@@ -1,4 +1,4 @@
-"""Node-driven unit tests for compare-logic.js (Studio A/B compare math).
+"""Node-driven unit tests for compare-logic.ts (Studio A/B compare math).
 
 Pins the pure logic the jsdom compare view can't cover with a single fixture:
 the pair-suggestion heuristic (nearest earlier take by duration), the

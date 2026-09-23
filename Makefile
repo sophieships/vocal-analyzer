@@ -65,7 +65,9 @@ dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
 ## Personal server — run natively at login, reach it from your other devices
 
 .PHONY: service-install
-service-install: web-build ## Install + start the launchd user service (native serve on 127.0.0.1:8642)
+service-install: ## Install or update + (re)start the login service: npm ci, frontend build, native serve on 127.0.0.1:8642
+	$(MAKE) web-install
+	$(MAKE) web-build
 	scripts/install_service.sh
 
 .PHONY: service-uninstall
@@ -82,21 +84,32 @@ tailnet-off: ## Stop exposing the server to the tailnet
 
 ## Front-end assets (Vite modules + committed Tailwind CSS)
 
+# Targets that run the front-end toolchain install it first, and again whenever
+# package-lock.json changes. `npm ci` rewrites node_modules/.package-lock.json.
+NODE_DEPS := node_modules/.package-lock.json
+
+$(NODE_DEPS): package-lock.json
+	npm ci
+
 .PHONY: web-install
 web-install: ## Install front-end build dependencies
 	npm ci
 
 .PHONY: web-build
-web-build: ## Build the frontend for FastAPI and root-hosted static delivery
+web-build: $(NODE_DEPS) ## Build the frontend for FastAPI and root-hosted static delivery
 	npm run build
 
 .PHONY: web-typecheck
-web-typecheck: ## Strict-check migrated TypeScript modules
+web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
 .PHONY: web-test
-web-test: ## Run TypeScript application, storage and worker tests
-	node_modules/.bin/tsx --test tests/test_web/*.test.ts
+web-test: $(NODE_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
+
+.PHONY: check-contracts
+check-contracts: $(NODE_DEPS) ## Verify the generated application validators and types match schema.json
+	node web/app/application/generate.mjs --check
 
 .PHONY: web-e2e-install
 web-e2e-install: ## Install the Playwright browsers that web-e2e uses
@@ -107,19 +120,19 @@ web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E
 	node_modules/.bin/playwright test -c tests/e2e $(E2E_ARGS)
 
 .PHONY: web-dev
-web-dev: ## Run Vite with API/docs proxy to the local server on port 8642
+web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev
 
 .PHONY: web-preview
-web-preview: ## Preview the static production bundle
+web-preview: $(NODE_DEPS) ## Preview the static production bundle
 	npm run preview
 
 .PHONY: css
-css: ## Rebuild the committed CSS bundle from web/ui-src (needs `make web-install`)
+css: $(NODE_DEPS) ## Rebuild the committed CSS bundle from web/ui-src
 	npm run css
 
 .PHONY: css-check
-css-check: ## Verify the committed CSS bundle matches web/ui-src
+css-check: $(NODE_DEPS) ## Verify the committed CSS bundle matches web/ui-src
 	npm run css
 	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
 
@@ -134,11 +147,11 @@ css-check-auto: ## Verify the committed CSS bundle only if the toolchain is inst
 	fi
 
 .PHONY: css-watch
-css-watch: ## Rebuild the CSS bundle on every change (dev loop)
+css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
 
 .PHONY: fonts
-fonts: ## Re-copy self-hosted fonts from node_modules into static/fonts
+fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
 
 .PHONY: css-auto
@@ -179,7 +192,7 @@ typecheck: ## Run mypy across the whole package
 	uv run mypy src/vocal_analyzer
 
 .PHONY: verify
-verify: check-hooks lint typecheck web-typecheck web-build test ## Run standard local verification
+verify: check-hooks lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -191,7 +204,7 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck web-typecheck web-build css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
 test-coverage: web-build ## Run non-regression tests with coverage summary

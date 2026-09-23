@@ -59,7 +59,9 @@ Network bootstrap requests revalidate; a new shell installs completely and waits
 the previous application tabs to close before activation.
 
 `.github/workflows/browser-pages.yml` packages a selected successful **Browser acoustic
-runtime** workflow run from the same commit. Its output is a 90-day GitHub Actions
+runtime** workflow run from the same commit. It fails unless that run's
+`comparison.json` reports a passed release gate against the reference architecture
+declared in `web/browser-runtime/runtime.lock.json`. Its output is a 90-day GitHub Actions
 artifact for testing and deployment. That retention is temporary: archive releases
 and source materials in durable release storage before public distribution. The
 workflow has read-only permissions and produces the package; deployment follows the
@@ -74,8 +76,8 @@ has an 8,647,684-byte WASM core, a 7,121,823-byte Parselmouth wheel, and a
 67,335,057-byte corresponding-source archive. Core runtime assets fit individually.
 
 The source archive is distributed as ordered 24 MiB parts under
-`/sources/<archive-sha256>/part-NNN`. `/sources.html` links every part and every license,
-and gives `curl`, streaming `cat`, and SHA-256 verification commands. `/release.json`
+`/sources/<archive-sha256>/part-NNN`. `/sources.html` links every part, every runtime
+license in `LICENSES/` and every web application license in `/licenses/`, and gives `curl`, streaming `cat`, and SHA-256 verification commands. `/release.json`
 contains each part's size/hash and the complete archive's original size/hash. The
 checker reconstructs the archive hash using bounded streaming memory. Reconstruction
 writes to disk, so no source-archive buffer is allocated by the application.
@@ -84,6 +86,8 @@ The runtime manifest's `source.path` records the original archive filename. Sour
 delivery resolves through `release.json.source.parts` and `/sources.html`; that original
 single-file path is not published. The acoustic installer downloads the core runtime,
 wheel, and application package. Source downloads are initiated from the source page.
+In browser mode the page footer links `/sources.html` and the runtime `NOTICES.md`
+from `release.json`, so both are reachable before and during the runtime download.
 Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 

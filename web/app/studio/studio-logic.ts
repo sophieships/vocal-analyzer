@@ -1,6 +1,6 @@
 import type { Metric, Band, Targets, Ranges } from './types';
 /*
- * Pure logic for the Studio renderer — extracted from studio.js so the branch
+ * Pure logic for the Studio renderer — extracted from studio.ts so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
  * evidence-tier mapping) is unit-testable without a DOM, and so the fallback
  * family map can be drift-checked against the Python registry.

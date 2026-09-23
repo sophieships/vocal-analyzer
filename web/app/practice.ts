@@ -5,7 +5,7 @@ import * as L from './practice-logic';
 import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el } from './dom-helpers';
+import { el, recordingDownloadButton } from './dom-helpers';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
@@ -260,7 +260,7 @@ function renderTargetAside() {
   updateResUnitLabels();
 }
 
-// Steadied readouts (practice-logic.js): hold across the unvoiced gaps
+// Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
 // inside normal speech, pace the numeral/state so it stays readable, but
 // keep per-frame `raw` for the ring position so scales keep their instant
 // feel. stateFor reads the bands at call time through takeBands(), so band
@@ -358,7 +358,7 @@ function gaugeUnitLabel(def: GaugeDefinition) {
   return isResCm(def) ? "cm" : def.unit;
 }
 // The gauge's big readout in its display unit: dispersion Hz rounded to the
-// def's step, or VTL cm (derived via vaSettingsLogic, one decimal). "—" when
+// def's step, or VTL cm (derived via settings-logic.ts, one decimal). "—" when
 // there's no value.
 function gaugeNumeralText(def: GaugeDefinition, value: number | null | undefined) {
   if (value == null) return "—";
@@ -380,7 +380,7 @@ function gaugeEdgeText(def: GaugeDefinition, hz: number) {
   return String(Math.round(hz));
 }
 // The resonance target band as a display string. vtl_cm inverts the axis, so
-// the endpoints swap (shared vaSettingsLogic.resonanceBand) to keep low ≤ high.
+// the endpoints swap (shared settings-logic.ts resonanceBand) to keep low ≤ high.
 function resBandText(band: L.Band) {
   
   if (state.resonanceUnit === "vtl_cm" && SL) {
@@ -618,15 +618,15 @@ function rollingOpts(view: L.RollingView): GaugeOptions {
 // Mirror the gauge's held numeral + verdict into its polite live region, but
 // only a genuinely new reading and no more than once per hold window — the
 // paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
-// calm summary, not every refresh. The string shaping is pure (vaPracticeLogic
-// .ringReadout); this half owns the DOM write + the cadence throttle.
+// calm summary, not every refresh. The string shaping is pure
+// (practice-logic.ts ringReadout); this half owns the DOM write + the cadence throttle.
 function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   if (!g.live) return;
   // Share the visible numeral+unit so the spoken line can't drift from what the
   // ring shows (dispersion Hz or the derived VTL cm).
   var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral) : null;
   var text = L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def), o.state || null, o.label || null, state.running);
-  // The ≥minGap + changed-text gate is pure (vaPracticeLogic.nextReadout);
+  // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
   var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
   if (!next.announce) return;
@@ -1711,7 +1711,10 @@ function start() {
     // practiced, and a recap would demand a Save/Discard decision about
     // nothing while locking Start behind it. Drop whatever job the server
     // minted and reset instead.
-    onStopped: function (jobId) {
+    // `notice` is set when capture ended early (size limit, live preview
+    // failure, tab hidden, microphone lost) and the audio recorded so far was
+    // saved as the held take.
+    onStopped: function (jobId, notice) {
       if (state.client !== client) return;
       if (state.starting || state.cancelStartup) {
         if (jobId) deleteHeldJob(jobId);
@@ -1719,6 +1722,7 @@ function start() {
         return;
       }
       state.heldJobId = jobId || null; finishSession();
+      if (notice) setStatus(notice + " The take up to that point was kept — save or discard it.");
     },
     onDiscarded: function () {
       if (state.client !== client) return;
@@ -1731,15 +1735,18 @@ function start() {
     // startup that terminates via an error frame (a zero-audio stop makes
     // the server refuse finalization as too short) is still a cancel — the
     // user asked to leave, not a recording that failed.
-    onError: function (msg) {
+    // A take whose audio could not be saved arrives as `recording` and is
+    // offered for download next to the message.
+    onError: function (msg, recording) {
       if (state.client !== client) return;
       if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
       if (state.running && state.pitchSamples.length) {
         finishSession();
-        setStatus((msg || "Connection lost.") + " The take was kept — save or discard it.");
+        setStatus((msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
       } else {
         resetTransport(msg || "Microphone error.");
       }
+      if (recording) ui.status.append(" ", recordingDownloadButton(recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
     },
     // The client's status hints ("Live preview running.", "Discarding live
     // preview…") describe the Studio preview panel, not a practice take —
@@ -1758,7 +1765,7 @@ function start() {
     if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
     // The server wants the full exercise definition object (RealtimeConfig
     // rejects a bare id string), so resolve the selected id through the
-    // library map — same contract realtime-dashboard.js uses.
+    // library map — same contract realtime-dashboard.ts uses.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     if (exercise) config.exercise = exercise;
     // Hold the finalized WAV for the Save decision instead of auto-running
@@ -1869,7 +1876,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   var pitchAmbiguous = L.pitchAmbiguous(frame);
   var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
   // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.js.
+  // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.ts.
   var disp = resonance?.formant_dispersion_hz ?? null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
@@ -2179,11 +2186,11 @@ function discardSummary() {
 // the prior take's SSE follow and bumps a generation token that neuters any
 // callback — or in-flight probe — a superseded watcher has already scheduled.
 // Without this, take A's watcher/probe could resolve late and overwrite take
-// B's note. Mirrors home.js's practiceWatchers map (home.js:1282-1336).
+// B's note. Mirrors home.ts's practiceWatchers map.
 var savedAnalysisWatcher: Subscription | null = null;
 var savedAnalysisToken = 0;
 // Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
-// the note on "checking…" indefinitely (home.js's probe has no analogue —
+// the note on "checking…" indefinitely (home.ts's probe has no analogue —
 // its rows just stay unresolved; this note is user-facing, so it must land).
 var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
 

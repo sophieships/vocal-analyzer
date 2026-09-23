@@ -1,6 +1,6 @@
 // Copy the self-hosted font files we use out of the @fontsource packages and
 // into the served static dir. The woff2 files are committed (like the CSS
-// bundle) so `make dev-serve` stays buildless; this script only re-runs when
+// bundle), so the Vite build does not run this script; re-run it only when
 // the font set changes. Keep the weight list in sync with the @font-face
 // rules in web/ui-src/input.css.
 import { copyFileSync, mkdirSync } from "node:fs";

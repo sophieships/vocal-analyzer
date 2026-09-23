@@ -1,6 +1,6 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-vaRecFormat is the single copy of the mm:ss / "Jun 7" / "Live session" /
+recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live session" /
 "median N Hz" language rendered on Home rows, the Studio library rail, and
 the Studio header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these

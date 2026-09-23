@@ -10,6 +10,7 @@ import { inventory } from '../../web/deploy/release.mjs';
 export const ROOT = resolve(import.meta.dirname, '../..');
 export const NOTICES = 'Fixture runtime notices';
 export const LICENSE = 'Fixture license text';
+export const APP_LICENSE = 'Fixture web application license';
 
 async function write(path, contents) {
   await mkdir(resolve(path, '..'), { recursive: true });
@@ -45,6 +46,7 @@ export async function writeDocsFixture(docs) {
 export async function writeAppFixture(app, { applicationMode = 'browser' } = {}) {
   await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
   await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
+  await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
   await write(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', applicationMode, files: ['/index.html'] }));
 }
 

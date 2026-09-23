@@ -114,7 +114,7 @@ export function createBlockRegistry<Context>() {
       else if (typeof registry[block.type] !== "function") reason = "no renderer";
       if (reason) {
         if (typeof console !== "undefined") {
-          console.warn("vaDescriptors.reconcile: dropping block", block && block.id, "(" + reason + ")");
+          console.warn("descriptors.reconcile: dropping block", block && block.id, "(" + reason + ")");
         }
         continue;
       }
@@ -139,7 +139,7 @@ export function createBlockRegistry<Context>() {
       const renderFn = registry[block.type];
       if (typeof renderFn !== "function") {
         if (typeof console !== "undefined") {
-          console.warn("vaDescriptors: no renderer for block type", block.type);
+          console.warn("descriptors: no renderer for block type", block.type);
         }
         return;
       }

@@ -5,26 +5,15 @@ import { PackageDamagedError, PackageInstaller, type PackageEnvironment } from '
 import { packageCache } from '../../web/app/packages/cache';
 import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
 import { memoryCacheStorage } from './browser-cache-fixture';
+import { memoryLocks } from './web-locks-fixture';
 import { readPackageFile } from '../../web/app/packages/files';
 
 function environment(quota = 1_000_000): PackageEnvironment {
-  const held = new Map<string, number>();
   return {
     origin: 'https://app.test', capabilities: new Set(['cache-storage', 'crypto-subtle', 'web-locks', 'webassembly', 'worker']),
     estimate: async () => ({ usage: 0, quota }),
     caches: memoryCacheStorage(),
-    locks: {
-      request: async (name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) => {
-        if (options.ifAvailable && held.has(name)) return callback(null);
-        assert.ok(!held.has(name) || options.mode === 'shared', 'Test must not deadlock its own lease');
-        held.set(name, (held.get(name) ?? 0) + 1);
-        try { return await callback({ name, mode: options.mode ?? 'exclusive' }); }
-        finally {
-          const count = (held.get(name) ?? 1) - 1;
-          if (count) held.set(name, count); else held.delete(name);
-        }
-      },
-    } as unknown as LockManager,
+    locks: memoryLocks(),
   };
 }
 

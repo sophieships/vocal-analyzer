@@ -19,15 +19,15 @@ interface CompareState {
  *
  * Additive DOM: this module owns a dedicated `#studio-compare` section it
  * inserts into the Studio main column on demand and removes on close. It never
- * touches the single-session detail pane (studio.js / timeline / transcript) —
- * app.js hides those panes while compare is active and restores them after, so
+ * touches the single-session detail pane (studio / timeline / transcript) —
+ * studio/app.ts hides those panes while compare is active and restores them after, so
  * the golden DOM snapshot of the single-session render is unaffected.
  *
  * The view carries four things: an instant A/B playback switcher (two audio
  * elements, only one plays; switching preserves the position fraction so you
  * hear the same moment in each take), a headline delta table (pitch /
  * dispersion / expressiveness from each take's stored headlines, direction
- * band-relative via vaCompareLogic), an optional full-recording contour
+ * band-relative via compare-logic.ts), an optional full-recording contour
  * overlay, and each take's verdict line.
  *
  * DOM is built with createElement/textContent/setAttribute (security hook);
@@ -36,7 +36,7 @@ interface CompareState {
  */
 
 
-  // Canonical element builder, shared across surfaces (dom-helpers.js). Aliased
+  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
   // so the call sites below stay untouched.
 
   function fmt(value: number | null | undefined, digits?: number) {
@@ -52,7 +52,7 @@ interface CompareState {
   }
 
   // Module state: the mounted container + the active model, so isActive()/
-  // involves() can answer app.js's delete + route bookkeeping.
+  // involves() can answer studio/app.ts's delete + route bookkeeping.
   var host: HTMLElement | null = null;
   var state: CompareState | null = null; // { model, audios: {a, b}, activeKey, ... }
 

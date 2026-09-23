@@ -233,7 +233,7 @@ function empty(node: HTMLElement) {
 // Entry point: render both panels from one result blob; hide what has no
 // data (no chart, no panel — same contract as the old cards). The hosts are
 // emptied and hidden BEFORE rendering, so a mid-render exception (caught by
-// studio.js) can never leave the previous recording's charts on screen
+// studio.ts) can never leave the previous recording's charts on screen
 // under a new session's verdict.
 export function render(result: AnalysisReport | null) {
   var parts = panelParts();
