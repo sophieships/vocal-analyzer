@@ -22,6 +22,17 @@ python web/browser-runtime/build.py /tmp/vocal-wasm-build
 In agent sessions, run this command through
 `notify-when-done` and continue other work until the completion notification.
 Linux CI performs the same build in `.github/workflows/browser-runtime.yml`.
+
+`--compiled-cache DIR` reuses the compiled runtime (the Parselmouth wheel,
+`build-record.json` and the Emscripten license files) from `DIR` when the key recorded
+there equals the key of the current inputs: this script, `runtime.lock.json`, the
+build requirements, the patches, the host OS, architecture and Python, and the work
+directory path. `--print-compiled-key` prints that key. Every cached file is checked
+against its recorded SHA-256 before use. On a different key, or with `--clean`, the
+script compiles from source and replaces the contents of `DIR`. Downloads and the
+distribution, including `application.zip`, are always rebuilt. Pull-request CI runs
+restore `DIR` from the GitHub Actions cache; manual runs, which the Pages release
+requires, build with `--clean` and save the cache.
 Its artifact contains the distribution, native/browser fixture output and comparison.
 
 `build-requirements.txt` pins every build tool with its distribution hashes. After
