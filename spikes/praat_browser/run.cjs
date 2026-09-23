@@ -12,7 +12,13 @@ const output = path.resolve(outputArgument);
 const engineName = ['chromium', 'firefox', 'webkit'].includes(browserArgument) ? browserArgument : 'chromium';
 const timeout = Number(process.env.PRAAT_PROBE_TIMEOUT_MS || 180000);
 if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new Error('PRAAT_PROBE_TIMEOUT_MS must be a positive integer');
-const launchOptions = { headless: true };
+// The harness plays no audio; the browsers are muted so no run can use the speakers.
+// Playwright's WebKit has no mute option.
+const launchOptions = {
+  headless: true,
+  ...(engineName === 'chromium' ? { args: ['--mute-audio'] } : {}),
+  ...(engineName === 'firefox' ? { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } : {}),
+};
 if (browserArgument !== engineName) launchOptions.executablePath = browserArgument;
 
 (async () => {
