@@ -52,8 +52,8 @@ target band shaded. Toggle **Pitch / Resonance** to change the metric you
 are viewing, and **30d** to zoom the window. (To change the default metric
 that loads, use Customize.)
 
-When at least two saved analyses have compatible optional WeSpeaker
-embeddings, a **Similarity** toggle also appears. That view compares each take
+In the installed app, when at least two saved analyses have compatible
+optional WeSpeaker embeddings, a **Similarity** toggle also appears. That view compares each take
 with your earliest compatible saved voice. Higher means more alike under the model; it has
 no target band and is not a gender score or identity check. Sessions without
 an embedding are simply omitted.
@@ -101,6 +101,12 @@ days you practiced). It is framed as encouragement, not a streak you can
 The web app is an installable **PWA**. If your browser offers to install
 it, Home becomes a standalone app window, and — thanks to an offline app
 shell — a cold launch without a network shows the app rather than a browser
-error page. Live analysis still needs the local server running. See
-[Storage and privacy](/docs/storage-privacy) for how the app is
-served.
+error page.
+
+- **In the browser version**, analysis also works without a network once
+  the app has downloaded its analysis software.
+- **In the installed app**, live analysis still needs the local server
+  running.
+
+See [Storage and privacy](/docs/storage-privacy) for where each version
+stores your data.
