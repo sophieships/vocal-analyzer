@@ -756,6 +756,26 @@ def test_home_gender_pill_reads_this_pages_override(rendered_scenarios: dict[str
     assert _gender_pill(_render(rendered_scenarios, "home_populated.json")) == "on"
 
 
+def test_home_gender_pill_claims_no_state_until_the_setting_is_known(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """When the gender-coding setting could not be read, the pill says
+    neither on nor off."""
+    dom = _render(rendered_scenarios, "home_gender_coding_unknown.json")
+    assert "Gender coding · on" not in dom
+    assert "Gender coding · off" not in dom
+    assert 'aria-label="Gender coding on this page"' in dom
+
+
+def test_home_revisit_reads_the_gender_coding_setting_again(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """After a failed first read, leaving Home and coming back reads the
+    setting again and the pill shows it."""
+    dom = _render(rendered_scenarios, "home_gender_coding_revisit.json")
+    assert "Gender coding · off" in dom
+
+
 def test_home_gender_pill_click_saves_an_override(rendered_scenarios: dict[str, str]) -> None:
     """Clicking the pill saves an override for Home (the harness answers the
     PATCH) and the pill reads the new state."""
@@ -788,6 +808,18 @@ def test_home_revisit_repaints_after_a_resonance_unit_change(
     cell = dom[start : dom.index("Expressiveness", start)]
     assert ">14.0<" in cell
     assert ">cm<" in cell
+
+
+def test_home_shows_only_a_loading_state_until_preferences_answer(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Until the preferences read answers, Home shows a labelled loading
+    status and none of its content."""
+    dom = _render(rendered_scenarios, "home_loading.json")
+    assert 'aria-label="Loading your progress"' in dom
+    assert 'role="status"' in dom
+    assert "Loading…" in dom
+    assert "data-block=" not in dom
 
 
 def test_home_view_is_marked_settled_after_the_first_paint(
@@ -970,6 +1002,17 @@ def test_home_linked_practice_delete_removes_record_and_session(
     assert "Linked humming" not in dom
     assert "linked-take.wav" not in dom
     assert dom.count('class="row-rec') == 1
+
+
+def test_home_practice_delete_hides_internal_errors_behind_its_own_copy(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """When something after a confirmed practice delete throws, Home shows
+    its own delete copy and never the internal error text."""
+    dom = _render(rendered_scenarios, "home_delete_practice_internal_error.json")
+    assert "Couldn't delete the practice entry — try again." in dom
+    assert "internal rail detail" not in dom
+    assert "Linked humming" not in dom
 
 
 def test_home_partial_practice_delete_resurfaces_the_session_row(

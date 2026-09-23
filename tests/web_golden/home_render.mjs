@@ -418,6 +418,9 @@ function drivePracticePackets(window, seed) {
 //   { "upload": ["take.wav"] }       choose these files in Home's upload input
 //   { "routes": [...] }              add routes that answer later requests
 //   { "waitMs": 1100 }               let real timers run
+//   { "throwOnce": "studioLibrary.refresh", "message": "..." }
+//                                    make the next call of this exported
+//                                    module function throw, then restore it
 //   { "markPaint": true }            remember the current Home <main> content
 //   { "expectRepaint": false }       fail unless the content was (or was not)
 //                                    rebuilt since the last markPaint
@@ -465,6 +468,17 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     const files = step.upload.map((name) => new window.File(["RIFF"], name, { type: "audio/wav" }));
     Object.defineProperty(input, "files", { value: files, configurable: true });
     input.dispatchEvent(new window.Event("change"));
+  } else if (step.throwOnce) {
+    const [moduleName, fnName] = step.throwOnce.split(".");
+    const target = window.vaTestModules[moduleName];
+    if (!target || typeof target[fnName] !== "function") {
+      throw new Error(`throwOnce names no exported function: ${step.throwOnce} in ${scenarioPath}`);
+    }
+    const original = target[fnName];
+    target[fnName] = () => {
+      target[fnName] = original;
+      throw new Error(step.message);
+    };
   } else if (step.waitMs) {
     await new Promise((resolveWait) => setTimeout(resolveWait, step.waitMs));
   } else if (step.markPaint) {
