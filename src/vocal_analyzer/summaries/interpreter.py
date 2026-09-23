@@ -12,8 +12,6 @@ and Markdown report.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
@@ -23,27 +21,7 @@ from vocal_analyzer.models.profiles import (
     get_profile,
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
-
-# Display strings for the token reason codes emitted by
-# ``_build_metric_evidence``. These are the same short phrases used in
-# summary-suffix rendering and CLI badges so all surfaces agree on how a
-# reason reads. New reason codes default to a readable slug; only
-# override here when the default is awkward.
-_REASON_DISPLAY: dict[str, str] = {
-    "low_snr": "low SNR",
-    "high_f0_burg_instability": "high F0 above 200 Hz",
-    "source_filter_coupling": "F0 close to F1",
-    "sample_rate_below_16khz": "sample rate below 16 kHz",
-    "insufficient_usable_formants": "fewer than 3 usable formants",
-    "high_f0_suppression": "high F0 above the suppression threshold",
-    "correction_failed": "H1-H2 correction fell back",
-    "voice_quality_extraction_failed": "voice-quality extraction failed",
-}
-
-
-def _render_reasons(reasons: Sequence[str]) -> str:
-    """Render reason token codes as a comma-separated display string."""
-    return ", ".join(_REASON_DISPLAY.get(reason, reason.replace("_", " ")) for reason in reasons)
+from vocal_analyzer.summaries.metric_registry import render_reasons
 
 
 def _confidence_suffix(evidence: MetricEvidence | None) -> str:
@@ -52,7 +30,7 @@ def _confidence_suffix(evidence: MetricEvidence | None) -> str:
         return ""
     if not evidence.reasons:
         return f" ({evidence.confidence} confidence)"
-    return f" ({evidence.confidence} confidence: {_render_reasons(evidence.reasons)})"
+    return f" ({evidence.confidence} confidence: {render_reasons(evidence.reasons)})"
 
 
 _VOICE_QUALITY_LABELS = {

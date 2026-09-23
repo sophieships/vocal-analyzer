@@ -9,6 +9,7 @@ entrance settling, and the resonance-unit preference.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -335,3 +336,117 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
         "a same-unit prefs notification rebuilt Studio — the lastResonanceUnit "
         "guard is not short-circuiting the re-render"
     )
+
+
+# Renders reports produced by the browser build's Python entry point
+# (web/browser-runtime/browser_entry.py) through studio.ts under jsdom and
+# prints the text of the patch-bay host for each.
+_BROWSER_REPORT_HARNESS = r"""
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+
+const dom = new JSDOM(
+  '<!doctype html><html><body>'
+    + '<div id="studio-top"></div><div id="studio-bays"></div>'
+    + '<div id="vowel-charts-grid"></div>'
+    + '</body></html>',
+  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+);
+const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
+const {studio} = require(appDir + '/studio/studio.ts');
+
+const out = {};
+for (const [name, path] of Object.entries(JSON.parse(process.argv[2]))) {
+  studio.render(JSON.parse(fs.readFileSync(path, 'utf-8')));
+  const notMeasured = window.document.querySelector('#studio-bays [data-block="not_measured"]');
+  out[name] = {
+    bays: window.document.getElementById('studio-bays').textContent,
+    notMeasured: notMeasured ? notMeasured.textContent : null,
+  };
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> Path:
+    """Analyze ``sound`` through the browser entry point with a speaker reference set."""
+    spec = importlib.util.spec_from_file_location(
+        "browser_entry", REPO_ROOT / "web" / "browser-runtime" / "browser_entry.py"
+    )
+    assert spec is not None and spec.loader is not None
+    browser_entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(browser_entry)
+    audio = tmp_path / "take.wav"
+    sound.scale_peak(0.5)
+    sound.save(str(audio), "WAV")
+    request = {
+        "path": str(audio),
+        "settings": {"speaker_reference": "me"},
+        "config": {
+            "goal_profile": "feminine_reference",
+            "whisper_model": "base",
+            "whisper_backend": "auto",
+        },
+        "preferences": {},
+        "speakerUnavailableReason": speaker_unavailable_reason,
+    }
+    response = json.loads(
+        browser_entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+    )
+    report = tmp_path / f"{speaker_unavailable_reason}.json"
+    report.write_text(json.dumps(response["report"]), encoding="utf-8")
+    return report
+
+
+def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
+    tmp_path: Path, sine_200hz
+) -> None:
+    """A browser report without a speaker model explains why there is no similarity.
+
+    The browser build ships no speaker model (#630, #633), so a take analyzed
+    with a speaker reference comes back ``model_not_installed``. Studio must
+    say plainly that speaker similarity is not part of the browser version and
+    must not point at an install or download step. Other unavailable reasons
+    (here the native ``model_not_downloaded``) keep rendering nothing.
+    """
+    _require_dom_runtime()
+    reports = {
+        "browser": str(_browser_report(tmp_path, sine_200hz, "model_not_installed")),
+        "native_reason": str(_browser_report(tmp_path, sine_200hz, "model_not_downloaded")),
+    }
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(_BROWSER_REPORT_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    result = subprocess.run(
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            json.dumps(reports),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    out = json.loads(result.stdout.strip())
+
+    assert out["browser"]["notMeasured"] is not None, "no 'Not measured' section rendered"
+    assert (
+        "Speaker similarity — not part of the browser version yet" in out["browser"]["notMeasured"]
+    )
+    bays = out["browser"]["bays"].lower()
+    assert "install" not in bays and "download" not in bays
+
+    assert out["native_reason"]["notMeasured"] is None

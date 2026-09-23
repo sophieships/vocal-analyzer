@@ -78,6 +78,14 @@ export function byKey(metrics: Metric[] | undefined, key: string) {
     return null;
   }
 
+// Metrics the report lists without a value because they could not be
+// measured, each with the registry's plain-language reason.
+export function unavailableNotes(metrics: Metric[]) {
+    return metrics
+      .filter(function (m) { return m.value == null && !!(m.extras && m.extras.unavailable_note); })
+      .map(function (m) { return { label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
+  }
+
 export function familyOf(m: Metric) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
 export function isLead(m: Metric) {
     return m.is_family_default || FALLBACK_DEFAULT[familyOf(m)] === m.key;
