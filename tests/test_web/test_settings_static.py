@@ -93,7 +93,9 @@ function fakeDevice(window, spec, log, importPreferences) {
       install: async () => { throw new Error('install is not part of this scenario'); },
       remove: async function (id) {
         log.removedPackages.push(id);
-        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) throw new window.fixture.PackageInUseError(id);
+        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) {
+          throw new window.fixture.PackageInUseError(id);
+        }
         installed.delete(id);
       },
     },
@@ -182,7 +184,8 @@ async function driveDevice(window, scenario, device, log) {
   out.afterImport = {
     preferenceReads: log.preferenceReads - readsBeforeImport,
     sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
-    shownResonanceUnit: doc.querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
+    shownResonanceUnit: doc
+      .querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
       .getAttribute('data-value'),
   };
 
@@ -348,7 +351,8 @@ async function render(scenario) {
     export {settings} from ${JSON.stringify(settingsPath)};
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
-    export {PackageInUseError} from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
+    export {PackageInUseError}
+      from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
   `}, 'fixture')).toString();
   const out = {};
