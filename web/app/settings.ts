@@ -403,13 +403,18 @@ function importBackup(file: File) {
   deviceUi.backupStatus.textContent = "Importing " + file.name + "…";
   deviceUi.importInput.value = "";
   deviceOps.importBackup(file).then(function (result) {
-    deviceUi.backupStatus.textContent = DL.importSummary(result);
+    const summary = DL.importSummary(result);
+    deviceUi.backupStatus.textContent = summary;
     refreshUsage();
-    // An import can add preferences and settings. Reading preferences again through the shared
-    // store applies them on every surface and gives the next Save the current revision. The form
-    // is redrawn from them unless it has unsaved edits.
-    prefs.reload().then(function () {
-      if (!isDirty()) load();
+    // An import can add preferences and settings. Reading them again applies them on every
+    // surface and gives the next Save the current revision. The form is always redrawn from
+    // them: its sections are saved whole, so keeping unsaved edits would let a later Save
+    // write the old values over the imported ones.
+    const hadUnsavedEdits = isDirty();
+    Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(function () {
+      return load();
+    }).then(function () {
+      if (hadUnsavedEdits) deviceUi.backupStatus.textContent = summary + " " + DL.importReplacedEditsText();
     }, function (err) {
       console.warn("Settings: preferences could not be read after the import", err);
     });

@@ -84,6 +84,10 @@ export function importSummary(result: { imported: number; skipped: number }): st
   return `${imported}${skipped} Preferences, settings and practice records from the backup were added only where this device had none.`;
 }
 
+export function importReplacedEditsText(): string {
+  return 'Unsaved Settings changes were replaced by the preferences on this device after the import.';
+}
+
 export function exportSummary(bytes: number): string {
   return `Backup downloaded (${formatBytes(bytes)}). Keep the file somewhere other than this browser.`;
 }

@@ -177,6 +177,10 @@ async function driveDevice(window, scenario, device, log) {
   const input = doc.querySelector('input[type=file][accept=".vab"]');
   const backup = new window.File(['vab'], 'old-phone.vab');
   Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
+  if (scenario.device.edit_before_import) {
+    doc.querySelector('button[data-value="full"]').click();
+    await settle();
+  }
   const readsBeforeImport = log.preferenceReads;
   input.dispatchEvent(new window.Event('change', { bubbles: true }));
   await settle(24);
@@ -187,7 +191,18 @@ async function driveDevice(window, scenario, device, log) {
     shownResonanceUnit: doc
       .querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
       .getAttribute('data-value'),
+    shownTimelineZoom: doc
+      .querySelector('button.on[data-value="full"], button.on[data-value="phrase"]')
+      .getAttribute('data-value'),
+    sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
+    genderSwitch: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
   };
+  const saveButton = Array.from(doc.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Save changes');
+  const patchesBeforeSave = log.preferencePatches.length;
+  saveButton.click();
+  await settle();
+  out.afterImport.patchesFromSave = log.preferencePatches.slice(patchesBeforeSave);
 
   button(entry(RUNTIME_ID), 'Remove package').click();
   await settle();
@@ -246,6 +261,7 @@ async function render(scenario) {
   let configReads = 0;
   const deviceLog = {
     usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
+    preferencePatches: [],
   };
   window.fixture.installApplication({
     getConfig: async () => {
@@ -272,6 +288,7 @@ async function render(scenario) {
       return JSON.parse(JSON.stringify(localPrefs));
     },
     patchPreferences: async (body) => {
+      deviceLog.preferencePatches.push(body);
       if (scenario.fail_prefs_patch && 'target_overrides' in body) {
         throw new Error('prefs patch rejected');
       }
@@ -286,6 +303,7 @@ async function render(scenario) {
   if (scenario.device) {
     device = fakeDevice(window, scenario.device, deviceLog, () => {
       localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
+      configDoc.show_classification = false;
     });
     device.packages.owner = device;
     window.fixture.installDevice(device);
@@ -377,6 +395,13 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "whisper_backend": "auto",
         "device": {"grant": True},
+    },
+    # The same, with an unsaved Settings edit (full timeline zoom) when the backup is imported.
+    "browser_device_import_dirty": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "edit_before_import": True},
     },
     # The same, but the browser refuses persistent storage.
     "browser_device_denied": {
@@ -699,10 +724,41 @@ def test_browser_settings_applies_imported_preferences_without_a_page_reload(
 ) -> None:
     """The backup import wrote a VTL resonance unit to storage. Settings reads preferences
     again through the shared store, so every surface and the Settings form show it."""
-    after_import = backend_selector["browser_device"]["device"]["afterImport"]
+    rendered = backend_selector["browser_device"]
+    after_import = rendered["device"]["afterImport"]
     assert after_import["preferenceReads"] == 1
     assert after_import["sharedResonanceUnit"] == "vtl_cm"
     assert after_import["shownResonanceUnit"] == "vtl_cm"
+    assert "Unsaved Settings changes" not in rendered["device"]["importStatus"]
+
+
+def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The backup import turned gender coding off in the stored config. The shared
+    gender-coding resolver, which other surfaces read, and the Settings switch follow it."""
+    after_import = backend_selector["browser_device"]["device"]["afterImport"]
+    assert after_import["sharedGenderDefault"] is False
+    assert after_import["genderSwitch"] == "false"
+
+
+def test_browser_settings_import_replaces_unsaved_edits_and_says_so(
+    backend_selector: dict[str, dict],
+) -> None:
+    """An unsaved edit (full timeline zoom) is replaced by the preferences after the import,
+    the import status says so, and a Save afterwards does not write the old edit back."""
+    rendered = backend_selector["browser_device_import_dirty"]
+    after_import = rendered["device"]["afterImport"]
+    assert after_import["shownResonanceUnit"] == "vtl_cm"
+    assert after_import["shownTimelineZoom"] == "phrase"
+    assert rendered["device"]["importStatus"].endswith(
+        "Unsaved Settings changes were replaced by the preferences on this device after the import."
+    )
+    assert all(
+        patch.get("display", {}).get("default_timeline_zoom") != "full"
+        for patch in after_import["patchesFromSave"]
+    )
+    assert rendered["saveDisabled"] is True
 
 
 def test_browser_settings_lists_packages_with_size_links_and_removal(
