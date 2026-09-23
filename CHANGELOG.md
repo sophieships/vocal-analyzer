@@ -29,7 +29,11 @@ device. Grouped by theme rather than one line per PR.
   requests persistent storage (also requested when a recording is saved),
   lists downloaded packages with their size, removal and source links, and
   offers files left without a database entry for download or deletion. The
-  header shows the analysis runtime download with its size (#591).
+  header shows the analysis runtime download with its size (#591). The
+  runtime downloads when something needs it: an analysis, live capture,
+  Practice, opening a saved report, or Install in Settings. Loading a page,
+  Home and the Studio library do not download it, so after Remove package it
+  stays removed until then (#643).
 - Replace the classic app-shell service worker with a package service worker
   that installs hash-verified runtime packages and the app shell for offline
   use, and assemble immutable Cloudflare Pages releases with source and
