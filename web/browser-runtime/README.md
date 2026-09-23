@@ -63,7 +63,10 @@ disabled. The source archive includes the exact patch and binding replacement.
 - `application.source_revision` binds the Python bundle to its Git revision.
   The bundle hash identifies its exact contents.
 
-`pyodide/` contains the runtime, Python standard library and pinned NumPy wheel.
+`pyodide/` contains the Pyodide files a browser loads (`pyodide.mjs`, `pyodide.asm.js`,
+`pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`) and the pinned NumPy wheel.
+The Node command-line launchers, TypeScript declarations and `pyodide.js` in the Pyodide
+core release are not copied; the source archive keeps the complete Pyodide source.
 `application.zip` contains the scientific-report modules and platformdirs. Optional
 inference dependencies and model weights require their separate installers.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
@@ -86,13 +89,15 @@ Successful execution still requires the native/browser comparison gate.
 Build twice in separate directories with the same checkout and pinned host Python.
 Compare wheel, application ZIP and runtime-file checksums. The recipe fixes archive
 timestamps, sorts paths and normalizes source permissions; compiler file paths map
-to `/build`. `build-record.json` records host/compiler identity, the input lock
-hash, and the compile and link flags read from the generated `build.ninja`.
+to `/build`. `build-record.json` records the host OS, architecture, C library and
+Python, the compiler identity, the input lock hash, and the compile and link flags
+read from the generated `build.ninja`, with the work directory written as `/build`.
 Pyodide-build rewrites `CFLAGS`, `CXXFLAGS` and `LDFLAGS`, so the record does not
 list the requested values. The build fails unless the inventory has compile lines
-and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping. Host identity and absolute diagnostic flag paths in
-that record can differ across machines; its hash also changes the manifest and
-checksum inventory. Explain any wheel-content differences before release.
+and every one carries `-fno-fast-math`, `-ffp-contract=off` and the path mapping.
+Because the work directory is written as `/build`, the record is the same for builds
+in different directories on the same kind of host; its hash is part of the manifest
+and checksum inventory. Explain any wheel-content differences before release.
 
 The application revision and bundled source deliberately change with the checkout.
 NumPy and Pyodide are downloaded as exact upstream artifacts; Parselmouth is built

@@ -16,7 +16,7 @@ const button = document.querySelector('#run');
 button.onclick = () => {
  button.disabled = true;
  window.probeProgress = [];
- const worker = new Worker('./worker.js');
+ const worker = new Worker('./worker.js', { type: 'module' });
  worker.onmessage = ({data}) => {
   window.probeProgress.push({status: data.status, elapsed_ms: performance.now()});
   document.querySelector('#status').textContent = data.status;

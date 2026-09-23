@@ -1,8 +1,10 @@
-"""Behaviour of the browser runtime build's compiler-flag check and compiled-runtime cache."""
+"""Behaviour of the browser runtime build's flag check, build record, Pyodide copy and cache."""
 
 from __future__ import annotations
 
 import importlib.util
+import json
+import shlex
 import shutil
 from pathlib import Path
 
@@ -72,6 +74,114 @@ def test_rejects_an_inventory_with_only_link_lines() -> None:
 
     with pytest.raises(ValueError, match="no FLAGS lines"):
         build.generated_flags(text, REQUIRED)
+
+
+def installed_xbuildenv(work: Path) -> Path:
+    """Lay out work/xbuildenv as pyodide-build does after installing from a local URL."""
+    url = (work / "downloads/xbuildenv.tar").as_uri()
+    version = url.replace("://", "_").replace(".", "_").replace("/", "_").replace(":", "_")
+    installed = work / "xbuildenv" / version
+    (installed / "xbuildenv/pyodide-root").mkdir(parents=True)
+    (work / "xbuildenv/xbuildenv").symlink_to(installed)
+    return installed / "xbuildenv/pyodide-root"
+
+
+def record_for(work: Path) -> dict:
+    """A build record whose flags name the work directory as build() passes it.
+
+    pyodide-build reports the resolved xbuildenv path, and build() maps both the
+    given and the resolved work directory to /build.
+    """
+    root = installed_xbuildenv(work).resolve()
+    prefix = shlex.join(
+        f"-ffile-prefix-map={path}=/build" for path in sorted({str(work), str(work.resolve())})
+    )
+    return {
+        "compile_flags": [f"-O2 -I{root}/cpython/include {GOOD} {prefix}"],
+        "link_flags": [f"-O2 -L{root}/cpython/lib -s SIDE_MODULE=1"],
+        "build_environment": {
+            "PARSELMOUTH_EXTRA_CMAKE_ARGS": f"'-DCMAKE_C_FLAGS_RELEASE={prefix}'"
+        },
+    }
+
+
+def runner_work(root: Path, runner: str) -> Path:
+    return root / f"home/sophie/actions-runner/{runner}/_work/_temp/wasm-build"
+
+
+def test_build_record_is_the_same_for_any_work_directory(tmp_path: Path) -> None:
+    build = load_build()
+    first, second = runner_work(tmp_path, "vocal-1"), runner_work(tmp_path, "vocal-2")
+
+    records = [build.portable_record(record_for(work), work) for work in (first, second)]
+
+    assert records[0] == records[1]
+    assert "actions-runner" not in records[0]
+    flags = json.loads(records[0])["compile_flags"][0]
+    assert "-ffile-prefix-map=/build=/build" in flags
+    pyodide = build.LOCK["versions"]["pyodide"]
+    assert f"-I/build/xbuildenv/{pyodide}/xbuildenv/pyodide-root/cpython/include" in flags
+
+
+def test_build_record_omits_a_work_directory_reached_through_a_link(tmp_path: Path) -> None:
+    build = load_build()
+    (tmp_path / "real").mkdir()
+    (tmp_path / "linked").symlink_to(tmp_path / "real", target_is_directory=True)
+    work = runner_work(tmp_path / "linked", "vocal-1")
+
+    text = build.portable_record(record_for(work), work)
+
+    assert "actions-runner" not in text
+    assert str(tmp_path) not in text
+    assert str(tmp_path.resolve()) not in text
+
+
+PYODIDE_RELEASE = {
+    "pyodide.mjs": b"loader",
+    "pyodide.asm.js": b"glue",
+    "pyodide.asm.wasm": b"wasm",
+    "python_stdlib.zip": b"stdlib",
+    "pyodide-lock.json": b"{}",
+    "pyodide.js": b"classic loader",
+    "pyodide.d.ts": b"types",
+    "ffi.d.ts": b"types",
+    "package.json": b"{}",
+    "python": b"#!/bin/sh",
+    "python.bat": b"@echo off",
+    "python.exe": b"MZ",
+    "python_cli_entry.mjs": b"cli",
+}
+
+
+def test_pyodide_copy_keeps_only_the_files_the_browser_loads(tmp_path: Path) -> None:
+    build = load_build()
+    release = tmp_path / "release"
+    release.mkdir()
+    for name, data in PYODIDE_RELEASE.items():
+        (release / name).write_bytes(data)
+
+    build.copy_pyodide(release, tmp_path / "pyodide")
+
+    loaded = (
+        "pyodide.mjs",
+        "pyodide.asm.js",
+        "pyodide.asm.wasm",
+        "python_stdlib.zip",
+        "pyodide-lock.json",
+    )
+    assert tree(tmp_path / "pyodide") == {name: PYODIDE_RELEASE[name] for name in loaded}
+
+
+def test_pyodide_copy_fails_when_the_release_lacks_a_loaded_file(tmp_path: Path) -> None:
+    build = load_build()
+    release = tmp_path / "release"
+    release.mkdir()
+    for name, data in PYODIDE_RELEASE.items():
+        if name != "python_stdlib.zip":
+            (release / name).write_bytes(data)
+
+    with pytest.raises(ValueError, match=r"python_stdlib\.zip"):
+        build.copy_pyodide(release, tmp_path / "pyodide")
 
 
 def compiled_work(root: Path) -> Path:
