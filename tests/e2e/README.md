@@ -42,7 +42,10 @@ service worker's own requests in Chromium.
 
 `layout.spec.mjs` checks layout that depends on the compiled stylesheet, which the jsdom
 harnesses cannot apply. Its tests that need the application to start skip in engines where
-`navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS.
+`navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS. The phone
+report and Home chart tests seed saved sessions by importing a backup in Settings whose report
+is `tests/fixtures/web/speech_report.json`, the analysis of `spikes/fixtures/cmu-slt-a0001.wav`
+without its waveform samples.
 
 `studio-phone.spec.mjs` checks Studio's library and report pages at 375 and 390 px: opening a
 report, Back to the library's scroll position and row, and a deep link. It seeds the library by
