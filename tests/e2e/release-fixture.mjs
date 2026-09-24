@@ -22,7 +22,8 @@ async function write(path, contents) {
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
 // capture and for opening a saved report: the version check, starting a live session with the
 // requested configuration, whose packet calls return no packets, and presenting a report, which
-// returns it unchanged. Any other Python, such as the practice targets, fails.
+// returns it unchanged. Any other Python, such as the practice targets, fails. Its WebAssembly
+// memory is one 64 KiB page, well under the size at which the scheduler retires a worker.
 const FAKE_PYODIDE = `export async function loadPyodide() {
   const globals = new Map();
   return {
@@ -42,6 +43,7 @@ const FAKE_PYODIDE = `export async function loadPyodide() {
       throw new Error('The fixture runtime cannot run this Python');
     },
     toPy: () => ({ destroy() {} }),
+    _module: { HEAP8: new Int8Array(64 * 1024) },
   };
 }
 `;

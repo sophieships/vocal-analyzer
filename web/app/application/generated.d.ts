@@ -610,6 +610,7 @@ export type WorkerEvent =
         mediaType?: string;
       }[];
       generation: number;
+      heapBytes: number;
       jobId: string;
       requestId: string;
       result: AnalysisReport;
@@ -618,6 +619,7 @@ export type WorkerEvent =
     }
   | {
       generation: number;
+      heapBytes: number;
       jobId: string;
       requestId: string;
       result: ExerciseLibraryView;

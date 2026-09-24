@@ -54,6 +54,12 @@ type Pending = {
 };
 type LivePending = { resolve: (lease: LiveLease) => void; reject: (error: unknown) => void; detach: () => void };
 const cancelled = () => new ApplicationError('CANCELLED', 'Analysis cancelled.');
+/**
+ * A worker whose WebAssembly memory has grown past this size after an operation is terminated,
+ * and the next operation starts a new one. The memory never shrinks, so an idle worker would keep
+ * the peak of its largest analysis.
+ */
+const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
 
 /** One acoustic owner. Source Files remain with callers and survive transfers/restarts. */
 export class BrowserAnalysisRuntime {
@@ -224,6 +230,7 @@ export class BrowserAnalysisRuntime {
           if (event.type === 'progress') pending.progress?.(event.progress);
           else if (event.type === 'result' || event.type === 'exercises-result') {
             if ((event.type === 'exercises-result') !== ('reports' in pending.task)) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
+            if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
             this.finish(event.result);
           }
           else if (event.type === 'cancelled') this.finish(undefined, cancelled());

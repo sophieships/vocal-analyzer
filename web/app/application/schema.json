@@ -5745,6 +5745,10 @@
               "minimum": 0,
               "type": "integer"
             },
+            "heapBytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "jobId": {
               "minLength": 1,
               "type": "string"
@@ -5770,7 +5774,8 @@
             "generation",
             "type",
             "result",
-            "artifacts"
+            "artifacts",
+            "heapBytes"
           ],
           "type": "object"
         },
@@ -5778,6 +5783,10 @@
           "additionalProperties": false,
           "properties": {
             "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "heapBytes": {
               "minimum": 0,
               "type": "integer"
             },
@@ -5805,7 +5814,8 @@
             "jobId",
             "generation",
             "type",
-            "result"
+            "result",
+            "heapBytes"
           ],
           "type": "object"
         },

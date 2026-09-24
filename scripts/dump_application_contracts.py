@@ -324,12 +324,14 @@ def build_schema() -> dict:
             message("release", {"artifacts": array(artifact)}),
         ]
     }
+    # The worker's WebAssembly memory after the operation; it never shrinks.
+    heap_bytes = {"type": "integer", "minimum": 0}
     definitions["WorkerEvent"] = {
         "oneOf": [
             message("ready", {"capabilities": array(string)}),
             message("progress", {"progress": {"$ref": "#/$defs/JobProgress"}}),
-            message("result", {"result": report_ref, "artifacts": array(artifact)}),
-            message("exercises-result", {"result": {"$ref": "#/$defs/ExerciseLibrary"}}),
+            message("result", {"result": report_ref, "artifacts": array(artifact), "heapBytes": heap_bytes}),
+            message("exercises-result", {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes}),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),
         ]

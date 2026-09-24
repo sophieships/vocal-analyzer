@@ -174,6 +174,8 @@ class ProtocolWorker implements WorkerPort {
   terminated = false;
   session?: string;
   analyses = 0;
+  /** WebAssembly memory reported after each analysis; the measured size after a 10 s take. */
+  heapBytes = 286e6;
   /** The answer to the next `close`; undefined answers `closed`. */
   closeError?: { code: string; message: string };
   postMessage(message: unknown, transfer?: Transferable[]) {
@@ -200,7 +202,7 @@ class ProtocolWorker implements WorkerPort {
     const { request, bytes } = data as { request: { jobId: string; requestId: string; generation: number }; bytes: ArrayBuffer };
     this.analyses += 1;
     return { version: WORKER_PROTOCOL_VERSION, jobId: request.jobId, requestId: request.requestId,
-      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [] };
+      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [], heapBytes: this.heapBytes };
   }
 }
 const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,
@@ -246,6 +248,25 @@ test('one worker serves repeated takes through Stop, Save and Discard without re
   assert.equal(workers.length, 1);
   assert.equal(workers[0].terminated, false);
   assert.equal(workers[0].analyses, 10);
+  scheduler.dispose();
+});
+
+test('an analysis that leaves a large heap retires the worker, and the next take starts a new one', async () => {
+  const { workers, scheduler, analyses, take } = practice();
+  await take('stop');
+  await Promise.all(analyses);
+  workers[0].heapBytes = 690e6; // measured after analyzing 60 s of audio
+  await take('stop');
+  await Promise.all(analyses);
+  assert.equal(workers[0].analyses, 2, 'the saved take is analyzed on the worker that recorded it');
+  assert.equal(workers[0].terminated, true);
+  assert.equal(workers.length, 1, 'no worker starts before the next operation');
+  const events = await take('stop');
+  assert.equal(events[0].type, 'started');
+  await Promise.all(analyses);
+  assert.equal(workers.length, 2);
+  assert.equal(workers[1].analyses, 1);
+  assert.equal(workers[1].terminated, false);
   scheduler.dispose();
 });
 
