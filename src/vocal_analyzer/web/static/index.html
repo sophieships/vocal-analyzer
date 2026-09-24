@@ -115,44 +115,44 @@
             <p id="realtime-status">Ready</p>
           </div>
           <label class="realtime-exercise-select">
-            <span>Exercise</span>
-            <select id="realtime-exercise-select">
+            <span class="realtime-label">Exercise</span>
+            <select class="sel w-full" id="realtime-exercise-select">
               <option value="">Live preview</option>
             </select>
           </label>
           <div class="realtime-actions">
-            <button class="settings-action" id="realtime-start-btn" type="button">Start</button>
-            <button class="settings-action" id="realtime-stop-btn" type="button" disabled>Stop</button>
-            <button class="settings-action" id="realtime-discard-btn" type="button" disabled>Discard</button>
+            <button class="btn-ghost rounded-lg px-3 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed" id="realtime-start-btn" type="button">Start</button>
+            <button class="btn-ghost rounded-lg px-3 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed" id="realtime-stop-btn" type="button" disabled>Stop</button>
+            <button class="btn-ghost rounded-lg px-3 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed" id="realtime-discard-btn" type="button" disabled>Discard</button>
           </div>
         </div>
         <div class="realtime-grid">
           <div class="realtime-meter" aria-label="Input level">
-            <span>Input</span>
+            <span class="realtime-label">Input</span>
             <div class="realtime-meter-track">
               <div class="realtime-meter-fill" id="realtime-level-fill"></div>
             </div>
-            <strong id="realtime-level-value">-inf dBFS</strong>
+            <strong class="realtime-value" id="realtime-level-value">-inf dBFS</strong>
           </div>
           <div class="realtime-stat">
-            <span>Pitch</span>
-            <strong id="realtime-pitch-value">-- Hz</strong>
-            <small id="realtime-voicing-value">unvoiced</small>
+            <span class="realtime-label">Pitch</span>
+            <strong class="realtime-value" id="realtime-pitch-value">-- Hz</strong>
+            <small class="realtime-detail" id="realtime-voicing-value">unvoiced</small>
           </div>
           <div class="realtime-stat">
-            <span>Rolling F0</span>
-            <strong id="realtime-rolling-value">warming up</strong>
-            <small id="realtime-rolling-detail">2.0 s window</small>
+            <span class="realtime-label">Rolling F0</span>
+            <strong class="realtime-value" id="realtime-rolling-value">warming up</strong>
+            <small class="realtime-detail" id="realtime-rolling-detail">2.0 s window</small>
           </div>
           <div class="realtime-stat">
-            <span>Status</span>
-            <strong id="realtime-backpressure-value">queue 0</strong>
-            <small id="realtime-clipping-value">no clipping</small>
+            <span class="realtime-label">Status</span>
+            <strong class="realtime-value" id="realtime-backpressure-value">queue 0</strong>
+            <small class="realtime-detail" id="realtime-clipping-value">no clipping</small>
           </div>
           <div class="realtime-stat realtime-exercise-stat">
-            <span>Exercise</span>
-            <strong id="realtime-exercise-score">--</strong>
-            <small id="realtime-exercise-detail">live preview</small>
+            <span class="realtime-label">Exercise</span>
+            <strong class="realtime-value" id="realtime-exercise-score">--</strong>
+            <small class="realtime-detail" id="realtime-exercise-detail">live preview</small>
           </div>
         </div>
         <details class="realtime-experimental" id="realtime-resonance-panel">
