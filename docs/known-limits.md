@@ -32,8 +32,9 @@ detector's high-band ratio, relative-dB, zero-crossing, segment-duration,
 segment-gap, and center-of-gravity floors (`engine/sibilants.py`); the
 realtime per-metric analysis windows and adaptive noise-floor gate constants
 (`realtime/analyzer.py`); the formant-ceiling search's plausibility bands
-and identity-continuity weight (`engine/formant_analysis.py`,
-`PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`); and the clipping-warning fraction
+and identity-continuity weight and tolerance (`engine/formant_analysis.py`,
+`PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`, `FORMANT_IDENTITY_TOLERANCE_RATIO`);
+and the clipping-warning fraction
 (`engine/quality.py`, `CLIPPING_WARNING_FRACTION`).
 
 ## Deferred

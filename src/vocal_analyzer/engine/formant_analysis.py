@@ -50,21 +50,30 @@ PLAUSIBLE_F2_RANGE_HZ = (400.0, 4500.0)
 PLAUSIBLE_F3_RANGE_HZ = (1400.0, 5500.0)
 PLAUSIBLE_MIN_F2_F1_SPACING_HZ = 150.0
 PLAUSIBLE_MIN_F3_F2_SPACING_HZ = 300.0
-# Weight of the identity-continuity cost, in the same dimensionless units as
-# the roughness term. A candidate's identity cost is
-# ``FORMANT_IDENTITY_WEIGHT * sum_k ln(median_k / consensus_k) ** 2`` over
-# F1-F3, where the consensus is the median of each formant's track median
-# across the plausible coarse candidates. It penalises a ceiling whose tracker
-# assigned a different resonance to a formant slot than the other ceilings did.
-# In the #476 table (``spaa-male-u``) the plausibility floor already rejects
-# the lost-F2 winners (F3 - F2 ~ 220-230 Hz); the weight covers a lost-F2
-# candidate that still passes the spacing checks. On that table's numbers the
-# F2 term alone costs ln(2640 / 830) ** 2 ~ 1.34 per unit weight against a
-# ~830 Hz consensus, and must overcome a roughness advantage of
+# Identity-continuity cost. The consensus is the median of each formant's
+# track median across the plausible coarse candidates. A candidate's cost is
+# ``FORMANT_IDENTITY_WEIGHT * sum_k excess_k ** 2`` over F1-F3, where
+# ``excess_k = max(0, |ln(median_k / consensus_k)| - ln(FORMANT_IDENTITY_TOLERANCE_RATIO))``.
+# It penalises a ceiling whose tracker put a different resonance in a formant
+# slot than the other ceilings did.
+#
+# The tolerance makes ordinary ceiling-dependent shifts cost nothing. Raising
+# the ceiling can move a formant estimate by 15-25 % on a steady vowel
+# (KlattGrid /a/ F1 ~800 Hz at 4500-4750 Hz, 930-1020 Hz at 5500 Hz). On such
+# vowels every ceiling's roughness is near zero, so an identity cost without a
+# tolerance decided the search alone and pulled it to the middle of the grid;
+# the #487 campaign measured that as KlattGrid summed |error| 595 -> 1600 Hz.
+# A different resonance in the slot is a much larger ratio: #476's lost F2 sits
+# at 2640 Hz against a ~830 Hz consensus, a ratio of about 3.2.
+FORMANT_IDENTITY_TOLERANCE_RATIO = 1.25
+# Weight of the identity cost, in the same dimensionless units as the
+# roughness term. In the #476 table (``spaa-male-u``) the plausibility floor
+# already rejects the lost-F2 winners (F3 - F2 ~ 220-230 Hz); the weight covers
+# a lost-F2 candidate that still passes the spacing checks. On that table's
+# numbers the F2 term alone costs (ln(2640 / 830) - ln(1.25)) ** 2 ~ 0.87 per
+# unit weight, and it must overcome a roughness advantage of
 # 7.73 - 2.91 = 4.82 over 6250 Hz and 8.38 - 2.91 = 5.47 over 5250 Hz, so any
-# weight above ~4.1 flips that choice. 12 leaves more than twice that margin,
-# while an honest candidate within 10 % of the consensus on every formant pays
-# at most 12 * 3 * ln(1.1) ** 2 ~ 0.33.
+# weight above ~6.3 flips that choice. 12 leaves a margin of about 1.9.
 # Provisional: the #487 campaign confirms it against the KlattGrid anchors.
 FORMANT_IDENTITY_WEIGHT = 12.0
 
@@ -224,11 +233,17 @@ def _is_plausible_track(medians: FormantMedians, ceiling_hz: float) -> bool:
 
 
 def _identity_cost(medians: FormantMedians, consensus: FormantMedians | None) -> float:
-    """Weighted squared log distance of a candidate's medians from the consensus."""
+    """Weighted squared log distance of a candidate's medians from the consensus.
+
+    Only the part of each log distance beyond
+    ``FORMANT_IDENTITY_TOLERANCE_RATIO`` counts.
+    """
     if consensus is None:
         return 0.0
+    tolerance = math.log(FORMANT_IDENTITY_TOLERANCE_RATIO)
     return FORMANT_IDENTITY_WEIGHT * sum(
-        math.log(median / centre) ** 2 for median, centre in zip(medians, consensus, strict=True)
+        max(0.0, abs(math.log(median / centre)) - tolerance) ** 2
+        for median, centre in zip(medians, consensus, strict=True)
     )
 
 

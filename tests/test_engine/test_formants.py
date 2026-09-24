@@ -1579,15 +1579,15 @@ def test_all_implausible_candidates_fall_back_to_roughness(
 def test_consensus_ignores_implausible_coarse_candidates(monkeypatch: pytest.MonkeyPatch):
     """Implausible coarse candidates cannot move the consensus.
 
-    The plausible coarse F2 medians are 900, 1000 and 1100 Hz (consensus
+    The plausible coarse F2 medians are 700, 1000 and 1400 Hz (consensus
     1000 Hz). Two implausible coarse candidates at F2 3000 Hz would move a
-    consensus over every coarse candidate to 1100 Hz. With equal roughness the
+    consensus over every coarse candidate to 1400 Hz. With equal roughness the
     winner is the candidate that matches the consensus.
     """
     table = {ceiling: (50.0, (500.0, 1000.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
-    table[4500] = (0.5, (500.0, 900.0, 2500.0))
+    table[4500] = (0.5, (500.0, 700.0, 2500.0))
     table[5000] = (0.5, (500.0, 1000.0, 2500.0))
-    table[5500] = (0.5, (500.0, 1100.0, 2500.0))
+    table[5500] = (0.5, (500.0, 1400.0, 2500.0))
     table[6000] = (0.5, (500.0, 3000.0, 3100.0))
     table[6500] = (0.5, (500.0, 3000.0, 3100.0))
 
@@ -1616,6 +1616,28 @@ def test_even_split_consensus_favours_neither_group(monkeypatch: pytest.MonkeyPa
     assert selection is not None
     assert selection.formant_ceiling_hz == 5000.0
     assert selection.plausible == 2
+
+
+def test_steady_vowel_keeps_the_smoothest_ceiling(monkeypatch: pytest.MonkeyPatch):
+    """Ceiling-dependent formant shifts do not outvote roughness.
+
+    A steady synthetic /a/ is nearly equally smooth at every ceiling, and its
+    F1 estimate rises from 800 Hz to 1000 Hz as the ceiling rises (the #487
+    KlattGrid anchors). The formants keep their identity, so the smoothest
+    ceiling at the low end of the grid still wins instead of the grid middle.
+    """
+    f1 = [800.0, 800.0, 830.0, 880.0, 930.0, 960.0, 980.0, 1000.0, 1000.0]
+    f3 = [2290.0, 2290.0, 2320.0, 2380.0, 2420.0, 2440.0, 2450.0, 2460.0, 2460.0]
+    table = {
+        ceiling: (0.0024, (low, 1200.0, high))
+        for ceiling, low, high in zip(CORRIDOR_CEILINGS_HZ, f1, f3, strict=True)
+    }
+    table[4750] = (0.0001, (800.0, 1197.0, 2290.0))
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 4750.0
 
 
 def test_floor_and_identity_keep_the_burg_evaluation_budget(monkeypatch: pytest.MonkeyPatch):

@@ -227,7 +227,7 @@ def test_offline_live_calibration_bound():
             assert offline.formant_dispersion_hz is not None
             assert live.formant_dispersion_hz is not None
             offsets.append(live.formant_dispersion_hz - offline.formant_dispersion_hz)
-    assert min(offsets) == pytest.approx(-11.2, abs=3)
-    assert max(offsets) == pytest.approx(526.0, abs=3)
+    assert min(offsets) == pytest.approx(17.2, abs=3)
+    assert max(offsets) == pytest.approx(543.7, abs=3)
     assert max(abs(value) for value in offsets) < RESONANCE_TARGET_TOLERANCE_HZ
-    assert np.median(offsets) > 400  # 90 Hz was not a justified cross-estimator tolerance.
+    assert np.median(offsets) > 450  # 90 Hz was not a justified cross-estimator tolerance.
