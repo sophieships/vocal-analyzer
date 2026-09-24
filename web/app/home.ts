@@ -108,8 +108,11 @@ function deltaFor(field: string, sessions: Session[]) {
 
 // Colour by goal direction, not arrow shape: toward the target band = mint,
 // away from it = rust, no band / no real change = neutral (UX review U1).
+// No chip without two takes to compare: "steady" would claim a change that
+// was never measured.
 function deltaBadge(delta: number | null | undefined, unit: string, digits: number, latest: number | null | undefined, band: M.Range | null) {
-  if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) {
+  if (delta == null || isNaN(delta)) return null;
+  if (Math.abs(delta) < 0.05) {
     return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
   }
   var dir = M.deltaDirection(delta, latest, band);
@@ -129,8 +132,9 @@ function deltaBadge(delta: number | null | undefined, unit: string, digits: numb
 
 // Always name the reference: "39 below" left newcomers asking "below
 // what?" — and reading it as a verdict rather than a distance (review U10).
+// null when there is no reading or no band to measure against.
 function targetDistance(value: number | null | undefined, band: M.Range | null, unit: string, digits: number) {
-  if (value == null || !band) return "Target " + fmt(band && band[0], digits) + "–" + fmt(band && band[1], digits) + " " + unit;
+  if (value == null || !band) return null;
   if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
   if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
   return "in target";
@@ -274,8 +278,8 @@ function channelCell(channel: Channel, ctx: HomeContext) {
         children: [
           document.createTextNode("Target "),
           el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
-          document.createTextNode(" · "),
-          el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }),
+          dist ? document.createTextNode(" · ") : null,
+          dist ? el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }) : null,
         ],
       })
     );
@@ -355,8 +359,17 @@ function hearProgressButton(ctx: HomeContext) {
   });
 }
 
+// "Welcome back." only for someone who has been here: a device with no
+// analyzed sessions and no practice records is a first visit.
+function heroGreeting(ctx: HomeContext) {
+  var firstVisit = !ctx.state.sessions.length && !ctx.state.practiceRecords.length;
+  return firstVisit ? "Welcome." : "Welcome back.";
+}
+
 function renderHero(block: D.Block, ctx: HomeContext) {
-  var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+  // Visually hidden rather than `hidden`, so the input stays in the tab
+  // order; the label draws the focus ring while the input has keyboard focus.
+  var picker = el("input", { class: "sr-only", attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "" } });
   picker.addEventListener("change", function () {
     if (picker.files && picker.files.length) ctx.upload(picker.files);
     picker.value = "";
@@ -367,13 +380,13 @@ function renderHero(block: D.Block, ctx: HomeContext) {
     children: [
       el("div", { children: [
         el("p", { class: "kicker mb-3", text: todayLabel() }),
-        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
+        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: heroGreeting(ctx) }),
         heroSubline(ctx),
       ] }),
       el("div", { class: "flex items-center gap-3", children: [
         hearProgressButton(ctx),
         el("label", {
-          class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer",
+          class: "btn-ghost relative rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
           children: [
             actionIcon("upload"),
             el("span", { text: "Upload recordings" }),
