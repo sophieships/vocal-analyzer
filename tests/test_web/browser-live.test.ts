@@ -174,6 +174,8 @@ class ProtocolWorker implements WorkerPort {
   terminated = false;
   session?: string;
   analyses = 0;
+  /** WebAssembly memory reported after each analysis; the measured size after a 10 s take. */
+  heapBytes = 286e6;
   /** The answer to the next `close`; undefined answers `closed`. */
   closeError?: { code: string; message: string };
   postMessage(message: unknown, transfer?: Transferable[]) {
@@ -200,7 +202,7 @@ class ProtocolWorker implements WorkerPort {
     const { request, bytes } = data as { request: { jobId: string; requestId: string; generation: number }; bytes: ArrayBuffer };
     this.analyses += 1;
     return { version: WORKER_PROTOCOL_VERSION, jobId: request.jobId, requestId: request.requestId,
-      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [] };
+      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [], heapBytes: this.heapBytes };
   }
 }
 const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,

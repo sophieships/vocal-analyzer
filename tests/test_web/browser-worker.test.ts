@@ -44,6 +44,8 @@ function setup() {
   } });
   return { runtime, workers };
 }
+/** WebAssembly memory after an analysis of a 10 s take. */
+const heapBytes = 286e6;
 const cancelled = (error: unknown) => error instanceof ApplicationError && error.code === 'CANCELLED';
 
 test('serializes analyses and transfers disposable bytes while preserving source input', async () => {
@@ -55,11 +57,11 @@ test('serializes analyses and transfers disposable bytes while preserving source
   assert.equal(workers[0].messages.length, 1);
   assert.equal(await first.file.text(), 'source');
   assert.equal(new TextDecoder().decode(workers[0].messages[0].bytes), 'source');
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   assert.deepEqual(await a, report);
   await flush();
   assert.equal(workers[0].messages.length, 2);
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await b;
   runtime.dispose();
 });
@@ -73,11 +75,11 @@ test('the exercises request sends only saved reports and accepts only an exercis
   assert.equal(request.type, 'exercises');
   assert.deepEqual(request.reports, [report]);
   assert.ok(!('config' in request) && !('preferences' in request));
-  workers[0].event({ type: 'exercises-result', result: library });
+  workers[0].event({ type: 'exercises-result', result: library, heapBytes });
   assert.deepEqual(await built, library);
   const mismatched = runtime.exercises([report as never]);
   await flush();
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await assert.rejects(mismatched, { code: 'CONTRACT_INVALID' });
   runtime.dispose();
 });
@@ -94,8 +96,8 @@ test('cancel/retry recreates worker and rejects stale delivery even with same st
   assert.equal(workers[0].terminated, true);
   const b = runtime.analyze(task('one'));
   await flush();
-  staleHandler({ data: { ...staleRequest, type: 'result', result: report, artifacts: [] } } as MessageEvent);
-  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  staleHandler({ data: { ...staleRequest, type: 'result', result: report, artifacts: [], heapBytes } } as MessageEvent);
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
   assert.deepEqual(await b, report);
   runtime.dispose();
 });
@@ -110,13 +112,13 @@ test('crashed workers fail active jobs and queued work restarts lazily', async (
   await rejected;
   await flush();
   assert.equal(workers[0].terminated, true);
-  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await b;
   workers[1].onerror!({ message: 'idle crash' } as ErrorEvent);
   const c = runtime.analyze(task('three'));
   await flush();
   assert.equal(workers.length, 3);
-  workers[2].event({ type: 'result', result: report, artifacts: [] });
+  workers[2].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await c;
   runtime.dispose();
 });
@@ -127,7 +129,7 @@ test('live reservation waits for active analysis and holds queued batch until re
   const lease = runtime.reserveLive();
   const b = runtime.analyze(task('two'));
   await flush();
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await a;
   const live = await lease;
   assert.equal(workers[0].messages.length, 1);
@@ -135,7 +137,7 @@ test('live reservation waits for active analysis and holds queued batch until re
   live.release();
   await flush();
   assert.equal(workers.length, 2);
-  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await b;
   runtime.dispose();
 });
@@ -150,7 +152,7 @@ test('a lease released as reusable keeps its worker for queued work; a crash whi
   live.release(true);
   await flush();
   assert.equal(workers.length, 1);
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   assert.deepEqual(await a, report);
   const next = await runtime.reserveLive();
   assert.equal(next.worker, workers[0]);
@@ -160,7 +162,7 @@ test('a lease released as reusable keeps its worker for queued work; a crash whi
   const b = runtime.analyze(task('two'));
   await flush();
   assert.equal(workers.length, 2);
-  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  workers[1].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await b;
   runtime.dispose();
 });
@@ -209,7 +211,7 @@ test('malformed responses fail the job and clear worker-owned references', async
   const result = runtime.analyze(task('one'));
   const rejected = assert.rejects(result, /Invalid WorkerEvent/);
   await flush();
-  workers[0].event({ type: 'result', result: { broken: true }, artifacts: [] });
+  workers[0].event({ type: 'result', result: { broken: true }, artifacts: [], heapBytes });
   await rejected;
   assert.equal(workers[0].terminated, true);
   runtime.dispose();
@@ -224,7 +226,7 @@ test('queued live reservation can be cancelled without interrupting the active b
   abort.abort();
   await rejected;
   await flush();
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await result;
   assert.equal(workers[0].terminated, false);
   assert.equal(workers[0].onmessage, null);
@@ -314,6 +316,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
     testPython: {
       FS: { writeFile: (name: string, value: Uint8Array) => files.set(name, value), unlink: (name: string) => files.delete(name) },
       globals,
+      _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) => code.includes('gc.collect')
         ? new Promise<void>(resolve => { finishCleanup = resolve; }) : JSON.stringify({ report }),
     },
@@ -342,6 +345,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
   assert.equal(events.filter(event => event.type === 'result').length, 2);
   // Browser reports name the application package that produced them.
   assert.ok(events.filter(event => event.type === 'result').every(event => event.result.runtime_sha256 === 'a'.repeat(64)));
+  // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.
+  assert.ok(events.filter(event => event.type === 'result').every(event => event.heapBytes === heapBytes));
 });
 
 test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {
@@ -359,7 +364,7 @@ test('speaker inputs cross the validated request boundary and malformed vectors 
   assert.deepEqual(sent.speakerEmbedding, embedding);
   assert.deepEqual(sent.referenceEmbedding, embedding);
   assert.equal(sent.speakerUnavailableReason, 'model_not_installed');
-  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await result;
   const malformed = { ...task('malformed'), speakerEmbedding: [[1], embedding[1], embedding[2]] as [number[], string, string] };
   await assert.rejects(runtime.analyze(malformed), error => error instanceof ApplicationError && error.code === 'CONTRACT_INVALID');

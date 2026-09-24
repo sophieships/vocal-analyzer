@@ -67,8 +67,8 @@ async function handle(data: unknown): Promise<void> {
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
         const result = JSON.parse(encoded);
         terminal = request.type === 'present'
-          ? { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [] }
-          : { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result) };
+          ? { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [], heapBytes: py._module.HEAP8.length }
+          : { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result), heapBytes: py._module.HEAP8.length };
       } finally {
         py.globals.delete('_browser_input');
         await py.runPythonAsync('import gc; gc.collect(); None');
@@ -100,7 +100,7 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
       }
       if (!('report' in outcome)) throw new ApplicationError('CONTRACT_INVALID', 'Missing Python report.');
       const report = { ...(outcome.report as object), runtime_sha256: loadedApplicationSha256() };
-      terminal = { ...identity, type: 'result', result: validate('AnalysisReport', report), artifacts: [] };
+      terminal = { ...identity, type: 'result', result: validate('AnalysisReport', report), artifacts: [], heapBytes: py._module.HEAP8.length };
     } finally {
       py.globals.delete('_browser_input');
       py.globals.delete('_browser_progress');
