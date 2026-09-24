@@ -28,13 +28,13 @@ live-minus-offline dispersion, in Hz:
 
 | F0 Hz | Formants 400,2000,2800,3300 | Formants 350,900,2200,3200 |
 |---:|---:|---:|
-| 80 | 578.6 | 176.1 |
-| 95 | 513.2 | 17.2 |
-| 130 | 517.8 | 457.0 |
-| 180 | 506.5 | 453.1 |
-| 210 | 511.6 | 457.1 |
+| 80 | 543.7 | 176.1 |
+| 95 | 463.0 | 17.2 |
+| 130 | 467.9 | 457.0 |
+| 180 | 470.2 | 453.1 |
+| 210 | 488.3 | 457.1 |
 
-The measured range is +17.2 to +578.6 Hz; median +481.8 Hz. The old 90 Hz
+The measured range is +17.2 to +543.7 Hz; median +460.1 Hz. The old 90 Hz
 tolerance is unsupported. The diagnostic envelope rounds the maximum up to
 600 Hz, but **does not award adherence**: the built-in resonance exercise has
 `scoring_enabled=false`, and returns `uncalibrated_estimator` with no observed

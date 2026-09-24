@@ -13,6 +13,7 @@ from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     _score_formant_track,
     _select_formant_analysis_corridor,
+    _TrackScore,
     is_formant_within_ceiling,
     prepare_formant_analysis,
     select_formant_ceiling,
@@ -30,6 +31,11 @@ from vocal_analyzer.models.timeline import AlignedVowelSegment
 # Number of Burg evaluations in the coarse pass (every ``CORRIDOR_COARSE_STRIDE``-th
 # grid point). The refine pass adds one or two more, bracketing the coarse winner.
 _COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARSE_STRIDE))
+
+
+def _plausible_score(roughness: float) -> _TrackScore:
+    """A track score with the given roughness and adult-typical F1-F3 medians."""
+    return _TrackScore(roughness=roughness, medians=(500.0, 1500.0, 2500.0))
 
 
 class _ConstantFormant:
@@ -578,8 +584,8 @@ def test_score_formant_track_penalizes_nan_values():
             return float("nan")
 
     times = np.array([0.1, 0.2, 0.3])
-    clean_score = _score_formant_track(_CleanFormant(), times)
-    nan_score = _score_formant_track(_NanFormant(), times)
+    clean_score = _score_formant_track(_CleanFormant(), times).roughness
+    nan_score = _score_formant_track(_NanFormant(), times).roughness
     assert math.isfinite(clean_score)
     assert nan_score > clean_score
 
@@ -634,8 +640,8 @@ def test_corridor_score_prefers_smoother_tracks():
             return base + (500 if self._call % 2 == 0 else 0)
 
     times = np.linspace(0.1, 1.0, 20)
-    smooth_score = _score_formant_track(_SmoothFormant(), times)
-    jumpy_score = _score_formant_track(_JumpyFormant(), times)
+    smooth_score = _score_formant_track(_SmoothFormant(), times).roughness
+    jumpy_score = _score_formant_track(_JumpyFormant(), times).roughness
     assert smooth_score < jumpy_score
 
 
@@ -695,7 +701,7 @@ def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
     # Pre-#432 raw-Hz cost picks the wrong (relatively rougher) LOW candidate…
     assert _raw_hz_cost(low, times) < _raw_hz_cost(high, times)
     # …while the shipped median-normalized cost picks the smoother HIGH one.
-    assert _score_formant_track(high, times) < _score_formant_track(low, times)
+    assert _score_formant_track(high, times).roughness < _score_formant_track(low, times).roughness
 
 
 def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
@@ -730,7 +736,9 @@ def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
     )
     times = np.linspace(0.1, 0.6, 6)
 
-    assert _score_formant_track(honest, times) < _score_formant_track(spiky, times)
+    assert (
+        _score_formant_track(honest, times).roughness < _score_formant_track(spiky, times).roughness
+    )
 
 
 def test_score_formant_track_degenerate_median_contributes_zero_roughness():
@@ -754,7 +762,7 @@ def test_score_formant_track_degenerate_median_contributes_zero_roughness():
     times = np.linspace(0.1, 0.4, 4)
     # F1/F2 are constant (zero roughness) and F3's degenerate track must
     # contribute nothing, so the total cost is exactly 0.0.
-    assert _score_formant_track(_DegenerateF3(), times) == 0.0
+    assert _score_formant_track(_DegenerateF3(), times).roughness == 0.0
 
 
 def test_select_formant_analysis_corridor_returns_none_when_all_candidates_fail(
@@ -798,7 +806,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
 
     raised = {"count": 0}
 
-    def fake_score(_formant, _voiced_times) -> float:
+    def fake_score(_formant, _voiced_times) -> _TrackScore:
         raised["count"] += 1
         raise ValueError("degenerate scoring array")
 
@@ -832,7 +840,7 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
         def to_formant_burg(self, **_kwargs):
             return _FakeFormant()
 
-    def fake_score(_formant, _voiced_times) -> float:
+    def fake_score(_formant, _voiced_times) -> _TrackScore:
         raise RuntimeError("unexpected scoring failure")
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
@@ -863,13 +871,13 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error
 
     call = {"n": 0}
 
-    def fake_score(_formant, _voiced_times) -> float:
+    def fake_score(_formant, _voiced_times) -> _TrackScore:
         call["n"] += 1
         if call["n"] == 1:
             raise parselmouth.PraatError("scoring blew up in Praat")
         # Later candidates succeed with strictly descending cost, so each newly
         # evaluated ceiling beats the previous best; the last one scored wins.
-        return float(10 - call["n"])
+        return _plausible_score(float(10 - call["n"]))
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
 
@@ -905,11 +913,11 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
 
     call = {"n": 0}
 
-    def fake_score(_formant, _voiced_times) -> float:
+    def fake_score(_formant, _voiced_times) -> _TrackScore:
         call["n"] += 1
         if call["n"] == 1:
             raise ValueError("degenerate scoring array")
-        return float(call["n"])  # ascending cost: the first survivor wins
+        return _plausible_score(float(call["n"]))  # ascending cost: the first survivor wins
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
 
@@ -976,9 +984,9 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
 
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {
-                1: 500.0 + self.ceiling / 1000.0,
-                2: 1500.0 + self.ceiling / 1000.0,
-                3: 2500.0 + self.ceiling / 1000.0,
+                1: 500.0,
+                2: 1500.0,
+                3: 2500.0,
             }[formant_index]
 
     class _FakeSound:
@@ -1000,6 +1008,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
     # fewer Burg calls than the exhaustive nine.
     assert call_count == _COARSE_CANDIDATE_COUNT + 1
     assert analysis.formant_ceiling_hz == 4500.0
+    assert analysis.formant.ceiling == 4500.0
     assert "Corridor ceiling search selected 4500 Hz" in caplog.text
 
 
@@ -1092,7 +1101,7 @@ def test_score_formant_track_returns_zero_for_empty_voiced_times():
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return 500.0
 
-    assert _score_formant_track(_FakeFormant(), np.array([])) == 0.0
+    assert _score_formant_track(_FakeFormant(), np.array([])).roughness == 0.0
 
 
 def test_score_formant_track_with_partial_nan_values():
@@ -1110,7 +1119,7 @@ def test_score_formant_track_with_partial_nan_values():
             return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
 
     times = np.array([0.1, 0.2, 0.3])
-    score = _score_formant_track(_PartialNanFormant(), times)
+    score = _score_formant_track(_PartialNanFormant(), times).roughness
     assert score >= FORMANT_TRACK_NAN_PENALTY
     assert score < 2 * FORMANT_TRACK_NAN_PENALTY
 
@@ -1158,8 +1167,10 @@ class _UnimodalCeilingSound:
                 self._call += 1
                 base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
                 # Alternating deviation of size ``amplitude`` makes the squared
-                # frame-to-frame roughness increase monotonically with it.
-                return base + (amplitude if self._call % 2 == 0 else 0.0)
+                # frame-to-frame roughness increase monotonically with it. It is
+                # symmetric about ``base``, so every ceiling has the same track
+                # medians and no identity cost.
+                return base + (amplitude if self._call % 2 == 0 else -amplitude)
 
         return _Formant()
 
@@ -1170,7 +1181,7 @@ def _full_sweep_winner(sound, voiced_times: np.ndarray) -> float:
     best_score = float("inf")
     for ceiling in CORRIDOR_CEILINGS_HZ:
         formant = sound.to_formant_burg(maximum_formant=float(ceiling), max_number_of_formants=5)
-        score = _score_formant_track(formant, voiced_times)
+        score = _score_formant_track(formant, voiced_times).roughness
         if score < best_score:
             best_score = score
             best_ceiling = float(ceiling)
@@ -1271,7 +1282,7 @@ class _TabledScoreSound:
             def get_value_at_time(self, formant_index: int, _time: float) -> float:
                 self._call += 1
                 base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
-                return base + (amplitude if self._call % 2 == 0 else 0.0)
+                return base + (amplitude if self._call % 2 == 0 else -amplitude)
 
         return _Formant()
 
@@ -1322,7 +1333,7 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
                 def get_value_at_time(self, formant_index: int, _time: float) -> float:
                     self._call += 1
                     base = {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
-                    return base + (amplitude if self._call % 2 == 0 else 0.0)
+                    return base + (amplitude if self._call % 2 == 0 else -amplitude)
 
             return _Formant()
 
@@ -1374,6 +1385,269 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
     assert selection.formant_ceiling_hz == float(CORRIDOR_CEILINGS_HZ[1])
     # All nine ceilings were attempted, each exactly once.
     assert sorted(sound.requested_ceilings) == sorted(float(c) for c in CORRIDOR_CEILINGS_HZ)
+
+
+# --- Plausibility floor and identity-continuity cost ---
+
+
+class _CeilingFormant:
+    """Fake formant that only records the ceiling it was analysed at."""
+
+    def __init__(self, ceiling: float) -> None:
+        self.ceiling = ceiling
+
+
+class _CeilingSound:
+    """Fake sound whose Burg analyses carry their ceiling for a scored table."""
+
+    def __init__(self) -> None:
+        self.requested_ceilings: list[float] = []
+
+    def to_formant_burg(self, **kwargs):
+        ceiling = kwargs["maximum_formant"]
+        self.requested_ceilings.append(ceiling)
+        return _CeilingFormant(ceiling)
+
+
+def _search_scored_table(
+    monkeypatch: pytest.MonkeyPatch,
+    table: dict[int, tuple[float, tuple[float, float, float]]],
+):
+    """Run the corridor search with each ceiling's (roughness, medians) from *table*."""
+
+    def fake_score(formant: _CeilingFormant, _voiced_times) -> _TrackScore:
+        roughness, medians = table[int(formant.ceiling)]
+        return _TrackScore(roughness=roughness, medians=medians)
+
+    monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
+    sound = _CeilingSound()
+    selection = _select_formant_analysis_corridor(
+        sound,
+        np.linspace(0.1, 1.0, 10),
+        max_number_of_formants=5,
+    )
+    return selection, sound
+
+
+# ``spaa-male-u`` per-ceiling roughness and F1-F3 medians measured in #476.
+# 4750, 5500 and 6000 Hz were not in that table; they carry values between
+# their measured neighbours.
+_SPAA_MALE_U_TABLE = {
+    4500: (10.94, (399.0, 867.0, 2606.0)),
+    4750: (10.40, (388.0, 830.0, 2606.0)),
+    5000: (9.95, (377.0, 794.0, 2607.0)),
+    5250: (8.38, (376.0, 800.0, 2604.0)),
+    5500: (9.00, (380.0, 790.0, 2610.0)),
+    5750: (390.36, (411.0, 737.0, 2640.0)),
+    6000: (20.00, (420.0, 760.0, 2650.0)),
+    6250: (7.73, (481.0, 2650.0, 2870.0)),
+    6500: (2.91, (484.0, 2640.0, 2868.0)),
+}
+
+
+def test_corridor_rejects_the_476_lost_f2_winner(monkeypatch: pytest.MonkeyPatch):
+    """The #476 table's smoothest ceilings lost F2; the search must not pick them."""
+    selection, _ = _search_scored_table(monkeypatch, _SPAA_MALE_U_TABLE)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5250.0
+    assert _SPAA_MALE_U_TABLE[5250][1][1] < 1000.0
+    # 6500 Hz (coarse) was scored and excluded.
+    assert selection.plausible == selection.evaluated - 1
+
+
+def test_identity_cost_outweighs_roughness_for_a_plausible_lost_f2_track(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A lost-F2 track that passes the floor still loses to the consensus.
+
+    6500 Hz reports F2 2300 Hz with F3 3100 Hz: ordered and spaced like a real
+    vowel, so the floor keeps it, but its F2 disagrees with every other ceiling.
+    Its roughness advantage (2.91 against 8.38) is the one from #476.
+    """
+    table = dict(_SPAA_MALE_U_TABLE)
+    table[6250] = (7.73, (481.0, 2300.0, 3100.0))
+    table[6500] = (2.91, (484.0, 2300.0, 3100.0))
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5250.0
+    assert selection.plausible == selection.evaluated
+
+
+@pytest.mark.parametrize(
+    "medians",
+    [
+        pytest.param((500.0, 14050.9, 15000.0), id="above-ceiling-421"),
+        pytest.param((500.0, 1500.0, float("nan")), id="no-finite-f3"),
+        pytest.param((1500.0, 900.0, 2500.0), id="f1-above-f2"),
+        pytest.param((500.0, 600.0, 2500.0), id="f2-f1-too-close"),
+        pytest.param((484.0, 2640.0, 2868.0), id="f3-f2-too-close-476"),
+        pytest.param((100.0, 1500.0, 2500.0), id="f1-below-band"),
+    ],
+)
+def test_implausible_candidate_never_wins(
+    monkeypatch: pytest.MonkeyPatch,
+    medians: tuple[float, float, float],
+):
+    """The smoothest candidate loses when its medians are impossible."""
+    table = {ceiling: (5.0, (500.0, 1500.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
+    table[5500] = (0.0, medians)
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz != 5500.0
+
+
+@pytest.mark.parametrize(
+    "medians",
+    [
+        pytest.param((450.0, 3700.0, 4700.0), id="child-i"),
+        pytest.param((1100.0, 1500.0, 3100.0), id="soprano-a"),
+        pytest.param((900.0, 4300.0, 5300.0), id="high-child-front"),
+    ],
+)
+def test_high_voice_tracks_stay_plausible(
+    monkeypatch: pytest.MonkeyPatch,
+    medians: tuple[float, float, float],
+):
+    """Children's and sopranos' formants are atypical for adults but possible."""
+    table = {ceiling: (5.0, medians) for ceiling in CORRIDOR_CEILINGS_HZ}
+    table[6500] = (1.0, medians)
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 6500.0
+    assert selection.plausible > 0
+
+
+def test_corridor_prefers_honest_nan_sibling_over_421_out_of_band_track():
+    """A whole track above the ceiling (#421) loses to a sibling with a NaN frame."""
+
+    class _Sound:
+        def to_formant_burg(self, **kwargs):
+            ceiling = kwargs["maximum_formant"]
+
+            class _Formant:
+                def __init__(self) -> None:
+                    self._time_index: dict[float, int] = {}
+
+                def get_value_at_time(self, formant_index: int, time: float) -> float:
+                    frame = self._time_index.setdefault(time, len(self._time_index) % 4)
+                    if ceiling == 5500.0:
+                        return {1: 500.0, 2: 14050.9, 3: 15000.0}[formant_index]
+                    if formant_index == 2 and frame == 1:
+                        return float("nan")
+                    return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
+
+            return _Formant()
+
+    selection = _select_formant_analysis_corridor(
+        _Sound(),
+        np.linspace(0.1, 0.4, 4),
+        max_number_of_formants=5,
+    )
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz != 5500.0
+    assert selection.score > 0.0
+
+
+def test_all_implausible_candidates_fall_back_to_roughness(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+):
+    """The floor alone never fails the search; it warns and ranks by roughness."""
+    roughness = [9.0, 8.0, 7.0, 6.0, 2.0, 3.0, 5.0, 6.0, 7.0]
+    table = {
+        ceiling: (cost, (484.0, 2640.0, 2868.0))
+        for ceiling, cost in zip(CORRIDOR_CEILINGS_HZ, roughness, strict=True)
+    }
+
+    with caplog.at_level(logging.WARNING):
+        selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5500.0
+    assert selection.plausible == 0
+    assert "no plausible candidate" in caplog.text
+
+
+def test_consensus_ignores_implausible_coarse_candidates(monkeypatch: pytest.MonkeyPatch):
+    """Implausible coarse candidates cannot move the consensus.
+
+    The plausible coarse F2 medians are 700, 1000 and 1400 Hz (consensus
+    1000 Hz). Two implausible coarse candidates at F2 3000 Hz would move a
+    consensus over every coarse candidate to 1400 Hz. With equal roughness the
+    winner is the candidate that matches the consensus.
+    """
+    table = {ceiling: (50.0, (500.0, 1000.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
+    table[4500] = (0.5, (500.0, 700.0, 2500.0))
+    table[5000] = (0.5, (500.0, 1000.0, 2500.0))
+    table[5500] = (0.5, (500.0, 1400.0, 2500.0))
+    table[6000] = (0.5, (500.0, 3000.0, 3100.0))
+    table[6500] = (0.5, (500.0, 3000.0, 3100.0))
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5000.0
+    assert selection.identity == pytest.approx(0.0, abs=1e-12)
+
+
+def test_even_split_consensus_favours_neither_group(monkeypatch: pytest.MonkeyPatch):
+    """Two plausible coarse candidates that disagree pay the same identity cost.
+
+    5000 Hz is an honest back vowel (F2 800 Hz); 6500 Hz a lost-F2 track that
+    still passes the floor (F2 2300 Hz, F3 3100 Hz). Every other ceiling is
+    implausible. With equal roughness the identity term must not break the tie
+    toward either side, so the lower ceiling wins.
+    """
+    impossible = (500.0, 3000.0, 2500.0)
+    table = {ceiling: (1.0, impossible) for ceiling in CORRIDOR_CEILINGS_HZ}
+    table[5000] = (1.0, (380.0, 800.0, 2600.0))
+    table[6500] = (1.0, (480.0, 2300.0, 3100.0))
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5000.0
+    assert selection.plausible == 2
+
+
+def test_steady_vowel_keeps_the_smoothest_ceiling(monkeypatch: pytest.MonkeyPatch):
+    """Ceiling-dependent formant shifts do not outvote roughness.
+
+    A steady synthetic /a/ is nearly equally smooth at every ceiling, and its
+    F1 estimate rises from 800 Hz to 1000 Hz as the ceiling rises (the #487
+    KlattGrid anchors). The formants keep their identity, so the smoothest
+    ceiling at the low end of the grid still wins instead of the grid middle.
+    """
+    f1 = [800.0, 800.0, 830.0, 880.0, 930.0, 960.0, 980.0, 1000.0, 1000.0]
+    f3 = [2290.0, 2290.0, 2320.0, 2380.0, 2420.0, 2440.0, 2450.0, 2460.0, 2460.0]
+    table = {
+        ceiling: (0.0024, (low, 1200.0, high))
+        for ceiling, low, high in zip(CORRIDOR_CEILINGS_HZ, f1, f3, strict=True)
+    }
+    table[4750] = (0.0001, (800.0, 1197.0, 2290.0))
+
+    selection, _ = _search_scored_table(monkeypatch, table)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 4750.0
+
+
+def test_floor_and_identity_keep_the_burg_evaluation_budget(monkeypatch: pytest.MonkeyPatch):
+    """The coarse pass plus at most two refine neighbours, each at most once."""
+    selection, sound = _search_scored_table(monkeypatch, _SPAA_MALE_U_TABLE)
+
+    assert selection is not None
+    assert len(sound.requested_ceilings) == len(set(sound.requested_ceilings))
+    assert len(sound.requested_ceilings) <= _COARSE_CANDIDATE_COUNT + 2
+    assert selection.evaluated == len(sound.requested_ceilings)
 
 
 def test_per_vowel_ceiling_roundtrip_guards_segment_readings(caplog):

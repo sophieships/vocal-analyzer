@@ -20,6 +20,15 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
+Stamps can depend on the analysis configuration. With the formant-ceiling search on
+(`optimize_formant_ceiling`, the default), analyses stamp
+`formants.formant_dispersion_hz` and `formants.vtl_cm` as `"2"` and
+`formants.f1_median`–`f3_median` as `"3"`: the search gained a plausibility floor and
+an identity-continuity cost (#484), which changes the selected ceiling on some
+recordings. Corridor-off results are numerically unchanged and keep version 1. F1–F3
+skip `"2"` because it already marks per-vowel medians substituted for unavailable
+whole-recording formants, which still takes precedence.
+
 The browser runtime runs the same Python engine, so its results carry the same
 stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application
 package that produced them; native reports have no such field, so browser and

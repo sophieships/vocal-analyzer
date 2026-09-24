@@ -144,7 +144,7 @@ def build_formant_metrics(
     dispersion, vtl = _dispersion_and_vtl(
         _compute_formant_dispersion_hz(f1=f1, f2=f2, f3=f3, f4=f4)
     )
-    roughness = _score_formant_track(formant, voiced_times)
+    roughness = _score_formant_track(formant, voiced_times).roughness
     return FormantMetrics(
         f1_median=f1,
         f2_median=f2,
