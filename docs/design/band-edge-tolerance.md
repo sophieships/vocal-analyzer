@@ -41,9 +41,11 @@ included; they are already transformed audio.
 
 **Configuration.** Every analysis uses the default `AnalysisConfig()`, which is what the
 app analyses with: preprocessing on and the formant ceiling search on. This is not the
-pinned benchmark configuration, which turns both off. The formant corridor fix (#484)
-had not landed when this was measured, so the ceiling search is the version on `main`
-at commit `d941a0de` (re-run on `35d955a6` with identical results).
+pinned benchmark configuration, which turns both off. The first run used the ceiling
+search on `main` at commit `d941a0de` (re-run on `35d955a6` with identical results),
+before the formant corridor fix (#484). After #484 merged the suite was run again on
+`main` at `643469dc`; every figure below was reproduced exactly, so the tables hold for
+both versions of the search.
 
 **Environment.** macOS 27.0 on arm64, Python 3.14.2, Praat 6.1.38 through parselmouth
 0.4.7, ffmpeg 7.1. Values are compared as the analysis result stores them, to one
@@ -133,25 +135,35 @@ across all variants because resampling rarely moves anything and would pull the 
 percentile below what a user who uploads an MP3 sees. The 95th percentile is used rather than the maximum because the maximum is a
 single ceiling-search outlier (201.8 Hz dispersion) that would cover every band.
 
-| Metric | Largest per-variant p95 | Tolerance |
-|---|---|---:|
-| Median F0 | 1.91 Hz (`mp3-64k`) | **2 Hz** |
-| Formant dispersion | 50.19 Hz (`mp3-64k`) | **51 Hz** |
-| Expressiveness | 0.13 ST (`mp3-128k`, `mp3-64k`) | **0.2 ST** |
+| Metric | Largest per-variant p95 | Tolerance | Published |
+|---|---|---:|---|
+| Median F0 | 1.91 Hz (`mp3-64k`) | **2 Hz** | yes |
+| Formant dispersion | 50.19 Hz (`mp3-64k`) | **51 Hz** | no, held |
+| Expressiveness | 0.13 ST (`mp3-128k`, `mp3-64k`) | **0.2 ST** | yes |
 
 A value within the tolerance of a band edge is at the edge of the band. With these
-figures, median F0 from 153 to 157 Hz or from 163 to 167 Hz, dispersion from 1049 to
-1151 Hz or from 1124 to 1226 Hz, and expressiveness from 2.8 to 3.2 ST or from 5.8 to
-6.2 ST are at an edge.
+figures, median F0 from 153 to 157 Hz or from 163 to 167 Hz, and expressiveness from
+2.8 to 3.2 ST or from 5.8 to 6.2 ST are at an edge.
+
+### Why dispersion is held
+
+The dispersion tolerance measured after #484 is still 51 Hz, the same as before it. That
+is more than half the 75 Hz width of the androgynous band (1100–1175 Hz), so with it
+every androgynous dispersion value would read "at the edge", and the wording would say
+nothing about where the value sits. The size of the figure comes from the ceiling search
+choosing different ceilings on re-encoded audio, not from the codec's effect on the
+formant tracks: with the search off the largest per-variant p95 is 11.48 Hz. The rule
+above is not changed to get a smaller number: dropping both MP3 variants would still
+leave 39.78 Hz (`resample-22k`), and would hide what a user who uploads an MP3 sees.
+
+So dispersion gets no published tolerance until the ceiling search selects the same
+ceiling across codecs ([#726](https://github.com/sophieships/vocal-analyzer/issues/726)),
+and its advice keeps the in, above and below wording. When #726 lands, re-run
+`make bench-repeatability`, update this page and publish the new figure. The decision is
+decision 7 on #657.
 
 ## Limits
 
-- The dispersion tolerance is larger than half the 75 Hz width of the androgynous band
-  (1100–1175 Hz), so every androgynous value is within the tolerance of an edge. That
-  figure reflects the ceiling search on `main` before #484. Re-run
-  `make bench-repeatability` after #484 lands and update this page and the published
-  tolerance from the new numbers; the ceiling-search-off run above (largest per-variant
-  p95 11.48 Hz) shows how small the codec's own effect is.
 - The MP3 variants are decoded by the Python loader through ffmpeg. The browser build
   decodes with the browser's own decoder, which was not measured.
 - The corpus is read and acted speech from 11 speakers. It contains no voice-training
