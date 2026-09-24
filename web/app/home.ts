@@ -4,6 +4,7 @@ import * as HL from './home-logic';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
 import { el } from './dom-helpers';
+import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { authErrorMessage } from './auth-fetch';
@@ -1176,6 +1177,7 @@ function dropzone(ctx: HomeContext) {
       class: "text-xs mt-3 leading-relaxed text-fog2",
       text: "WAV · MP3 · AIFF. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
     }),
+    el("p", { class: "text-xs mt-1 leading-relaxed text-fog2", text: audioPrivacy() }),
   ] });
 }
 

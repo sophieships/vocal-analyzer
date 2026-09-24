@@ -22,6 +22,7 @@ import {errorMessage, triggerDownload} from '../dom-helpers';
 import {readViewState, writeViewState} from '../view-storage';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
+import {audioPrivacy} from '../audio-privacy';
 import {ApplicationError} from '../application/contracts';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -41,6 +42,7 @@ let studioLoadGeneration = 0;
 
 const uploadBtn = element<HTMLButtonElement>('upload-btn');
 const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
+element<HTMLElement>('audio-privacy').textContent = audioPrivacy();
 const fileInput = element<HTMLInputElement>('file-input');
 const loadingBar = element<HTMLElement>('loading-bar');
 const studioStatus = createStudioStatus({
