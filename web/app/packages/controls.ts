@@ -26,7 +26,7 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
   progress.setAttribute('aria-label', `${options.title} download`);
   progress.hidden = true;
   const actions = Object.assign(document.createElement('div'), { className: 'flex gap-2 mt-3' });
-  const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-amber rounded-xl px-5 h-10 text-sm' });
+  const install = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Install', className: 'btn-ghost rounded-xl px-4 h-10 text-sm' });
   const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove package', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   actions.append(install, cancel, remove);

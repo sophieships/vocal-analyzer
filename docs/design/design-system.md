@@ -61,7 +61,8 @@ Component classes live in `web/ui-src/input.css` under `@layer components`
 
 - **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
 - **Buttons:** `.btn-amber` (primary, incl. a `:disabled` state), `.btn-ghost`,
-  `.icon-btn`, `.mini-toggle`.
+  `.icon-btn`, `.mini-toggle`. Each screen has one primary action in
+  `.btn-amber`; every other action is `.btn-ghost`.
 - **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
 - **Settings controls:** `.set-row`, `.set-label`, `.set-help`, `.num`, `.to`,
   `.switch` (toggle), `.seg` (segmented control), `.sel` (select),
