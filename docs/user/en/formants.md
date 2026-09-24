@@ -149,8 +149,8 @@ Under the hood formants are extracted with Praat's Burg LPC analysis
   (voice folds) and the filter (vocal tract) couple acoustically and
   both F0 and formant estimates become biased. This case triggers its
   own warning.
-- **Formant ceiling selection.** If the adaptive ceiling is turned off
-  via the sidebar, the default ceiling may under- or over-shoot the
+- **Formant ceiling selection.** If the adaptive ceiling is replaced
+  with a fixed one (the CLI's `--max-formant`), that ceiling may under- or over-shoot the
   speaker's actual formant range; leave it on unless you have a
   specific reason to override.
 - **Sparse harmonics coupling.** Very high-F0 voices with few

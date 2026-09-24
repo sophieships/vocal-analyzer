@@ -83,7 +83,8 @@ reported as descriptive cues only.
 
 ## Choosing a sibilant method
 
-The sidebar **Sibilant analysis** setting accepts three values:
+The **Sibilant analysis** setting under **Settings → Analysis defaults**
+accepts three values:
 
 - **Energy heuristic** (default) — runs the high-frequency detector
   over the whole recording and reports the four tiles when enough

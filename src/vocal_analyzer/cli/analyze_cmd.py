@@ -51,13 +51,17 @@ def analyze(
         typer.Option("--label", "-l", help="Label for this session (e.g. 'week 3 practice')."),
     ] = None,
     pitch_floor: Annotated[
-        float,
-        typer.Option(help="Pitch floor in Hz for F0 detection."),
-    ] = 75.0,
+        float | None,
+        typer.Option(
+            help="Pitch floor in Hz for F0 detection. Defaults to the saved analysis default."
+        ),
+    ] = None,
     pitch_ceiling: Annotated[
-        float,
-        typer.Option(help="Pitch ceiling in Hz for F0 detection."),
-    ] = 600.0,
+        float | None,
+        typer.Option(
+            help="Pitch ceiling in Hz for F0 detection. Defaults to the saved analysis default."
+        ),
+    ] = None,
     max_formant: Annotated[
         float | None,
         typer.Option(
@@ -68,12 +72,15 @@ def analyze(
         ),
     ] = None,
     formant_mode: Annotated[
-        FormantAnalysisMode,
+        FormantAnalysisMode | None,
         typer.Option(
             "--formant-mode",
-            help="Formant analysis mode: whole, per_vowel, or both.",
+            help=(
+                "Formant analysis mode: whole, per_vowel, or both. "
+                "Defaults to the saved analysis default."
+            ),
         ),
-    ] = "both",
+    ] = None,
     no_save: Annotated[
         bool,
         typer.Option("--no-save", help="Don't save this analysis to history."),
@@ -110,17 +117,18 @@ def analyze(
         ),
     ] = None,
     sibilant_method: Annotated[
-        SibilantAnalysisMethod,
+        SibilantAnalysisMethod | None,
         typer.Option(
             "--sibilant-method",
             help=(
-                "Sibilant analysis method: energy (default heuristic), "
+                "Sibilant analysis method: energy (heuristic), "
                 "word_gated (runs the heuristic only inside transcript "
                 "words whose orthography suggests /s/ or /z/; requires "
-                "the transcribe extra), or off."
+                "the transcribe extra), or off. Defaults to the saved "
+                "analysis default."
             ),
         ),
-    ] = "energy",
+    ] = None,
     speaker_reference: Annotated[
         str | None,
         typer.Option(
@@ -163,6 +171,17 @@ def analyze(
         raise typer.Exit(1)
 
     user_config = load_config()
+    if pitch_floor is None:
+        pitch_floor = user_config.pitch_floor
+    if pitch_ceiling is None:
+        pitch_ceiling = user_config.pitch_ceiling
+    if formant_mode is None:
+        formant_mode = user_config.formant_mode
+    # Names where word_gated came from, for the missing-transcription errors.
+    sibilant_source = "--sibilant-method word_gated"
+    if sibilant_method is None:
+        sibilant_method = user_config.sibilant_method
+        sibilant_source = "The saved sibilant_method default (word_gated)"
     resolved_profile = goal_profile if goal_profile is not None else user_config.goal_profile
     try:
         validate_profile_key(resolved_profile)
@@ -206,7 +225,7 @@ def analyze(
                 )
             except ImportError as exc:
                 console.print(
-                    "[red]Error:[/red] --sibilant-method word_gated requires the "
+                    f"[red]Error:[/red] {sibilant_source} requires the "
                     "transcribe extra. Install it with: "
                     "[bold]uv sync --extra transcribe[/bold]"
                 )
@@ -219,7 +238,7 @@ def analyze(
                 )
             except WhisperNotAvailableError as exc:
                 console.print(
-                    "[red]Error:[/red] --sibilant-method word_gated requires "
+                    f"[red]Error:[/red] {sibilant_source} requires "
                     "faster-whisper. Install it with: "
                     "[bold]uv sync --extra transcribe[/bold]"
                 )

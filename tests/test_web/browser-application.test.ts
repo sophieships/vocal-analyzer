@@ -414,3 +414,16 @@ test('exercises are built once per saved-session list from the analysis sections
   await assert.rejects(app.getExercises(), {code: 'APPLICATION_CLOSED'});
   context.store.close();
 });
+
+test('saved analysis defaults persist beside later config changes, and an invalid pair is refused', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  await app.updateConfig({pitch_floor: 90, pitch_ceiling: 450, formant_mode: 'whole', sibilant_method: 'off'});
+  await app.updateConfig({goal_profile: catalog.config.goal_profile});
+  const settings = (await app.getConfig()).analysis_settings;
+  assert.deepEqual([settings.pitch_floor, settings.pitch_ceiling, settings.formant_mode, settings.sibilant_method],
+    [90, 450, 'whole', 'off']);
+  await assert.rejects(app.updateConfig({pitch_floor: 500}), {code: 'CONTRACT_INVALID'});
+  assert.equal((await app.getConfig()).analysis_settings.pitch_floor, 90, 'a rejected update leaves the saved value');
+  app.dispose(); context.store.close();
+});

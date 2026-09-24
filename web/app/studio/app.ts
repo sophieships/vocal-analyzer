@@ -113,90 +113,6 @@ if (sidebarToggle && dashboard) {
 }
 
 
-const settingsForm = element<HTMLFormElement>('settings-form');
-const saveDefaultsBtn = element<HTMLButtonElement>('settings-save-defaults');
-let persistedConfig: Contracts["AppConfig"] | null = null;
-
-
-const modelSelect = element<HTMLSelectElement>('settings-whisper-model');
-const backendSelect = element<HTMLSelectElement>('settings-whisper-backend');
-
-function populateSelect(select: HTMLSelectElement | null, values: string[]) {
-  if (!select) return;
-  select.replaceChildren();
-  for (const name of values) {
-    const option = document.createElement('option');
-    option.value = name;
-    option.textContent = name;
-    select.appendChild(option);
-  }
-}
-
-async function initWhisperModelOptions() {
-  if (!modelSelect && !backendSelect) return;
-  let payload;
-  try {
-    payload = await application.getConfig();
-  } catch (_err) {
-    setStatus('Failed to load defaults.', true);
-    return;
-  }
-
-  const models = Array.isArray(payload.supported_models)
-    ? payload.supported_models
-    : [];
-  const backends = Array.isArray(payload.supported_backends)
-    ? payload.supported_backends
-    : [];
-  const defaultModel = payload.whisper_model || models[0] || '';
-  const defaultBackend = payload.whisper_backend || backends[0] || '';
-  persistedConfig = payload;
-
-  populateSelect(modelSelect, models);
-  populateSelect(backendSelect, backends);
-
-  if (modelSelect && defaultModel) modelSelect.value = defaultModel;
-  if (backendSelect && defaultBackend) backendSelect.value = defaultBackend;
-  updateSaveDefaultsState();
-  if (applicationMode === 'browser') {modelSelect.closest('label')?.setAttribute('hidden', ''); backendSelect.closest('label')?.setAttribute('hidden', ''); saveDefaultsBtn.hidden = true;}
-}
-
-initWhisperModelOptions();
-
-function updateSaveDefaultsState() {
-  if (!saveDefaultsBtn || !persistedConfig) return;
-  const modelUnchanged = !modelSelect
-    || modelSelect.value === persistedConfig.whisper_model;
-  const backendUnchanged = !backendSelect
-    || backendSelect.value === persistedConfig.whisper_backend;
-  saveDefaultsBtn.disabled = modelUnchanged && backendUnchanged;
-}
-
-if (settingsForm) {
-  settingsForm.addEventListener('change', updateSaveDefaultsState);
-}
-
-if (saveDefaultsBtn) {
-  saveDefaultsBtn.addEventListener('click', async () => {
-    if (!modelSelect && !backendSelect) return;
-    saveDefaultsBtn.disabled = true;
-    const body: Contracts["ConfigUpdate"] = {};
-    if (modelSelect) body.whisper_model = modelSelect.value;
-    if (backendSelect) body.whisper_backend = backendSelect.value;
-    try {
-      persistedConfig = await application.updateConfig(body);
-      updateSaveDefaultsState();
-      setStatus('Defaults saved.');
-    } catch (err) {
-      setStatus('Failed to save defaults: ' + errorMessage(err), true);
-      updateSaveDefaultsState();
-    }
-  });
-}
-
-
-const speakerRefField = element<HTMLElement>('settings-speaker-reference-field');
-const speakerRefSelect = element<HTMLSelectElement>('settings-speaker-reference');
 const referenceList = element<HTMLElement>('reference-list');
 const referenceForm = element<HTMLFormElement>('reference-form');
 const referenceName = element<HTMLInputElement>('reference-name');
@@ -210,23 +126,10 @@ function setReferenceStatus(message: string, isError = false) {
 }
 
 function renderReferences(references: Contracts["ReferenceList"]["references"]) {
-  if (speakerRefSelect) {
-    speakerRefSelect.replaceChildren();
-    const off = document.createElement('option');
-    off.value = '';
-    off.textContent = 'Off';
-    speakerRefSelect.appendChild(off);
-  }
   if (referenceList) referenceList.replaceChildren();
 
   for (const ref of references) {
     if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
-    if (speakerRefSelect) {
-      const option = document.createElement('option');
-      option.value = ref.name;
-      option.textContent = ref.name;
-      speakerRefSelect.appendChild(option);
-    }
     if (referenceList) {
       const item = document.createElement('li');
       item.className = 'reference-item';
@@ -241,7 +144,6 @@ function renderReferences(references: Contracts["ReferenceList"]["references"]) 
       referenceList.appendChild(item);
     }
   }
-  if (speakerRefField) speakerRefField.hidden = references.length === 0;
   if (references.length === 0) setReferenceStatus('No references enrolled.');
 }
 

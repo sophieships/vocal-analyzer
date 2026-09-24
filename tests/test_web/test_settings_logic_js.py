@@ -26,6 +26,14 @@ assert.strictEqual(L.validateBand(180, 175).ok, false, 'low > high is invalid');
 assert.strictEqual(L.validateBand(NaN, 175).ok, false, 'NaN is invalid');
 assert.strictEqual(L.validateBand(null, 175).ok, false, 'null is invalid');
 
+// pitchRangeError: the analysis pitch range uses the server's limits and order.
+assert.strictEqual(L.pitchRangeError(75, 600), null);
+assert.strictEqual(L.pitchRangeError(30, 600), 'The pitch floor must be at least 40 Hz.');
+assert.strictEqual(L.pitchRangeError(75, 1500), 'The pitch ceiling must be at most 1200 Hz.');
+assert.strictEqual(L.pitchRangeError(300, 250), 'The pitch ceiling must be above the floor.');
+assert.strictEqual(L.pitchRangeError(300, 300), 'The pitch ceiling must be above the floor.');
+assert.strictEqual(L.pitchRangeError(NaN, 600), 'Enter a pitch floor and a pitch ceiling.');
+
 // clamp / clampBand to the metric sanity domain
 assert.strictEqual(L.clamp(50, 60, 400), 60, 'below min clamps up');
 assert.strictEqual(L.clamp(500, 60, 400), 400, 'above max clamps down');

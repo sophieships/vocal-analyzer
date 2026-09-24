@@ -166,14 +166,14 @@ uv run vocal-analyzer analyze recording.wav
 
 Options:
 - `--label, -l` - Label this session (e.g. "week 3 practice")
-- `--pitch-floor` - Pitch floor in Hz (default: 75.0)
-- `--pitch-ceiling` - Pitch ceiling in Hz (default: 600.0)
+- `--pitch-floor` - Pitch floor in Hz (default: the saved analysis default, 75.0 unless changed)
+- `--pitch-ceiling` - Pitch ceiling in Hz (default: the saved analysis default, 600.0 unless changed)
 - `--no-save` - Don't save to history
 - `--no-save-audio` - Save results without copying the recording into managed history storage
 - `--format, -f` - Output format: `rich` (default), `json`, `md`, or `html`
 - `--output, -o` - Output file path for `md` or `html` format (defaults to a sibling of the input file)
 - `--goal-profile` - Voice goal profile to overlay (see below)
-- `--sibilant-method` - Sibilant analysis method: `energy` (default), `word_gated`, or `off`
+- `--sibilant-method` - Sibilant analysis method: `energy`, `word_gated`, or `off` (default: the saved analysis default, `energy` unless changed)
 - `--speaker-reference NAME` - Compare this recording against an enrolled reference (see [docs/neural/wespeaker.md](docs/neural/wespeaker.md))
 - `--speaker-similarity-method` - `cosine` or `off`; defaults to `cosine` when `--speaker-reference` is supplied
 

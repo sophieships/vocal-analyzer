@@ -6,28 +6,30 @@ category: how-to
 
 # Configuration
 
-Vocal Analyzer separates saved app preferences from advanced, one-off
-analysis overrides:
+Vocal Analyzer separates saved defaults from one-off analysis overrides:
 
 - The web app's **Settings** page holds the choices that persist across Home,
   Studio, and Practice: goal profile and target bands, gender coding,
-  resonance unit, timeline zoom, and (in the installed app) Whisper
-  model/backend.
-- The Studio upload flow uses tuned analysis defaults. It does not expose the
-  old analysis-settings sidebar.
-- In the installed app, use the command-line tool `vocal-analyzer analyze`
-  when a particular recording needs an advanced per-run override such as
-  pitch bounds, formant mode, sibilant method, or a speaker reference. Run
-  `vocal-analyzer analyze --help` for the current list.
+  resonance unit, timeline zoom, the **Analysis defaults** group (pitch
+  range, formant mode, sibilant analysis), and (in the installed app)
+  Whisper model/backend. See [Settings](/docs/settings).
+- Every new analysis and re-analysis uses the saved analysis defaults.
+  Results you already have keep the settings they were analyzed with.
+- In the installed app, the command-line tool `vocal-analyzer analyze` uses
+  the same saved defaults, and its options override them for one run:
+  pitch bounds, formant mode, sibilant method, a speaker reference, or a
+  fixed formant ceiling. Run `vocal-analyzer analyze --help` for the
+  current list, and `vocal-analyzer config show` to print the saved values.
 
 The browser version has no command-line tool, so the per-run overrides on
-this page are not available there; it always uses the tuned defaults.
-Most recordings need neither a Settings change nor a CLI override.
+this page are not available there; its Settings page still sets the
+analysis defaults. Most recordings need no change to either.
 
 ## Pitch floor and ceiling
 
-The CLI's `--pitch-floor` and `--pitch-ceiling` options bound F0 extraction for
-one analysis. Defaults:
+**Settings → Analysis defaults → Pitch range** bounds F0 extraction for
+every new analysis; the CLI's `--pitch-floor` and `--pitch-ceiling` options
+override it for one run. Defaults:
 
 - Pitch floor: **75 Hz**
 - Pitch ceiling: **600 Hz**
@@ -47,7 +49,11 @@ envelope for that adaptation. See [Pitch](/docs/pitch).
 
 ## Formant mode
 
-Choose this per run with `--formant-mode whole`, `per_vowel`, or `both`:
+Set it in **Settings → Analysis defaults → Formant mode** (Both or Whole
+recording), or for one CLI run with `--formant-mode whole`, `per_vowel`, or
+`both`. Per vowel alone is a per-run choice only: it skips the
+whole-recording formants that history and benchmarks compare, so it cannot
+be saved as a default.
 
 - **Whole recording** — one set of F1/F2/F3 medians across every
   voiced frame. The **benchmark-continuity baseline**; see
@@ -58,12 +64,14 @@ Choose this per run with `--formant-mode whole`, `per_vowel`, or `both`:
 
 ## Sibilant analysis
 
-Choose this per run with `--sibilant-method`:
+Set it in **Settings → Analysis defaults → Sibilant analysis**, or for one
+CLI run with `--sibilant-method`:
 
 - **Energy heuristic** (default) — run the sibilant detector.
 - **Word-gated** — restrict the same detector to transcript words, or
   to aligned `/s/` and `/z/` phone intervals when phone alignment is
-  available.
+  available. Installed app only, since it needs transcription; the
+  browser version's Settings does not offer it.
 - **Off** — skip the detector entirely.
 
 See [Sibilants](/docs/sibilants) for when "Off" is the better choice
@@ -166,8 +174,8 @@ changing the value takes effect on the next run without a restart.
 the same schedule regardless of the retention setting; that is finishing
 your own deletes, not retention policy.)
 
-The setting is a persisted CLI scalar, alongside `goal_profile` in
-`config.toml`:
+The setting is a persisted CLI scalar, alongside `goal_profile` and the
+analysis defaults in `config.toml`:
 
 ```
 vocal-analyzer config set errored-job-retention-days 30

@@ -851,39 +851,6 @@ async function phraseChips() {
   assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the chips");
 }
 
-// The Whisper selectors are filled from GET /config; Save defaults is enabled
-// only after a change and PUTs the chosen model and backend.
-async function whisperDefaults() {
-  const server = new FakeServer(TWO);
-  const config = {
-    ...defaultBootBodies().config,
-    supported_models: ["tiny", "small"], supported_backends: ["auto", "faster-whisper"],
-    whisper_model: "tiny", whisper_backend: "auto",
-  };
-  server.handlers.push(async (method, path, init) => {
-    if (path !== "/api/v1/config") return undefined;
-    if (method === "PUT") Object.assign(config, JSON.parse(init.body));
-    return jsonResponse(config);
-  });
-  const { window, doc } = await boot(server);
-  const model = doc.getElementById("settings-whisper-model");
-  const save = doc.getElementById("settings-save-defaults");
-  assert.deepStrictEqual([...model.options].map((o) => o.value), ["tiny", "small"]);
-  assert.strictEqual(model.value, "tiny");
-  assert.deepStrictEqual([...doc.getElementById("settings-whisper-backend").options].map((o) => o.value),
-    ["auto", "faster-whisper"]);
-  assert.strictEqual(save.disabled, true, "nothing to save before a change");
-  model.value = "small";
-  model.dispatchEvent(new window.Event("change", { bubbles: true }));
-  assert.strictEqual(save.disabled, false);
-  save.click();
-  await drain();
-  assert.deepStrictEqual(server.bodies("PUT", "/api/v1/config"),
-    [{ whisper_model: "small", whisper_backend: "auto" }]);
-  assert.strictEqual(statusText(doc), "Defaults saved.");
-  assert.strictEqual(save.disabled, true);
-}
-
 function chooseFile(window, input, name) {
   const file = new window.File(["RIFF"], name, { type: "audio/wav" });
   Object.defineProperty(input, "files", { value: [file], configurable: true });
@@ -1022,7 +989,7 @@ async function jobFailureStatus() {
 }
 
 // The reference panel enrolls a named recording and deletes a reference; both
-// refresh the list and the speaker-reference selector.
+// refresh the list.
 async function referencePanel() {
   const server = new FakeServer(TWO);
   const reference = (name) => ({
@@ -1044,9 +1011,9 @@ async function referencePanel() {
     return undefined;
   });
   const { window, doc } = await boot(server);
-  const speakerOptions = () => [...doc.getElementById("settings-speaker-reference").options].map((o) => o.value);
+  const names = () => [...doc.querySelectorAll("#reference-list li span")].map((span) => span.textContent);
   const status = () => doc.getElementById("reference-status").textContent;
-  assert.deepStrictEqual(speakerOptions(), ["", "voice"]);
+  assert.deepStrictEqual(names(), ["voice"]);
 
   doc.getElementById("reference-name").value = "alto";
   chooseFile(window, doc.getElementById("reference-file"), "alto.wav");
@@ -1054,13 +1021,13 @@ async function referencePanel() {
   await drain();
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/references"), [{ name: "alto", file: "alto.wav" }]);
   assert.strictEqual(status(), "Reference enrolled.");
-  assert.deepStrictEqual(speakerOptions(), ["", "voice", "alto"]);
+  assert.deepStrictEqual(names(), ["voice", "alto"]);
 
   doc.querySelector("#reference-list li button").click();
   await drain();
   assert.strictEqual(server.count("DELETE", "/api/v1/references/voice"), 1);
   assert.strictEqual(status(), "Reference deleted.");
-  assert.deepStrictEqual(speakerOptions(), ["", "alto"]);
+  assert.deepStrictEqual(names(), ["alto"]);
 }
 
 // The analysis sidebar collapses and expands from its toggle, and the choice
@@ -1156,7 +1123,6 @@ const CASES = {
   "report-hierarchy": reportHierarchy,
   "close-cancels-pending-load": closeCancelsPendingLoad,
   "phrase-chips": phraseChips,
-  "whisper-defaults": whisperDefaults,
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
   "runtime-download-asks-first": runtimeDownloadAsksFirst,

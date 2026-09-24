@@ -319,6 +319,68 @@ def test_analyze_command_flag_overrides_persisted_user_config(monkeypatch) -> No
     assert captured["goal_profile"] == "androgynous_reference"
 
 
+def _capture_analysis_defaults(monkeypatch, saved: UserConfig) -> dict[str, object]:
+    captured: dict[str, object] = {}
+
+    def capture(_path: Path, config=None):
+        captured.update(
+            pitch_floor=config.pitch_floor,
+            pitch_ceiling=config.pitch_ceiling,
+            formant_mode=config.formant_mode,
+            sibilant_method=config.sibilant_method,
+        )
+        raise UnusableAudioError("stop early")
+
+    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr(analyze_cmd, "load_config", lambda: saved)
+    return captured
+
+
+_SAVED_ANALYSIS_DEFAULTS = UserConfig(
+    pitch_floor=90.0, pitch_ceiling=450.0, formant_mode="whole", sibilant_method="off"
+)
+
+
+def test_analyze_command_uses_saved_analysis_defaults(monkeypatch) -> None:
+    captured = _capture_analysis_defaults(monkeypatch, _SAVED_ANALYSIS_DEFAULTS)
+
+    runner.invoke(app, ["analyze", "test.wav"])
+
+    assert captured == {
+        "pitch_floor": 90.0,
+        "pitch_ceiling": 450.0,
+        "formant_mode": "whole",
+        "sibilant_method": "off",
+    }
+
+
+def test_analyze_command_flags_override_saved_analysis_defaults(monkeypatch) -> None:
+    captured = _capture_analysis_defaults(monkeypatch, _SAVED_ANALYSIS_DEFAULTS)
+
+    runner.invoke(
+        app,
+        [
+            "analyze",
+            "test.wav",
+            "--pitch-floor",
+            "60",
+            "--pitch-ceiling",
+            "800",
+            "--formant-mode",
+            "per_vowel",
+            "--sibilant-method",
+            "energy",
+        ],
+    )
+
+    assert captured == {
+        "pitch_floor": 60.0,
+        "pitch_ceiling": 800.0,
+        "formant_mode": "per_vowel",
+        "sibilant_method": "energy",
+    }
+
+
 def test_analyze_command_rejects_unknown_goal_profile(monkeypatch) -> None:
     def should_not_be_called(_path: Path, config=None):
         raise AssertionError("analyze_file should not run when validation fails")
@@ -658,6 +720,22 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     assert "requires the transcribe extra" in output
     assert "--extra transcribe" in output
 
+
+
+def test_analyze_word_gated_saved_default_names_its_source(monkeypatch) -> None:
+    """A word_gated default from config.toml says so, since no flag was passed."""
+    import sys
+
+    monkeypatch.setattr(
+        analyze_cmd, "load_config", lambda: UserConfig(sibilant_method="word_gated")
+    )
+    monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
+
+    result = runner.invoke(app, ["analyze", "test.wav"])
+
+    assert result.exit_code == 1
+    output = result.output.replace("\n", " ")
+    assert "The saved sibilant_method default (word_gated) requires" in output
 
 # --- show_classification threading (GitHub #309) ----------------------------
 

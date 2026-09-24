@@ -292,3 +292,77 @@ def test_persist_config_update_toggles_show_classification(tmp_path: Path) -> No
     reloaded = load_config(config_path)
     assert reloaded.show_classification is False
     assert reloaded.goal_profile == "masculine_reference"
+
+
+def test_persist_config_update_moves_both_pitch_bounds_past_the_saved_pair(
+    tmp_path: Path,
+) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(pitch_floor=60.0, pitch_ceiling=150.0), config_path)
+
+    # 200 Hz is above the saved 150 Hz ceiling; it is valid only with the new ceiling.
+    persist_config_update(pitch_floor=200, pitch_ceiling=800, path=config_path)
+
+    reloaded = load_config(config_path)
+    assert (reloaded.pitch_floor, reloaded.pitch_ceiling) == (200.0, 800.0)
+
+
+def test_persist_config_update_saves_analysis_modes_and_keeps_other_fields(
+    tmp_path: Path,
+) -> None:
+    config_path = tmp_path / "config.toml"
+    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+
+    persist_config_update(formant_mode="whole", sibilant_method="off", path=config_path)
+
+    reloaded = load_config(config_path)
+    assert (reloaded.formant_mode, reloaded.sibilant_method) == ("whole", "off")
+    assert reloaded.goal_profile == "masculine_reference"
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"pitch_floor": 700.0},
+        {"pitch_floor": 300.0, "pitch_ceiling": 200.0},
+        {"formant_mode": "diagonal"},
+        # Per vowel alone drops the whole-recording formants history compares.
+        {"formant_mode": "per_vowel"},
+        {"sibilant_method": "ultrasound"},
+    ],
+)
+def test_persist_config_update_rejects_invalid_analysis_defaults(
+    tmp_path: Path, update: dict[str, object]
+) -> None:
+    config_path = tmp_path / "config.toml"
+
+    with pytest.raises(ValueError):
+        persist_config_update(path=config_path, **update)  # type: ignore[arg-type]
+    assert not config_path.exists()
+
+
+def test_load_config_invalid_analysis_defaults_fall_back(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(
+        'goal_profile = "masculine_reference"\n'
+        "pitch_floor = 500.0\n"
+        "pitch_ceiling = 400.0\n"
+        'formant_mode = "diagonal"\n'
+        'sibilant_method = "word_gated"\n'
+    )
+
+    with caplog.at_level(logging.WARNING):
+        config = load_config(config_path)
+
+    assert (config.pitch_floor, config.pitch_ceiling) == (
+        UserConfig().pitch_floor,
+        UserConfig().pitch_ceiling,
+    )
+    assert config.formant_mode == UserConfig().formant_mode
+    # Valid fields next to the invalid ones survive.
+    assert config.sibilant_method == "word_gated"
+    assert config.goal_profile == "masculine_reference"
+    assert "pitch_floor" in caplog.text
+    assert "formant_mode" in caplog.text

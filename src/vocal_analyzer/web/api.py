@@ -174,7 +174,12 @@ def _config_view_response(config: UserConfig) -> AppConfigView:
         show_classification=config.show_classification,
         capabilities=capabilities(),
         analysis_settings=analysis_settings_payload(
-            AnalysisSettings().to_analysis_config(default_goal_profile=config.goal_profile),
+            AnalysisSettings(
+                pitch_floor=config.pitch_floor,
+                pitch_ceiling=config.pitch_ceiling,
+                formant_mode=config.formant_mode,
+                sibilant_method=config.sibilant_method,
+            ).to_analysis_config(default_goal_profile=config.goal_profile),
             model=config.whisper_model,
             backend=config.whisper_backend,
         ),
@@ -203,6 +208,10 @@ async def update_config(update: ConfigUpdate) -> AppConfigView:
             whisper_backend=update.whisper_backend,
             goal_profile=update.goal_profile,
             show_classification=update.show_classification,
+            pitch_floor=update.pitch_floor,
+            pitch_ceiling=update.pitch_ceiling,
+            formant_mode=update.formant_mode,
+            sibilant_method=update.sibilant_method,
         )
     except ValueError as exc:
         raise RaisedApiError(

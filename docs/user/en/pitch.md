@@ -91,8 +91,8 @@ duration threshold for a stable estimate.
 Vocal Analyzer uses a **two-pass, adaptive F0 extraction** based on
 De Looze & Hirst (2008):
 
-1. The first pass uses a wide default range (the settings you see in
-   the sidebar — pitch floor / ceiling). The median of that first pass
+1. The first pass uses a wide default range (the pitch range under
+   **Settings → Analysis defaults**). The median of that first pass
    is used to derive speaker-adaptive bounds.
 2. The second pass runs with those tightened bounds. Adaptive bounds
    give stabler F0 tracks and better reject creak and falsetto

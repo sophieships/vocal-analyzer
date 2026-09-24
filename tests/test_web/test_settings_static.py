@@ -2,8 +2,8 @@
 
 The band math is node-tested via settings-logic.ts. These tests boot
 settings.ts under jsdom with a stubbed application and drive the whisper
-backend selector, the gender switch, Save and a failed load, then read the
-resulting controls and status line.
+backend selector, the analysis defaults, the gender switch, Save and a failed
+load, then read the resulting controls and status line.
 """
 
 from __future__ import annotations
@@ -270,6 +270,7 @@ async function render(scenario) {
     supported_models: ['small'],
     supported_backends: ['auto', 'faster-whisper', 'mlx'],
     capabilities: scenario.capabilities,
+    ...(scenario.analysis_settings ? { analysis_settings: scenario.analysis_settings } : {}),
   };
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
   if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
@@ -294,6 +295,11 @@ async function render(scenario) {
     },
     updateConfig: async (update) => {
       configUpdates.push(update);
+      // The browser application refuses the native Whisper fields.
+      const whisper = 'whisper_model' in update || 'whisper_backend' in update;
+      if (scenario.environment === 'browser' && whisper) {
+        throw new Error('Native transcription settings is unavailable in this browser.');
+      }
       if (scenario.fail_gender_write && 'show_classification' in update) {
         throw new Error('config write failed');
       }
@@ -349,6 +355,13 @@ async function render(scenario) {
     select.dispatchEvent(new window.Event('change', { bubbles: true }));
     for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
   }
+  const doc = window.document;
+  const analysisControl = (label) => doc.querySelector(`[aria-label="${label}"]`);
+  for (const [label, value] of Object.entries(scenario.edit_analysis || {})) {
+    analysisControl(label).value = value;
+    analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
+    await settle(4);
+  }
   const genderSwitch = window.document.querySelector('[role="switch"]');
   if (scenario.toggle_gender) {
     genderSwitch.click();
@@ -370,7 +383,14 @@ async function render(scenario) {
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
     : await driveDevice(window, scenario, device, deviceLog);
+  const pitchError = analysisControl('Pitch floor').closest('.set-row')
+    .querySelector('div.text-xs');
   return {
+    analysis: Object.fromEntries(
+      ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
+        .map((label) => [label, analysisControl(label).value])),
+    pitchError: pitchError.hidden ? null : pitchError.textContent,
+    sibilantOptions: Array.from(analysisControl('Sibilant analysis').options).map((o) => o.value),
     device: deviceResult,
     deviceLog,
     browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
@@ -415,6 +435,13 @@ async function render(scenario) {
 
 _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": False}}
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
+
+_SAVED_ANALYSIS = {
+    "pitch_floor": 90.0,
+    "pitch_ceiling": 450.0,
+    "formant_mode": "whole",
+    "sibilant_method": "off",
+}
 
 _DOM_SCENARIOS = {
     # Saved overrides written by another client: one sets a single bound, one is inverted.
@@ -537,6 +564,43 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "select_backend": "faster-whisper",
         "fail_prefs_patch": True,
+        "save": True,
+    },
+    # Analysis defaults saved by an earlier Save or by the CLI.
+    "analysis_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "analysis_settings": _SAVED_ANALYSIS,
+    },
+    "analysis_edited_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "analysis_settings": _SAVED_ANALYSIS,
+        "edit_analysis": {
+            "Pitch floor": "60",
+            "Pitch ceiling": "800",
+            "Formant mode": "both",
+            "Sibilant analysis": "word_gated",
+        },
+        "save": True,
+    },
+    "analysis_pitch_inverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "500", "Pitch ceiling": "400"},
+        "save": True,
+    },
+    "analysis_reset": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "analysis_settings": _SAVED_ANALYSIS,
+        "reset": True,
+    },
+    "browser_analysis_edited_and_saved": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "90"},
         "save": True,
     },
     "load_fails": {
@@ -954,7 +1018,8 @@ def test_save_writes_config_even_when_the_prefs_patch_fails(
         for update in rendered["configUpdates"]
     ), "the config PUT must still run after the preferences PATCH is rejected"
     assert rendered["status"] == (
-        "Saved your profile and transcription, but not your targets/display — try Save again."
+        "Saved your profile, analysis defaults and transcription, "
+        "but not your targets/display — try Save again."
     )
     assert rendered["saveDisabled"] is False, "the unsaved preferences half stays retryable"
 
@@ -963,3 +1028,73 @@ def test_failed_settings_load_shows_the_reload_prompt(backend_selector: dict[str
     rendered = backend_selector["load_fails"]
     assert rendered["status"] == "Couldn't load your saved profile — reload to edit."
     assert rendered["saveDisabled"] is True
+
+
+def test_settings_shows_the_saved_analysis_defaults(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["analysis_saved"]
+    assert rendered["analysis"] == {
+        "Pitch floor": "90",
+        "Pitch ceiling": "450",
+        "Formant mode": "whole",
+        "Sibilant analysis": "off",
+    }
+    assert rendered["status"] == "No unsaved changes."
+    assert rendered["saveDisabled"] is True
+
+
+def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["analysis_edited_and_saved"]
+    assert rendered["configUpdates"][0] == {
+        "goal_profile": "feminine_reference",
+        "pitch_floor": 60,
+        "pitch_ceiling": 800,
+        "formant_mode": "both",
+        "sibilant_method": "word_gated",
+        "whisper_model": "small",
+        "whisper_backend": "auto",
+    }
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["analysis_pitch_inverted"]
+    assert rendered["pitchError"] == "The pitch ceiling must be above the floor."
+    assert rendered["status"] == "Fix the pitch range to save."
+    assert rendered["saveDisabled"] is True
+    assert rendered["configUpdates"] == []
+
+
+def test_reset_restores_the_fresh_install_analysis_defaults(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["analysis_reset"]
+    [update] = [u for u in rendered["configUpdates"] if "pitch_floor" in u]
+    assert (
+        update["pitch_floor"],
+        update["pitch_ceiling"],
+        update["formant_mode"],
+        update["sibilant_method"],
+    ) == (75, 600, "both", "energy")
+
+
+def test_browser_saves_analysis_defaults_without_whisper_fields(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["browser_analysis_edited_and_saved"]
+    assert rendered["configUpdates"][0] == {
+        "goal_profile": "feminine_reference",
+        "pitch_floor": 90,
+        "pitch_ceiling": 600,
+        "formant_mode": "both",
+        "sibilant_method": "energy",
+    }
+    assert rendered["status"] == "No unsaved changes."
+    assert "word_gated" not in rendered["sibilantOptions"], "the browser build has no transcription"
+    assert "word_gated" in backend_selector["analysis_saved"]["sibilantOptions"]
+
+
+def test_word_gated_is_offered_only_with_a_transcription_backend(
+    backend_selector: dict[str, dict],
+) -> None:
+    assert "word_gated" not in backend_selector["no_backends_saved_auto"]["sibilantOptions"]
+    assert "word_gated" in backend_selector["mlx_missing_saved_auto"]["sibilantOptions"]
