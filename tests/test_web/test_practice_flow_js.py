@@ -105,6 +105,17 @@ def test_start_is_single_shot_and_locks_the_controls_through_startup(flow) -> No
     assert case["entryDisabledWhileRunning"] is True
 
 
+def test_a_double_tap_on_start_does_not_stop_the_take(flow) -> None:
+    """Start turns into Stop in place once the take runs, so the second click
+    of a double click on Start lands on Stop. That click is ignored; a single
+    click stops the take."""
+    case = flow["double_tap_on_start"]
+    assert case["afterSecondTap"]["stops"] == 0
+    assert case["afterSecondTap"]["status"] == "Listening…"
+    assert case["afterSecondTap"]["stopDisabled"] is False
+    assert case["laterStops"] == 1
+
+
 def test_practice_owns_its_status_and_live_dot_once_running(flow) -> None:
     """Pre-start transport hints show in the status line; once the take runs,
     the client's Studio-preview wording no longer replaces "Listening…". The

@@ -1539,13 +1539,12 @@ class _BarButtons(HTMLParser):
 
 
 def test_practice_transport_renders_inside_the_sticky_bar(rendered_scenarios):
-    """Start and Stop render inside the sticky practice bar, so Start is on
-    screen without scrolling on every viewport."""
+    """One Start/Stop button renders inside the sticky practice bar, so it is
+    on screen without scrolling on every viewport."""
     parser = _BarButtons()
     parser.feed(_render(rendered_scenarios, "practice_summary.json"))
-    placement = dict(parser.buttons)
-    assert placement.get("Start") is True
-    assert placement.get("Stop") is True
+    transport = [(name, in_bar) for name, in_bar in parser.buttons if name in ("Start", "Stop")]
+    assert transport == [("Start", True)]
 
 
 class _PrimaryActions(HTMLParser):
