@@ -26,7 +26,7 @@ make sync             # install all extras into .venv
 make service-install  # npm ci, builds the frontend, writes + loads a launchd user agent
 ```
 
-`make service-install` needs Node.js 22.12+ and npm: the frontend bundle in
+`make service-install` needs Node.js 24+ and npm: the frontend bundle in
 `src/vocal_analyzer/web/build/` is not committed, so the target installs the
 npm packages and builds it before installing the service.
 

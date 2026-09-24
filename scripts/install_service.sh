@@ -6,7 +6,7 @@
 # The service runs the venv's console script directly (not `uv run`) so a
 # lockfile drift can never trigger a dependency re-sync inside the supervisor.
 # It serves the frontend bundle in src/vocal_analyzer/web/build, which is not
-# committed and must be built with Node.js 22.12+ and npm. The server refuses
+# committed and must be built with Node.js 24+ and npm. The server refuses
 # to start when that bundle is missing or older than the frontend sources, so
 # restarting the service after `git pull` is not enough: run `make sync` and
 # then `make service-install` again. That target installs the npm packages,
