@@ -519,6 +519,30 @@
     padding: 0.95rem 1.15rem;
   }
 
+  /* — "All metrics" disclosure under the Studio headline numbers — */
+  .report-more > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .report-more > summary::-webkit-details-marker {
+    display: none;
+  }
+  .report-more > summary::after {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.5px solid var(--fog-2);
+    border-bottom: 1.5px solid var(--fog-2);
+    transform: rotate(-45deg);
+    transition: transform 0.2s;
+  }
+  .report-more[open] > summary::after {
+    transform: rotate(45deg);
+  }
+  .report-more > summary:hover .kicker {
+    color: var(--chalk);
+  }
+
   /* — inline metric explainer toggle (visible ⓘ replacing hover-only help) — */
   .info-btn {
     width: 0.95rem;

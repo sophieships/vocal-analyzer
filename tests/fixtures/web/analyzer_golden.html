@@ -331,121 +331,127 @@
       </div>
       <div class="main-content" id="main-content">
         <div id="studio-bays">
-          <section class="reveal rule pt-6 pb-8" data-block="evidence_legend">
-            <p class="kicker mb-3">How to read the evidence dots</p>
-            <div class="flex flex-wrap gap-x-6 gap-y-2">
-              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
-                <span class="ev ev-anchored"></span>
-                Externally anchored
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
-                <span class="ev ev-continuity"></span>
-                Continuity-tested
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
-                <span class="ev ev-descriptive"></span>
-                Descriptive
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
-                <span class="ev ev-perception"></span>
-                Validated / experimental
-              </span>
-            </div>
-          </section>
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Pitch</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median pitch over voiced frames.">Median F0</span>
-                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
-                    <button aria-expanded="false" aria-label="Explain Fundamental Frequency (F0)" class="info-btn" title="What is this?" type="button">i</button>
+          <details class="report-more rule" id="studio-all-metrics">
+            <summary class="py-5 flex items-center gap-3">
+              <span class="kicker">All metrics</span>
+              <span class="mono text-xs text-fog2">5</span>
+            </summary>
+            <section class="reveal rule pt-6 pb-8" data-block="evidence_legend">
+              <p class="kicker mb-3">How to read the evidence dots</p>
+              <div class="flex flex-wrap gap-x-6 gap-y-2">
+                <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                  <span class="ev ev-anchored"></span>
+                  Externally anchored
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                  <span class="ev ev-continuity"></span>
+                  Continuity-tested
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                  <span class="ev ev-descriptive"></span>
+                  Descriptive
+                </span>
+                <span class="inline-flex items-center gap-1.5 text-[.62rem] text-fog2">
+                  <span class="ev ev-perception"></span>
+                  Validated / experimental
+                </span>
+              </div>
+            </section>
+            <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+              <p class="kicker mb-5">Pitch</p>
+              <div class="bay-wrap">
+                <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                  <div class="cell">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median pitch over voiced frames.">Median F0</span>
+                      <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                      <button aria-expanded="false" aria-label="Explain Fundamental Frequency (F0)" class="info-btn" title="What is this?" type="button">i</button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="mono text-lg font-600 text-amber">182</span>
+                      <span class="text-xs text-fog2">Hz</span>
+                    </div>
+                    <div class="mm mt-2.5">
+                      <span class="band" style="left:45.5%; right:0.0%"></span>
+                      <span class="val" style="left:56.0%"></span>
+                    </div>
+                    <div class="text-[.55rem] mt-1 text-fog2">in your target band</div>
+                    <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median pitch over voiced frames.</div>
                   </div>
-                  <div class="mt-1.5 flex items-baseline gap-1">
-                    <span class="mono text-lg font-600 text-amber">182</span>
-                    <span class="text-xs text-fog2">Hz</span>
-                  </div>
-                  <div class="mm mt-2.5">
-                    <span class="band" style="left:45.5%; right:0.0%"></span>
-                    <span class="val" style="left:56.0%"></span>
-                  </div>
-                  <div class="text-[.55rem] mt-1 text-fog2">in your target band</div>
-                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median pitch over voiced frames.</div>
                 </div>
               </div>
-            </div>
-          </section>
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Resonance</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Average spacing between F1, F2, and F3.">Formant dispersion</span>
-                    <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
-                    <button aria-expanded="false" aria-label="Explain Formant Dispersion" class="info-btn" title="What is this?" type="button">i</button>
+            </section>
+            <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+              <p class="kicker mb-5">Resonance</p>
+              <div class="bay-wrap">
+                <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                  <div class="cell">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Average spacing between F1, F2, and F3.">Formant dispersion</span>
+                      <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
+                      <button aria-expanded="false" aria-label="Explain Formant Dispersion" class="info-btn" title="What is this?" type="button">i</button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="mono text-lg font-600 text-amber">1078</span>
+                      <span class="text-xs text-fog2">Hz</span>
+                    </div>
+                    <div class="mm mt-2.5">
+                      <span class="band" style="left:75.0%; right:0.0%"></span>
+                      <span class="val" style="left:55.6%"></span>
+                    </div>
+                    <div class="text-[.55rem] mt-1 text-fog2">primary resonance metric · 97 Hz below target</div>
+                    <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Average spacing between F1, F2, and F3.</div>
                   </div>
-                  <div class="mt-1.5 flex items-baseline gap-1">
-                    <span class="mono text-lg font-600 text-amber">1078</span>
-                    <span class="text-xs text-fog2">Hz</span>
+                  <div class="cell">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median first formant across voiced frames.">F1 median</span>
+                      <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                      <button aria-expanded="false" aria-label="Explain F1 median" class="info-btn" title="What is this?" type="button">i</button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="mono text-lg font-600">612</span>
+                      <span class="text-xs text-fog2">Hz</span>
+                    </div>
+                    <div class="text-[.55rem] mt-1" style="color:var(--f1)">F1</div>
+                    <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median first formant across voiced frames.</div>
                   </div>
-                  <div class="mm mt-2.5">
-                    <span class="band" style="left:75.0%; right:0.0%"></span>
-                    <span class="val" style="left:55.6%"></span>
+                  <div class="cell">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median second formant across voiced frames.">F2 median</span>
+                      <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
+                      <button aria-expanded="false" aria-label="Explain F2 median" class="info-btn" title="What is this?" type="button">i</button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="mono text-lg font-600">1748</span>
+                      <span class="text-xs text-fog2">Hz</span>
+                    </div>
+                    <div class="text-[.55rem] mt-1" style="color:var(--f2)">F2</div>
+                    <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median second formant across voiced frames.</div>
                   </div>
-                  <div class="text-[.55rem] mt-1 text-fog2">primary resonance metric · 97 Hz below target</div>
-                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Average spacing between F1, F2, and F3.</div>
-                </div>
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median first formant across voiced frames.">F1 median</span>
-                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
-                    <button aria-expanded="false" aria-label="Explain F1 median" class="info-btn" title="What is this?" type="button">i</button>
-                  </div>
-                  <div class="mt-1.5 flex items-baseline gap-1">
-                    <span class="mono text-lg font-600">612</span>
-                    <span class="text-xs text-fog2">Hz</span>
-                  </div>
-                  <div class="text-[.55rem] mt-1" style="color:var(--f1)">F1</div>
-                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median first formant across voiced frames.</div>
-                </div>
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Median second formant across voiced frames.">F2 median</span>
-                    <span aria-label="Evidence: Externally anchored" class="ev ev-anchored" role="img" title="Externally anchored"></span>
-                    <button aria-expanded="false" aria-label="Explain F2 median" class="info-btn" title="What is this?" type="button">i</button>
-                  </div>
-                  <div class="mt-1.5 flex items-baseline gap-1">
-                    <span class="mono text-lg font-600">1748</span>
-                    <span class="text-xs text-fog2">Hz</span>
-                  </div>
-                  <div class="text-[.55rem] mt-1" style="color:var(--f2)">F2</div>
-                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Median second formant across voiced frames.</div>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
-            <p class="kicker mb-5">Spectral &amp; sibilants</p>
-            <div class="bay-wrap">
-              <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-                <div class="cell">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Spectral centroid over detected sibilant frames.">Sibilant CoG</span>
-                    <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
-                    <button aria-expanded="false" aria-label="Explain Sibilant /s/ Center of Gravity" class="info-btn" title="What is this?" type="button">i</button>
-                  </div>
-                  <div class="mt-1.5 flex items-baseline gap-1">
-                    <span class="mono text-lg font-600">6420</span>
-                    <span class="text-xs text-fog2">Hz</span>
-                  </div>
-                  <div class="text-[.55rem] mt-1 text-fog2">/s/ brightness</div>
-                  <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Spectral centroid over detected sibilant frames.</div>
                 </div>
               </div>
-            </div>
-          </section>
+            </section>
+            <section class="reveal rule pt-7 pb-6" data-block="patch_bay">
+              <p class="kicker mb-5">Spectral &amp; sibilants</p>
+              <div class="bay-wrap">
+                <div class="bay grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+                  <div class="cell">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate" title="Spectral centroid over detected sibilant frames.">Sibilant CoG</span>
+                      <span aria-label="Evidence: Continuity-tested" class="ev ev-continuity" role="img" title="Continuity-tested"></span>
+                      <button aria-expanded="false" aria-label="Explain Sibilant /s/ Center of Gravity" class="info-btn" title="What is this?" type="button">i</button>
+                    </div>
+                    <div class="mt-1.5 flex items-baseline gap-1">
+                      <span class="mono text-lg font-600">6420</span>
+                      <span class="text-xs text-fog2">Hz</span>
+                    </div>
+                    <div class="text-[.55rem] mt-1 text-fog2">/s/ brightness</div>
+                    <div class="cell-help text-[.62rem] text-fog2 mt-1.5" hidden="">Spectral centroid over detected sibilant frames.</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </details>
         </div>
         <div class="vowel-charts-grid" id="vowel-charts-grid">
           <section class="reveal rule pt-7 pb-9">

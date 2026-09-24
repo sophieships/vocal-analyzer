@@ -46,6 +46,7 @@ CASES = [
     "routes-and-customize",
     "back-closes-report",
     "deep-link-boot",
+    "report-hierarchy",
     "close-cancels-pending-load",
     "phrase-chips",
     "whisper-defaults",
