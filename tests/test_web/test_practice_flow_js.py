@@ -250,6 +250,18 @@ def test_an_ambiguous_pitch_frame_still_moves_the_gauge(flow) -> None:
     assert case["afterAmbiguous"] not in ("—", case["before"])
 
 
+def test_a_live_repaint_with_unchanged_inputs_mutates_nothing(flow) -> None:
+    """With both gauges and an exercise contour live, repainting the cockpit
+    from the same packet state writes nothing to the DOM; once the clock
+    advances, the repaint writes the new duration."""
+    case = flow["unchanged_live_repaint_writes_nothing"]
+    assert case["gauges"] == 2
+    assert case["contourActive"] is True
+    assert case["unchanged"] == 0
+    assert (case["durationBefore"], case["durationAfter"]) == ("0:00", "0:02")
+    assert case["afterClockTick"] > 0
+
+
 # ── save ───────────────────────────────────────────────────────────────────
 
 

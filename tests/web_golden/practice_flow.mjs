@@ -1166,6 +1166,44 @@ const CASES = {
     const newTake = snapshot(ctx);
     return { recap, recapTrace, afterSave, newTake, newTakeTrace: ctx.ui.trace.getAttribute("d") };
   },
+
+  async unchanged_live_repaint_writes_nothing() {
+    const bodies = {
+      ...guidedBodies(),
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    await ctx.pick("phrase-read");
+    await ctx.startTake();
+    [true, true, false, true, true].forEach((within, i) => {
+      ctx.client.cb.onPacket(voiced(191, {
+        resonance: { formant_dispersion_hz: 1234 }, exercise: exerciseScore("phrase-read", i, within),
+      }));
+    });
+    await drain();
+    const observer = new ctx.window.MutationObserver(() => {});
+    observer.observe(ctx.window.document.body, {
+      subtree: true, childList: true, attributes: true, characterData: true,
+    });
+    ctx.hooks.renderLive();
+    const unchanged = observer.takeRecords().length;
+    const durationBefore = text(ctx.ui.durationText);
+    ctx.clock.now += 2_000;
+    ctx.hooks.renderLive();
+    const afterClockTick = observer.takeRecords().length;
+    observer.disconnect();
+    return {
+      gauges: ctx.state.gauges.length,
+      contourActive: ctx.state.contour.active,
+      unchanged,
+      durationBefore,
+      durationAfter: text(ctx.ui.durationText),
+      afterClockTick,
+    };
+  },
 };
 
 function closeWindow(window) {

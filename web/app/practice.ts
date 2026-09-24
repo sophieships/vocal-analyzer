@@ -5,7 +5,7 @@ import * as L from './practice-logic';
 import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el, recordingDownloadButton } from './dom-helpers';
+import { el, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
@@ -512,13 +512,13 @@ function makeGauge(def: GaugeDefinition) {
   };
 
   g.renderIdle = function (label: string) {
-    g.hz.textContent = "—";
-    g.pill.className = "state-idle mt-2 text-sm font-700 tracking-wide uppercase";
-    g.pill.textContent = label;
-    g.prog.setAttribute("d", "");
-    g.uncertainty.setAttribute("visibility", "hidden");
-    g.ghost.setAttribute("visibility", "hidden");
-    g.ind.setAttribute("visibility", "hidden");
+    setText(g.hz, "—");
+    setClass(g.pill, "state-idle mt-2 text-sm font-700 tracking-wide uppercase");
+    setText(g.pill, label);
+    setAttr(g.prog, "d", "");
+    setAttr(g.uncertainty, "visibility", "hidden");
+    setAttr(g.ghost, "visibility", "hidden");
+    setAttr(g.ind, "visibility", "hidden");
   };
 
   g.render = function (o: GaugeOptions) {
@@ -530,38 +530,38 @@ function makeGauge(def: GaugeDefinition) {
     }
     var st = o.state;
     var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-    g.hz.textContent = gaugeNumeralText(def, o.numeral);
-    g.pill.className = (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase";
-    g.pill.textContent = o.label || (st ? STATE_LABEL[st] : "Live");
-    g.ind.setAttribute("fill", fill);
-    g.ind.setAttribute("visibility", "visible");
+    setText(g.hz, gaugeNumeralText(def, o.numeral));
+    setClass(g.pill, (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase");
+    setText(g.pill, o.label || (st ? STATE_LABEL[st] : "Live"));
+    setAttr(g.ind, "fill", fill);
+    setAttr(g.ind, "visibility", "visible");
     if (o.marker != null) {
       // Position is per-frame while voiced (pitch) or the settled median
       // (resonance); during a pitch hold marker is null so it stays frozen.
       var pt = L.polar(CX, CY, R, ang(o.marker));
-      g.ind.setAttribute("cx", pt.x.toFixed(1));
-      g.ind.setAttribute("cy", pt.y.toFixed(1));
+      setAttr(g.ind, "cx", pt.x.toFixed(1));
+      setAttr(g.ind, "cy", pt.y.toFixed(1));
     }
     if (o.band && o.band.lo != null && o.band.hi != null) {
       // Posture gauge: show where recent readings spread, not a level fill —
       // an honest "around here, ± this much" for a low-confidence estimate.
-      g.uncertainty.setAttribute("d", L.describeArc(CX, CY, R, ang(o.band.lo), ang(o.band.hi)));
-      g.uncertainty.setAttribute("stroke", fill);
-      g.uncertainty.setAttribute("visibility", "visible");
-      g.prog.setAttribute("d", "");
+      setAttr(g.uncertainty, "d", L.describeArc(CX, CY, R, ang(o.band.lo), ang(o.band.hi)));
+      setAttr(g.uncertainty, "stroke", fill);
+      setAttr(g.uncertainty, "visibility", "visible");
+      setAttr(g.prog, "d", "");
     } else {
       // Gesture gauge: fill the arc up to the live position (the scale feel).
-      g.uncertainty.setAttribute("visibility", "hidden");
-      g.prog.setAttribute("stroke", fill);
-      if (o.marker != null) g.prog.setAttribute("d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
+      setAttr(g.uncertainty, "visibility", "hidden");
+      setAttr(g.prog, "stroke", fill);
+      if (o.marker != null) setAttr(g.prog, "d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
     }
     if (o.ghost != null) {
       var gp = L.polar(CX, CY, R, ang(o.ghost));
-      g.ghost.setAttribute("cx", gp.x.toFixed(1));
-      g.ghost.setAttribute("cy", gp.y.toFixed(1));
-      g.ghost.setAttribute("visibility", "visible");
+      setAttr(g.ghost, "cx", gp.x.toFixed(1));
+      setAttr(g.ghost, "cy", gp.y.toFixed(1));
+      setAttr(g.ghost, "visibility", "visible");
     } else {
-      g.ghost.setAttribute("visibility", "hidden");
+      setAttr(g.ghost, "visibility", "hidden");
     }
   };
 
@@ -633,10 +633,10 @@ function renderSessionStats() {
   // a take) they render the tallies.
   var live = state.running || state.startMs;
   cells.forEach(function (cell, i) {
-    slots[i][1].textContent = cell.label;
-    if (!live) { slots[i][0].textContent = "—"; return; }
-    if (cell.timeS != null) slots[i][0].textContent = clock(cell.timeS);
-    else slots[i][0].textContent = cell.pct == null ? "—" : cell.pct + "%";
+    setText(slots[i][1], cell.label);
+    if (!live) { setText(slots[i][0], "—"); return; }
+    if (cell.timeS != null) setText(slots[i][0], clock(cell.timeS));
+    else setText(slots[i][0], cell.pct == null ? "—" : cell.pct + "%");
   });
 }
 
@@ -1450,14 +1450,14 @@ function ingestExerciseScore(score: Contracts["RealtimePacket"]["exercise"], gat
 function renderExerciseContour() {
   var c = state.contour;
   if (!c.active) return;
-  ui.contourTrace.setAttribute("d", L.contourTracePath(c.points));
+  setAttr(ui.contourTrace, "d", L.contourTracePath(c.points));
   if (c.lastDot) {
-    ui.contourDot.setAttribute("cx", c.lastDot.x.toFixed(1));
-    ui.contourDot.setAttribute("cy", c.lastDot.y.toFixed(1));
-    ui.contourDot.setAttribute("visibility", "visible");
+    setAttr(ui.contourDot, "cx", c.lastDot.x.toFixed(1));
+    setAttr(ui.contourDot, "cy", c.lastDot.y.toFixed(1));
+    setAttr(ui.contourDot, "visibility", "visible");
   }
   var pct = L.onContourPercent(c.within, c.scored);
-  ui.contourPct.textContent = pct == null ? "—" : "on contour " + pct + "%";
+  setText(ui.contourPct, pct == null ? "—" : "on contour " + pct + "%");
 }
 
 function scoreCell(label: string, valueNode: HTMLElement) {
@@ -1594,8 +1594,8 @@ function showGauges() {
 // ── readout updates ────────────────────────────────────────────────────────
 function renderTrace(color: string | null) {
   var range = L.pitchRange(takeBands().target);
-  ui.trace.setAttribute("d", L.tracePath(state.trace, range.min, range.max, 600, 140));
-  if (color) ui.trace.setAttribute("stroke", color);
+  setAttr(ui.trace, "d", L.tracePath(state.trace, range.min, range.max, 600, 140));
+  if (color) setAttr(ui.trace, "stroke", color);
 }
 
 // ── transport ──────────────────────────────────────────────────────────────
@@ -1932,16 +1932,17 @@ function renderLive() {
   if (!live || !state.running) return;
   // The clock and the voiced tally are session facts, not voicing facts —
   // tick them so silence doesn't freeze the readout.
-  ui.durationText.textContent = state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00";
+  setText(ui.durationText, state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00");
   var elapsedS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
   var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
-  ui.voicedText.textContent = voicedPct == null ? "—" : String(Math.round(voicedPct));
-  ui.levelBarText.textContent = "· " + live.level.text;
-  ui.levelBarText.className = live.level.quiet ? "" : "mono";
-  ui.levelFill.style.width = live.levelFillPct + "%";
-  ui.clipText.textContent = live.clipping != null && live.clipping > 0
+  setText(ui.voicedText, voicedPct == null ? "—" : String(Math.round(voicedPct)));
+  setText(ui.levelBarText, "· " + live.level.text);
+  setClass(ui.levelBarText, live.level.quiet ? "" : "mono");
+  var levelWidth = live.levelFillPct + "%";
+  if (ui.levelFill.style.width !== levelWidth) ui.levelFill.style.width = levelWidth;
+  setText(ui.clipText, live.clipping != null && live.clipping > 0
     ? "clipping " + (live.clipping * 100).toFixed(1) + "%"
-    : "no clipping";
+    : "no clipping");
   var nowMs = Date.now();
   state.gauges.forEach(function (g) {
     var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
@@ -2620,6 +2621,7 @@ export const practice = { activate: activate };
 export const practiceTestHooks = {
   finishSession: finishSession,
   handlePacket: handlePacket,
+  renderLive: renderLive,
   applyFeedbackMode: applyFeedbackMode,
   watchSavedAnalysis: watchSavedAnalysis,
   renderTargetAside: renderTargetAside,
