@@ -104,7 +104,7 @@ deliberately ordered so you judge by ear before you see any numbers:
    never punitive, and has honest wording for your first take of an
    exercise or when recent data could not be loaded.
 
-Then choose **Discard** or **Save to practice log**. Saved takes appear on
+Then choose **Discard** or **Save and analyze**. Saved takes appear on
 [Home](/docs/home) in your recordings stream and progress chart. In a guided
 session, saving files the take and moves you to the next rung. A dropped
 connection mid-take still keeps the take — the recap is computed locally.
