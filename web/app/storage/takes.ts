@@ -5,6 +5,9 @@ import { request, transaction } from './database';
 import { holdLock } from '../web-locks';
 
 const TAKE_STORES = ['takes', 'chunks'] as const;
+const FLUSH_INTERVAL_MS = 500;
+/** Audio queued behind a running flush beyond this length fails the take rather than grow memory. */
+const MAX_PENDING_SECONDS = 10;
 type TakeStore = typeof TAKE_STORES[number];
 
 /** What the log records about the live take that writes it. */
@@ -28,8 +31,9 @@ export interface LoggedTake {
 export interface TakeWriter {
   readonly id: string;
   /**
-   * Queues 16-bit PCM for the log. Appends made while a write runs go into the next transaction.
-   * A failed write is reported once, asynchronously, through `begin`'s `onFailure`.
+   * Queues 16-bit PCM for the log. Queued audio is written every 500 ms, when the page is hidden
+   * or unloaded, and on `close` or `remove`. A failed write, or queued audio that grows past
+   * 10 seconds because storage is slow, is reported once through `begin`'s `onFailure`.
    */
   append(pcm: ArrayBuffer): void;
   /** Writes what is queued and leaves the log for startup recovery. */
@@ -83,7 +87,8 @@ export class TakeLog {
     const locked = this.locks ? holdLock(this.locks, this.lockName(id)) : Promise.resolve(async () => {});
     let writing: Promise<unknown> = locked;
     let pending: ArrayBuffer[] = [];
-    let scheduled = false;
+    let pendingSamples = 0;
+    let flushing = false;
     let failed = false;
     let ending: Promise<void> | undefined;
     const write = (batch: ArrayBuffer[]) => this.run('readwrite', async tx => {
@@ -97,11 +102,46 @@ export class TakeLog {
       row.sampleCount += samples;
       await request(takes.put(row, id));
     });
+    const fail = (error: unknown) => {
+      if (failed) return;
+      failed = true;
+      pending = []; pendingSamples = 0;
+      stopFlushing();
+      queueMicrotask(() => onFailure(error));
+    };
+    // One flush runs at a time; appends made during it wait for the next one.
+    let flushAgain = false;
+    const flush = (): Promise<unknown> => {
+      if (flushing || failed || !pending.length) return writing;
+      const batch = pending;
+      pending = []; pendingSamples = 0; flushing = true;
+      writing = writing.then(() => write(batch)).catch(fail).finally(() => {
+        flushing = false;
+        if (flushAgain) { flushAgain = false; void flush(); }
+      });
+      return writing;
+    };
+    // A hidden page's timers are throttled or frozen, so hiding or leaving the page writes the
+    // queue as soon as the running write, if any, finishes.
+    const flushNow = () => { if (flushing) flushAgain = true; else void flush(); };
+    const page = globalThis as Partial<Pick<Window, 'addEventListener' | 'removeEventListener'>>;
+    const flushWhenHidden = () => { if (globalThis.document?.visibilityState === 'hidden') flushNow(); };
+    const interval = setInterval(flush, FLUSH_INTERVAL_MS);
+    page.addEventListener?.('pagehide', flushNow);
+    globalThis.document?.addEventListener('visibilitychange', flushWhenHidden);
+    function stopFlushing() {
+      clearInterval(interval);
+      page.removeEventListener?.('pagehide', flushNow);
+      globalThis.document?.removeEventListener('visibilitychange', flushWhenHidden);
+    }
     const end = (removeLog: boolean) => {
       ending ??= (async () => {
+        stopFlushing();
         const release = await locked;
         try {
+          // A flush that was running when the take ended left the later appends pending.
           await writing;
+          await flush();
           if (removeLog) await this.remove(id);
         } finally { await release(); }
       })();
@@ -112,17 +152,10 @@ export class TakeLog {
       append(pcm) {
         if (failed || ending) return;
         pending.push(pcm);
-        if (scheduled) return;
-        scheduled = true;
-        writing = writing.then(() => {
-          scheduled = false;
-          const batch = pending; pending = [];
-          return failed ? undefined : write(batch);
-        }).catch(error => {
-          if (failed) return;
-          failed = true;
-          onFailure(error);
-        });
+        pendingSamples += pcm.byteLength / 2;
+        if (flushing && pendingSamples > MAX_PENDING_SECONDS * take.sampleRate) {
+          fail(new ApplicationError('RESOURCE_EXHAUSTED', `Browser storage has not accepted the last ${MAX_PENDING_SECONDS} seconds of the recording.`));
+        }
       },
       close: () => end(false),
       remove: () => end(true),

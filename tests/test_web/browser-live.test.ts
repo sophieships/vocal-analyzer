@@ -191,12 +191,17 @@ async function browserApplication(factory: IDBFactory, locks: LockManager) {
 }
 const voice = (i: number) => new Float32Array(1600).map((_, j) => Math.sin((i * 1600 + j) / 7) * 0.8);
 
-test('a take interrupted by closing the tab is offered on the next start and saves as a session of its length', async () => {
+test('a take interrupted by closing the tab is offered on the next start and saves as a session of its length', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
   const factory = new IDBFactory();
-  // The first tab records 2.5 s and is closed before Stop.
+  // The first tab records 2.5 s before the log's timer writes it, then 0.3 s more, and is killed
+  // before the next write: the log keeps what was written.
   const firstTab = memoryLocks();
   const { capture } = await recording({ takes: await openTakeLog({ indexedDB: factory, locks: firstTab }) });
   for (let i = 0; i < 25; i++) capture.sendAudio(voice(i).buffer);
+  mock.timers.tick(500);
+  for (let i = 25; i < 28; i++) capture.sendAudio(voice(i).buffer);
   await logged(factory, [40000]);
   const sameBrowser = await openTakeLog({ indexedDB: factory, locks: firstTab });
   assert.deepEqual(await sameBrowser.list(), [], 'a take another tab is still recording is not offered');
@@ -226,7 +231,9 @@ test('a take interrupted by closing the tab is offered on the next start and sav
   app.dispose(); capture.close();
 });
 
-test('a take log never holds more than the recording limit', async () => {
+test('a take log never holds more than the recording limit', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
   const factory = new IDBFactory();
   const log = await openTakeLog({ indexedDB: factory, locks: null });
   const failures: unknown[] = [];
@@ -235,7 +242,9 @@ test('a take log never holds more than the recording limit', async () => {
   writer.append(new Int16Array(100).buffer);
   await writer.close();
   const refused = log.begin({ sampleRate: 8000, maxSamples: 1000, settings: {}, label: null }, error => failures.push(error));
-  refused.append(new Int16Array(600).buffer); await flush();
+  refused.append(new Int16Array(600).buffer);
+  mock.timers.tick(500);
+  await logged(factory, [600, 900]);
   refused.append(new Int16Array(600).buffer);
   await refused.close();
   assert.deepEqual(failures.map(error => (error as ApplicationError).code), ['RESOURCE_EXHAUSTED']);
@@ -262,6 +271,124 @@ test('the take log is deleted once the take is saved or discarded, and kept when
   tooShort.capture.sendAudio(new Float32Array(1600).buffer); tooShort.capture.stop();
   await logged(factory, [32000]);
   assert.equal(failed.events.at(-1)?.type, 'error');
+});
+
+const take = { sampleRate: 8000, maxSamples: 8000 * 60, settings: {}, label: null };
+const packet = () => new Int16Array(160).buffer;
+
+test('a take log writes on an interval, not per packet, and keeps every packet', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
+  const factory = new IDBFactory();
+  const log = await openTakeLog({ indexedDB: factory, locks: null });
+  let writes = 0;
+  const transaction = log.database.transaction.bind(log.database);
+  mock.method(log.database, 'transaction', (names: string[], mode: IDBTransactionMode, options?: IDBTransactionOptions) => {
+    if (mode === 'readwrite') writes += 1;
+    return transaction(names, mode, options);
+  });
+  const failures: unknown[] = [];
+  const writer = log.begin(take, error => failures.push(error));
+  // Two seconds of 20 ms packets, with the event loop running between packets as it does while recording.
+  for (let i = 1; i <= 100; i++) {
+    writer.append(packet()); mock.timers.tick(20); await flush();
+    if (i % 25 === 0) await logged(factory, [i * 160]);
+  }
+  await writer.close();
+  assert.ok(writes <= 5, `${writes} writes in 2 s`);
+  assert.deepEqual(failures, []);
+  const [{ id }] = await log.list();
+  assert.equal((await log.read(id)).chunks.length, 100);
+});
+
+test('a take stopped before its first interval writes its log before closing', async () => {
+  const factory = new IDBFactory();
+  const log = await openTakeLog({ indexedDB: factory, locks: null });
+  const writer = log.begin(take, error => assert.fail(String(error)));
+  writer.append(packet());
+  await writer.close();
+  assert.deepEqual((await log.list()).map(logged => logged.record?.sampleCount), [160]);
+});
+
+test('hiding or leaving the page writes the queued audio at once', async t => {
+  const page = new EventTarget();
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+  Object.assign(globalThis, { document, addEventListener: page.addEventListener.bind(page), removeEventListener: page.removeEventListener.bind(page) });
+  t.after(() => { for (const key of ['document', 'addEventListener', 'removeEventListener']) delete (globalThis as Record<string, unknown>)[key]; });
+  const factory = new IDBFactory();
+  const log = await openTakeLog({ indexedDB: factory, locks: null });
+  const writer = log.begin(take, error => assert.fail(String(error)));
+  writer.append(packet());
+  document.visibilityState = 'hidden'; document.dispatchEvent(new Event('visibilitychange'));
+  await logged(factory, [160]);
+  writer.append(packet());
+  page.dispatchEvent(new Event('pagehide'));
+  await logged(factory, [320]);
+  // Leaving the page while a write runs writes the audio queued behind it once that write ends.
+  writer.append(packet());
+  page.dispatchEvent(new Event('pagehide'));
+  writer.append(packet());
+  page.dispatchEvent(new Event('pagehide'));
+  await logged(factory, [640]);
+  await writer.close();
+});
+
+test('a storage failure during a write stops the take and saves the audio recorded so far', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
+  const factory = new IDBFactory();
+  const log = await openTakeLog({ indexedDB: factory, locks: null });
+  // The browser aborts the first write's transaction after its requests succeed.
+  let aborted = false;
+  const transaction = log.database.transaction.bind(log.database);
+  mock.method(log.database, 'transaction', (names: string[], mode: IDBTransactionMode, options?: IDBTransactionOptions) => {
+    const tx = transaction(names, mode, options);
+    if (mode !== 'readwrite' || aborted) return tx;
+    aborted = true;
+    const objectStore = tx.objectStore.bind(tx);
+    tx.objectStore = name => {
+      const store = objectStore(name);
+      if (name === 'takes') {
+        const put = store.put.bind(store);
+        store.put = (...args) => { const written = put(...args); written.addEventListener('success', () => tx.abort()); return written; };
+      }
+      return store;
+    };
+    return tx;
+  });
+  const { events, saves, capture } = await recording({ takes: log });
+  twoSeconds(capture); mock.timers.tick(500);
+  await settle(async () => !capture.isOpen() && events.at(-1)?.type === 'stopped');
+  const interrupted = events.find(event => event.type === 'interrupted');
+  assert.ok(interrupted?.type === 'interrupted');
+  assert.equal(interrupted.error.code, 'RECORDING_STORAGE_FAILED');
+  assert.match(interrupted.error.message, /Storage transaction was interrupted/);
+  assert.equal(saves[0].file.size, 44 + 32000 * 2);
+  await logged(factory, []);
+});
+
+test('audio queued behind a stalled write fails the take instead of growing without limit', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
+  const factory = new IDBFactory();
+  // The first write waits for the capture's lock, which the browser withholds.
+  let grant!: () => void;
+  const granted = new Promise<void>(resolve => { grant = resolve; });
+  const locks = { request: async (name: string, _options: LockOptions, callback: (lock: Lock) => unknown) => {
+    await granted; return callback({ name, mode: 'exclusive' } as Lock);
+  } } as unknown as LockManager;
+  const log = await openTakeLog({ indexedDB: factory, locks });
+  const failures: unknown[] = [];
+  const writer = log.begin(take, error => failures.push(error));
+  writer.append(packet()); mock.timers.tick(500);
+  for (let i = 0; i < 10 * 50; i++) writer.append(packet());
+  await flush();
+  assert.deepEqual(failures, []);
+  writer.append(packet()); await flush();
+  assert.deepEqual(failures.map(error => (error as ApplicationError).code), ['RESOURCE_EXHAUSTED']);
+  grant(); await writer.close();
+  assert.equal(failures.length, 1);
+  await logged(factory, [160]);
 });
 
 function failingLog(writes: number): BrowserLiveOptions['takes'] {
@@ -306,11 +433,13 @@ test('a log this version cannot read is offered for download and discard, never 
   assert.deepEqual(await recovery.list(), []);
 });
 
-test('a take is saved once while two tabs offer it, and not while it is recording', async () => {
+test('a take is saved once while two tabs offer it, and not while it is recording', async t => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  t.after(() => mock.timers.reset());
   const factory = new IDBFactory();
   const locks = memoryLocks();
   const recordingTab = await recording({ takes: await openTakeLog({ indexedDB: factory, locks }) });
-  twoSeconds(recordingTab.capture);
+  twoSeconds(recordingTab.capture); mock.timers.tick(500);
   await logged(factory, [32000]);
   const observer = await openTakeLog({ indexedDB: factory, locks: null });
   const [running] = await observer.list();
