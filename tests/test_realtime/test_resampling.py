@@ -17,14 +17,17 @@ def _decimate_in_chunks(source_rate_hz: int, samples: np.ndarray, chunk_size: in
 
 
 @pytest.mark.parametrize("source_rate_hz", [48_000, 44_100])
-@pytest.mark.parametrize("chunk_size", [960, 512, 331])
+@pytest.mark.parametrize("chunk_size", [960, 512, 331, 2, 1])
 def test_chunked_decimation_equals_whole_stream_decimation(
     source_rate_hz: int,
     chunk_size: int,
 ) -> None:
     """The core streaming invariant: the carried FIR tail and fractional read
     head make chunk-by-chunk decimation identical to decimating the whole
-    signal at once — no discontinuity at chunk seams."""
+    signal at once — no discontinuity at chunk seams. Chunks of 2 and 1
+    samples are shorter than one output step (3 at 48 kHz, 2.76 at 44.1 kHz),
+    so some calls emit nothing and the read head carries across several
+    calls."""
     fixture = sine_wave(frequency_hz=1_000.0, sample_rate_hz=source_rate_hz, duration_s=1.0)
 
     whole = StreamingDecimator(source_rate_hz=source_rate_hz).process(fixture.samples)

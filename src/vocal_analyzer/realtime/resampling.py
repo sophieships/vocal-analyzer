@@ -111,15 +111,20 @@ class StreamingDecimator:
         # the formant band; for integer ratios (48k -> 16k, step 3) it reduces to
         # exact striding.
         stream = np.concatenate([self._carry, filtered])
-        outputs: list[float] = []
-        pos = self._pos
         limit = len(stream) - 1
-        while int(pos) < limit:
-            index = int(pos)
-            frac = pos - index
-            outputs.append(stream[index] * (1.0 - frac) + stream[index + 1] * frac)
-            pos += self._step
+        # Read-head positions pos, pos + step, (pos + step) + step, ...: add.accumulate
+        # adds one step at a time, so every position equals the one a scalar
+        # ``pos += step`` loop reaches. The first position whose integer part
+        # reaches ``limit`` is carried to the next chunk.
+        steps = np.full(int(np.ceil((limit - self._pos) / self._step)) + 2, self._step)
+        steps[0] = self._pos
+        positions = np.add.accumulate(steps)
+        count = int(np.searchsorted(np.floor(positions), limit))
+        indices = positions[:count].astype(np.int64)
+        fractions = positions[:count] - indices
+        outputs: np.ndarray = stream[indices] * (1.0 - fractions) + stream[indices + 1] * fractions
+        pos = float(positions[count])
         keep = min(int(pos), len(stream))
         self._carry = stream[keep:]
         self._pos = pos - keep
-        return np.asarray(outputs, dtype=np.float32)
+        return outputs.astype(np.float32)
