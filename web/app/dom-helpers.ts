@@ -33,6 +33,21 @@ export function el<Tag extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+// Setters for surfaces repainted every animation frame: each writes only when
+// the value differs, so an unchanged readout costs no mutation, style
+// recalculation or layout.
+export function setText(node: Node, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+export function setAttr(node: Element, name: string, value: string): void {
+  if (node.getAttribute(name) !== value) node.setAttribute(name, value);
+}
+
+export function setClass(node: HTMLElement, className: string): void {
+  if (node.className !== className) node.className = className;
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
