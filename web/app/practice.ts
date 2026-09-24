@@ -979,7 +979,7 @@ function build() {
     // Gauge choice is per-surface customization: persisted as the ring
     // block's fields in preferences.layout.practice (additive, catalog-
     // validated), so it survives reloads like any layout edit.
-    el("div", { class: "w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
+    el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
       el("p", { class: "kicker", text: "Live gauges" }),
       el("div", { class: "flex items-center gap-3 flex-wrap", children: [
         ui.gaugePicker,
@@ -1066,12 +1066,12 @@ function build() {
 
   // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
   // on the left; live status + the Start/Stop button on the right. The
-  // sticky bar keeps the button above the fold on every viewport.
+  // sticky bar keeps the button above the fold on every viewport. On phones
+  // the setup controls fold away while a take runs (data-take, app.css).
   ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
     el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
       el("span", { class: "kicker shrink-0", text: "Live practice" }),
-      ui.exerciseSelect,
-      ui.sessionControls,
+      el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
       el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
         el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
           ui.liveDot,
@@ -1608,6 +1608,8 @@ function syncTransport() {
   btn.title = recapPending ? "Save or discard the finished take first" : "";
   btn.classList.toggle("btn-amber", !recapPending);
   btn.classList.toggle("btn-ghost", recapPending);
+  if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
+  else ui.bar.removeAttribute("data-take");
 }
 
 // ── readout updates ────────────────────────────────────────────────────────
