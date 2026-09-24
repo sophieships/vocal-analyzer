@@ -66,16 +66,20 @@ jobs:
            "baseline_key": "public-seed"}
         ]
     steps:
+      # The sparse checkout gets its own path: on a self-hosted runner the
+      # workspace root is reused, and a sparse checkout there would leave
+      # later jobs with only registry.json (#710).
       - name: Check out the baseline registry
         uses: actions/checkout@v6
         with:
+          path: registry-only
           sparse-checkout: benchmarks/baselines/registry.json
           sparse-checkout-cone-mode: false
 
       - name: Select legs with a blessed baseline
         id: select
         run: |
-          REGISTRY=benchmarks/baselines/registry.json
+          REGISTRY=registry-only/benchmarks/baselines/registry.json
           jq -r --slurpfile registry "$REGISTRY" \
             '.[] | select(.corridor == "on" and (.baseline_key as $k | $registry[0] | has($k) | not))
              | "::notice title=Benchmark leg skipped::\(.suite) corridor-on has no \(.baseline_key) key in the baseline registry yet."' \

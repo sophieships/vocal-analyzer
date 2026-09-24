@@ -27,12 +27,19 @@ def _legs() -> list[dict[str, str]]:
 
 
 def _select_legs(tmp_path: Path, registry: dict[str, str]) -> tuple[list[dict[str, str]], str]:
-    """Run the workflow's leg-selection step against a fixture registry."""
-    registry_path = tmp_path / "benchmarks" / "baselines" / "registry.json"
+    """Run the workflow's leg-selection step against a fixture registry.
+
+    The fixture goes where the job's own checkout step puts the repository.
+    """
+    job = _legs_job()
+    (checkout,) = [
+        step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")
+    ]
+    checkout_root = tmp_path / checkout.get("with", {}).get("path", ".")
+    registry_path = checkout_root / "benchmarks" / "baselines" / "registry.json"
     registry_path.parent.mkdir(parents=True)
     registry_path.write_text(json.dumps(registry))
     output_path = tmp_path / "github-output"
-    job = _legs_job()
     (step,) = [step for step in job["steps"] if step.get("id") == "select"]
     completed = subprocess.run(
         ["bash", "-e", "-c", step["run"]],
