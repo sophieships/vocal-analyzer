@@ -535,6 +535,25 @@ def test_home_progress_chart_overlays_a_practice_series(
     assert ">Practice<" in dom, "chart legend missing the Practice entry"
 
 
+def test_home_resonance_trend_plots_no_live_practice_series(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """On the Resonance channel the chart plots only the analyzed sessions:
+    practice takes carry a live median dispersion inside the resonance band,
+    but live dispersion is not comparable to the analyzed series or its band,
+    so no practice line, points or legend render and the subtitle counts only
+    the analyzed recordings."""
+    dom = _render(rendered_scenarios, "home_progress_resonance.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    assert re.search(r'aria-pressed="true"[^>]*title="Plot resonance', dom), (
+        "chart is not on the Resonance channel"
+    )
+    assert 'stroke-dasharray="2 4"' not in dom, "a practice line was drawn"
+    assert 'fill="var(--azure)"' not in dom, "practice points were drawn"
+    assert ">Practice<" not in dom, "the legend names a practice series"
+    assert "Across your last 2 analyzed recordings \u00b7 shaded band" in dom
+
+
 def test_home_progress_chart_renders_optional_self_similarity_series(
     rendered_scenarios: dict[str, str],
 ) -> None:
