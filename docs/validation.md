@@ -244,3 +244,37 @@ The committed PVQD v1 ridge artifact was trained on the former correction
 and residual semantics; its validation does not transfer to these methods.
 It must not produce predictions on method-v2 inputs until a new model has
 passed corpus evaluation. No baseline or model is blanket re-blessed.
+
+### Formant ceiling search baseline (issues #452, #476, #484, #487)
+
+Production analysis searches for the formant ceiling per recording
+(`optimize_formant_ceiling`, the corridor); the benchmark suites pin the
+ceiling so their baselines measure only extraction drift. The corridor-on leg
+of the sustained-vowel suite runs the search and compares against its own
+baseline, `sustained-vowel-corridor-on-v1` (registry key
+`sustained-vowel:corridor-on`). Its first bless followed the #484 fix, which
+stopped the search choosing a ceiling at which the tracker loses F2 (#476:
+male /u/ read F2 2641 Hz at a 6500 Hz ceiling, 800 Hz after the fix).
+
+Evidence recorded for the bless, all at the merge of #484:
+
+- Sustained vowels, corridor on: one of ten entries changed (`spaa-male-u`),
+  and the harness invariant that /e/ keeps a higher F2 than /u/ went from
+  failing to passing for both speakers.
+- KlattGrid synthetic anchors, gold-standard corridor on: summed
+  |F1| + |F2| + |F3| error 594.9 Hz before and after, with all twelve anchors
+  within the gold-standard tolerances. These anchors are project-generated
+  vowels with exact synthesis targets; they check extraction against known
+  resonances and are not natural-speech or perceptual validation.
+- `benchmarks/corridor_survey.py` over the 66 WAVs PR #448 used: the chosen
+  ceiling changed on 2 of 66 entries (both `spaa-male-u` recordings).
+- Corridor-off legs (`make bench-gold`, `make bench-robustness`, sustained
+  vowels) compared against their existing baselines with no failures;
+  `bench-gold` kept its two shimmer warnings, which do not depend on formants.
+  Those baselines were not re-blessed.
+
+`benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md` has the
+per-entry tables. Corridor-on formants carry method versions
+`formants.formant_dispersion_hz` and `formants.vtl_cm` `"2"` and
+`formants.f1_median` to `f3_median` `"3"`, so results from before the fix are
+marked as a method change rather than compared as continuous.

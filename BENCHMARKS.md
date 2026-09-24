@@ -157,9 +157,9 @@ Rules for the corridor dimension:
   `:corridor-on` suffix, and a bundle whose `metadata.json` `corridor` does not
   match its key's suffix.
 - The weekly `benchmark-baselines.yml` workflow has a `sustained-vowel`
-  corridor-on leg that compares against `sustained-vowel:corridor-on`. Until
-  that key is in the registry, the leg is skipped with a notice. Blessing it is
-  #487.
+  corridor-on leg that compares against `sustained-vowel:corridor-on`
+  (`sustained-vowel-corridor-on-v1`). A corridor-on leg whose key is not in the
+  registry is skipped with a notice.
 - Bundles blessed before this leg existed carry no `corridor` field and are read
   as corridor-off. That is correct from the commit that pinned the ceiling
   (`7dbf156`) onward, which covers all four registry-pinned baselines. The six
@@ -525,6 +525,10 @@ gender-classification, or clinical validation claims.
   baseline with clean git provenance and complete review artifacts.
 - `sustained-vowel-v17-voicing-boundary` is the active formant-anchor baseline
   for sustained vowels with clean git provenance and complete review artifacts.
+- `sustained-vowel-corridor-on-v1` (registry key `sustained-vowel:corridor-on`)
+  is the active corridor-on baseline for the same ten sustained vowels, blessed
+  after the ceiling-search fix (#484) with clean git provenance and complete
+  review artifacts.
 - `gold-standard-v0.7-voicing-boundary` is the active registry-pinned blessed
   baseline for selected acoustic pitch, formant, and synthetic voice-quality
   acoustic checks with clean git provenance and complete review artifacts.
@@ -552,8 +556,7 @@ gender-classification, or clinical validation claims.
   classifications.
 - `private-local` is workflow-ready but depends on your local manifest and recordings.
 - Hosted CI runs the `public-seed` smoke subset on PRs, and runs
-  `gold-standard`, `sustained-vowel` (corridor off, and corridor on once its
-  baseline is blessed), and the `public-seed` robustness subset weekly via
+  `gold-standard`, `sustained-vowel` (corridor off and corridor on), and the `public-seed` robustness subset weekly via
   `.github/workflows/benchmark-baselines.yml`. The network-dependent
   PVQD fresh-run compare is manual-dispatch only. Local runs remain the primary
   gate.
