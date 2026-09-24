@@ -111,8 +111,8 @@ environment variable.
 ## Enrollment workflow
 
 Enrollment is deliberate and separate from the normal analyze upload
-flow. You can create a reference from the dashboard's reference
-controls, from the CLI, or through the local
+flow. You can create a reference from Settings → Speaker references,
+from the CLI, or through the local
 `POST /api/v1/references` endpoint.
 
 ```bash

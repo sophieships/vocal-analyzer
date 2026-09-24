@@ -81,7 +81,7 @@ lacks the high-frequency content the detector needs).
 ## Speaker reference (optional)
 
 Installed app only; the browser version does not include speaker
-similarity. After enrolling a reference via the CLI, pass its name with
+similarity. After enrolling a reference in Settings or with the CLI, pass its name with
 `--speaker-reference`. This turns on the speaker-similarity tile and runs the
 embedding comparison against that reference. See [Speaker
 similarity](/docs/speaker-similarity).

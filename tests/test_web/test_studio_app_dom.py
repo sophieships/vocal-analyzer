@@ -52,7 +52,6 @@ CASES = [
     "upload-follows-job-events",
     "job-failure-status",
     "runtime-download-asks-first",
-    "reference-panel",
     "sidebar-collapse",
     "realtime-final-job",
     "realtime-over-open-session",

@@ -88,6 +88,16 @@ show this section.
 Transcription powers word segments and sibilant word-gating; see
 [Sibilants](/docs/sibilants).
 
+## Speaker references
+
+Installed app only. Lists the references enrolled for
+[speaker similarity](/docs/speaker-similarity), each with a **Delete**
+button, and enrolls a new one from a name and an audio file. Enrolling
+and deleting apply immediately; they do not wait for **Save**. An
+analysis compares against a reference when it names one:
+`--speaker-reference` on the command line, or `speaker_reference` in a
+local API request. See [Configuration](/docs/configuration).
+
 ## Remote access
 
 Installed app only. If you open the installed app through a remote

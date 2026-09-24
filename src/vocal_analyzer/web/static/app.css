@@ -528,36 +528,6 @@ body {
   border-color: var(--error);
 }
 
-.settings-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.settings-label {
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-2);
-}
-
-.reference-form input[type="text"],
-.reference-form input[type="file"] {
-  background: var(--card-alt);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 0.35rem 0.5rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  transition: border-color 0.2s;
-}
-
-.reference-form input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
 .settings-action {
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -572,29 +542,6 @@ body {
 .settings-action:disabled {
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-.reference-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.reference-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.reference-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.82rem;
 }
 
 .dashboard-main {

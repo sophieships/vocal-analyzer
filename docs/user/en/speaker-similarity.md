@@ -26,13 +26,13 @@ substitute for the acoustic measures on the rest of the Studio report.
 ## Setting up a reference
 
 Enrolling a reference is a deliberate action. You can do it from
-Studio's reference controls, from the CLI, or through the local API:
+**Settings → Speaker references**, from the CLI, or through the local API:
 
 ```
 uv run vocal-analyzer enroll-reference <reference.wav> --name <my-target>
 ```
 
-The web UI's sidebar reference section creates or deletes enrollments
+The Speaker references section in Settings creates or deletes enrollments
 separately from the normal analyze upload flow. The HTTP API exposes the same
 create/list/delete reference endpoints for local clients.
 

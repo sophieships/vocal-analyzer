@@ -1,7 +1,7 @@
 // jsdom harness for the Studio surface's app.ts wiring: the library rail, the
 // single-session detail pane, the errored-job Retry/Delete flows, the A/B
 // compare view, and the shell around them (routes, uploads and job events,
-// Whisper defaults, references, the sidebar, the live-take handoff), driven
+// Whisper defaults, the sidebar, the live-take handoff), driven
 // through the booted shell the way a user drives them (row clicks, hash
 // routes, form input, confirm dialogs) against a controllable fetch.
 //
@@ -988,48 +988,6 @@ async function jobFailureStatus() {
   assert.ok(doc.getElementById("studio-status").hidden, "Dismiss clears the error");
 }
 
-// The reference panel enrolls a named recording and deletes a reference; both
-// refresh the list.
-async function referencePanel() {
-  const server = new FakeServer(TWO);
-  const reference = (name) => ({
-    name, embedding_model_name: "wespeaker", embedding_model_version: "1", created_at: "2026-01-01T00:00:00Z",
-  });
-  let references = [reference("voice")];
-  server.handlers.push(async (method, path, init) => {
-    if (method === "GET" && path === "/api/v1/references") return jsonResponse({ references });
-    if (method === "POST" && path === "/api/v1/references") {
-      const created = reference(init.body.get("name"));
-      references = [...references, created];
-      return jsonResponse(created);
-    }
-    if (method === "DELETE" && path.startsWith("/api/v1/references/")) {
-      const name = decodeURIComponent(path.slice("/api/v1/references/".length));
-      references = references.filter((r) => r.name !== name);
-      return new Response(null, { status: 204 });
-    }
-    return undefined;
-  });
-  const { window, doc } = await boot(server);
-  const names = () => [...doc.querySelectorAll("#reference-list li span")].map((span) => span.textContent);
-  const status = () => doc.getElementById("reference-status").textContent;
-  assert.deepStrictEqual(names(), ["voice"]);
-
-  doc.getElementById("reference-name").value = "alto";
-  chooseFile(window, doc.getElementById("reference-file"), "alto.wav");
-  doc.getElementById("reference-form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
-  await drain();
-  assert.deepStrictEqual(server.bodies("POST", "/api/v1/references"), [{ name: "alto", file: "alto.wav" }]);
-  assert.strictEqual(status(), "Reference enrolled.");
-  assert.deepStrictEqual(names(), ["voice", "alto"]);
-
-  doc.querySelector("#reference-list li button").click();
-  await drain();
-  assert.strictEqual(server.count("DELETE", "/api/v1/references/voice"), 1);
-  assert.strictEqual(status(), "Reference deleted.");
-  assert.deepStrictEqual(names(), ["alto"]);
-}
-
 // The analysis sidebar collapses and expands from its toggle, and the choice
 // survives a reload.
 async function sidebarCollapse() {
@@ -1126,7 +1084,6 @@ const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
-  "reference-panel": referencePanel,
   "sidebar-collapse": sidebarCollapse,
   "realtime-final-job": realtimeFinalJob,
   "realtime-over-open-session": realtimeOverOpenSession,
