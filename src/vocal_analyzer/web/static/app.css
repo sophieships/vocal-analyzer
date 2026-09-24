@@ -7,19 +7,6 @@
  * report" updates.
  */
 
-/* The legacy Benchmark dashboard is not theme-migrated yet; pin it to the
-   dark palette so the global light theme does not half-apply and leave dark
-   panels on a light page. Remove once it adopts the design-system tokens.
-   (Studio used to be pinned the same way; its components now follow the
-   theme. The instrument visuals inside it — the canvas timeline and the
-   server-rendered vowel-chart SVGs, whose colors are baked dark — stay dark
-   panels in both themes, like hardware scopes on drafting paper.) */
-#benchmark-view {
-  background: var(--bg);
-  color: var(--text);
-  min-height: calc(100vh - 4rem);
-}
-
 :root {
   --bg: #0F1117;
   --card: #181B25;
@@ -42,9 +29,8 @@ html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
   font-family: var(--font-display, 'Archivo', system-ui, sans-serif);
-  /* Theme-aware via the design-system tokens so the shell (rail, Home,
-     Studio, Practice) follows the light/dark toggle. Only the not-yet-
-     migrated Benchmark surface stays pinned to the dark palette above. */
+  /* Theme-aware via the design-system tokens so every surface follows the
+     light/dark toggle. */
   background: var(--ink);
   color: var(--chalk);
   line-height: 1.6;
@@ -162,26 +148,6 @@ body {
 .spectrum-bar-wrap {
   flex: 1;
   max-width: 360px;
-}
-
-/* ── Card ───────────────────────────────────────────── */
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.2rem;
-}
-
-.card h2 {
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  margin-bottom: 0.8rem;
-  padding-bottom: 0.3rem;
-  border-bottom: 1px solid var(--border);
 }
 
 /* ── Secondary metric tile grid + tooltips ──────────── */
@@ -563,226 +529,11 @@ body {
   background-color: rgba(139, 143, 163, 0.12);
 }
 
-/* ── Benchmark dashboard ──────────────────────────── */
-
-.bench-dashboard {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 1.5rem;
-}
-
-.bench-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.bench-header h2 {
-  font-size: 1.1rem;
-  font-weight: 400;
-  color: var(--text);
-}
-
-.bench-tabs {
-  display: flex;
-  gap: 0;
-  margin-left: 0.5rem;
-}
-
-.bench-tab {
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid var(--border);
-  border-right: none;
-  padding: 0.3rem 0.7rem;
-  font-family: inherit;
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-
-.bench-tab:first-child { border-radius: 4px 0 0 4px; }
-.bench-tab:last-child { border-right: 1px solid var(--border); border-radius: 0 4px 4px 0; }
-
-.bench-tab:hover { color: var(--text); }
-
-.bench-tab.active {
-  background: var(--card-alt);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.bench-tab.active + .bench-tab { border-left-color: var(--accent); }
-
-.bench-filters {
-  margin-left: auto;
-  display: flex;
-  gap: 0.75rem;
-}
-
-.bench-filter {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  color: var(--text-dim);
-}
-
-.bench-filter select {
-  background: var(--card-alt);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.25rem 0.4rem;
-  font-family: inherit;
-  font-size: 0.78rem;
-}
-
-.bench-description {
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  margin: 0.25rem 0 0.75rem;
-  line-height: 1.5;
-}
-
-.bench-meta-item {
-  display: inline-block;
-  margin-right: 1.25rem;
-}
-
-.bench-meta-item strong {
-  color: var(--text-dim);
-  font-weight: 400;
-}
-
-.bench-chart-card { margin-bottom: 1rem; }
-
-.bench-chart-wrap {
-  position: relative;
-  height: 280px;
-}
-
-.bench-chart-wrap-sm { height: 200px; }
-
-.bench-chart-wrap canvas {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.bench-empty {
-  text-align: center;
-  padding: 3rem 1rem;
-  color: var(--text-dim);
-  font-size: 0.85rem;
-}
-
-.bench-empty code {
-  background: var(--card-alt);
-  padding: 0.15rem 0.4rem;
-  border-radius: 3px;
-  font-size: 0.8rem;
-}
-
-/* Run detail panel */
-
-.bench-table-wrap {
-  overflow-x: auto;
-  margin-top: 0.75rem;
-}
-
-.bench-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.78rem;
-}
-
-.bench-table th,
-.bench-table td {
-  padding: 0.35rem 0.5rem;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-.bench-table th {
-  color: var(--text-dim);
-  font-weight: 400;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.bench-table tbody tr:hover { background: var(--card-alt); }
-.bench-table tbody tr[style*="cursor"] { transition: background 0.15s; }
-.bench-table tbody tr[style*="cursor"]:hover { background: rgba(230, 192, 74, 0.08); }
-
-.bench-run-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.8rem;
-  color: var(--text-2);
-}
-
-.bench-badge {
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: 3px;
-  font-size: 0.72rem;
-  font-weight: 600;
-}
-
-.bench-badge-pass { background: rgba(92, 232, 140, 0.15); color: var(--success); }
-.bench-badge-fail { background: rgba(232, 92, 92, 0.15); color: var(--error); }
-.bench-badge-warn { background: rgba(230, 192, 74, 0.15); color: var(--andro); }
-
-.bench-class-masculine { color: var(--masc); }
-.bench-class-andro, .bench-class-androgynous { color: var(--andro); }
-.bench-class-feminine { color: var(--fem); }
-
-.bench-metric-pass {
-  color: var(--success);
-}
-
-.bench-metric-fail {
-  color: var(--error);
-  font-weight: 600;
-}
-
-.bench-metric-expected {
-  display: block;
-  font-size: 0.68rem;
-  color: var(--text-dim);
-  margin-top: 0.1rem;
-}
-
-/* Drill-down controls */
-
-.bench-drilldown-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-/* Responsive */
-
-@media (max-width: 900px) {
-  .bench-header { flex-direction: column; align-items: flex-start; }
-  .bench-filters { margin-left: 0; }
-  .bench-chart-wrap { height: 220px; }
-  .bench-drilldown-controls { flex-direction: column; }
-}
-
 /* ── Prototype surface corrections ────────────────────────────────────────
  *
  * The redesign prototypes are the visual source of truth for Home, Analyze,
  * Practice, and Settings. Keep these shared primitives at the end of app.css
- * while the older dashboard styles still exist above; this gives the new
- * surfaces the prototype geometry without rewriting unrelated benchmark CSS.
+ * while the older dashboard styles still exist above.
  */
 
 html { scroll-behavior: smooth; }

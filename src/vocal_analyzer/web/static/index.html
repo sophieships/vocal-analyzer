@@ -272,7 +272,7 @@
         <div class="bench-filters">
           <label class="bench-filter">
             <span>Suite</span>
-            <select id="bench-suite-filter">
+            <select class="sel py-1 text-xs" id="bench-suite-filter">
               <option value="">All suites</option>
               <option value="public-seed">public-seed</option>
               <option value="sustained-vowel">sustained-vowel</option>
@@ -283,14 +283,14 @@
 
       <!-- History sub-tab -->
       <div class="bench-panel" id="bench-panel-history">
-        <div class="card bench-chart-card">
+        <div class="bench-card bench-chart-card">
           <h3>Regression Test Results Over Time</h3>
           <p class="bench-description">Each bar shows how many audio files passed, warned, or failed their metric tolerance checks for a benchmark run. Click a bar to see the full results.</p>
           <div class="bench-chart-wrap">
             <canvas id="bench-history-chart"></canvas>
           </div>
         </div>
-        <div class="card" id="bench-recent-runs">
+        <div class="bench-card" id="bench-recent-runs">
           <h3>Recent Runs</h3>
           <p class="bench-description">Click a run to see its full results and baseline comparison.</p>
           <div class="bench-table-wrap">
@@ -309,7 +309,7 @@
             </table>
           </div>
         </div>
-        <div class="card" id="bench-run-detail" hidden>
+        <div class="bench-card" id="bench-run-detail" hidden>
           <h3 id="bench-run-title">Run Detail</h3>
           <div id="bench-run-meta"></div>
           <div id="bench-run-comparison"></div>
@@ -339,14 +339,14 @@
 
       <!-- Performance sub-tab -->
       <div class="bench-panel hidden" id="bench-panel-performance">
-        <div class="card bench-chart-card">
+        <div class="bench-card bench-chart-card">
           <h3>Analysis Speed Over Time</h3>
           <p class="bench-description">How long it takes to analyze the benchmark audio corpus. "Both modes" runs whole-recording and per-vowel analysis; "Whole only" runs whole-recording alone.</p>
           <div class="bench-chart-wrap">
             <canvas id="bench-perf-timing-chart"></canvas>
           </div>
         </div>
-        <div class="card bench-chart-card">
+        <div class="bench-card bench-chart-card">
           <h3>Peak Memory Usage</h3>
           <p class="bench-description">Maximum resident memory (RSS) during analysis.</p>
           <div class="bench-chart-wrap bench-chart-wrap-sm">
@@ -364,14 +364,14 @@
         <div class="bench-drilldown-controls">
           <label class="bench-filter">
             <span>Metric</span>
-            <select id="bench-metric-select"></select>
+            <select class="sel py-1 text-xs" id="bench-metric-select"></select>
           </label>
           <label class="bench-filter">
             <span>Audio file</span>
-            <select id="bench-entry-select"></select>
+            <select class="sel py-1 text-xs" id="bench-entry-select"></select>
           </label>
         </div>
-        <div class="card bench-chart-card">
+        <div class="bench-card bench-chart-card">
           <h3 id="bench-drilldown-title">Metric Over Time</h3>
           <div class="bench-chart-wrap">
             <canvas id="bench-drilldown-chart"></canvas>

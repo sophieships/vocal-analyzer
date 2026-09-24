@@ -138,14 +138,14 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     recent.forEach(function (r) {
       if (!r.run_id) return;
       rows.push(el('tr', {
-        style: 'cursor:pointer',
+        class: 'bench-row-link',
         on: { click: function () { loadRunDetail(r.run_id!); } },
         children: [
           el('td', { text: formatTimestamp(r.timestamp) }),
           el('td', { text: shortBranch(r.branch) + ' @ ' + (r.short_sha || '') }),
           el('td', { text: r.suite || '' }),
-          el('td', { text: r.pass_count || 0, style: 'color:var(--success)' }),
-          el('td', { text: r.warn_count || 0, class: (r.warn_count ?? 0) > 0 ? 'bench-class-andro' : undefined }),
+          el('td', { text: r.pass_count || 0, class: 'bench-metric-pass' }),
+          el('td', { text: r.warn_count || 0, class: (r.warn_count ?? 0) > 0 ? 'bench-metric-warn' : undefined }),
           el('td', { text: r.fail_count || 0, class: (r.fail_count ?? 0) > 0 ? 'bench-metric-fail' : undefined }),
         ],
       }));
@@ -179,7 +179,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             metaItem('Files analyzed:', data.result_count || 0),
           ];
           if (data.failure_count) {
-            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--error)'));
+            metaItems.push(metaItem('Failures:', data.failure_count, 'color:var(--rust)'));
           }
           metaEl.replaceChildren(el('div', { class: 'bench-run-meta', children: metaItems }));
         }
@@ -201,7 +201,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
             compEl.replaceChildren(...compNodes);
           } else {
             compEl.replaceChildren(el('span', {
-              style: 'color:var(--text-dim);font-size:0.8rem;',
+              style: 'color:var(--fog-2);font-size:0.8rem;',
               text: 'Baseline comparison not yet run for this benchmark',
             }));
           }
@@ -264,7 +264,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
           baselineNote.textContent = hasBaseline
             ? 'Comparing against latest blessed baseline. Green = within tolerance, red = outside tolerance.'
             : 'No baseline available for this suite.';
-          baselineNote.style.color = hasBaseline ? 'var(--text-dim)' : 'var(--andro)';
+          baselineNote.style.color = hasBaseline ? 'var(--fog-2)' : 'var(--amber-ink)';
         }
       })
       .catch(function (err) {
@@ -274,7 +274,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
           tbody.replaceChildren(el('tr', { children: [
             el('td', {
               attrs: { colspan: '8' },
-              style: 'color:var(--error);text-align:center',
+              style: 'color:var(--rust);text-align:center',
               text: 'Failed to load results: ' + err.message,
             }),
           ] }));
@@ -462,7 +462,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     var host = document.getElementById('bench-' + section + '-empty');
     if (host) {
       host.hidden = false;
-      host.replaceChildren(el('p', { style: 'color:var(--error)', text: message }));
+      host.replaceChildren(el('p', { style: 'color:var(--rust)', text: message }));
     }
   }
 

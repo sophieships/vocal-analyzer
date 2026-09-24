@@ -9,13 +9,17 @@ metricCell(), which now returns a <td> node instead of an HTML string.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import textwrap
 from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES, PITCH_RANGES
+
 BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
+BUNDLE_PATH = Path("src/vocal_analyzer/web/static/dist/app.css")
 
 MODULE_SETUP = """
 import vm from 'node:vm';
@@ -77,6 +81,96 @@ def test_run_detail_shows_the_subset_or_all() -> None:
     newest, oldest = _run_node(script)
     assert "Subset: pvqd" in newest
     assert "Subset: all" in oldest
+
+
+def _classification_labels() -> set[str]:
+    """Every label benchmarks/run.py can write into a result's classifications."""
+    labels: set[str] = set()
+    for ranges in (PITCH_RANGES, FORMANT_DISPERSION_RANGES):
+        for band in (ranges.masculine, ranges.androgynous, ranges.feminine):
+            labels.add(ranges.classify(band.low))
+    return labels
+
+
+def _bundle_color_selectors() -> set[str]:
+    """Class selectors of every compiled-bundle rule that sets a text colour."""
+    selectors: set[str] = set()
+    for selector_list, body in re.findall(r"([^{}]+)\{([^{}]*)\}", BUNDLE_PATH.read_text()):
+        if re.search(r"(^|;)\s*color\s*:", body):
+            selectors.update(part.strip() for part in selector_list.split(","))
+    return selectors
+
+
+@pytest.mark.requires_node
+def test_every_runtime_classification_class_is_styled() -> None:
+    """benchmarks.ts builds 'bench-class-' + label at runtime, which no class
+    scan can see. Every class it emits for the runner's labels must have a
+    colour rule in the compiled bundle."""
+    labels = sorted(_classification_labels())
+    results = [
+        {
+            "entry_id": f"entry-{label}",
+            "classifications": {"pitch": label, "formant_dispersion": label},
+            "metric_details": {},
+        }
+        for label in labels
+    ]
+    script = textwrap.dedent(
+        f"""
+        import {{ createRequire }} from 'node:module';
+        import {{ bundleModule }} from './tests/web_golden/module-entry.mjs';
+        const {{ JSDOM }} = createRequire(process.cwd() + '/tests/web_golden/')('jsdom');
+        const dom = new JSDOM(`<!doctype html><body>
+          <p id="bench-history-empty"></p><canvas id="bench-history-chart"></canvas>
+          <table><tbody id="bench-runs-body"></tbody></table>
+          <section id="bench-run-detail" hidden><div id="bench-run-meta"></div>
+            <table id="bench-results-table"><thead><tr></tr></thead>
+            <tbody id="bench-results-body"></tbody></table></section>
+        </body>`, {{
+          url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true,
+        }});
+        const {{ window }} = dom;
+        window.Chart = class {{ update() {{}} destroy() {{}} }};
+        window.HTMLCanvasElement.prototype.getContext = () =>
+          new Proxy({{}}, {{ get: () => () => undefined }});
+        const script = window.document.createElement('script');
+        script.textContent = (await bundleModule('web/app/benchmarks.ts', 'Benchmarks')).toString();
+        window.document.body.appendChild(script);
+        const application = {{
+          getBenchmarkHistory: async () => ({{ records: [
+            {{ run_id: 'run', timestamp: '2026-01-01T00:00:00Z', suite: 'smoke' }},
+          ] }}),
+          getBenchmarkTolerances: async () => ({{}}),
+          getBenchmarkRun: async () => ({{ metadata: {{ suite: 'smoke' }} }}),
+          getBenchmarkResults: async () => ({{
+            has_baseline: true, results: {json.dumps(results)},
+          }}),
+        }};
+        window.Benchmarks.createBenchmarkDashboard(() => application).activate();
+        const settle = async () => {{
+          for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+        }};
+        await settle();
+        window.document.querySelector('#bench-runs-body tr').click();
+        await settle();
+        const emitted = new Set();
+        for (const node of window.document.querySelectorAll('[class]')) {{
+          for (const name of node.classList) if (name.startsWith('bench-class-')) emitted.add(name);
+        }}
+        window.close();
+        console.log(JSON.stringify([...emitted]));
+        """
+    )
+    emitted = set(_run_node(script))
+
+    assert {f"bench-class-{label}" for label in labels} <= emitted, (
+        "the results table stopped rendering a classification cell per label"
+    )
+    unstyled = {name for name in emitted if f".{name}" not in _bundle_color_selectors()}
+    assert not unstyled, (
+        f"benchmarks.ts emits {sorted(unstyled)} but the bundle has no colour rule for "
+        "them (web/ui-src/input.css, then 'make css')"
+    )
 
 
 # Every API that parses a string as HTML — the whole XSS class the refactor
