@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
+import catalog from '../../web/app/application/catalog.json';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
 
@@ -60,6 +61,24 @@ test('serializes analyses and transfers disposable bytes while preserving source
   assert.equal(workers[0].messages.length, 2);
   workers[0].event({ type: 'result', result: report, artifacts: [] });
   await b;
+  runtime.dispose();
+});
+
+test('the exercises request sends only saved reports and accepts only an exercises result', async () => {
+  const { runtime, workers } = setup();
+  const library = catalog.exercises;
+  const built = runtime.exercises([report as never]);
+  await flush();
+  const { request } = workers[0].messages[0];
+  assert.equal(request.type, 'exercises');
+  assert.deepEqual(request.reports, [report]);
+  assert.ok(!('config' in request) && !('preferences' in request));
+  workers[0].event({ type: 'exercises-result', result: library });
+  assert.deepEqual(await built, library);
+  const mismatched = runtime.exercises([report as never]);
+  await flush();
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  await assert.rejects(mismatched, { code: 'CONTRACT_INVALID' });
   runtime.dispose();
 });
 

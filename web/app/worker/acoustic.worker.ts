@@ -53,7 +53,6 @@ async function handle(data: unknown): Promise<void> {
         (envelope.expectedApplicationSha256 != null && typeof envelope.expectedApplicationSha256 !== 'string')) {
       throw new ApplicationError('CONTRACT_INVALID', 'Invalid audio transfer envelope.');
     }
-    const { config, preferences } = request;
     busy = true;
     active = request;
     cancelled = false;
@@ -73,17 +72,18 @@ async function handle(data: unknown): Promise<void> {
       );
     }
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (request.type === 'present' || request.type === 'practice') {
+    if (request.type === 'present' || request.type === 'exercises') {
       try {
-        const input = request.type === 'present' ? { report: request.report } : { reports: request.reports };
-        const operation = request.type === 'present' ? 'present_json' : 'practice_json';
-        py.globals.set('_browser_input', JSON.stringify({ ...input, config, preferences }));
+        const input = request.type === 'present'
+          ? { report: request.report, config: request.config, preferences: request.preferences } : { reports: request.reports };
+        const operation = request.type === 'present' ? 'present_json' : 'exercises_json';
+        py.globals.set('_browser_input', JSON.stringify(input));
         const encoded = await py.runPythonAsync(`from browser_entry import ${operation}\n${operation}(_browser_input)`);
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
         const result = JSON.parse(encoded);
         terminal = request.type === 'present'
           ? { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [] }
-          : { ...identity, type: 'practice-result', result: { targets: validate('Targets', result.targets), exercises: validate('ExerciseLibrary', result.exercises) } };
+          : { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result) };
       } finally {
         py.globals.delete('_browser_input');
         await py.runPythonAsync('import gc; gc.collect(); None');
@@ -97,7 +97,7 @@ async function handle(data: unknown): Promise<void> {
       py.FS.writeFile(path, new Uint8Array(envelope.bytes as ArrayBuffer));
       written = true;
       envelope.bytes = undefined;
-      py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config, preferences,
+      py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config: request.config, preferences: request.preferences,
         speakerEmbedding: request.speakerEmbedding, referenceEmbedding: request.referenceEmbedding,
         speakerUnavailableReason: request.speakerUnavailableReason }));
       py.globals.set('_browser_progress', progress);

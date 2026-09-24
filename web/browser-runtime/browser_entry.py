@@ -21,7 +21,7 @@ from vocal_analyzer.pipeline import (
     resolve_analysis_config,
     run_analysis_pipeline,
 )
-from vocal_analyzer.summaries.presentation import present_report, present_targets
+from vocal_analyzer.summaries.presentation import present_report
 
 
 def _profile(key, preferences):
@@ -106,15 +106,7 @@ def analyze_json(encoded, progress, cancelled):
         )
 
 
-def practice_json(encoded):
+def exercises_json(encoded):
     request = json.loads(encoded)
     results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
-    return json.dumps(
-        {
-            "targets": present_targets(
-                _profile(request["config"]["goal_profile"], request["preferences"])
-            ),
-            "exercises": present_exercise_library(results),
-        },
-        allow_nan=False,
-    )
+    return json.dumps(present_exercise_library(results), allow_nan=False)

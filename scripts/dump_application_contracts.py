@@ -319,11 +319,7 @@ def build_schema() -> dict:
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
-            message("practice", {
-                "reports": array(report_ref),
-                "config": {"$ref": "#/$defs/AppConfig"},
-                "preferences": {"$ref": "#/$defs/Preferences"},
-            }),
+            message("exercises", {"reports": array(report_ref)}),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]
@@ -333,10 +329,7 @@ def build_schema() -> dict:
             message("ready", {"capabilities": array(string)}),
             message("progress", {"progress": {"$ref": "#/$defs/JobProgress"}}),
             message("result", {"result": report_ref, "artifacts": array(artifact)}),
-            message("practice-result", {"result": obj({
-                "targets": {"$ref": "#/$defs/Targets"},
-                "exercises": {"$ref": "#/$defs/ExerciseLibrary"},
-            })}),
+            message("exercises-result", {"result": {"$ref": "#/$defs/ExerciseLibrary"}}),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),
         ]

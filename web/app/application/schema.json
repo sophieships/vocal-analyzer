@@ -5790,22 +5790,10 @@
               "type": "string"
             },
             "result": {
-              "properties": {
-                "exercises": {
-                  "$ref": "#/$defs/ExerciseLibrary"
-                },
-                "targets": {
-                  "$ref": "#/$defs/Targets"
-                }
-              },
-              "required": [
-                "targets",
-                "exercises"
-              ],
-              "type": "object"
+              "$ref": "#/$defs/ExerciseLibrary"
             },
             "type": {
-              "const": "practice-result"
+              "const": "exercises-result"
             },
             "version": {
               "const": 1
@@ -6056,9 +6044,6 @@
         {
           "additionalProperties": false,
           "properties": {
-            "config": {
-              "$ref": "#/$defs/AppConfig"
-            },
             "generation": {
               "minimum": 0,
               "type": "integer"
@@ -6066,9 +6051,6 @@
             "jobId": {
               "minLength": 1,
               "type": "string"
-            },
-            "preferences": {
-              "$ref": "#/$defs/Preferences"
             },
             "reports": {
               "items": {
@@ -6081,7 +6063,7 @@
               "type": "string"
             },
             "type": {
-              "const": "practice"
+              "const": "exercises"
             },
             "version": {
               "const": 1
@@ -6093,9 +6075,7 @@
             "jobId",
             "generation",
             "type",
-            "reports",
-            "config",
-            "preferences"
+            "reports"
           ],
           "type": "object"
         },

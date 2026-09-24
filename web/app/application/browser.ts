@@ -2,6 +2,7 @@ import catalogData from './catalog.json';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { sessionHeadlines } from './headlines';
+import { resolveTargets } from './targets';
 import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import type { BrowserStore } from '../storage/store';
@@ -20,13 +21,8 @@ export interface BrowserContext {
   /** Asks the browser to keep stored recordings when the device runs low on space. */
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
-  /**
-   * Resolves targets and exercises with the analysis runtime, which downloads it when it is not
-   * on this device. With `download: false` it rejects with RUNTIME_NOT_DOWNLOADED instead.
-   */
-  metadata: (config: Contracts['AppConfig'], preferences: Contracts['Preferences'], options?: {download?: boolean}) => Promise<{
-    targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'];
-  }>;
+  /** Builds the exercise library from saved reports with the analysis runtime, which downloads it when it is not on this device. */
+  exercises: (reports: AnalysisReport[]) => Promise<Contracts['ExerciseLibrary']>;
   references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
   dispose?(): void;
 }
@@ -189,23 +185,17 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {...structuredClone(defaults.preferences), ...result.value};
     },
     async getTargets() {
-      const ctx = await contextForUse();
-      return (await ctx.metadata(await operations.getConfig(), (await readPreferences()).value)).targets;
+      return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
     },
     async getExercises() {
       const ctx = await contextForUse();
-      return (await ctx.metadata(await operations.getConfig(), (await readPreferences()).value)).exercises;
+      return ctx.exercises((await ctx.store.listSessions()).slice(0, 100).map(session => session.result));
     },
     async listSessions() {
       const ctx = await contextForUse();
       const {store} = ctx;
       const sessions = await store.listSessions();
-      // Listing recordings never downloads the analysis runtime; without it the list has no targets.
-      const targets = await ctx.metadata(await operations.getConfig(), (await readPreferences()).value, {download: false})
-        .then(metadata => metadata.targets, (error: unknown) => {
-          if (error instanceof ApplicationError && error.code === 'RUNTIME_NOT_DOWNLOADED') return {};
-          throw error;
-        });
+      const targets = await operations.getTargets();
       const jobs = await store.listJobs();
       return {items: sessions.map(session => ({
         id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,

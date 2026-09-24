@@ -34,7 +34,7 @@ async function setup(locks: LockManager | null = memoryLocks()) {
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
-  }, metadata: async () => ({targets: {targets: {}, target_directions: {}}, exercises: validate('ExerciseLibrary', catalog.exercises)})};
+  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises)};
   return {context, options, files, advance: (delta: number) => { now += delta; }};
 }
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
@@ -369,27 +369,21 @@ test('session list carries the method versions Python resolved for each headline
   app.dispose(); context.store.close();
 });
 
-test('listing recordings does not download the analysis runtime; targets appear once it is downloaded', async () => {
+test('targets resolve without the analysis runtime; exercises are built from the saved reports', async () => {
   const {context} = await setup();
-  const targets = validate('Targets', {targets: {pitch: {low: 165, high: 255}}, target_directions: {pitch: 'higher'}});
-  let downloads = 0;
-  let downloaded = false;
-  const app = createBrowserApplication({...context, metadata: async (_config, _preferences, options) => {
-    if (!downloaded) {
-      if (options?.download === false) throw new ApplicationError('RUNTIME_NOT_DOWNLOADED', 'The analysis runtime is not downloaded.');
-      downloads++;
-      downloaded = true;
-    }
-    return {targets, exercises: validate('ExerciseLibrary', catalog.exercises)};
-  }});
+  const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
+  const runtimeReports: number[] = [];
+  const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports.length); return personal; }});
+  await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
+  const profile = catalog.profiles.profiles.find(item => item.key === catalog.config.goal_profile)!;
+  const {resonance, expressiveness} = profile.target_bands;
+  const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions};
+  assert.deepEqual(await app.getTargets(), expected);
+  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
+  assert.deepEqual(runtimeReports, []);
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');
-  const listed = validate('SessionList', await app.listSessions());
-  assert.equal(listed.items.length, 1);
-  assert.equal(listed.targets, undefined);
-  assert.equal(downloads, 0);
-  assert.deepEqual(await app.getTargets(), targets);
-  assert.equal(downloads, 1);
-  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, targets.targets);
+  assert.deepEqual(await app.getExercises(), personal);
+  assert.deepEqual(runtimeReports, [1]);
   app.dispose(); context.store.close();
 });
