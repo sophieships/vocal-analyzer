@@ -7,6 +7,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 import type { BlobRepository } from '../../web/app/storage/blobs';
+import type { AnalysisReport } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import ruleCases from '../fixtures/web/contract_rule_cases.json';
 import { BrowserSpeakerInference } from '../../web/app/inference/speaker';
@@ -372,8 +373,8 @@ test('session list carries the method versions Python resolved for each headline
 test('targets resolve without the analysis runtime; exercises need it only once recordings exist', async () => {
   const {context} = await setup();
   const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
-  const runtimeReports: number[] = [];
-  const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports.length); return personal; }});
+  const runtimeReports: unknown[] = [];
+  const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports); return personal; }});
   await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
   const profile = catalog.profiles.profiles.find(item => item.key === catalog.config.goal_profile)!;
   const {resonance, expressiveness} = profile.target_bands;
@@ -385,6 +386,31 @@ test('targets resolve without the analysis runtime; exercises need it only once 
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');
   assert.deepEqual(await app.getExercises(), personal);
-  assert.deepEqual(runtimeReports, [1]);
+  assert.deepEqual(runtimeReports, [[{analysis: report.analysis}]]);
   app.dispose(); context.store.close();
+});
+
+test('exercises are built once per saved-session list from the analysis sections only', async () => {
+  const {context} = await setup();
+  const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
+  const requests: AnalysisReport[][] = [];
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const app = createBrowserApplication({...context, exercises: async reports => { requests.push(reports); await held; return personal; }});
+  const first = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, first.job_id), 'done');
+  const concurrent = Promise.all([app.getExercises(), app.getExercises()]);
+  release();
+  assert.deepEqual(await concurrent, [personal, personal]);
+  assert.deepEqual(await app.getExercises(), personal);
+  assert.deepEqual(requests, [[{analysis: report.analysis}]]);
+  const second = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, second.job_id), 'done');
+  await app.getExercises();
+  await app.deleteSession(first.job_id);
+  await app.getExercises();
+  assert.deepEqual(requests.map(reports => reports.length), [1, 2, 1]);
+  app.dispose();
+  await assert.rejects(app.getExercises(), {code: 'APPLICATION_CLOSED'});
+  context.store.close();
 });

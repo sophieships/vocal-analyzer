@@ -82,3 +82,32 @@ def test_catalog_exercises_are_the_runtime_library_without_recordings():
     catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
     runtime_library = json.loads(_browser_entry().exercises_json(json.dumps({"reports": []})))
     assert runtime_library == catalog["exercises"]
+
+
+def test_exercises_from_analysis_sections_match_full_reports(
+    tmp_path, sine_120hz, sine_170hz, sine_200hz
+):
+    entry = _browser_entry()
+    reports = []
+    for index, sound in enumerate((sine_120hz, sine_170hz, sine_200hz)):
+        audio = tmp_path / f"take-{index}.wav"
+        sound.scale_peak(0.5)
+        sound.save(str(audio), "WAV")
+        request = {
+            "path": str(audio),
+            "settings": {},
+            "config": {
+                "goal_profile": "feminine_reference",
+                "whisper_model": "base",
+                "whisper_backend": "auto",
+            },
+            "preferences": {},
+        }
+        response = json.loads(
+            entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
+        )
+        reports.append(response["report"])
+    full = json.loads(entry.exercises_json(json.dumps({"reports": reports})))
+    projected = [{"analysis": report["analysis"]} for report in reports]
+    assert json.loads(entry.exercises_json(json.dumps({"reports": projected}))) == full
+    assert full != json.loads(entry.exercises_json(json.dumps({"reports": []})))

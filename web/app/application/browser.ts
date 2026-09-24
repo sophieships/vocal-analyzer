@@ -2,6 +2,7 @@ import catalogData from './catalog.json';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { sessionHeadlines } from './headlines';
+import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
@@ -52,6 +53,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   const active = new Map<string, AbortController>();
   const listeners = new Map<string, Set<(event: JobEvent) => void>>();
   const progress = new Map<string, Contracts['JobProgress']>();
+  // Holds the exercise library until the saved sessions change, in this tab or another one.
+  const exercises = createRequestCache();
   const emit = (id: string, event: JobEvent) => { for (const callback of listeners.get(id) ?? []) callback(event); };
   async function contextForUse() {
     if (closed) throw new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
@@ -70,6 +73,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   ready.then(async ({store}) => {
     if (closed) return;
     unsubscribe = store.subscribe(change => {
+      if (change.kind === 'sessions') exercises.clear();
       if (change.kind === 'jobs') {
         for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
       }
@@ -189,10 +193,14 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async getExercises() {
       const ctx = await contextForUse();
-      const sessions = await ctx.store.listSessions();
-      // Without saved recordings the library is the catalog's, so the runtime is not needed.
-      if (!sessions.length) return structuredClone(defaults.exercises);
-      return ctx.exercises(sessions.slice(0, 100).map(session => session.result));
+      const library = await exercises.read('library', async () => {
+        const sessions = await ctx.store.listSessions();
+        // Without saved recordings the library is the catalog's, so the runtime is not needed.
+        if (!sessions.length) return defaults.exercises;
+        // The library reads only the analysis section; the timeline makes up most of a report.
+        return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})));
+      }, Infinity) as Contracts['ExerciseLibrary'];
+      return structuredClone(library);
     },
     async listSessions() {
       const ctx = await contextForUse();
