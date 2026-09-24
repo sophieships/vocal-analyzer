@@ -29,7 +29,12 @@ resumes queued work. Callers must release a lease in `finally`.
 A live session is a Python `BrowserRealtimeSession` that the worker reaches through
 one PyProxy, its bound `accept_pcm_json`, called once per packet. `close` destroys the
 proxy, and so does any failed packet, because the capture abandons its preview after
-an error. Releasing the lease terminates the worker, which frees the Python heap.
+an error. When a take ends (Stop, Discard or a recording limit), the capture sends
+`close`, waits for `closed` and releases the worker for reuse, so the take's analysis
+and the next take run without a new worker boot. A cancel before `started`, a worker
+crash, an error response, an unreadable message, or a `close` that is not answered
+with `closed` within 30 s terminates the worker instead. Each take has its own session
+id, and a message for another id is ignored.
 
 The runtime checks the manifest's worker protocol and pinned scientific versions
 before loading code. SHA-256 and size checks cover the Python application,

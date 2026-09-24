@@ -92,6 +92,17 @@ test('closing a session destroys its proxy, over 100 start and close cycles', as
   }
 });
 
+test('a close sent while a packet is in flight is answered after the packet', async () => {
+  const python = new FakePython();
+  const call = await liveWorker(python);
+  assert.equal((await call(start('take'))).type, 'started');
+  // The capture posts `close` on Stop without waiting for the packet it has in flight.
+  const [packets, closed] = await Promise.all([call(feed('take')), call({ id: 'take', type: 'close' })]);
+  assert.equal(packets.type, 'packets');
+  assert.equal(closed.type, 'closed');
+  assert.equal(python.live.size, 0);
+});
+
 test('a failed packet ends the session and destroys its proxy', async () => {
   const python = new FakePython();
   python.accept = () => { throw new Error('ValueError: audio frame samples must be finite'); };
