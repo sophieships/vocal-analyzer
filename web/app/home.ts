@@ -108,8 +108,11 @@ function deltaFor(field: string, sessions: Session[]) {
 
 // Colour by goal direction, not arrow shape: toward the target band = mint,
 // away from it = rust, no band / no real change = neutral (UX review U1).
+// No chip without two takes to compare: "steady" would claim a change that
+// was never measured.
 function deltaBadge(delta: number | null | undefined, unit: string, digits: number, latest: number | null | undefined, band: M.Range | null) {
-  if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) {
+  if (delta == null || isNaN(delta)) return null;
+  if (Math.abs(delta) < 0.05) {
     return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
   }
   var dir = M.deltaDirection(delta, latest, band);
@@ -129,8 +132,9 @@ function deltaBadge(delta: number | null | undefined, unit: string, digits: numb
 
 // Always name the reference: "39 below" left newcomers asking "below
 // what?" — and reading it as a verdict rather than a distance (review U10).
+// null when there is no reading or no band to measure against.
 function targetDistance(value: number | null | undefined, band: M.Range | null, unit: string, digits: number) {
-  if (value == null || !band) return "Target " + fmt(band && band[0], digits) + "–" + fmt(band && band[1], digits) + " " + unit;
+  if (value == null || !band) return null;
   if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
   if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
   return "in target";
@@ -274,8 +278,8 @@ function channelCell(channel: Channel, ctx: HomeContext) {
         children: [
           document.createTextNode("Target "),
           el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
-          document.createTextNode(" · "),
-          el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }),
+          dist ? document.createTextNode(" · ") : null,
+          dist ? el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }) : null,
         ],
       })
     );

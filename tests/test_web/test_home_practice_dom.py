@@ -300,6 +300,28 @@ def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, s
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
+def _strip_text(dom: str) -> str:
+    """The standing strip's visible text, tags removed and whitespace collapsed."""
+    start = dom.index('data-block="standing_strip"')
+    strip = dom[start : dom.rindex("<", start, dom.index("data-block=", start + 1))]
+    return " ".join(re.sub(r"<[^>]+>", " ", strip).split())
+
+
+def test_home_empty_strip_claims_no_change_and_names_each_target_once(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """With no takes there is no change to report and no distance to a band.
+
+    No cell shows a delta chip ("steady" would claim a measured change), and a
+    cell with a band prints its target once instead of repeating it where the
+    distance to the band would go.
+    """
+    text = _strip_text(_render(rendered_scenarios, "home_empty.json"))
+    assert "steady" not in text
+    assert "Target 3.0–6.0 ST" in text  # noqa: RUF001
+    assert text.count("Target") == 1, text
+
+
 def test_home_linked_practice_folds_into_one_row_with_open_action(
     rendered_scenarios: dict[str, str],
 ) -> None:

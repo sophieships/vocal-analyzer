@@ -40,8 +40,9 @@ Three channel cells summarizing the last 30 days:
 - **Expressiveness** (semitones)
 
 Each cell shows a delta badge ("steady", or coloured up/down against your
-goal direction), a large value, a segmented band meter, and a target line
-("Target 145–175 Hz · 8 Hz below target" or "in target"). Resonance is
+goal direction) once there are two takes to compare, a large value, a
+segmented band meter, and a target line ("Target 145–175 Hz · 8 Hz below
+target" or "in target"; just the target before your first take). Resonance is
 reported as formant dispersion in hertz — see [Formants](/docs/formants).
 
 ## Progress chart
