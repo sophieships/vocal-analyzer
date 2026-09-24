@@ -172,6 +172,9 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       if (update.whisper_model != null || update.whisper_backend != null) unavailable('Native transcription settings');
       if (update.goal_profile != null) {config.goal_profile = update.goal_profile; config.analysis_settings.goal_profile = validateSettings({goal_profile: update.goal_profile}).goal_profile;}
       if (update.show_classification != null) config.show_classification = update.show_classification;
+      const {pitch_floor, pitch_ceiling, formant_mode, sibilant_method} = update;
+      const analysisDefaults = Object.fromEntries(Object.entries({pitch_floor, pitch_ceiling, formant_mode, sibilant_method}).filter(([, value]) => value != null));
+      config.analysis_settings = validateSettings({...config.analysis_settings, ...analysisDefaults});
       await (await contextForUse()).store.putSetting('app-config', config);
       return config;
     },
