@@ -11,6 +11,7 @@ import { PackageDamagedError } from './packages/installer';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
 import { effectiveBand } from './application/targets';
+import catalog from './application/catalog.json';
 
 const view = document.getElementById('settings-view')!;
 type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
@@ -22,11 +23,24 @@ interface SettingsControls {
   zoomSeg: Segment;
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
+  pitchFloorInput: HTMLInputElement;
+  pitchCeilingInput: HTMLInputElement;
+  pitchError: HTMLDivElement;
+  formantModeSelect: HTMLSelectElement;
+  sibilantMethodSelect: HTMLSelectElement;
   status: HTMLParagraphElement;
   resetBtn: HTMLButtonElement;
   saveBtn: HTMLButtonElement;
   authKeyInput: HTMLInputElement;
   authStatus: HTMLDivElement;
+}
+// The saved analysis settings that Settings edits; the rest of
+// /config analysis_settings is not user-editable here.
+interface AnalysisDefaults {
+  pitch_floor: number;
+  pitch_ceiling: number;
+  formant_mode: NonNullable<Contracts['ConfigUpdate']['formant_mode']>;
+  sibilant_method: NonNullable<Contracts['ConfigUpdate']['sibilant_method']>;
 }
 interface SettingsState {
   built: boolean;
@@ -44,6 +58,8 @@ interface SettingsState {
   loadedShowClassification: boolean;
   loadedWhisperModel: string;
   loadedWhisperBackend: string;
+  analysis: AnalysisDefaults;
+  loadedAnalysis: AnalysisDefaults;
   configLoadFailed: boolean;
   overrides: NonNullable<Preferences['target_overrides']>;
   display: {resonance_unit: 'dispersion_hz' | 'vtl_cm'; default_timeline_zoom: 'phrase' | 'full'};
@@ -55,6 +71,27 @@ interface SettingsState {
 var PROFILE_FALLBACK = "feminine_reference";
 var WHISPER_MODEL_FALLBACK = "small";
 var WHISPER_BACKEND_FALLBACK = "auto";
+// Reset to defaults restores the values a fresh install analyzes with.
+function analysisDefaults(settings: Partial<Contracts['AnalysisSettings']>): AnalysisDefaults {
+  var fresh = catalog.config.analysis_settings;
+  // The config never saves per_vowel alone, though AnalysisSettings allows it.
+  var formantMode = FORMANT_MODES.find(function (m) { return m.value === settings.formant_mode; });
+  return {
+    pitch_floor: settings.pitch_floor ?? fresh.pitch_floor,
+    pitch_ceiling: settings.pitch_ceiling ?? fresh.pitch_ceiling,
+    formant_mode: formantMode ? formantMode.value : fresh.formant_mode as AnalysisDefaults['formant_mode'],
+    sibilant_method: settings.sibilant_method ?? fresh.sibilant_method as AnalysisDefaults['sibilant_method'],
+  };
+}
+var FORMANT_MODES: {value: AnalysisDefaults['formant_mode']; label: string}[] = [
+  { value: "both", label: "Both" },
+  { value: "whole", label: "Whole recording" },
+];
+var SIBILANT_METHODS: {value: AnalysisDefaults['sibilant_method']; label: string}[] = [
+  { value: "energy", label: "Energy heuristic" },
+  { value: "word_gated", label: "Word-gated" },
+  { value: "off", label: "Off" },
+];
 
 // Presentation copy for the editable, composable target metrics. The keys
 // match the effective-profile / target_overrides keys.
@@ -106,6 +143,8 @@ var state: SettingsState = {
   loadedShowClassification: true,
   loadedWhisperModel: WHISPER_MODEL_FALLBACK,
   loadedWhisperBackend: WHISPER_BACKEND_FALLBACK,
+  analysis: analysisDefaults({}),
+  loadedAnalysis: analysisDefaults({}),
   configLoadFailed: false,
   overrides: {},         // {metric: {low, high}} from preferences
   display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
@@ -166,11 +205,16 @@ function snapshot() {
     gender: state.showClassification,
     whisper_model: state.whisperModel,
     whisper_backend: state.whisperBackend,
+    analysis: state.analysis,
     display: state.display,
     overrides: L.diffOverrides(profileDefaults(state.profileKey), state.bands),
   });
 }
 function isDirty() { return state.baseline !== null && snapshot() !== state.baseline; }
+
+function analysisChanged() {
+  return JSON.stringify(state.analysis) !== JSON.stringify(state.loadedAnalysis);
+}
 
 function bandsValid() {
   return Object.keys(state.bands).every(function (m) {
@@ -202,6 +246,17 @@ function build() {
     on: { change: function (e) { state.whisperModel = this.value; syncControls(); } } });
   ui.whisperBackendSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper backend" },
     on: { change: function (e) { state.whisperBackend = this.value; syncControls(); } } });
+
+  ui.pitchFloorInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch floor" },
+    on: { change: function (e) { onPitchEdit("pitch_floor", this.value); } } });
+  ui.pitchCeilingInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch ceiling" },
+    on: { change: function (e) { onPitchEdit("pitch_ceiling", this.value); } } });
+  ui.pitchError = el("div", { class: "text-xs mt-1", style: "color:var(--rust)", attrs: { hidden: true } });
+  ui.formantModeSelect = el("select", { class: "sel", attrs: { "aria-label": "Formant mode" },
+    on: { change: function (e) { state.analysis.formant_mode = this.value as AnalysisDefaults['formant_mode']; syncControls(); } } });
+  populateOptions(ui.formantModeSelect, FORMANT_MODES.map(function (m) { return m.value; }), optionLabel(FORMANT_MODES));
+  ui.sibilantMethodSelect = el("select", { class: "sel", attrs: { "aria-label": "Sibilant analysis" },
+    on: { change: function (e) { state.analysis.sibilant_method = this.value as AnalysisDefaults['sibilant_method']; syncControls(); } } });
 
   ui.status = el("p", { class: "text-xs text-fog2", text: "" });
   ui.resetBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Reset to defaults",
@@ -245,6 +300,34 @@ function build() {
       + "default, centimetres when that's more intuitive.", ui.unitSeg),
     settingRow("Default timeline zoom",
       "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
+  ] }));
+
+  // Analysis defaults
+  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+    el("p", { class: "kicker mb-2", text: "Analysis defaults" }),
+    el("p", { class: "set-help mb-2", text:
+      "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
+      + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
+    el("div", { class: "set-row", children: [
+      el("div", { class: "min-w-0", children: [
+        el("div", { class: "set-label", text: "Pitch range" }),
+        el("div", { class: "set-help", text:
+          "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
+          + "raise the ceiling if your highest pitch is cut off." }),
+        ui.pitchError,
+      ] }),
+      el("div", { class: "flex items-center gap-2.5 shrink-0", children: [
+        ui.pitchFloorInput, el("span", { class: "to", text: "–" }), ui.pitchCeilingInput,
+        el("span", { class: "to", text: "Hz" }),
+      ] }),
+    ] }),
+    settingRow("Formant mode",
+      "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
+      + "sessions. Both adds a set for each vowel.", ui.formantModeSelect),
+    settingRow("Sibilant analysis",
+      "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
+      + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
+      ui.sibilantMethodSelect),
   ] }));
 
   // Transcription
@@ -515,6 +598,13 @@ function buildSeg<T extends string>(options: {value: T; label: string}[], onPick
   return seg;
 }
 
+function optionLabel(options: {value: string; label: string}[]) {
+  return function (value: string) {
+    var match = options.find(function (option) { return option.value === value; });
+    return match ? match.label : value;
+  };
+}
+
 function whisperOptionLabel(value: string) {
   if (value === "auto") return "Auto (fastest available)";
   if (value === "mlx") return "MLX (Apple Silicon)";
@@ -657,6 +747,15 @@ function onBandEdit(metricKey: string, edge: "low" | "high", raw: string) {
   }
 }
 
+function onPitchEdit(field: "pitch_floor" | "pitch_ceiling", raw: string) {
+  state.analysis[field] = parseFloat(raw);
+  syncControls();
+}
+
+function pitchValid() {
+  return L.pitchRangeError(state.analysis.pitch_floor, state.analysis.pitch_ceiling) === null;
+}
+
 function resetRow(metricKey: string) {
   var defs = profileDefaults(state.profileKey);
   if (defs[metricKey]) state.bands[metricKey] = { low: defs[metricKey].low, high: defs[metricKey].high };
@@ -719,6 +818,7 @@ function resetDefaults() {
   toggleGender(true);
   state.whisperModel = WHISPER_MODEL_FALLBACK;
   state.whisperBackend = WHISPER_BACKEND_FALLBACK;
+  state.analysis = analysisDefaults({});
   state.display = { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" };
   state.overrides = {};
   initBands();
@@ -790,7 +890,7 @@ function resetLayouts() {
 // fallback can't overwrite it), or when the form is unchanged/invalid.
 function syncSaveButton() {
   ui.saveBtn.disabled =
-    state.saving || state.configLoadFailed || !isDirty() || !bandsValid();
+    state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid();
 }
 
 function syncControls() {
@@ -804,6 +904,13 @@ function syncControls() {
   syncSeg(ui.zoomSeg, state.display.default_timeline_zoom);
   if (ui.whisperModelSelect.value !== state.whisperModel) ui.whisperModelSelect.value = state.whisperModel;
   if (ui.whisperBackendSelect.value !== state.whisperBackend) ui.whisperBackendSelect.value = state.whisperBackend;
+  syncNumber(ui.pitchFloorInput, state.analysis.pitch_floor);
+  syncNumber(ui.pitchCeilingInput, state.analysis.pitch_ceiling);
+  var pitchError = L.pitchRangeError(state.analysis.pitch_floor, state.analysis.pitch_ceiling);
+  ui.pitchError.textContent = pitchError || "";
+  ui.pitchError.hidden = pitchError === null;
+  if (ui.formantModeSelect.value !== state.analysis.formant_mode) ui.formantModeSelect.value = state.analysis.formant_mode;
+  if (ui.sibilantMethodSelect.value !== state.analysis.sibilant_method) ui.sibilantMethodSelect.value = state.analysis.sibilant_method;
   syncSaveButton();
   // status — skipped while a save is mid-flight or a save() set its own message.
   if (state.saving) return;
@@ -812,6 +919,7 @@ function syncControls() {
   // two competing save models — UX review U6).
   if (state.configLoadFailed) setStatus("Couldn't load your saved profile — reload to edit.");
   else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
+  else if (!pitchValid()) setStatus("Fix the pitch range to save.");
   else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
   else if (state.environment === "http" && savedBackendUnavailable())
     // When even "auto" is unavailable — which (per the fail-open rule in
@@ -826,6 +934,11 @@ function syncControls() {
   else setStatus("No unsaved changes.");
 }
 
+// Leaves an entry the user is still correcting (such as an empty field) as typed.
+function syncNumber(input: HTMLInputElement, value: number) {
+  if (Number.isFinite(value) && parseFloat(input.value) !== value) input.value = fmt(value);
+}
+
 function syncSeg(seg: Segment, value: string) {
   seg._buttons.forEach(function (btn) {
     btn.classList.toggle("on", btn.getAttribute("data-value") === value);
@@ -836,7 +949,7 @@ function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── persist ─────────────────────────────────────────────────────────────────
 function save() {
-  if (state.saving || state.configLoadFailed || !isDirty() || !bandsValid()) return;
+  if (state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid()) return;
   state.saving = true;
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
@@ -844,7 +957,8 @@ function save() {
   var configChanged = state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
     || state.whisperModel !== state.loadedWhisperModel
-    || state.whisperBackend !== state.loadedWhisperBackend;
+    || state.whisperBackend !== state.loadedWhisperBackend
+    || analysisChanged();
   // Persist the validation-prone preferences first (target_overrides can
   // 422), but ALWAYS continue to the config PUT: config.toml and
   // preferences.json are independent stores, and a rejected PATCH must not
@@ -861,11 +975,13 @@ function save() {
     prefsError = err;
   }).then(function () {
     if (!configChanged) return null;
-    return application.updateConfig({
-      goal_profile: state.profileKey,
-      whisper_model: state.whisperModel,
-      whisper_backend: state.whisperBackend,
-    });
+    var update: Contracts["ConfigUpdate"] = { goal_profile: state.profileKey, ...state.analysis };
+    // The browser build has no transcription, and its config refuses Whisper fields.
+    if (state.environment === "http") {
+      update.whisper_model = state.whisperModel;
+      update.whisper_backend = state.whisperBackend;
+    }
+    return application.updateConfig(update);
   }).then(function (cfg) {
     return genderPrefs.setGlobal(state.showClassification).then(function () { return cfg; });
   }).then(function (cfg) {
@@ -878,6 +994,7 @@ function save() {
     state.loadedShowClassification = state.showClassification;
     state.loadedWhisperModel = state.whisperModel;
     state.loadedWhisperBackend = state.whisperBackend;
+    state.loadedAnalysis = { ...state.analysis };
     state.saving = false;
     if (prefsError) {
       // Config landed; the baseline stays put so the form remains dirty and
@@ -889,7 +1006,7 @@ function save() {
         ? authApi.authErrorMessage(prefsError instanceof ApplicationError ? prefsError.status : undefined)
         : null;
       setStatus(prefsAuthMsg
-        || "Saved your profile and transcription, but not your targets/display — try Save again.");
+        || "Saved your profile, analysis defaults and transcription, but not your targets/display — try Save again.");
       syncSaveButton();
       return;
     }
@@ -944,6 +1061,7 @@ function load() {
         : [WHISPER_BACKEND_FALLBACK];
       state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
       state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
+      state.analysis = analysisDefaults(cfg.analysis_settings || {});
       // A server that predates the capabilities field leaves this null, which
       // backendAvailability reads as all-available (never brick the selector).
       // A PRESENT-but-malformed report gets the same all-available treatment,
@@ -962,6 +1080,13 @@ function load() {
       console.warn("Settings: /config did not load; showing fallback, not your saved profile.");
     }
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
+    // Word-gated needs transcription: the browser build has none, and an installed app
+    // may lack every Whisper backend. A saved Word-gated default stays selectable.
+    var canGate = state.environment === "http"
+      && (L.backendAvailability(state.capabilities, "auto").available || state.analysis.sibilant_method === "word_gated");
+    populateOptions(ui.sibilantMethodSelect, SIBILANT_METHODS
+      .filter(function (m) { return m.value !== "word_gated" || canGate; })
+      .map(function (m) { return m.value; }), optionLabel(SIBILANT_METHODS));
     populateBackendOptions();
     if (prof) {
       state.profiles = prof.profiles || [];
@@ -980,6 +1105,7 @@ function load() {
     state.loadedShowClassification = state.showClassification;
     state.loadedWhisperModel = state.whisperModel;
     state.loadedWhisperBackend = state.whisperBackend;
+    state.loadedAnalysis = { ...state.analysis };
     populateProfileOptions();
     initBands();
     state.baseline = snapshot();

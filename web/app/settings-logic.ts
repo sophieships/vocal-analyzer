@@ -1,3 +1,6 @@
+import * as validators from './application/validators.js';
+import { validateSettings } from './application/contracts';
+
 export interface Band { low: number; high: number }
 export interface OptionalBand { low?: number | null; high?: number | null }
 export interface Domain { min: number; max: number; unit: string; step: number }
@@ -34,6 +37,25 @@ export function validateBand(low: unknown, high: unknown) {
   if (!isNum(low) || !isNum(high)) return { ok: false, error: "Enter two numbers." };
   if (!(low < high)) return { ok: false, error: "Low must be below high." };
   return { ok: true, error: null };
+}
+
+// Why an edited pitch range cannot be saved, or null when it can. The bounds
+// come from the generated AnalysisSettings validator, so the message names the
+// same limits the server enforces.
+export function pitchRangeError(floor: unknown, ceiling: unknown) {
+  if (!isNum(floor) || !isNum(ceiling)) return "Enter a pitch floor and a pitch ceiling.";
+  try {
+    validateSettings({ pitch_floor: floor, pitch_ceiling: ceiling });
+    return null;
+  } catch (_err) {
+    const limit = (validators.AnalysisSettings.errors || []).find(function (error) {
+      return error.keyword === "minimum" || error.keyword === "maximum";
+    });
+    if (!limit) return "The pitch ceiling must be above the floor.";
+    return "The pitch " + (limit.instancePath === "/pitch_floor" ? "floor" : "ceiling")
+      + " must be " + (limit.keyword === "minimum" ? "at least " : "at most ")
+      + limit.params.limit + " Hz.";
+  }
 }
 
 // Vocal-tract length (cm) implied by a formant-dispersion value. Same formula
