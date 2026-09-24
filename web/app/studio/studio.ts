@@ -337,7 +337,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
     var children = [
       el("div", { class: "flex items-center gap-1.5", children: [
         el("span", {
-          class: "text-[.6rem] uppercase tracking-wide text-fog2 font-600 truncate",
+          class: "min-w-0 text-[.6rem] uppercase tracking-wide text-fog2 font-600 break-words hyphens-auto",
           text: L.shortLabelOf(metric),
           title: metric.tooltip || metric.label,
         }),

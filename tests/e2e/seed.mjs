@@ -1,0 +1,69 @@
+// Saved recordings for tests that need a library: a browser backup (web/app/storage/README.md)
+// imported in Settings, and the check that the browser can open the application store at all.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+// The report of spikes/fixtures/cmu-slt-a0001.wav without its waveform samples.
+export const SPEECH_REPORT = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/web/speech_report.json'), 'utf8'));
+
+// The canonical 44-byte PCM header and one second of silence at 16 kHz.
+export function silentWav() {
+  const data = Buffer.alloc(32_000);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(16_000, 24); header.writeUInt32LE(32_000, 28); header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(data.length, 40);
+  return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
+}
+
+// A backup file of `sessions` (saved session records). With `audio`, every session with
+// `has_audio` keeps the silent recording above.
+export function backupFile(sessions, { audio = false } = {}) {
+  const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+  const wav = audio ? silentWav().buffer : Buffer.alloc(0);
+  const body = JSON.stringify({
+    format: 'vocal-analyzer-backup', version: 1,
+    sessions: sessions.map(session => ({
+      session,
+      audioId: audio && session.has_audio ? 'take' : null,
+      audioType: audio && session.has_audio ? 'audio/wav' : null,
+      provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
+    })),
+    preferences: { schema_version: 2 },
+    settings: [],
+    artifacts: audio ? [{ id: 'take', byteLength: wav.length, mediaType: 'audio/wav', sha256: sha256(wav) }] : [],
+  });
+  const envelope = Buffer.from(JSON.stringify({ body, sha256: sha256(body) }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(envelope.length);
+  return { name: 'seed.vab', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('VABAK001'), length, envelope, wav]) };
+}
+
+// A backup of SPEECH_REPORT saved as `take-N.wav` (id `take-N`) at each timestamp, each with the
+// silent recording.
+export function reportBackup(timestamps) {
+  return backupFile(timestamps.map((timestamp, index) => (
+    { id: `take-${index + 1}`, filename: `take-${index + 1}.wav`, label: null, timestamp, has_audio: true, result: SPEECH_REPORT }
+  )), { audio: true });
+}
+
+// Imports `file` in Settings of the site at `origin` and waits for the confirmation.
+export async function importBackup(page, origin, file) {
+  await page.goto(`${origin}#settings`);
+  await page.getByLabel('Backup file').setInputFiles(file);
+  await expect(page.getByText(/^Imported \d+ recordings?\./)).toBeVisible();
+}
+
+// The browser application opens its recording store in the origin private file system when it
+// starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
+// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
+// Practice feedback-mode change is reverted. Tests that need a started application skip where
+// the origin private file system is unavailable.
+export async function skipWithoutFileSystem(page, origin = '/') {
+  await page.goto(origin);
+  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
+  test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
+}

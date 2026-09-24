@@ -5,19 +5,13 @@
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site } from './releases.mjs';
+import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
-
-// See layout.spec.mjs: Playwright's WebKit cannot open the application store.
-async function skipWithoutFileSystem(page) {
-  await page.goto(server.url);
-  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
-  test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
-}
 
 // The first gauge ring lies wholly inside the viewport and the page has not scrolled.
 async function expectGaugeOnFirstScreen(page) {
@@ -33,7 +27,7 @@ async function expectGaugeOnFirstScreen(page) {
 const transportButtons = page => page.getByRole('button', { name: /^(Start|Stop)$/ });
 
 test('idle, the gauge is on the first screen beside one Start button', async ({ page }) => {
-  await skipWithoutFileSystem(page);
+  await skipWithoutFileSystem(page, server.url);
   await page.goto(`${server.url}#practice`);
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
   await expect(transportButtons(page)).toHaveCount(1);

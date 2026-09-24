@@ -1,25 +1,14 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
 // Practice blind-mode veil, the footer on Practice, the sticky top rail, the rail at phone
-// width and keyboard access to Home's upload control. Runs against the assembled browser
-// release (see README.md).
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+// width, keyboard access to Home's upload control, and the phone layout of every route. Runs
+// against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
+import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site } from './releases.mjs';
+import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
-test.use({ baseURL: process.env.E2E_ORIGIN });
-
-// The browser application opens its recording store in the origin private file system when it
-// starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
-// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
-// Practice feedback-mode change is reverted. Tests that need a started application skip where
-// the origin private file system is unavailable.
-async function skipWithoutFileSystem(page) {
-  await page.goto('/');
-  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
-  test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
-}
+// A Practice take in the phone layout tests below needs a fake microphone.
+test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 
 async function openPractice(page) {
   await page.goto('/#practice');
@@ -64,6 +53,7 @@ test('the top rail stays at the top of the viewport while the page scrolls', asy
   expect(top).toBe(0);
 });
 
+// Runs in every engine, WebKit included: it needs no application store.
 test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#home');
@@ -84,17 +74,6 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(page.getByRole('link', { name: 'Vocal Analyzer — Home' })).toBeVisible();
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
-
-// The canonical 44-byte PCM header and one second of silence at 16 kHz.
-function silentWav() {
-  const data = Buffer.alloc(32_000);
-  const header = Buffer.alloc(44);
-  header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVEfmt ', 8);
-  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(16_000, 24); header.writeUInt32LE(32_000, 28); header.writeUInt16LE(2, 32);
-  header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(data.length, 40);
-  return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
-}
 
 test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
   await skipWithoutFileSystem(page);
@@ -143,72 +122,10 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   expect((await chooser).isMultiple()).toBe(true);
 });
 
-// A browser backup (web/app/storage/README.md) of the report of spikes/fixtures/cmu-slt-a0001.wav
-// saved as `take-N.wav` for each timestamp, each with the silent recording above.
-function reportBackup(timestamps) {
-  const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-  const result = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/web/speech_report.json'), 'utf8'));
-  const audio = silentWav().buffer;
-  const body = JSON.stringify({
-    format: 'vocal-analyzer-backup', version: 1,
-    sessions: timestamps.map((timestamp, index) => ({
-      session: { id: `take-${index + 1}`, filename: `take-${index + 1}.wav`, label: null, timestamp, has_audio: true, result },
-      audioId: 'take', audioType: 'audio/wav',
-      provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
-    })),
-    preferences: { schema_version: 2 },
-    settings: [],
-    artifacts: [{ id: 'take', byteLength: audio.length, mediaType: 'audio/wav', sha256: sha256(audio) }],
-  });
-  const envelope = Buffer.from(JSON.stringify({ body, sha256: sha256(body) }));
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(envelope.length);
-  return { name: 'seed.vab', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('VABAK001'), length, envelope, audio]) };
-}
-
-async function importBackup(page, origin, timestamps) {
-  await page.goto(`${origin}#settings`);
-  await page.getByLabel('Backup file').setInputFiles(reportBackup(timestamps));
-  await expect(page.getByText(/^Imported \d+ recordings?\./)).toBeVisible();
-}
-
-test.describe('a saved report at phone width', () => {
-  // Opening a saved report runs the runtime's report presentation, which the stand-in Pyodide
-  // loader of this release's fixture runtime answers (release-fixture.mjs).
-  let server;
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
-  test.afterAll(async () => { await server?.close(); });
-
-  for (const width of [375, 390]) {
-    test(`at ${width} px fits the viewport with every metric card inside it`, async ({ page }) => {
-      await skipWithoutFileSystem(page);
-      await page.setViewportSize({ width, height: 740 });
-      await importBackup(page, server.url, ['2026-09-22T00:00:00Z']);
-      await page.evaluate(() => { location.hash = '#analyze'; });
-      await page.getByRole('complementary', { name: 'Recording library' }).getByRole('button', { name: /^take-1\.wav / }).click();
-      await expect(page.locator('#status-text')).toHaveText('take-1.wav - loaded from history');
-      await expect(page.locator('#vowel-space-host svg')).toBeVisible();
-      const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(await overflow()).toBe(0);
-      // The metric cards sit in the closed "All metrics" disclosure; open it to measure them.
-      await page.locator('#studio-all-metrics > summary').click();
-      const cards = page.locator('#studio-bays .cell');
-      await expect(cards.first()).toBeVisible();
-      expect(await overflow()).toBe(0);
-      const boxes = await cards.evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().toJSON()));
-      expect(boxes.filter(box => box.width > 0).length).toBeGreaterThan(0);
-      for (const { left, right } of boxes) {
-        expect(left).toBeGreaterThanOrEqual(0);
-        expect(right).toBeLessThanOrEqual(width);
-      }
-    });
-  }
-});
-
 test('at phone width the Home trend chart labels are at least 11 px', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
-  await importBackup(page, '/', ['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']);
+  await importBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await page.evaluate(() => { location.hash = '#home'; });
   const chart = page.locator('#home-view svg[aria-label$="trend"]');
   await expect(chart).toBeVisible();
@@ -217,4 +134,296 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
     .map(text => parseFloat(getComputedStyle(text).fontSize) * text.getScreenCTM().a)));
   await expect.poll(smallestLabel).toBeGreaterThanOrEqual(11);
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
+});
+
+// Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
+// running and at its recap, and Settings, at 375 and 390 px in both themes, with Home and
+// Practice also at 125% text size. In each state:
+// - the page does not scroll sideways;
+// - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
+//   the element under its own centre rather than a sticky bar (the rail's controls at 100% text
+//   only, see below);
+// - the sticky bars stack from the top of the viewport without gaps or overlap;
+// - no text is cut off by its own box or by an ancestor that hides overflow;
+// - Tab reaches every visible control.
+// A failure lists every problem of the test by text size and element.
+test.describe('phone layout of every route', () => {
+  // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
+  // release's fixture runtime (release-fixture.mjs).
+  let server;
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+  test.afterAll(async () => { await server?.close(); });
+
+  const HEIGHTS = { 375: 667, 390: 844 };
+
+  const rail = page => {
+    const header = page.locator('header.va-rail');
+    return [
+      ['rail Home mark', header.getByRole('link', { name: 'Vocal Analyzer — Home' })],
+      ...['Home', 'Studio', 'Practice', 'Settings'].map(name => [`rail ${name}`, header.getByRole('link', { name, exact: true })]),
+      ['rail theme toggle', header.getByRole('button', { name: 'Toggle light or dark theme' })],
+    ];
+  };
+  const button = (page, name) => [`${name} button`, page.getByRole('button', { name, exact: true })];
+  const link = (page, name) => [`${name} link`, page.getByRole('link', { name, exact: true })];
+
+  async function openPracticeTake(page) {
+    await page.goto(`${server.url}#practice`);
+    const start = page.getByRole('button', { name: 'Start', exact: true });
+    await expect(start).toBeEnabled();
+    await start.click();
+    await expect(page.getByText('Listening…')).toBeVisible();
+  }
+
+  const routes = [
+    {
+      name: 'Home',
+      textSizes: [100, 125],
+      async open(page) {
+        await page.goto(`${server.url}#home`);
+        await expect(page.locator('#home-view svg[aria-label$="trend"]')).toBeVisible();
+      },
+      actions: page => [
+        link(page, 'Hear your progress'),
+        ['Upload recordings control', page.locator('#home-view [data-block="hero"] label')],
+        link(page, 'Start practice'),
+        link(page, 'Practice this'),
+        ['first Open in Studio button', page.getByRole('button', { name: 'Open in Studio' }).first()],
+      ],
+    },
+    {
+      name: 'Studio library',
+      textSizes: [100],
+      async open(page) {
+        await page.goto(`${server.url}#analyze`);
+        await expect(page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem')).toHaveCount(3);
+      },
+      actions: page => [
+        button(page, 'Upload audio file'),
+        button(page, 'Compare A/B'),
+        ['take-1.wav row', page.getByRole('button', { name: /^take-1\.wav / })],
+        button(page, 'Delete take-1.wav'),
+      ],
+    },
+    {
+      name: 'Studio report',
+      textSizes: [100],
+      async open(page) {
+        await page.goto(`${server.url}#analyze/take-3`);
+        await expect(page.locator('#status-text')).toHaveText('take-3.wav - loaded from history');
+        await expect(page.locator('#vowel-space-host svg')).toBeVisible();
+        // The metric cards sit in the closed "All metrics" disclosure; open it to include them.
+        await page.locator('#studio-all-metrics > summary').click();
+        await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
+      },
+      actions: page => [
+        button(page, 'Close this recording — back to the library'),
+        button(page, 'Play or pause'),
+        ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
+        ['speed button', page.locator('#speed-btn')],
+        ['All metrics disclosure', page.locator('#studio-all-metrics > summary')],
+      ],
+    },
+    {
+      name: 'Practice idle',
+      textSizes: [100, 125],
+      async open(page) {
+        await page.goto(`${server.url}#practice`);
+        await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+      },
+      actions: page => [
+        button(page, 'Start'),
+        ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
+        ...['Pitch', 'Resonance', 'Both', 'Guide', 'Glance', 'Blind'].map(name => button(page, name)),
+      ],
+    },
+    {
+      name: 'Practice running',
+      textSizes: [100, 125],
+      open: openPracticeTake,
+      actions: page => [
+        button(page, 'Stop'),
+        ...['Pitch', 'Resonance', 'Both', 'Guide', 'Glance', 'Blind'].map(name => button(page, name)),
+      ],
+    },
+    {
+      name: 'Practice recap',
+      textSizes: [100, 125],
+      async open(page) {
+        await openPracticeTake(page);
+        // A take shorter than one second of audio is not kept, and the stand-in runtime streams no
+        // packets, so nothing on the page counts the seconds (see practice-phone.spec.mjs).
+        await page.waitForTimeout(2000);
+        await page.getByRole('button', { name: 'Stop', exact: true }).click();
+        await expect(page.getByText('Take recap')).toBeVisible();
+      },
+      actions: page => [
+        ...[1, 2, 3, 4, 5].map(n => button(page, `${n} of 5`)),
+        button(page, 'Discard'),
+        ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
+      ],
+    },
+    {
+      name: 'Settings',
+      textSizes: [100],
+      async open(page) {
+        await page.goto(`${server.url}#settings`);
+        await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
+      },
+      actions: page => [
+        ['Base profile picker', page.getByRole('combobox', { name: 'Base profile' })],
+        button(page, 'Export backup'),
+        button(page, 'Import backup'),
+        button(page, 'Reset to defaults'),
+        button(page, 'Save changes'),
+      ],
+    },
+  ];
+
+  // Gives the page `e2eName`, which names an element in a problem: its tag, id and accessible
+  // label or text.
+  const defineElementNames = page => page.evaluate(() => {
+    window.e2eName = node => `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ''}`
+      + ` "${(node.getAttribute('aria-label') ?? node.textContent).trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+  });
+
+  // Scrolls the action to the middle of the viewport and names what is wrong with its placement.
+  const placementProblems = action => action.evaluate(element => {
+    const name = window.e2eName;
+    // Only the page scrolls, and only vertically: scrolling the action into view could also scroll
+    // a sideways-scrolling bar or the page and hide where it rests.
+    const start = element.getBoundingClientRect();
+    window.scrollBy({ top: start.top + start.height / 2 - window.innerHeight / 2, behavior: 'instant' });
+    const box = element.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const problems = [];
+    if (box.left < 0 || box.right > width) problems.push(`spans ${Math.round(box.left)} to ${Math.round(box.right)} px of a ${width} px viewport`);
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    if (hit && !element.contains(hit)) {
+      let cover = hit;
+      while (cover.parentElement && !['sticky', 'fixed'].includes(getComputedStyle(cover).position)) cover = cover.parentElement;
+      problems.push(`is covered by ${name(cover === document.documentElement ? hit : cover)}`);
+    }
+    return problems;
+  });
+
+  // Problems measured in the page as it is laid out: sideways scrolling, sticky bars that do not
+  // stack under each other, and cut-off text.
+  const pageProblems = page => page.evaluate(() => {
+    const name = window.e2eName;
+    const visible = node => node.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true });
+    const problems = [];
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) {
+      // Name the elements that stick out of a parent that fits.
+      const outside = node => node.getBoundingClientRect().right > root.clientWidth + 1;
+      const culprits = [...document.body.querySelectorAll('*')].filter(node => outside(node) && !outside(node.parentElement)).map(name);
+      problems.push(`the page scrolls sideways by ${root.scrollWidth - root.clientWidth} px; past its right edge: ${culprits.join(', ')}`);
+    }
+
+    // Halfway down the page every sticky bar is stuck; each starts where the one above it ends.
+    window.scrollTo({ top: (root.scrollHeight - window.innerHeight) / 2, behavior: 'instant' });
+    const bars = [...document.body.querySelectorAll('*')]
+      .filter(node => getComputedStyle(node).position === 'sticky' && visible(node) && node.getBoundingClientRect().height > 0)
+      .map(node => ({ node, box: node.getBoundingClientRect() }))
+      .sort((a, b) => a.box.top - b.box.top);
+    let edge = 0;
+    let above = 'the top of the viewport';
+    for (const { node, box } of bars) {
+      if (Math.abs(box.top - edge) > 1) problems.push(`${name(node)} is stuck at ${Math.round(box.top)} px, not at ${Math.round(edge)} px under ${above}`);
+      edge = box.bottom;
+      above = name(node);
+    }
+
+    // Text that its own box or an ancestor that hides overflow cuts off. Visually hidden text
+    // (a 1 px box) is meant for screen readers only.
+    const clips = node => ['hidden', 'clip'].includes(getComputedStyle(node).overflowX);
+    for (const node of document.body.querySelectorAll('*')) {
+      if (node.closest('svg') || !visible(node)) continue;
+      if (![...node.childNodes].some(child => child.nodeType === Node.TEXT_NODE && child.textContent.trim())) continue;
+      let ancestor = node;
+      let screenReaderOnly = false;
+      for (; ancestor; ancestor = ancestor.parentElement) if (ancestor.getBoundingClientRect().width <= 1 && clips(ancestor)) screenReaderOnly = true;
+      if (screenReaderOnly) continue;
+      if (clips(node) && node.scrollWidth > node.clientWidth + 1) {
+        problems.push(`${name(node)} is cut off: ${node.scrollWidth} px of text in ${node.clientWidth} px`);
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect();
+      for (ancestor = node.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+        if (!clips(ancestor)) continue;
+        const box = ancestor.getBoundingClientRect();
+        if (text.left < box.left - 1 || text.right > box.right + 1) {
+          problems.push(`${name(node)} is cut off by ${name(ancestor)}`);
+          break;
+        }
+      }
+    }
+    return problems;
+  });
+
+  // Presses Tab until focus has visited every visible, enabled control and names those it never
+  // reached. A radio group is one stop: its checked radio, or its first one when none is checked.
+  async function unreachedControls(page) {
+    const count = await page.evaluate(() => {
+      const candidates = document.body.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, audio[controls], video[controls], [tabindex]');
+      const group = node => [...(node.form ?? document).querySelectorAll(`input[type="radio"][name="${CSS.escape(node.name)}"]`)];
+      const radioStop = node => { const radios = group(node); return radios.find(radio => radio.checked) ?? radios[0]; };
+      window.e2eControls = [...candidates].filter(node => node.tabIndex >= 0 && !node.disabled && !node.closest('[inert]')
+        && node.checkVisibility({ visibilityProperty: true, contentVisibilityAuto: true })
+        && !(node.type === 'radio' && node.name && radioStop(node) !== node));
+      if (!window.e2eReached) document.addEventListener('focusin', event => window.e2eReached.add(event.target), true);
+      window.e2eReached = new Set();
+      // Tab starts from the first control. From the end of the page, Firefox moves focus into the
+      // browser's own interface and does not come back.
+      window.e2eControls[0].focus();
+      return window.e2eControls.length;
+    });
+    // Native media controls take several stops each.
+    for (let press = 0; press < count * 3 + 10; press += 1) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => window.e2eControls.every(control => window.e2eReached.has(control)))) break;
+    }
+    return page.evaluate(() => window.e2eControls.filter(control => !window.e2eReached.has(control)).map(window.e2eName));
+  }
+
+  for (const route of routes) {
+    for (const width of [375, 390]) {
+      for (const colorScheme of ['light', 'dark']) {
+        test.describe(() => {
+          test.use({ colorScheme, viewport: { width, height: HEIGHTS[width] } });
+
+          test(`${route.name} at ${width} px in the ${colorScheme} theme`, async ({ page }) => {
+            await skipWithoutFileSystem(page, server.url);
+            // Playwright's Firefox does not carry the emulated color scheme into this release's
+            // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
+            await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
+            await page.reload();
+            // Three takes 19 days apart: enough for Home's trend and "Hear your progress".
+            await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+            await route.open(page);
+            await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+            await defineElementNames(page);
+            const problems = [];
+            for (const textSize of route.textSizes) {
+              if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
+              const at = `${textSize}% text:`;
+              // At 125% text the compact rail is wider than a phone, scrolls sideways inside itself
+              // and hides the theme toggle, so its controls are checked at 100% only.
+              const actions = textSize === 100 ? [...rail(page), ...route.actions(page)] : route.actions(page);
+              for (const [label, action] of actions) {
+                if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
+                else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
+              }
+              for (const problem of await pageProblems(page)) problems.push(`${at} ${problem}`);
+              for (const control of await unreachedControls(page)) problems.push(`${at} Tab never reaches ${control}`);
+            }
+            expect(problems, `${route.name} at ${width} px, ${colorScheme} theme`).toEqual([]);
+          });
+        });
+      }
+    }
+  }
 });
