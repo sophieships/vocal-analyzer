@@ -1,5 +1,5 @@
 import type { Chart, ChartDataset, TooltipItem } from 'chart.js';
-import { chartConstructor } from './chart-runtime';
+import { loadChart } from './chart-runtime';
 import type { BenchmarkRecord, BenchmarkComparison } from './benchmark-data';
 
 
@@ -39,10 +39,10 @@ export const BenchCharts = (function () {
     return branch.replace(/^(feat|fix|chore|docs|test)\//, '').substring(0, 20);
   }
 
-  function createHistoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[], onClick?: (record: BenchmarkRecord) => void) {
+  async function createHistoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[], onClick?: (record: BenchmarkRecord) => void) {
+    const Chart = await loadChart();
     _destroy('history');
-    const Chart = chartConstructor();
-    if (!canvas || !Chart) return null;
+    if (!canvas) return null;
 
     var labels = records.map(function (r) {
       return _formatDate(r.timestamp);
@@ -111,10 +111,10 @@ export const BenchCharts = (function () {
     return _charts['history'];
   }
 
-  function createPerfTimingChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+  async function createPerfTimingChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+    const Chart = await loadChart();
     _destroy('perfTiming');
-    const Chart = chartConstructor();
-    if (!canvas || !Chart) return null;
+    if (!canvas) return null;
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
@@ -163,10 +163,10 @@ export const BenchCharts = (function () {
     return _charts['perfTiming'];
   }
 
-  function createPerfMemoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+  async function createPerfMemoryChart(canvas: HTMLCanvasElement | null, records: BenchmarkRecord[]) {
+    const Chart = await loadChart();
     _destroy('perfMemory');
-    const Chart = chartConstructor();
-    if (!canvas || !Chart) return null;
+    if (!canvas) return null;
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
@@ -211,10 +211,10 @@ export const BenchCharts = (function () {
     return _charts['perfMemory'];
   }
 
-  function createDrillDownChart(canvas: HTMLCanvasElement | null, compareData: BenchmarkComparison) {
+  async function createDrillDownChart(canvas: HTMLCanvasElement | null, compareData: BenchmarkComparison) {
+    const Chart = await loadChart();
     _destroy('drilldown');
-    const Chart = chartConstructor();
-    if (!canvas || !Chart || !compareData) return null;
+    if (!canvas || !compareData) return null;
 
     var labels = compareData.runs.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
