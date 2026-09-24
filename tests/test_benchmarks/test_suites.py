@@ -78,6 +78,10 @@ def test_latest_blessed_baseline_reads_registry() -> None:
     assert (
         suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v17-voicing-boundary"
     )
+    assert (
+        suites.latest_blessed_baseline("sustained-vowel", corridor="on")
+        == "sustained-vowel-corridor-on-v1"
+    )
 
 
 def test_unblessed_suite_returns_none() -> None:

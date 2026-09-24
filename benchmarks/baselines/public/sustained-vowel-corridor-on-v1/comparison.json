@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-corridor-on-v1",
+  "run_dir": "benchmarks/.artifacts/runs/20260924T093051Z-4b0a67e2",
+  "total_files": 10,
+  "failures": [],
+  "warnings": [],
+  "passed": true,
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  }
+}
