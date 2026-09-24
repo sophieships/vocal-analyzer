@@ -83,6 +83,12 @@ export function createStudioStatus(elements: StatusElements, actions: {retry(job
     refresh();
   }
 
+  // The player bar and the library rail dock below the region (app.css), so it publishes its height.
+  const host = region.parentElement;
+  if (host && typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => host.style.setProperty('--studio-status-height', region.offsetHeight + 'px')).observe(region);
+  }
+
   retry.addEventListener('click', () => {
     if (retryJobId !== null) actions.retry(retryJobId);
   });
