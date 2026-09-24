@@ -128,6 +128,23 @@ test('an installation, removal or damage in another tab makes this tab verify th
   await assert.rejects(page.status(id), PackageDamagedError);
 });
 
+test('after a worker rejects a package this page verified, the next acquire finds the damage', async t => {
+  server(t);
+  const env = environment();
+  const installer = new PackageInstaller(env);
+  const installed = await installer.install(remote);
+  (await installer.acquire(installed.id)).release();
+  const cache = await env.caches.open(packageCache(installed.id));
+  await cache.put(new URL('model.bin', installed.manifestUrl), new Response(new Uint8Array(contents.byteLength)));
+  (await installer.acquire(installed.id)).release();
+  installer.changed(installed.id);
+  await assert.rejects(installer.acquire(installed.id), PackageDamagedError);
+  await installer.install(remote);
+  const lease = await installer.acquire(installed.id);
+  assert.deepEqual(await lease.readAsset('model.bin'), contents);
+  lease.release();
+});
+
 test('pinned installed manifests can be reused after an offline reload', async t => {
   server(t);
   const installer = new PackageInstaller(environment());

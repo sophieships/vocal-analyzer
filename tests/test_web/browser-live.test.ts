@@ -15,7 +15,9 @@ import { validate } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
 import type { LiveRequest } from '../../web/app/worker/live-protocol';
+import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { WorkerPort } from '../../web/app/worker/scheduler';
+import { WORKER_PROTOCOL_VERSION } from '../../web/app/application/worker-protocol';
 import type { LiveEvent } from '../../web/app/application/operations';
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -24,7 +26,13 @@ class FakeWorker implements WorkerPort {
   onerror: WorkerPort['onerror'] = null;
   onmessageerror: WorkerPort['onmessageerror'] = null;
   messages: LiveRequest[] = [];
-  postMessage(message: unknown, transfer?: Transferable[]) { this.messages.push(parseLiveRequest(structuredClone(message, { transfer }))); }
+  /** Answers `close` with `closed` unless set to false. */
+  closes = true;
+  postMessage(message: unknown, transfer?: Transferable[]) {
+    const request = parseLiveRequest(structuredClone(message, { transfer }));
+    this.messages.push(request);
+    if (request.type === 'close' && this.closes) this.reply({ type: 'closed' });
+  }
   terminate() {}
   reply(event: object) { this.onmessage?.({ data: { kind: 'live', version: LIVE_PROTOCOL, id: this.messages[0].id, ...event } } as MessageEvent); }
 }
@@ -32,10 +40,10 @@ const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, ch
 
 test('droppable bounded previews retain complete original recording at source rate', async () => {
   const worker = new FakeWorker(); const events: LiveEvent[] = [];
-  let released = false; let saved: File | undefined;
+  let saved: File | undefined;
   const runtime = createBrowserLiveRuntime({ manifestUrl: 'https://example.test/manifest.json',
-    runtime: { reserveLive: async () => ({ worker, release() { released = true; } }) },
-    finalize: async file => { assert.equal(released, true); saved = file; return { job_id: 'saved' }; },
+    runtime: { reserveLive: async () => ({ worker, release() {} }) },
+    finalize: async file => { saved = file; return { job_id: 'saved' }; },
   });
   const capture = runtime.startLive(config, event => events.push(event));
   await flush(); worker.reply({ type: 'started', config });
@@ -153,6 +161,158 @@ test('a save failure after a preview failure hands the take back for download', 
   assert.deepEqual(events.slice(1).map(event => event.type), ['interrupted', 'error']);
   const last = events.at(-1);
   assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
+});
+
+/**
+ * Answers both acoustic-worker protocols as the worker does: a live session per `start`,
+ * one packets reply per feed, `closed` for `close`, and a report for each analysis.
+ */
+class ProtocolWorker implements WorkerPort {
+  onmessage: WorkerPort['onmessage'] = null;
+  onerror: WorkerPort['onerror'] = null;
+  onmessageerror: WorkerPort['onmessageerror'] = null;
+  terminated = false;
+  session?: string;
+  analyses = 0;
+  /** The answer to the next `close`; undefined answers `closed`. */
+  closeError?: { code: string; message: string };
+  postMessage(message: unknown, transfer?: Transferable[]) {
+    const data = structuredClone(message, { transfer }) as Record<string, unknown>;
+    queueMicrotask(() => this.onmessage?.({ data: this.answer(data) } as MessageEvent));
+  }
+  terminate() { this.terminated = true; }
+  send(data: object) { this.onmessage?.({ data } as MessageEvent); }
+  private answer(data: Record<string, unknown>): object {
+    if (data.kind === 'live') {
+      const request = parseLiveRequest(data);
+      const identity = { kind: 'live', version: LIVE_PROTOCOL, id: request.id };
+      if (request.type === 'start') {
+        if (this.session) return { ...identity, type: 'error', error: { code: 'JOB_CONFLICT', message: 'Live analysis is already active.' } };
+        this.session = request.id;
+        return { ...identity, type: 'started', config: request.config };
+      }
+      if (request.type === 'feed') return { ...identity, type: 'packets', sequence: request.sequence, packets: [] };
+      this.session = undefined;
+      const error = this.closeError;
+      this.closeError = undefined;
+      return error ? { ...identity, type: 'error', error } : { ...identity, type: 'closed' };
+    }
+    const { request, bytes } = data as { request: { jobId: string; requestId: string; generation: number }; bytes: ArrayBuffer };
+    this.analyses += 1;
+    return { version: WORKER_PROTOCOL_VERSION, jobId: request.jobId, requestId: request.requestId,
+      generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [] };
+  }
+}
+const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,
+  supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' };
+/** Live capture on the real scheduler, with Save queueing the take's analysis as the application does. */
+function practice() {
+  const workers: ProtocolWorker[] = [];
+  const scheduler = new BrowserAnalysisRuntime({ manifestUrl: '/manifest.json', createWorker: () => {
+    const worker = new ProtocolWorker(); workers.push(worker); return worker;
+  } });
+  const analyses: Promise<unknown>[] = [];
+  const live = createBrowserLiveRuntime({ manifestUrl: '/manifest.json', runtime: scheduler,
+    finalize: async file => {
+      const jobId = crypto.randomUUID();
+      analyses.push(scheduler.analyze({ jobId, requestId: jobId, generation: 1, file, settings: {},
+        preferences: { schema_version: 2 }, config: appConfig }));
+      return { job_id: jobId };
+    } });
+  async function take(end: 'stop' | 'discard') {
+    const events: LiveEvent[] = [];
+    const capture = live.startLive(config, event => events.push(event));
+    await waitFor(() => capture.isOpen());
+    twoSeconds(capture);
+    capture[end]();
+    await waitFor(() => events.some(event => event.type === (end === 'stop' ? 'stopped' : 'discarded')));
+    return events;
+  }
+  return { workers, scheduler, analyses, live, take };
+}
+const waitFor = async (done: () => boolean) => {
+  for (let i = 0; i < 500; i++) { if (done()) return; await flush(); }
+  throw new Error('The expected state was not reached.');
+};
+
+test('one worker serves repeated takes through Stop, Save and Discard without restarting', async () => {
+  const { workers, scheduler, analyses, take } = practice();
+  for (let i = 0; i < 10; i++) {
+    await take('stop');
+    await take('discard');
+  }
+  await Promise.all(analyses);
+  assert.equal(analyses.length, 10);
+  assert.equal(workers.length, 1);
+  assert.equal(workers[0].terminated, false);
+  assert.equal(workers[0].analyses, 10);
+  scheduler.dispose();
+});
+
+test('a packet from an earlier take is dropped by the next take on the same worker', async () => {
+  const { workers, scheduler, live, take } = practice();
+  await take('discard');
+  const events: LiveEvent[] = [];
+  const capture = live.startLive(config, event => events.push(event));
+  await waitFor(() => capture.isOpen());
+  const worker = workers[0];
+  const earlier = { kind: 'live', version: LIVE_PROTOCOL, id: crypto.randomUUID() };
+  worker.send({ ...earlier, type: 'packets', sequence: 0, packets: [] });
+  worker.send({ ...earlier, type: 'error', error: { code: 'CANCELLED', message: 'Live session is no longer current.' } });
+  twoSeconds(capture);
+  await flush();
+  capture.discard();
+  await take('stop');
+  assert.deepEqual(events.map(event => event.type), ['started', 'discarded']);
+  assert.equal(workers.length, 1);
+  scheduler.dispose();
+});
+
+test('a failed close terminates the worker and the next take starts on a new one', async () => {
+  const { workers, scheduler, analyses, take } = practice();
+  await take('discard');
+  workers[0].closeError = { code: 'ENGINE_ERROR', message: 'Session cleanup failed.' };
+  await take('stop');
+  await Promise.all(analyses);
+  assert.equal(workers[0].terminated, true);
+  assert.equal(workers.length, 2, 'the saved take is analyzed on a new worker');
+  const events = await take('stop');
+  assert.equal(events[0].type, 'started');
+  await Promise.all(analyses);
+  assert.equal(workers.length, 2);
+  assert.equal(workers[1].terminated, false);
+  scheduler.dispose();
+});
+
+test('a worker that does not answer close is terminated', async () => {
+  const { workers, scheduler, live } = practice();
+  const events: LiveEvent[] = [];
+  const capture = live.startLive(config, event => events.push(event));
+  await waitFor(() => capture.isOpen());
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    workers[0].postMessage = () => {};
+    capture.discard();
+    assert.equal(workers[0].terminated, false);
+    mock.timers.tick(30000);
+    assert.equal(workers[0].terminated, true);
+  } finally { mock.timers.reset(); }
+  scheduler.dispose();
+});
+
+test('a live start that fails to load the runtime package reports the package failure', async () => {
+  const worker = new FakeWorker(); const events: LiveEvent[] = [];
+  let failures = 0; const releases: (boolean | undefined)[] = [];
+  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
+    runtime: { reserveLive: async () => ({ worker, release(reusable) { releases.push(reusable); } }) },
+    finalize: async () => ({ job_id: 'unused' }), onPackageFailure: () => { failures += 1; } });
+  runtime.startLive(config, event => events.push(event));
+  await flush();
+  worker.reply({ type: 'error', error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' } });
+  assert.equal(failures, 1);
+  assert.deepEqual(releases, [undefined], 'the worker is released for termination');
+  const last = events.at(-1);
+  assert.equal(last?.type === 'error' ? last.error.code : undefined, 'PACKAGE_FAILURE');
 });
 
 // Recovery of takes whose tab closed before Stop saved them.

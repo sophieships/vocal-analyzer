@@ -57,6 +57,8 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   let pruned = false;
   let disposed = false;
   const downloadListeners = new Set<(progress: InstallProgress) => void>();
+  // The next acquire verifies the runtime again and reinstalls it if it is damaged.
+  const runtimeRejected = () => packages.changed(release.runtimeId);
   const closed = () => new ApplicationError('APPLICATION_CLOSED', 'The browser application is closed.');
   // The release names its runtime by manifest hash. An installed package with the same identity
   // but other contents, or one that no longer verifies, is installed again.
@@ -92,7 +94,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       if (disposed) throw closed();
       if (!engine) {
         engineIdentity = {manifestUrl: lease.manifestUrl, expectedApplicationSha256: lease.manifest.application.sha256};
-        engine = new BrowserAnalysisRuntime(engineIdentity);
+        engine = new BrowserAnalysisRuntime({...engineIdentity, onPackageFailure: runtimeRejected});
       }
       if (!pruned) {
         pruned = true;
@@ -116,7 +118,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     const {lease, engine: runtime} = await leaseRuntime();
     try {
       const live = await runtime.reserveLive(signal);
-      return {...live, release: () => {live.release(); lease.release();}};
+      return {...live, release: reusable => {live.release(reusable); lease.release();}};
     } catch (error) {
       lease.release();
       throw error;
@@ -144,7 +146,8 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     },
     live: createBrowserLiveRuntime({ runtime: { reserveLive },
       get manifestUrl() { return runtimeIdentity().manifestUrl; },
-      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes }),
+      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes,
+      onPackageFailure: runtimeRejected }),
     ...speakerAnalysisHooks(speaker, history),
     capabilities: async () => {
       const capability = await speaker.capability();

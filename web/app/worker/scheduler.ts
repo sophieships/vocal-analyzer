@@ -17,6 +17,8 @@ export interface RuntimeOptions {
   manifestUrl: string;
   expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
+  /** Called when the worker rejects the runtime package it was asked to load. */
+  onPackageFailure?: () => void;
 }
 export interface AnalysisTask {
   jobId: string;
@@ -34,9 +36,13 @@ export interface AnalysisTask {
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
 type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & { reports: AnalysisReport[] };
 export interface LiveLease {
-  /** Exclusive access ends at release; the worker is recreated afterwards. */
+  /** Exclusive access ends at release. */
   worker: WorkerPort;
-  release(): void;
+  /**
+   * Ends exclusive access. With `reusable`, the holder has returned the worker to idle (a live
+   * session closed with `closed`) and the next operation runs on it; otherwise it is terminated.
+   */
+  release(reusable?: boolean): void;
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
@@ -156,16 +162,18 @@ export class BrowserAnalysisRuntime {
     return this.worker;
   }
 
+  /** Clears the last owner's callbacks; a crash while idle drops the worker. */
+  private idle(worker: WorkerPort): void {
+    worker.onmessage = null;
+    worker.onerror = worker.onmessageerror = () => {
+      if (this.worker === worker) this.resetWorker();
+    };
+  }
+
   private finish(report?: AnalysisReport | Contracts['ExerciseLibrary'], error?: unknown): void {
     const pending = this.active;
     this.active = undefined;
-    if (this.worker) {
-      const idleWorker = this.worker;
-      idleWorker.onmessage = null;
-      idleWorker.onerror = idleWorker.onmessageerror = () => {
-        if (this.worker === idleWorker) this.resetWorker();
-      };
-    }
+    if (this.worker) this.idle(this.worker);
     if (pending) {
       pending.detach();
       if (error) pending.reject(error);
@@ -183,11 +191,15 @@ export class BrowserAnalysisRuntime {
       try {
         const worker = this.getWorker();
         let released = false;
-        live.resolve({ worker, release: () => {
+        live.resolve({ worker, release: (reusable = false) => {
           if (released) return;
           released = true;
           this.liveActive = false;
-          this.resetWorker();
+          // A worker replaced while leased was already terminated.
+          if (this.worker === worker) {
+            if (reusable) this.idle(worker);
+            else this.resetWorker();
+          }
           void this.pump();
         } });
       } catch (error) {
@@ -216,6 +228,7 @@ export class BrowserAnalysisRuntime {
           }
           else if (event.type === 'cancelled') this.finish(undefined, cancelled());
           else if (event.type === 'error') {
+            if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
             this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
           }

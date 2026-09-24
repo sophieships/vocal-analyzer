@@ -1,8 +1,8 @@
 import { ApplicationError, validate } from '../application/contracts';
-import type { Contracts } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
 import { getRuntime, loadedApplicationSha256 } from './runtime';
+import { mappedError } from './errors';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from '../inference/speaker-feature-worker';
 import type { SpeakerFeatureRequest } from '../inference/speaker-feature-worker';
@@ -14,13 +14,6 @@ const scope = globalThis as unknown as {
 let busy = false;
 let active: WorkerRequest | undefined;
 let cancelled = false;
-
-function mappedError(error: unknown): Contracts['OperationError'] {
-  if (error instanceof ApplicationError) return { code: error.code, message: error.message };
-  const message = String(error);
-  if (/MemoryError|out of memory|memory access out of bounds|allocation failed/i.test(message)) return { code: 'RESOURCE_EXHAUSTED', message: 'The recording exceeds available browser memory.' };
-  return { code: 'ENGINE_ERROR', message };
-}
 
 scope.onmessage = ({ data }) => { void handle(data); };
 
@@ -61,16 +54,8 @@ async function handle(data: unknown): Promise<void> {
       filename: request?.type === 'analyze' ? request.filename : null, phase, fraction, message,
     } });
     const progress = (message: string) => notifyProgress(message, 'analyzing', Math.min(0.95, 0.25 + stage++ * 0.25));
-    let py;
-    try {
-      py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined,
-        message => notifyProgress(message, 'loading', 0));
-    } catch (error) {
-      const mapped = mappedError(error);
-      throw error instanceof ApplicationError ? error : new ApplicationError(
-        mapped.code === 'RESOURCE_EXHAUSTED' ? mapped.code : 'PACKAGE_FAILURE', mapped.message,
-      );
-    }
+    const py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined,
+      message => notifyProgress(message, 'loading', 0));
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
     if (request.type === 'present' || request.type === 'exercises') {
       try {

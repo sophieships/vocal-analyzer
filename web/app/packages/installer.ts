@@ -111,8 +111,12 @@ export class PackageInstaller {
     this.verified.delete(id);
   }
 
-  /** Records a change to a stored package here and in the application's other tabs. */
-  private changed(id: string): void {
+  /**
+   * Records a change to a stored package here and in the application's other tabs, so the
+   * next `status` or `acquire` verifies its assets again. Also called when a worker rejects
+   * the package's files.
+   */
+  changed(id: string): void {
     this.forget(id);
     this.environment.channel?.postMessage({ id });
   }

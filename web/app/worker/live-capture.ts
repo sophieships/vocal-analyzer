@@ -5,7 +5,7 @@ import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
 import { ARCHIVE_LIMITS } from '../storage/interchange';
 import type { TakeLog } from '../storage/takes';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
-import type { LiveRequest } from './live-protocol';
+import type { LiveRequest, LiveResponse } from './live-protocol';
 
 export const MAX_PREVIEW_CHUNKS = 4;
 export const MAX_RECORDING_SECONDS = 600;
@@ -24,6 +24,8 @@ export interface BrowserLiveOptions {
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<{ job_id: string }>;
   /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
   takes?: Pick<TakeLog, 'begin'>;
+  /** Called when the worker rejects the runtime package it was asked to load. */
+  onPackageFailure?: () => void;
 }
 
 // Saved takes use the native recorder's format (realtime/recorder.py): mono
@@ -122,12 +124,39 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let droppedPackets = 0;
       let droppedSamples = 0;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      // True from `started` until the worker fails. Only an open session is closed, which keeps
+      // the worker for the next operation; any other release terminates it.
+      let sessionOpen = false;
       function clearTimer() { if (timer !== undefined) clearTimeout(timer); timer = undefined; }
       function release() {
         clearTimer(); reservation.abort();
-        if (lease) { lease.worker.onmessage = null; lease.worker.onerror = null;
-          lease.worker.onmessageerror = null; lease.release(); lease = undefined; }
-        queue = []; inFlight = undefined;
+        const held = lease;
+        lease = undefined;
+        if (held) {
+          held.worker.onmessage = null; held.worker.onerror = null; held.worker.onmessageerror = null;
+          if (sessionOpen) closeSession(held); else held.release();
+        }
+        sessionOpen = false; queue = []; inFlight = undefined;
+      }
+      // Sends `close` and returns the worker once it answers `closed`. The worker handles a feed
+      // within one task, so a packet still in flight arrives first and is ignored. Any other
+      // answer, a crash or no answer terminates the worker.
+      function closeSession(held: LiveLease) {
+        const worker = held.worker;
+        const done = (reusable: boolean) => {
+          clearTimeout(deadline);
+          worker.onmessage = null; worker.onerror = null; worker.onmessageerror = null;
+          held.release(reusable);
+        };
+        const deadline = setTimeout(() => done(false), WORKER_TIMEOUT_MS);
+        worker.onerror = () => done(false);
+        worker.onmessageerror = () => done(false);
+        worker.onmessage = ({ data }) => {
+          let response: LiveResponse;
+          try { response = parseLiveResponse(data); } catch { done(false); return; }
+          if (response.id === id && response.type !== 'packets') done(response.type === 'closed');
+        };
+        worker.postMessage({ kind: 'live', version: LIVE_PROTOCOL, id, type: 'close' } satisfies LiveRequest);
       }
       // Closing a running take keeps its log; a finalizing take's log follows the save outcome.
       function close() {
@@ -170,8 +199,10 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         if (sampleCount >= sampleRate) onEvent({ type: 'interrupted', error: info });
         save(info);
       }
+      // The worker cannot be reused after it failed.
+      function workerFailed(error: unknown) { sessionOpen = false; interrupt(error); }
       function armTimeout(ms = WORKER_TIMEOUT_MS) {
-        clearTimer(); timer = setTimeout(() => interrupt(new ApplicationError('LIVE_INTERRUPTED',
+        clearTimer(); timer = setTimeout(() => workerFailed(new ApplicationError('LIVE_INTERRUPTED',
           'Live analysis stopped responding.')), ms);
       }
       function post(request: LiveRequest, transfer?: Transferable[]) {
@@ -187,24 +218,29 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           queueDepth: queue.length, droppedPackets, droppedSamples }, [next.samples]);
       }
       void options.runtime.reserveLive(reservation.signal).then(acquired => {
-        if (state === 'closed') { acquired.release(); return; }
+        // No session was started on this worker, so it is still idle.
+        if (state === 'closed') { acquired.release(true); return; }
         lease = acquired;
-        acquired.worker.onerror = () => interrupt(new ApplicationError('LIVE_INTERRUPTED', 'The live worker restarted.'));
-        acquired.worker.onmessageerror = () => interrupt(new ApplicationError('CONTRACT_INVALID', 'Live worker message could not be read.'));
+        acquired.worker.onerror = () => workerFailed(new ApplicationError('LIVE_INTERRUPTED', 'The live worker restarted.'));
+        acquired.worker.onmessageerror = () => workerFailed(new ApplicationError('CONTRACT_INVALID', 'Live worker message could not be read.'));
         acquired.worker.onmessage = ({ data }) => {
           try {
             const response = parseLiveResponse(data);
             if (response.id !== id || state === 'closed') return;
-            if (response.type === 'error') { interrupt(new ApplicationError(response.error.code, response.error.message)); return; }
+            if (response.type === 'error') {
+              if (response.error.code === 'PACKAGE_FAILURE') options.onPackageFailure?.();
+              workerFailed(new ApplicationError(response.error.code, response.error.message));
+              return;
+            }
             if (response.type === 'started' && state === 'starting') {
-              clearTimer(); state = 'running'; onEvent({ type: 'started', config: response.config });
+              clearTimer(); state = 'running'; sessionOpen = true; onEvent({ type: 'started', config: response.config });
             } else if (response.type === 'packets' && state === 'running') {
               if (response.sequence !== inFlight) throw new ApplicationError('CONTRACT_INVALID', 'Live packet order changed.');
               clearTimer(); inFlight = undefined;
               response.packets.forEach(packet => onEvent({ type: 'packet', packet }));
               pump();
             }
-          } catch (error) { interrupt(error); }
+          } catch (error) { workerFailed(error); }
         };
         armTimeout(120000);
         post({ kind: 'live', version: LIVE_PROTOCOL, id, type: 'start', config,
