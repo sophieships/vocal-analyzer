@@ -32,11 +32,8 @@ Studio's reference controls, from the CLI, or through the local API:
 uv run vocal-analyzer enroll-reference <reference.wav> --name <my-target>
 ```
 
-The web UI shows enrolled references in the sidebar's **Speaker
-reference** selector when any exist, and the sidebar's reference
-section creates or deletes enrollments separately from the normal
-analyze upload flow. If no references are enrolled, the selector stays
-hidden and the tile does not render. The HTTP API exposes the same
+The web UI's sidebar reference section creates or deletes enrollments
+separately from the normal analyze upload flow. The HTTP API exposes the same
 create/list/delete reference endpoints for local clients.
 
 Enrollment JSON is stored locally under the app data directory (or the

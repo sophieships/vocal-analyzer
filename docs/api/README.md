@@ -125,9 +125,14 @@ an analysis has completed.
 ### Analysis settings provenance
 
 `GET /api/v1/config` includes `analysis_settings`: the fully resolved submission
-fields, combining engine defaults with the saved profile and Whisper model/backend.
-The web client reads this object afresh for uploads, reruns, and live starts;
-unsaved Settings edits and the legacy hidden sidebar do not change a submission.
+fields, combining engine defaults with the saved profile, analysis defaults
+(`pitch_floor`, `pitch_ceiling`, `formant_mode`, `sibilant_method`) and Whisper
+model/backend. `PUT /api/v1/config` accepts those four analysis defaults; a pitch
+range outside the engine bounds or with the ceiling not above the floor returns 422
+`config_validation`, and `formant_mode` is `whole` or `both`, never `per_vowel`
+alone. The web client reads this object afresh for uploads, reruns,
+and live starts; unsaved Settings edits do not change a submission. A jobs request
+that omits a field uses the engine default, not the saved one.
 Live starts include these fields alongside the streaming configuration. Final
 job/session results include `analysis_settings` with the resolved inputs passed to
 the worker. Transcription and alignment status continue to report runtime

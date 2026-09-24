@@ -12,9 +12,9 @@ your results. Most changes apply across [Home](/docs/home),
 [Studio](/docs/dashboard), and [Practice](/docs/practice) when you press
 **Save**; the gender-coding switch applies immediately.
 
-This page covers the web Settings surface. Per-analysis extraction controls
-(pitch floor/ceiling, formant mode, sibilant method) are documented
-separately in [Configuration](/docs/configuration).
+This page covers the web Settings surface. For when to change the
+analysis defaults and how the command-line tool overrides them for one
+run, see [Configuration](/docs/configuration).
 
 ## Targets · your goal bands
 
@@ -55,6 +55,24 @@ profile targets, see [Goal profiles](/docs/profiles).
 
 - **Default timeline zoom** — **Phrase** or **Full recording**, the zoom
   the Studio timeline opens at.
+
+## Analysis defaults
+
+The settings every new analysis and re-analysis uses, from Home, Studio,
+and Practice. Results you already have keep the settings they were
+analyzed with. Most voices need no change.
+
+- **Pitch range** — the pitch floor and ceiling, in hertz, that the
+  analyzer searches for your pitch (default 75–600 Hz). Lower the floor
+  if creaky low notes are missed; raise the ceiling if your highest pitch
+  is cut off. A value outside the supported range, or a ceiling that is
+  not above the floor, is flagged and blocks Save.
+- **Formant mode** — **Both** (default) or **Whole recording**. Both
+  adds per-vowel formants to the whole-recording ones; per-vowel alone is
+  a command-line option for one run. See [Formants](/docs/formants).
+- **Sibilant analysis** — **Energy heuristic** (default), **Word-gated**
+  (installed app only, offered when a Whisper backend is installed), or **Off**. See
+  [Sibilants](/docs/sibilants).
 
 ## Transcription
 
@@ -101,7 +119,8 @@ Home.
 ## Saving
 
 A save bar shows a status line ("Unsaved changes — press Save to apply.",
-"No unsaved changes.", "Fix the highlighted band to save.") plus **Reset to
+"No unsaved changes.", "Fix the highlighted band to save.", "Fix the pitch
+range to save.") plus **Reset to
 defaults** and **Save changes** (enabled only when there are valid, unsaved
 edits).
 
@@ -110,8 +129,8 @@ Where your settings are stored depends on the version:
 - **In the browser version**, they are stored in this browser, with your
   recordings.
 - **In the installed app**, preferences are split so a partial failure
-  only re-sends the affected half: profile, gender-coding default, and
-  whisper settings persist to the app config, while target overrides and
+  only re-sends the affected half: profile, gender-coding default,
+  analysis defaults, and whisper settings persist to the app config, while target overrides and
   display preferences persist to a separate preferences file, on the
   machine running the server.
 
