@@ -13,10 +13,11 @@ from benchmarks.compare import (
     ARTIFACT_DIR_PLACEHOLDER,
     MACHINE_PLACEHOLDER,
     BaselineProvenanceError,
+    corridor_from_metadata_dir,
     validate_blessing_metadata,
 )
 from benchmarks.paths import PUBLIC_BASELINES_DIR
-from benchmarks.suites import REGISTRY_PATH
+from benchmarks.suites import REGISTRY_PATH, parse_registry_key
 
 # Committed baseline bundles are redistributed (including in the published
 # wheel), so they must never carry developer-local provenance. These guard
@@ -25,7 +26,9 @@ from benchmarks.suites import REGISTRY_PATH
 _LOCAL_PATH_PATTERN = re.compile(r"/(?:Users|home)/")
 _MACHINE_LINE_PATTERN = re.compile(r"(?im)^\s*-?\s*machine:\s*(?P<value>.+?)\s*$")
 
-REGISTRY_PINNED_RELEASE_SUITES: tuple[str, ...] = (
+# Registry keys a release must pin. Every other key present in the registry
+# (a `<suite>:corridor-on` leg, for example) is audited too.
+REQUIRED_REGISTRY_KEYS: tuple[str, ...] = (
     "gold-standard",
     "pvqd-pilot",
     "public-seed",
@@ -102,16 +105,25 @@ def _assert_sanitized_provenance(path: Path) -> None:
             )
 
 
-def _audit_metadata(path: Path, *, suite_name: str) -> None:
+def _audit_metadata(path: Path, *, suite_name: str, corridor: str, registry_key: str) -> None:
     metadata = _read_json(path)
     if not isinstance(metadata, dict):
         raise BaselineAuditError(f"{path} must contain a JSON object.")
     if metadata.get("suite") != suite_name:
         raise BaselineAuditError(
-            f"{path} suite {metadata.get('suite')!r} does not match registry key {suite_name!r}."
+            f"{path} suite {metadata.get('suite')!r} does not match registry suite {suite_name!r}."
         )
     if metadata.get("subset") != "all":
         raise BaselineAuditError(f"{path} must be an all-subset baseline bundle.")
+    try:
+        recorded_corridor = corridor_from_metadata_dir(path.parent)
+    except ValueError as exc:
+        raise BaselineAuditError(str(exc)) from exc
+    if recorded_corridor != corridor:
+        raise BaselineAuditError(
+            f"{path} is a corridor-{recorded_corridor} bundle but registry key "
+            f"{registry_key!r} names the corridor-{corridor} leg."
+        )
     if metadata.get("artifact_dir") != ARTIFACT_DIR_PLACEHOLDER:
         raise BaselineAuditError(f"{path} must sanitize artifact_dir.")
     environment = metadata.get("environment")
@@ -219,27 +231,39 @@ def audit_registry_baselines(
     *,
     registry_path: Path = REGISTRY_PATH,
     baseline_root: Path = PUBLIC_BASELINES_DIR,
-    suites: Iterable[str] = REGISTRY_PINNED_RELEASE_SUITES,
+    required_keys: Iterable[str] = REQUIRED_REGISTRY_KEYS,
 ) -> None:
-    """Validate release-grade artifacts for registry-pinned baseline bundles."""
+    """Validate release-grade artifacts for every registry-pinned baseline bundle."""
     registry = _read_registry(registry_path)
-    for suite_name in suites:
-        baseline_name = registry.get(suite_name)
-        if baseline_name is None:
+    for key in required_keys:
+        if key not in registry:
             raise BaselineAuditError(
-                f"Baseline registry {registry_path} is missing required suite {suite_name!r}."
+                f"Baseline registry {registry_path} is missing required key {key!r}."
             )
+    for key, baseline_name in sorted(registry.items()):
+        try:
+            suite_name, corridor = parse_registry_key(key)
+        except ValueError as exc:
+            raise BaselineAuditError(
+                f"Baseline registry {registry_path} key {key!r} is not a known suite, "
+                f"optionally suffixed with ':corridor-on'."
+            ) from exc
         bundle_dir = baseline_root / baseline_name
         if not bundle_dir.is_dir():
             raise BaselineAuditError(
-                f"Registry-pinned baseline {suite_name!r} -> {baseline_name!r} "
+                f"Registry-pinned baseline {key!r} -> {baseline_name!r} "
                 f"does not exist at {bundle_dir}."
             )
         _assert_required_artifacts(bundle_dir)
         for artifact in sorted(bundle_dir.iterdir()):
             if artifact.is_file():
                 _assert_sanitized_provenance(artifact)
-        _audit_metadata(bundle_dir / "metadata.json", suite_name=suite_name)
+        _audit_metadata(
+            bundle_dir / "metadata.json",
+            suite_name=suite_name,
+            corridor=corridor,
+            registry_key=key,
+        )
         _audit_results(bundle_dir / "results.json")
         _audit_failures(bundle_dir / "failures.json")
         _audit_comparison(bundle_dir / "comparison.json")

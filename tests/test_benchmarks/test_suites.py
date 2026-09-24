@@ -412,6 +412,22 @@ def test_registry_key_rejects_unknown_corridor_modes() -> None:
         suites.registry_key("sustained-vowel", corridor="sideways")
 
 
+@pytest.mark.parametrize("corridor", ["off", "on"])
+def test_parse_registry_key_inverts_registry_key(corridor: str) -> None:
+    key = suites.registry_key("sustained-vowel", corridor=corridor)
+
+    assert suites.parse_registry_key(key) == ("sustained-vowel", corridor)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["sustained-vowel:corridor-off", "sustained-vowel:smoke", "typo-suite:corridor-on"],
+)
+def test_parse_registry_key_rejects_unknown_suites_and_suffixes(key: str) -> None:
+    with pytest.raises(ValueError, match="Unsupported benchmark suite"):
+        suites.parse_registry_key(key)
+
+
 def test_latest_blessed_baseline_returns_none_for_an_unblessed_corridor_leg(
     monkeypatch,
     tmp_path: Path,

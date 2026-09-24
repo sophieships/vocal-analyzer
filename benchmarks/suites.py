@@ -115,6 +115,16 @@ def registry_key(suite_name: str, *, corridor: str = "off") -> str:
     return suite if as_corridor(corridor) == "off" else f"{suite}{CORRIDOR_ON_SUFFIX}"
 
 
+def parse_registry_key(key: str) -> tuple[Suite, CorridorMode]:
+    """Split a baseline-registry key into its suite and corridor mode.
+
+    The inverse of `registry_key`; raises ValueError for an unknown suite or suffix.
+    """
+    if key.endswith(CORRIDOR_ON_SUFFIX):
+        return _as_suite(key.removesuffix(CORRIDOR_ON_SUFFIX)), "on"
+    return _as_suite(key), "off"
+
+
 def latest_blessed_baseline(suite_name: str, *, corridor: str = "off") -> str | None:
     """Return the registry-pinned blessed baseline for one leg, if present."""
     key = registry_key(suite_name, corridor=corridor)
