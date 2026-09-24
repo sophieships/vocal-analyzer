@@ -88,55 +88,6 @@ body {
 
 .drop-overlay.active { display: flex; }
 
-/* ── Player bar ─────────────────────────────────────── */
-
-.player-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1.5rem;
-  background: var(--card-alt);
-  border-bottom: 1px solid var(--border);
-}
-
-.player-bar.hidden { display: none; }
-
-.play-btn {
-  width: 32px;
-  height: 32px;
-  background: var(--accent);
-  color: var(--bg);
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.time-display {
-  font-family: 'Menlo', 'Consolas', monospace;
-  font-size: 0.8rem;
-  color: var(--text-2);
-  width: 110px;
-  flex-shrink: 0;
-}
-
-.speed-btn {
-  background: var(--card);
-  color: var(--text-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.15rem 0.5rem;
-  font-family: 'Menlo', monospace;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.speed-btn:hover { color: var(--text); border-color: var(--accent); }
-
 /* ── Realtime microphone panel ─────────────────────── */
 
 .realtime-panel {
@@ -1754,103 +1705,6 @@ footer {
   padding: 0;
 }
 
-#analyzer-view .player-bar {
-  position: sticky;
-  /* Under the rail and the sticky status region, whose height
-     studio/status-region.ts publishes. */
-  top: calc(4rem + var(--studio-status-height, 0px));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  margin: 0 -1.5rem;
-  padding: 0.75rem 1.5rem;
-  border-top: 1px solid var(--line);
-  /* A visible bottom edge + soft drop shadow so the sticky bar reads as a
-     deliberate dock while content scrolls beneath it (UX review V2). */
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.65);
-  background: color-mix(in srgb, var(--ink) 80%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-#analyzer-view .player-bar.hidden {
-  display: none;
-}
-
-#analyzer-view .play-btn {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 0;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
-  color: #1a1205;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-#analyzer-view .speed-btn {
-  height: 2rem;
-  border: 1px solid var(--line-2);
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--chalk);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  padding: 0 0.75rem;
-  cursor: pointer;
-}
-
-/* Honest no-audio state: the transport visibly disables instead of
-   presenting clickable-looking controls that do nothing. */
-#analyzer-view .play-btn:disabled,
-#analyzer-view .speed-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.scrub {
-  position: relative;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--line);
-  cursor: pointer;
-}
-
-/* Invisible overlay widening the click/drag hit area beyond the 4px track. */
-.scrub::before {
-  content: "";
-  position: absolute;
-  inset: -8px 0;
-}
-
-.scrub.disabled {
-  opacity: 0.45;
-  cursor: default;
-  pointer-events: none;
-}
-.scrub > i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0%;
-  border-radius: 999px;
-  background: var(--amber-fill);
-}
-.scrub > b {
-  position: absolute;
-  top: 50%;
-  left: 0%;
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-  background: var(--amber-fill);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 3px var(--ink);
-}
-
 #studio-top {
   max-width: none;
 }
@@ -2048,13 +1902,6 @@ footer {
   .studio-verdict-copy {
     border-right: 0;
     padding-right: 0;
-  }
-  #analyzer-view .player-bar {
-    gap: 0.75rem;
-    overflow-x: auto;
-  }
-  .studio-transport-title {
-    display: none;
   }
 }
 
