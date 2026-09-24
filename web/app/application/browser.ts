@@ -1,5 +1,5 @@
 import catalogData from './catalog.json';
-import { checkAnalysisLength } from './audio-length';
+import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { sessionHeadlines } from './headlines';
@@ -180,7 +180,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       await (await contextForUse()).store.putSetting('app-config', config);
       return config;
     },
-    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, optional: (await operations.getConfig()).capabilities}; },
+    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, analysisMaxSeconds: ANALYSIS_MAX_SECONDS, optional: (await operations.getConfig()).capabilities}; },
     async getPreferences() {
       const {snapshot, value} = await readPreferences();
       revision = snapshot.revision;

@@ -142,6 +142,7 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
       analysis: true,
       live: true,
       cancel: false,
+      analysisMaxSeconds: null,
       optional: (await json('/config', 'AppConfig')).capabilities,
     }),
     getProfiles: () => json('/profiles', 'Profiles'),
