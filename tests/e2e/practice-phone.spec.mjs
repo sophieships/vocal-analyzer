@@ -39,6 +39,11 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   await expect(transportButtons(page)).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
   await expectGaugeOnFirstScreen(page);
+  // The Feedback label sits on the line of its own control, not at the end of the gauge picker's.
+  const label = await page.locator('#practice-view').getByText('Feedback', { exact: true }).boundingBox();
+  const guide = await page.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
+  expect(label.y).toBeGreaterThanOrEqual(guide.y);
+  expect(label.y + label.height).toBeLessThanOrEqual(guide.y + guide.height);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });

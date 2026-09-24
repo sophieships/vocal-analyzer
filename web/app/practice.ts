@@ -985,8 +985,11 @@ function build() {
         ui.gaugePicker,
         // The two segmented controls sat unlabeled side by side — nothing
         // said which one fades the gauges (prototype labels it "Feedback").
-        el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
-        ui.feedbackControl,
+        // Label and control share a wrapper so they wrap onto a line together.
+        el("div", { class: "flex items-center gap-3", children: [
+          el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
+          ui.feedbackControl,
+        ] }),
       ] }),
     ] }),
     ui.gaugeZone,
