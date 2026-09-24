@@ -1525,7 +1525,7 @@ def test_sessions_endpoint(client):
             "duration_seconds": None,
             "headlines": {},
             "has_audio": True,
-            "analysis_method_version": "1",
+            "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
         }
     ]
     # The current target bands accompany the list for Home's strip/chart.
@@ -1901,7 +1901,7 @@ def test_sessions_endpoint_excludes_unlabeled_jobs(client):
 
 
 def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
-    """The listing serves cached headlines and their analysis method provenance."""
+    """The listing serves cached headlines and each headline's resolved method version."""
     _seed_job(
         "session-1",
         status="done",
@@ -1909,7 +1909,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         result={
             "analysis": {
                 "pitch": {"median": 187.5},
-                "analysis_method_version": {"formant_dispersion_hz": "2"},
+                "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
             },
             "metrics": [
                 {"key": "f0", "value": 187.5},
@@ -1932,7 +1932,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         "duration_seconds",
         "headlines",
         "has_audio",
-        "analysis_method_version",
+        "method_versions",
     }
     assert item["id"] == "session-1"
     assert item["label"] == "voice.wav"
@@ -1944,7 +1944,11 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         "pitch_expressiveness": 4.25,
     }
     assert item["has_audio"] is True
-    assert item["analysis_method_version"] == {"formant_dispersion_hz": "2"}
+    assert item["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "pitch_expressiveness": "1",
+    }
 
 
 def test_sessions_endpoint_handles_bad_cursor(client):
@@ -5729,6 +5733,26 @@ def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
     assert metric["value"] is None
     assert metric["formatted_value"] == "unavailable"
     assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]
+
+
+def test_stale_fallback_still_resolves_headline_method_versions(monkeypatch):
+    """A stored report from before method_versions existed, whose display no
+    longer rebuilds, still tells Compare which headline methods it used."""
+    result = _FakeAnalysisResult()._result
+    result.analysis_method_version = {"formants.formant_dispersion_hz": "2"}
+
+    def _boom(*_args, **_kwargs):
+        raise AttributeError("display pipeline surprise")
+
+    monkeypatch.setattr(presentation, "build_metric_displays", _boom)
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+
+    assert payload is not None
+    assert payload["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "pitch_expressiveness": "1",
+    }
 
 
 @pytest.mark.parametrize("entry", ["upload", "rerun", "held"])

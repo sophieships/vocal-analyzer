@@ -211,7 +211,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
         duration_seconds: session.result.analysis.audio_info.duration_seconds,
         headlines: sessionHeadlines(session.result),
-        analysis_method_version: session.result.analysis.analysis_method_version ?? '1',
+        method_versions: session.result.method_versions,
       })), next_cursor: null,
       errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};
     },

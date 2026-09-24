@@ -142,17 +142,7 @@
           "type": "object"
         },
         "method_versions": {
-          "additionalProperties": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": "object"
+          "$ref": "#/$defs/HeadlineMethodVersions"
         },
         "metric_evidence": {
           "additionalProperties": {
@@ -231,6 +221,9 @@
             "type": "object"
           },
           "type": "object"
+        },
+        "runtime_sha256": {
+          "type": "string"
         },
         "summary": {
           "type": "string"
@@ -1568,6 +1561,19 @@
         "mean_hnr_db"
       ],
       "title": "HarmonicityResult",
+      "type": "object"
+    },
+    "HeadlineMethodVersions": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "enum": [
+          "f0",
+          "formant_dispersion",
+          "pitch_expressiveness"
+        ]
+      },
       "type": "object"
     },
     "IntensityResult": {
@@ -4444,19 +4450,6 @@
     },
     "SessionSummary": {
       "properties": {
-        "analysis_method_version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            }
-          ]
-        },
         "duration_seconds": {
           "anyOf": [
             {
@@ -4505,6 +4498,9 @@
               "type": "null"
             }
           ]
+        },
+        "method_versions": {
+          "$ref": "#/$defs/HeadlineMethodVersions"
         },
         "timestamp": {
           "type": "string"

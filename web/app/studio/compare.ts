@@ -570,10 +570,6 @@ export function render(model: CompareModel) {
       takeCard(model, "a"),
       takeCard(model, "b"),
     ] }));
-    var changedMethods = C.methodMismatches(model.a, model.b);
-    if (changedMethods.length) {
-      host.appendChild(el("p", { class: "text-fog text-sm", text: "Analysis method changed: " + changedMethods.join(", ") + ". Affected measurements are not directly comparable." }));
-    }
     host.appendChild(overlayControl(model));
     host.appendChild(el("div", { class: "cmp-deltas mt-7", children: [
       el("p", { class: "kicker mb-3", text: "Headline deltas" }),

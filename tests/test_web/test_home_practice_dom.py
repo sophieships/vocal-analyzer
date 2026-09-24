@@ -1465,13 +1465,23 @@ def _save_button(dom: str) -> str:
     return match.group(0)
 
 
-def test_history_trend_disconnects_changed_methods(rendered_scenarios):
-    changed = _render(rendered_scenarios, "home_method_change.json")
-    same = _render(rendered_scenarios, "home_capped.json")
-    assert "Method changed · disconnected measurements" in changed
-    assert "Method changed · disconnected measurements" not in same
-    trend_paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*stroke="var\(--amber-ink\)"', changed)
-    assert any(path.count("M") == 2 for path in trend_paths)
+def _analyzed_trend_path(dom: str) -> str:
+    """Return the d attribute of the analyzed-takes trend line."""
+    paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*stroke="var\(--amber-ink\)"', dom)
+    assert len(paths) == 1, f"expected one analyzed trend path, found {len(paths)}"
+    return paths[0]
+
+
+def test_trend_disconnects_only_the_metric_whose_method_changed(rendered_scenarios):
+    """Takes analysed before and after a resonance method bump: the Resonance
+    trend breaks into two labelled segments, the Pitch trend stays one line."""
+    pitch = _render(rendered_scenarios, "home_method_change.json")
+    resonance = _render(rendered_scenarios, "home_method_change_resonance.json")
+    assert _analyzed_trend_path(pitch).count("M") == 1
+    assert "measurement corrected" not in pitch
+    assert _analyzed_trend_path(resonance).count("M") == 2
+    assert "Resonance measurement corrected" in resonance
+    assert re.search(r'<svg[^>]*aria-label="[^"]*line is not joined across it', resonance)
 
 
 def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):

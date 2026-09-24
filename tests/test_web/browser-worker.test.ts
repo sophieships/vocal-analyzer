@@ -215,7 +215,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
     format: 'iife', logLevel: 'silent', plugins: [{
       name: 'runtime-test', setup(builder) {
         builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
-        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;' }));
+        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);' }));
       },
     }],
   });
@@ -254,6 +254,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
   await flush();
   assert.equal(events.filter(event => event.type === 'error').length, 0);
   assert.equal(events.filter(event => event.type === 'result').length, 2);
+  // Browser reports name the application package that produced them.
+  assert.ok(events.filter(event => event.type === 'result').every(event => event.result.runtime_sha256 === 'a'.repeat(64)));
 });
 
 test('speaker inputs cross the validated request boundary and malformed vectors fail before dispatch', async () => {

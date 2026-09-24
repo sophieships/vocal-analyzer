@@ -19,7 +19,7 @@ from vocal_analyzer.models.results import AnalysisResult, FormantResult
 from vocal_analyzer.models.timeline import AlignmentData, TimelineData
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
-from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS
+from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import MetricDisplay
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
@@ -146,6 +146,11 @@ def build_schema() -> dict:
         }
     model("PreferencesPatch", PreferencesPatch)
     metric = model("MetricDisplay", MetricDisplay)
+    definitions["HeadlineMethodVersions"] = {
+        "type": "object",
+        "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},
+        "additionalProperties": string,
+    }
     report = obj(
         {
             "analysis": analysis,
@@ -169,7 +174,8 @@ def build_schema() -> dict:
             })},
             "targets": definitions["Targets"]["properties"]["targets"],
             "target_directions": {"type": "object", "additionalProperties": string},
-            "method_versions": {"type": "object", "additionalProperties": nullable(string)},
+            "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
+            "runtime_sha256": string,
             "vowel_space_svg": nullable(string),
             "vowel_bars_svg": nullable(string),
         },
@@ -240,9 +246,7 @@ def build_schema() -> dict:
                 "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},
                 "additionalProperties": number,
             },
-            "analysis_method_version": {
-                "anyOf": [string, {"type": "object", "additionalProperties": string}]
-            },
+            "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
             "has_audio": boolean,
         },
         ["id", "timestamp"],

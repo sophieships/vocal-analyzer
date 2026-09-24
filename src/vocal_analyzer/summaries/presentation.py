@@ -17,7 +17,7 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS
+from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS, SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,
@@ -55,16 +55,20 @@ def serialize_range(rng: MetricRanges) -> dict[str, Any]:
     }
 
 
+def headline_method_versions(version: str | dict[str, str] | None) -> dict[str, str]:
+    """Resolve the stamped method version of each session headline metric."""
+    return {
+        key: method_version(version, DISPLAY_METRIC_PATHS[key][0]) for key in SESSION_HEADLINE_KEYS
+    }
+
+
 def present_metrics(result: AnalysisResult, profile: VoiceGoalProfile) -> dict[str, Any]:
     """Resolve display metrics and target bands from explicit profile preferences."""
     displays = build_metric_displays(result, goal_profile=profile)
     return {
         "metrics": [metric_display_to_dict(metric) for metric in displays],
         "evidence_status": build_evidence_status(displays),
-        "method_versions": {
-            key: method_version(result.analysis_method_version, DISPLAY_METRIC_PATHS[key][0])
-            for key in ("f0", "formant_dispersion", "pitch_expressiveness")
-        },
+        "method_versions": headline_method_versions(result.analysis_method_version),
         "target_directions": dict(profile.target_directions),
         "targets": {
             "pitch": target_band(profile, PITCH_METRIC),

@@ -27,6 +27,7 @@ from typing import Any, Final, Literal
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
+from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 
 SCHEMA_VERSION = "2"
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
@@ -66,15 +67,13 @@ def _legacy_tombstone_job_id(name: str) -> str | None:
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
-# SESSION_HEADLINE_KEYS is the single source of truth for which metrics appear
-# in a listing item's "headlines" dict (web.api derives its constant from it);
-# duration_seconds rides along as a fourth cached scalar but is a top-level
+# SESSION_HEADLINE_KEYS (summaries.evidence_tiers) names the metrics in a listing
+# item's "headlines" dict; duration_seconds rides along as a fourth cached scalar but is a top-level
 # listing field, not a headline. The metric keys and the columns line up
 # positionally. Values are floats end-to-end (MetricDisplay.value is
 # float | None), so the REAL columns round-trip them unchanged and the cached
 # fast path agrees with the blob fallback (rows written before the columns
 # existed).
-SESSION_HEADLINE_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
 _HEADLINE_METRIC_KEYS: Final = (*SESSION_HEADLINE_KEYS, "duration_seconds")
 _HEADLINE_COLUMNS: Final = (
     "headline_f0",

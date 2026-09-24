@@ -26,10 +26,11 @@ from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
 )
-from vocal_analyzer.storage.jobs import SESSION_HEADLINE_KEYS, Job, SessionHeadline
+from vocal_analyzer.storage.jobs import Job, SessionHeadline
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.web import analysis_runtime, jobs_api, results_view
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
@@ -120,7 +121,9 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "filename": session.filename,
                 "duration_seconds": session.duration_seconds,
                 "headlines": session.headlines,
-                "analysis_method_version": session.analysis_method_version,
+                "method_versions": presentation.headline_method_versions(
+                    session.analysis_method_version
+                ),
                 "has_audio": _audio_path_exists(session.audio_path),
             }
         )

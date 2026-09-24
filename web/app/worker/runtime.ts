@@ -18,6 +18,7 @@ export interface Pyodide {
 }
 let runtime: Promise<Pyodide> | undefined;
 let runtimeIdentity: string | undefined;
+let applicationSha256: string | undefined;
 
 export function getRuntime(manifestUrl: string, expectedApplicationSha256?: string, progress?: (message: string) => void): Promise<Pyodide> {
   const identity = `${manifestUrl}#${expectedApplicationSha256 ?? ''}`;
@@ -25,6 +26,12 @@ export function getRuntime(manifestUrl: string, expectedApplicationSha256?: stri
   runtimeIdentity = identity;
   runtime ??= loadRuntime(manifestUrl, expectedApplicationSha256, progress);
   return runtime;
+}
+
+/** SHA-256 of the loaded application package; reports carry it so browser results are distinguishable from native ones. */
+export function loadedApplicationSha256(): string {
+  if (!applicationSha256) throw new ApplicationError('PACKAGE_FAILURE', 'The acoustic runtime is not loaded.');
+  return applicationSha256;
 }
 
 async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?: (message: string) => void): Promise<Pyodide> {
@@ -92,6 +99,7 @@ json.dumps([platform.python_version(), numpy.__version__, parselmouth.__version_
     if (typeof actual !== 'string' || JSON.stringify(JSON.parse(actual)) !== JSON.stringify(expectedVersions)) {
       throw new ApplicationError('PACKAGE_FAILURE', 'Loaded acoustic runtime versions do not match the manifest.');
     }
+    applicationSha256 = manifest.application.sha256;
     return py;
   } finally {
     globalThis.fetch = originalFetch;
