@@ -43,9 +43,22 @@ service worker's own requests in Chromium.
 `layout.spec.mjs` checks layout that depends on the compiled stylesheet, which the jsdom
 harnesses cannot apply. Its tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS. The phone
-report and Home chart tests seed saved sessions by importing a backup in Settings whose report
-is `tests/fixtures/web/speech_report.json`, the analysis of `spikes/fixtures/cmu-slt-a0001.wav`
-without its waveform samples.
+layout tests and the Home chart test seed saved sessions by importing a backup in Settings whose
+report is `tests/fixtures/web/speech_report.json`, the analysis of
+`spikes/fixtures/cmu-slt-a0001.wav` without its waveform samples.
+
+The phone layout tests open Home, the Studio library, a Studio report, Practice idle, running
+and at its recap, and Settings at 375 and 390 px in the light and dark themes, and Home and
+Practice again at 125% text size. In each state the page must not scroll sideways, each primary
+action must sit inside the viewport with nothing covering it, the sticky bars must stack under
+the rail, no text may be cut off by its own box or an ancestor that hides overflow, and Tab
+must reach every visible control. A failure lists each problem by text size and element. The
+application's legacy stylesheet sets the root font size to 16 px, so the browser's text size
+setting does not reach the page; the tests set the root font size to 125% instead. At that size
+the compact rail no longer fits a phone and scrolls sideways inside itself, so the rail's
+controls are checked at 100% only. Playwright's
+Firefox does not apply the emulated color scheme to the release's cross-origin isolated pages,
+so the tests choose the theme as the theme toggle stores it.
 
 `studio-phone.spec.mjs` checks Studio's library and report pages at 375 and 390 px: opening a
 report, Back to the library's scroll position and row, and a deep link. It seeds the library by
