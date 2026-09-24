@@ -300,6 +300,21 @@ test('a worker that does not answer close is terminated', async () => {
   scheduler.dispose();
 });
 
+test('a live start that fails to load the runtime package reports the package failure', async () => {
+  const worker = new FakeWorker(); const events: LiveEvent[] = [];
+  let failures = 0; const releases: (boolean | undefined)[] = [];
+  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
+    runtime: { reserveLive: async () => ({ worker, release(reusable) { releases.push(reusable); } }) },
+    finalize: async () => ({ job_id: 'unused' }), onPackageFailure: () => { failures += 1; } });
+  runtime.startLive(config, event => events.push(event));
+  await flush();
+  worker.reply({ type: 'error', error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' } });
+  assert.equal(failures, 1);
+  assert.deepEqual(releases, [undefined], 'the worker is released for termination');
+  const last = events.at(-1);
+  assert.equal(last?.type === 'error' ? last.error.code : undefined, 'PACKAGE_FAILURE');
+});
+
 // Recovery of takes whose tab closed before Stop saved them.
 // The take log reads key ranges through the global IDBKeyRange, as a browser provides it.
 globalThis.IDBKeyRange = IDBKeyRange;

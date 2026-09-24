@@ -165,6 +165,28 @@ test('a lease released as reusable keeps its worker for queued work; a crash whi
   runtime.dispose();
 });
 
+test('an analysis that fails to load the runtime package reports the package failure', async () => {
+  let failures = 0;
+  const workers: FakeWorker[] = [];
+  const runtime = new BrowserAnalysisRuntime({ manifestUrl: 'https://example.test/runtime/manifest.json',
+    onPackageFailure: () => { failures += 1; },
+    createWorker: () => { const worker = new FakeWorker(); workers.push(worker); return worker; } });
+  const engine = runtime.analyze(task('one'));
+  const rejectedEngine = assert.rejects(engine, /Praat failed/);
+  await flush();
+  workers[0].event({ type: 'error', error: { code: 'ENGINE_ERROR', message: 'Praat failed.' } });
+  await rejectedEngine;
+  assert.equal(failures, 0);
+  const load = runtime.analyze(task('two'));
+  const rejectedLoad = assert.rejects(load, /integrity check failed/);
+  await flush();
+  workers[1].event({ type: 'error', error: { code: 'PACKAGE_FAILURE', message: 'Package integrity check failed: pyodide.asm.wasm' } });
+  await rejectedLoad;
+  assert.equal(failures, 1);
+  assert.equal(workers[1].terminated, true);
+  runtime.dispose();
+});
+
 test('queued cancellation removes input before dispatch and abort signals terminate active work', async () => {
   const { runtime, workers } = setup();
   const controller = new AbortController();

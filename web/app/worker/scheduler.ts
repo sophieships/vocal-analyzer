@@ -17,6 +17,8 @@ export interface RuntimeOptions {
   manifestUrl: string;
   expectedApplicationSha256?: string;
   createWorker?: () => WorkerPort;
+  /** Called when the worker rejects the runtime package it was asked to load. */
+  onPackageFailure?: () => void;
 }
 export interface AnalysisTask {
   jobId: string;
@@ -226,6 +228,7 @@ export class BrowserAnalysisRuntime {
           }
           else if (event.type === 'cancelled') this.finish(undefined, cancelled());
           else if (event.type === 'error') {
+            if (event.error.code === 'PACKAGE_FAILURE') this.options.onPackageFailure?.();
             this.resetWorker();
             this.finish(undefined, new ApplicationError(event.error.code, event.error.message));
           }

@@ -24,6 +24,8 @@ export interface BrowserLiveOptions {
   finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<{ job_id: string }>;
   /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
   takes?: Pick<TakeLog, 'begin'>;
+  /** Called when the worker rejects the runtime package it was asked to load. */
+  onPackageFailure?: () => void;
 }
 
 // Saved takes use the native recorder's format (realtime/recorder.py): mono
@@ -225,7 +227,11 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           try {
             const response = parseLiveResponse(data);
             if (response.id !== id || state === 'closed') return;
-            if (response.type === 'error') { workerFailed(new ApplicationError(response.error.code, response.error.message)); return; }
+            if (response.type === 'error') {
+              if (response.error.code === 'PACKAGE_FAILURE') options.onPackageFailure?.();
+              workerFailed(new ApplicationError(response.error.code, response.error.message));
+              return;
+            }
             if (response.type === 'started' && state === 'starting') {
               clearTimer(); state = 'running'; sessionOpen = true; onEvent({ type: 'started', config: response.config });
             } else if (response.type === 'packets' && state === 'running') {

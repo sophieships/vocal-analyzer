@@ -10,7 +10,8 @@ assets once for each stored manifest; later `status` and `acquire` calls compare
 manifest bytes only. An installation, a removal, or damage found by any verified read
 drops that result in every tab through the `vocal-packages:changes` BroadcastChannel.
 `readAsset` verifies every asset it returns, and the acoustic worker verifies the runtime
-files it loads. A release names its runtime
+files it loads. When the worker rejects them (`PACKAGE_FAILURE`), the page calls `changed`,
+so the next `acquire` verifies the runtime again and a damaged one is reinstalled. A release names its runtime
 by manifest hash, so `install` with `expectedManifestSha256` replaces a stored package
 that has the same identity but other contents. Application session/audio storage is
 independent.
