@@ -214,6 +214,40 @@ export function axisTicks(range: ReferenceRange | null | undefined, lo: number, 
   return { ticks: t, labelOrder: t.slice() };
 }
 
+// [min, max] of a series' non-null values; [] when it has none.
+export function seriesExtent(series: Series | null): number[] {
+  var lo = Infinity, hi = -Infinity;
+  for (var p of series || []) {
+    var v = p[1];
+    if (v == null || !Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return hi >= lo ? [lo, hi] : [];
+}
+
+// The value range a contour lane plots: the contour values, the reference
+// band edges and the target band, padded 8% each side. Including the contour
+// keeps a voice outside the reference bands on its own lane instead of drawing
+// over the next one. Null when there is nothing to scale.
+export function laneBounds(values: number[], range: ReferenceRange | null | undefined, target: { low?: number | null; high?: number | null } | null | undefined) {
+  var vals = values.slice();
+  if (range) {
+    (["masculine", "androgynous", "feminine"] as const).forEach(function (name) {
+      var band = range[name];
+      if (band && band.low != null) vals.push(Number(band.low));
+      if (band && band.high != null) vals.push(Number(band.high));
+    });
+  }
+  if (target && target.low != null && target.high != null) vals.push(Number(target.low), Number(target.high));
+  if (!vals.length) return null;
+  var lo = Math.min.apply(null, vals);
+  var hi = Math.max.apply(null, vals);
+  if (!(hi > lo)) { lo -= 1; hi += 1; }
+  var pad = (hi - lo) * 0.08;
+  return { low: lo - pad, high: hi + pad };
+}
+
 // Render-downsampling density shared by the single-session timeline and the
 // compare overlay, so their contour resolution cannot silently drift apart.
 var PX_PER_BUCKET = 3.5;

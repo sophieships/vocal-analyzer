@@ -171,6 +171,24 @@ assert.deepStrictEqual(
   'no range -> neutral even with coding on'
 );
 
+// laneBounds: a contour outside the reference bands widens the lane scale
+// instead of spilling past it; one inside leaves the band-derived scale alone.
+const bandRange = {
+  masculine: { low: 800, high: 1000 }, androgynous: { low: 1000, high: 1050 },
+  feminine: { low: 1050, high: 1300 },
+};
+const inside = M.laneBounds(M.seriesExtent([[0, 900], [1, 1200]]), bandRange, null);
+assert.ok(
+  Math.abs(inside.low - 760) < 1e-9 && Math.abs(inside.high - 1340) < 1e-9,
+  'bands set the scale'
+);
+const below = M.laneBounds(M.seriesExtent([[0, 600], [1, null], [2, 1100]]), bandRange, null);
+assert.ok(below.low < 600 && below.high > 1300, 'a contour below the bands is on the scale');
+const target = M.laneBounds([], bandRange, { low: 1250, high: 1500 });
+assert.ok(target.high > 1500, 'the target band is on the scale');
+assert.deepStrictEqual(M.seriesExtent([[0, null]]), [], 'no values -> empty extent');
+assert.strictEqual(M.laneBounds([], null, null), null, 'nothing to scale');
+
 console.log('OK');
 """
 

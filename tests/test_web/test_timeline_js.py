@@ -33,7 +33,9 @@ const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
 const originalEffective = genderPrefs.effective;
 
 function noop() {}
-const ctxStub = new Proxy({}, { get: () => noop });
+// 9px monospace: about 5.4 px per character.
+const measureText = (text) => ({ width: String(text).length * 5.4 });
+const ctxStub = new Proxy({}, { get: (_t, name) => (name === 'measureText' ? measureText : noop) });
 const canvas = {
   getContext: () => ctxStub,
   getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
@@ -175,8 +177,10 @@ assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samp
 // back what landed in the lane.
 const drawn = [];
 const recordingCtx = new Proxy({}, {
-  get: (_t, name) => (...args) => { drawn.push([name, args]); },
-  set: () => true,
+  get: (_t, name) => (name === 'measureText'
+    ? measureText
+    : (...args) => { drawn.push([name, args]); }),
+  set: (_t, name, value) => { drawn.push(['=' + name, [value]]); return true; },
 });
 const dispRange = {
   masculine: { low: 800, high: 1000 },
@@ -223,6 +227,43 @@ assert.strictEqual(
   'the resonance lane shades no band'
 );
 
+// A voice outside the reference bands stays on its own lanes: the resonance
+// contour below the dispersion bands and the pitch contour above the pitch
+// bands both widen their lane's scale instead of drawing over the lanes below
+// or above (w375-studio-timeline review screenshot).
+drawn.length = 0;
+const trOut = new TimelineRenderer({
+  getContext: () => recordingCtx,
+  getBoundingClientRect: () => ({ width: 330, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+trOut.setData(
+  {
+    duration: 4.4,
+    pitch_contour: Array.from({ length: 88 }, (_, i) => [i / 20, i < 44 ? 320 : 170]),
+    // (F3 - F1) / 2 = 600 Hz, then 1100 Hz.
+    formant_tracks: Array.from({ length: 88 }, (_, i) => [i / 20, 400, 1400, i < 44 ? 1600 : 2600]),
+  },
+  { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
+    formant_dispersion: dispRange }
+);
+// Contour vertices by stroke colour (the pitch and resonance colours differ).
+const TLc = TimelineRenderer.TL;
+const strokeYs = [];
+let stroke = null;
+for (const [name, args] of drawn) {
+  if (name === '=strokeStyle') stroke = args[0];
+  if (name === 'quadraticCurveTo') strokeYs.push([stroke, args[3]]);
+}
+for (const [lane, color] of [[trOut.tracks.pitch, TLc.pitch], [trOut.tracks.disp, TLc.disp]]) {
+  const ys = strokeYs.filter(([c]) => c === color).map(([, y]) => y);
+  assert.ok(ys.length > 10, `${lane.label} strokes a contour`);
+  assert.ok(
+    ys.every((y) => y >= lane.y && y <= lane.y + lane.h),
+    `${lane.label} contour stays inside its lane: ${Math.min(...ys)}..${Math.max(...ys)}`
+  );
+}
 // _codingOn: the axis follows the shared gender-coding resolver. Unknown
 // (resolver absent or /config unanswered) stays ON so the reference-edge ticks
 // hold; an explicit off flips to neutral round-number ticks (#351).

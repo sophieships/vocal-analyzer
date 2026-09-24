@@ -2,7 +2,7 @@ import * as C from './compare-logic';
 import * as L from './studio-logic';
 import {el} from '../dom-helpers';
 import {genderPrefs as G} from '../gender-prefs';
-import {niceTicks} from './timeline-math';
+import {laneBounds, niceTicks} from './timeline-math';
 import {TimelineRenderer as TR} from './timeline';
 import type {Band, CompareModel} from './types';
 type TakeKey = 'a' | 'b';
@@ -66,26 +66,11 @@ interface CompareState {
   }
 
   function boundsFor(model: CompareModel, laneKey: string, gridA: OverlayGrid | null | undefined, gridB: OverlayGrid | null | undefined, target: Band | null | undefined) {
-    var rangeKey = laneKey === "pitch" ? "pitch" : "formant_dispersion";
     var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
     // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
     // side's copy covers both takes.
     var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
-    const range = laneKey === "pitch" ? side[rangeKey] : null;
-    if (range) {
-      (["masculine", "androgynous", "feminine"] as const).forEach(function (name) {
-        var band = range[name];
-        if (band && band.low != null) vals.push(Number(band.low));
-        if (band && band.high != null) vals.push(Number(band.high));
-      });
-    }
-    if (target) vals.push(Number(target.low), Number(target.high));
-    if (!vals.length) return null;
-    var lo = Math.min.apply(null, vals);
-    var hi = Math.max.apply(null, vals);
-    if (!(hi > lo)) { lo -= 1; hi += 1; }
-    var pad = (hi - lo) * 0.08;
-    return { low: lo - pad, high: hi + pad };
+    return laneBounds(vals, laneKey === "pitch" ? side.pitch : null, target);
   }
 
   class CompareOverlay {
