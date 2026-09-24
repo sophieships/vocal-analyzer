@@ -992,6 +992,11 @@
             "low": 1175
           }
         },
+        "target_directions": {
+          "expressiveness": "center",
+          "pitch": "up",
+          "resonance": "up"
+        },
         "target_labels": {
           "expressiveness": "feminine",
           "pitch": "feminine",
@@ -1019,6 +1024,11 @@
             "high": 1100,
             "low": 990
           }
+        },
+        "target_directions": {
+          "expressiveness": "center",
+          "pitch": "down",
+          "resonance": "down"
         },
         "target_labels": {
           "expressiveness": "masculine",
@@ -1048,6 +1058,11 @@
             "low": 1100
           }
         },
+        "target_directions": {
+          "expressiveness": "center",
+          "pitch": "center",
+          "resonance": "center"
+        },
         "target_labels": {
           "expressiveness": "androgynous",
           "pitch": "androgynous",
@@ -1060,6 +1075,7 @@
         "display_name": "Tracking only (no target)",
         "key": "custom_tracking_only",
         "target_bands": {},
+        "target_directions": {},
         "target_labels": {}
       }
     ]

@@ -2065,6 +2065,7 @@ export interface ProfileView {
   display_name: DisplayName;
   key: Key1;
   target_bands: TargetBands;
+  target_directions: TargetDirections;
   target_labels: TargetLabels;
 }
 export interface TargetBands {
@@ -2076,6 +2077,9 @@ export interface TargetBands {
 export interface TargetBandView {
   high: High2;
   low: Low2;
+}
+export interface TargetDirections {
+  [k: string]: string;
 }
 export interface TargetLabels {
   [k: string]: string;

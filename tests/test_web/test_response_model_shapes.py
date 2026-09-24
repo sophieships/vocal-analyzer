@@ -154,6 +154,11 @@ PROFILES_BODY = {
                 "resonance": {"low": 1175, "high": 1300},
                 "expressiveness": {"low": 3.0, "high": 6.0},
             },
+            "target_directions": {
+                "pitch": "up",
+                "resonance": "up",
+                "expressiveness": "center",
+            },
         },
         {
             "key": "masculine_reference",
@@ -169,6 +174,11 @@ PROFILES_BODY = {
                 "pitch": {"low": 90, "high": 155},
                 "resonance": {"low": 990, "high": 1100},
                 "expressiveness": {"low": 3.0, "high": 6.0},
+            },
+            "target_directions": {
+                "pitch": "down",
+                "resonance": "down",
+                "expressiveness": "center",
             },
         },
         {
@@ -186,6 +196,11 @@ PROFILES_BODY = {
                 "resonance": {"low": 1100, "high": 1175},
                 "expressiveness": {"low": 3.0, "high": 6.0},
             },
+            "target_directions": {
+                "pitch": "center",
+                "resonance": "center",
+                "expressiveness": "center",
+            },
         },
         {
             "key": "custom_tracking_only",
@@ -195,6 +210,7 @@ PROFILES_BODY = {
             "target_labels": {},
             "classify_metrics": [],
             "target_bands": {},
+            "target_directions": {},
         },
     ],
     "default_profile": "feminine_reference",
