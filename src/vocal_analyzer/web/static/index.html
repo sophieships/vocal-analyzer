@@ -97,52 +97,11 @@
     </div>
   </div>
 
-  <!-- Dashboard: collapsible sidebar + main content column -->
+  <!-- Dashboard: library rail + main content column -->
   <div class="dashboard" id="dashboard" data-studio-page="library">
 
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Studio sidebar">
-      <button
-        class="sidebar-toggle"
-        id="sidebar-toggle"
-        type="button"
-        aria-controls="sidebar"
-        aria-expanded="true"
-        title="Collapse sidebar">
-        <span class="sidebar-toggle-icon" aria-hidden="true">&#x276E;</span>
-      </button>
-
-      <div class="sidebar-content">
-        <section class="sidebar-section" id="sidebar-references">
-          <h2 class="sidebar-section-title">Speaker references</h2>
-          <ul class="reference-list" id="reference-list"></ul>
-          <form class="reference-form" id="reference-form">
-            <label class="settings-field">
-              <span class="settings-label">Name</span>
-              <input id="reference-name" name="name" type="text" maxlength="64" autocomplete="off">
-            </label>
-            <label class="settings-field">
-              <span class="settings-label">Audio</span>
-              <input id="reference-file" name="file" type="file" accept="audio/*">
-            </label>
-            <button type="submit" class="settings-action">Enroll</button>
-          </form>
-          <p class="sidebar-placeholder" id="reference-status"></p>
-        </section>
-
-        <section class="sidebar-section" id="sidebar-history">
-          <h2 class="sidebar-section-title">History</h2>
-          <p class="sidebar-placeholder" id="history-empty">
-            Previously analyzed recordings will appear here.
-          </p>
-          <ul class="history-list" id="history-list" hidden></ul>
-        </section>
-      </div>
-    </aside>
-
     <!-- Studio library rail — the master list of saved sessions (rendered by
-         studio/studio-library.ts). The legacy sidebar above stays hidden on the
-         redesigned shell; this rail replaces its history panel. -->
+         studio/studio-library.ts). -->
     <aside class="studio-library" id="studio-library" aria-label="Recording library"></aside>
 
     <!-- Main column -->

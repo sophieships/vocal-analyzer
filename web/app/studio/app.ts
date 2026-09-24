@@ -1,4 +1,3 @@
-import {HistorySidebar} from './history';
 import {SyncTranscript} from './transcript';
 import {AudioController} from './audio';
 import {TimelineRenderer} from './timeline';
@@ -18,8 +17,7 @@ import {BenchmarkDashboard} from '../benchmarks';
 import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
-import {errorMessage, triggerDownload} from '../dom-helpers';
-import {readViewState, writeViewState} from '../view-storage';
+import {errorMessage} from '../dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
 import {confirmRuntimeDownload} from '../runtime-consent';
@@ -89,107 +87,6 @@ const phoneLayout = typeof window.matchMedia === 'function' ? window.matchMedia(
 // Back restores.
 let libraryReturn: {arg: string; scrollY: number} | null = null;
 let returnScrollY: number | null = null;
-const sidebarToggle = element<HTMLButtonElement>('sidebar-toggle');
-
-
-const SIDEBAR_STORAGE_KEY = 'vocal-analyzer.sidebar.collapsed';
-
-function setSidebarCollapsed(collapsed: boolean) {
-  if (!dashboard || !sidebarToggle) return;
-  dashboard.classList.toggle('sidebar-collapsed', collapsed);
-  sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  writeViewState(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
-}
-
-if (sidebarToggle && dashboard) {
-  const stored = readViewState(SIDEBAR_STORAGE_KEY);
-  if (stored === '1') {
-    setSidebarCollapsed(true);
-  }
-  sidebarToggle.addEventListener('click', () => {
-    setSidebarCollapsed(!dashboard.classList.contains('sidebar-collapsed'));
-  });
-}
-
-
-const referenceList = element<HTMLElement>('reference-list');
-const referenceForm = element<HTMLFormElement>('reference-form');
-const referenceName = element<HTMLInputElement>('reference-name');
-const referenceFile = element<HTMLInputElement>('reference-file');
-const referenceStatus = element<HTMLElement>('reference-status');
-
-function setReferenceStatus(message: string, isError = false) {
-  if (!referenceStatus) return;
-  referenceStatus.textContent = message || '';
-  referenceStatus.style.color = isError ? 'var(--error)' : 'var(--text-dim)';
-}
-
-function renderReferences(references: Contracts["ReferenceList"]["references"]) {
-  if (referenceList) referenceList.replaceChildren();
-
-  for (const ref of references) {
-    if (!ref || typeof ref.name !== 'string' || !ref.name) continue;
-    if (referenceList) {
-      const item = document.createElement('li');
-      item.className = 'reference-item';
-      const name = document.createElement('span');
-      name.textContent = ref.name;
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'history-action-delete';
-      del.textContent = 'Delete';
-      del.addEventListener('click', () => deleteReference(ref.name));
-      item.append(name, del);
-      referenceList.appendChild(item);
-    }
-  }
-  if (references.length === 0) setReferenceStatus('No references enrolled.');
-}
-
-async function refreshReferences() {
-  let payload;
-  try {
-    payload = await application.listReferences();
-  } catch (_err) {
-    setReferenceStatus('References unavailable.', true);
-    return;
-  }
-  const references = Array.isArray(payload.references)
-    ? payload.references
-    : [];
-  renderReferences(references);
-}
-
-async function deleteReference(name: string) {
-  try {
-    await application.deleteReference(name);
-    setReferenceStatus('Reference deleted.');
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
-}
-
-if (referenceForm) {
-  referenceForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!referenceName || !referenceFile || !referenceFile.files?.length) {
-      setReferenceStatus('Choose a name and audio file.', true);
-      return;
-    }
-    try {
-      await application.createReference(referenceName.value, referenceFile.files[0]);
-      referenceForm.reset();
-      setReferenceStatus('Reference enrolled.');
-      await refreshReferences();
-    } catch (err) {
-      setReferenceStatus(errorMessage(err), true);
-    }
-  });
-}
-
-refreshReferences();
 
 async function collectSettingsObject() {
   return (await application.getConfig()).analysis_settings;
@@ -337,19 +234,6 @@ function handleRealtimeFinalJob(jobId: string) {
   subscribeToJob(jobId, { generation: eventGeneration });
 }
 
-
-const history = new HistorySidebar(
-  element<HTMLElement>('history-list'),
-  element<HTMLElement>('history-empty'),
-  {
-    onLoad: loadSession,
-    onRerun: rerunSession,
-    onExportJson: exportSessionJson,
-    onDownloadAudio: downloadSessionAudio,
-    onDelete: deleteSession,
-  }
-);
-
 let lastLoadedStatus = '';
 
 async function loadSession(sessionId: string) {
@@ -427,38 +311,6 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
     setStatus('Failed to load audio: ' + errorMessage(err), true);
-  }
-}
-
-function safeDownloadName(value: string | null | undefined, fallback?: string) {
-  const base = String(value || fallback || 'session')
-    .replace(/[^a-z0-9._-]+/gi, '-')
-    .replace(/^-+|-+$/g, '');
-  return base || fallback || 'session';
-}
-
-async function exportSessionJson(sessionId: string, filename?: string) {
-  try {
-    const blob = await application.exportSession(sessionId);
-    const url = URL.createObjectURL(blob);
-    triggerDownload(url, safeDownloadName(filename, sessionId) + '.json');
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    setStatus('Exported session JSON.');
-  } catch (err) {
-    console.warn('Session export failed:', err);
-    setStatus('Failed to export session JSON: ' + errorMessage(err), true);
-  }
-}
-
-async function downloadSessionAudio(sessionId: string, filename?: string) {
-  try {
-    setStatus('Downloading session audio...');
-    const artifact = await application.sessionAudio(sessionId);
-    triggerDownload(artifact.url, safeDownloadName(filename, sessionId));
-    setTimeout(() => artifact.release(), 0);
-  } catch (err) {
-    console.warn('Session audio download failed:', err);
-    setStatus('Failed to download session audio: ' + errorMessage(err), true);
   }
 }
 

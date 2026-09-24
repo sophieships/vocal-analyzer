@@ -88,55 +88,6 @@ body {
 
 .drop-overlay.active { display: flex; }
 
-/* ── Player bar ─────────────────────────────────────── */
-
-.player-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1.5rem;
-  background: var(--card-alt);
-  border-bottom: 1px solid var(--border);
-}
-
-.player-bar.hidden { display: none; }
-
-.play-btn {
-  width: 32px;
-  height: 32px;
-  background: var(--accent);
-  color: var(--bg);
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.time-display {
-  font-family: 'Menlo', 'Consolas', monospace;
-  font-size: 0.8rem;
-  color: var(--text-2);
-  width: 110px;
-  flex-shrink: 0;
-}
-
-.speed-btn {
-  background: var(--card);
-  color: var(--text-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0.15rem 0.5rem;
-  font-family: 'Menlo', monospace;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.speed-btn:hover { color: var(--text); border-color: var(--accent); }
-
 /* ── Realtime microphone panel ─────────────────────── */
 
 .realtime-panel {
@@ -359,203 +310,13 @@ body {
   cursor: crosshair;
 }
 
-/* ── Dashboard layout (sidebar + main column) ───────── */
+/* ── Dashboard layout (library rail + main column) ──── */
 
 .dashboard {
   display: grid;
   grid-template-columns: 280px 1fr;
   min-height: calc(100vh - 60px);
   transition: grid-template-columns 200ms ease;
-}
-
-.dashboard.sidebar-collapsed {
-  grid-template-columns: 56px 1fr;
-}
-
-.sidebar {
-  position: relative;
-  background: var(--card);
-  border-right: 1px solid var(--border);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.sidebar-toggle {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  width: 28px;
-  height: 28px;
-  background: var(--card-alt);
-  color: var(--text-2);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s, border-color 0.2s, transform 200ms ease;
-  z-index: 2;
-}
-
-.sidebar-toggle:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.dashboard.sidebar-collapsed .sidebar-toggle {
-  right: 50%;
-  transform: translateX(50%) rotate(180deg);
-}
-
-.sidebar-content {
-  padding: 3rem 1.25rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  overflow-y: auto;
-  transition: opacity 200ms ease;
-}
-
-.dashboard.sidebar-collapsed .sidebar-content {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.sidebar-section { display: flex; flex-direction: column; gap: 0.5rem; }
-
-.sidebar-section-title {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-2);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.4rem;
-  margin: 0;
-}
-
-.sidebar-placeholder {
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  font-style: italic;
-}
-
-/* ── History list ──────────────────────────────────── */
-
-.history-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.history-item {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  transition: background-color 0.15s;
-}
-
-.history-item:hover {
-  background: var(--card-alt);
-}
-
-.history-item-info {
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.history-item-name {
-  font-size: 0.78rem;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-item-time {
-  font-size: 0.65rem;
-  color: var(--text-dim);
-  font-family: 'Menlo', 'Consolas', monospace;
-}
-
-.history-item-actions {
-  display: flex;
-  gap: 0.2rem;
-  opacity: 0;
-  transition: opacity 0.15s;
-  flex-shrink: 0;
-}
-
-.history-item:hover .history-item-actions {
-  opacity: 1;
-}
-
-.history-action-btn {
-  width: 22px;
-  height: 22px;
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.history-action-btn:hover {
-  color: var(--accent);
-  border-color: var(--border);
-}
-
-.history-action-delete:hover {
-  color: var(--error);
-  border-color: var(--error);
-}
-
-.settings-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.settings-label {
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-2);
-}
-
-.reference-form input[type="text"],
-.reference-form input[type="file"] {
-  background: var(--card-alt);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 0.35rem 0.5rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  transition: border-color 0.2s;
-}
-
-.reference-form input:focus {
-  outline: none;
-  border-color: var(--accent);
 }
 
 .settings-action {
@@ -574,29 +335,6 @@ body {
   opacity: 0.55;
 }
 
-.reference-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.reference-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.reference-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-}
-
 .dashboard-main {
   display: flex;
   flex-direction: column;
@@ -606,23 +344,6 @@ body {
 @media (max-width: 900px) {
   .dashboard {
     grid-template-columns: 1fr;
-  }
-
-  .dashboard.sidebar-collapsed {
-    grid-template-columns: 1fr;
-  }
-
-  .sidebar {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .dashboard.sidebar-collapsed .sidebar {
-    display: none;
-  }
-
-  .dashboard.sidebar-collapsed .sidebar-toggle {
-    display: none;
   }
 }
 
@@ -1978,111 +1699,10 @@ footer {
   opacity: 1;
 }
 
-#analyzer-view .sidebar {
-  display: none;
-}
-
 #analyzer-view .dashboard-main {
   max-width: none;
   margin: 0;
   padding: 0;
-}
-
-#analyzer-view .player-bar {
-  position: sticky;
-  /* Under the rail and the sticky status region, whose height
-     studio/status-region.ts publishes. */
-  top: calc(4rem + var(--studio-status-height, 0px));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  margin: 0 -1.5rem;
-  padding: 0.75rem 1.5rem;
-  border-top: 1px solid var(--line);
-  /* A visible bottom edge + soft drop shadow so the sticky bar reads as a
-     deliberate dock while content scrolls beneath it (UX review V2). */
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.65);
-  background: color-mix(in srgb, var(--ink) 80%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-#analyzer-view .player-bar.hidden {
-  display: none;
-}
-
-#analyzer-view .play-btn {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 0;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
-  color: #1a1205;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-#analyzer-view .speed-btn {
-  height: 2rem;
-  border: 1px solid var(--line-2);
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--chalk);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  padding: 0 0.75rem;
-  cursor: pointer;
-}
-
-/* Honest no-audio state: the transport visibly disables instead of
-   presenting clickable-looking controls that do nothing. */
-#analyzer-view .play-btn:disabled,
-#analyzer-view .speed-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.scrub {
-  position: relative;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--line);
-  cursor: pointer;
-}
-
-/* Invisible overlay widening the click/drag hit area beyond the 4px track. */
-.scrub::before {
-  content: "";
-  position: absolute;
-  inset: -8px 0;
-}
-
-.scrub.disabled {
-  opacity: 0.45;
-  cursor: default;
-  pointer-events: none;
-}
-.scrub > i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0%;
-  border-radius: 999px;
-  background: var(--amber-fill);
-}
-.scrub > b {
-  position: absolute;
-  top: 50%;
-  left: 0%;
-  width: 11px;
-  height: 11px;
-  border-radius: 999px;
-  background: var(--amber-fill);
-  transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 3px var(--ink);
 }
 
 #studio-top {
@@ -2282,13 +1902,6 @@ footer {
   .studio-verdict-copy {
     border-right: 0;
     padding-right: 0;
-  }
-  #analyzer-view .player-bar {
-    gap: 0.75rem;
-    overflow-x: auto;
-  }
-  .studio-transport-title {
-    display: none;
   }
 }
 

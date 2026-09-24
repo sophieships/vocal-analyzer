@@ -197,16 +197,12 @@ test(
       (await app.sessionAudio(fixture.jobId)).url,
       `/api/v1/sessions/${fixture.jobId}/audio`,
     );
-    assert.equal(
-      JSON.parse(await (await app.exportSession(fixture.jobId)).text()).id,
-      fixture.jobId,
-    );
     const frames = fixture.responses[`/api/v1/jobs/${fixture.jobId}/events`]
       .split('\n\n')
       .filter(Boolean);
     const progress = frames.find((frame) => frame.startsWith('event: snapshot'))!;
     validate('JobProgress', JSON.parse(progress.split('data: ')[1]));
-    assert.ok(calls.length >= 10);
+    assert.ok(calls.length >= 9);
     const socket = {
       readyState: 1,
       onopen: null,

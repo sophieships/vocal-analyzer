@@ -437,7 +437,7 @@ non-JSON-serializable `ctx.error` (a raw `ValueError`) from
 custom-validator failures.
 
 **Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings`
-is the single contract for sidebar form fields. Both
+is the single contract for the per-analysis settings fields. Both
 `POST /api/v1/jobs` and `POST /api/v1/sessions/{id}/jobs` consume it.
 Field-level rules (range checks, enum validation, slug
 sanitisation, the "blank string means use default" semantic)

@@ -162,12 +162,6 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     async jobAudio(id) {
       return { url: url('/jobs/' + segment(id) + '/audio'), release() {} };
     },
-    async exportSession(id) {
-      return new Blob(
-        [JSON.stringify(await json('/sessions/' + segment(id), 'Session'), null, 2) + '\n'],
-        { type: 'application/json' },
-      );
-    },
     startAnalysis: (file, settings) =>
       json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
     rerunSession: (id, settings) =>

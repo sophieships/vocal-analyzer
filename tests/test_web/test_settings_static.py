@@ -2,8 +2,9 @@
 
 The band math is node-tested via settings-logic.ts. These tests boot
 settings.ts under jsdom with a stubbed application and drive the whisper
-backend selector, the analysis defaults, the gender switch, Save and a failed
-load, then read the resulting controls and status line.
+backend selector, the analysis defaults, the speaker references, the gender
+switch, Save and a failed load, then read the resulting controls and status
+line.
 """
 
 from __future__ import annotations
@@ -256,6 +257,28 @@ async function importBeforeStoreOpens(window, openStore, log) {
   return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
 }
 
+// Enrolls "alto" through the form, then deletes the first listed reference,
+// reading the list and the status line after each step.
+async function driveReferences(window, log) {
+  const doc = window.document;
+  const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
+    .map((row) => row.querySelector('.set-label').textContent);
+  const status = () => doc.getElementById('reference-status').textContent;
+  const out = { listed: names(), listedStatus: status() };
+  doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
+  const file = doc.querySelector('input[aria-label="Reference audio"]');
+  Object.defineProperty(file, 'files', { configurable: true,
+    value: [new window.File(['RIFF'], 'alto.wav', { type: 'audio/wav' })] });
+  Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === 'Enroll').click();
+  await waitFor(() => status() === 'Reference enrolled.');
+  out.enrolled = { names: names(), status: status() };
+  doc.querySelector('#reference-list li button').click();
+  await waitFor(() => status() === 'Reference deleted.');
+  out.deleted = { names: names(), status: status() };
+  out.calls = log.referenceCalls;
+  return out;
+}
+
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
@@ -283,8 +306,9 @@ async function render(scenario) {
   let configReads = 0;
   const deviceLog = {
     usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
-    preferencePatches: [],
+    preferencePatches: [], referenceCalls: [],
   };
+  let references = (scenario.references || []).map((name) => ({ name }));
   window.fixture.installApplication({
     getConfig: async () => {
       configReads++;
@@ -325,6 +349,19 @@ async function render(scenario) {
       return Object.assign(localPrefs, body);
     },
     authStatus: async () => ({required: false}),
+    listReferences: async () => {
+      deviceLog.referenceCalls.push(['list']);
+      return { references };
+    },
+    createReference: async (name, file) => {
+      deviceLog.referenceCalls.push(['create', name, file.name]);
+      references = [...references, { name }];
+      return { name };
+    },
+    deleteReference: async (name) => {
+      deviceLog.referenceCalls.push(['delete', name]);
+      references = references.filter((r) => r.name !== name);
+    },
   });
   const setGlobal = window.fixture.genderPrefs.setGlobal;
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
@@ -383,6 +420,8 @@ async function render(scenario) {
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
     : await driveDevice(window, scenario, device, deviceLog);
+  const referenceResult = scenario.drive_references
+    ? await driveReferences(window, deviceLog) : null;
   const pitchError = analysisControl('Pitch floor').closest('.set-row')
     .querySelector('div.text-xs');
   return {
@@ -392,6 +431,7 @@ async function render(scenario) {
     pitchError: pitchError.hidden ? null : pitchError.textContent,
     sibilantOptions: Array.from(analysisControl('Sibilant analysis').options).map((o) => o.value),
     device: deviceResult,
+    references: referenceResult,
     deviceLog,
     browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
       .every(node => node.hidden),
@@ -602,6 +642,14 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "edit_analysis": {"Pitch floor": "90"},
         "save": True,
+    },
+    # The installed app lists one enrolled reference; the user enrolls another
+    # and deletes the first.
+    "references": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "references": ["voice"],
+        "drive_references": True,
     },
     "load_fails": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
@@ -822,6 +870,28 @@ def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict
     assert backend_selector["browser"]["nativeSectionsHidden"] is True
     assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
     assert backend_selector["browser"]["status"] == "No unsaved changes."
+
+
+def test_settings_enrolls_and_deletes_speaker_references(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["references"]["references"]
+    assert rendered["listed"] == ["voice"]
+    assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
+    assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
+    assert rendered["calls"] == [
+        ["list"],
+        ["create", "alto", "alto.wav"],
+        ["list"],
+        ["delete", "voice"],
+        ["list"],
+    ]
+
+
+def test_browser_settings_does_not_ask_for_speaker_references(
+    backend_selector: dict[str, dict],
+) -> None:
+    assert backend_selector["browser"]["deviceLog"]["referenceCalls"] == []
 
 
 def test_native_settings_hides_browser_storage_controls(backend_selector: dict[str, dict]) -> None:
