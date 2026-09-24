@@ -1,3 +1,4 @@
+import { ANALYSIS_MAX_SECONDS, durationText } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
 import type { LiveCapture, LiveEvent } from '../application/operations';
@@ -8,7 +9,6 @@ import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
 import type { LiveRequest, LiveResponse } from './live-protocol';
 
 export const MAX_PREVIEW_CHUNKS = 4;
-export const MAX_RECORDING_SECONDS = 600;
 const WAV_HEADER_BYTES = 44;
 const WORKER_TIMEOUT_MS = 30000;
 const CONFIG_KEYS = ['schema_version', 'sample_rate_hz', 'channel_count', 'pitch_floor_hz',
@@ -62,17 +62,11 @@ export function recordingFile(chunks: ArrayBuffer[], sampleCount: number, sample
   return new File([header, ...chunks], 'realtime-session.wav', { type: 'audio/wav' });
 }
 
-// A take is limited to MAX_RECORDING_SECONDS, and to what fits in one backup
+// A take is limited to the length the browser analyzes, and to what fits in one backup
 // archive artifact, which only matters above 96 kHz.
 export function maxRecordingSamples(sampleRate: number): number {
-  return Math.min(MAX_RECORDING_SECONDS * sampleRate,
+  return Math.min(ANALYSIS_MAX_SECONDS * sampleRate,
     Math.floor((ARCHIVE_LIMITS.artifactBytes - WAV_HEADER_BYTES) / BYTES_PER_SAMPLE));
-}
-
-function durationLabel(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.floor(seconds % 60);
-  return rest ? `${minutes} min ${rest} s` : `${minutes}-minute`;
 }
 
 function errorInfo(error: unknown): ErrorInfo {
@@ -256,7 +250,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           if (samples.byteLength / 4 >= room) {
             const last = pcm16(new Float32Array(samples, 0, room)).buffer;
             chunks.push(last); sampleCount = maxSamples; log?.append(last);
-            interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the ${durationLabel(maxSamples / sampleRate)} limit.`));
+            interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the limit of ${durationText(maxSamples / sampleRate)}.`));
             return;
           }
           const timestamp = sampleCount / sampleRate;

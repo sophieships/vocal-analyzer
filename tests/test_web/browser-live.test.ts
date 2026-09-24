@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
-import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, MAX_RECORDING_SECONDS, maxRecordingSamples } from '../../web/app/worker/live-capture';
+import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
+import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { createTakeRecovery } from '../../web/app/worker/live-capture';
 import type { BrowserLiveOptions } from '../../web/app/worker/live-capture';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -133,13 +134,13 @@ test('the duration limit keeps audio up to the limit and saves it', async () => 
   const interrupted = events.find(event => event.type === 'interrupted');
   assert.ok(interrupted?.type === 'interrupted');
   assert.equal(interrupted.error.code, 'RESOURCE_EXHAUSTED');
-  assert.match(interrupted.error.message, /10-minute limit/);
-  assert.equal(saves[0].file.size, 44 + MAX_RECORDING_SECONDS * sampleRate * 2);
+  assert.match(interrupted.error.message, /limit of 2 minutes/);
+  assert.equal(saves[0].file.size, 44 + ANALYSIS_MAX_SECONDS * sampleRate * 2);
   assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
 });
 
 test('the recording limit is the stated duration at 48 kHz and fits a backup artifact at any rate', () => {
-  assert.equal(maxRecordingSamples(48000) / 48000, MAX_RECORDING_SECONDS);
+  assert.equal(maxRecordingSamples(48000) / 48000, ANALYSIS_MAX_SECONDS);
   assert.ok(44 + maxRecordingSamples(192000) * 2 <= ARCHIVE_LIMITS.artifactBytes);
 });
 

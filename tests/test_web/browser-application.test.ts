@@ -15,6 +15,8 @@ import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
+import { recordingFile } from '../../web/app/worker/live-capture';
+import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 const report = validate('AnalysisReport', {
@@ -104,6 +106,23 @@ test('saving a recording asks for persistent storage, and a refused request keep
   assert.deepEqual(await requested, [held.job_id]);
   assert.equal((await app.getJob(held.job_id)).status, 'held');
   assert.equal(await (await context.store.jobAudio(held.job_id)).text(), 'source');
+  app.dispose(); context.store.close();
+});
+
+test('a recording longer than the analysis cap is refused before it is stored', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  const rate = 8000;
+  const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate);
+  await assert.rejects(app.startAnalysis(long, {}), (error: ApplicationError) =>
+    error.code === 'AUDIO_TOO_LONG' && /2 min 30 s long.*up to 2 minutes/.test(error.message));
+  await assert.rejects(app.finalizeRecording(long, {}, 'hold'), {code: 'AUDIO_TOO_LONG'});
+  assert.deepEqual(await context.store.listJobs(), []);
+
+  // A take that reaches the cap exactly is kept whole.
+  const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate);
+  const held = await app.finalizeRecording(take, {}, 'hold');
+  assert.equal((await app.getJob(held.job_id)).status, 'held');
   app.dispose(); context.store.close();
 });
 

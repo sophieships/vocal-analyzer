@@ -1,4 +1,5 @@
 import catalogData from './catalog.json';
+import { checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { sessionHeadlines } from './headlines';
@@ -130,6 +131,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   async function enqueue(file: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
     validateSettings(settings);
     const {store, identity, models, requestPersistence} = await contextForUse();
+    await checkAnalysisLength(file);
     const config = await operations.getConfig();
     const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
     if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
