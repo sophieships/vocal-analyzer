@@ -116,7 +116,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     const {lease, engine: runtime} = await leaseRuntime();
     try {
       const live = await runtime.reserveLive(signal);
-      return {...live, release: () => {live.release(); lease.release();}};
+      return {...live, release: reusable => {live.release(reusable); lease.release();}};
     } catch (error) {
       lease.release();
       throw error;

@@ -22,8 +22,9 @@ files, collect Python garbage, and clear main-thread callbacks.
 Reservations made while the worker is leased wait their turn in request order, ahead of
 queued batches; aborting the signal withdraws a waiting reservation. New batches stay
 queued until the lease is released. The lease supplies the raw
-worker port to the typed live/inference protocol adapter. Release terminates the
-worker and resumes queued work. Callers must release a lease in `finally`.
+worker port to the typed live/inference protocol adapter. `release(true)` returns an
+idle worker to the scheduler for the next operation; `release()` terminates it. Either
+resumes queued work. Callers must release a lease in `finally`.
 
 A live session is a Python `BrowserRealtimeSession` that the worker reaches through
 one PyProxy, its bound `accept_pcm_json`, called once per packet. `close` destroys the

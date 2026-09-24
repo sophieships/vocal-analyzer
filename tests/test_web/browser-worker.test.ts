@@ -140,6 +140,31 @@ test('live reservation waits for active analysis and holds queued batch until re
   runtime.dispose();
 });
 
+test('a lease released as reusable keeps its worker for queued work; a crash while idle drops it', async () => {
+  const { runtime, workers } = setup();
+  const live = await runtime.reserveLive();
+  live.worker.onmessage = () => { throw new Error('the live handler outlived its lease'); };
+  const a = runtime.analyze(task('one'));
+  await flush();
+  assert.equal(workers[0].messages.length, 0, 'queued work waits for the lease');
+  live.release(true);
+  await flush();
+  assert.equal(workers.length, 1);
+  workers[0].event({ type: 'result', result: report, artifacts: [] });
+  assert.deepEqual(await a, report);
+  const next = await runtime.reserveLive();
+  assert.equal(next.worker, workers[0]);
+  next.release(true);
+  workers[0].onerror!({ message: 'idle crash' } as ErrorEvent);
+  assert.equal(workers[0].terminated, true);
+  const b = runtime.analyze(task('two'));
+  await flush();
+  assert.equal(workers.length, 2);
+  workers[1].event({ type: 'result', result: report, artifacts: [] });
+  await b;
+  runtime.dispose();
+});
+
 test('queued cancellation removes input before dispatch and abort signals terminate active work', async () => {
   const { runtime, workers } = setup();
   const controller = new AbortController();
