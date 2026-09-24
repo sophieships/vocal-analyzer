@@ -1453,15 +1453,15 @@ def test_practice_recap_first_take_copy_when_no_records_exist(
 
 
 def _save_button(dom: str) -> str:
-    """Return just the 'Save to practice log' button's opening tag.
+    """Return just the 'Save and analyze' button's opening tag.
 
     Isolating the button keeps the display:none assertions pinned to the
     Save control specifically (the gauge panel and other nodes also carry
     display styles), so a regression that flips Save's visibility is caught
     without matching an unrelated hidden node.
     """
-    match = re.search(r"<button[^>]*>Save to practice log</button>", dom)
-    assert match is not None, "Save to practice log button not found in recap"
+    match = re.search(r"<button[^>]*>Save and analyze</button>", dom)
+    assert match is not None, "Save and analyze button not found in recap"
     return match.group(0)
 
 

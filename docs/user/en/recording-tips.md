@@ -81,7 +81,7 @@ voice recordings are well under 5 MB.
 
 You can also record in the app, from your browser's microphone, in both
 versions. On the [Practice](/docs/practice) page, press **Start**, speak,
-and press **Stop**. **Save to practice log** keeps the take, analyzes it
+and press **Stop**. **Save and analyze** keeps the take, analyzes it
 like an uploaded recording, and adds it to your recordings on Home;
 **Discard** throws it away. See
 [Live microphone preview](/docs/realtime) for microphone requirements

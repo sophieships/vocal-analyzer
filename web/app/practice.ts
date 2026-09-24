@@ -12,6 +12,7 @@ import { app } from './studio/app';
 import { home } from './home';
 import { studioLibrary } from './studio/studio-library';
 import { jobEvents } from './job-events';
+import { jobProgressText } from './studio/status-region';
 import type { LayoutBlock } from './application/generated';
 
 type Exercise = Contracts['ExerciseLibrary']['items'][number];
@@ -982,7 +983,7 @@ function build() {
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
   ui.retentionNote = el("span", { attrs: { role: "status" } });
-  ui.savedNoteText = el("span", { text: "Saved to your practice log. " });
+  ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
   ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
     ui.savedNoteText,
     ui.retentionNote,
@@ -1520,7 +1521,7 @@ function buildRecap() {
     ui.summaryStats,
     ui.recapDelta,
   ] });
-  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save to practice log", attrs: { type: "button" }, on: { click: saveSummary } });
+  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: saveSummary } });
   ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
   ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
   // Saving a take in a guided session also advances the ladder; say so.
@@ -1731,7 +1732,7 @@ function start() {
     // ("Listening…", "Finishing…"), so only pre-start hints pass through.
     onStatus: function (msg) {
       if (state.client !== client) return;
-      if (!state.running && !state.finishing) setStatus(msg);
+      if (!state.running && !state.finishing) setStatus(startupStatus(msg));
     },
   });
   state.client = client;
@@ -1755,7 +1756,7 @@ function start() {
       mode: "hold" as const,
       label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
     };
-    setStatus("Requesting microphone…");
+    setStatus(startupStatus("Requesting microphone…"));
     return client.start({ config: config, finalize: finalize });
   }).catch(function (err) {
     // Same identity guard as the callbacks: a superseded startup's late
@@ -2147,6 +2148,23 @@ function discardSummary() {
 // B's note. Mirrors home.ts's practiceWatchers map.
 var savedAnalysisWatcher: Subscription | null = null;
 var savedAnalysisToken = 0;
+// True from a linked Save until its analysis reaches a terminal state.
+var savedAnalysisRunning = false;
+// In the browser build one acoustic worker serves both analysis and live
+// capture, and a live take is granted the worker only when the running
+// analysis finishes; the native server runs the two independently. Null
+// until the first linked Save reads the application's capabilities.
+var liveWaitsForAnalysis: boolean | null = null;
+
+// A take started while a saved take is being analyzed waits for the worker;
+// say so in the startup status instead of leaving "Requesting microphone…"
+// on screen for the length of the analysis.
+function startupStatus(msg: string) {
+  return savedAnalysisRunning && liveWaitsForAnalysis
+    ? msg + " The take will start when the running analysis finishes."
+    : msg;
+}
+
 // Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
 // the note on "checking…" indefinitely (home.ts's probe has no analogue —
 // its rows just stay unresolved; this note is user-facing, so it must land).
@@ -2164,8 +2182,31 @@ function watchSavedAnalysis(jobId: string) {
   savedAnalysisWatcher = null;
   savedAnalysisToken += 1;
   var token = savedAnalysisToken;
+  savedAnalysisRunning = true;
+  if (liveWaitsForAnalysis === null) {
+    application.getCapabilities().then(caps => {
+      liveWaitsForAnalysis = caps.environment === "browser";
+    }, (error: unknown) => {
+      console.warn("Practice could not read the application capabilities", error);
+    });
+  }
   function current() {
     return token === savedAnalysisToken;
+  }
+  // The terminal notes (ready, failed, needs refresh, gone) end the follow.
+  // A progress event read before the terminal state but delivered after it
+  // (the browser build publishes each store change without ordering) must
+  // not replace the terminal note.
+  var settled = false;
+  function settle() {
+    if (!current()) return false;
+    settled = true;
+    savedAnalysisRunning = false;
+    return true;
+  }
+  function showProgress(progress: Contracts['JobProgress']) {
+    if (!current() || settled) return;
+    ui.savedNoteText.textContent = "Saved. " + jobProgressText(progress) + " ";
   }
   function refreshSavedAnalysisLists() {
     // The take is now a done session: tell the surfaces that list it.
@@ -2188,21 +2229,21 @@ function watchSavedAnalysis(jobId: string) {
     }
   }
   function showReady() {
-    if (!current()) return;
+    if (!settle()) return;
     ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
     refreshSavedAnalysisLists();
   }
   function showFailed() {
-    if (!current()) return;
+    if (!settle()) return;
     ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
   }
   function showNeedsRefresh() {
-    if (!current()) return;
+    if (!settle()) return;
     ui.savedNoteText.textContent =
       "Saved — refresh Home or Studio to check the full analysis status. ";
   }
   function showGone() {
-    if (!current()) return;
+    if (!settle()) return;
     ui.savedNoteText.textContent =
       "Saved the summary — the full analysis is no longer available. ";
   }
@@ -2233,6 +2274,7 @@ function watchSavedAnalysis(jobId: string) {
 
   try {
     savedAnalysisWatcher = jobEvents.watchJob(jobId, {
+      onProgress: showProgress,
       onDone: showReady,
       onError: function (info) {
         if (info.transient) return;
@@ -2325,7 +2367,7 @@ function saveSummary() {
     // Hand the bay back to the gauges, ready for the next take, with a
     // quiet confirmation under the transport that says where the save went.
     ui.savedNoteText.textContent = outcome.linked
-      ? "Saved — the full analysis is running. "
+      ? "Saved. " + jobProgressText({ phase: "queued" }) + " "
       : (outcome.expired
         ? "Saved the summary — the take's audio had expired, so no full analysis. "
         : "Saved to your practice log. ");

@@ -107,7 +107,7 @@ audio, from the history row.
 ### Live takes
 
 While you record a live take, its audio is written to the browser's
-storage as it arrives. After **Stop**, **Save to practice log** saves the
+storage as it arrives. After **Stop**, **Save and analyze** saves the
 take as a session and deletes the temporary copy; **Discard** deletes it
 without saving. If the tab
 closes or crashes during a take, the app offers the unsaved take the
@@ -177,7 +177,7 @@ held until you choose:
 
 - **Discard** removes the audio; it does not create a saved history
   entry.
-- **Save to practice log** submits the recording through the same job
+- **Save and analyze** submits the recording through the same job
   pipeline as an uploaded file. From that point on, storage and deletion
   behave like any other completed session.
 

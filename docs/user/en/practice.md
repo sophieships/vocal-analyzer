@@ -104,10 +104,17 @@ deliberately ordered so you judge by ear before you see any numbers:
    never punitive, and has honest wording for your first take of an
    exercise or when recent data could not be loaded.
 
-Then choose **Discard** or **Save to practice log**. Saved takes appear on
+Then choose **Discard** or **Save and analyze**. Saved takes appear on
 [Home](/docs/home) in your recordings stream and progress chart. In a guided
 session, saving files the take and moves you to the next rung. A dropped
 connection mid-take still keeps the take — the recap is computed locally.
+
+Saving runs the full analysis on the take, which takes tens of seconds
+for a one-minute take on a laptop and longer on a phone. The note under
+the controls says whether the analysis is waiting, running, ready or
+failed. In the browser version the analysis and the live gauges share one
+analyzer, so if you press **Start** while an analysis runs, the next take
+starts when that analysis finishes.
 
 
 ### Saved scores and retention

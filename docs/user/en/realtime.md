@@ -49,7 +49,7 @@ in browser settings and try again.
 2. Speak. The gauges update as you go; see
    [Practice](/docs/practice) for what each gauge shows.
 3. Press **Stop**. The recording is kept while you review the recap.
-4. Choose **Save to practice log** to keep the take: it is analyzed like
+4. Choose **Save and analyze** to keep the take: it is analyzed like
    an uploaded recording and appears on [Home](/docs/home). Choose
    **Discard** to delete the recording.
 

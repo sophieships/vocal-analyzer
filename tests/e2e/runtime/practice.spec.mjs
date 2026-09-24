@@ -16,7 +16,7 @@ test('a Practice take is saved to the practice log and is listed after a reload'
   await page.getByRole('button', { name: 'Stop' }).click();
   const recap = page.locator('[data-block="summary"]');
   await expect(recap.getByText('Take recap')).toBeVisible();
-  await recap.getByRole('button', { name: 'Save to practice log' }).click();
+  await recap.getByRole('button', { name: 'Save and analyze' }).click();
   await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
   await page.reload();
   await page.evaluate(() => { location.hash = '#home'; });
