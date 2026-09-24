@@ -16,8 +16,7 @@ per-metric depth see the **Metric reference** sidebar section.
 
 > The web app is a single page with four surfaces —
 > [Home](/docs/home), Studio, [Practice](/docs/practice), and
-> [Settings](/docs/settings) — switched from the top navigation bar. Studio
-> replaces what earlier versions called the "dashboard".
+> [Settings](/docs/settings) — switched from the top navigation bar.
 
 ## The top navigation
 

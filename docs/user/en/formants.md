@@ -45,7 +45,7 @@ Vocal Analyzer's formant section has two aggregation modes:
   The vowel classes are loosely inspired by the classic Hillenbrand et
   al. (1995) vowel corpus partitioning.
 
-Both modes can render on the dashboard at once. See
+Both modes can render in Studio at once. See
 [Goal profiles](/docs/profiles) for why the whole-recording mode is the
 continuity anchor.
 
@@ -55,7 +55,7 @@ Formant dispersion is the average spacing between successive formants.
 It serves as a **whole-recording resonance proxy** that is largely
 vowel-independent: lower dispersion corresponds to a longer apparent
 vocal tract, and higher dispersion corresponds to a shorter one. This
-is the second spectrum bar on the dashboard.
+is the second spectrum bar in Studio.
 
 The bands in use (unit: {{ formant_dispersion_unit }}):
 
@@ -143,7 +143,7 @@ Under the hood formants are extracted with Praat's Burg LPC analysis
 - **Burg instability at high F0.** Above roughly 200 Hz, LPC-based
   formant estimates become less reliable because the harmonics are
   more widely spaced and the LPC order does not align as cleanly with
-  vocal-tract resonances. The dashboard emits a warning when it
+  vocal-tract resonances. Studio emits a warning when it
   detects this condition.
 - **Source-filter coupling.** When F0 is within ~80% of F1, the source
   (voice folds) and the filter (vocal tract) couple acoustically and
@@ -159,7 +159,7 @@ Under the hood formants are extracted with Praat's Burg LPC analysis
   instability and high-F0-suppression warnings.
 - **Sample rate below 16 kHz.** The formant pipeline is skipped
   entirely below 16 kHz because the 8 kHz Nyquist ceiling puts F3 /
-  F4 into the noise floor. The dashboard will show unavailable
+  F4 into the noise floor. Studio will show unavailable
   formant tiles and a clear warning in that case.
 
 ## References

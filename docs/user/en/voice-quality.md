@@ -36,7 +36,7 @@ assumptions about which parts of the spectrum are reliable.
 ## The preferred-metric ladder
 
 The analyzer computes several spectral-tilt variants and picks the
-most reliable one as the **preferred** value shown on the dashboard
+most reliable one as the **preferred** value shown on the Studio
 tile. Fall-through order (most preferred first):
 
 1. **H1\*-A3\*** — corrected H1 minus corrected A3 (the third
@@ -46,7 +46,7 @@ tile. Fall-through order (most preferred first):
    influence using the same digital resonator correction.
 3. **Raw H1-H2** — uncorrected H1 minus H2; biased by the first formant.
 
-The dashboard label identifies the selected variant. Residual H1* is no
+The Studio label identifies the selected variant. Residual H1* is no
 longer computed: the former within-recording regression discarded absolute
 H1* level and was not the population-reference measure described by Chai &
 Garellek (2022). Historical residual values may remain in saved results,
@@ -56,7 +56,7 @@ but are not comparable to a validated population residual measure.
 
 Above **175 Hz** (the `HIGH_F0_SUPPRESSION_HZ` constant in
 `engine/voice_quality.py`), raw H1-H2 is suppressed entirely —
-the dashboard shows the tile as unavailable rather than promoting a
+Studio shows the tile as unavailable rather than promoting a
 value the pipeline has flagged as unreliable. The corrected metrics
 still render when computable because they correct for the factors
 that destabilise raw H1-H2 at high F0, but their confidence badge
@@ -116,13 +116,13 @@ measures when a periodic point process can be estimated:
 
 Both are descriptive acoustic cues. They are sensitive to pitch
 tracking, background noise, clipping, short recordings, and sample-rate
-limits, so the dashboard treats them as supporting timbre context
+limits, so Studio treats them as supporting timbre context
 rather than entries on the H1-H2 / CPPS preferred-metric ladder.
 
 ## PVQD perception
 
-When the bundled `pvqd-perception-v1` artifact is available, the
-dashboard can show a PVQD-validated voice-quality perception tile. It
+When the bundled `pvqd-perception-v1` artifact is available,
+Studio can show a PVQD-validated voice-quality perception tile. It
 predicts CAPE-V severity, roughness, breathiness, and strain on the
 same 0-100 rating scale used by the published PVQD human ratings, and
 shows the typical held-out error (MAE) on PVQD, not a per-recording interval.
@@ -137,13 +137,13 @@ an individual recording.
 Vocal Analyzer **does not** overlay a gender reference band on the
 voice-quality tile. Published sex differences for H1-H2 and CPPS are
 in the range of a few dB and heavily overlap between groups (Klatt &
-Klatt 1990). The dashboard reports voice quality descriptively
+Klatt 1990). Studio reports voice quality descriptively
 instead — value, unit, and confidence — and leaves interpretation up
 to the reader and their voice teacher.
 
 Legacy spectral-tilt bands still exist in
 `src/vocal_analyzer/models/ranges.py` for backward compatibility with
-older displays, but the dashboard does not render them.
+older displays, but Studio does not render them.
 
 ## Caveats
 

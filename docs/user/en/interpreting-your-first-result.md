@@ -11,8 +11,8 @@ each tile means in two to three sentences. Every tile links into the
 fuller reference page for that metric. Read this end to end once, then
 use the reference pages as lookups.
 
-Imagine you uploaded a 12-second clip of connected speech and the
-dashboard has finished rendering.
+Imagine you uploaded a 12-second clip of connected speech and
+Studio has finished rendering.
 
 ## The pitch spectrum bar
 
@@ -80,7 +80,7 @@ sibilants in Hz, along with spread / skewness / kurtosis details
 lower down. Higher CoG values correspond to a more concentrated,
 "sharper" sibilant spectrum. The detector is a **heuristic** — not
 phone-level segmentation — and is sensitive to the recording chain,
-so the dashboard pins sibilant confidence at *moderate* even in ideal
+so Studio pins sibilant confidence at *moderate* even in ideal
 conditions. See [Sibilants](/docs/sibilants).
 
 ## Coherence

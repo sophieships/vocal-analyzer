@@ -23,8 +23,8 @@ heuristic detector finds enough fricative-like energy in the recording.
 
 ## Reported values
 
-When sibilant segments are detected, four tiles appear in the
-dashboard's Voice Detail card:
+When sibilant segments are detected, four tiles appear in
+Studio's Voice Detail card:
 
 ### Center of gravity
 

@@ -6,10 +6,10 @@ category: reference
 
 # F0 / spectral-tilt coherence
 
-The **Coherence** tile on the dashboard answers a simple question:
+The **Coherence** tile in Studio answers a simple question:
 "are the primary pitch cue and the spectral-tilt voice-quality cue
 telling the same story?" It is a descriptive correlation cue between
-two metrics that are each already on the dashboard in their own right,
+two metrics that are each already in Studio in their own right,
 not a new perceptual claim and not a verdict.
 
 ## What it compares

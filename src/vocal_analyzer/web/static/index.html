@@ -26,14 +26,14 @@
   <!-- Redesign foundation: theme.js runs synchronously to set data-theme
        before first paint (no flash); tokens.css + the compiled Tailwind
        bundle carry the design system. app.css remains for the not-yet-migrated
-       Analyze dashboard and is loaded last so it wins on the legacy view. -->
+       Studio view and is loaded last so it wins on the legacy view. -->
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="dist/app.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <!-- ░░ Top rail — prototype IA: Home · Analyze · Practice ░░ -->
+  <!-- ░░ Top rail — prototype IA: Home · Studio · Practice ░░ -->
   <header class="va-rail sticky top-0 z-40 backdrop-blur-md rule" style="background:color-mix(in srgb, var(--ink) 80%, transparent); border-top:0">
     <div class="va-rail-inner max-w-[1180px] mx-auto px-6 h-16 flex items-center gap-8">
       <!-- Inline waveform glyph (prototype): the favicon bakes in a dark
@@ -83,7 +83,7 @@
     Drop audio file here
   </div>
 
-  <!-- ═══ Analyze view (existing Studio dashboard; restyled in a later PR) ═══ -->
+  <!-- ═══ Studio view (#analyze) ═══ -->
   <div id="analyzer-view" class="hidden">
 
   <!-- Status of uploads, analyses and loads (studio/status-region.ts). It sits above the
@@ -101,7 +101,7 @@
   <div class="dashboard" id="dashboard" data-studio-page="library">
 
     <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Dashboard sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Studio sidebar">
       <button
         class="sidebar-toggle"
         id="sidebar-toggle"

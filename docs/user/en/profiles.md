@@ -6,7 +6,7 @@ category: how-to
 
 # Goal profiles
 
-A **goal profile** decides which reference bands the dashboard
+A **goal profile** decides which reference bands Studio
 overlays on your primary cues. Profiles affect *interpretation only*
 — they do not change which acoustic measures are computed or how
 they are computed. Switching profiles re-renders an existing result;
@@ -67,7 +67,7 @@ overlays and the percentage-of-band positioning go away.
 ## Changing the active profile
 
 Today, the profile is set on the **Settings** page (in the installed
-app, also through the CLI config file). The dashboard does not have a
+app, also through the CLI config file). Studio does not have a
 live profile-switcher UI in v1 — changing profile requires a rerun of the analysis with
 the new profile selected. See
 [Configuration](/docs/configuration) for where the `goal_profile`
@@ -86,5 +86,5 @@ Profiles are a convenience layer on top of band data that is itself
   (Dacakis et al. 2017); no profile choice resolves that dimension.
 
 If you are using Vocal Analyzer alongside active voice training, a
-voice teacher can translate the dashboard numbers into training
+voice teacher can translate Studio numbers into training
 targets in a way no profile overlay can.

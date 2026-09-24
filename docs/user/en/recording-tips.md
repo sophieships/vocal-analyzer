@@ -8,7 +8,7 @@ category: getting-started
 
 Vocal Analyzer works on any uploaded audio file, but the quality of the
 measurements depends heavily on the recording. This page walks through
-what to aim for so the dashboard shows you a clean signal instead of a
+what to aim for so Studio shows you a clean signal instead of a
 signal filtered through room noise.
 
 ## Microphone and room
@@ -92,13 +92,13 @@ too; save the file as WAV and upload it.
 
 > **Note:** Prefer an uncompressed format (`.wav` or `.aiff`) over
 > `.mp3` when possible. Lossy compression discards high-frequency detail
-> that sibilant and voice-quality metrics rely on. The dashboard will still produce a result from an MP3, but the
+> that sibilant and voice-quality metrics rely on. Studio will still produce a result from an MP3, but the
 > voice-quality ladder (see [Voice quality](/docs/voice-quality)) may
 > sit one rung lower than on an equivalent WAV.
 
-## What to do if the dashboard looks wrong
+## What to do if the Studio report looks wrong
 
-If a metric lands in an unexpected band, check the top of the dashboard
+If a metric lands in an unexpected band, check the top of the Studio report
 for a **Measurement warning** tile. The most common causes of
 surprising numbers are covered in [Troubleshooting](/docs/troubleshooting).
 

@@ -215,7 +215,7 @@ function build() {
     el("a", { class: "text-xs nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
     el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
     el("p", { class: "text-fog mt-1.5", text:
-      "Most changes apply across Analyze, Practice, and Home when you press Save below. "
+      "Most changes apply across Studio, Practice, and Home when you press Save below. "
       + "Gender coding applies immediately." }),
   ] }));
 
@@ -228,7 +228,7 @@ function build() {
       ] }),
     ] }),
     el("p", { class: "set-help mb-2", text:
-      "Your edits are layered on the selected profile — they set the shaded bands on Analyze, "
+      "Your edits are layered on the selected profile — they set the shaded bands in Studio, "
       + "the ring on Practice, and the target line on Home." }),
     ui.bandsHost,
   ] }));
@@ -244,7 +244,7 @@ function build() {
       "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
       + "default, centimetres when that's more intuitive.", ui.unitSeg),
     settingRow("Default timeline zoom",
-      "Where the Analyze timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
+      "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
   ] }));
 
   // Transcription
@@ -284,7 +284,7 @@ function build() {
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("p", { class: "kicker mb-2", text: "Layout" }),
     settingRow("Per-surface panel layout",
-      "Home, Analyze, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
+      "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
       el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
   ] }));
 

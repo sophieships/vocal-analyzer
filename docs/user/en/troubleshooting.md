@@ -29,7 +29,7 @@ actually works.
 
 ## A tile says "unavailable"
 
-The dashboard hides the value and shows a reason. Common causes:
+Studio hides the value and shows a reason. Common causes:
 
 - **`sample_rate_below_16khz`** — record at 16 kHz or higher. See
   [Recording tips](/docs/recording-tips).
@@ -37,8 +37,8 @@ The dashboard hides the value and shows a reason. Common causes:
   too unvoiced to aggregate stable formants. Record 3–30 seconds of
   connected speech.
 - **`voice_quality_extraction_failed`** — an internal error in the
-  voice-quality pipeline. Rare; see the job-status error text on the
-  dashboard.
+  voice-quality pipeline. Rare; see the job-status error text in
+  Studio.
 - **`sibilant_analysis_disabled`** — turned off in settings.
 - **`model_not_installed`** — the browser version does not include
   speaker similarity yet.
@@ -67,7 +67,7 @@ the metric is usable but less reliable than usual. Common reasons:
 
 ## The analysis is stuck
 
-- **Status has not changed for a while.** The dashboard shows the
+- **Status has not changed for a while.** Studio shows the
   current stage. In the browser version, the first analysis waits for
   the analysis software to download, and the analysis stops if you close
   the tab (the recording is kept; use **Retry**). In the installed app,
@@ -153,11 +153,11 @@ variable. But systematic, large jumps usually point to one of:
 When something looks wrong and you want to report it:
 
 - Note the **recording conditions** (mic, sample rate, duration).
-- Screenshot the dashboard including the warning row and confidence
+- Screenshot Studio including the warning row and confidence
   badges.
 - Copy the **reason codes** that appear on unavailable / low-
   confidence tiles.
 - Mention which **formant mode** and **goal profile** were active.
 
 That set of information is usually enough to reproduce or
-disambiguate a dashboard surprise.
+disambiguate a surprising result.

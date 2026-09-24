@@ -9,9 +9,9 @@ import * as vowels from './vowel-charts';
 import type {AnalysisReport} from '../application/generated';
 import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types';
 /*
- * Studio (Analyze) results renderer — the verdict-first redesign.
+ * Studio results renderer — the verdict-first redesign.
  *
- * Renders, from one analysis result blob, into the Analyze surface:
+ * Renders, from one analysis result blob, into the Studio surface (#analyze):
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
  *   #studio-bays  — an "All metrics" disclosure (open state remembered per
  *                   device) holding the evidence legend and the family-grouped

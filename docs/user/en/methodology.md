@@ -52,8 +52,8 @@ The confidence system is described in detail in
 
 ## Measurement-warning codes
 
-When a recording triggers one or more degraded conditions, the
-dashboard surfaces a warning tile. Internally each condition is a
+When a recording triggers one or more degraded conditions,
+Studio surfaces a warning tile. Internally each condition is a
 short **reason code** that upstream code emits; the prose strings
 below are the plain-language expansions users see.
 

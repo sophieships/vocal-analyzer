@@ -102,7 +102,7 @@ export function backupFilename(now: Date): string {
 
 export function unindexedText(count: number): string {
   const files = count === 1 ? '1 stored file has' : `${count} stored files have`;
-  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Analyze to analyze them again.`;
+  return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Studio to analyze them again.`;
 }
 
 export function unindexedDeleteConfirm(count: number): string {
