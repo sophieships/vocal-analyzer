@@ -528,12 +528,6 @@ body {
   border-color: var(--error);
 }
 
-.settings-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-}
-
 .settings-field {
   display: flex;
   flex-direction: column;
@@ -547,8 +541,6 @@ body {
   color: var(--text-2);
 }
 
-.settings-form input[type="number"],
-.settings-form select,
 .reference-form input[type="text"],
 .reference-form input[type="file"] {
   background: var(--card-alt);
@@ -561,8 +553,6 @@ body {
   transition: border-color 0.2s;
 }
 
-.settings-form input[type="number"]:focus,
-.settings-form select:focus,
 .reference-form input:focus {
   outline: none;
   border-color: var(--accent);
@@ -605,20 +595,6 @@ body {
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 0.82rem;
-}
-
-.settings-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.78rem;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.settings-checkbox input[type="checkbox"] {
-  accent-color: var(--accent);
-  cursor: pointer;
 }
 
 .dashboard-main {

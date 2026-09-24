@@ -49,7 +49,6 @@ CASES = [
     "report-hierarchy",
     "close-cancels-pending-load",
     "phrase-chips",
-    "whisper-defaults",
     "upload-follows-job-events",
     "job-failure-status",
     "runtime-download-asks-first",
