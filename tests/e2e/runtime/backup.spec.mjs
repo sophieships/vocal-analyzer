@@ -24,8 +24,6 @@ test('a backup restores the saved session, its report and its recording in a new
     // storage is open; the import waits for it.
     await other.getByLabel('Backup file').setInputFiles(backup);
     await expect(other.getByText(/^Imported 1 recording\./)).toBeVisible();
-    // Studio reads its library when the page loads.
-    await other.reload();
     await other.evaluate(() => { location.hash = '#analyze'; });
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(1);
