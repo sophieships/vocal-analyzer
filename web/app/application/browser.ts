@@ -192,7 +192,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const sessions = await ctx.store.listSessions();
       // Without saved recordings the library is the catalog's, so the runtime is not needed.
       if (!sessions.length) return structuredClone(defaults.exercises);
-      return ctx.exercises(sessions.slice(0, 100).map(session => session.result));
+      // The library reads only the analysis section; the timeline makes up most of a report.
+      return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})));
     },
     async listSessions() {
       const ctx = await contextForUse();
