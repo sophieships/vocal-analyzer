@@ -315,7 +315,9 @@ See [BENCHMARKS.md](BENCHMARKS.md) for:
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE). The browser version's acoustic runtime bundles
+GPL-3.0-or-later components (Parselmouth and Praat) and is distributed as a whole
+under that license; see `web/browser-runtime/NOTICES.md`.
 
 Installed wheels store writable benchmark output under the platform user data
 directory instead of site-packages. Override the output root with
