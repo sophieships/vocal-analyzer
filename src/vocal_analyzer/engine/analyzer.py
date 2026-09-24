@@ -895,6 +895,14 @@ def analyze_workspace(
     from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
+    # The ceiling search's plausibility floor and identity cost (#484) change
+    # corridor-on formants only; corridor-off results keep method 1.
+    if config.optimize_formant_ceiling:
+        method_versions.update({
+            "formants.formant_dispersion_hz": "2",
+            "formants.vtl_cm": "2",
+            **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
+        })
     if formant_result.whole_recording is None and formant_result.per_vowel is not None:
         method_versions.update({f"formants.f{i}_median": "2" for i in (1, 2, 3)})
     result = AnalysisResult(

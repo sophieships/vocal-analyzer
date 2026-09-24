@@ -119,10 +119,13 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypa
         allow_nan=False,
     )
     assert native["timeline"]["pitch_contour"]
-    assert native["method_versions"] == dict.fromkeys(
-        ("f0", "formant_dispersion", "pitch_expressiveness"),
-        "1",
-    )
+    # The default config runs the formant-ceiling search, whose fix (#484)
+    # versions resonance.
+    assert native["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "pitch_expressiveness": "1",
+    }
     assert next(m for m in native["metrics"] if m["key"] == "f0")["classification"]
 
 

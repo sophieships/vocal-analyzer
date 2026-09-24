@@ -2635,9 +2635,23 @@ def test_per_vowel_method_version_does_not_relabel_whole_recording(
         per_vowel=PerVowelFormantAnalysis(FormantAggregate(450, 1550, 2550)),
     )
     monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
-    result = analyze_sound(sine_200hz, file_path="test.wav")
+    config = AnalysisConfig(optimize_formant_ceiling=False)
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
     versions = result.analysis_method_version
     per_vowel_f1 = "formants.per_vowel.aggregate.f1_median"
     assert method_version(versions, per_vowel_f1) == ANALYSIS_METHOD_VERSIONS[per_vowel_f1]
     assert method_version(versions, "formants.f1_median") == ("1" if whole else "2")
     assert method_version(versions, "formant_dispersion_hz") == "1"
+
+
+@pytest.mark.parametrize("corridor", [True, False])
+def test_ceiling_search_stamps_the_corrected_formant_method(sine_200hz, corridor):
+    from vocal_analyzer.engine.method_versions import method_version
+
+    config = AnalysisConfig(optimize_formant_ceiling=corridor)
+    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
+    versions = result.analysis_method_version
+    assert method_version(versions, "formants.formant_dispersion_hz") == ("2" if corridor else "1")
+    assert method_version(versions, "formants.vtl_cm") == ("2" if corridor else "1")
+    for i in (1, 2, 3):
+        assert method_version(versions, f"formants.f{i}_median") == ("3" if corridor else "1")
