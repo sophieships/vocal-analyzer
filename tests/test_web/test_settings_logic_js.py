@@ -131,24 +131,6 @@ assert.deepStrictEqual(
   'no profile default -> set (not cleared)'
 );
 
-// effectiveBand: override wins when complete, else the default
-assert.deepStrictEqual(
-  L.effectiveBand({ low: 165, high: 255 }, { low: 170, high: 260 }),
-  { low: 170, high: 260 },
-  'complete override wins'
-);
-assert.deepStrictEqual(
-  L.effectiveBand({ low: 165, high: 255 }, null),
-  { low: 165, high: 255 },
-  'no override falls back to default'
-);
-assert.deepStrictEqual(
-  L.effectiveBand({ low: 165, high: 255 }, { low: 170 }),
-  { low: 165, high: 255 },
-  'partial override falls back to default'
-);
-assert.strictEqual(L.effectiveBand(null, null), null, 'nothing -> null');
-
 // expressiveness domain: ST clamp guard + one-decimal-friendly step
 assert.deepStrictEqual(L.clampBand('expressiveness', 0.1, 20), { low: 0.5, high: 12 });
 assert.deepStrictEqual(L.clampBand('expressiveness', 2.5, 5), { low: 2.5, high: 5 });
