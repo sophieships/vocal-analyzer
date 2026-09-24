@@ -186,7 +186,7 @@ function build() {
   ui.profileSelect = el("select", { class: "sel", attrs: { "aria-label": "Base profile" },
     on: { change: function (e) { onProfileChange(this.value); } } });
   ui.bandsHost = el("div", {});
-  ui.gender = el("div", { class: "switch", attrs: { role: "switch", tabindex: "0", "aria-checked": "true" },
+  ui.gender = el("div", { class: "switch", attrs: { role: "switch", tabindex: "0", "aria-checked": "true", "aria-label": "Gender coding" },
     on: { click: toggleGender, keydown: function (e) {
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleGender(); }
     } } });
