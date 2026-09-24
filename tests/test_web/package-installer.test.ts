@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { PackageDamagedError, PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
 import { packageCache } from '../../web/app/packages/cache';
 import { parseModelManifest, parseShellManifest, type ModelManifest } from '../../web/app/packages/manifest';
@@ -8,13 +8,34 @@ import { memoryCacheStorage } from './browser-cache-fixture';
 import { memoryLocks } from './web-locks-fixture';
 import { readPackageFile } from '../../web/app/packages/files';
 
-function environment(quota = 1_000_000): PackageEnvironment {
+function environment(quota = 1_000_000, shared: Partial<PackageEnvironment> = {}): PackageEnvironment {
   return {
     origin: 'https://app.test', capabilities: new Set(['cache-storage', 'crypto-subtle', 'web-locks', 'webassembly', 'worker']),
     estimate: async () => ({ usage: 0, quota }),
     caches: memoryCacheStorage(),
     locks: memoryLocks(),
+    channel: null,
+    ...shared,
   };
+}
+
+/** Counts the bytes passed to SHA-256 from now on. */
+function hashedBytes(t: TestContext): () => number {
+  let total = 0;
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  t.mock.method(crypto.subtle, 'digest', (algorithm: AlgorithmIdentifier, data: BufferSource) => {
+    total += data.byteLength;
+    return digest(algorithm, data);
+  });
+  return () => total;
+}
+
+/** Resolves once `channel` has delivered its next message to the listeners added before this call. */
+function delivered(channel: BroadcastChannel): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('No package change arrived')), 5000);
+    channel.addEventListener('message', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
 }
 
 const contents = new TextEncoder().encode('verified model bytes');
@@ -55,6 +76,58 @@ test('verified install is readable offline and removal preserves unrelated user 
   assert.equal(await env.caches.has('user-session-sentinel'), true);
 });
 
+test('a page hashes an installed package once; its later acquires compare the manifest only', async t => {
+  server(t);
+  const env = environment();
+  const { id } = await new PackageInstaller(env).install(remote);
+  const page = new PackageInstaller(env);
+  const hashed = hashedBytes(t);
+  (await page.acquire(id)).release();
+  const first = hashed();
+  assert.ok(first >= contents.byteLength);
+  const lease = await page.acquire(id);
+  assert.equal(hashed(), first);
+  assert.deepEqual(await lease.readAsset('model.bin'), contents);
+  assert.equal(hashed(), first + contents.byteLength);
+  lease.release();
+});
+
+test('an installation, removal or damage in another tab makes this tab verify the package again', async t => {
+  server(t);
+  const name = crypto.randomUUID();
+  const [here, there] = [new BroadcastChannel(name), new BroadcastChannel(name)];
+  t.after(() => { here.close(); there.close(); });
+  const storage = { caches: memoryCacheStorage(), locks: memoryLocks() };
+  const page = new PackageInstaller(environment(undefined, { ...storage, channel: here }));
+  const other = new PackageInstaller(environment(undefined, { ...storage, channel: there }));
+  let change = delivered(here);
+  const { id, manifestUrl } = await other.install(remote);
+  await change;
+  const hashed = hashedBytes(t);
+  assert.ok(await page.status(id));
+  const verified = hashed();
+  assert.ok(await page.status(id));
+  assert.equal(hashed(), verified);
+
+  change = delivered(here);
+  await other.remove(id);
+  await change;
+  change = delivered(here);
+  await other.install(remote);
+  await change;
+  assert.ok(await page.status(id));
+  assert.ok(hashed() >= verified + contents.byteLength);
+
+  const cache = await storage.caches.open(packageCache(id));
+  await cache.put(new URL('model.bin', manifestUrl), new Response(new Uint8Array(contents.byteLength)));
+  const lease = await other.acquire(id);
+  change = delivered(here);
+  await assert.rejects(lease.readAsset('model.bin'), PackageDamagedError);
+  await change;
+  lease.release();
+  await assert.rejects(page.status(id), PackageDamagedError);
+});
+
 test('pinned installed manifests can be reused after an offline reload', async t => {
   server(t);
   const installer = new PackageInstaller(environment());
@@ -88,13 +161,13 @@ test('corrupt and interrupted downloads never publish an installed package', asy
   assert.ok(await installer.status('voice-model@1'));
 });
 
-test('corrupted cache is detected and a retry repairs the package', async t => {
+test('corrupted cache is detected on the next page and a retry repairs the package', async t => {
   server(t);
   const env = environment();
-  const installer = new PackageInstaller(env);
-  const installed = await installer.install(remote);
+  const installed = await new PackageInstaller(env).install(remote);
   const cache = await env.caches.open(packageCache(installed.id));
   await cache.put(new URL('model.bin', installed.manifestUrl), new Response('corruption'));
+  const installer = new PackageInstaller(env);
   await assert.rejects(installer.status(installed.id), PackageDamagedError);
   await assert.rejects(installer.acquire(installed.id), PackageDamagedError);
   assert.deepEqual((await installer.list()).map(entry => [entry.id, entry instanceof PackageDamagedError]), [[installed.id, true]]);

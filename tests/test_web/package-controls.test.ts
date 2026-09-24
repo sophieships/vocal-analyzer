@@ -25,7 +25,7 @@ async function installedPackage(t: { after(fn: () => void): void }) {
   t.after(() => { globalThis.fetch = original; });
   const environment: PackageEnvironment = {
     origin: 'https://app.test', capabilities: new Set(['cache-storage', 'crypto-subtle', 'web-locks', 'webassembly', 'worker']),
-    estimate: async () => ({ usage: 0, quota: 1_000_000 }), caches: memoryCacheStorage(), locks: memoryLocks(),
+    estimate: async () => ({ usage: 0, quota: 1_000_000 }), caches: memoryCacheStorage(), locks: memoryLocks(), channel: null,
   };
   const installer = new PackageInstaller(environment);
   const { id } = await installer.install('https://app.test/runtime/manifest.json');

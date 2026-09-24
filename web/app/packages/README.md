@@ -5,7 +5,12 @@ marker. Downloads use one asset buffer at a time; progress reports downloaded
 bytes. Cancellation, quota failures and invalid hashes discard the incomplete
 version. `status` checks cached content again: it returns null for a package that is
 absent or never finished installing, and throws `PackageDamagedError` for a finished
-installation that no longer verifies; `install` repairs both. A release names its runtime
+installation that no longer verifies; `install` repairs both. A page hashes a package's
+assets once for each stored manifest; later `status` and `acquire` calls compare the stored
+manifest bytes only. An installation, a removal, or damage found by any verified read
+drops that result in every tab through the `vocal-packages:changes` BroadcastChannel.
+`readAsset` verifies every asset it returns, and the acoustic worker verifies the runtime
+files it loads. A release names its runtime
 by manifest hash, so `install` with `expectedManifestSha256` replaces a stored package
 that has the same identity but other contents. Application session/audio storage is
 independent.
