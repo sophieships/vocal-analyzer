@@ -72,7 +72,7 @@ test('runtime download status shows progress and total size, then clears', () =>
   for (const state of ['installed', 'failed', 'cancelled'] as const) assert.equal(L.runtimeDownloadStatus({ ...progress, state }), null);
 });
 
-test('the header shows the runtime download and clears only its own text', () => {
+test('the status shows the runtime download and clears only its own text', () => {
   let listener!: (progress: InstallProgress) => void;
   const status = { textContent: 'Ready' as string | null };
   showRuntimeDownload({ watchRuntimeDownload: callback => { listener = callback; return () => {}; } }, status);
