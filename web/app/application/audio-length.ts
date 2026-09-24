@@ -118,7 +118,7 @@ function extended(bytes: Uint8Array): number {
   return (bytes[0] & 0x80 ? -1 : 1) * mantissa * 2 ** (exponent - 63);
 }
 
-const AIFC_BYTES_PER_SAMPLE: Record<string, number | undefined> = { NONE: 0, sowt: 0, twos: 0, raw: 0, fl32: 4, FL32: 4, fl64: 8, FL64: 8 };
+const AIFC_BYTES_PER_SAMPLE: Record<string, number | undefined> = { NONE: 0, sowt: 0, twos: 0, 'raw ': 0, fl32: 4, FL32: 4, fl64: 8, FL64: 8 };
 
 async function aiffLayout(reader: ByteReader, compressed: boolean): Promise<PcmLayout | null> {
   const list = await chunks(reader, false);
