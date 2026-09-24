@@ -79,3 +79,39 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(page.getByRole('link', { name: 'Vocal Analyzer — Home' })).toBeVisible();
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
+
+// The canonical 44-byte PCM header and one second of silence at 16 kHz.
+function silentWav() {
+  const data = Buffer.alloc(32_000);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(16_000, 24); header.writeUInt32LE(32_000, 28); header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(data.length, 40);
+  return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
+}
+
+test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/#analyze');
+  // Holding the runtime package's lock keeps the analysis waiting for its runtime. A route
+  // cannot hold the download instead: Firefox does not route the service worker's requests.
+  const { runtimeId } = await (await page.request.get('/release.json')).json();
+  await page.evaluate(name => new Promise(granted => {
+    void navigator.locks.request(name, () => { granted(); return new Promise(() => {}); });
+  }), `vocal-package:${runtimeId}`);
+  await page.locator('#file-input').setInputFiles(silentWav());
+  const status = page.locator('#status-text');
+  await expect(status).toHaveText('Analyzing the recording…');
+  const cancel = page.getByRole('button', { name: 'Cancel analysis' });
+  for (const control of [status, cancel]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const { x, width } = await control.boundingBox();
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(375);
+  }
+  expect((await page.locator('header.va-rail').boundingBox()).height).toBe(64);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBe(0);
+});
