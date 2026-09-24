@@ -91,3 +91,18 @@ test('only the Pyodide worker may evaluate generated code', async ({ page }) => 
     document.head.append(script);
   }), probe)).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
 });
+
+test('Chart.js loads only when the benchmark route opens', async ({ page }) => {
+  const chartRequests = [];
+  page.on('request', request => { if (request.url().endsWith('/vendor/chart.umd.js')) chartRequests.push(request.url()); });
+  await openInstalledApplication(page);
+  for (const [route, view] of [['home', '#home-view'], ['analyze', '#analyzer-view'], ['practice', '#practice-view'], ['settings', '#settings-view']]) {
+    await page.evaluate(route => { location.hash = route; }, route);
+    await expect(page.locator(view)).toBeVisible();
+  }
+  expect(await page.evaluate(() => typeof window.Chart)).toBe('undefined');
+  expect(chartRequests).toEqual([]);
+  await page.evaluate(() => { location.hash = 'benchmarks'; });
+  await page.waitForFunction(() => typeof window.Chart === 'function');
+  expect(chartRequests).toHaveLength(1);
+});

@@ -47,8 +47,7 @@ let theme;
 export function appHtml() {
   return readFileSync(resolve(root, "src/vocal_analyzer/web/static/index.html"), "utf8")
     .replace('type="module" src="../../../../web/app/main.ts"', 'defer src="__app-entry.js"')
-    .replace('src="/theme.js"', 'src="theme.js"')
-    .replace('src="/vendor/chart.umd.js"', 'src="vendor/chart.umd.js"');
+    .replace('src="/theme.js"', 'src="theme.js"');
 }
 
 export function appScript(url) {

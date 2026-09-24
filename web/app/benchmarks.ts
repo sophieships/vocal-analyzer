@@ -1,4 +1,5 @@
 import { BenchCharts } from './bench-charts';
+import { loadChart } from './chart-runtime';
 import { el } from './dom-helpers';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
@@ -74,6 +75,9 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
   function activate() {
     if (!_initialized) {
       _initialized = true;
+      // Chart.js downloads while the data loads. Drawing a chart retries a failed download and
+      // reports its failure.
+      loadChart().catch(() => undefined);
       loadHistory();
       loadTolerances();
     }
@@ -95,7 +99,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     getApplication().getBenchmarkHistory(suite)
       .then(function (data) {
         _historyRecords = benchmarkRecords(data);
-        renderHistoryChart();
+        return renderHistoryChart();
       })
       .catch(function (err) {
         console.error('Failed to load benchmark history:', err);
@@ -119,11 +123,10 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     }
     if (emptyEl) emptyEl.hidden = true;
 
-    BenchCharts.createHistoryChart(canvas, _historyRecords, function (record) {
+    renderRecentRunsTable();
+    return BenchCharts.createHistoryChart(canvas, _historyRecords, function (record) {
       if (record.run_id) loadRunDetail(record.run_id);
     });
-
-    renderRecentRunsTable();
   }
 
   function renderRecentRunsTable() {
@@ -291,14 +294,16 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         }
         if (emptyEl) emptyEl.hidden = true;
 
-        BenchCharts.createPerfTimingChart(
-          document.querySelector<HTMLCanvasElement>('#bench-perf-timing-chart'),
-          records
-        );
-        BenchCharts.createPerfMemoryChart(
-          document.querySelector<HTMLCanvasElement>('#bench-perf-memory-chart'),
-          records
-        );
+        return Promise.all([
+          BenchCharts.createPerfTimingChart(
+            document.querySelector<HTMLCanvasElement>('#bench-perf-timing-chart'),
+            records
+          ),
+          BenchCharts.createPerfMemoryChart(
+            document.querySelector<HTMLCanvasElement>('#bench-perf-memory-chart'),
+            records
+          ),
+        ]);
       })
       .catch(function (err) {
         console.error('Failed to load perf history:', err);
@@ -434,7 +439,7 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
         var title = document.getElementById('bench-drilldown-title');
         if (title) title.textContent = metricLabel(metric.value) + ' — ' + entryLabel(entry.value);
 
-        BenchCharts.createDrillDownChart(
+        return BenchCharts.createDrillDownChart(
           document.querySelector<HTMLCanvasElement>('#bench-drilldown-chart'),
           data
         );

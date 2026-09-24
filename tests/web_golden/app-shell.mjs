@@ -27,16 +27,15 @@ export function exitOnUnhandledRejection() {
   });
 }
 
-// Serves the bundled app entry and theme script, and answers the vendored
-// Chart.js bundle (it would replace the window.Chart stub) and stylesheets
-// (the Tailwind bundle uses CSS jsdom's parser rejects) with empty bodies.
+// Serves the bundled app entry and theme script, and answers stylesheets (the
+// Tailwind bundle uses CSS jsdom's parser rejects) with empty bodies.
 // Any other http(s) URL is refused, so a new external dependency fails the
 // harness; other file: URLs load normally.
 class AppShellLoader extends ResourceLoader {
   fetch(url, options) {
     const entry = appScript(url);
     if (entry) return entry;
-    if (url.endsWith("vendor/chart.umd.js") || url.endsWith(".css")) {
+    if (url.endsWith(".css")) {
       return Promise.resolve(Buffer.from(""));
     }
     if (url.startsWith("http://") || url.startsWith("https://")) {
