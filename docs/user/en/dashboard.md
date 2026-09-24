@@ -100,7 +100,12 @@ chips highlighting how steady each phrase was.
 
 ## Metric patch-bays
 
-Below the timeline, secondary metrics are grouped into **family patch-bays**
+Below the timeline, an **All metrics** disclosure holds the full metric
+list, the three key numbers included, with the number of readings beside its
+label. It starts closed so the key numbers lead the report; open it once and it stays open on this device
+until you close it.
+
+Inside it, the metrics are grouped into **family patch-bays**
 in a fixed order: **Pitch → Resonance → Weight & quality → Spectral &
 sibilants**. A short legend, **"How to read the evidence dots"**, explains
 the coloured dot on each cell:

@@ -4,6 +4,7 @@ import {HEADLINE_METRICS as KEY_NUMBERS} from '../descriptors';
 import {prefs as P} from '../prefs';
 import {genderPrefs as G} from '../gender-prefs';
 import * as SL from '../settings-logic';
+import {readViewState, writeViewState} from '../view-storage';
 import * as vowels from './vowel-charts';
 import type {AnalysisReport} from '../application/generated';
 import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types';
@@ -12,7 +13,9 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
  *
  * Renders, from one analysis result blob, into the Analyze surface:
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
- *   #studio-bays  — family-grouped patch-bay metrics + an evidence legend
+ *   #studio-bays  — an "All metrics" disclosure (open state remembered per
+ *                   device) holding the evidence legend and the family-grouped
+ *                   patch-bay metrics
  * Vowel panels are delegated to vowel-charts.ts,
  * client-rendered from the per-vowel analysis data.
  *
@@ -386,15 +389,21 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
     });
   }
 
+  // Whether this viewer last left the full metric list open. Per device,
+  // like the library rail's collapse.
+  var ALL_METRICS_OPEN_KEY = "va-studio-all-metrics-open";
+
   function renderBays(result: StudioReport) {
     const host = document.getElementById("studio-bays");
     if (!host) return;
     clear(host);
     var metrics = (result.metrics || []).filter(Boolean);
+    var sections: HTMLElement[] = [];
+    var cellCount = 0;
 
     // Legend first: readers meet the dots ~30 times on the way down, so the
     // key has to come before the bays, not after them (UX review U4).
-    host.appendChild(evidenceLegend());
+    sections.push(evidenceLegend());
 
     L.FAMILY_ORDER.forEach(function (family) {
       var fm = familyMetrics(metrics, family);
@@ -413,7 +422,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
         }
         cells.push(metricCell(m, L.isLead(m), result.targets, result.ranges));
       });
-      host.appendChild(el("section", {
+      cellCount += cells.length;
+      sections.push(el("section", {
         class: "reveal rule pt-7 pb-6",
         attrs: { "data-block": "patch_bay" },
         children: [
@@ -427,7 +437,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
 
     var notes = L.unavailableNotes(metrics);
     if (notes.length) {
-      host.appendChild(el("section", {
+      sections.push(el("section", {
         class: "reveal rule pt-7 pb-6",
         attrs: { "data-block": "not_measured" },
         children: [
@@ -438,6 +448,24 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
         ],
       }));
     }
+
+    // The three headline numbers above carry the report; every family's
+    // readings sit behind one disclosure so they don't bury them.
+    var disclosure = el("details", {
+      class: "report-more rule",
+      attrs: { id: "studio-all-metrics" },
+      children: [
+        el("summary", { class: "py-5 flex items-center gap-3", children: [
+          el("span", { class: "kicker", text: "All metrics" }),
+          el("span", { class: "mono text-xs text-fog2", text: String(cellCount) }),
+        ] }),
+      ].concat(sections),
+    });
+    disclosure.open = readViewState(ALL_METRICS_OPEN_KEY) === "1";
+    disclosure.addEventListener("toggle", function () {
+      writeViewState(ALL_METRICS_OPEN_KEY, disclosure.open ? "1" : "0");
+    });
+    host.appendChild(disclosure);
   }
 
   // ── public entry point ─────────────────────────────────────────────────────

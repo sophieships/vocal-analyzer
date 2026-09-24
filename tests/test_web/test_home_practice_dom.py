@@ -1544,3 +1544,61 @@ def test_practice_transport_renders_inside_the_sticky_bar(rendered_scenarios):
     placement = dict(parser.buttons)
     assert placement.get("Start") is True
     assert placement.get("Stop") is True
+
+
+class _PrimaryActions(HTMLParser):
+    """Collect the text of every shown primary (``btn-amber``) button or link."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._open: list[tuple[str, list[str]]] = []
+        self.labels: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr = dict(attrs)
+        shown = "hidden" not in attr and "display: none" not in (attr.get("style") or "")
+        if tag in ("a", "button") and shown and "btn-amber" in (attr.get("class") or "").split():
+            self._open.append((tag, []))
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._open and self._open[-1][0] == tag:
+            self.labels.append(" ".join("".join(self._open.pop()[1]).split()))
+
+    def handle_data(self, data: str) -> None:
+        if self._open:
+            self._open[-1][1].append(data)
+
+
+def _primary_actions(dom: str) -> list[str]:
+    parser = _PrimaryActions()
+    parser.feed(dom)
+    return parser.labels
+
+
+@pytest.mark.parametrize(
+    "scenario", ["home_populated.json", "home_linked.json", "home_capped.json"]
+)
+def test_home_offers_one_primary_action(rendered_scenarios: dict[str, str], scenario: str) -> None:
+    """Home's hero Start practice is its one primary action; recording rows'
+    Open in Studio and the practice links beside them are secondary."""
+    dom = _render(rendered_scenarios, scenario)
+    assert "Open in Studio" in dom, "the scenario renders a row action"
+    assert _primary_actions(dom) == ["Start practice"]
+
+
+def test_practice_recap_makes_save_the_only_primary_action(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """While a take's recap waits for Save or Discard, Save is the one primary
+    action; the transport's Start drops to secondary."""
+    dom = _render(rendered_scenarios, "practice_summary.json")
+    assert _primary_actions(dom) == ["Save to practice log"]
+
+
+def test_practice_empty_recap_makes_discard_the_primary_action(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A take with no voiced audio hides Save, so Discard, the recap's only
+    way on, is its one primary action."""
+    dom = _render(rendered_scenarios, "practice_summary_empty.json")
+    assert _primary_actions(dom) == ["Discard"]

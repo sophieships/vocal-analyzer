@@ -8,6 +8,7 @@
 // Usage: node studio_app.mjs <case>   (prints "OK" on success)
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
 
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,6 +53,14 @@ const RESULT = {
 const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/auth-fetch.ts"));
 const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
 const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
+const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
+// RESULT with the DOM golden's metrics (pitch, resonance, quality, spectral
+// and detail families), so the report renders headline numbers and bays.
+const FULL_RESULT = {
+  ...RESULT,
+  metrics: JSON.parse(readFileSync(resolve(REPO_ROOT, "tests/fixtures/web/analyzer_result.json"), "utf8")).metrics
+    .map(({ classification, ...metric }) => (classification == null ? metric : { ...metric, classification })),
+};
 
 function summary(id, timestamp) {
   return {
@@ -742,6 +751,55 @@ async function backClosesReport() {
   assert.ok(!hidden(doc.getElementById("loading-bar")), "the upload shows its progress bar");
 }
 
+// A report leads with the three headline numbers; every other reading sits
+// in one "All metrics" disclosure after them, closed until the viewer opens
+// it. The viewer's choice survives a reload on the same device; storage that
+// throws leaves the list closed and still openable.
+async function reportHierarchy() {
+  const fullReport = (server) => server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1"
+    ? jsonResponse({ ...sessionPayload("s1"), result: FULL_RESULT })
+    : undefined));
+  const open = async (storage) => {
+    const server = new FakeServer(TWO);
+    fullReport(server);
+    const booted = await boot(server, storage, "analyze/s1");
+    return { ...booted, more: booted.doc.getElementById("studio-all-metrics") };
+  };
+
+  const first = await open({});
+  const { doc, more } = first;
+  assert.ok(more, "the report has an All metrics disclosure");
+  assert.strictEqual(more.open, false, "the full metric list starts closed");
+  const cells = more.querySelectorAll('[data-block="patch_bay"] .cell');
+  assert.ok(cells.length > 0, "the disclosure holds the metric bays");
+  assert.ok(!doc.getElementById("studio-bays").querySelector('[data-block="patch_bay"]:not(#studio-all-metrics *)'),
+    "no metric bay sits outside the disclosure");
+  assert.ok(more.querySelector("summary").textContent.includes(String(cells.length)),
+    "the disclosure says how many readings it holds");
+  const top = doc.getElementById("studio-top");
+  for (const headline of HEADLINE_METRICS) {
+    const label = Array.from(top.querySelectorAll(".kicker")).find((k) => k.textContent === headline.label);
+    assert.ok(label, `${headline.label} is a headline number`);
+    assert.ok(label.compareDocumentPosition(more) & first.window.Node.DOCUMENT_POSITION_FOLLOWING,
+      `${headline.label} comes before the full metric list`);
+  }
+
+  more.open = true;
+  await drain();
+  const reopened = await open(storageEntries(first.window));
+  assert.strictEqual(reopened.more.open, true, "an opened list stays open after a reload");
+  reopened.more.open = false;
+  await drain();
+  const closed = await open(storageEntries(reopened.window));
+  assert.strictEqual(closed.more.open, false, "closing it is remembered too");
+
+  const privateMode = await open("throws");
+  assert.strictEqual(privateMode.more.open, false, "throwing storage leaves the list closed");
+  privateMode.more.open = true;
+  await drain();
+  assert.strictEqual(privateMode.more.open, true, "the list still opens without storage");
+}
+
 // A page opened at #analyze/<id> loads that session once.
 async function deepLinkBoot() {
   const server = new FakeServer(TWO);
@@ -1050,6 +1108,7 @@ const CASES = {
   "routes-and-customize": routesAndCustomize,
   "back-closes-report": backClosesReport,
   "deep-link-boot": deepLinkBoot,
+  "report-hierarchy": reportHierarchy,
   "close-cancels-pending-load": closeCancelsPendingLoad,
   "phrase-chips": phraseChips,
   "whisper-defaults": whisperDefaults,

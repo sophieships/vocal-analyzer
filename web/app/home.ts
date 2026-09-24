@@ -752,7 +752,7 @@ function recordingRow(session: Session) {
     meta.push(el("span", { class: "mono text-fog", text: F.medianHz(hl.f0) }));
   }
   var open = el("button", {
-    class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
+    class: "btn-ghost rounded-lg px-3 h-8 grid place-items-center text-xs",
     text: "Open in Studio",
     attrs: { type: "button" },
     on: {
@@ -943,7 +943,7 @@ function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing:
     ? null
     : Math.max(4, Math.min(96, ((rec.median_pitch_hz - 90) / 170) * 100));
   var open = !sessionId ? null : el("button", {
-    class: "btn-amber rounded-lg px-3 h-8 grid place-items-center text-xs font-700",
+    class: "btn-ghost rounded-lg px-3 h-8 grid place-items-center text-xs",
     text: "Open in Studio",
     attrs: { type: "button" },
     on: {
@@ -1234,7 +1234,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
     el("div", { class: "rule mt-7 pt-6", children: [
       el("p", { class: "kicker mb-3", text: "Practice loop" }),
       el("p", { class: "text-sm text-fog", text: "Practice uses your current target band, then Home tracks saved practice alongside recordings." }),
-      el("a", { class: "btn-amber rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Open practice", attrs: { href: "#practice" } }),
+      el("a", { class: "btn-ghost rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Open practice", attrs: { href: "#practice" } }),
     ] }),
   ] });
   return el("section", {
@@ -1300,7 +1300,7 @@ function renderSuggested(block: D.Block, ctx: HomeContext) {
     children: [
       el("p", { class: "kicker mb-3", text: "Suggested focus" }),
       el("p", { class: "font-600 leading-snug max-w-[44rem]", text: msg }),
-      el("a", { class: "btn-amber rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Practice this", attrs: { href: "#practice" } }),
+      el("a", { class: "btn-ghost rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Practice this", attrs: { href: "#practice" } }),
     ],
   });
 }
@@ -1787,8 +1787,6 @@ function syncHeaderCustomize() {
   if (!btn || !label) return;
   if (!isHomeActive()) return;
   label.textContent = state.editing ? "Done" : "Customize";
-  btn.classList.toggle("btn-amber", state.editing);
-  btn.classList.toggle("btn-ghost", !state.editing);
 }
 
 function ensureCatalog() {

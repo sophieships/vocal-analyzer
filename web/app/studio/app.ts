@@ -19,6 +19,7 @@ import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {errorMessage, triggerDownload} from '../dom-helpers';
+import {readViewState, writeViewState} from '../view-storage';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
 import {ApplicationError} from '../application/contracts';
@@ -89,31 +90,16 @@ const sidebarToggle = element<HTMLButtonElement>('sidebar-toggle');
 
 const SIDEBAR_STORAGE_KEY = 'vocal-analyzer.sidebar.collapsed';
 
-function safeStorageGet(key: string) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch (_err) {
-    return null;
-  }
-}
-
-function safeStorageSet(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch (_err) {
-  }
-}
-
 function setSidebarCollapsed(collapsed: boolean) {
   if (!dashboard || !sidebarToggle) return;
   dashboard.classList.toggle('sidebar-collapsed', collapsed);
   sidebarToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
   sidebarToggle.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  safeStorageSet(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+  writeViewState(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
 }
 
 if (sidebarToggle && dashboard) {
-  const stored = safeStorageGet(SIDEBAR_STORAGE_KEY);
+  const stored = readViewState(SIDEBAR_STORAGE_KEY);
   if (stored === '1') {
     setSidebarCollapsed(true);
   }

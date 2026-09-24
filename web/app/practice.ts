@@ -1570,9 +1570,16 @@ function showRecap() {
   renderSessionPlan(); // the rail locks while the recap decision pends
   // The transport stays visible in the sticky bar, but the recap holds ONE
   // decision (Save / Discard): a Start mid-decision would silently abandon
-  // the unsaved take and strand its held job.
+  // the unsaved take and strand its held job. Save is the screen's one
+  // primary action until then, so Start drops to secondary.
   ui.startBtn.disabled = true;
   ui.startBtn.title = "Save or discard the finished take first";
+  setStartPrimary(false);
+}
+
+function setStartPrimary(primary: boolean) {
+  ui.startBtn.classList.toggle("btn-amber", primary);
+  ui.startBtn.classList.toggle("btn-ghost", !primary);
 }
 
 function showGauges() {
@@ -1580,6 +1587,7 @@ function showGauges() {
   ui.gaugePanel.style.display = "";
   ui.startBtn.disabled = state.running || state.starting;
   ui.startBtn.title = "";
+  setStartPrimary(true);
   renderSessionPlan(); // re-render the rail with the current lock state
 }
 
@@ -2098,7 +2106,10 @@ function finishSession() {
         : "This one's your first for this exercise — future takes will compare against it.");
   // A session with no voiced audio is nothing worth logging — show the recap
   // but hide Save so an empty/aborted take can't enter the practice log.
+  // Discard, then the only way on, becomes the primary action.
   ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
+  ui.discardBtn.classList.toggle("btn-amber", summary.sampleCount === 0);
+  ui.discardBtn.classList.toggle("btn-ghost", summary.sampleCount > 0);
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
   // The "moves you to the next stage" hint only applies inside a guided ladder.

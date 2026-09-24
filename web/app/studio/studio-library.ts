@@ -3,6 +3,7 @@ import type {SessionSummary} from '../application/generated';
 import {el} from '../dom-helpers';
 import * as F from '../recordings-format';
 import * as C from './compare-logic';
+import {readViewState, writeViewState} from '../view-storage';
 interface ErroredSession { id: string; timestamp?: string; filename?: string; label?: string; error?: string; has_audio?: boolean }
 export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void }
 interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
@@ -22,11 +23,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
   var COLLAPSE_KEY = "va-studio-library-collapsed";
 
   function readCollapsed() {
-    try {
-      return localStorage.getItem(COLLAPSE_KEY) === "1";
-    } catch (e) {
-      return false; // private mode etc. — default to visible
-    }
+    return readViewState(COLLAPSE_KEY) === "1"; // unreadable storage keeps the rail visible
   }
 
   var state: LibraryState = {
@@ -47,11 +44,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
 
   function setCollapsed(next: boolean) {
     state.collapsed = !!next;
-    try {
-      localStorage.setItem(COLLAPSE_KEY, state.collapsed ? "1" : "0");
-    } catch (e) {
-      /* persistence is best-effort */
-    }
+    writeViewState(COLLAPSE_KEY, state.collapsed ? "1" : "0");
     render();
   }
 
