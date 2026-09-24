@@ -131,6 +131,11 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   await page.getByText('Upload recordings').click();
   await clicked;
   expect(await ring()).toBe('none');
+  // Waiting for a file chooser turns on Chromium's interception of the picker. On a busy
+  // machine a key press sent at the same moment can reach the page first, and the picker
+  // then opens unintercepted and no event arrives. The wait starts before the focus steps,
+  // whose round trips to the page complete after interception is on.
+  const chooser = page.waitForEvent('filechooser');
   // A fresh profile has no recordings, so the upload control is the first focusable
   // element after the hero heading.
   const heading = page.locator('#home-view [data-block="hero"] h1');
@@ -138,7 +143,6 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   await page.keyboard.press('Tab');
   await expect(upload).toBeFocused();
   expect(await ring()).not.toBe('none');
-  const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   expect((await chooser).isMultiple()).toBe(true);
 });
