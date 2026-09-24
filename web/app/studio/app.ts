@@ -78,6 +78,12 @@ const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const emptyState = element<HTMLElement>('empty-state');
 const dashboard = element<HTMLElement>('dashboard');
+// Studio's phone layout, the sm breakpoint in app.css; jsdom has no matchMedia.
+const phoneLayout = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 639px)') : null;
+// The library page's scroll position when a row or Compare opened `arg`'s report, and the one
+// Back restores.
+let libraryReturn: {arg: string; scrollY: number} | null = null;
+let returnScrollY: number | null = null;
 const sidebarToggle = element<HTMLButtonElement>('sidebar-toggle');
 
 
@@ -420,7 +426,14 @@ function beginRealtimePreview() {
   currentSessionId = null;
   showLoading(false);
   hideResults();
+  // The live panel replaces the open recording but is not a report: the phone layout stays on
+  // the library page, and the route drops the session so Back does not close the live take.
   emptyState.style.display = 'none';
+  setStudioPage('library');
+  shownArg = null;
+  if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
+    window.history.replaceState(null, '', '#analyze');
+  }
 }
 
 function handleRealtimeFinalJob(jobId: string) {
@@ -576,6 +589,8 @@ async function rerunSession(sessionId: string) {
 }
 
 function closeSession() {
+  const openId = currentSessionId;
+  shownArg = null;
   studioLoadGeneration = (studioLoadGeneration || 0) + 1;
   eventGeneration += 1;
   currentJobId = null;
@@ -585,7 +600,7 @@ function closeSession() {
   currentAudioArtifact = null;
   showLoading(false);
   hideResults();
-  emptyState.style.display = '';
+  showEmptyState(true, openId);
   if (studioLibrary) studioLibrary.setActive(null);
   if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
     window.history.replaceState(null, '', '#analyze');
@@ -612,11 +627,7 @@ async function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
   if (currentSessionId === sessionId) closeSession();
   if (compare && compare.involves(sessionId)) {
     exitCompare();
-    hideResults();
-    emptyState.style.display = '';
-    if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
-      window.history.replaceState(null, '', '#analyze');
-    }
+    closeSession();
   }
   if (studioLibrary) {
     studioLibrary.removeLocal(sessionId);
@@ -662,11 +673,16 @@ async function retryErroredJob(jobId: string) {
 
 if (studioLibrary) {
   studioLibrary.init({
-    onSelect: (sessionId) => openSession(sessionId),
+    onSelect: (sessionId) => {
+      libraryReturn = {arg: sessionId, scrollY: window.scrollY};
+      openSession(sessionId);
+    },
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
     onRetry: (jobId) => retryErroredJob(jobId),
     onCompare: (aId, bId) => {
-      window.location.hash = compareLogic.compareArg(aId, bId);
+      const target = compareLogic.compareArg(aId, bId);
+      libraryReturn = {arg: target.slice('analyze/'.length), scrollY: window.scrollY};
+      window.location.hash = target;
     },
   });
 }
@@ -701,6 +717,8 @@ async function handleFile(file: File) {
     return;
   }
 
+  // An upload replaces the open recording, so the route drops its session first.
+  closeSession();
   navigate('analyze');
 
   setStatus('Saving the recording…');
@@ -789,7 +807,7 @@ export async function renderResultPayload(result: AnalysisReport) {
   playerBar.classList.remove('hidden');
   timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
-  emptyState.style.display = 'none';
+  showEmptyState(false);
   if (genderPrefs) await genderPrefs.ready();
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -1070,8 +1088,13 @@ function currentRoute() {
 
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: string | null = null;
+// The argument of the Studio route last shown: the open session, or the compare pair.
+let shownArg: string | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
+  // Leaving #analyze/<arg> for #analyze (Back) closes the report the argument opened.
+  const leavingReport = route === 'analyze' && !arg && shownRoute === 'analyze' && shownArg !== null;
+  shownArg = route === 'analyze' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup import in
   // Settings, a Practice save, a Home upload) appear without a page reload.
@@ -1104,9 +1127,11 @@ function applyRoute(route: string, arg: string | null = null) {
     }
   } else {
     const toreDown = exitCompare();
-    if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
+    if (leavingReport) {
+      closeSession();
+    } else if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
       hideResults();
-      emptyState.style.display = '';
+      showEmptyState(true);
     }
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
@@ -1195,7 +1220,7 @@ async function openCompare(aId: string, bId: string) {
   audio.pause();
   hideResults();
   compareState = { aId, bId };
-  emptyState.style.display = 'none';
+  showEmptyState(false);
   if (studioLibrary) studioLibrary.setActive(null);
   setStatus('Loading compare…');
 
@@ -1207,7 +1232,7 @@ async function openCompare(aId: string, bId: string) {
   } catch (err) {
     if (loadToken !== studioLoadGeneration) return; // superseded
     compareState = null;
-    emptyState.style.display = '';
+    showEmptyState(true);
     setStatus('Failed to open compare: ' + errorMessage(err), true);
     return;
   }
@@ -1215,7 +1240,7 @@ async function openCompare(aId: string, bId: string) {
 
   if (!compare) {
     compareState = null;
-    emptyState.style.display = '';
+    showEmptyState(true);
     setStatus('Compare view unavailable.', true);
     return;
   }
@@ -1224,7 +1249,7 @@ async function openCompare(aId: string, bId: string) {
   const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
   if (failed) {
     for (const artifact of artifacts) artifact?.release();
-    if (loadToken === studioLoadGeneration) {compareState = null; emptyState.style.display = ''; setStatus('Failed to load compare audio: ' + errorMessage(failed.reason), true);}
+    if (loadToken === studioLoadGeneration) {compareState = null; showEmptyState(true); setStatus('Failed to load compare audio: ' + errorMessage(failed.reason), true);}
     return;
   }
   if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
@@ -1239,6 +1264,10 @@ async function openCompare(aId: string, bId: string) {
       applyRoute('analyze', null); // replaceState fires no hashchange
     },
   });
+  // On phones the library page, and the Compare button with it, is hidden now.
+  if (phoneLayout?.matches && document.activeElement === document.body) {
+    element<HTMLElement>('studio-compare').querySelector('button')?.focus();
+  }
   setStatus('Comparing takes.');
 }
 
@@ -1282,6 +1311,38 @@ function setStatus(msg: string, isError = false) {
 function showLoading(show: boolean) {
   if (!show) studioStatus.setCancellable(false);
   loadingBar.classList.toggle('hidden', !show);
+}
+
+/** Shows or hides the detail pane's empty state; a hidden empty state means a report shows. */
+function showEmptyState(visible: boolean, sessionId: string | null = null) {
+  emptyState.style.display = visible ? '' : 'none';
+  setStudioPage(visible ? 'library' : 'report', sessionId);
+}
+
+/**
+ * Below the sm breakpoint Studio is two pages (#677), and app.css hides the one not shown.
+ * Returning to the library restores its scroll position from before the row was opened and
+ * focuses `sessionId`'s row.
+ */
+function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
+  if (dashboard.dataset.studioPage === page) return;
+  dashboard.dataset.studioPage = page;
+  const opened = page === 'report' && libraryReturn?.arg === shownArg ? libraryReturn : null;
+  libraryReturn = null;
+  if (!phoneLayout?.matches || !isAnalyzerActive()) {
+    returnScrollY = null;
+    return;
+  }
+  if (page === 'report') {
+    returnScrollY = opened ? opened.scrollY : null;
+    window.scrollTo(0, 0);
+    // The opened row is hidden now; move focus to Back.
+    if (opened && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
+    return;
+  }
+  window.scrollTo(0, returnScrollY ?? 0);
+  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: returnScrollY !== null});
+  returnScrollY = null;
 }
 
 function hideResults() {

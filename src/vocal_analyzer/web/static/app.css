@@ -1801,6 +1801,38 @@ footer {
   }
 }
 
+/* Phones: Studio is two pages (#677). app.ts sets data-studio-page from the
+   detail pane: the library page while the pane shows its empty state, the
+   report page while it shows a recording or a compare. The library page puts
+   the upload intro first and lets the list scroll with the page, so Back can
+   restore the page's scroll position; the report page drops the library and
+   the player bar's Back returns to it. Collapsing the rail is a split-view
+   control, so it is not offered here. */
+@media (max-width: 639px) {
+  #analyzer-view .dashboard[data-studio-page="library"] {
+    display: flex;
+    flex-direction: column;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main {
+    order: -1;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .studio-library {
+    max-height: none;
+    overflow-y: visible;
+    border-bottom: 0;
+  }
+  #analyzer-view .dashboard[data-studio-page="report"] .studio-library {
+    display: none;
+  }
+  #analyzer-view .studio-library:not(.collapsed) .lib-collapse {
+    display: none;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .empty-state {
+    margin: 1.25rem 0 0;
+    padding: 1.5rem 1.25rem;
+  }
+}
+
 .lib-collapse {
   width: 1.75rem;
   height: 1.75rem;

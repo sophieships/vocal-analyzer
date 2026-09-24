@@ -360,6 +360,17 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     if (changed) syncCompareSlot();
   }
 
+  // Focuses a session's row, for returning to the library from its report.
+  function focusRow(sessionId: string, options?: FocusOptions) {
+    if (!host) return;
+    var rows = host.querySelectorAll<HTMLElement>(".lib-row");
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-session-id") !== sessionId) continue;
+      rows[i].querySelector<HTMLElement>(".lib-row-main")?.focus(options);
+      return;
+    }
+  }
+
   export const studioLibrary = {
     init: function (callbacks: LibraryCallbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
@@ -374,4 +385,5 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     removeErrored: removeErrored,
     setErroredBusy: setErroredBusy,
     setActive: setActive,
+    focusRow: focusRow,
   };

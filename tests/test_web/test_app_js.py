@@ -302,6 +302,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
         const emptyState = elements['empty-state'];
+        function showEmptyState(visible) {{ emptyState.style.display = visible ? '' : 'none'; }}
         const transportMeta = createElement('transport-meta');
         const playBtn = {{ innerHTML: '' }};
         const statusMessages = [];
