@@ -230,7 +230,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
           el("div", { class: "studio-verdict-copy", children: [
             verdictHeadline(metrics, result.targets),
             verdictSubline(metrics, result.targets),
-            el("div", { class: "grid grid-cols-3 gap-x-4 mt-6 max-w-md", children: keyCells }),
+            el("div", { class: "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
           ] }),
           el("div", { children: [
             el("div", { class: "flex items-center justify-between mb-7 gap-3", children: [
