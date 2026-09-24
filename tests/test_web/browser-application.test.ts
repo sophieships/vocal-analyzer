@@ -369,7 +369,7 @@ test('session list carries the method versions Python resolved for each headline
   app.dispose(); context.store.close();
 });
 
-test('targets resolve without the analysis runtime; exercises are built from the saved reports', async () => {
+test('targets resolve without the analysis runtime; exercises need it only once recordings exist', async () => {
   const {context} = await setup();
   const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
   const runtimeReports: number[] = [];
@@ -380,6 +380,7 @@ test('targets resolve without the analysis runtime; exercises are built from the
   const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions};
   assert.deepEqual(await app.getTargets(), expected);
   assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
+  assert.deepEqual(await app.getExercises(), catalog.exercises);
   assert.deepEqual(runtimeReports, []);
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');

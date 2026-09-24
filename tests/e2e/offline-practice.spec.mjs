@@ -3,7 +3,7 @@
 // (release-fixture.mjs); the browsers supply a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site } from './releases.mjs';
+import { assembleRelease, site, startPracticeTake } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -14,9 +14,12 @@ test('after the runtime is installed, Practice live capture starts with the netw
   try {
     await page.goto(server.url);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-    // Opening Practice loads its targets, which installs the runtime package.
-    await page.evaluate(() => { location.hash = '#practice'; });
+    // The first take installs the runtime package.
+    await startPracticeTake(page);
+    await expect(page.getByText('Listening…')).toBeVisible();
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
     await server.close();
     // The release's runtime on the network is unreachable: neither the closed server nor the HTTP
     // cache answers. The HTTP cache holds it only if the page loaded the runtime from there.
@@ -34,7 +37,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByText('Take recap')).toBeVisible();
-    await expect(page.getByText(/^0:0[2-9] practiced$/)).toBeVisible();
+    await expect(page.getByText(/^0:0[2-9] practiced · \d+% pitch in band$/)).toBeVisible();
   } finally {
     await server.close();
   }

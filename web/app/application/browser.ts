@@ -189,7 +189,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async getExercises() {
       const ctx = await contextForUse();
-      return ctx.exercises((await ctx.store.listSessions()).slice(0, 100).map(session => session.result));
+      const sessions = await ctx.store.listSessions();
+      // Without saved recordings the library is the catalog's, so the runtime is not needed.
+      if (!sessions.length) return structuredClone(defaults.exercises);
+      return ctx.exercises(sessions.slice(0, 100).map(session => session.result));
     },
     async listSessions() {
       const ctx = await contextForUse();
