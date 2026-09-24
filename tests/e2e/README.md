@@ -52,6 +52,11 @@ report, Back to the library's scroll position and row, and a deep link. It seeds
 importing a backup in Settings and opens reports through a release whose fixture runtime has the
 stand-in Pyodide loader, which presents a saved report unchanged.
 
+`practice-phone.spec.mjs` checks Practice at 375 px: the live gauge is on the first screen while
+idle and while a take runs, one button starts and stops the take, the exercise picker folds away
+while it runs and returns on Stop, and blind mode hides the trace. The take runs on the stand-in
+Pyodide loader and a fake microphone, so WebKit skips it.
+
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
 which jsdom does not compute.
 

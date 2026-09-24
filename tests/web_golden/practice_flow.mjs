@@ -194,7 +194,7 @@ async function boot(options = {}) {
       await drain();
     },
     async startTake() {
-      await ctx.click(hooks.ui.startBtn);
+      await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStarted({});
       await drain();
       return ctx.client;
@@ -210,7 +210,7 @@ async function boot(options = {}) {
       await ctx.startTake();
       await ctx.sing(f0s);
       clock.now += seconds * 1000;
-      await ctx.click(hooks.ui.stopBtn);
+      await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStopped(jobId);
       await drain();
     },
@@ -272,8 +272,10 @@ function snapshot(ctx) {
   const { ui } = ctx;
   return {
     status: text(ui.status),
-    startDisabled: ui.startBtn.disabled,
-    stopDisabled: ui.stopBtn.disabled,
+    // Start and Stop are one button: each counts as disabled unless the
+    // button currently reads it and is enabled.
+    startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
+    stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
     selectDisabled: ui.exerciseSelect.disabled,
     liveDotIdle: ui.liveDot.classList.contains("idle"),
     recapShown: shown(ui.recapPanel),
@@ -327,14 +329,14 @@ const CASES = {
   async start_request_for_picked_exercise() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
-    await ctx.click(ctx.ui.startBtn);
+    await ctx.click(ctx.ui.transportBtn);
     const options = ctx.client.starts[0];
     return { exercise: options.config.exercise, metrics: options.config.enabled_metrics, finalize: options.finalize };
   },
 
   async start_request_for_free_practice() {
     const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.click(ctx.ui.startBtn);
+    await ctx.click(ctx.ui.transportBtn);
     const options = ctx.client.starts[0];
     return {
       hasExercise: "exercise" in options.config,
@@ -346,10 +348,10 @@ const CASES = {
   async startup_window() {
     const ctx = await boot({ bodies: guidedBodies() });
     const idle = snapshot(ctx);
-    await ctx.click(ctx.ui.startBtn);
+    await ctx.click(ctx.ui.transportBtn);
     const starting = snapshot(ctx);
-    ctx.ui.startBtn.disabled = false; // a second click that reaches start()
-    await ctx.click(ctx.ui.startBtn);
+    ctx.ui.transportBtn.disabled = false; // a second click that reaches start()
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStatus("Requesting microphone permission…");
     await drain();
     const preAckStatus = text(ctx.ui.status);
@@ -367,16 +369,29 @@ const CASES = {
     };
   },
 
+  async double_tap_on_start() {
+    const ctx = await boot();
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStarted({});
+    await drain();
+    // The second click of a double click, after a fast started ack.
+    ctx.ui.transportBtn.dispatchEvent(new ctx.window.MouseEvent("click", { bubbles: true, detail: 2 }));
+    await drain();
+    const afterSecondTap = { ...snapshot(ctx), stops: ctx.client.stops };
+    await ctx.click(ctx.ui.transportBtn);
+    return { afterSecondTap, laterStops: ctx.client.stops };
+  },
+
   async stop_and_recap() {
     const ctx = await boot();
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200, 200]);
     ctx.clock.now += 30_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     const finishing = snapshot(ctx);
     ctx.clock.now += 10_000; // the stop round trip
-    ctx.ui.stopBtn.disabled = false; // a second click that reaches stop()
-    await ctx.click(ctx.ui.stopBtn);
+    ctx.ui.transportBtn.disabled = false; // a second click that reaches stop()
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     const { ui } = ctx;
@@ -439,7 +454,7 @@ const CASES = {
         await drain();
         notes.push(text(ctx.ui.savedNoteText));
       }
-      await ctx.click(ctx.ui.startBtn);
+      await ctx.click(ctx.ui.transportBtn);
       const waiting = text(ctx.ui.status);
       ctx.client.cb.onStatus("Requesting microphone...");
       await drain();
@@ -450,11 +465,11 @@ const CASES = {
       ctx.client.cb.onStarted({});
       await drain();
       const started = text(ctx.ui.status);
-      await ctx.click(ctx.ui.stopBtn);
+      await ctx.click(ctx.ui.transportBtn);
       ctx.client.cb.onStopped("job-2");
       await drain();
       await ctx.click(ctx.ui.discardBtn);
-      await ctx.click(ctx.ui.startBtn);
+      await ctx.click(ctx.ui.transportBtn);
       results[environment] = {
         notes, noteAfterDone: text(ctx.ui.savedNoteText), waiting, clientHint, started,
         afterDoneStart: text(ctx.ui.status),
@@ -466,7 +481,7 @@ const CASES = {
     await failing.click(failing.ui.saveBtn);
     failing.watchers[0].onEvent({ type: "error", error: { code: "ENGINE_ERROR", message: "Acoustic worker crashed." } });
     await drain();
-    await failing.click(failing.ui.startBtn);
+    await failing.click(failing.ui.transportBtn);
     results.failed = { note: text(failing.ui.savedNoteText), startStatus: text(failing.ui.status) };
     return results;
   },
@@ -546,7 +561,7 @@ const CASES = {
     });
     await drain();
     ctx.clock.now += 30_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     await ctx.pick("sovte-warmup"); // changed between Stop and Save
@@ -567,7 +582,7 @@ const CASES = {
     });
     await drain();
     ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     return {
@@ -671,7 +686,7 @@ const CASES = {
     };
     for (const [name, deliver] of Object.entries(terminals)) {
       const ctx = await boot();
-      await ctx.click(ctx.ui.startBtn);
+      await ctx.click(ctx.ui.transportBtn);
       await ctx.navigate("home");
       const stops = ctx.client.stops;
       ctx.client.cb.onStarted({}); // a started ack racing the stop
@@ -692,7 +707,7 @@ const CASES = {
     // start promise stays pending until after a newer take is running.
     const firstStart = deferred();
     ctx.startResults.push(firstStart.promise);
-    await ctx.click(ctx.ui.startBtn);
+    await ctx.click(ctx.ui.transportBtn);
     const first = ctx.client;
     await ctx.navigate("home");
     first.cb.onStopped(null);
@@ -707,7 +722,7 @@ const CASES = {
     first.cb.onStatus("Stale status.");
     await drain();
     const afterStale = snapshot(ctx);
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     return {
       afterStale, secondStops: second.stops, clients: ctx.clients.length,
       deletes: ctx.callsOf("deleteSession"),
@@ -841,7 +856,7 @@ const CASES = {
     await ctx.sing([200, 200, 200, 200, 200]);
     const afterSinging = snapshot(ctx);
     ctx.clock.now += 5_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     const recap = snapshot(ctx);
@@ -1065,7 +1080,7 @@ const CASES = {
     const running = { next: ctx.ui.stepNext.disabled, exit: ctx.ui.freePracticeLink.disabled };
     await ctx.sing([180, 180, 180, 180, 180]);
     ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     const recapLocked = {
@@ -1083,7 +1098,7 @@ const CASES = {
     // An empty take (no voiced audio) dismissed with Discard keeps the rung.
     await ctx.startTake();
     ctx.clock.now += 3_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-2");
     await drain();
     const emptySaveShown = shown(ctx.ui.saveBtn);
@@ -1120,7 +1135,7 @@ const CASES = {
     ctx.client.cb.onPacket(silent());
     await drain();
     ctx.clock.now += 5_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
     return {
@@ -1138,7 +1153,7 @@ const CASES = {
     ctx.client.cb.onPacket(silent());
     await drain();
     ctx.clock.now += 5_000;
-    await ctx.click(ctx.ui.stopBtn);
+    await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-2");
     await drain();
     return { recap: snapshot(ctx) };

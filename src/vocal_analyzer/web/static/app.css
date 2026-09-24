@@ -2483,13 +2483,31 @@ body:has(#practice-view:not(.hidden)) > footer {
     border-left: 0;
   }
 }
-/* Phones: Start/Stop leads the stack — with two gauges stacked the transport
-   would otherwise land below the fold, and a Start you must scroll to is a
-   Start that doesn't get pressed. (The hero column is a flex column, so
-   `order` reorders without touching the DOM the recap state machine owns.) */
-/* (The old under-the-rings transport needed a sub-640px `order: -1` reorder
-   here; the transport now lives in the sticky practice bar, which keeps
-   Start above the fold on every viewport without a layout hack.) */
+/* Phones: the live gauge comes first. The bar drops its kicker, the exercise
+   select shares its first row with Start/Stop and the session controls wrap
+   below them; the select and session controls fold away while a take runs
+   (data-take; Stop restores them), and the gauge and feedback pickers sit
+   below the gauges. The bar and the gauge panel are flex containers, so
+   `order` moves items without touching the DOM the recap state machine owns. */
+@media (max-width: 639px) {
+  .practice-bar .kicker {
+    display: none;
+  }
+  .practice-bar .sel {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .practice-bar [data-block="session_plan"] > * {
+    order: 1;
+  }
+  .practice-bar[data-take] .practice-setup {
+    display: none;
+  }
+  .gauge-controls {
+    order: 1;
+    margin: 1.25rem 0 0;
+  }
+}
 
 
 /* ── Settings prototype port ─────────────────────────────────────────────── */

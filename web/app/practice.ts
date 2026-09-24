@@ -48,8 +48,8 @@ interface PracticeState {
   goalProfile?: string; lastSummary?: Recap | null;
 }
 interface PracticeUI {
-  startBtn: HTMLButtonElement;
-  stopBtn: HTMLButtonElement;
+  transportBtn: HTMLButtonElement;
+  transportLabel: HTMLSpanElement;
   status: HTMLSpanElement;
   liveDot: HTMLSpanElement;
   exerciseSelect: HTMLSelectElement;
@@ -818,7 +818,7 @@ function infoIcon() {
   return svg;
 }
 
-// Amber mic glyph for the Start control (prototype) — createElementNS only.
+// Mic glyph for the transport button while it reads Start (prototype).
 function micIcon() {
   var svg = svgEl("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
   svg.appendChild(svgEl("path", {
@@ -832,16 +832,30 @@ function micIcon() {
   return svg;
 }
 
+// Square glyph for the transport button while it reads Stop.
+function stopIcon() {
+  var svg = svgEl("svg", { width: "14", height: "14", viewBox: "0 0 24 24", "aria-hidden": "true" });
+  svg.appendChild(svgEl("rect", { x: "6", y: "6", width: "12", height: "12", rx: "2", fill: "currentColor" }));
+  return svg;
+}
+
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
-  ui.startBtn = el("button", {
-    class: "btn-amber rounded-lg px-4 h-9 text-sm flex items-center gap-2",
+  // One button starts and stops a take, so it never moves; its text (and
+  // with it the accessible name) says what a click does now (syncTransport).
+  // When the server acknowledges quickly, the second click of a double
+  // click on Start lands on Stop, so Stop ignores a click whose detail
+  // (the click count) says it ended a double click.
+  ui.transportLabel = el("span", { text: "Start" });
+  ui.transportBtn = el("button", {
+    class: "btn-amber rounded-lg px-4 h-9 text-sm flex items-center justify-center gap-2",
     attrs: { type: "button" },
-    on: { click: start },
-    children: [micIcon(), el("span", { text: "Start" })],
+    on: { click: function (e) {
+      if (!state.running) start();
+      else if ((e as MouseEvent).detail < 2) stop();
+    } },
+    children: [micIcon(), ui.transportLabel],
   });
-  ui.stopBtn = el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm", text: "Stop", attrs: { type: "button" }, on: { click: stop } });
-  ui.stopBtn.disabled = true;
   ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
   ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
   ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
@@ -965,14 +979,17 @@ function build() {
     // Gauge choice is per-surface customization: persisted as the ring
     // block's fields in preferences.layout.practice (additive, catalog-
     // validated), so it survives reloads like any layout edit.
-    el("div", { class: "w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
+    el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
       el("p", { class: "kicker", text: "Live gauges" }),
       el("div", { class: "flex items-center gap-3 flex-wrap", children: [
         ui.gaugePicker,
         // The two segmented controls sat unlabeled side by side — nothing
         // said which one fades the gauges (prototype labels it "Feedback").
-        el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
-        ui.feedbackControl,
+        // Label and control share a wrapper so they wrap onto a line together.
+        el("div", { class: "flex items-center gap-3", children: [
+          el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
+          ui.feedbackControl,
+        ] }),
       ] }),
     ] }),
     ui.gaugeZone,
@@ -1051,22 +1068,20 @@ function build() {
   var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
 
   // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
-  // on the left; live status + Stop + amber mic Start on the right. The
-  // sticky bar keeps Start above the fold on every viewport — the old
-  // under-the-rings placement needed a mobile reorder hack.
+  // on the left; live status + the Start/Stop button on the right. The
+  // sticky bar keeps the button above the fold on every viewport. On phones
+  // the setup controls fold away while a take runs (data-take, app.css).
   ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
     el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
       el("span", { class: "kicker shrink-0", text: "Live practice" }),
-      ui.exerciseSelect,
-      ui.sessionControls,
+      el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
       el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
         el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
           ui.liveDot,
           ui.status,
           el("span", { class: "hidden sm:inline", children: [ui.levelBarText] }),
         ] }),
-        ui.stopBtn,
-        ui.startBtn,
+        ui.transportBtn,
       ] }),
     ] }),
   ] });
@@ -1568,27 +1583,36 @@ function showRecap() {
   ui.savedNote.style.display = "none";
   ui.recapPanel.style.display = "";
   renderSessionPlan(); // the rail locks while the recap decision pends
-  // The transport stays visible in the sticky bar, but the recap holds ONE
-  // decision (Save / Discard): a Start mid-decision would silently abandon
-  // the unsaved take and strand its held job. Save is the screen's one
-  // primary action until then, so Start drops to secondary.
-  ui.startBtn.disabled = true;
-  ui.startBtn.title = "Save or discard the finished take first";
-  setStartPrimary(false);
-}
-
-function setStartPrimary(primary: boolean) {
-  ui.startBtn.classList.toggle("btn-amber", primary);
-  ui.startBtn.classList.toggle("btn-ghost", !primary);
+  syncTransport();
 }
 
 function showGauges() {
   ui.recapPanel.style.display = "none";
   ui.gaugePanel.style.display = "";
-  ui.startBtn.disabled = state.running || state.starting;
-  ui.startBtn.title = "";
-  setStartPrimary(true);
+  syncTransport();
   renderSessionPlan(); // re-render the rail with the current lock state
+}
+
+// The transport button reads Stop while a take runs and Start otherwise.
+// It is disabled while a take starts up (Start clicked, no server ack yet),
+// while Stop finishes, and while a recap pends: the recap holds ONE decision
+// (Save / Discard), a Start mid-decision would silently abandon the unsaved
+// take and strand its held job, and Save is the screen's one primary action
+// until then, so the button drops to secondary.
+function syncTransport() {
+  var btn = ui.transportBtn;
+  var label = state.running ? "Stop" : "Start";
+  if (ui.transportLabel.textContent !== label) {
+    ui.transportLabel.textContent = label;
+    btn.replaceChild(state.running ? stopIcon() : micIcon(), btn.firstChild as Node);
+  }
+  var recapPending = !state.running && !!state.lastSummary;
+  btn.disabled = state.running ? state.finishing : state.starting || recapPending;
+  btn.title = recapPending ? "Save or discard the finished take first" : "";
+  btn.classList.toggle("btn-amber", !recapPending);
+  btn.classList.toggle("btn-ghost", recapPending);
+  if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
+  else ui.bar.removeAttribute("data-take");
 }
 
 // ── readout updates ────────────────────────────────────────────────────────
@@ -1653,7 +1677,7 @@ function start() {
   // A cancel token can only belong to the startup it cancelled; a fresh
   // take must never inherit one (onStarted would refuse to arm it).
   state.cancelStartup = false;
-  ui.startBtn.disabled = true;
+  syncTransport();
   // Lock the exercise pick with the button: the startup window (mic
   // permission + WS handshake) is seconds long, and a pick landing inside
   // it would relabel a take the server armed for the old exercise.
@@ -1686,7 +1710,7 @@ function start() {
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); ui.startBtn.disabled = true; ui.stopBtn.disabled = false; ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap
@@ -1786,7 +1810,7 @@ function stop() {
   // decision can run the same full analysis an upload gets. Discard deletes
   // the held job; nothing persists without an explicit Save.
   state.finishing = true;
-  ui.stopBtn.disabled = true;
+  syncTransport();
   // Freeze the session length at the click, not after the server round
   // trip, so the recap doesn't inflate by the teardown latency.
   state.stoppedAtMs = Date.now();
@@ -1805,11 +1829,9 @@ function resetTransport(msg: string) {
   // renderLive's guard then holds by invariant, not timing.
   state.live = null;
   ui.liveDot.classList.add("idle");
-  // A recap holds ONE decision (Save / Discard): if a straggling client
-  // callback lands here while one pends, Start must stay locked — a Start
-  // mid-decision would silently abandon the unsaved take (showRecap's
-  // invariant, which this reset must not undo).
-  ui.startBtn.disabled = !!state.lastSummary;
+  // A straggling client callback landing here while a recap pends keeps
+  // Start locked: syncTransport reads state.lastSummary.
+  syncTransport();
   // Failure paths end here without a recap: thaw the frozen bands so the
   // idle gauges follow the profile again. While a recap pends the freeze
   // stays — its cells still narrate the bands the take was scored against
@@ -1819,7 +1841,6 @@ function resetTransport(msg: string) {
     updateBands();
     renderTargetAside();
   }
-  ui.stopBtn.disabled = true;
   ui.exerciseSelect.disabled = false;
   pitchDisplay.reset();
   pitchCenter.reset();
