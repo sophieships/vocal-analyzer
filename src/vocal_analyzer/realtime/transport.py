@@ -6,7 +6,9 @@ import numpy as np
 from vocal_analyzer.realtime.models import RealtimeReasonCode
 
 
-def decode_pcm_frame(frame: bytes, *, channel_count: int) -> tuple[np.ndarray, np.ndarray]:
+def decode_pcm_frame(
+    frame: bytes | memoryview, *, channel_count: int,
+) -> tuple[np.ndarray, np.ndarray]:
     """Decode interleaved little-endian float32 PCM once.
 
     Returns ``(interleaved, mono)``: the interleaved array preserves the source
@@ -35,7 +37,7 @@ def decode_pcm_frame(frame: bytes, *, channel_count: int) -> tuple[np.ndarray, n
     return interleaved, mono
 
 
-def decode_float32_pcm(frame: bytes, *, channel_count: int) -> np.ndarray:
+def decode_float32_pcm(frame: bytes | memoryview, *, channel_count: int) -> np.ndarray:
     """Decode interleaved little-endian float32 PCM and downmix to mono."""
     return decode_pcm_frame(frame, channel_count=channel_count)[1]
 
