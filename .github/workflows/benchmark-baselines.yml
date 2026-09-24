@@ -9,6 +9,13 @@ name: Benchmark Baselines (weekly)
 # workflow runs it (plus sustained-vowel and the public-seed robustness
 # subset) against the blessed baselines in benchmarks/baselines/registry.json.
 #
+# Corridor legs (issue #486): a leg with `corridor: on` runs its suite with the
+# formant-ceiling search enabled and compares against the `<suite>:corridor-on`
+# registry key (BENCHMARKS.md, "Corridor Legs"). The `legs` job drops a
+# corridor-on leg whose key is not in the registry yet and records a notice, so
+# an unblessed leg is skipped instead of failing. A corridor-off leg always runs,
+# and a missing key fails it.
+#
 # Cadence: weekly. The suites are small (gold-standard ~49 entries, mostly
 # generated or small HTTP GETs; sustained-vowel 10; robustness a public-seed
 # subset), so a warm run is a couple of minutes, but the cold gold-standard
@@ -38,7 +45,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  legs:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    env:
+      # Every leg this workflow can run. `baseline_key` is the registry key the
+      # leg compares against: the bare suite name for corridor off, and
+      # `<suite>:corridor-on` for corridor on.
+      LEGS: >-
+        [
+          {"suite": "gold-standard", "subset": "all", "corridor": "off",
+           "baseline_key": "gold-standard"},
+          {"suite": "sustained-vowel", "subset": "all", "corridor": "off",
+           "baseline_key": "sustained-vowel"},
+          {"suite": "sustained-vowel", "subset": "all", "corridor": "on",
+           "baseline_key": "sustained-vowel:corridor-on"},
+          {"suite": "public-seed", "subset": "robustness", "corridor": "off",
+           "baseline_key": "public-seed"}
+        ]
+    steps:
+      - name: Check out the baseline registry
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: benchmarks/baselines/registry.json
+          sparse-checkout-cone-mode: false
+
+      - name: Select legs with a blessed baseline
+        id: select
+        run: |
+          REGISTRY=benchmarks/baselines/registry.json
+          jq -r --slurpfile registry "$REGISTRY" \
+            '.[] | select(.corridor == "on" and (.baseline_key as $k | $registry[0] | has($k) | not))
+             | "::notice title=Benchmark leg skipped::\(.suite) corridor-on has no \(.baseline_key) key in the baseline registry yet."' \
+            <<< "$LEGS"
+          INCLUDE="$(jq -c --slurpfile registry "$REGISTRY" \
+            'map(select(.corridor == "off" or (.baseline_key as $k | $registry[0] | has($k))))' \
+            <<< "$LEGS")"
+          echo "include=$INCLUDE" >> "$GITHUB_OUTPUT"
+
   baseline:
+    needs: legs
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
 
@@ -47,20 +95,12 @@ jobs:
       # independent regression signal.
       fail-fast: false
       matrix:
-        include:
-          - suite: gold-standard
-            subset: all
-            baseline_key: gold-standard
-          - suite: sustained-vowel
-            subset: all
-            baseline_key: sustained-vowel
-          - suite: public-seed
-            subset: robustness
-            baseline_key: public-seed
+        include: ${{ fromJSON(needs.legs.outputs.include) }}
 
     env:
       SUITE: ${{ matrix.suite }}
       SUBSET: ${{ matrix.subset }}
+      CORRIDOR: ${{ matrix.corridor }}
       BASELINE_KEY: ${{ matrix.baseline_key }}
 
     steps:
@@ -109,15 +149,16 @@ jobs:
       # job success, which is what put the PVQD baseline into a cold-download
       # death spiral. GitHub caches are immutable per key, so the save key is
       # scoped to the run id (a stable key would freeze the first — possibly
-      # partial — save forever) and restore takes the newest checkpoint via
-      # prefix match.
+      # partial — save forever) and to the matrix leg (the corridor-off and
+      # corridor-on legs of one suite share a corpus and would race for one
+      # key), and restore takes the newest checkpoint via prefix match.
       - name: Restore corpus archives
         uses: actions/cache/restore@v4
         with:
           path: |
             benchmarks/.cache/downloads
             benchmarks/.cache/corpus
-          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}-${{ strategy.job-index }}
           restore-keys: |
             ${{ runner.os }}-${{ env.CORPUS_KEY }}-
 
@@ -125,7 +166,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: benchmarks/.cache/normalized
-          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}-${{ strategy.job-index }}
           restore-keys: |
             ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-
 
@@ -135,7 +176,7 @@ jobs:
           echo "NORMALIZED_FILES_BEFORE=$(find benchmarks/.cache/normalized -type f 2>/dev/null | wc -l | tr -d ' ')" >> "$GITHUB_ENV"
 
       - name: Run suite
-        run: uv run python -m benchmarks.run --suite "$SUITE" --subset "$SUBSET" --json > run.json
+        run: uv run python -m benchmarks.run --suite "$SUITE" --subset "$SUBSET" --corridor "$CORRIDOR" --json > run.json
 
       - name: Resolve run directory and blessed baseline
         # Assignment-form command substitutions so `set -e` actually aborts
@@ -216,11 +257,11 @@ jobs:
           path: |
             benchmarks/.cache/downloads
             benchmarks/.cache/corpus
-          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ env.CORPUS_KEY }}-${{ github.run_id }}-${{ strategy.job-index }}
 
       - name: Save normalized corpus
         if: always() && env.NORMALIZED_FILES_AFTER != env.NORMALIZED_FILES_BEFORE
         uses: actions/cache/save@v4
         with:
           path: benchmarks/.cache/normalized
-          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}
+          key: ${{ runner.os }}-${{ env.NORMALIZED_KEY }}-${{ github.run_id }}-${{ strategy.job-index }}

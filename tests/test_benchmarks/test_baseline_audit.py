@@ -14,8 +14,8 @@ def _write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
-def _metadata(suite: str, *, dirty: bool = False) -> dict[str, object]:
-    return {
+def _metadata(suite: str, *, dirty: bool = False, corridor: str | None = None) -> dict[str, object]:
+    metadata: dict[str, object] = {
         "artifact_dir": "<artifact-dir>",
         "baseline_version": "v1",
         "environment": {
@@ -34,6 +34,9 @@ def _metadata(suite: str, *, dirty: bool = False) -> dict[str, object]:
         "suite": suite,
         "timestamp": "2026-05-08T19:00:00+00:00",
     }
+    if corridor is not None:
+        metadata["corridor"] = corridor
+    return metadata
 
 
 def _write_bundle(
@@ -42,6 +45,7 @@ def _write_bundle(
     suite: str,
     baseline_name: str,
     dirty: bool = False,
+    corridor: str | None = None,
     comparison_passed: bool = True,
     comparison_failure_count: int = 0,
     comparison_failures: list[object] | None = None,
@@ -55,7 +59,7 @@ def _write_bundle(
 ) -> None:
     bundle = root / baseline_name
     bundle.mkdir(parents=True, exist_ok=True)
-    _write_json(bundle / "metadata.json", _metadata(suite, dirty=dirty))
+    _write_json(bundle / "metadata.json", _metadata(suite, dirty=dirty, corridor=corridor))
     _write_json(
         bundle / "results.json",
         results if results is not None else [{"entry_id": f"{suite}-entry"}],
@@ -143,6 +147,108 @@ def test_audit_registry_baselines_requires_all_release_suites(tmp_path: Path) ->
     _write_bundle(baseline_root, suite="public-seed", baseline_name="public-seed-v1")
 
     with pytest.raises(baseline_audit.BaselineAuditError, match="gold-standard"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def _add_registry_entry(
+    registry_path: Path,
+    baseline_root: Path,
+    key: str,
+    *,
+    suite: str,
+    corridor: str | None,
+) -> None:
+    mapping = json.loads(registry_path.read_text())
+    mapping[key] = f"{suite}-corridor-bundle"
+    _write_registry(registry_path, mapping)
+    _write_bundle(
+        baseline_root,
+        suite=suite,
+        baseline_name=f"{suite}-corridor-bundle",
+        corridor=corridor,
+    )
+
+
+def test_audit_registry_baselines_accepts_a_corridor_on_bundle(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _add_registry_entry(
+        registry_path,
+        baseline_root,
+        "sustained-vowel:corridor-on",
+        suite="sustained-vowel",
+        corridor="on",
+    )
+
+    baseline_audit.audit_registry_baselines(
+        registry_path=registry_path,
+        baseline_root=baseline_root,
+    )
+
+
+@pytest.mark.parametrize("corridor", [None, "off"])
+def test_audit_registry_baselines_rejects_a_corridor_on_key_pinning_a_corridor_off_bundle(
+    tmp_path: Path, corridor: str | None
+) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _add_registry_entry(
+        registry_path,
+        baseline_root,
+        "sustained-vowel:corridor-on",
+        suite="sustained-vowel",
+        corridor=corridor,
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="corridor-off bundle"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_a_bare_key_pinning_a_corridor_on_bundle(
+    tmp_path: Path,
+) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _add_registry_entry(
+        registry_path,
+        baseline_root,
+        "sustained-vowel",
+        suite="sustained-vowel",
+        corridor="on",
+    )
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="corridor-on bundle"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+def test_audit_registry_baselines_rejects_a_missing_corridor_on_bundle(tmp_path: Path) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    mapping = json.loads(registry_path.read_text())
+    mapping["sustained-vowel:corridor-on"] = "sustained-vowel-corridor-on-v1"
+    _write_registry(registry_path, mapping)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="does not exist"):
+        baseline_audit.audit_registry_baselines(
+            registry_path=registry_path,
+            baseline_root=baseline_root,
+        )
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["sustained-vowel:corridor-off", "public-seed:smoke", "klattwerk-typo"],
+)
+def test_audit_registry_baselines_rejects_unknown_registry_keys(tmp_path: Path, key: str) -> None:
+    registry_path, baseline_root = _write_release_bundles(tmp_path)
+    _add_registry_entry(registry_path, baseline_root, key, suite="sustained-vowel", corridor=None)
+
+    with pytest.raises(baseline_audit.BaselineAuditError, match="not a known suite"):
         baseline_audit.audit_registry_baselines(
             registry_path=registry_path,
             baseline_root=baseline_root,

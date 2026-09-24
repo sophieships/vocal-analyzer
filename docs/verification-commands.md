@@ -24,7 +24,7 @@ for GitHub Actions.
 | `.github/workflows/ci.yml` | `make ci` |
 | `.github/workflows/benchmark-smoke.yml` | `make bench-smoke` |
 | `.github/workflows/transcription-smoke.yml` | `make transcription-smoke` |
-| `.github/workflows/benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel` |
+| `.github/workflows/benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `.github/workflows/pvqd-pilot-baseline.yml` (manual dispatch) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 
 The smoke checks may need system `ffmpeg`, matching the GitHub workflows.

@@ -123,6 +123,7 @@ coverage at all and corridor changes showed zero drift (issue #452).
 ```bash
 uv run python -m benchmarks.run --suite sustained-vowel --corridor on
 uv run python -m benchmarks.compare stability --suite sustained-vowel --corridor on
+make bench-compare SUITE=sustained-vowel CORRIDOR=on   # or: make bench-corridor
 ```
 
 Rules for the corridor dimension:
@@ -148,10 +149,16 @@ Rules for the corridor dimension:
   for a subset run.
 - The baseline registry reserves `<suite>:corridor-on` for the corridor-on leg;
   corridor-off keeps the bare suite name, so every pre-existing registry entry
-  and bundle keeps its identity. **Nothing writes that key yet** — no corridor-on
-  baseline is blessed, and `benchmarks/baseline_audit.py` iterates a fixed suite
-  tuple, so a corridor-on entry would currently escape the release audit. Both
-  need wiring before the first corridor-on baseline is pinned.
+  and bundle keeps its identity. `make bench-compare CORRIDOR=on` runs the leg
+  and compares it against that key.
+- `make bench-audit` audits every registry key, not only the four required
+  release keys. It rejects a key that is not a suite name with an optional
+  `:corridor-on` suffix, and a bundle whose `metadata.json` `corridor` does not
+  match its key's suffix.
+- The weekly `benchmark-baselines.yml` workflow has a `sustained-vowel`
+  corridor-on leg that compares against `sustained-vowel:corridor-on`. Until
+  that key is in the registry, the leg is skipped with a notice. Blessing it is
+  #487.
 - Bundles blessed before this leg existed carry no `corridor` field and are read
   as corridor-off. That is correct from the commit that pinned the ceiling
   (`7dbf156`) onward, which covers all four registry-pinned baselines. The six
@@ -325,9 +332,9 @@ directory.
   `metadata.json`, `results.json`, `failures.json`, `comparison.json`,
   `summary.md`, `validation-report.json`, and `validation-report.md`.
 - `make bench-audit` (wrapping `uv run python -m benchmarks.baseline_audit`)
-  validates that registry-pinned release bundles exist, have clean git
-  provenance, contain non-empty results, record a passing comparison, and use
-  `validation-report-v2`.
+  validates that every registry-pinned bundle exists, matches its key's suite
+  and corridor mode, has clean git provenance, contains non-empty results,
+  records a passing comparison, and uses `validation-report-v2`.
 
 ## Performance Benchmarks
 
@@ -528,7 +535,8 @@ gender-classification, or clinical validation claims.
   classifications.
 - `private-local` is workflow-ready but depends on your local manifest and recordings.
 - Hosted CI runs the `public-seed` smoke subset on PRs, and runs
-  `gold-standard`, `sustained-vowel`, and the `public-seed` robustness subset
-  weekly via `.github/workflows/benchmark-baselines.yml`. The network-dependent
+  `gold-standard`, `sustained-vowel` (corridor off, and corridor on once its
+  baseline is blessed), and the `public-seed` robustness subset weekly via
+  `.github/workflows/benchmark-baselines.yml`. The network-dependent
   PVQD fresh-run compare is manual-dispatch only. Local runs remain the primary
   gate.
