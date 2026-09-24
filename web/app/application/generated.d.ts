@@ -620,11 +620,8 @@ export type WorkerEvent =
       generation: number;
       jobId: string;
       requestId: string;
-      result: {
-        exercises: ExerciseLibraryView;
-        targets: Targets2;
-      };
-      type: "practice-result";
+      result: ExerciseLibraryView;
+      type: "exercises-result";
       version: 1;
     }
   | {
@@ -1204,13 +1201,11 @@ export type WorkerRequest =
       version: 1;
     }
   | {
-      config: AppConfigView;
       generation: number;
       jobId: string;
-      preferences: Preferences;
       reports: AnalysisReport[];
       requestId: string;
-      type: "practice";
+      type: "exercises";
       version: 1;
     }
   | {

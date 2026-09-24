@@ -1,4 +1,4 @@
-"""The browser target resolver returns what the analysis runtime's Python resolution returns."""
+"""What the browser answers without the analysis runtime matches what the runtime would return."""
 
 from __future__ import annotations
 
@@ -76,3 +76,9 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert f"# pass {len(cases) + 1}" in completed.stdout, completed.stdout
+
+
+def test_catalog_exercises_are_the_runtime_library_without_recordings():
+    catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
+    runtime_library = json.loads(_browser_entry().exercises_json(json.dumps({"reports": []})))
+    assert runtime_library == catalog["exercises"]

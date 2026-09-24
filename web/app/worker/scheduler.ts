@@ -32,8 +32,7 @@ export interface AnalysisTask {
   modelProvenance?: AnalysisProvenance['models'];
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
-type PracticeTask = Omit<AnalysisTask, 'file' | 'settings'> & { reports: AnalysisReport[] };
-export interface PracticeProjection { targets: Contracts['Targets']; exercises: Contracts['ExerciseLibrary'] }
+type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & { reports: AnalysisReport[] };
 export interface LiveLease {
   /** Exclusive access ends at release; the worker is recreated afterwards. */
   worker: WorkerPort;
@@ -41,9 +40,9 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | PracticeTask;
+  task: AnalysisTask | PresentationTask | ExercisesTask;
   progress?: Progress;
-  resolve: (result: AnalysisReport | PracticeProjection) => void;
+  resolve: (result: AnalysisReport | Contracts['ExerciseLibrary']) => void;
   reject: (error: unknown) => void;
   detach: () => void;
 };
@@ -71,11 +70,11 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  practice(reports: AnalysisReport[], config: Contracts['AppConfig'], preferences: Contracts['Preferences']): Promise<PracticeProjection> {
+  exercises(reports: AnalysisReport[]): Promise<Contracts['ExerciseLibrary']> {
     if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.queue.push({ task: { config, preferences, reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as PracticeProjection), reject, detach: () => {} });
+      this.queue.push({ task: { reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
       void this.pump();
     });
   }
@@ -157,7 +156,7 @@ export class BrowserAnalysisRuntime {
     return this.worker;
   }
 
-  private finish(report?: AnalysisReport | PracticeProjection, error?: unknown): void {
+  private finish(report?: AnalysisReport | Contracts['ExerciseLibrary'], error?: unknown): void {
     const pending = this.active;
     this.active = undefined;
     if (this.worker) {
@@ -211,8 +210,8 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (event.type === 'result' || event.type === 'practice-result') {
-            if ((event.type === 'practice-result') !== ('reports' in pending.task)) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
+          else if (event.type === 'result' || event.type === 'exercises-result') {
+            if ((event.type === 'exercises-result') !== ('reports' in pending.task)) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
             this.finish(event.result);
           }
           else if (event.type === 'cancelled') this.finish(undefined, cancelled());
@@ -237,16 +236,17 @@ export class BrowserAnalysisRuntime {
       };
       const bytes = 'file' in pending.task ? await pending.task.file.arrayBuffer() : undefined;
       if (!current()) return;
-      const { jobId, requestId, generation, preferences, config } = pending.task;
-      const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation, preferences, config } as const;
+      const { jobId, requestId, generation } = pending.task;
+      const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
       const request: WorkerRequest = 'file' in pending.task ? {
-        ...identity, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
+        ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
         audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
         ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
         ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
         ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
-      } : 'report' in pending.task ? { ...identity, type: 'present', report: pending.task.report }
-        : { ...identity, type: 'practice', reports: pending.task.reports };
+      } : 'report' in pending.task
+          ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
+          : { ...identity, type: 'exercises', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,
         manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
     } catch (error) {

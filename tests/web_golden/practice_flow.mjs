@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { IDBFactory } from "fake-indexeddb";
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
@@ -68,8 +69,9 @@ class FakeClient {
 // Boot the shell, replace Practice's collaborators with recording fakes, and
 // navigate to #practice. `options.bodies` overrides boot fetch bodies;
 // `options.pendingPreferences` holds the preferences GET until
-// ctx.resolvePreferences(); `options.ops` overrides individual application
-// operations before Practice activates.
+// ctx.resolvePreferences(); `options.application(M)` returns the application
+// to install; `options.ops` overrides individual application operations
+// before Practice activates.
 async function boot(options = {}) {
   const bodies = defaultBootBodies();
   Object.assign(bodies, options.bodies || {});
@@ -108,6 +110,7 @@ async function boot(options = {}) {
   await drain(8);
 
   const M = window.vaTestModules;
+  if (options.application) M.installApplication(await options.application(M));
   const calls = [];
   const clients = [];
   const record = (op, fn) => (...args) => {
@@ -709,6 +712,39 @@ const CASES = {
       afterStale, secondStops: second.stops, clients: ctx.clients.length,
       deletes: ctx.callsOf("deleteSession"),
     };
+  },
+
+  // The browser build on a device without the analysis runtime: every runtime
+  // operation fails the way an absent runtime does, and is counted.
+  async targets_paint_without_the_runtime() {
+    const runtimeCalls = [];
+    const files = new Map();
+    const ctx = await boot({
+      application: async (M) => {
+        const absent = (name) => async () => {
+          runtimeCalls.push(name);
+          throw new M.ApplicationError("RUNTIME_NOT_DOWNLOADED", "The analysis runtime is not downloaded.");
+        };
+        return M.createBrowserApplication({
+          store: await M.openBrowserStore({
+            indexedDB: new IDBFactory(), channel: null, locks: null,
+            blobs: {
+              async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
+              async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+            },
+          }),
+          identity: { id: "absent-runtime", version: "1" },
+          runtime: { analyze: absent("analyze"), presentReport: absent("presentReport"), cancel() {}, dispose() {} },
+          exercises: absent("exercises"),
+        });
+      },
+    });
+    await drain();
+    const practice = { targetText: text(ctx.ui.targetText), resTargetText: text(ctx.ui.resTargetText),
+      exercises: ctx.ui.exerciseSelect.options.length - 1 };
+    await ctx.navigate("home");
+    await drain();
+    return { practice, homeTargets: ctx.M.homeTestHooks.state.targets, runtimeCalls };
   },
 
   async loader_holds_until_targets_settle() {

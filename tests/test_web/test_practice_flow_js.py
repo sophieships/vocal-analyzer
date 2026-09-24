@@ -453,6 +453,20 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
 # ── target bands ───────────────────────────────────────────────────────────
 
 
+def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
+    case = flow["targets_paint_without_the_runtime"]
+    catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
+    goal = catalog["config"]["goal_profile"]
+    bands = next(p for p in catalog["profiles"]["profiles"] if p["key"] == goal)["target_bands"]
+
+    pitch, resonance = bands["pitch"], bands["resonance"]
+    assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
+    assert case["practice"]["resTargetText"] == f"{resonance['low']}\u2013{resonance['high']} Hz"
+    assert case["practice"]["exercises"] == len(catalog["exercises"]["items"])
+    assert case["homeTargets"] == bands
+    assert case["runtimeCalls"] == []
+
+
 def test_the_loader_holds_until_targets_settle_and_revisits_skip_it(flow) -> None:
     case = flow["loader_holds_until_targets_settle"]
     holding = case["holding"]

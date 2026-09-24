@@ -272,6 +272,7 @@ async function render(scenario) {
     capabilities: scenario.capabilities,
   };
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
+  if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
   localPrefs.surface_display = {studio: {gender_coding: 'off'}};
   const globalCalls = [];
   let notifications = 0;
@@ -386,6 +387,8 @@ async function render(scenario) {
     saveDisabled: saveBtn.disabled,
     bandLabels: Array.from(window.document.querySelectorAll('.set-label'))
       .map((node) => node.textContent),
+    bandInputs: Object.fromEntries(Array.from(window.document.querySelectorAll('input.num'))
+      .map((input) => [input.getAttribute('aria-label'), input.value])),
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
     })),
@@ -414,6 +417,12 @@ _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": F
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
 
 _DOM_SCENARIOS = {
+    # Saved overrides written by another client: one sets a single bound, one is inverted.
+    "partial_band_overrides": {
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "target_overrides": {"pitch": {"low": 170}, "resonance": {"low": 1400, "high": 1200}},
+    },
     "browser": {
         "environment": "browser",
         "capabilities": _TRANSCRIPTION_NONE,
@@ -633,6 +642,19 @@ def test_settings_renders_profile_backed_expressiveness_editor(
     rendered = backend_selector["old_server_no_capabilities"]
 
     assert "Expressiveness (pitch variation)" in rendered["bandLabels"]
+
+
+def test_settings_edits_the_band_practice_scores_against(
+    backend_selector: dict[str, dict],
+) -> None:
+    """A saved bound replaces the profile's on its own, and an inverted override
+    is ignored, the same as the targets Practice and Home resolve."""
+    inputs = backend_selector["partial_band_overrides"]["bandInputs"]
+    pitch = [value for label, value in inputs.items() if label.startswith("Speaking pitch")]
+    resonance = [value for label, value in inputs.items() if label.startswith("Resonance")]
+
+    assert pitch == ["170", "255"]
+    assert resonance == ["1175", "1300"]
 
 
 def test_auto_disabled_only_when_no_backend_installed(

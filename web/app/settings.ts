@@ -10,6 +10,7 @@ import { createPackageControls } from './packages/controls';
 import { PackageDamagedError } from './packages/installer';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
+import { effectiveBand } from './application/targets';
 
 const view = document.getElementById('settings-view')!;
 type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
@@ -148,14 +149,13 @@ function profileDefaults(key: string) {
   return out;
 }
 
-// Edited bands = the override (if complete) else the profile default, for each
-// metric the profile targets.
+// Edited bands start as the band Practice scores against, for each metric the
+// profile targets.
 function initBands() {
   var defs = profileDefaults(state.profileKey);
   state.bands = {};
   Object.keys(defs).forEach(function (m) {
-    const band = L.effectiveBand(defs[m], state.overrides[m]);
-    if (band?.low != null && band.high != null) state.bands[m] = {low: band.low, high: band.high};
+    state.bands[m] = effectiveBand(defs[m], state.overrides[m]);
   });
 }
 

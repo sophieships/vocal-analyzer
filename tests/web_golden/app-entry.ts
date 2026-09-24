@@ -3,6 +3,8 @@ export {home, homeTestHooks} from '../../web/app/home';
 export {practice, practiceTestHooks} from '../../web/app/practice';
 export {app, renderResultPayload} from '../../web/app/studio/app';
 export {application, installApplication} from '../../web/app/application/bootstrap';
+export {createBrowserApplication} from '../../web/app/application/browser';
+export {openBrowserStore} from '../../web/app/storage/store';
 export {ApplicationError} from '../../web/app/application/contracts';
 export {prefs} from '../../web/app/prefs';
 export {realtimeClient} from '../../web/app/realtime-client';

@@ -42,7 +42,14 @@ export async function openInstalledApplication(page, url) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
-export const openPractice = page => page.evaluate(() => { location.hash = '#practice'; });
+// Starting a Practice take is the first action that needs the runtime: it installs the release's
+// runtime package and leases it for the take. Needs a browser with a fake microphone.
+export async function startPracticeTake(page) {
+  await page.evaluate(() => { location.hash = '#practice'; });
+  const start = page.getByRole('button', { name: 'Start' });
+  await expect(start).toBeEnabled();
+  await start.click();
+}
 
 // The SHA-256 of the runtime manifest that the worker serves from the installed package, or
 // null while the package is not installed.

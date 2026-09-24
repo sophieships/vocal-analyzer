@@ -103,15 +103,6 @@ export function diffOverrides(defaults: Record<string, OptionalBand | null | und
   return patch;
 }
 
-// The band to display for a metric: the override if it carries both bounds,
-// otherwise the profile default. Null when neither is available.
-export function effectiveBand(defaultBand: OptionalBand | null | undefined, override: OptionalBand | null | undefined) {
-  if (override && isNum(override.low) && isNum(override.high)) {
-    return { low: override.low, high: override.high };
-  }
-  return defaultBand ? { low: defaultBand.low, high: defaultBand.high } : null;
-}
-
 // Shown next to a whisper-backend option the server reports as not installed.
 export const BACKEND_MISSING_ANNOTATION = "not installed";
 
