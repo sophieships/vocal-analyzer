@@ -345,6 +345,69 @@ const CASES = {
     };
   },
 
+  // A device reports the runtime download it would need; Start asks before
+  // a take can begin, and asks no more once the user agreed.
+  async runtime_download_disclosure() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const sizes = [];
+    ctx.M.installDevice({ runtimeDownloadSize: async () => { sizes.push(1); return 22_400_000; } });
+    const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
+    const button = (label) => [...notice().querySelectorAll("button")].find((b) => b.textContent === label);
+    await ctx.click(ctx.ui.transportBtn);
+    const asked = {
+      text: notice().textContent,
+      focused: doc.activeElement.textContent,
+      clients: ctx.clients.length,
+    };
+    await ctx.click(button("Not now"));
+    const declined = { notice: notice() !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(button("Download and start"));
+    const agreed = { notice: notice() !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
+    ctx.client.cb.onStopped(null);
+    await drain();
+    // The download is still running (the size is unchanged), but the user already agreed.
+    await ctx.click(ctx.ui.transportBtn);
+    return { asked, declined, agreed, again: { notice: notice() !== null, clients: ctx.clients.length }, checks: sizes.length };
+  },
+
+  // A question left open in Practice does not hide Home's: an upload there
+  // shows its own notice, and agreeing there answers both.
+  async runtime_download_asked_on_two_pages() {
+    const ctx = await boot({ ops: { startAnalysis: () => Promise.resolve({ job_id: "job-upload" }) } });
+    const doc = ctx.window.document;
+    ctx.M.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
+    const notices = () => [...doc.querySelectorAll('[aria-label="Analysis runtime download"]')];
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
+    const practiceNotices = notices().length;
+    await ctx.navigate("home");
+    const input = doc.querySelector('#home-view [data-block="hero"] input[type="file"]');
+    const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new ctx.window.Event("change"));
+    await drain();
+    const homeNotice = notices().find((n) => doc.getElementById("home-view").contains(n));
+    const beforeAgree = { notices: notices().length, homeShown: shown(homeNotice), uploads: ctx.callsOf("startAnalysis").length };
+    await ctx.click([...homeNotice.querySelectorAll("button")].find((b) => b.textContent === "Download and analyze"));
+    return {
+      practiceNotices, beforeAgree,
+      after: { notices: notices().length, uploads: ctx.callsOf("startAnalysis").length, clients: ctx.clients.length },
+    };
+  },
+
+  // An installed runtime needs no download, so Start begins the take at once.
+  async installed_runtime_starts_without_asking() {
+    const ctx = await boot();
+    ctx.M.installDevice({ runtimeDownloadSize: async () => 0 });
+    await ctx.click(ctx.ui.transportBtn);
+    return {
+      notice: ctx.window.document.querySelector('[aria-label="Analysis runtime download"]') !== null,
+      clients: ctx.clients.length,
+    };
+  },
+
   async startup_window() {
     const ctx = await boot({ bodies: guidedBodies() });
     const idle = snapshot(ctx);

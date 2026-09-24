@@ -882,12 +882,12 @@ def test_home_revisit_repaints_after_a_resonance_unit_change(
 def test_home_shows_only_a_loading_state_until_preferences_answer(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """Until the preferences read answers, Home shows a labelled loading
-    status and none of its content."""
+    """Until the preferences read answers, Home shows the outline of its
+    sections as a labelled, busy loading status, and none of its content."""
     dom = _render(rendered_scenarios, "home_loading.json")
     assert 'aria-label="Loading your progress"' in dom
     assert 'role="status"' in dom
-    assert "Loading…" in dom
+    assert 'aria-busy="true"' in dom
     assert "data-block=" not in dom
 
 

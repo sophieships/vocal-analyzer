@@ -82,6 +82,8 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return left.byteLength === right.byteLength && left.every((value, index) => value === right[index]);
 }
 
+const sizeOf = (assets: Asset[]) => assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
+
 function mime(path: string): string {
   if (/\.m?js$/.test(path)) return 'text/javascript';
   if (path.endsWith('.wasm')) return 'application/wasm';
@@ -194,33 +196,52 @@ export class PackageInstaller {
     }
   }
 
-  async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
-    const required = ['cache-storage', 'crypto-subtle', 'web-locks'];
-    if (required.some(name => !this.environment.capabilities.has(name))) throw new Error('Package installation requires secure browser storage and Web Locks');
-    options.signal?.throwIfAborted();
-    if (options.packageId) {
-      const cached = await this.reusable(options.packageId);
-      if (cached && (!options.expectedManifestSha256 || cached.manifestSha256 === options.expectedManifestSha256)) {
-        const totalBytes = packageAssets(cached.manifest).reduce((sum, asset) => sum + asset.size_bytes, 0);
-        options.onProgress?.({ state: 'installed', id: cached.id, receivedBytes: totalBytes, totalBytes });
-        return cached;
-      }
-    }
-    const remote = new URL(manifestUrl, this.environment.origin).href;
+  /** The installed package that `install` with these options returns without downloading. */
+  private async installedMatch(options: InstallOptions): Promise<InstalledPackage | null> {
+    if (!options.packageId) return null;
+    const cached = await this.reusable(options.packageId);
+    return cached && (!options.expectedManifestSha256 || cached.manifestSha256 === options.expectedManifestSha256) ? cached : null;
+  }
+
+  private async fetchManifest(remote: string, options: InstallOptions): Promise<{ manifestBytes: Uint8Array<ArrayBuffer>; manifest: PackageManifest }> {
     const response = await fetch(remote, { signal: options.signal, cache: 'no-store' });
     if (!response.ok) throw new Error(`Package manifest download failed (${response.status})`);
     const manifestBytes = new Uint8Array(await response.arrayBuffer());
     if (options.expectedManifestSha256) {
       await verifyAsset(manifestBytes, { path: 'manifest.json', sha256: options.expectedManifestSha256, size_bytes: manifestBytes.byteLength });
     }
-    const manifest = parsePackageManifest(JSON.parse(new TextDecoder().decode(manifestBytes)));
+    return { manifestBytes, manifest: parsePackageManifest(JSON.parse(new TextDecoder().decode(manifestBytes))) };
+  }
+
+  /**
+   * The bytes that `install` with the same arguments would download: 0 when the package is
+   * installed, otherwise the size of its assets, read from its manifest. Downloads only the manifest.
+   */
+  async downloadSize(manifestUrl: string, options: Pick<InstallOptions, 'packageId' | 'expectedManifestSha256' | 'signal'> = {}): Promise<number> {
+    if (await this.installedMatch(options)) return 0;
+    const { manifest } = await this.fetchManifest(new URL(manifestUrl, this.environment.origin).href, options);
+    return sizeOf(packageAssets(manifest));
+  }
+
+  async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
+    const required = ['cache-storage', 'crypto-subtle', 'web-locks'];
+    if (required.some(name => !this.environment.capabilities.has(name))) throw new Error('Package installation requires secure browser storage and Web Locks');
+    options.signal?.throwIfAborted();
+    const cached = await this.installedMatch(options);
+    if (cached) {
+      const totalBytes = sizeOf(packageAssets(cached.manifest));
+      options.onProgress?.({ state: 'installed', id: cached.id, receivedBytes: totalBytes, totalBytes });
+      return cached;
+    }
+    const remote = new URL(manifestUrl, this.environment.origin).href;
+    const { manifestBytes, manifest } = await this.fetchManifest(remote, options);
     for (const name of manifest.required_capabilities ?? []) {
       if (!this.environment.capabilities.has(name)) throw new Error(`Package requires ${name}`);
     }
     const id = packageId(manifest);
     if (options.packageId && id !== options.packageId) throw new Error('Package manifest identity does not match the release');
     const assets = packageAssets(manifest);
-    const totalBytes = assets.reduce((sum, asset) => sum + asset.size_bytes, 0);
+    const totalBytes = sizeOf(assets);
     let receivedBytes = 0;
     const publish = (state: InstallState, extra: Partial<InstallProgress> = {}) => options.onProgress?.({ state, id, receivedBytes, totalBytes, ...extra });
     const reuse = async () => {

@@ -76,6 +76,21 @@ test('verified install is readable offline and removal preserves unrelated user 
   assert.equal(await env.caches.has('user-session-sentinel'), true);
 });
 
+test('the download size comes from the manifest alone, and is 0 once the package is installed', async t => {
+  server(t);
+  const requested: string[] = [];
+  const serve = globalThis.fetch;
+  globalThis.fetch = async (input, init) => { requested.push(new URL(String(input)).pathname); return serve(input, init); };
+  const installer = new PackageInstaller(environment());
+  const options = { packageId: 'voice-model@1' };
+  assert.equal(await installer.downloadSize(remote, options), contents.byteLength);
+  assert.deepEqual(requested, ['/models/manifest.json']);
+  await installer.install(remote, options);
+  requested.length = 0;
+  assert.equal(await installer.downloadSize(remote, options), 0);
+  assert.deepEqual(requested, []);
+});
+
 test('a page hashes an installed package once; its later acquires compare the manifest only', async t => {
   server(t);
   const env = environment();

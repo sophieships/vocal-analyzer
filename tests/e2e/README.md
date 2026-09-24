@@ -27,12 +27,17 @@ through launch options; WebKit is skipped for the reason below.
 renderer through the DevTools protocol, and checks that the next page offers the take and
 removes it once it is downloaded and removed. It runs only in Chromium, which has that protocol.
 
+`runtime-on-demand.spec.mjs` opens Home and Practice in a new profile and checks that no runtime
+file is requested, that Start shows the download with the size from the runtime manifest while
+only the manifest has been requested, and that the runtime downloads once the user agrees.
+
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
-deployment replaces a site. Opening Practice installs the release's fixture runtime
-through the application. Playwright's WebKit cannot run those tests: its ephemeral
-contexts have no origin private file system for the application's store, and its
-persistent contexts drop the page's Cache Storage writes. The hard reload test runs only
+deployment replaces a site. Starting a Practice take installs the release's fixture runtime
+through the application once the test agrees to the download (`startPracticeTake`).
+Playwright's WebKit cannot run those tests: its ephemeral contexts have no origin private
+file system for the application's store, and its persistent contexts drop the page's Cache
+Storage writes. The hard reload test runs only
 in Chromium, through the DevTools protocol.
 
 Each test gets a new browser context, so the service worker installs from scratch. A test

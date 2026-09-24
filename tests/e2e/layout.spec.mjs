@@ -4,7 +4,7 @@
 // against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the phone layout tests below needs a fake microphone.
@@ -86,6 +86,7 @@ test('at phone width a running analysis shows its status and Cancel, and the rai
     void navigator.locks.request(name, () => { granted(); return new Promise(() => {}); });
   }), `vocal-package:${runtimeId}`);
   await page.locator('#file-input').setInputFiles(silentWav());
+  await page.getByRole('button', { name: 'Download and analyze' }).click();
   const status = page.locator('#status-text');
   await expect(status).toHaveText('Analyzing the recording…');
   const cancel = page.getByRole('button', { name: 'Cancel analysis' });
@@ -172,7 +173,9 @@ test.describe('phone layout of every route', () => {
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
-    await expect(page.getByText('Listening…')).toBeVisible();
+    const listening = page.getByText('Listening…');
+    await agreeToRuntimeDownload(page, 'start', listening);
+    await expect(listening).toBeVisible();
   }
 
   const routes = [

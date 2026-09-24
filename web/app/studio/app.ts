@@ -22,6 +22,8 @@ import {errorMessage, triggerDownload} from '../dom-helpers';
 import {readViewState, writeViewState} from '../view-storage';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
+import {confirmRuntimeDownload} from '../runtime-consent';
+import {audioPrivacy} from '../audio-privacy';
 import {ApplicationError} from '../application/contracts';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -41,10 +43,12 @@ let studioLoadGeneration = 0;
 
 const uploadBtn = element<HTMLButtonElement>('upload-btn');
 const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
+element<HTMLElement>('audio-privacy').textContent = audioPrivacy();
 const fileInput = element<HTMLInputElement>('file-input');
 const loadingBar = element<HTMLElement>('loading-bar');
+const studioStatusRegion = element<HTMLElement>('studio-status');
 const studioStatus = createStudioStatus({
-  region: element<HTMLElement>('studio-status'),
+  region: studioStatusRegion,
   text: element<HTMLElement>('status-text'),
   retry: element<HTMLButtonElement>('status-retry-btn'),
   cancel: element<HTMLButtonElement>('cancel-analysis-btn'),
@@ -557,6 +561,7 @@ async function downloadSessionAudio(sessionId: string, filename?: string) {
 }
 
 async function rerunSession(sessionId: string) {
+  if (!await runtimeAgreed('re-run')) return;
   setStatus('Re-running analysis...');
   showLoading(true);
   hideResults();
@@ -625,6 +630,7 @@ const retriesInFlight = new Set();
 async function retryErroredJob(jobId: string) {
   if (retriesInFlight.has(jobId)) return;
   retriesInFlight.add(jobId);
+  if (!await runtimeAgreed('retry')) { retriesInFlight.delete(jobId); return; }
   if (studioLibrary) {
     studioLibrary.setErroredBusy(jobId, true);
   }
@@ -696,12 +702,27 @@ document.addEventListener('drop', (e) => {
   if (e.dataTransfer?.files.length) handleFile(e.dataTransfer.files[0]);
 });
 
+// The first analysis on a device downloads the analysis runtime, so an upload,
+// a re-run or a retry asks first. False when the user declined or the check failed.
+async function runtimeAgreed(verb: string) {
+  try {
+    return await confirmRuntimeDownload('studio', notice => { studioStatusRegion.after(notice); }, verb);
+  } catch (err) {
+    setStatus('The analysis runtime could not be checked: ' + errorMessage(err), true);
+    return false;
+  }
+}
+
 async function handleFile(file: File) {
   const ext = file.name.split('.').pop()!.toLowerCase();
   if (!['wav', 'mp3', 'aiff', 'aif'].includes(ext)) {
     setStatus('Unsupported format. Use WAV, MP3, or AIFF.', true);
     return;
   }
+
+  // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
+  if (shownRoute !== 'analyze') navigate('analyze');
+  if (!await runtimeAgreed('analyze')) return;
 
   // An upload replaces the open recording, so the route drops its session first.
   closeSession();
