@@ -16,7 +16,7 @@ import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { recordingFile } from '../../web/app/worker/live-capture';
-import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
+import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 const report = validate('AnalysisReport', {
@@ -109,16 +109,27 @@ test('saving a recording asks for persistent storage, and a refused request keep
   app.dispose(); context.store.close();
 });
 
-test('a recording longer than the analysis cap is reported and refused before it is stored', async () => {
+test('a recording longer than the analysis cap is reported and refused before it is stored, or its beginning analyzed when the person agrees', async () => {
   const {context} = await setup();
+  const analyzed: number[] = [];
+  context.runtime.analyze = async task => { analyzed.push((await audioDurationSeconds(task.file))!); return report; };
   const app = createBrowserApplication(context);
   const rate = 8000;
   const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate);
   assert.equal((await app.getCapabilities()).analysisMaxSeconds, ANALYSIS_MAX_SECONDS);
+
   await assert.rejects(app.startAnalysis(long, {}), (error: ApplicationError) =>
     error.code === 'AUDIO_TOO_LONG' && /2 min 30 s long.*up to 2 minutes/.test(error.message));
   await assert.rejects(app.finalizeRecording(long, {}, 'hold'), {code: 'AUDIO_TOO_LONG'});
+  const questions: string[] = [];
+  assert.equal(await startAnalysisWithinCap(app, long, {}, message => { questions.push(message); return false; }), null);
   assert.deepEqual(await context.store.listJobs(), []);
+  assert.match(questions[0], /Analyze the first 2 minutes\?/);
+
+  const accepted = await startAnalysisWithinCap(app, long, {}, () => true);
+  assert.equal(await terminal(app, accepted!.job_id), 'done');
+  assert.deepEqual(analyzed, [ANALYSIS_MAX_SECONDS]);
+  assert.equal(await audioDurationSeconds(await context.store.sessionAudio(accepted!.job_id)), ANALYSIS_MAX_SECONDS);
 
   // A take that reaches the cap exactly is kept whole.
   const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate);

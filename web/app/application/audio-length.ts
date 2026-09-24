@@ -1,4 +1,5 @@
 import { ApplicationError } from './contracts';
+import type { Contracts } from './contracts';
 
 /**
  * The longest recording the browser analyzes, in decoded seconds. Analysis memory grows with the
@@ -28,6 +29,23 @@ export async function checkAnalysisLength(file: Blob): Promise<void> {
   throw new ApplicationError('AUDIO_TOO_LONG',
     `This recording is ${durationText(seconds)} long. The browser analyzes up to ${durationText(ANALYSIS_MAX_SECONDS)} of audio.`,
     undefined, { duration_seconds: seconds, max_seconds: ANALYSIS_MAX_SECONDS });
+}
+
+/**
+ * Starts an analysis, and when the recording is longer than the application analyzes, asks
+ * whether to analyze its beginning instead. Resolves null when the person declines.
+ */
+export async function startAnalysisWithinCap(
+  application: { startAnalysis(file: File, settings: Contracts['AnalysisSettings']): Promise<Contracts['JobAccepted']> },
+  file: File, settings: Contracts['AnalysisSettings'], ask: (message: string) => boolean,
+): Promise<Contracts['JobAccepted'] | null> {
+  try {
+    return await application.startAnalysis(file, settings);
+  } catch (error) {
+    if (!(error instanceof ApplicationError) || error.code !== 'AUDIO_TOO_LONG') throw error;
+    if (!ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
+    return application.startAnalysis(await firstSeconds(file, ANALYSIS_MAX_SECONDS), settings);
+  }
 }
 
 // Reads byte ranges of a Blob through a 1 MiB window, so walking a long MP3 frame by frame
