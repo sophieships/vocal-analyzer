@@ -1,4 +1,5 @@
 import { ApplicationError } from '../application/contracts';
+import { mappedError } from './errors';
 import { parseRuntimeManifest, fetchVerifiedAsset } from '../packages/manifest';
 import type { Asset } from '../packages/manifest';
 
@@ -17,6 +18,7 @@ export interface Pyodide {
   toPy(value: unknown): PyProxy;
 }
 let runtime: Promise<Pyodide> | undefined;
+
 let runtimeIdentity: string | undefined;
 let applicationSha256: string | undefined;
 
@@ -24,7 +26,13 @@ export function getRuntime(manifestUrl: string, expectedApplicationSha256?: stri
   const identity = `${manifestUrl}#${expectedApplicationSha256 ?? ''}`;
   if (runtimeIdentity && runtimeIdentity !== identity) throw new ApplicationError('PACKAGE_FAILURE', 'Worker runtime version is already pinned.');
   runtimeIdentity = identity;
-  runtime ??= loadRuntime(manifestUrl, expectedApplicationSha256, progress);
+  // A failed download or integrity check is a package failure, which the page answers by
+  // verifying the installed package again.
+  runtime ??= loadRuntime(manifestUrl, expectedApplicationSha256, progress).catch((error: unknown) => {
+    if (error instanceof ApplicationError) throw error;
+    const mapped = mappedError(error);
+    throw new ApplicationError(mapped.code === 'RESOURCE_EXHAUSTED' ? mapped.code : 'PACKAGE_FAILURE', mapped.message);
+  });
   return runtime;
 }
 

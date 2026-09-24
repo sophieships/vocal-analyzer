@@ -251,6 +251,26 @@ test('incompatible runtime fails before fetching or executing application assets
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('a runtime file that fails its integrity check is reported as a package failure', async () => {
+  // A distinct URL gives this test a runtime module that has not pinned a runtime yet.
+  const { getRuntime } = await import('../../web/app/worker/runtime.ts?instance=integrity') as typeof import('../../web/app/worker/runtime');
+  const originalFetch = globalThis.fetch;
+  const asset = (path: string) => ({ path, sha256: 'a'.repeat(64), size_bytes: 1 });
+  const files = ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json', 'numpy-2.2.5-cp313-cp313-pyodide_2025_0_wasm32.whl'];
+  globalThis.fetch = async (url) => String(url).endsWith('/manifest.json') ? Response.json({
+    schema_version: 1, runtime_id: 'damaged',
+    versions: { pyodide: '0.29.5', python: '3.13.2', numpy: '2.2.5', parselmouth: '0.4.7', praat: '6.1.38' },
+    pyodide: { index_url: 'pyodide/', files: files.map(name => asset(`pyodide/${name}`)) },
+    parselmouth: asset('parselmouth.whl'),
+    application: { ...asset('application.zip'), source_revision: 'test', worker_protocol_version: 1 },
+    source: asset('source.tar.gz'), build_record: asset('build.json'),
+  }) : new Response(new Uint8Array([1]));
+  try {
+    await assert.rejects(getRuntime('https://example.test/manifest.json'),
+      error => error instanceof ApplicationError && error.code === 'PACKAGE_FAILURE' && /integrity check failed/.test(error.message));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
   const { build } = await import('esbuild');
   const { runInNewContext } = await import('node:vm');
