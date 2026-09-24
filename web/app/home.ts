@@ -588,9 +588,35 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
 // read against each other honestly — practice sessions land at their real
 // dates, not evenly spaced. Either series may be empty (a single-series
 // chart renders without a legend); both series come in oldest -> newest.
+//
+// The chart is drawn at its rendered width in pixels, up to TREND_WIDTH, so
+// its TREND_FONT labels never render smaller than TREND_FONT px on a phone. It
+// is first drawn TREND_WIDTH wide; a ResizeObserver redraws it at its width
+// after layout and whenever that width changes. Without layout (jsdom) it
+// stays TREND_WIDTH wide.
+var TREND_WIDTH = 760, TREND_FONT = 11;
 function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], band: M.Range | null, channel: Channel) {
+  var chart = drawTrendChart(points, practicePoints, band, channel, TREND_WIDTH);
+  if (typeof ResizeObserver !== "function") return chart;
+  var drawnWidth = TREND_WIDTH;
+  var observer = new ResizeObserver(function (entries) {
+    if (!chart.isConnected) { observer.disconnect(); return; }
+    var width = Math.min(TREND_WIDTH, Math.round(entries[0].contentRect.width));
+    if (!width || width === drawnWidth) return;
+    drawnWidth = width;
+    var next = drawTrendChart(points, practicePoints, band, channel, width);
+    observer.unobserve(chart);
+    chart.replaceWith(next);
+    chart = next;
+    observer.observe(chart);
+  });
+  observer.observe(chart);
+  return chart;
+}
+
+function drawTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], band: M.Range | null, channel: Channel, W: number) {
   practicePoints = practicePoints || [];
-  var W = 760, H = 250, padL = 56, padR = 52, padT = 20, padB = 40;
+  var H = Math.max(200, Math.round(250 * W / TREND_WIDTH)), padL = 56, padR = 52, padT = 20, padB = 40;
   var values = points.map(function (p) { return p.v; })
     .concat(practicePoints.map(function (p) { return p.v; }));
   var domain = channel.key === SIMILARITY_CHANNEL.key
@@ -619,7 +645,7 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
       var collides = bandLabelYs.some(function (py) { return Math.abs(py - ly) < 11; });
       if (collides) return;
       bandLabelYs.push(ly);
-      var lbl = svgEl("text", { x: W - padR + 4, y: ly, "font-size": "10", fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
+      var lbl = svgEl("text", { x: W - padR + 4, y: ly, "font-size": TREND_FONT, fill: "var(--mint-ink)", "font-family": "var(--font-mono)" });
       lbl.textContent = fmt(b, channel.digits);
       svg.appendChild(lbl);
     });
@@ -631,7 +657,7 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
   // and band-less — charts readable; the right edge only labels the band.
   [lo, (lo + hi) / 2, hi].forEach(function (v) {
     var tick = svgEl("text", {
-      x: padL - 8, y: y(v) + 3, "font-size": "10",
+      x: padL - 8, y: y(v) + 3, "font-size": TREND_FONT,
       fill: "var(--fog-2)", "font-family": "var(--font-mono)", "text-anchor": "end",
     });
     tick.textContent = fmt(v, channel.digits);
@@ -665,7 +691,7 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
     if (xLabelXs.some(function (px) { return Math.abs(px - lx) < 64; })) return;
     xLabelXs.push(lx);
     var lbl = svgEl("text", {
-      x: lx, y: H - padB + 20, "font-size": "10",
+      x: lx, y: H - padB + 20, "font-size": TREND_FONT,
       fill: isLatest ? "var(--amber-ink)" : "var(--fog-2)",
       "font-family": "var(--font-mono)",
       "text-anchor": i === 0 ? "start" : isLatest ? "end" : "middle",
@@ -693,7 +719,7 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
   var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
   if (drawn.some(function (p, i) { return i > 0 && p.method !== drawn[i - 1].method; })) {
     var corrected = CHANNEL_DISPLAY[channel.key].label + " measurement corrected";
-    var methodNotice = svgEl("text", { x: "20", y: "14", fill: "var(--fog)", "font-size": "10" });
+    var methodNotice = svgEl("text", { x: "20", y: "14", fill: "var(--fog)", "font-size": TREND_FONT });
     methodNotice.textContent = corrected;
     svg.appendChild(methodNotice);
     svg.setAttribute("aria-label", channel.label + " trend. " + corrected
@@ -719,10 +745,10 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
     var lx = padL;
     legend.forEach(function (entry) {
       svg.appendChild(svgEl("rect", { x: lx, y: 4, width: 9, height: 9, rx: 2, fill: entry.color }));
-      var text = svgEl("text", { x: lx + 13, y: 12, "font-size": "10", fill: "var(--fog-2)", "font-family": "var(--font-mono)" });
+      var text = svgEl("text", { x: lx + 13, y: 12, "font-size": TREND_FONT, fill: "var(--fog-2)", "font-family": "var(--font-mono)" });
       text.textContent = entry.label;
       svg.appendChild(text);
-      lx += 18 + entry.label.length * 6.2;
+      lx += 18 + entry.label.length * 0.62 * TREND_FONT;
     });
   }
   return svg;
