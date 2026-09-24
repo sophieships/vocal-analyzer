@@ -71,7 +71,14 @@ def _result_with_live_metrics(
             session_id,
             exc_info=True,
         )
-        return stored
+        # Method versions come from the stamp alone, so even a report stored
+        # before they were resolved carries them for Compare.
+        return {
+            **stored,
+            "method_versions": presentation.headline_method_versions(
+                analysis_payload.get("analysis_method_version")
+            ),
+        }
     try:
         # Rebuild prose with the current display policy while preserving reference classes.
         refreshed["summary"] = presentation.present_summary(

@@ -5735,6 +5735,26 @@ def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
     assert metric["extras"]["confidence_reasons"] == ["no_valid_harmonicity_frames"]
 
 
+def test_stale_fallback_still_resolves_headline_method_versions(monkeypatch):
+    """A stored report from before method_versions existed, whose display no
+    longer rebuilds, still tells Compare which headline methods it used."""
+    result = _FakeAnalysisResult()._result
+    result.analysis_method_version = {"formants.formant_dispersion_hz": "2"}
+
+    def _boom(*_args, **_kwargs):
+        raise AttributeError("display pipeline surprise")
+
+    monkeypatch.setattr(presentation, "build_metric_displays", _boom)
+    payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
+
+    assert payload is not None
+    assert payload["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "pitch_expressiveness": "1",
+    }
+
+
 @pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
 def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
     import sqlite3
