@@ -3,7 +3,7 @@ import {
 } from "node:fs";
 import { createHash } from "node:crypto";
 import { relative, resolve, sep } from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defaultClientConditions, defineConfig, type Plugin } from "vite";
 import { buildSync } from "esbuild";
 
 const source = resolve(import.meta.dirname, "src/vocal_analyzer/web/static");
@@ -126,6 +126,12 @@ export default defineConfig({
     shellManifest(),
     ...(process.env.VITE_APPLICATION_MODE === "browser" ? [] : [sourceFingerprint()]),
   ],
+  resolve: {
+    // ONNX Runtime's default build embeds its WebAssembly loader and makes Vite emit the 12 MB
+    // runtime WebAssembly into the shell. The speaker worker instead receives both files from the
+    // installed speaker package (web/app/inference/speaker.worker.ts).
+    conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions],
+  },
   worker: {
     format: "es",
     rollupOptions: {
