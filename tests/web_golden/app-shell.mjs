@@ -67,7 +67,11 @@ function installShellStubs(window) {
   window.Chart.register = () => {};
   window.Chart.defaults = { font: {}, color: "" };
   window.HTMLCanvasElement.prototype.getContext = function () {
-    return new Proxy({}, { get() { return () => undefined; } });
+    return new Proxy({}, {
+      get(_target, name) {
+        return name === "measureText" ? (text) => ({ width: String(text).length * 5.4 }) : () => undefined;
+      },
+    });
   };
   window.requestAnimationFrame = (cb) => {
     window.queueMicrotask(() => cb(window.performance.now()));

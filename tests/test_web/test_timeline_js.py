@@ -264,6 +264,55 @@ for (const [lane, color] of [[trOut.tracks.pitch, TLc.pitch], [trOut.tracks.disp
     `${lane.label} contour stays inside its lane: ${Math.min(...ys)}..${Math.max(...ys)}`
   );
 }
+// Time labels: none repeats and none runs past either edge of the canvas. A
+// tick on the last frame used to be cut off at the right edge, and half-second
+// ticks on a short view were labelled 0:00 0:00 0:01 0:01.
+function timeLabelsFor(duration, width) {
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get: (_t, name) => (name === 'measureText'
+      ? measureText
+      : (...args) => { calls.push([name, args]); }),
+    set: (_t, name, value) => { calls.push(['=' + name, [value]]); return true; },
+  });
+  const r = new TimelineRenderer({
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({ width, height: 0, left: 0, top: 0 }),
+    addEventListener: noop,
+    style: {},
+  });
+  r.setData(
+    { duration, pitch_contour: [[0, 180]], formant_tracks: [] },
+    { pitch: dispRange, formant_dispersion: dispRange }
+  );
+  let align = 'start';
+  const labels = [];
+  for (const [name, args] of calls) {
+    if (name === '=textAlign') align = args[0];
+    if (name === 'fillText' && args[2] === r.totalHeight - 1) {
+      const wText = measureText(args[0]).width;
+      const left = align === 'center' ? args[1] - wText / 2
+        : align === 'right' ? args[1] - wText : args[1];
+      labels.push([args[0], left, wText]);
+    }
+  }
+  return labels;
+}
+for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
+  const labels = timeLabelsFor(duration, width);
+  assert.ok(labels.length >= 3, `${duration}s at ${width}px: time axis labelled`);
+  assert.strictEqual(
+    new Set(labels.map((l) => l[0])).size, labels.length,
+    `${duration}s at ${width}px: no repeated label in ${labels.map((l) => l[0])}`
+  );
+  for (const [label, left, wText] of labels) {
+    assert.ok(
+      left >= 0 && left + wText <= width,
+      `${duration}s at ${width}px: ${label} fits (left ${left})`
+    );
+  }
+}
+
 // _codingOn: the axis follows the shared gender-coding resolver. Unknown
 // (resolver absent or /config unanswered) stays ON so the reference-edge ticks
 // hold; an explicit off flips to neutral round-number ticks (#351).

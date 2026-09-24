@@ -203,6 +203,7 @@ async function boot(server, storage = {}, hash = "analyze") {
             return (...args) => {
               canvasCalls[name] = (canvasCalls[name] || 0) + 1;
               if (name === "fillText") canvasCalls.texts.push(String(args[0]));
+              if (name === "measureText") return { width: String(args[0]).length * 5.4 };
             };
           },
         });

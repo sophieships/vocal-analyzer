@@ -630,29 +630,17 @@ export class TimelineRenderer {
   }
 
   _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
-    var d = this.viewEnd - this.viewStart;
-    if (d <= 0) return;
-    var intervals = [0.5, 1, 2, 5, 10, 30, 60];
-    var iv = intervals[intervals.length - 1];
-    for (var n = 0; n < intervals.length; n++) {
-      if (w / (d / intervals[n]) > 70) { iv = intervals[n]; break; }
-    }
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "bottom";
-    ctx.textAlign = "center";
-    var start = Math.ceil(this.viewStart / iv) * iv;
-    for (var tt = start; tt <= this.viewEnd; tt += iv) {
-      var x = this._timeToX(tt);
-      ctx.fillText(this._formatTime(tt), x, this.totalHeight - 1);
-    }
     ctx.textAlign = "left";
-  }
-
-  _formatTime(s: number) {
-    var m = Math.floor(s / 60);
-    var sec = Math.floor(s % 60);
-    return m + ":" + String(sec).padStart(2, "0");
+    for (var tick of M.timeTicks(this.viewStart, this.viewEnd, w - this.plotX0)) {
+      // Centred on its tick, moved left just enough that the last label is not
+      // cut off at the canvas edge.
+      var half = ctx.measureText(tick.label).width / 2;
+      var x = Math.min(this._timeToX(tick.time) - half, w - 2 * half);
+      ctx.fillText(tick.label, x, this.totalHeight - 1);
+    }
   }
 
   _setupInteraction() {

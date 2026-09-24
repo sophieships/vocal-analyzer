@@ -248,6 +248,29 @@ export function laneBounds(values: number[], range: ReferenceRange | null | unde
   return { low: lo - pad, high: hi + pad };
 }
 
+// Time-axis tick labels for a view of `span` seconds across `plotWidth` px:
+// the smallest interval that keeps labels at least 60 px apart. Sub-second
+// intervals label tenths ("0:00.5"), so neighbouring labels never repeat.
+export function timeTicks(viewStart: number, viewEnd: number, plotWidth: number) {
+  var span = viewEnd - viewStart;
+  if (!(span > 0) || !(plotWidth > 0)) return [];
+  var intervals = [0.5, 1, 2, 5, 10, 30, 60];
+  var iv = intervals[intervals.length - 1];
+  for (var n = 0; n < intervals.length; n++) {
+    if (plotWidth / (span / intervals[n]) >= 60) { iv = intervals[n]; break; }
+  }
+  var ticks = [];
+  for (var k = Math.ceil(viewStart / iv); k * iv <= viewEnd; k++) {
+    var t = k * iv;
+    var m = Math.floor(t / 60);
+    var sec = t - m * 60;
+    var whole = String(Math.floor(sec)).padStart(2, "0");
+    var label = m + ":" + (iv < 1 ? whole + "." + Math.round((sec % 1) * 10) : whole);
+    ticks.push({ time: t, label: label });
+  }
+  return ticks;
+}
+
 // Render-downsampling density shared by the single-session timeline and the
 // compare overlay, so their contour resolution cannot silently drift apart.
 var PX_PER_BUCKET = 3.5;
