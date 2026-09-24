@@ -68,7 +68,10 @@ The headline block gives you the one-glance read:
   resonance." — with any off-target phrase emphasized. When gender coding
   is off it reads "Tracking your voice — gender coding is off." instead.
 - A **subline** comparing your median to your target band, with an
-  **edit target** link into [Settings](/docs/settings).
+  **edit target** link into [Settings](/docs/settings). A median within
+  2 Hz of a band edge, on either side, reads "at the edge of your target
+  band": saving the same recording as MP3 can move it that far, so the
+  value cannot be placed on one side of the edge.
 - Three **key numbers**: median pitch, resonance (formant dispersion), and
   expressiveness.
 
@@ -121,7 +124,10 @@ recording will be perceived a certain way.
 Each cell shows a short label, its evidence dot, an **ⓘ** toggle that
 expands a plain-language explanation, the formatted value with unit, an
 optional mini target meter, and a status caption ("19 Hz below target",
-"within your expressiveness target", "derived from dispersion"). Jitter and
+"within your expressiveness target", "derived from dispersion").
+Expressiveness within 0.2 ST of an edge reads "at the edge of your
+expressiveness target". Resonance has no edge margin yet and always reads
+in, above or below its band. Jitter and
 shimmer fold into one cell; distribution and coverage metrics render as
 compact multi-part values.
 

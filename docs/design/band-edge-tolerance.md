@@ -147,7 +147,11 @@ figures, median F0 from 153 to 157 Hz or from 163 to 167 Hz, and expressiveness 
 
 The published tolerances are `BAND_EDGE_TOLERANCES` in
 `src/vocal_analyzer/summaries/presentation.py`, the single source. Every report carries
-them as `band_edge_tolerances`, keyed like the report's `targets`.
+them as `band_edge_tolerances`, keyed like the report's `targets`, and Studio reads them
+from there: in the verdict subline and the metric captions, a value within the tolerance
+of an edge of its target band reads "at the edge of your target band" (for
+expressiveness, "at the edge of your expressiveness target") instead of in, above or
+below it, and is not emphasized as off target.
 
 ### Why dispersion is held
 
@@ -168,6 +172,12 @@ decision 7 on #657.
 
 ## Limits
 
+- Practice does not use these tolerances yet. Its live resonance gauge no longer compares
+  against the offline band (#662); Practice takes the same figures once it shows a band
+  comparable to the offline one again.
+- Home's suggested focus still compares the latest median F0 with the band edges
+  directly, and session listings do not carry the tolerances, so for a median within
+  2 Hz of an edge Home can say "below target" where Studio says "at the edge".
 - The MP3 variants are decoded by the Python loader through ffmpeg. The browser build
   decodes with the browser's own decoder, which was not measured.
 - The corpus is read and acted speech from 11 speakers. It contains no voice-training

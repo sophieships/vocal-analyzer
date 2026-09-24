@@ -176,6 +176,73 @@ assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
 assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);
 assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
 
+// Band-edge tolerances from the report (#674): a value within the tolerance
+// of an edge, on either side, reads "at the edge"; outside it, in or out.
+// Resonance carries no tolerance (held until #726), so it keeps in/out.
+var TOL = { pitch: 2, expressiveness: 0.2 };
+[144, 145, 146, 147, 173.5, 177].forEach(function (hz) {
+  assert.strictEqual(L.bandState(hz, T.pitch, TOL.pitch).state, 'edge', String(hz));
+});
+assert.strictEqual(L.bandState(142.9, T.pitch, TOL.pitch).state, 'below');
+assert.strictEqual(L.bandState(147.1, T.pitch, TOL.pitch).state, 'in');
+assert.strictEqual(L.bandState(177.1, T.pitch, TOL.pitch).state, 'above');
+assert.strictEqual(
+  flat(L.verdictDetail(leads(144, 1300), T, TOL)),
+  'Median 144 Hz is at the edge of your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch is too close to its band edge to say which side it is on.'
+);
+assert.strictEqual(
+  flat(L.verdictDetail(leads(146, 1300), T, TOL)),
+  'Median 146 Hz is at the edge of your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch is too close to its band edge to say which side it is on.',
+  'either side of the edge gives the same advice'
+);
+assert.strictEqual(
+  flat(L.verdictDetail(leads(142, 1300), T, TOL)),
+  'Median 142 Hz — 3 Hz below your 145\u2013175 Hz target band ✎.' +
+  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
+);
+assert.strictEqual(
+  flat(L.verdictDetail(leads(146, 1100), T, TOL)),
+  'Formant dispersion 1100 Hz — 75 Hz below your 1175\u20131600 Hz target band ✎.' +
+  ' Resonance is the lever with the most headroom.',
+  'an off-band resonance leads over a pitch at its edge'
+);
+assert.strictEqual(
+  flat(L.verdictDetail(leads(160, 1170), T, TOL)),
+  'Formant dispersion 1170 Hz — 5 Hz below your 1175\u20131600 Hz target band ✎.' +
+  ' Pitch is tracking well; resonance is the lever with the most headroom.',
+  'no resonance tolerance: dispersion keeps in/out wording'
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 146 }, T, TOL),
+  { caption: 'at the edge of your target band' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 150 }, T, TOL),
+  { caption: 'in your target band' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'formant_dispersion', value: 1180 }, T, TOL),
+  { caption: 'primary resonance metric · in your target band' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T, TOL),
+  { caption: 'at the edge of your expressiveness target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 6.2 }, T, TOL),
+  { caption: 'at the edge of your expressiveness target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 3.3 }, T, TOL),
+  { caption: 'within your expressiveness target' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'pitch_expressiveness', value: 2.7 }, T, TOL),
+  { caption: 'below your expressiveness target' }
+);
+
 // verdictParts: the OFF-band lead's phrase is emphasized; in-band stays plain
 function classified(pHz, dHz) {
   return [
@@ -197,6 +264,10 @@ assert.ok(
 assert.ok(
   L.verdictParts(classified(126, 1300), null).every(function (p) { return !p.emphasis; }),
   'no targets -> no emphasis'
+);
+assert.ok(
+  L.verdictParts(classified(144, 1300), T, TOL).every(function (p) { return !p.emphasis; }),
+  'a pitch at its band edge is not emphasized as off target'
 );
 assert.deepStrictEqual(
   L.verdictParts([], T),
