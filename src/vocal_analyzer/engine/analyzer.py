@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, TypeAlias
@@ -14,6 +13,10 @@ import parselmouth
 # These names live in stdlib-only leaf modules so the CLI can import them
 # (typer option annotations, render placeholders) without dragging this
 # parselmouth-backed module; re-exported here for existing importers.
+from vocal_analyzer.engine.analysis_types import (
+    DEFAULT_FORMANT_MODE,
+    DEFAULT_SIBILANT_METHOD,
+)
 from vocal_analyzer.engine.analysis_types import (
     SibilantAnalysisMethod as SibilantAnalysisMethod,
 )
@@ -28,13 +31,12 @@ from vocal_analyzer.engine.audio import (
 )
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.constants import (
-    LOW_SAMPLE_RATE_SKIP_HZ as LOW_SAMPLE_RATE_SKIP_HZ,
+    DEFAULT_PITCH_CEILING_HZ,
+    DEFAULT_PITCH_FLOOR_HZ,
+    validate_pitch_bounds,
 )
 from vocal_analyzer.engine.constants import (
-    PITCH_CEILING_MAX,
-    PITCH_CEILING_MIN,
-    PITCH_FLOOR_MAX,
-    PITCH_FLOOR_MIN,
+    LOW_SAMPLE_RATE_SKIP_HZ as LOW_SAMPLE_RATE_SKIP_HZ,
 )
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
@@ -127,10 +129,10 @@ SpeakerEmbeddingData: TypeAlias = tuple[np.ndarray, str, str]
 class AnalysisConfig:
     """Configuration for analysis parameters."""
 
-    pitch_floor: float = 75.0
-    pitch_ceiling: float = 600.0
+    pitch_floor: float = DEFAULT_PITCH_FLOOR_HZ
+    pitch_ceiling: float = DEFAULT_PITCH_CEILING_HZ
     max_formant: float | None = None
-    formant_mode: FormantAnalysisMode = "both"
+    formant_mode: FormantAnalysisMode = DEFAULT_FORMANT_MODE
     adaptive_pitch: bool = True
     optimize_formant_ceiling: bool = True
     preprocess: bool = True
@@ -138,7 +140,7 @@ class AnalysisConfig:
     # on the measurements. Acoustic extraction is unaffected. See
     # `vocal_analyzer.models.profiles`.
     goal_profile: str = DEFAULT_PROFILE_KEY
-    sibilant_method: SibilantAnalysisMethod = "energy"
+    sibilant_method: SibilantAnalysisMethod = DEFAULT_SIBILANT_METHOD
     # Default "off" because the similarity metric needs both a user-supplied
     # ONNX model and a named enrollment to produce output; shipping "cosine"
     # as the default would render as `unavailable` for every fresh install
@@ -149,14 +151,7 @@ class AnalysisConfig:
     enable_voice_quality_perception: bool = True
 
     def __post_init__(self) -> None:
-        for name, value, lower, upper in (
-            ("pitch_floor", self.pitch_floor, PITCH_FLOOR_MIN, PITCH_FLOOR_MAX),
-            ("pitch_ceiling", self.pitch_ceiling, PITCH_CEILING_MIN, PITCH_CEILING_MAX),
-        ):
-            if not math.isfinite(value) or not lower <= value <= upper:
-                raise ValueError(f"{name} must be between {lower:g} and {upper:g} Hz")
-        if self.pitch_floor >= self.pitch_ceiling:
-            raise ValueError("pitch_ceiling must be greater than pitch_floor")
+        validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
         validate_profile_key(self.goal_profile)
         if self.sibilant_method not in VALID_SIBILANT_ANALYSIS_METHODS:
             raise ValueError(

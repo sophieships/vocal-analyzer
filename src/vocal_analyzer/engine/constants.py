@@ -10,6 +10,7 @@ working.
 
 from __future__ import annotations
 
+import math
 from typing import Final
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
@@ -24,7 +25,22 @@ LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 # preferred. When no corrected metric is available, raw H1-H2 is suppressed.
 HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 
+# Default F0 search bounds for a new analysis, and the range a caller may set.
+DEFAULT_PITCH_FLOOR_HZ: Final[float] = 75.0
+DEFAULT_PITCH_CEILING_HZ: Final[float] = 600.0
 PITCH_FLOOR_MIN: Final[float] = 40.0
 PITCH_FLOOR_MAX: Final[float] = 600.0
 PITCH_CEILING_MIN: Final[float] = 100.0
 PITCH_CEILING_MAX: Final[float] = 1200.0
+
+
+def validate_pitch_bounds(pitch_floor: float, pitch_ceiling: float) -> None:
+    """Raise ``ValueError`` unless both bounds are in range and floor < ceiling."""
+    for name, value, lower, upper in (
+        ("pitch_floor", pitch_floor, PITCH_FLOOR_MIN, PITCH_FLOOR_MAX),
+        ("pitch_ceiling", pitch_ceiling, PITCH_CEILING_MIN, PITCH_CEILING_MAX),
+    ):
+        if not math.isfinite(value) or not lower <= value <= upper:
+            raise ValueError(f"{name} must be between {lower:g} and {upper:g} Hz")
+    if pitch_floor >= pitch_ceiling:
+        raise ValueError("pitch_ceiling must be greater than pitch_floor")

@@ -11,8 +11,11 @@ existing importers keep working.
 
 from __future__ import annotations
 
-from typing import Literal, TypeAlias
+from typing import Final, Literal, TypeAlias
 
 FormantAnalysisMode: TypeAlias = Literal["whole", "per_vowel", "both"]
 SibilantAnalysisMethod: TypeAlias = Literal["off", "energy", "word_gated"]
 SpeakerSimilarityMethod: TypeAlias = Literal["off", "cosine"]
+
+DEFAULT_FORMANT_MODE: Final[FormantAnalysisMode] = "both"
+DEFAULT_SIBILANT_METHOD: Final[SibilantAnalysisMethod] = "energy"
