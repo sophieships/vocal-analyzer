@@ -60,7 +60,7 @@ and operations have explicit generated types. Unknown worker variants or version
 | Boundary | Version and owner |
 | --- | --- |
 | HTTP | `/api/v1`, owned by FastAPI DTOs and the schema exporter. Existing completed-job payloads retain analysis-time interpretation; session reads retain current-profile interpretation. |
-| Scientific report | Existing `analysis.analysis_method_version` and shared `method_versions` supplied by Python. Displayed-field method resolution belongs to the shared Python presentation pipeline and #563. |
+| Scientific report | Existing `analysis.analysis_method_version` and the per-headline `method_versions` map resolved by the shared Python presentation pipeline; session listings carry the same map. |
 | Preferences | Existing `schema_version` from `web/preferences.py`. Partial patch and explicit null reset behavior derives from `PreferencesPatch`. Revision/conflict semantics remain owned by #469 and must extend the canonical DTO before adapter migration. |
 | Worker | Protocol `version: 1`, owned by `worker-protocol.ts` and the exporter. Every request/event includes `requestId`, `jobId`, and nonnegative `generation`; consumers call `isCurrentEvent` before applying messages. Changes require a version increment and coordinated producer/consumer rollout. |
 | Native persisted jobs | Existing JobStore schema version `2`; migrations remain owned by Python storage. |

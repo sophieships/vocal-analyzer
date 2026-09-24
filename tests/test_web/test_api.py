@@ -1525,7 +1525,7 @@ def test_sessions_endpoint(client):
             "duration_seconds": None,
             "headlines": {},
             "has_audio": True,
-            "analysis_method_version": "1",
+            "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
         }
     ]
     # The current target bands accompany the list for Home's strip/chart.
@@ -1901,7 +1901,7 @@ def test_sessions_endpoint_excludes_unlabeled_jobs(client):
 
 
 def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
-    """The listing serves cached headlines and their analysis method provenance."""
+    """The listing serves cached headlines and each headline's resolved method version."""
     _seed_job(
         "session-1",
         status="done",
@@ -1909,7 +1909,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         result={
             "analysis": {
                 "pitch": {"median": 187.5},
-                "analysis_method_version": {"formant_dispersion_hz": "2"},
+                "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
             },
             "metrics": [
                 {"key": "f0", "value": 187.5},
@@ -1932,7 +1932,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         "duration_seconds",
         "headlines",
         "has_audio",
-        "analysis_method_version",
+        "method_versions",
     }
     assert item["id"] == "session-1"
     assert item["label"] == "voice.wav"
@@ -1944,7 +1944,11 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         "pitch_expressiveness": 4.25,
     }
     assert item["has_audio"] is True
-    assert item["analysis_method_version"] == {"formant_dispersion_hz": "2"}
+    assert item["method_versions"] == {
+        "f0": "1",
+        "formant_dispersion": "2",
+        "pitch_expressiveness": "1",
+    }
 
 
 def test_sessions_endpoint_handles_bad_cursor(client):

@@ -1158,7 +1158,7 @@ function sessionModel(id: string, payload: Contracts["Session"], artifact: Audio
     id,
     title: (payload && (payload.filename || payload.label)) || 'Recording',
     dateLabel: recFormat.dateLabel(payload && payload.timestamp),
-    analysis_method_version: (result.analysis && result.analysis.analysis_method_version) || '1',
+    method_versions: result.method_versions,
     durationSeconds: metricValue(result, 'duration_seconds'),
     headlines: sessionHeadlines(result),
     metrics: result.metrics || [],

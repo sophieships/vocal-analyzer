@@ -1,5 +1,5 @@
 import {application} from '../application/bootstrap';
-import {methodMismatches} from './compare-logic';
+import {COMPARE_FIELDS, methodChanged} from './compare-logic';
 import type {SessionSummary} from '../application/generated';
 interface HistoryCallbacks {onLoad: (id: string) => void; onRerun: (id: string) => void; onExportJson: (id: string, name: string) => void; onDownloadAudio: (id: string, name: string) => void; onDelete: (id: string) => void}
 /**
@@ -65,7 +65,7 @@ export class HistorySidebar {
     this._listEl.hidden = false;
     this._listEl.replaceChildren();
 
-    let previous = null;
+    let previous: SessionSummary | null = null;
     for (const session of this._sessions) {
       const li = document.createElement('li');
       li.className = 'history-item';
@@ -86,7 +86,7 @@ export class HistorySidebar {
 
       info.appendChild(name);
       info.appendChild(time);
-      const changed = previous ? methodMismatches(previous, session) : [];
+      const changed = previous ? COMPARE_FIELDS.filter(field => methodChanged(previous, session, field.key)).map(field => field.label) : [];
       if (changed.length) {
         const notice = document.createElement('span');
         notice.className = 'history-item-time';

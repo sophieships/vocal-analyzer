@@ -33,7 +33,7 @@ def _extract_function_source(source: str, signature: str) -> str:
 
 
 @pytest.mark.requires_node
-def test_compare_reads_method_versions_from_saved_analysis() -> None:
+def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     source = javascript_source(APP_JS_PATH)
     helpers = "\n".join([
         _extract_function_source(source, "function metricValue(result, key)"),
@@ -47,24 +47,20 @@ def test_compare_reads_method_versions_from_saved_analysis() -> None:
       window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
       {logic}
-      const old = sessionModel('old', {{result: {{analysis: {{}}}}}});
-      const current = sessionModel('new', {{result: {{analysis: {{
-        analysis_method_version: {{corrected_h1_h2_db: '2'}}
+      const old = sessionModel('old', {{result: {{analysis: {{}}, method_versions: {{
+        f0: '1', formant_dispersion: '1', pitch_expressiveness: '1'
       }}}}}});
-      console.log(JSON.stringify({{
-        legacy: old.analysis_method_version,
-        current: current.analysis_method_version,
-        changed: compareLogic.methodMismatches(old, current)
-      }}));
+      const current = sessionModel('new', {{result: {{analysis: {{}}, method_versions: {{
+        f0: '1', formant_dispersion: '2', pitch_expressiveness: '1'
+      }}}}}});
+      console.log(JSON.stringify(compareLogic.COMPARE_FIELDS.map(
+        field => compareLogic.methodChanged(old, current, field.key)
+      )));
     """
     completed = subprocess.run(
         ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
     )
-    assert json.loads(completed.stdout) == {
-        "legacy": "1",
-        "current": {"corrected_h1_h2_db": "2"},
-        "changed": ["corrected_h1_h2_db"],
-    }
+    assert json.loads(completed.stdout) == [False, True, False]
 
 
 @pytest.mark.requires_node

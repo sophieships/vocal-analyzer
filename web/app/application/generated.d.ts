@@ -1276,9 +1276,7 @@ export interface AnalysisReport {
   evidence_status?: {
     [k: string]: unknown;
   };
-  method_versions?: {
-    [k: string]: string | null;
-  };
+  method_versions?: HeadlineMethodVersions;
   metric_evidence?: {
     [k: string]: MetricEvidence1;
   };
@@ -1676,6 +1674,9 @@ export interface AnalysisSettings {
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference;
   speaker_similarity_method?: ("off" | "cosine") | null;
+}
+export interface HeadlineMethodVersions {
+  [k: string]: string;
 }
 /**
  * A labeled, formatted metric ready to render in any output format.
@@ -2327,11 +2328,6 @@ export interface SessionList {
   };
 }
 export interface SessionSummary {
-  analysis_method_version?:
-    | string
-    | {
-        [k: string]: string;
-      };
   duration_seconds?: number | null;
   filename?: string | null;
   has_audio?: boolean;
@@ -2340,6 +2336,7 @@ export interface SessionSummary {
   };
   id: string;
   label?: string | null;
+  method_versions?: HeadlineMethodVersions;
   timestamp: string;
 }
 export interface SimilarityTrajectoryView {

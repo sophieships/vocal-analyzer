@@ -21,10 +21,18 @@ Document the scientific change and version bump in the same PR. Never relabel ol
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
 Persistence retains the original version. Session headline indexes cache it with the
-values. Compare marks affected headline deltas unavailable and identifies changed
-fields; history trend paths break at a version boundary and label the discontinuity.
-CLI history and comparison also identify changed measurements. Same-version values
-remain continuous. A version mismatch is not evidence of progress or regression.
+values. Python resolves it once per headline metric
+(`summaries/presentation.py:headline_method_versions`): reports and session listings
+carry `method_versions`, a map from each headline key to its version, and the browser
+runtime reads the map its report stored at analysis time. Clients compare those
+strings and never resolve field paths themselves. Compare marks only the affected
+headline deltas unavailable. Studio history names the headline metrics that changed.
+Home's trend breaks only the affected metric's line at a version boundary and labels
+it ("Resonance measurement corrected"). CLI history and comparison also identify
+changed measurements. Same-version values remain continuous. Provenance comes only
+from these stamped versions, never from dates, so imported recordings, delayed
+updates and offline clients stay correct. A version mismatch is not evidence of
+progress or regression.
 
 Benchmark baseline rows explicitly record the producing version, including version 1
 on pre-versioning committed baselines (no numerical reblessing). Baseline comparison

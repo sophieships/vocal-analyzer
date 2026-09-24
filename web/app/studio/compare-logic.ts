@@ -1,7 +1,7 @@
 import type { SessionSummary } from '../application/generated';
 import type { Band, Targets, CompareSide } from './types';
 import * as M from './timeline-math';
-type ComparableSession = Pick<SessionSummary, 'analysis_method_version' | 'headlines'>;
+type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
 /*
  * Pure logic for Studio's A/B compare mode — extracted so the pair-suggestion
  * heuristic, the headline delta math, and the compare deep-link grammar are
@@ -30,17 +30,11 @@ export const COMPARE_FIELDS = [
     { key: "pitch_expressiveness", label: "Expressiveness", unit: "ST", digits: 1, target: "expressiveness" },
   ];
 
-export const METHOD_FIELDS: Record<string, string> = { f0: "median", formant_dispersion: "formant_dispersion_hz", pitch_expressiveness: "std_dev_semitones" };
-export function methodVersion(session: ComparableSession | null | undefined, key: string) {
-    var versions = session && session.analysis_method_version;
-    if (typeof versions === "string") return versions;
-    return versions && versions[METHOD_FIELDS[key] || key] || "1";
-  }
-export function methodMismatches(a: ComparableSession | null | undefined, b: ComparableSession | null | undefined) {
-    var av = a && a.analysis_method_version;
-    var bv = b && b.analysis_method_version;
-    var keys = ["*"].concat(typeof av === "object" && av ? Object.keys(av) : [], typeof bv === "object" && bv ? Object.keys(bv) : []);
-    return keys.filter(function (key, i) { return keys.indexOf(key) === i && methodVersion(a, key) !== methodVersion(b, key); });
+  // True when the two sessions measured a headline metric with different
+  // method versions (resolved per headline by the server), so their values
+  // are not directly comparable.
+export function methodChanged(a: ComparableSession | null | undefined, b: ComparableSession | null | undefined, key: string) {
+    return a?.method_versions?.[key] !== b?.method_versions?.[key];
   }
 
   // A session's headline scalar for one metric, or null when absent/NaN.
@@ -93,7 +87,7 @@ export function headlineDeltas(sessionA: ComparableSession, sessionB: Comparable
       var a = headlineValue(sessionA, field.key);
       var b = headlineValue(sessionB, field.key);
       if (a == null && b == null) return;
-      var methodMismatch = methodVersion(sessionA, field.key) !== methodVersion(sessionB, field.key);
+      var methodMismatch = methodChanged(sessionA, sessionB, field.key);
       var delta = !methodMismatch && a != null && b != null ? b - a : null;
       rows.push({
         key: field.key,

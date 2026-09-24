@@ -486,7 +486,7 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
   var points: TrendPoint[] = isSimilarity ? similarityPoints : ctx.state.sessions
     .flatMap(s => {
       const value = s.headlines?.[channel.key];
-      return value == null ? [] : [{t: s.timestamp, v: value, method: compareLogic.methodVersion(s, channel.key)}];
+      return value == null ? [] : [{t: s.timestamp, v: value, method: s.method_versions?.[channel.key]}];
     }).reverse();
   if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
   // Practice sessions (clustered) plotted as a second series: per-cluster
@@ -676,11 +676,16 @@ function buildTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], ban
     });
   }
 
+  // A method version change on this metric breaks the line: takes on either
+  // side of it were measured differently, so joining them would read as change.
   var drawn = points.filter(function (p) { return !isNaN(timeOf(p)); });
   if (drawn.some(function (p, i) { return i > 0 && p.method !== drawn[i - 1].method; })) {
+    var corrected = CHANNEL_DISPLAY[channel.key].label + " measurement corrected";
     var methodNotice = svgEl("text", { x: "20", y: "14", fill: "var(--fog)", "font-size": "10" });
-    methodNotice.textContent = "Method changed · disconnected measurements";
+    methodNotice.textContent = corrected;
     svg.appendChild(methodNotice);
+    svg.setAttribute("aria-label", channel.label + " trend. " + corrected
+      + ": takes before and after the correction were measured differently, so the line is not joined across it.");
   }
   if (drawn.length) {
     var d = drawn.map(function (p, i) { return (i === 0 || p.method !== drawn[i - 1].method ? "M" : "L") + x(timeOf(p)).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ");

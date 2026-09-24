@@ -358,6 +358,17 @@ test('session list headlines carry only the shared headline keys and leave out n
   app.dispose(); context.store.close();
 });
 
+test('session list carries the method versions Python resolved for each headline', async () => {
+  const {context} = await setup();
+  const versions = {f0: '1', formant_dispersion: '2', pitch_expressiveness: '1'};
+  const app = createBrowserApplication({...context, runtime: {...context.runtime, async analyze() { return {...report, method_versions: versions}; }}});
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  const sessions = validate('SessionList', await app.listSessions());
+  assert.deepEqual(sessions.items[0].method_versions, versions);
+  app.dispose(); context.store.close();
+});
+
 test('listing recordings does not download the analysis runtime; targets appear once it is downloaded', async () => {
   const {context} = await setup();
   const targets = validate('Targets', {targets: {pitch: {low: 165, high: 255}}, target_directions: {pitch: 'higher'}});

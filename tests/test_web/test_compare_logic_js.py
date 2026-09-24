@@ -22,15 +22,20 @@ const assert = require('assert');
 const [p] = process.argv.slice(2);
 global.window = undefined;
 const C = require(require("path").resolve(p));
-const oldMethod = {headlines: {f0: 100}, analysis_method_version: "1"};
-const newMethod = {headlines: {f0: 120}, analysis_method_version: {median: "2"}};
-assert.strictEqual(C.headlineDeltas(oldMethod, newMethod)[0].methodMismatch, true);
-assert.strictEqual(C.headlineDeltas(oldMethod, newMethod)[0].delta, null);
-assert.strictEqual(C.headlineDeltas(newMethod, newMethod)[0].methodMismatch, false);
-assert.deepStrictEqual(C.methodMismatches(oldMethod, newMethod), ["median"]);
-assert.deepStrictEqual(C.methodMismatches({}, {analysis_method_version: {}}), []);
-assert.strictEqual(C.methodVersion(newMethod, "f0"), "2");
-assert.strictEqual(C.methodVersion(newMethod, "formant_dispersion"), "1");
+const oldMethod = {
+  headlines: {f0: 100, formant_dispersion: 1100},
+  method_versions: {f0: "1", formant_dispersion: "1"},
+};
+const newMethod = {
+  headlines: {f0: 120, formant_dispersion: 1200},
+  method_versions: {f0: "1", formant_dispersion: "2"},
+};
+const [pitchRow, resonanceRow] = C.headlineDeltas(oldMethod, newMethod);
+assert.strictEqual(pitchRow.methodMismatch, false);
+assert.strictEqual(pitchRow.delta, 20);
+assert.strictEqual(resonanceRow.methodMismatch, true);
+assert.strictEqual(resonanceRow.delta, null);
+assert.strictEqual(C.headlineDeltas(newMethod, newMethod)[1].methodMismatch, false);
 
 
 // ── parseCompareArg / compareArg: the deep-link grammar ──────────────────────
