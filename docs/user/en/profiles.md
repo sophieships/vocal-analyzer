@@ -54,7 +54,7 @@ overlays and the percentage-of-band positioning go away.
 
 - The **diamond position and band colouring** on the spectrum bars.
   A pitch median in the feminine band looks different against the
-  feminine profile (in-target) than against the masculine profile
+  feminine profile (inside the target band) than against the masculine profile
   (out-of-target).
 - The **percentile math for coherence**. Coherence compares F0 and
   tilt percentile positions inside the active profile's bands, so a

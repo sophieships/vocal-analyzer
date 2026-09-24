@@ -141,7 +141,7 @@ let cells = L.sessionCells(tallies);
 assert.strictEqual(cells.length, 2);
 assert.strictEqual(cells[0].label, 'time in pitch band');
 assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
-assert.strictEqual(cells[1].label, 'pitch in band');
+assert.strictEqual(cells[1].label, 'pitch in the target band');
 assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/pitchScoredS (6/10)');
 // empty denominator -> null pct (honest "—"), never a 0/0 NaN
 const noData = { inTargetS: 0, pitchScoredS: 0, target: { low: 145, high: 175 } };
@@ -420,7 +420,7 @@ assert.deepStrictEqual(syncFlushed, ['x', 'y'], 'no rAF -> flush each call synch
 // A voiced reading: title + numeral + unit + the lower-cased verdict word.
 assert.strictEqual(
   L.ringReadout('Live pitch', 180, 'Hz', 'in', null, true),
-  'Live pitch 180 Hz, in target', 'in-target reads title, value, verdict'
+  'Live pitch 180 Hz, in the target band', 'in-target reads title, value, verdict'
 );
 assert.strictEqual(
   L.ringReadout('Live pitch', 210, 'Hz', 'near', null, true),
@@ -455,28 +455,30 @@ assert.strictEqual(
 const GAP = 600;
 // (a) first reading always announces (fresh baseline: empty text, atMs 0; a real
 // nowMs is far past the window).
-const first = L.nextReadout({ text: '', atMs: 0 }, 'Live pitch 180 Hz, in target', 1000, GAP);
+const first = L.nextReadout(
+  { text: '', atMs: 0 }, 'Live pitch 180 Hz, in the target band', 1000, GAP
+);
 assert.deepStrictEqual(
   first,
-  { announce: true, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  { announce: true, text: 'Live pitch 180 Hz, in the target band', atMs: 1000 },
   'first reading announces and advances state'
 );
 // (b) identical text within the window -> suppressed, baseline unchanged.
 assert.deepStrictEqual(
-  L.nextReadout(first, 'Live pitch 180 Hz, in target', 1300, GAP),
-  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  L.nextReadout(first, 'Live pitch 180 Hz, in the target band', 1300, GAP),
+  { announce: false, text: 'Live pitch 180 Hz, in the target band', atMs: 1000 },
   'identical text within the window is suppressed'
 );
 // (c) identical text PAST the window -> still suppressed (dedupe wins over gap).
 assert.deepStrictEqual(
-  L.nextReadout(first, 'Live pitch 180 Hz, in target', 5000, GAP),
-  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  L.nextReadout(first, 'Live pitch 180 Hz, in the target band', 5000, GAP),
+  { announce: false, text: 'Live pitch 180 Hz, in the target band', atMs: 1000 },
   'identical text is deduped even past the window'
 );
 // (d) changed text within the window -> suppressed by the throttle.
 assert.deepStrictEqual(
   L.nextReadout(first, 'Live pitch 185 Hz, near band', 1400, GAP),
-  { announce: false, text: 'Live pitch 180 Hz, in target', atMs: 1000 },
+  { announce: false, text: 'Live pitch 180 Hz, in the target band', atMs: 1000 },
   'changed text within the window is throttled'
 );
 // (e) changed text past the window -> announced, timestamp advances to nowMs.

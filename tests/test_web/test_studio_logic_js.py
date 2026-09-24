@@ -130,7 +130,7 @@ assert.ok(d1.some(function (p) { return p.edit; }), 'edit pencil present');
 assert.strictEqual(
   flat(L.verdictDetail(leads(160, 1300), T)),
   'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well too — both leads are in band.'
+  ' Resonance is tracking well too — both leads are in their target bands.'
 );
 
 // resonance off, pitch in — resonance leads

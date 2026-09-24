@@ -4,7 +4,7 @@ export interface Phrase { start: number; end: number; frames: Array<[number, num
 export interface PhraseRead { index: number; start: number; end: number; voicedSeconds: number; inBandSeconds: number; pctInBand: number; dip: {state: 'below' | 'above'; time: number; word: string | null} | null }
 /*
  * Pure phrase-consistency math for Studio — extracted so the phrase splitting
- * and per-phrase in-band read are unit-testable without a DOM.
+ * and per-phrase target-band read are unit-testable without a DOM.
  *
  * Input is the timeline pitch contour: a time-sorted array of [seconds,
  * f0|null] pairs (null marks an unvoiced/unmeasured frame), plus the user's
@@ -80,7 +80,7 @@ export function wordAt(time: number, words?: TranscriptSegment[] | null) {
 //     dip: { state: 'below'|'above', word|null, time } | null }
 // pctInBand is the share of the phrase's voiced time inside the band; dip is
 // the single furthest out-of-band voiced frame (null when the whole phrase
-// stayed in band). Returns [] when there's no band to judge against. Words
+// stayed inside the band). Returns [] when there's no band to judge against. Words
 // are optional — without them dip.word is null (graceful degrade with no
 // transcript), and the caller frames the chip without a name.
 export function phraseConsistency(contour: Series | null, band?: TargetBandView | null, words?: TranscriptSegment[] | null, gapSeconds?: number | null): PhraseRead[] {

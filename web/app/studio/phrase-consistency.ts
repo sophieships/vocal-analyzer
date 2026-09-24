@@ -12,13 +12,13 @@ export function clear() {
 
 function pct(fraction: number) { return Math.round(fraction * 100) + "%"; }
 
-// One phrase chip. In-band phrases read azure and calm; a phrase that drifted
+// One phrase chip. Phrases inside the target band read azure and calm; a phrase that drifted
 // out carries an amber excursion clause naming the word (when known).
 function chip(read: P.PhraseRead) {
   var drifted = !!read.dip;
   var children = [
     el("span", { class: "pc-chip-idx", text: "Phrase " + (read.index + 1) }),
-    el("span", { class: "pc-chip-pct mono", text: pct(read.pctInBand) + " in band" }),
+    el("span", { class: "pc-chip-pct mono", text: pct(read.pctInBand) + " in the target band" }),
   ];
   var title = "Phrase " + (read.index + 1) + " · " + pct(read.pctInBand) + " of voiced time in your pitch band";
   if (read.dip) {

@@ -429,7 +429,7 @@ export class TimelineRenderer {
     };
   }
 
-  // Which band a lane shades, and how the in-band annotation names it. The
+  // Which band a lane shades, and how the band annotation names it. The
   // user's resolved target band wins when present (the legend says "Target",
   // so the shading must follow Settings overrides and non-feminine profiles);
   // no target means no shading. Pure: node-tested.
@@ -499,7 +499,7 @@ export class TimelineRenderer {
     }
     ctx.textAlign = "left";
 
-    // In-band annotation ("target 1175–1600") — names the shaded band right
+    // Band annotation ("target 1175–1600") — names the shaded band right
     // where it sits, so the reader never has to cross-reference a legend.
     if (annotate && band && yBot - yTop > 14) {
       ctx.fillStyle = TL.bandText;

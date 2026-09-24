@@ -137,7 +137,7 @@ function targetDistance(value: number | null | undefined, band: M.Range | null, 
   if (value == null || !band) return null;
   if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
   if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
-  return "in target";
+  return "in the target band";
 }
 
 // ── segmented LED meter (value within a target band) ──────────────────────
@@ -279,7 +279,7 @@ function channelCell(channel: Channel, ctx: HomeContext) {
           document.createTextNode("Target "),
           el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
           dist ? document.createTextNode(" · ") : null,
-          dist ? el("span", { class: dist === "in target" ? "delta-up" : "text-amber", text: dist }) : null,
+          dist ? el("span", { class: dist === "in the target band" ? "delta-up" : "text-amber", text: dist }) : null,
         ],
       })
     );
@@ -919,7 +919,7 @@ function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null) {
 
 // A saved practice session, presented inside the same Recordings list as
 // analysis takes (one stream of activity, not two lists). It keeps its
-// practice metadata — exercise label, % in target — and the same pitch
+// practice metadata — exercise label, % in the target band — and the same pitch
 // position strip. When the take saved a full analysis (sessionId), the row
 // carries the same Open in Studio action as a recording; the bare session
 // row is folded away by mergedActivity so one take never shows twice.
@@ -933,7 +933,7 @@ function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing:
   meta.push(el("span", { class: "mono", text: clock(rec.duration_seconds) }));
   if (rec.percent_in_target != null) {
     meta.push(el("span", { text: "·" }));
-    meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in target" }));
+    meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in the target band" }));
   }
   if (rec.median_pitch_hz != null) {
     meta.push(el("span", { text: "·" }));
@@ -965,7 +965,7 @@ function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing:
           analyzing ? statusPill("analyzing") : null,
         ] }),
         // Wraps for the same reason as recordingRow's, with one more field
-        // to fit: date, duration, % in target and median (#475).
+        // to fit: date, duration, % in the target band and median (#475).
         el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
       ] }),
       pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
@@ -979,7 +979,7 @@ function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing:
   });
 }
 
-// "Δ vs last time" for a clustered session's median % in target. Supportive,
+// "Δ vs last time" for a clustered session's median % in the target band. Supportive,
 // never punitive: a rise reads mint, a dip stays neutral fog (no rust / no
 // failure framing), a flat change reads "steady". Omitted entirely when
 // there's no earlier same-exercise session to compare against (delta null).
@@ -992,14 +992,14 @@ function clusterDeltaBadge(delta: number | null) {
   var up = rounded > 0;
   return el("span", {
     class: "mono " + (up ? "delta-up" : "text-fog2"),
-    attrs: { title: "Median time in target vs your previous " + "session of this exercise" },
+    attrs: { title: "Median time in the target band vs your previous " + "session of this exercise" },
     text: (up ? "▲ " : "▼ ") + Math.abs(rounded) + "% vs last time",
   });
 }
 
 // A clustered practice session (more than one take of the same exercise on
 // the same day) rendered as ONE legible row — exercise, take count, total
-// time, median % in target, and the delta vs the previous same-exercise
+// time, median % in the target band, and the delta vs the previous same-exercise
 // session — expandable to the individual takes (each keeping its own Open in
 // Studio / delete via practiceRow). This is what turns the wall of dozens of
 // near-identical rows (and the duplicate records seen in the wild) into a
@@ -1021,7 +1021,7 @@ function clusterRow(cluster: M.PracticeCluster, resolve: (record: M.PracticeReco
     meta.push(el("span", { text: "·" }));
     meta.push(el("span", {
       class: "mono text-fog",
-      text: "median " + Math.round(cluster.medianPercentInTarget) + "% in target",
+      text: "median " + Math.round(cluster.medianPercentInTarget) + "% in the target band",
     }));
   }
   var delta = clusterDeltaBadge(cluster.deltaPercentInTarget);

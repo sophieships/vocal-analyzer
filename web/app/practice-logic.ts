@@ -60,7 +60,7 @@ export function sessionCells(tallies: SessionTallies): SessionCell[] {
   var banded = tallies.target != null;
   return [
     { label: "time in pitch band", timeS: banded ? tallies.inTargetS : null },
-    { label: "pitch in band", pct: banded && tallies.pitchScoredS > 0
+    { label: "pitch in the target band", pct: banded && tallies.pitchScoredS > 0
       ? Math.round((tallies.inTargetS / tallies.pitchScoredS) * 100) : null },
   ];
 }
@@ -162,7 +162,7 @@ export function createRollingEstimate(opts: { maxAgeMs?: number; minSamples?: nu
 
   return { update: update, reset: reset };
 }
-var READOUT_VERDICT = { in: "in target", near: "near band", out: "out of band" };
+var READOUT_VERDICT = { in: "in the target band", near: "near band", out: "out of band" };
 export function ringReadout(title: string, numeral: string | number | null, unit: string, stateKey: FeedbackState | null, label: string | null, running: boolean) {
   if (numeral == null) {
     return title + ", " + (running ? "listening" : "ready");

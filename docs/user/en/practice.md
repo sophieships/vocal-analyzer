@@ -59,7 +59,7 @@ never costs you credit for the take.
 The gauges themselves are 270° arcs:
 
 - **Live pitch** — a solid needle for the live value and a faint tick for
-  your running median, with the arc colouring green in-band, amber just
+  your running median, with the arc colouring green inside the target band, amber just
   outside, and blue well below. See [Pitch](/docs/pitch).
 - **Resonance · dispersion** — a rolling-median marker with a p25–p75
   uncertainty band (not a twitchy needle). It reads "Stabilizing…" until it
@@ -67,7 +67,7 @@ The gauges themselves are 270° arcs:
   never a 0–100 score. See [Formants](/docs/formants). The live estimate
   comes from a different estimator than a full analysis and is not yet
   comparable to your resonance target, so this gauge draws no target band,
-  gives no in-band verdict, and does not count toward your in-band scores.
+  gives no target-band verdict, and does not count toward your target-band scores.
 
 ## Exercise contour and cue
 
@@ -85,7 +85,7 @@ tally, and duration / voiced-percent / input meters. A short live pitch
 trace shows the last several seconds. When the live estimator has two plausible octave
 readings, the gauge holds its contextual value briefly instead of flickering,
 but the trace shows a gap labelled as uncertain. Those uncertain frames do not
-count toward pitch-in-band time, the exercise contour score, or the take recap.
+count toward time in the pitch target band, the exercise contour score, or the take recap.
 
 ## The take recap
 
