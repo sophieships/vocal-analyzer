@@ -69,12 +69,6 @@ body {
 
 .upload-btn:hover { border-color: var(--accent); }
 
-.status-text {
-  font-size: 0.8rem;
-  color: var(--text-2);
-  font-family: 'Menlo', 'Consolas', monospace;
-}
-
 /* ── Drop zone overlay ──────────────────────────────── */
 
 .drop-overlay {
@@ -1094,15 +1088,6 @@ body {
   background-color: rgba(139, 143, 163, 0.12);
 }
 
-/* ── Mobile status-line overflow guard ─────────────── */
-
-@media (max-width: 620px) {
-  .status-text {
-    flex: 1 1 100%;
-    overflow-wrap: anywhere;
-  }
-}
-
 /* ── Benchmark dashboard ──────────────────────────── */
 
 .bench-dashboard {
@@ -1378,10 +1363,6 @@ footer {
 
 .va-rail-inner {
   gap: 2rem;
-}
-
-.status-text {
-  display: none;
 }
 
 .font-600 { font-weight: 600; }
@@ -1696,9 +1677,6 @@ footer {
   }
   .va-rail nav {
     gap: 1rem;
-  }
-  .status-text {
-    display: none;
   }
   .score > div {
     padding: 0 0 1.15rem;

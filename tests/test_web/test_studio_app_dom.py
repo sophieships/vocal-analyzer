@@ -48,6 +48,7 @@ CASES = [
     "phrase-chips",
     "whisper-defaults",
     "upload-follows-job-events",
+    "job-failure-status",
     "reference-panel",
     "sidebar-collapse",
     "realtime-final-job",

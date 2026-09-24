@@ -20,7 +20,7 @@ import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {errorMessage, triggerDownload} from '../dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
-import {showRuntimeDownload} from '../runtime-download';
+import {createStudioStatus} from './status-region';
 import {ApplicationError} from '../application/contracts';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -38,36 +38,31 @@ let studioLoadGeneration = 0;
  */
 
 
-function readApiError(data: unknown, fallback: string): string {
-  if (!data || typeof data !== 'object') return fallback;
-  const payload = data as Record<string, unknown>;
-  return [payload.message, payload.error, payload.detail].find((value): value is string => typeof value === 'string') || fallback;
-}
-
 const uploadBtn = element<HTMLButtonElement>('upload-btn');
 const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
 const fileInput = element<HTMLInputElement>('file-input');
-const statusText = element<HTMLElement>('status-text');
 const loadingBar = element<HTMLElement>('loading-bar');
-const cancelAnalysisBtn = document.createElement('button');
-cancelAnalysisBtn.type = 'button';
-cancelAnalysisBtn.textContent = 'Cancel analysis';
-cancelAnalysisBtn.className = 'btn btn-outline';
-cancelAnalysisBtn.hidden = true;
-statusText.after(cancelAnalysisBtn);
-// The header status line is visible on every surface, so it also shows the runtime download.
+const studioStatus = createStudioStatus({
+  region: element<HTMLElement>('studio-status'),
+  text: element<HTMLElement>('status-text'),
+  retry: element<HTMLButtonElement>('status-retry-btn'),
+  cancel: element<HTMLButtonElement>('cancel-analysis-btn'),
+  dismiss: element<HTMLButtonElement>('status-dismiss-btn'),
+}, {
+  retry: jobId => { void retryErroredJob(jobId); },
+  async cancel() {
+    if (!currentJobId) return;
+    studioStatus.setCancelBusy(true);
+    try {await application.cancelJob(currentJobId);}
+    catch (error) {setStatus(errorMessage(error), true);}
+    finally {studioStatus.setCancelBusy(false);}
+  },
+});
 if (device) {
-  void device().then(operations => { showRuntimeDownload(operations, statusText); },
+  void device().then(operations => { studioStatus.followRuntimeDownload(operations); },
     // Surfaces that use the application report a storage or release failure themselves.
     error => console.warn('Runtime download status unavailable', error));
 }
-cancelAnalysisBtn.addEventListener('click', async () => {
-  if (!currentJobId) return;
-  cancelAnalysisBtn.disabled = true;
-  try {await application.cancelJob(currentJobId);}
-  catch (error) {setStatus(errorMessage(error), true);}
-  finally {cancelAnalysisBtn.disabled = false;}
-});
 const dropOverlay = element<HTMLElement>('drop-overlay');
 const playerBar = element<HTMLElement>('player-bar');
 const playBtn = element<HTMLButtonElement>('play-btn');
@@ -708,7 +703,7 @@ async function handleFile(file: File) {
 
   navigate('analyze');
 
-  setStatus('Uploading...');
+  setStatus('Saving the recording…');
   showLoading(true);
   hideResults();
   eventGeneration += 1;
@@ -717,6 +712,7 @@ async function handleFile(file: File) {
     const data = await application.startAnalysis(file, await collectSettingsObject());
 
     currentJobId = data.job_id;
+    setStatus('Recording saved. Waiting for the analyzer to start…');
     subscribeToJob(data.job_id, { generation: eventGeneration });
   } catch (err) {
     setStatus('Upload failed: ' + errorMessage(err), true);
@@ -729,14 +725,13 @@ function isEventCurrent(jobId: string, eventState: {generation: number}) {
   return currentJobId === jobId && eventState.generation === eventGeneration;
 }
 
-function stopJobEvents(message: string, isError: boolean) {
+function stopJobEvents() {
   currentJobId = null;
-  setStatus(message, isError);
   showLoading(false);
 }
 
 function subscribeToJob(jobId: string, eventState: {generation: number}) {
-  cancelAnalysisBtn.hidden = applicationMode !== 'browser';
+  studioStatus.setCancellable(applicationMode === 'browser');
   if (!isEventCurrent(jobId, eventState)) return;
   const handlers: JobHandlers = {
     onProgress(data) {
@@ -744,7 +739,7 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
         watcher?.close();
         return;
       }
-      setStatus(data.message || data.phase || 'Analyzing...');
+      studioStatus.jobProgress(data);
     },
     onDone: async () => {
       watcher?.close();
@@ -753,7 +748,8 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
         home.reload();
       }
       if (!isEventCurrent(jobId, eventState)) return;
-      stopJobEvents('Analysis done', false);
+      stopJobEvents();
+      setStatus('Analysis finished.');
       const loaded = await loadResults(jobId);
       if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
         realtimeDashboard.markFinalComplete();
@@ -767,17 +763,8 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
       watcher?.close();
       if (studioLibrary) studioLibrary.refresh();
       if (!isEventCurrent(jobId, eventState)) return;
-      let message = info.exhausted
-        ? 'Lost connection to the analyzer — reload to retry.'
-        : info.message || 'Analysis failed';
-      if (info.payload) {
-        try {
-          message = readApiError(info.payload, message);
-        } catch (_err) {
-          /* keep the watcher's message */
-        }
-      }
-      stopJobEvents(message, true);
+      stopJobEvents();
+      const message = studioStatus.jobFailed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
       if (realtimeDashboard && realtimeDashboard.markFinalError) {
         realtimeDashboard.markFinalError(message);
       }
@@ -1250,7 +1237,6 @@ export const app = {
   getRealtimeConfig,
   handleRealtimeFinalJob,
   openSession,
-  readApiError,
   setStatus,
 };
 
@@ -1280,12 +1266,11 @@ document.addEventListener('keydown', (e) => {
 
 
 function setStatus(msg: string, isError = false) {
-  statusText.textContent = msg;
-  statusText.style.color = isError ? 'var(--error)' : 'var(--text-2)';
+  studioStatus.show(msg, {error: isError});
 }
 
 function showLoading(show: boolean) {
-  if (!show) cancelAnalysisBtn.hidden = true;
+  if (!show) studioStatus.setCancellable(false);
   loadingBar.classList.toggle('hidden', !show);
 }
 

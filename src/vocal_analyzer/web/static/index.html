@@ -51,7 +51,6 @@
         <a class="nav-link" data-route="practice" href="#practice">Practice</a>
       </nav>
       <div class="va-rail-actions ml-auto flex items-center gap-3">
-        <span class="status-text text-xs text-fog2" id="status-text"></span>
         <button id="header-customize-btn" class="btn-ghost rounded-lg px-3 h-9 text-xs flex items-center gap-1.5" type="button" title="Rearrange / hide / add panels">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           <span id="header-customize-label">Customize</span>
@@ -86,6 +85,17 @@
 
   <!-- ═══ Analyze view (existing Studio dashboard; restyled in a later PR) ═══ -->
   <div id="analyzer-view" class="hidden">
+
+  <!-- Status of uploads, analyses and loads (studio/status-region.ts). It sits above the
+       dashboard so it is on screen at phone width, where the dashboard stacks. -->
+  <div class="studio-status" id="studio-status" hidden>
+    <p class="studio-status-text" id="status-text" role="status" aria-live="polite"></p>
+    <div class="studio-status-actions">
+      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="status-retry-btn" hidden>Retry</button>
+      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="cancel-analysis-btn" hidden>Cancel analysis</button>
+      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="status-dismiss-btn" hidden>Dismiss</button>
+    </div>
+  </div>
 
   <!-- Dashboard: collapsible sidebar + main content column -->
   <div class="dashboard" id="dashboard">

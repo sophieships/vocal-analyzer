@@ -473,7 +473,6 @@ def _run_load_audio_scenario(
         function setPlayIcon() {{}}
         function setStatus() {{}}
         function updateTimeDisplay() {{}}
-        function readApiError(_d, f) {{ return f; }}
         async function renderResultPayload() {{}}
         async function fetch() {{
           const payload = {{ result: {{}}, filename: 'x' }};
@@ -559,7 +558,6 @@ def _run_download_helper_scenario(
     source = javascript_source(APP_JS_PATH)
     helper_sources = "\n".join(
         [
-            _extract_function_source(source, "function readApiError(data, fallback)"),
             _extract_function_source(source, "function safeDownloadName(value, fallback)"),
             _extract_function_source(
                 javascript_source(DOM_HELPERS_PATH), "function triggerDownload(url, filename)"

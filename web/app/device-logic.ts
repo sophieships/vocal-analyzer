@@ -121,7 +121,7 @@ export function storedFileExtension(head: Uint8Array): string {
   return '.bin';
 }
 
-/** Header status text for the analysis runtime download; null once it is no longer downloading. */
+/** Status text for the analysis runtime download; null once it is no longer downloading. */
 export function runtimeDownloadStatus(progress: InstallProgress): string | null {
   if (progress.state === 'verifying') return `Checking the analysis runtime download (${formatBytes(progress.totalBytes)})`;
   if (progress.state !== 'downloading') return null;

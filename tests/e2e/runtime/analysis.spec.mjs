@@ -8,7 +8,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   const median = await analyze(page, SPEECH_WAV);
   expectSpeechMedian(median);
   // The browser version has no transcription, and its reports carry no warning about it.
-  await expect(await reportStatus(page)).toHaveText('Analysis done');
+  await expect(await reportStatus(page)).toHaveText('Analysis finished.');
   // Analysis saves the session; there is no separate save step.
   await page.reload();
   await page.evaluate(() => { location.hash = '#analyze'; });

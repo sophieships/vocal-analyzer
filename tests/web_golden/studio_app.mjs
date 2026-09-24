@@ -254,7 +254,7 @@ function statusText(doc) {
   return doc.getElementById("status-text").textContent;
 }
 function statusIsError(doc) {
-  return doc.getElementById("status-text").style.color === "var(--error)";
+  return doc.getElementById("studio-status").classList.contains("is-error");
 }
 
 const TWO = { items: [summary("s1", "2026-06-02T10:00:00Z"), summary("s2", "2026-06-01T10:00:00Z")] };
@@ -803,6 +803,14 @@ async function uploadFollowsJobEvents() {
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
+  assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
+
+  // The engine's phase and message never reach the screen.
+  sources[0].emit("progress", JSON.stringify({
+    phase: "analyzing", fraction: 0.7, message: "Extracting pitch, formants, HNR...", filename: "take.wav",
+  }));
+  await drain();
+  assert.strictEqual(statusText(doc), "Analyzing the recording…");
 
   sources[0].emit("error", undefined);
   await drain();
@@ -812,6 +820,7 @@ async function uploadFollowsJobEvents() {
   sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
+  assert.strictEqual(statusText(doc), "Analysis finished.");
   assert.strictEqual(doc.getElementById("transport-title").textContent, "take.wav");
 
   doc.getElementById("reanalyze-btn").click();
@@ -819,6 +828,42 @@ async function uploadFollowsJobEvents() {
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/sessions/up1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400" }]);
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
+}
+
+// A failed analysis reads as a sentence instead of the server's message. Retry is offered for
+// a retryable code and runs the job again; a recording that cannot be analyzed gets no Retry.
+async function jobFailureStatus() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
+    if (method === "POST" && path === "/api/v1/jobs/up1/analyze") return jsonResponse({ job_id: "up1" });
+    return undefined;
+  });
+  const { window, doc, sources } = await boot(server);
+  const retry = doc.getElementById("status-retry-btn");
+  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  await drain();
+  sources[0].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed: ValueError: bad" }));
+  await drain();
+  assert.match(statusText(doc), /^The analysis failed\. The recording is saved/);
+  assert.ok(statusIsError(doc) && !retry.hidden, "a failed analysis offers Retry");
+  assert.ok(doc.getElementById("loading-bar").classList.contains("hidden"), "the loading bar stops");
+
+  retry.click();
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/jobs/up1/analyze"), 1, "Retry runs the job again");
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events", "/api/v1/jobs/up1/events"]);
+  sources[1].emit("progress", JSON.stringify({ phase: "queued", fraction: 0, message: "queued", filename: "take.wav" }));
+  await drain();
+  assert.strictEqual(statusText(doc), "Waiting for the analyzer to start…");
+  assert.ok(!statusIsError(doc) && retry.hidden, "progress replaces the error and its Retry");
+
+  sources[1].emit("error", JSON.stringify({ code: "INVALID_AUDIO", message: "Recording is empty and cannot be analyzed." }));
+  await drain();
+  assert.match(statusText(doc), /^This recording cannot be analyzed\./);
+  assert.ok(statusIsError(doc) && retry.hidden, "a recording that cannot be analyzed gets no Retry");
+  doc.getElementById("status-dismiss-btn").click();
+  assert.ok(doc.getElementById("studio-status").hidden, "Dismiss clears the error");
 }
 
 // The reference panel enrolls a named recording and deletes a reference; both
@@ -930,6 +975,7 @@ const CASES = {
   "phrase-chips": phraseChips,
   "whisper-defaults": whisperDefaults,
   "upload-follows-job-events": uploadFollowsJobEvents,
+  "job-failure-status": jobFailureStatus,
   "reference-panel": referencePanel,
   "sidebar-collapse": sidebarCollapse,
   "realtime-final-job": realtimeFinalJob,
