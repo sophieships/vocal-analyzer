@@ -1,4 +1,5 @@
 import catalogData from './catalog.json';
+import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { sessionHeadlines } from './headlines';
@@ -130,6 +131,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   async function enqueue(file: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
     validateSettings(settings);
     const {store, identity, models, requestPersistence} = await contextForUse();
+    await checkAnalysisLength(file);
     const config = await operations.getConfig();
     const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
     if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
@@ -178,7 +180,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       await (await contextForUse()).store.putSetting('app-config', config);
       return config;
     },
-    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, optional: (await operations.getConfig()).capabilities}; },
+    async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, analysisMaxSeconds: ANALYSIS_MAX_SECONDS, optional: (await operations.getConfig()).capabilities}; },
     async getPreferences() {
       const {snapshot, value} = await readPreferences();
       revision = snapshot.revision;

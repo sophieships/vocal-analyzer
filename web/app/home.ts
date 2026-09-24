@@ -12,6 +12,7 @@ import { genderPrefs } from './gender-prefs';
 import { authErrorMessage } from './auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
+import { startAnalysisWithinCap } from './application/audio-length';
 import type { Subscription } from './application/operations';
 import * as compareLogic from './studio/compare-logic';
 import { app } from './studio/app';
@@ -2050,8 +2051,9 @@ function queueUploads(list: File[]) {
     state.inflight.set(tempId, { filename: file.name, status: "queued", progress: "uploading", percent: 4 });
     render();
 
-    application.startAnalysis(file, {}).then(function (data) {
+    startAnalysisWithinCap(application, file, {}, message => window.confirm(message)).then(function (data) {
       state.inflight.delete(tempId);
+      if (!data) { render(); return; }
       state.inflight.set(data.job_id, { filename: file.name, status: "analyzing", progress: "analyzing", percent: 10 });
       render();
       subscribeJob(data.job_id, file.name);

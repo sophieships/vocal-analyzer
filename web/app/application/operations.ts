@@ -60,6 +60,8 @@ export interface ApplicationOperations {
     analysis: true;
     live: boolean;
     cancel: boolean;
+    /** The longest recording analyzed, in decoded seconds; null when there is no limit. */
+    analysisMaxSeconds: number | null;
     optional: Contracts['AppConfig']['capabilities'];
   }>;
   getProfiles(): Promise<Contracts['Profiles']>;

@@ -23,6 +23,7 @@ import {createStudioStatus} from './status-region';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
 import {ApplicationError} from '../application/contracts';
+import {startAnalysisWithinCap} from '../application/audio-length';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
@@ -488,8 +489,12 @@ async function handleFile(file: File) {
   eventGeneration += 1;
 
   try {
-    const data = await application.startAnalysis(file, await collectSettingsObject());
-
+    const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), message => window.confirm(message));
+    if (!data) {
+      setStatus('Upload cancelled.');
+      showLoading(false);
+      return;
+    }
     currentJobId = data.job_id;
     setStatus('Recording saved. Waiting for the analyzer to start…');
     subscribeToJob(data.job_id, { generation: eventGeneration });
