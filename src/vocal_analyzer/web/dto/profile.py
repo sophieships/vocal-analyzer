@@ -24,6 +24,7 @@ class ProfileView(BaseDTO):
     target_labels: dict[str, str]
     classify_metrics: tuple[str, ...]
     target_bands: dict[str, TargetBandView | None]
+    target_directions: dict[str, str]
 
 
 class ProfilesView(BaseDTO):

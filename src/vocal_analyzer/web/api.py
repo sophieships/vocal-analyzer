@@ -463,6 +463,7 @@ async def get_profiles() -> ProfilesView:
                 target_labels=dict(profile.target_labels),
                 classify_metrics=tuple(sorted(profile.classify_metrics)),
                 target_bands=target_bands,
+                target_directions=dict(profile.target_directions),
             )
         )
     return ProfilesView(profiles=tuple(profiles), default_profile=DEFAULT_PROFILE_KEY)

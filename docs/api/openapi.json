@@ -1273,6 +1273,13 @@
             "title": "Target Bands",
             "type": "object"
           },
+          "target_directions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Target Directions",
+            "type": "object"
+          },
           "target_labels": {
             "additionalProperties": {
               "type": "string"
@@ -1287,7 +1294,8 @@
           "description",
           "target_labels",
           "classify_metrics",
-          "target_bands"
+          "target_bands",
+          "target_directions"
         ],
         "title": "ProfileView",
         "type": "object"
