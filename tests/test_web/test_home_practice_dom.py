@@ -322,6 +322,34 @@ def test_home_empty_strip_claims_no_change_and_names_each_target_once(
     assert text.count("Target") == 1, text
 
 
+def _hero_heading(dom: str) -> str:
+    """The text of the Home hero's h1."""
+    start = dom.index('data-block="hero"')
+    match = re.search(r"<h1[^>]*>([^<]*)</h1>", dom[start:])
+    assert match, "hero heading missing"
+    return match.group(1)
+
+
+def test_home_first_visit_greets_a_new_device(rendered_scenarios: dict[str, str]) -> None:
+    """A device with no sessions and no practice records is not welcomed back."""
+    assert _hero_heading(_render(rendered_scenarios, "home_empty.json")) == "Welcome."
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "home_populated.json",  # sessions and practice records
+        "home_hero_trend.json",  # practice records only
+        "home_vtl_cm.json",  # sessions only
+    ],
+)
+def test_home_returning_device_is_welcomed_back(
+    rendered_scenarios: dict[str, str], scenario: str
+) -> None:
+    """Any session or practice record on the device means a returning visit."""
+    assert _hero_heading(_render(rendered_scenarios, scenario)) == "Welcome back."
+
+
 def test_home_linked_practice_folds_into_one_row_with_open_action(
     rendered_scenarios: dict[str, str],
 ) -> None:

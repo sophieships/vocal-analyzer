@@ -359,6 +359,13 @@ function hearProgressButton(ctx: HomeContext) {
   });
 }
 
+// "Welcome back." only for someone who has been here: a device with no
+// analyzed sessions and no practice records is a first visit.
+function heroGreeting(ctx: HomeContext) {
+  var firstVisit = !ctx.state.sessions.length && !ctx.state.practiceRecords.length;
+  return firstVisit ? "Welcome." : "Welcome back.";
+}
+
 function renderHero(block: D.Block, ctx: HomeContext) {
   var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
   picker.addEventListener("change", function () {
@@ -371,7 +378,7 @@ function renderHero(block: D.Block, ctx: HomeContext) {
     children: [
       el("div", { children: [
         el("p", { class: "kicker mb-3", text: todayLabel() }),
-        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: "Welcome back." }),
+        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: heroGreeting(ctx) }),
         heroSubline(ctx),
       ] }),
       el("div", { class: "flex items-center gap-3", children: [

@@ -19,8 +19,9 @@ follows is the default arrangement.
 
 ## Hero
 
-A greeting with today's date and a data-driven subline about your recent
-trend. On the right:
+A greeting with today's date ("Welcome." on a device with no recordings or
+practice sessions yet, "Welcome back." after that) and a data-driven
+subline about your recent trend. On the right:
 
 - **Upload recordings** — a file picker (multiple files at once; WAV, MP3,
   or AIFF) that sends each recording into analysis.
