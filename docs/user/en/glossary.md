@@ -7,7 +7,7 @@ category: reference
 # Glossary
 
 Short, plain-language definitions for the acoustic terms Vocal
-Analyzer uses on the dashboard and across these docs.
+Analyzer uses in Studio and across these docs.
 
 ### Burg method
 

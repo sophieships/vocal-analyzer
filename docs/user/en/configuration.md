@@ -126,8 +126,8 @@ metrics run as usual; timeline words and word/phone-gated analysis are
 unavailable.
 
 In the installed app, transcription is enabled automatically when a
-Whisper model is available. If the `transcribe` optional extra is not installed, the
-dashboard surfaces an "unavailable" transcription status with an
+Whisper model is available. If the `transcribe` optional extra is not installed,
+Studio surfaces an "unavailable" transcription status with an
 install hint (`uv sync --extra transcribe`).
 
 There is no transcription switch in the current web Settings page. Without a
@@ -138,7 +138,7 @@ timeline-word features and word/phone-gated analysis are unavailable.
 
 The web **Settings** page selects which built-in profile the app applies to its
 target overlay, and lets you reshape the target bands. See [Goal
-profiles](/docs/profiles) for the full list and dashboard behavior.
+profiles](/docs/profiles) for the full list and how Studio shows them.
 
 ## Errored-analysis retention
 

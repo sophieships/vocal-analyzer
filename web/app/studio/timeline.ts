@@ -216,6 +216,7 @@ export class TimelineRenderer {
   duration: number;
   dispersionSeries: Series;
   pitchSeries: Series = [];
+  extents: {pitch: number[]; disp: number[]} = {pitch: [], disp: []};
   sampled: Sampled | null;
   viewStart: number;
   viewEnd: number;
@@ -275,6 +276,9 @@ export class TimelineRenderer {
     var contours = M.smoothContours(data);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
+    // Every grid value is a median of these points, so the whole-recording
+    // extent bounds each lane in both zoom modes and while panning.
+    this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
     this.cursorTime = 0;
     this._updateView();
     this._resize(); // also rebuilds the fixed-grid samples (needs width)
@@ -395,6 +399,7 @@ export class TimelineRenderer {
       ctx, w, this.tracks.pitch, grids && grids.pitch,
       this.ranges && this.ranges.pitch,
       TL.pitch,
+      this.extents.pitch,
       this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
       false,
       true
@@ -403,6 +408,7 @@ export class TimelineRenderer {
       ctx, w, this.tracks.disp, grids && grids.disp,
       this.ranges && this.ranges.formant_dispersion,
       TL.disp,
+      this.extents.disp,
       null,
       true,
       false
@@ -423,7 +429,7 @@ export class TimelineRenderer {
     };
   }
 
-  // Which band a lane shades, and how the in-band annotation names it. The
+  // Which band a lane shades, and how the band annotation names it. The
   // user's resolved target band wins when present (the legend says "Target",
   // so the shading must follow Settings overrides and non-feminine profiles);
   // no target means no shading. Pure: node-tested.
@@ -436,13 +442,12 @@ export class TimelineRenderer {
     return null;
   }
 
-  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, band: (TargetBandView & {name: string}) | null, annotate: boolean, referenceAxis: boolean) {
+  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, extent: number[], band: (TargetBandView & {name: string}) | null, annotate: boolean, referenceAxis: boolean) {
     if (!range) return;
     var x0 = this.plotX0;
-    var vMin = range.masculine.low, vMax = range.feminine.high;
-    var pad = (vMax - vMin) * 0.08;
-    var lo = vMin - pad, hi = vMax + pad;
-    var hspan = hi - lo || 1; // guard a degenerate (collapsed) range
+    var bounds = M.laneBounds(extent, range, band)!;
+    var lo = bounds.low, hi = bounds.high;
+    var hspan = hi - lo;
     var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
     // Shaded band (the user's target when available) + onset edge.
@@ -494,7 +499,7 @@ export class TimelineRenderer {
     }
     ctx.textAlign = "left";
 
-    // In-band annotation ("target 1175–1600") — names the shaded band right
+    // Band annotation ("target 1175–1600") — names the shaded band right
     // where it sits, so the reader never has to cross-reference a legend.
     if (annotate && band && yBot - yTop > 14) {
       ctx.fillStyle = TL.bandText;
@@ -507,13 +512,13 @@ export class TimelineRenderer {
 
     // Smoothed contour from the precomputed fixed grid: slice the visible
     // buckets and translate — never re-bucket per frame (flicker). Clipped
-    // to the plot area because padded off-view points map left of the axis
-    // gutter.
+    // to the lane's plot area because padded off-view points map left of the
+    // axis gutter.
     if (!grid || !(grid.step > 0) || !grid.values.length) return;
     var vis = this._visibleBuckets(grid.step, grid.values.length);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x0, 0, w - x0, this.totalHeight);
+    ctx.rect(x0, lane.y, w - x0, lane.h);
     ctx.clip();
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.2;
@@ -625,29 +630,17 @@ export class TimelineRenderer {
   }
 
   _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
-    var d = this.viewEnd - this.viewStart;
-    if (d <= 0) return;
-    var intervals = [0.5, 1, 2, 5, 10, 30, 60];
-    var iv = intervals[intervals.length - 1];
-    for (var n = 0; n < intervals.length; n++) {
-      if (w / (d / intervals[n]) > 70) { iv = intervals[n]; break; }
-    }
     ctx.font = "9px 'Martian Mono', Menlo, monospace";
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "bottom";
-    ctx.textAlign = "center";
-    var start = Math.ceil(this.viewStart / iv) * iv;
-    for (var tt = start; tt <= this.viewEnd; tt += iv) {
-      var x = this._timeToX(tt);
-      ctx.fillText(this._formatTime(tt), x, this.totalHeight - 1);
-    }
     ctx.textAlign = "left";
-  }
-
-  _formatTime(s: number) {
-    var m = Math.floor(s / 60);
-    var sec = Math.floor(s % 60);
-    return m + ":" + String(sec).padStart(2, "0");
+    for (var tick of M.timeTicks(this.viewStart, this.viewEnd, w - this.plotX0)) {
+      // Centred on its tick, moved left just enough that the last label is not
+      // cut off at the canvas edge.
+      var half = ctx.measureText(tick.label).width / 2;
+      var x = Math.min(this._timeToX(tick.time) - half, w - 2 * half);
+      ctx.fillText(tick.label, x, this.totalHeight - 1);
+    }
   }
 
   _setupInteraction() {

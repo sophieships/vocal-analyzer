@@ -50,14 +50,14 @@ especially on CPU-only hardware.
 > **Note:** In the installed app, if the job stays in one progress state
 > for more than 30 minutes, the server marks it as **error** with a
 > message suggesting a shorter recording or a smaller Whisper model. The
-> dashboard surfaces that message directly.
+> Studio surfaces that message directly.
 
 In the browser version, the analysis runs in the browser tab. Keep the
 tab open until it finishes. If you close the tab during an analysis,
 the recording is kept and appears as a failed analysis with a **Retry**
 button the next time you open the app.
 
-## Step 2 — scan the dashboard
+## Step 2 — scan the Studio report
 
 Once the job finishes, you should see:
 

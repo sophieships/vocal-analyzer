@@ -171,6 +171,42 @@ assert.deepStrictEqual(
   'no range -> neutral even with coding on'
 );
 
+// laneBounds: a contour outside the reference bands widens the lane scale
+// instead of spilling past it; one inside leaves the band-derived scale alone.
+const bandRange = {
+  masculine: { low: 800, high: 1000 }, androgynous: { low: 1000, high: 1050 },
+  feminine: { low: 1050, high: 1300 },
+};
+const inside = M.laneBounds(M.seriesExtent([[0, 900], [1, 1200]]), bandRange, null);
+assert.ok(
+  Math.abs(inside.low - 760) < 1e-9 && Math.abs(inside.high - 1340) < 1e-9,
+  'bands set the scale'
+);
+const below = M.laneBounds(M.seriesExtent([[0, 600], [1, null], [2, 1100]]), bandRange, null);
+assert.ok(below.low < 600 && below.high > 1300, 'a contour below the bands is on the scale');
+const target = M.laneBounds([], bandRange, { low: 1250, high: 1500 });
+assert.ok(target.high > 1500, 'the target band is on the scale');
+assert.deepStrictEqual(M.seriesExtent([[0, null]]), [], 'no values -> empty extent');
+assert.strictEqual(M.laneBounds([], null, null), null, 'nothing to scale');
+
+// timeTicks: labels never repeat, whatever interval the width allows.
+const views = [[0, 2, 330], [0, 4.4, 277], [0, 1, 900], [30, 42, 277], [0, 300, 900]];
+for (const [start, end, width] of views) {
+  const labels = M.timeTicks(start, end, width).map((t) => t.label);
+  assert.ok(labels.length >= 2, `${start}-${end}s at ${width}px has labels`);
+  assert.strictEqual(
+    new Set(labels).size, labels.length, `${start}-${end}s at ${width}px: ${labels}`
+  );
+}
+assert.deepStrictEqual(
+  M.timeTicks(0, 1.6, 330).map((t) => t.label), ['0:00.0', '0:00.5', '0:01.0', '0:01.5'],
+  'half-second ticks carry the tenth'
+);
+assert.deepStrictEqual(
+  M.timeTicks(58, 62, 330).map((t) => t.label), ['0:58', '0:59', '1:00', '1:01', '1:02'],
+  'whole-second ticks roll over the minute'
+);
+
 console.log('OK');
 """
 

@@ -235,7 +235,7 @@ def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
     for name in ("onset_frame_is_gated_from_the_take", "voicing_gate_rearms_for_each_take"):
         recap = flow[name]["recap"]
         assert recap["saveShown"] is False, name
-        assert recap["headline"].endswith("0% pitch in band"), name
+        assert recap["headline"].endswith("0% pitch in the target band"), name
     stats = flow["onset_frame_is_gated_from_the_take"]["stats"]
     assert "—median pitch" in stats
     assert "0:00voiced time" in stats
@@ -393,10 +393,10 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     recap as live resonance, and counts every resonance frame toward
     adherence (the pitch voicing gate does not drop resonance scores)."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
-    assert case["headline"] == "0:10 practiced · 80% live resonance in band"
-    assert "80%live resonance in band" in case["stats"]
+    assert case["headline"] == "0:10 practiced · 80% live resonance in the target band"
+    assert "80%live resonance in the target band" in case["stats"]
     assert "80%exercise adherence" in case["stats"]
-    assert not any(stat.endswith("pitch in band") for stat in case["stats"])
+    assert not any(stat.endswith("pitch in the target band") for stat in case["stats"])
 
 
 # ── discard ────────────────────────────────────────────────────────────────
@@ -544,7 +544,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert case["midTake"]["targetText"] == "165\u2013255 Hz"
     assert case["afterSinging"]["cells"][1] == "100%"
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
-    assert case["recap"]["headline"].endswith("100% pitch in band")
+    assert case["recap"]["headline"].endswith("100% pitch in the target band")
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]
@@ -576,8 +576,8 @@ def test_the_gauge_picker_persists_through_the_practice_layout(flow) -> None:
     ]
     # The session cells score pitch whichever gauges show: live resonance is
     # not scored against the offline band.
-    assert case["initialLabels"] == ["time in pitch band", "pitch in band"]
-    assert case["resonance"]["labels"] == ["time in pitch band", "pitch in band"]
+    assert case["initialLabels"] == ["time in pitch band", "pitch in the target band"]
+    assert case["resonance"]["labels"] == ["time in pitch band", "pitch in the target band"]
 
 
 def test_a_gauge_click_before_preferences_load_still_lands_and_persists(flow) -> None:
@@ -599,7 +599,7 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
     assert live_pitch["numeral"] == "200"
     assert (live_resonance["numeral"], live_resonance["unit"]) == ("1230", "Hz")
     assert live_resonance["spoken"].startswith("Live resonance · dispersion 1230 Hz")
-    assert case["liveCells"]["labels"] == ["time in pitch band", "pitch in band"]
+    assert case["liveCells"]["labels"] == ["time in pitch band", "pitch in the target band"]
     assert case["liveCells"]["cells"][1] == "100%"
 
 

@@ -9,8 +9,8 @@ category: reference
 Harmonics-to-Noise Ratio (HNR) measures how much of the signal energy
 is periodic (harmonics of the fundamental) versus aperiodic (noise,
 turbulence, aspiration). Higher HNR means a cleaner, more periodic
-signal; lower HNR means more noise or roughness. The tile on the
-dashboard is labelled "HNR (Voice Clarity)" to match the everyday
+signal; lower HNR means more noise or roughness. The tile in
+Studio is labelled "HNR (Voice Clarity)" to match the everyday
 meaning.
 
 ## Reported value
@@ -32,9 +32,9 @@ gender classification.
 ## Interpreting low HNR
 
 Low HNR can mean several different things, and the interpretation
-depends on the rest of the dashboard:
+depends on the rest of the Studio report:
 
-- **Noisy recording.** The SNR warning at the top of the dashboard
+- **Noisy recording.** The SNR warning at the top of the Studio report
   fires for the same reason — room noise, mic hiss, or a noisy
   recording chain put aperiodic energy into the signal.
 - **Breathy voice source.** A breathy phonation produces audible

@@ -143,7 +143,7 @@ var CONTOUR_W = 560, CONTOUR_H = 64;
 var CONTOUR_POINTS_MAX = 600;
 var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
 var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
-var STATE_LABEL = { in: "In target", near: "Near band", out: "Out of band" };
+var STATE_LABEL = { in: "In the target band", near: "Near band", out: "Out of band" };
 
 
 function svgEl<Tag extends keyof SVGElementTagNameMap>(tag: Tag, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[Tag] {
@@ -280,7 +280,7 @@ var pitchDisplay = L.createFeedbackDisplay({
 // A faint "centre" marker alongside the live pitch needle: the running median
 // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
 // live to show contour — but the training outcome is where the median sits,
-// not whether every syllable is in band; this marks that central tendency
+// not whether every syllable is in the target band; this marks that central tendency
 // without flattening the contour. Reset with the other reducers per take.
 var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
 // Resonance is a *posture* you hold, not a gesture you modulate, and the live
@@ -617,10 +617,10 @@ function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   g.live.textContent = next.text;
 }
 
-// The "this session" cells score pitch in-band per voiced frame whichever
+// The "this session" cells score pitch per voiced frame against the target band whichever
 // gauges are showing: live resonance is not scored against a band (see
 // dispersionDisplay). The labels name the metric so the number is never an
-// unattributed "in target". Values stay neutral ("—") until a take has run.
+// unattributed "in the target band". Values stay neutral ("—") until a take has run.
 function renderSessionStats() {
   if (!ui.timeInTargetLabel) return;
   var cells = L.sessionCells({
@@ -1122,7 +1122,7 @@ function build() {
           }),
         ] }),
         // Live session stats (prototype's THIS SESSION block): dwell time in
-        // the band and the in-band share — derived from the streaming packets.
+        // the target band and the share of pitch inside it — derived from the streaming packets.
         // The labels name the metric (renderSessionStats), so the numbers
         // follow whichever gauges are active rather than always meaning pitch.
         // .session-cells lets blind mode veil these live scores (input.css).
@@ -1135,7 +1135,7 @@ function build() {
             ] }),
             el("div", { class: "score-cell pl-4", children: [
               ui.inTargetPctText,
-              ui.inTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "pitch in band" }),
+              ui.inTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "pitch in the target band" }),
             ] }),
           ] }),
         ] }),
@@ -1179,7 +1179,7 @@ function build() {
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
 
-// Free practice HAS scoring (the in-band tallies run on every take) — what
+// Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
 var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
 
@@ -2058,14 +2058,14 @@ function finishSession() {
     ui.recapPlayer.style.display = "none";
   }
 
-  var bandLabel = takeExercise && takeExercise.metric === "formant_dispersion_hz" ? "live resonance in band" : "pitch in band";
+  var bandLabel = takeExercise && takeExercise.metric === "formant_dispersion_hz" ? "live resonance in the target band" : "pitch in the target band";
   ui.summaryHeadline.textContent = summary.percentInTarget == null
     ? clock(durationS) + " practiced"
     : clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% " + bandLabel;
   while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
   var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
   var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
-  // Pitch in-band % when a band was targeted; a band-less take keeps the
+  // Pitch target-band % when a band was targeted; a band-less take keeps the
   // medians only. Live resonance is never scored against the profile's
   // resonance band; only an enabled resonance exercise scores it, against
   // that exercise's own band.
@@ -2101,7 +2101,7 @@ function finishSession() {
       : summary.percentInTarget == null
       ? (takeLoadFailed()
         ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."
-        : "No pitch band is targeted, so there's no in-band score — the medians tell the story.")
+        : "No pitch band is targeted, so there's no target-band score — the medians tell the story.")
       : state.practiceRecordsFailed
         ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
         : "This one's your first for this exercise — future takes will compare against it.");
@@ -2119,7 +2119,7 @@ function finishSession() {
   showRecap();
 }
 
-// Supportive one-liner for the in-band delta vs the recent average. Never
+// Supportive one-liner for the target-band delta vs the recent average. Never
 // punitive: a dip reads as "a little under", not a failure.
 function recapDeltaText(delta: NonNullable<ReturnType<typeof L.percentDelta>>) {
   var avg = Math.round(delta.average);
@@ -2344,7 +2344,7 @@ function saveSummary() {
   submitAnalysis.then(function (resolved) {
     outcome = resolved;
     // The band snapshotted when the take FINISHED (null when none was
-    // targeted) — not whatever Settings says by Save time — and its in-band
+    // targeted) — not whatever Settings says by Save time — and its target-band
     // score, which is null exactly when there is no band (the server accepts
     // and stores the absence rather than a fabricated 0%).
     const band = s.targetLow != null && s.targetHigh != null && s.summary.percentInTarget != null
@@ -2435,7 +2435,7 @@ function loadTarget() {
     updateBands();
   }).catch(function (err) {
     // Every verdict on this surface — gauge pills, trace colour, the saved
-    // record's % in target — is computed against these bands, so a failed
+    // record's % in the target band — is computed against these bands, so a failed
     // refresh must keep the last good bands (not silently null resonance)
     // and say so where the user can see it. The flag lets the recap tell
     // "your target couldn't load" apart from "you target no band" — with no

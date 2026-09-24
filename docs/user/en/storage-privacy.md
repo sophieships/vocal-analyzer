@@ -185,7 +185,7 @@ Preview packets and rolling live metrics are not saved as
 `AnalysisResult` records. The saved report is the final batch analysis,
 not the transient live display.
 
-In the dashboard, deleting a saved session calls
+In Studio, deleting a saved session calls
 `DELETE /api/v1/sessions/{session_id}`. That removes the job record and
 its per-job artifacts, including the uploaded audio sidecar, result JSON, and
 any private session-embedding sidecar. The session-index entry is removed
@@ -206,16 +206,16 @@ volumes, so use it only when you really want a reset.
 
 ### Exporting your data
 
-You can export a completed result from the dashboard history row, or by
+You can export a completed result from the Studio library row, or by
 saving the JSON returned from `GET /api/v1/sessions/{session_id}`. The
 original uploaded audio for a saved session is available from the
 history row's audio download action or from
 `GET /api/v1/sessions/{session_id}/audio`. There is no one-click bulk
-export in the dashboard yet.
+export in Studio yet.
 
 CLI output formats (`--format json`, `--format md`, and `--format html`)
 write analysis results wherever you choose. Those exported files are
-separate from the dashboard history and are not removed when a web
+separate from the Studio library and are not removed when a web
 session is deleted.
 
 ### Remote deployment risks
@@ -237,7 +237,7 @@ future work:
 
 - configurable automatic retention, such as deleting sessions older than
   a chosen age or keeping only the most recent N sessions;
-- bulk export and bulk delete for dashboard history;
+- bulk export and bulk delete for the Studio library;
 - clearer disk-usage reporting for saved sessions and model caches;
 - explicit OpenAPI response annotations for structured non-2xx errors,
   including upload limits, missing sessions, duplicate references, and

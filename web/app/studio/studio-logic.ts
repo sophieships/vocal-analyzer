@@ -372,7 +372,7 @@ export function verdictDetail(metrics: Metric[] | undefined, targets: Targets = 
     if (!ps && !rs) return null;
 
     // Lead sentence: an off-band lead wins (pitch over resonance — the
-    // stronger perceptual cue); with everything in band, pitch leads.
+    // stronger perceptual cue); with everything in its target band, pitch leads.
     var leadPitch = ps && ps.state !== "in" ? true : !(rs && rs.state !== "in") && !!ps;
     var lead = leadPitch
       ? { name: "Median", value: pitch!.value!, st: ps!, band: targets.pitch! }
@@ -402,7 +402,7 @@ export function verdictDetail(metrics: Metric[] | undefined, targets: Targets = 
     else if (pOff) closing = "Pitch height is the lever with the most headroom.";
     else if (rOff && pIn) closing = "Pitch is tracking well; resonance is the lever with the most headroom.";
     else if (rOff) closing = "Resonance is the lever with the most headroom.";
-    else if (pIn && rIn) closing = "Resonance is tracking well too — both leads are in band.";
+    else if (pIn && rIn) closing = "Resonance is tracking well too — both leads are in their target bands.";
     if (closing) parts.push({ text: " " + closing });
     return parts;
   }

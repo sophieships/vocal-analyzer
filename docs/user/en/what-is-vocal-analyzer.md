@@ -7,7 +7,7 @@ category: getting-started
 # What is Vocal Analyzer?
 
 Vocal Analyzer is a local, open-source tool that takes a short voice
-recording and produces a dashboard of acoustic measurements relevant to
+recording and produces a report of acoustic measurements relevant to
 the perception of gender in voice. The analysis runs on your own device,
 and your recordings are not sent anywhere. It comes in two versions:
 
@@ -29,7 +29,7 @@ keeps your data.
 - Voice-training hobbyists who want to understand *why* a recording
   sounds the way it does, not just whether it "passes".
 - Researchers, curious engineers, and students who want a reproducible,
-  inspectable stack that ties a dashboard value back to a literature-
+  inspectable stack that ties a reported value back to a literature-
   grounded measurement.
 
 ## What it does
@@ -43,7 +43,7 @@ keeps your data.
   visible context instead of floating alone.
 - Flags measurement conditions that degrade a metric (low SNR,
   sample rate below 16 kHz, F0 above a per-metric reliability ceiling,
-  formant-tracking instability) so the dashboard can soften its claims.
+  formant-tracking instability) so Studio can soften its claims.
 - Produces a timeline view for inspecting the recording frame by frame
   with pitch, formants, and — optionally, in the installed app —
   transcription overlays.

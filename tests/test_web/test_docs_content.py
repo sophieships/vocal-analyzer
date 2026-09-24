@@ -230,7 +230,7 @@ def test_recording_tips_page(built_site: dict[str, str]) -> None:
 
 
 def test_first_analysis_page(built_site: dict[str, str]) -> None:
-    _assert_page_renders(built_site, "first-analysis", "scan the dashboard")
+    _assert_page_renders(built_site, "first-analysis", "scan the Studio report")
     assert "/docs/interpreting-your-first-result" in built_site["first-analysis"]
 
 
@@ -349,6 +349,25 @@ def test_dashboard_walkthrough_page(built_site: dict[str, str]) -> None:
     # is now called Studio; cross-links resolve to real nav entries.
     for slug in ["home", "practice", "settings", "interpreting-your-first-result"]:
         assert f"/docs/{slug}" in html, f"Studio page should link to /docs/{slug}."
+
+
+def test_docs_use_one_name_per_concept(built_site: dict[str, str]) -> None:
+    """Every page calls the recording surface Studio and the band a target band.
+
+    The page text (tags and link targets stripped, so the stable
+    ``/docs/dashboard`` slug is allowed) must not call the surface the
+    dashboard or Analyze, or say in zone, in band or in target.
+    """
+    old_names = re.compile(r"(?i:\bdashboard\b|\bin[ -](?:zone|band|target)\b)|\bAnalyze\b")
+    found = {}
+    for slug, html in built_site.items():
+        text = re.sub(r"<[^>]+>", " ", html)
+        hits = sorted({m.group(0) for m in old_names.finditer(text)})
+        if hits:
+            found[slug] = hits
+    assert found == {}
+    for slug in ["index", "dashboard", "home", "first-analysis"]:
+        assert "Studio" in built_site[slug], slug
 
 
 def test_home_overview_page(built_site: dict[str, str]) -> None:

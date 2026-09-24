@@ -9,7 +9,7 @@ category: reference
 Intensity is the acoustic measure of loudness — energy per unit area
 reaching the microphone. Vocal Analyzer computes intensity internally
 from the uploaded audio and uses it in the pitch-tracker voicing
-decision and the SNR estimate, but the dashboard does **not** surface
+decision and the SNR estimate, but Studio does **not** surface
 intensity as a headline metric.
 
 ## Why intensity is not banded

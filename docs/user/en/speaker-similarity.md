@@ -12,7 +12,7 @@ embedding of an **enrolled reference** you set up earlier. It is a
 progress-tracking cue — "how close does this recording sound to the
 reference, according to a neural speaker-embedding model?" — not
 speaker verification, not a judgement of the voice, and not a
-substitute for the acoustic measures on the rest of the dashboard.
+substitute for the acoustic measures on the rest of the Studio report.
 
 > **Note:** Speaker similarity is available only in the installed app.
 > The browser version does not include it yet, so the tile, reference
@@ -25,8 +25,8 @@ substitute for the acoustic measures on the rest of the dashboard.
 
 ## Setting up a reference
 
-Enrolling a reference is a deliberate action. You can do it from the
-dashboard's reference controls, from the CLI, or through the local API:
+Enrolling a reference is a deliberate action. You can do it from
+Studio's reference controls, from the CLI, or through the local API:
 
 ```
 uv run vocal-analyzer enroll-reference <reference.wav> --name <my-target>

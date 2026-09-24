@@ -181,13 +181,13 @@ def test_home_practice_row_renders_percent_in_target(
     """practiceRow's `percent_in_target != null` meta branch renders.
 
     The seeded record carries percent_in_target=72.4; the branch rounds it
-    and emits a "72% in target" span. A practice row is distinguished by
+    and emits a "72% in the target band" span. A practice row is distinguished by
     its "Practice" pill, so this also pins that the saved take renders as a
     practice row (not a plain recording).
     """
     dom = _render(rendered_scenarios, "home_populated.json")
     assert ">Practice<" in dom, "saved take did not render its Practice pill"
-    assert "72% in target" in dom, "percent_in_target meta branch did not render"
+    assert "72% in the target band" in dom, "percent_in_target meta branch did not render"
     # The seeded record's exercise label and median both render in the row.
     assert "Humming glide" in dom
     assert "median 190 Hz" in dom
@@ -279,7 +279,7 @@ def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
     # state, so no axis label emits a year — seed a second session and this
     # count moves for a reason that has nothing to do with wrapping.
     assert dom.count("2025") == 2, "both rows should carry a spelled-out prior year"
-    for text in ("62:05", "median 188 Hz", "73:02", "69% in target", "median 196 Hz"):
+    for text in ("62:05", "median 188 Hz", "73:02", "69% in the target band", "median 196 Hz"):
         assert text in dom, f"long-metadata fixture stopped rendering {text!r}"
     assert dom.count('class="font-600 truncate"') == 2, (
         "the long names must stay on a truncating title line, not wrap the row open"
@@ -296,7 +296,7 @@ def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, s
     dom = _render(rendered_scenarios, "home_empty.json")
     assert "No recordings yet" in dom, "empty placeholder did not render"
     assert "row-rec" not in dom, "rows rendered despite the empty early-out"
-    assert "% in target" not in dom, "percent_in_target span leaked into empty state"
+    assert "% in the target band" not in dom, "percent_in_target span leaked into empty state"
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
@@ -425,7 +425,7 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     # The cluster's aggregate meta renders.
     assert "3 takes" in dom, "cluster take count missing"
     assert "2:00" in dom, "cluster total practiced time missing"
-    assert "median 70% in target" in dom, "cluster median % in target missing"
+    assert "median 70% in the target band" in dom, "cluster median % in target missing"
     # The delta vs the previous same-exercise session (70% up from 50%).
     assert "20% vs last time" in dom, "cluster delta vs last session missing"
     # Two practiced days (Jan 5 + Jan 12) -> the consistency row goes plural.
@@ -521,7 +521,7 @@ def test_home_clustered_expand_renders_the_individual_takes(
     assert dom.count('class="row-rec') == 5, "expanded cluster should render its 3 take rows"
     assert 'aria-expanded="true"' in dom, "toggle should read expanded after the click"
     # Each expanded take keeps its own meta (all three per-take percents).
-    for pct in ("60% in target", "70% in target", "80% in target"):
+    for pct in ("60% in the target band", "70% in the target band", "80% in the target band"):
         assert pct in dom, f"expanded take meta missing: {pct}"
 
 
@@ -1137,9 +1137,9 @@ def test_practice_summary_renders_recap_for_voiced_take(
     """
     dom = _render(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert "1:05 practiced · 88% pitch in band" in dom, "recap headline wrong"
+    assert "1:05 practiced · 88% pitch in the target band" in dom, "recap headline wrong"
     # Per-metric stat labels the recap always emits.
-    for label in ("median pitch", "formant disp.", "pitch in band", "voiced time"):
+    for label in ("median pitch", "formant disp.", "pitch in the target band", "voiced time"):
         assert f">{label}<" in dom, f"missing recap stat: {label}"
     assert ">183 Hz<" in dom, "median pitch stat did not render (.toFixed(0) of 182.5)"
     # The dispersion stat uses a different formatter (L.roundStep(_, 10), not
@@ -1161,7 +1161,7 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     """
     dom = _render(rendered_scenarios, "practice_summary_empty.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert "0:12 practiced · 0% pitch in band" in dom, "empty-take headline wrong"
+    assert "0:12 practiced · 0% pitch in the target band" in dom, "empty-take headline wrong"
     save = _save_button(dom)
     assert "display: none" in save, "Save button should be hidden for an empty take"
     # With no samples, median pitch is null -> the recap stat renders the
@@ -1199,8 +1199,10 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
     assert 'data-block="summary"' in dom, "summary block missing"
     assert re.search(r"<div[^>]*>1230 Hz</div>\s*<div[^>]*>formant disp\.</div>", dom)
     assert "zone<" not in dom, "the recap scored live resonance against a band"
-    assert "resonance in band" not in dom, "the recap scored live resonance against a band"
-    for label in ("median pitch", "pitch in band", "voiced time"):
+    assert "resonance in the target band" not in dom, (
+        "the recap scored live resonance against a band"
+    )
+    for label in ("median pitch", "pitch in the target band", "voiced time"):
         assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
 
 
@@ -1236,12 +1238,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     recap's median or in-band percentage."""
     dom = _render(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert "0:04 practiced · 50% pitch in band" in dom
+    assert "0:04 practiced · 50% pitch in the target band" in dom
     assert re.search(
         r"<div[^>]*>240 Hz</div>\s*<div[^>]*>median pitch</div>",
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert "67% pitch in band" not in dom
+    assert "67% pitch in the target band" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(
@@ -1330,7 +1332,7 @@ def test_practice_take_scores_against_the_bands_it_started_with(
     (headline 0%).
     """
     dom = _render(rendered_scenarios, "practice_band_freeze.json")
-    assert "100% pitch in band" in dom, (
+    assert "100% pitch in the target band" in dom, (
         "the recap must score against the band the take started with, "
         "not the band a mid-take refresh moved to"
     )
@@ -1358,7 +1360,7 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     assert "couldn't be loaded" not in dom, (
         "the recap blamed a load failure that postdates the take's scoring"
     )
-    assert "% pitch in band" not in dom, "a band-less take must not carry an in-band %"
+    assert "% pitch in the target band" not in dom, "a band-less take must not carry an in-band %"
     assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
@@ -1497,7 +1499,7 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     html = rendered_scenarios["practice_uncalibrated.json"]
     assert "This exercise is not scored" in html
     assert "exercise adherence" not in html
-    assert "% live resonance in band" not in html
+    assert "% live resonance in the target band" not in html
 
 
 class _BarButtons(HTMLParser):

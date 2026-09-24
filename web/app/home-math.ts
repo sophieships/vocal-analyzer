@@ -118,7 +118,7 @@ export function suggestedFocus(f0: number | null | undefined, targets: Contracts
   return {
     state: "in",
     delta: 0,
-    message: "Your pitch is in target. Try holding it steady across a longer reading.",
+    message: "Your pitch is in the target band. Try holding it steady across a longer reading.",
   };
 }
 
@@ -293,8 +293,8 @@ function dayKeyOf(ms: number) {
 // riskier change) — clustering makes them cosmetic.
 //
 // Each cluster exposes: takes (raw records, newest-first), takeCount, total
-// practiced seconds, median pitch/dispersion, best/median % in target, and the
-// delta in median % in target vs the previous (older) cluster of the SAME
+// practiced seconds, median pitch/dispersion, best/median % in the target band, and
+// the delta in median % in the target band vs the previous (older) cluster of the SAME
 // exercise (null when there's no earlier same-exercise session). Records with
 // an unparseable timestamp cluster under an "undated" day and sort to the end
 // (at=0). Unknown fields (e.g. a future self_rating) are ignored, so legacy and

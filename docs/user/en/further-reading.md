@@ -8,12 +8,12 @@ category: further-reading
 
 Vocal Analyzer is one input into voice training, not the whole of it.
 This page points at the other pieces of the picture — the humans and
-the research — that an acoustic dashboard can complement but not
+the research — that an acoustic analysis tool can complement but not
 replace.
 
 ## A voice teacher is not replaceable by this tool
 
-An acoustic dashboard can measure what came out of your mouth. It
+An acoustic analysis tool can measure what came out of your mouth. It
 cannot hear what a voice teacher hears:
 
 - Muscle tension you are holding without realising it.

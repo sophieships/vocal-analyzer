@@ -17,7 +17,7 @@ are drawn from converging calibrations across several studies
 
 ## Reference bands
 
-The spectrum bar at the top of the dashboard overlays the following
+The spectrum bar at the top of the Studio report overlays the following
 bands onto your median F0 (in {{ pitch_unit }}):
 
 | Band        | Low                      | High                     |
@@ -100,7 +100,7 @@ De Looze & Hirst (2008):
 
 The `effective_floor_hz` and `effective_ceiling_hz` fields in the raw
 result record the bounds actually used for the second pass; these are
-surfaced in the Detailed Measurements card on the dashboard.
+surfaced in the Detailed Measurements card in Studio.
 
 Under the hood the extraction is Praat's autocorrelation pitch tracker
 via parselmouth. See `src/vocal_analyzer/engine/pitch.py` in the
@@ -124,7 +124,7 @@ repository for the implementation.
   depend on accurate F0 can drift.
 - **SNR.** Noisy recordings degrade voice quality and HNR first,
   formants next, pitch last. Pitch is the most robust cue under
-  noisy conditions, and the dashboard's SNR warning explicitly says so.
+  noisy conditions, and Studio's SNR warning explicitly says so.
 
 ## References
 
