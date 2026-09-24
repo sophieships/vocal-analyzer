@@ -160,6 +160,22 @@ Rules for the corridor dimension:
   really corridor-**on**; they are unpinned historical artifacts and must not be
   used as corridor-off comparison targets.
 
+A corridor-on leg shows which formant values moved, not which ceiling the search
+chose. `benchmarks/corridor_survey.py` records that per WAV over the 66-file
+corpus PR #448 used (gold-standard, the public-seed robustness subset and
+sustained-vowel): the heuristic and corridor ceilings, whole-recording F1–F3 at
+each, the search's own cost fields, and the signed error against the known
+targets of the KlattGrid synthetic anchors. Run it on two checkouts and compare
+them to get the ceiling-selection change table for a corridor change. It is
+evidence for the pull request, not a gate.
+
+```bash
+uv run python -m benchmarks.corridor_survey run --output-dir /tmp/survey-main
+uv run python -m benchmarks.corridor_survey run --output-dir /tmp/survey-branch   # on the branch
+uv run python -m benchmarks.corridor_survey compare \
+  /tmp/survey-main/survey.json /tmp/survey-branch/survey.json --output-dir /tmp/survey-diff
+```
+
 Render a reviewable validation report for a run directory:
 
 ```bash
