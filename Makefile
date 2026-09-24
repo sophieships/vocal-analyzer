@@ -12,6 +12,7 @@ EXTRAS ?= $(or $(VOCAL_EXTRAS),$(DEFAULT_EXTRAS))
 MODEL ?= small
 SUITE ?= public-seed
 BENCH_SUBSET ?= all
+CORRIDOR ?= off
 RUNS ?= 10
 TIMING_OUTPUT ?= .timings/verify.ndjson
 CACHE_STATE ?= warm
@@ -229,13 +230,13 @@ bench: ## Run the benchmark harness (takes 5-10 min)
 	uv run python -m benchmarks.run
 
 .PHONY: bench-compare
-bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed)
+bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)
 	@command -v jq >/dev/null 2>&1 || { echo "bench-compare requires jq"; exit 1; }
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --json > "$$tmp" && \
+	baseline=$$(uv run python -c 'import sys; from benchmarks.suites import latest_blessed_baseline, registry_key; suite, corridor = sys.argv[1:]; name = latest_blessed_baseline(suite, corridor=corridor); sys.exit(f"No blessed baseline for registry key {registry_key(suite, corridor=corridor)!r}.") if name is None else print(name)' $(SUITE) $(CORRIDOR)) && \
+	uv run python -m benchmarks.run --suite $(SUITE) --subset $(BENCH_SUBSET) --corridor $(CORRIDOR) --json > "$$tmp" && \
 	run_dir=$$(jq -er .run_dir "$$tmp") && \
-	baseline=$$(jq -er '."$(SUITE)"' benchmarks/baselines/registry.json) && \
 	uv run python -m benchmarks.compare against-baseline "$$run_dir" "$$baseline" --suite $(SUITE) --subset $(BENCH_SUBSET) --exit-nonzero-on-fail && \
 	uv run python -m benchmarks.validation_report "$$run_dir"
 
@@ -253,6 +254,12 @@ bench-gold: bench-compare ## Run gold-standard benchmark, compare, and write val
 bench-robustness: SUITE=public-seed
 bench-robustness: BENCH_SUBSET=robustness
 bench-robustness: bench-compare ## Run recording-stressor robustness subset and warning contracts
+
+.PHONY: bench-corridor
+bench-corridor: SUITE=sustained-vowel
+bench-corridor: BENCH_SUBSET=all
+bench-corridor: CORRIDOR=on
+bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling search on and compare to its corridor-on baseline
 
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
