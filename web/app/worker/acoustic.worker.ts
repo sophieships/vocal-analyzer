@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
-import { getRuntime } from './runtime';
+import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from '../inference/speaker-feature-worker';
 import type { SpeakerFeatureRequest } from '../inference/speaker-feature-worker';
@@ -114,7 +114,8 @@ analyze_json(_browser_input, _browser_progress, _browser_cancelled)
         throw new ApplicationError(error.code, error.message);
       }
       if (!('report' in outcome)) throw new ApplicationError('CONTRACT_INVALID', 'Missing Python report.');
-      terminal = { ...identity, type: 'result', result: validate('AnalysisReport', outcome.report), artifacts: [] };
+      const report = { ...(outcome.report as object), runtime_sha256: loadedApplicationSha256() };
+      terminal = { ...identity, type: 'result', result: validate('AnalysisReport', report), artifacts: [] };
     } finally {
       py.globals.delete('_browser_input');
       py.globals.delete('_browser_progress');

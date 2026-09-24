@@ -20,6 +20,11 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
+The browser runtime runs the same Python engine, so its results carry the same
+stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application
+package that produced them; native reports have no such field, so browser and
+native results stay distinguishable.
+
 Persistence retains the original version. Session headline indexes cache it with the
 values. Python resolves it once per headline metric
 (`summaries/presentation.py:headline_method_versions`): reports and session listings

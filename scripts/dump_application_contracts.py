@@ -175,6 +175,7 @@ def build_schema() -> dict:
             "targets": definitions["Targets"]["properties"]["targets"],
             "target_directions": {"type": "object", "additionalProperties": string},
             "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
+            "runtime_sha256": string,
             "vowel_space_svg": nullable(string),
             "vowel_bars_svg": nullable(string),
         },

@@ -1299,6 +1299,7 @@ export interface AnalysisReport {
       unit: string;
     };
   };
+  runtime_sha256?: string;
   summary?: string;
   target_directions?: {
     [k: string]: string;
