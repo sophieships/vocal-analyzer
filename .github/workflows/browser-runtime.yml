@@ -40,7 +40,7 @@ jobs:
       - uses: astral-sh/setup-uv@v8.0.0
       - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Isolate application data
         run: |
           echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/browser-runtime-data" >> "$GITHUB_ENV"
