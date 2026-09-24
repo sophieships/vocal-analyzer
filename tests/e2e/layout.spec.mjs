@@ -1,6 +1,7 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
-// Practice blind-mode veil, the footer on Practice, the sticky top rail and the rail at phone
-// width. Runs against the assembled browser release (see README.md).
+// Practice blind-mode veil, the footer on Practice, the sticky top rail, the rail at phone
+// width and keyboard access to Home's upload control. Runs against the assembled browser
+// release (see README.md).
 import { expect, test } from '@playwright/test';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
@@ -114,4 +115,26 @@ test('at phone width a running analysis shows its status and Cancel, and the rai
   expect((await page.locator('header.va-rail').boundingBox()).height).toBe(64);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
+});
+
+test('Tab reaches the Home upload control, which shows a focus ring and opens the picker on Enter', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.goto('/#home');
+  const upload = page.getByLabel('Upload recordings');
+  const ring = () => upload.evaluate(input => getComputedStyle(input.closest('label')).outlineStyle);
+  // A mouse click opens the picker without leaving a keyboard focus ring behind.
+  const clicked = page.waitForEvent('filechooser');
+  await page.getByText('Upload recordings').click();
+  await clicked;
+  expect(await ring()).toBe('none');
+  // A fresh profile has no recordings, so the upload control is the first focusable
+  // element after the hero heading.
+  const heading = page.locator('#home-view [data-block="hero"] h1');
+  await heading.click();
+  await page.keyboard.press('Tab');
+  await expect(upload).toBeFocused();
+  expect(await ring()).not.toBe('none');
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  expect((await chooser).isMultiple()).toBe(true);
 });

@@ -367,7 +367,9 @@ function heroGreeting(ctx: HomeContext) {
 }
 
 function renderHero(block: D.Block, ctx: HomeContext) {
-  var picker = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+  // Visually hidden rather than `hidden`, so the input stays in the tab
+  // order; the label draws the focus ring while the input has keyboard focus.
+  var picker = el("input", { class: "sr-only", attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "" } });
   picker.addEventListener("change", function () {
     if (picker.files && picker.files.length) ctx.upload(picker.files);
     picker.value = "";
@@ -384,7 +386,7 @@ function renderHero(block: D.Block, ctx: HomeContext) {
       el("div", { class: "flex items-center gap-3", children: [
         hearProgressButton(ctx),
         el("label", {
-          class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer",
+          class: "btn-ghost relative rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
           children: [
             actionIcon("upload"),
             el("span", { text: "Upload recordings" }),
