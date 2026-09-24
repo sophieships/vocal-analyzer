@@ -299,7 +299,6 @@ var glideNew = clusterFor('Glide', jun10);
 assert.strictEqual(glideNew.takeCount, 2, 'two same-day same-exercise takes fold into one');
 assert.strictEqual(glideNew.totalSeconds, 100, 'total practiced time sums the takes');
 assert.strictEqual(glideNew.medianPitchHz, 185, 'median pitch of {180,190} = 185');
-assert.strictEqual(glideNew.medianDispersionHz, 1210, 'median dispersion {1200,1220} = 1210');
 assert.strictEqual(glideNew.medianPercentInTarget, 65, 'median % of {60,70} = 65');
 assert.strictEqual(glideNew.bestPercentInTarget, 70, 'best % is the max take');
 assert.strictEqual(glideNew.takes[0].id, 'a2', 'takes are newest-first within a cluster');
@@ -308,10 +307,9 @@ assert.strictEqual(glideNew.deltaPercentInTarget, 25, 'Jun-10 Glide 65% up 25 fr
 // The oldest Glide session has no earlier same-exercise cluster -> no delta.
 var glideOld = clusterFor('Glide', jun3);
 assert.strictEqual(glideOld.deltaPercentInTarget, null, 'first session of an exercise: no delta');
-// A single Stair session: no earlier Stair cluster, dispersion absent -> null.
+// A single Stair session: no earlier Stair cluster -> no delta.
 var stair = clusterFor('Stair', jun10);
 assert.strictEqual(stair.takeCount, 1, 'the lone Stair take is its own cluster');
-assert.strictEqual(stair.medianDispersionHz, null, 'no dispersion samples -> null (no fake 0)');
 assert.strictEqual(stair.deltaPercentInTarget, null, 'the only Stair session carries no delta');
 
 // clusterPractice absorbs duplicate-heavy data: 30 identical dupes of one
@@ -367,11 +365,10 @@ assert.strictEqual(pitchSeries.length, 2, 'both clusters have a median pitch');
 assert.ok(pitchSeries[0].at < pitchSeries[1].at, 'series is oldest -> newest');
 assert.strictEqual(pitchSeries[0].v, 170, 'earliest point is the Jun-3 median pitch');
 assert.strictEqual(pitchSeries[1].v, 185, 'latest point is the Jun-10 median pitch');
-// Resonance: only the cluster that carried a dispersion sample contributes.
-var dispSeries = M.practiceSeries(psClusters, 'formant_dispersion');
-assert.strictEqual(dispSeries.length, 1, 'only the cluster with dispersion is plotted');
-assert.strictEqual(dispSeries[0].v, 1150, 'dispersion point uses the median dispersion');
-// A channel with no practice equivalent yields no series (analyzed line only).
+// Live resonance is not comparable to the analyzed series, so the Resonance
+// channel has no practice series even when takes carry a median dispersion;
+// nor does any other channel without a practice equivalent.
+assert.deepStrictEqual(M.practiceSeries(psClusters, 'formant_dispersion'), []);
 assert.deepStrictEqual(M.practiceSeries(psClusters, 'pitch_expressiveness'), []);
 assert.deepStrictEqual(M.practiceSeries(null, 'f0'), [], 'null clusters -> []');
 

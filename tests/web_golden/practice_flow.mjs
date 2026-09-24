@@ -292,6 +292,8 @@ function gauges(ctx) {
     lo: text(g.loLabel),
     hi: text(g.hiLabel),
     edgesHidden: g.loLabel.getAttribute("visibility") === "hidden",
+    targetArc: g.band.getAttribute("d"),
+    pill: text(g.pill),
     spoken: text(g.live),
   }));
 }
@@ -880,8 +882,10 @@ const CASES = {
     ctx.clock.now += 5_000; // past the spoken readout's minimum gap
     ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: 1234 } }));
     await drain();
+    const pageText = ctx.window.document.body.textContent;
     return {
       idle, aside, liveHz, liveCells: { cells: liveCells.cells, labels: liveCells.cellLabels }, liveCm: gauges(ctx), asideCm: snapshot(ctx).resTargetText,
+      notComparableMentions: pageText.split("not yet comparable").length - 1,
     };
   },
 

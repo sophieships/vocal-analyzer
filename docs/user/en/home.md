@@ -47,9 +47,11 @@ reported as formant dispersion in hertz — see [Formants](/docs/formants).
 ## Progress chart
 
 A line chart of one metric over time on a real time axis: an amber line for
-analyzed sessions and an azure dashed line for practice sessions, with your
-target band shaded. Toggle **Pitch / Resonance** to change the metric you
-are viewing, and **30d** to zoom the window. (To change the default metric
+analyzed sessions and, on the Pitch view, an azure dashed line for practice
+sessions, with your target band shaded. Practice sessions are not plotted on
+the Resonance view: live resonance comes from a different estimator and is
+not yet comparable to a full analysis. Toggle **Pitch / Resonance** to
+change the metric you are viewing, and **30d** to zoom the window. (To change the default metric
 that loads, use Customize.)
 
 In the installed app, when at least two saved analyses have compatible
@@ -59,7 +61,8 @@ no target band and is not a gender score or identity check. Sessions without
 an embedding are simply omitted.
 
 Before you have two plottable points it shows a prompt: "Two or more
-analyzed recordings (or practice sessions) will plot your … over time here."
+analyzed recordings will plot your … over time here." On the Pitch view it
+reads "analyzed recordings (or practice sessions)".
 
 ## Suggested focus
 

@@ -285,8 +285,6 @@ function renderPracticeSummary(window, seed) {
     ? seed.pitchScoredSeconds
     : (seed.voicedSeconds || 0);
   state.inTargetS = seed.inTargetSeconds || 0;
-  state.resStableS = seed.resStableSeconds || 0;
-  state.resInTargetS = seed.resInTargetSeconds || 0;
   state.heldJobId = seed.heldJobId || null;
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};

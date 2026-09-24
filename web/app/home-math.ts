@@ -10,12 +10,12 @@ export type ActivityEntry =
 export interface PracticeCluster {
   key: string; dayKey: string; exercise: string | null; at: number;
   takes: PracticeRecord[]; takeCount: number; totalSeconds: number;
-  medianPitchHz: number | null; medianDispersionHz: number | null;
+  medianPitchHz: number | null;
   medianPercentInTarget: number | null; bestPercentInTarget: number | null;
   deltaPercentInTarget: number | null;
 }
 type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 'at' | 'takes' | 'totalSeconds'> & {
-  _pitch: number[]; _disp: number[]; _pct: number[];
+  _pitch: number[]; _pct: number[];
 };
 
 // Fraction [0,1] of a value within [min,max]; 0 for missing/NaN/empty range.
@@ -313,7 +313,7 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     if (!c) {
       c = groups[key] = {
         key: key, dayKey: dayKey, exercise: exercise, at: at,
-        takes: [], totalSeconds: 0, _pitch: [], _disp: [], _pct: [],
+        takes: [], totalSeconds: 0, _pitch: [], _pct: [],
       };
       order.push(key);
     }
@@ -321,7 +321,6 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     if (at > c.at) c.at = at;
     if (rec.duration_seconds && !isNaN(rec.duration_seconds)) c.totalSeconds += Number(rec.duration_seconds);
     if (rec.median_pitch_hz != null && !isNaN(rec.median_pitch_hz)) c._pitch.push(Number(rec.median_pitch_hz));
-    if (rec.median_dispersion_hz != null && !isNaN(rec.median_dispersion_hz)) c._disp.push(Number(rec.median_dispersion_hz));
     if (rec.percent_in_target != null && !isNaN(rec.percent_in_target)) c._pct.push(Number(rec.percent_in_target));
   });
   var clusters: PracticeCluster[] = order.map(function (key) {
@@ -336,7 +335,6 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
       takeCount: c.takes.length,
       totalSeconds: c.totalSeconds,
       medianPitchHz: median(c._pitch),
-      medianDispersionHz: median(c._disp),
       medianPercentInTarget: median(c._pct),
       bestPercentInTarget: c._pct.length ? Math.max.apply(null, c._pct) : null,
       deltaPercentInTarget: null,
@@ -361,20 +359,19 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
 }
 
 // Practice trend points for the progress chart's second series: one point
-// per cluster (a practice session), plotting the session's median for the
-// chosen channel. Only pitch (f0 -> median pitch) and resonance
-// (formant_dispersion -> median dispersion) have a practice equivalent; any
-// other field yields no series (the chart just shows the analyzed line).
-// Clusters without the value are dropped rather than plotted as zero, and
-// the points come out oldest -> newest to match the analyzed series.
+// per cluster (a practice session), plotting the session's median pitch on
+// the pitch (f0) channel. Pitch is the only channel with a practice
+// equivalent: live resonance comes from a different estimator than the
+// analyzed series and is not yet comparable to it or its band (#561), so
+// every other field yields no series (the chart shows the analyzed line).
+// Clusters without a median pitch are dropped rather than plotted as zero,
+// and the points come out oldest -> newest to match the analyzed series.
 export function practiceSeries(clusters: PracticeCluster[], field: string) {
-  const prop = field === "f0" ? "medianPitchHz"
-    : field === "formant_dispersion" ? "medianDispersionHz" : null;
-  if (!prop) return [];
+  if (field !== "f0") return [];
   return (clusters || [])
-    .filter(function (c) { return c[prop] != null && !isNaN(c[prop]!); })
+    .filter(function (c) { return c.medianPitchHz != null && !isNaN(c.medianPitchHz); })
     .map(function (c) {
-      return { t: (c.takes[0] && c.takes[0].timestamp) || "", v: c[prop]!, at: c.at };
+      return { t: (c.takes[0] && c.takes[0].timestamp) || "", v: c.medianPitchHz!, at: c.at };
     })
     .sort(function (a, b) { return a.at - b.at; });
 }

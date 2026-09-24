@@ -128,14 +128,6 @@ assert.strictEqual(L.percentile([1, 2, 3, 4, 5], 0.5), 3, 'median by percentile'
 assert.strictEqual(L.percentile([1, 2, 3, 4], 0.25), 1.75, 'p25 interpolates');
 assert.strictEqual(L.percentile([1, 2, 3, 4], 0.75), 3.25, 'p75 interpolates');
 
-// sessionMetric: pitch is the baseline; resonance-only scores the zone
-assert.strictEqual(L.sessionMetric(['f0']).key, 'pitch', 'pitch only -> pitch');
-assert.strictEqual(L.sessionMetric(['f0', 'formant_dispersion']).key, 'pitch', 'both -> baseline');
-assert.strictEqual(L.sessionMetric(['formant_dispersion']).key, 'resonance', 'resonance only');
-assert.strictEqual(L.sessionMetric([]).key, 'pitch', 'empty -> pitch default');
-assert.strictEqual(L.sessionMetric(['formant_dispersion']).timeLabel, 'time in resonance zone');
-assert.strictEqual(L.sessionMetric(['f0']).pctLabel, 'pitch in band');
-
 // pitchAmbiguous: only the stable realtime reason excludes a held reading;
 // absent or malformed reason arrays stay safe and eligible.
 assert.strictEqual(L.pitchAmbiguous({ reasons: ['live_preview', 'pitch_ambiguous'] }), true);
@@ -143,60 +135,22 @@ assert.strictEqual(L.pitchAmbiguous({ reasons: ['live_preview'] }), false);
 assert.strictEqual(L.pitchAmbiguous({}), false);
 assert.strictEqual(L.pitchAmbiguous(null), false);
 
-// sessionCells: single metric -> [dwell-time, %]; both -> [pitch %, resonance %]
-const tallies = {
-  inTargetS: 6, pitchScoredS: 10, resInTargetS: 3, resStableS: 12,
-  target: { low: 145, high: 175 }, resonanceTarget: { low: 1050, high: 1300 },
-};
-let cells = L.sessionCells(['f0'], tallies);
+// sessionCells: [pitch dwell time, pitch in-band %]
+const tallies = { inTargetS: 6, pitchScoredS: 10, target: { low: 145, high: 175 } };
+let cells = L.sessionCells(tallies);
 assert.strictEqual(cells.length, 2);
 assert.strictEqual(cells[0].label, 'time in pitch band');
 assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
 assert.strictEqual(cells[1].label, 'pitch in band');
 assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/pitchScoredS (6/10)');
-cells = L.sessionCells(['formant_dispersion'], tallies);
-assert.strictEqual(cells[0].label, 'time in resonance zone');
-assert.strictEqual(cells[0].timeS, 3, 'resonance cell 0 is settled dwell time');
-assert.strictEqual(cells[1].pct, 25, 'resonance % = resInTargetS/resStableS (3/12)');
-// both -> two comparative % cells, each over its own denominator, no clock
-cells = L.sessionCells(['f0', 'formant_dispersion'], tallies);
-assert.strictEqual(cells[0].label, 'pitch in band');
-assert.strictEqual(cells[0].pct, 60);
-assert.strictEqual(cells[0].timeS, undefined, 'both mode drops the dwell clock');
-assert.strictEqual(cells[1].label, 'resonance in zone');
-assert.strictEqual(cells[1].pct, 25);
 // empty denominator -> null pct (honest "—"), never a 0/0 NaN
-const noData = {
-  inTargetS: 0, pitchScoredS: 0, resInTargetS: 0, resStableS: 0,
-  target: { low: 145, high: 175 },
-};
-assert.strictEqual(L.sessionCells(['f0'], noData)[1].pct, null, 'no voiced -> null');
-assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], noData)[1].pct, null, 'both: none');
-// no pitch band targeted (tracking-only profile) -> pitch cells null, never a
-// false 0% / 0:00 against a band that doesn't exist; resonance side untouched.
-const bandless = {
-  inTargetS: 0, pitchScoredS: 10, resInTargetS: 3, resStableS: 12,
-  target: null, resonanceTarget: { low: 1050, high: 1300 },
-};
-assert.strictEqual(L.sessionCells(['f0'], bandless)[0].timeS, null, 'no band -> no dwell clock');
-assert.strictEqual(L.sessionCells(['f0'], bandless)[1].pct, null, 'no band -> null %');
-assert.strictEqual(L.sessionCells(['f0', 'formant_dispersion'], bandless)[0].pct, null);
-assert.strictEqual(
-  L.sessionCells(['f0', 'formant_dispersion'], bandless)[1].pct, 25, 'resonance unaffected');
-// no resonance band targeted -> the resonance-only dwell cell is null too:
-// its tallies never accrue, and a plausible "0:00" would falsely score a
-// take that had nothing to score (the pct is already null via the empty
-// denominator).
-const resBandless = {
-  inTargetS: 6, pitchScoredS: 10, resInTargetS: 0, resStableS: 0,
-  target: { low: 145, high: 175 }, resonanceTarget: null,
-};
-assert.strictEqual(
-  L.sessionCells(['formant_dispersion'], resBandless)[0].timeS, null,
-  'no resonance band -> no dwell clock');
-assert.strictEqual(
-  L.sessionCells(['formant_dispersion'], resBandless)[1].pct, null,
-  'no resonance band -> null %');
+const noData = { inTargetS: 0, pitchScoredS: 0, target: { low: 145, high: 175 } };
+assert.strictEqual(L.sessionCells(noData)[1].pct, null, 'no voiced -> null');
+// no pitch band targeted (tracking-only profile) -> both cells null, never a
+// false 0% / 0:00 against a band that doesn't exist.
+const bandless = { inTargetS: 0, pitchScoredS: 10, target: null };
+assert.strictEqual(L.sessionCells(bandless)[0].timeS, null, 'no band -> no dwell clock');
+assert.strictEqual(L.sessionCells(bandless)[1].pct, null, 'no band -> null %');
 
 // summarize with a null band: medians/count stand, % is null (nothing to score)
 const bandlessSummary = L.summarize([150, 160], [1200], null, null);
@@ -275,14 +229,6 @@ const edge = L.createRollingEstimate({ maxAgeMs: 1000, minSamples: 1 });
 edge.update(0, 1000);
 assert.strictEqual(edge.update(1000, 1100).count, 2, 'sample exactly maxAgeMs old is kept');
 assert.strictEqual(edge.update(1001, null).count, 1, 'one ms past maxAgeMs drops it');
-
-// dispersionState: symmetric near margins (no overshoot-is-progress direction)
-assert.strictEqual(L.dispersionState(1200, 1150, 1300), 'in', 'inside band');
-assert.strictEqual(L.dispersionState(1100, 1150, 1300), 'near', 'within margin below');
-assert.strictEqual(L.dispersionState(1350, 1150, 1300), 'near', 'within margin above (symmetric)');
-assert.strictEqual(L.dispersionState(1361, 1150, 1300), 'out', 'past margin above is out');
-assert.strictEqual(L.dispersionState(1080, 1150, 1300), 'out', 'past margin below is out');
-assert.strictEqual(L.dispersionState(null, 1150, 1300), 'out', 'null is out');
 
 // gaugeFields: ring block fields -> gauges, defaulting to pitch
 assert.deepStrictEqual(L.gaugeFields(null), ['f0'], 'no layout -> pitch');

@@ -490,10 +490,8 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
     }).reverse();
   if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
   // Practice sessions (clustered) plotted as a second series: per-cluster
-  // medians for this channel (pitch or, on the Resonance toggle, dispersion).
-  var practicePoints = isSimilarity
-    ? []
-    : M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
+  // median pitch. Only the Pitch toggle has one (M.practiceSeries).
+  var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
   if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
 
   // The chart renders when EITHER series has enough points: a practice-heavy
@@ -509,8 +507,9 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
           : "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
         : isSimilarity
           ? "Two or more recordings with speaker embeddings will plot your self-similarity over time here."
-          : "Two or more analyzed recordings (or practice sessions) will plot your "
-            + channel.label.toLowerCase() + " over time here.",
+          : "Two or more analyzed recordings"
+            + (channel.key === "f0" ? " (or practice sessions)" : "")
+            + " will plot your " + channel.label.toLowerCase() + " over time here.",
     });
   } else {
     body = buildTrendChart(

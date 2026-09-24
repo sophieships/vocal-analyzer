@@ -535,6 +535,25 @@ def test_home_progress_chart_overlays_a_practice_series(
     assert ">Practice<" in dom, "chart legend missing the Practice entry"
 
 
+def test_home_resonance_trend_plots_no_live_practice_series(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """On the Resonance channel the chart plots only the analyzed sessions:
+    practice takes carry a live median dispersion inside the resonance band,
+    but live dispersion is not comparable to the analyzed series or its band,
+    so no practice line, points or legend render and the subtitle counts only
+    the analyzed recordings."""
+    dom = _render(rendered_scenarios, "home_progress_resonance.json")
+    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
+    assert re.search(r'aria-pressed="true"[^>]*title="Plot resonance', dom), (
+        "chart is not on the Resonance channel"
+    )
+    assert 'stroke-dasharray="2 4"' not in dom, "a practice line was drawn"
+    assert 'fill="var(--azure)"' not in dom, "practice points were drawn"
+    assert ">Practice<" not in dom, "the legend names a practice series"
+    assert "Across your last 2 analyzed recordings \u00b7 shaded band" in dom
+
+
 def test_home_progress_chart_renders_optional_self_similarity_series(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -1120,25 +1139,17 @@ def test_practice_aside_names_the_profile_resonance_band(
     )
 
 
-def test_practice_summary_renders_resonance_stat_when_targeted(
+def test_practice_summary_scores_no_resonance_against_the_offline_band(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """finishSession adds the 'resonance in zone' stat when a band was targeted.
-
-    The conditional `if (state.resonanceTarget && state.resStableS > 0)`
-    stat is absent from the always-on scenarios (they target no resonance
-    band). This scenario sets resonanceTarget and resStableSeconds > 0, so
-    the extra stat renders: 18 of 30 settled seconds in zone -> 60%. The
-    baseline stats still render alongside it.
-    """
+    """A take with a targeted resonance band and live dispersion samples
+    inside it: the recap reports the dispersion median (1230 Hz) but no
+    resonance score, while the pitch stats still render."""
     dom = _render(rendered_scenarios, "practice_summary_resonance.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert ">resonance in zone<" in dom, "resonance-in-zone stat branch did not render"
-    assert re.search(
-        r"<div[^>]*>60%</div>\s*<div[^>]*>resonance in zone</div>",
-        dom,
-    ), "resonance-in-zone percentage did not render as expected"
-    # The baseline stats still render in the same recap.
+    assert re.search(r"<div[^>]*>1230 Hz</div>\s*<div[^>]*>formant disp\.</div>", dom)
+    assert "zone<" not in dom, "the recap scored live resonance against a band"
+    assert "resonance in band" not in dom, "the recap scored live resonance against a band"
     for label in ("median pitch", "pitch in band", "voiced time"):
         assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
 
@@ -1424,7 +1435,7 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     that arming the unscored resonance exercise drops it: the take carries no
     resonance band, no in-band % and no adherence."""
     html = rendered_scenarios["practice_uncalibrated.json"]
-    assert "this exercise is not scored" in html
+    assert "This exercise is not scored" in html
     assert "exercise adherence" not in html
     assert "% live resonance in band" not in html
 

@@ -1,0 +1,104 @@
+{
+  "_comment": "Home progress chart on the Resonance channel (saved layout progress_chart fields ['formant_dispersion']) with two analyzed sessions and practice takes that carry a live median_dispersion_hz inside the resonance band. Live dispersion is not comparable to the analyzed series or its band, so the chart draws only the analyzed line: no practice series, no legend, and the subtitle names only the analyzed recordings.",
+  "view": "home",
+  "fetch": {
+    "preferences": {
+      "schema_version": 2,
+      "target_overrides": {},
+      "layout": {
+        "home": [
+          {
+            "id": "progress",
+            "type": "progress_chart",
+            "fields": [
+              "formant_dispersion"
+            ]
+          }
+        ]
+      },
+      "display": {
+        "resonance_unit": "dispersion_hz",
+        "default_timeline_zoom": "phrase"
+      }
+    },
+    "sessions": {
+      "items": [
+        {
+          "id": "sess-early",
+          "timestamp": "2026-01-04T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "early.wav",
+          "headlines": {
+            "f0": 168,
+            "formant_dispersion": 1150
+          }
+        },
+        {
+          "id": "sess-late",
+          "timestamp": "2026-01-13T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "late.wav",
+          "headlines": {
+            "f0": 186,
+            "formant_dispersion": 1190
+          }
+        }
+      ],
+      "next_cursor": null,
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        }
+      }
+    },
+    "practiceRecords": {
+      "items": [
+        {
+          "timestamp": "2026-01-06T10:00:00Z",
+          "exercise": "Glide",
+          "duration_seconds": 30,
+          "percent_in_target": 55,
+          "median_pitch_hz": 176,
+          "id": "pp-1",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": "live_lpc_f1_f3_v1",
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": 1210,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "timestamp": "2026-01-11T10:00:00Z",
+          "exercise": "Glide",
+          "duration_seconds": 30,
+          "percent_in_target": 65,
+          "median_pitch_hz": 182,
+          "id": "pp-2",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": "live_lpc_f1_f3_v1",
+          "retention_dropped_count": 0,
+          "median_dispersion_hz": 1240,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  }
+}
