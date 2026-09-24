@@ -12,7 +12,6 @@ import pytest
 from tests.test_web.ts_source import javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
-DOM_HELPERS_PATH = Path("web/app/dom-helpers.ts")
 
 
 def _extract_function_source(source: str, signature: str) -> str:
@@ -86,63 +85,6 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
 
 
 @pytest.mark.requires_node
-def test_export_session_json_handles_non_json_error_response() -> None:
-    result = _run_download_helper_scenario(
-        "export",
-        {
-            "ok": False,
-            "body": "<html>server error</html>",
-            "contentType": "text/html",
-        },
-    )
-
-    assert result["operations"] == ["exportSession"]
-    assert result["downloadCount"] == 0
-    assert result["statusMessages"] == ["Failed to export session JSON: Export request failed."]
-
-
-@pytest.mark.requires_node
-def test_download_session_audio_reports_failed_response_without_anchor() -> None:
-    result = _run_download_helper_scenario(
-        "audio",
-        {
-            "ok": False,
-            "body": json.dumps({"message": "Audio artifact missing."}),
-            "contentType": "application/json",
-        },
-    )
-
-    assert result["operations"] == ["sessionAudio"]
-    assert result["downloadCount"] == 0
-    assert result["statusMessages"] == [
-        "Downloading session audio...",
-        "Failed to download session audio: Audio artifact missing.",
-    ]
-
-
-@pytest.mark.requires_node
-def test_download_session_audio_streams_after_successful_head_probe() -> None:
-    result = _run_download_helper_scenario(
-        "audio",
-        {
-            "ok": True,
-            "body": "",
-            "contentType": "audio/wav",
-        },
-    )
-
-    assert result["operations"] == ["sessionAudio"]
-    assert result["downloads"] == [
-        {
-            "href": "/api/v1/sessions/session-1/audio",
-            "download": "Voice-Take.wav",
-            "clickCount": 1,
-        }
-    ]
-    assert result["statusMessages"] == ["Downloading session audio..."]
-
-
-@pytest.mark.requires_node
 def test_load_results_combines_render_warnings_with_transcript_status_message() -> None:
     result = _run_load_results_scenario(
         {
@@ -195,10 +137,10 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 
     assert result["mainContentHidden"] is False
     assert result["timelineHidden"] is False
-    # loadResults must NOT refresh the history sidebar / library itself: its
-    # only caller (the job watcher's onDone) already refreshed, and a second
-    # pass double-fetched /sessions for every completed job.
-    assert result["historyRefreshCalls"] == 0
+    # loadResults must NOT refresh the library itself: its only caller (the
+    # job watcher's onDone) already refreshed, and a second pass
+    # double-fetched /sessions for every completed job.
+    assert result["libraryRefreshCalls"] == 0
     assert result["statusMessages"] == ["Failed to load audio: Audio loading timed out."]
 
 
@@ -321,7 +263,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
 
-        const history = {{ refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }} }};
+        const studioLibrary = {{
+          refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }}, setActive() {{}},
+        }};
         let loadedResultId = null;
         let currentAudioArtifact = null;
         const reanalyzeBtn = {{ disabled: true, style: {{}} }};
@@ -373,7 +317,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
             statusMessages,
-            historyRefreshCalls: history.refreshCalls,
+            libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
             transportMetaText: transportMeta.textContent,
           }}));
@@ -546,131 +490,6 @@ def test_session_without_audio_skips_request_and_disables_transport() -> None:
     # of offering a re-run that can only fail.
     assert result["reanalyzeDisabled"] is True
     assert result["reanalyzeDisplay"] == "none"
-
-
-def _run_download_helper_scenario(
-    action: str,
-    response_config: dict[str, object],
-) -> dict[str, object]:
-    source = javascript_source(APP_JS_PATH)
-    helper_sources = "\n".join(
-        [
-            _extract_function_source(source, "function safeDownloadName(value, fallback)"),
-            _extract_function_source(
-                javascript_source(DOM_HELPERS_PATH), "function triggerDownload(url, filename)"
-            ),
-            _extract_function_source(
-                source,
-                "async function exportSessionJson(sessionId, filename)",
-            ),
-            _extract_function_source(
-                source,
-                "async function downloadSessionAudio(sessionId, filename)",
-            ),
-        ]
-    )
-    response_json = json.dumps(response_config)
-
-    script = textwrap.dedent(
-        f"""
-        const responseConfig = {response_json};
-        {helper_sources}
-
-        const statusMessages = [];
-        const downloads = [];
-        const operations = [];
-        const document = {{
-          body: {{
-            appendChild(link) {{
-              downloads.push(link);
-            }},
-          }},
-          createElement(tag) {{
-            return {{
-              tag,
-              href: '',
-              download: '',
-              clickCount: 0,
-              click() {{ this.clickCount += 1; }},
-              remove() {{}},
-            }};
-          }},
-        }};
-
-        const window = {{}};
-        let studioLoadGeneration = 0;
-        let lastLoadedStatus = '';
-        const studioLibrary = {{setActive() {{}}}};
-        function errorMessage(error) {{return error.message;}}
-        const application = {{
-          async exportSession() {{
-            operations.push('exportSession');
-            throw new Error('Export request failed.');
-          }},
-          async sessionAudio() {{
-            operations.push('sessionAudio');
-            if (!responseConfig.ok) throw new Error(JSON.parse(responseConfig.body).message);
-            return {{ url: '/api/v1/sessions/session-1/audio', release() {{}} }};
-          }},
-        }};
-
-        const URL = {{
-          createObjectURL() {{ return 'blob:download'; }},
-          revokeObjectURL() {{}},
-        }};
-
-        class Blob {{
-          constructor(parts, options) {{
-            this.parts = parts;
-            this.options = options;
-          }}
-        }}
-
-        function setStatus(message) {{
-          statusMessages.push(message);
-        }}
-
-        function setTimeout(callback) {{
-          callback();
-        }}
-
-        globalThis.document = document;
-        globalThis.window = window;
-        globalThis.URL = URL;
-        globalThis.Blob = Blob;
-        globalThis.setTimeout = setTimeout;
-
-        (async () => {{
-          if ({json.dumps(action)} === 'export') {{
-            await exportSessionJson('session-1', 'Voice Take');
-          }} else {{
-            await downloadSessionAudio('session-1', 'Voice Take.wav');
-          }}
-          console.log(JSON.stringify({{
-            operations,
-            downloadCount: downloads.length,
-            downloads: downloads.map((link) => ({{
-              href: link.href,
-              download: link.download,
-              clickCount: link.clickCount,
-            }})),
-            statusMessages,
-          }}));
-        }})().catch((error) => {{
-          console.error(error);
-          process.exit(1);
-        }});
-        """
-    )
-
-    completed = subprocess.run(
-        ["node", "-e", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path.cwd(),
-    )
-    return json.loads(completed.stdout.strip())
 
 
 @pytest.mark.requires_node

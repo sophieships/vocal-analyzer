@@ -42,7 +42,7 @@ If you are here to understand the internals, the developer docs under
   which published bands are used as overlays, and which recording
   conditions degrade it.
 - **How-to:** a Studio walkthrough, goal profiles, and the settings you
-  can tweak from the sidebar.
+  can change in Settings.
 - **Methodology and caveats:** confidence levels, measurement warnings, and
   the philosophy behind descriptive-vs-prescriptive reporting.
 - **Reference helpers:** glossary, FAQ, troubleshooting.

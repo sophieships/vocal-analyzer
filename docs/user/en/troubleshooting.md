@@ -140,7 +140,7 @@ variable. But systematic, large jumps usually point to one of:
   find vowels of enough distinct classes, often because the recording is
   short, quiet or has little varied speech. These cards hide silently when empty rather
   than showing a placeholder.
-- **History sidebar empty:** in the browser version, check that you
+- **Studio library empty:** in the browser version, check that you
   opened the same web address as before (storage belongs to one
   address), that you are not in a private window, and that the site's
   data was not cleared; the app shows an error when the browser does not

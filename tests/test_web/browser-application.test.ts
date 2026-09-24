@@ -65,7 +65,6 @@ test('upload saves original audio and report, reload plays, rerun compares, expo
   assert.notEqual(rerun.job_id, accepted.job_id);
   assert.equal(await terminal(reopened, rerun.job_id), 'done');
   assert.equal((await reopened.listSessions()).items.length, 2);
-  assert.equal(JSON.parse(await (await reopened.exportSession(accepted.job_id)).text()).id, accepted.job_id);
   await reopened.deleteSession(accepted.job_id);
   assert.equal((await reopened.listSessions()).items.length, 1);
   await assert.rejects(reopened.getSession(accepted.job_id), {code: 'NOT_FOUND'});

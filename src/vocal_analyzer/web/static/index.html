@@ -97,35 +97,11 @@
     </div>
   </div>
 
-  <!-- Dashboard: collapsible sidebar + main content column -->
+  <!-- Dashboard: library rail + main content column -->
   <div class="dashboard" id="dashboard" data-studio-page="library">
 
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar" aria-label="Studio sidebar">
-      <button
-        class="sidebar-toggle"
-        id="sidebar-toggle"
-        type="button"
-        aria-controls="sidebar"
-        aria-expanded="true"
-        title="Collapse sidebar">
-        <span class="sidebar-toggle-icon" aria-hidden="true">&#x276E;</span>
-      </button>
-
-      <div class="sidebar-content">
-        <section class="sidebar-section" id="sidebar-history">
-          <h2 class="sidebar-section-title">History</h2>
-          <p class="sidebar-placeholder" id="history-empty">
-            Previously analyzed recordings will appear here.
-          </p>
-          <ul class="history-list" id="history-list" hidden></ul>
-        </section>
-      </div>
-    </aside>
-
     <!-- Studio library rail — the master list of saved sessions (rendered by
-         studio/studio-library.ts). The legacy sidebar above stays hidden on the
-         redesigned shell; this rail replaces its history panel. -->
+         studio/studio-library.ts). -->
     <aside class="studio-library" id="studio-library" aria-label="Recording library"></aside>
 
     <!-- Main column -->

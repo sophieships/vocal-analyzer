@@ -75,8 +75,8 @@ Once the job finishes, you should see:
     recording contains enough distinct vowel classes.
   - **Detailed measurements** — raw frequency rows for F1/F2/F3,
     ceiling, voiced frame count, duration, and sample rate.
-- The **history sidebar** on the left, where the analysis now appears
-  as a saved session.
+- The **library** on the left, where the analysis now appears as a
+  saved session.
 
 ## Step 3 — read the result
 
@@ -98,10 +98,10 @@ Three things to check before diving into specific numbers:
 
 ## Step 4 — compare, if useful
 
-Every analysis shows up as a session in the left sidebar. Click an
-older session to load it back into the main view and compare with the
+Every analysis shows up as a session in the library on the left. Click
+an older session to load it back into the main view and compare with the
 current one. Re-running the same audio with different settings (via
-**Rerun** in the session menu) does *not* delete the original.
+**Re-analyze** in the player bar) does *not* delete the original.
 
 > **Caveat:** Benchmark continuity is anchored to the **whole-recording**
 > formant mode. If you change the formant mode between sessions, the

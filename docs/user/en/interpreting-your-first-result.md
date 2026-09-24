@@ -110,8 +110,8 @@ warning codes lives in [Methodology](/docs/methodology).
 
 ## What to do with this result
 
-- If you are tracking progress, bookmark this result's session from
-  the history sidebar so you can compare against it next time.
+- If you are tracking progress, this result stays in the Studio
+  library as a session, so you can compare against it next time.
 - If a specific number is surprising, click into that tile's
   **Learn more →** link to read the reference page for the metric,
   and check [Troubleshooting](/docs/troubleshooting).

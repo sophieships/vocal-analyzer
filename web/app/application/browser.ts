@@ -227,7 +227,6 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
-    async exportSession(id) { return new Blob([JSON.stringify(await operations.getSession(id), null, 2)], {type: 'application/json'}); },
     startAnalysis(file, settings) { return enqueue(file, settings); },
     finalizeRecording(file, settings, mode, label) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null); },
     async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label); },

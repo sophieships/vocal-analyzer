@@ -54,7 +54,7 @@ to the web address the app was opened from:
   recording is kept in the browser's cache storage, so later analyses
   work without a network connection.
 - A few display conveniences, such as the colour theme and whether the
-  sidebar is collapsed, are in the browser's local storage.
+  Studio library is collapsed, are in the browser's local storage.
 
 **Settings → Storage on this device** shows how much space the app uses.
 

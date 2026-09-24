@@ -19,10 +19,10 @@ summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
   ordered layout (`DEFAULT_HOME_LAYOUT`, or the saved
   `preferences.layout.home`). The Customize edit mode is built from the pure
   reducers in `descriptors.ts`.
-- The **Analyze** dashboard *shell* (sidebar settings form, history list,
-  player bar, benchmark view) is still the legacy markup styled by the
-  unmigrated `app.css`; its content (verdict / spectrum / timeline) was
-  restyled in the redesign. Removing `app.css` waits on that shell migrating.
+- The **Analyze** dashboard *shell* (player bar, realtime panel, benchmark
+  view) is still the legacy markup styled by the unmigrated `app.css`; its
+  content (verdict / spectrum / timeline) was restyled in the redesign.
+  Removing `app.css` waits on that shell migrating.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters; the `injectSvg` helper (`studio/summary.ts`) parses SVG
   with `DOMParser` instead of `innerHTML`.

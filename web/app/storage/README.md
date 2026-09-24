@@ -29,7 +29,7 @@ Import bounds total size (2 GiB), manifest envelope (16 MiB), artifact size (128
 
 ## Existing native exports
 
-The web History JSON action exports the shared `Session` payload through `ApplicationOperations.exportSession`; it contains report data. The CLI `analyze` command supports JSON, Markdown, and HTML reports. These report formats do not contain the recording and complete browser backup metadata required by `.vab`, so browser backup import accepts `.vab` version 1. Shared `SessionArchive` version 1 remains the report/audio-reference interchange descriptor; browser backups extend it with durable bytes, provenance, settings, hashes, and atomic multi-session publication.
+The CLI `analyze` command supports JSON, Markdown, and HTML reports. These report formats do not contain the recording and complete browser backup metadata required by `.vab`, so browser backup import accepts `.vab` version 1. Shared `SessionArchive` version 1 remains the report/audio-reference interchange descriptor; browser backups extend it with durable bytes, provenance, settings, hashes, and atomic multi-session publication.
 
 ## Verification
 

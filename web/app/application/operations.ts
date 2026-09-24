@@ -70,7 +70,6 @@ export interface ApplicationOperations {
   deleteSession(id: string): Promise<void>;
   sessionAudio(id: string): Promise<AudioArtifact>;
   jobAudio(id: string): Promise<AudioArtifact>;
-  exportSession(id: string): Promise<Blob>;
   startAnalysis(file: File, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
   rerunSession(id: string, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;

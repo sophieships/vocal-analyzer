@@ -1,7 +1,7 @@
 // jsdom harness for the Studio surface's app.ts wiring: the library rail, the
 // single-session detail pane, the errored-job Retry/Delete flows, the A/B
 // compare view, and the shell around them (routes, uploads and job events,
-// Whisper defaults, the sidebar, the live-take handoff), driven
+// Whisper defaults, the live-take handoff), driven
 // through the booted shell the way a user drives them (row clicks, hash
 // routes, form input, confirm dialogs) against a controllable fetch.
 //
@@ -988,27 +988,6 @@ async function jobFailureStatus() {
   assert.ok(doc.getElementById("studio-status").hidden, "Dismiss clears the error");
 }
 
-// The analysis sidebar collapses and expands from its toggle, and the choice
-// survives a reload.
-async function sidebarCollapse() {
-  const first = await boot(new FakeServer(TWO));
-  const dashboard = () => first.doc.querySelector(".dashboard");
-  const toggle = first.doc.getElementById("sidebar-toggle");
-  assert.ok(!dashboard().classList.contains("sidebar-collapsed"));
-  toggle.click();
-  assert.ok(dashboard().classList.contains("sidebar-collapsed"));
-  assert.strictEqual(toggle.getAttribute("aria-expanded"), "false");
-
-  const reloaded = await boot(new FakeServer(TWO), storageEntries(first.window));
-  assert.ok(reloaded.doc.querySelector(".dashboard").classList.contains("sidebar-collapsed"),
-    "the collapse survives a reload");
-  assert.strictEqual(reloaded.doc.getElementById("sidebar-toggle").getAttribute("aria-expanded"), "false");
-  reloaded.doc.getElementById("sidebar-toggle").click();
-  const again = await boot(new FakeServer(TWO), storageEntries(reloaded.window));
-  assert.ok(!again.doc.querySelector(".dashboard").classList.contains("sidebar-collapsed"),
-    "expanding is remembered too");
-}
-
 // A finished live take hands its final job to Studio, which follows the job's
 // event stream, loads the report and tells the live panel it is ready.
 async function realtimeFinalJob() {
@@ -1084,7 +1063,6 @@ const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
-  "sidebar-collapse": sidebarCollapse,
   "realtime-final-job": realtimeFinalJob,
   "realtime-over-open-session": realtimeOverOpenSession,
   "live-socket-origin": liveSocketOrigin,
