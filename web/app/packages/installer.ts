@@ -2,7 +2,7 @@ import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import { holdLock } from '../web-locks';
 import {
   fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, sha256Hex, verifyAsset,
-  type PackageManifest,
+  type Asset, type PackageManifest,
 } from './manifest';
 
 export type InstallState = 'downloading' | 'verifying' | 'installed' | 'cancelled' | 'failed' | 'removing' | 'absent';
@@ -57,6 +57,8 @@ export interface PackageEnvironment {
   origin: string;
   estimate: () => Promise<StorageEstimate>;
   capabilities: ReadonlySet<string>;
+  /** Carries package changes between the application's tabs. */
+  channel: BroadcastChannel | null;
 }
 
 export function browserPackageEnvironment(): PackageEnvironment {
@@ -73,7 +75,11 @@ export function browserPackageEnvironment(): PackageEnvironment {
   if ('gpu' in navigator) capabilities.add('webgpu');
   if (globalThis.crossOriginIsolated) capabilities.add('shared-array-buffer');
   return { caches, locks: navigator.locks, origin: location.origin,
-    estimate: () => navigator.storage.estimate(), capabilities };
+    estimate: () => navigator.storage.estimate(), capabilities, channel: new BroadcastChannel('vocal-packages:changes') };
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return left.byteLength === right.byteLength && left.every((value, index) => value === right[index]);
 }
 
 function mime(path: string): string {
@@ -84,16 +90,58 @@ function mime(path: string): string {
 }
 
 export class PackageInstaller {
-  constructor(private readonly environment: PackageEnvironment = browserPackageEnvironment()) {}
+  /**
+   * Packages whose assets this page has verified, with the stored manifest bytes they were
+   * verified against. An installation, removal or damage in any tab drops the entry.
+   */
+  private readonly verified = new Map<string, { manifestBytes: Uint8Array; installed: InstalledPackage }>();
+  /** Counts dropped entries, so a verification that overlapped a change is not remembered. */
+  private changes = 0;
+
+  constructor(private readonly environment: PackageEnvironment = browserPackageEnvironment()) {
+    environment.channel?.addEventListener('message', (event: MessageEvent<{ id?: unknown } | null>) => {
+      if (typeof event.data?.id === 'string') this.forget(event.data.id);
+    });
+  }
 
   private lockName(id: string): string { return `vocal-package:${id}`; }
+
+  private forget(id: string): void {
+    this.changes += 1;
+    this.verified.delete(id);
+  }
+
+  /** Records a change to a stored package here and in the application's other tabs. */
+  private changed(id: string): void {
+    this.forget(id);
+    this.environment.channel?.postMessage({ id });
+  }
+
+  private damaged(id: string, cause: unknown): PackageDamagedError {
+    this.changed(id);
+    return new PackageDamagedError(id, cause);
+  }
+
+  private async readVerified(id: string, cache: Cache, manifestUrl: string, asset: Asset): Promise<Uint8Array> {
+    const stored = await cache.match(new URL(asset.path, manifestUrl));
+    const data = stored ? new Uint8Array(await stored.arrayBuffer()) : null;
+    try {
+      if (!data) throw new Error(`Asset is missing: ${asset.path}`);
+      await verifyAsset(data, asset);
+    } catch (error) {
+      throw this.damaged(id, error);
+    }
+    return data;
+  }
 
   /**
    * Verifies an installed package. Returns null when it is absent or its installation never
    * finished (the manifest is written last). Throws PackageDamagedError when a finished
-   * installation no longer verifies; storage errors propagate.
+   * installation no longer verifies; storage errors propagate. Assets are hashed once per page
+   * for each stored manifest; later calls compare the stored manifest bytes only.
    */
   async status(id: string): Promise<InstalledPackage | null> {
+    const changes = this.changes;
     const name = packageCache(id);
     if (!(await this.environment.caches.has(name))) return null;
     const cache = await this.environment.caches.open(name);
@@ -101,20 +149,19 @@ export class PackageInstaller {
     const response = await cache.match(manifestUrl);
     if (!response) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
+    const known = this.verified.get(id);
+    if (known && sameBytes(known.manifestBytes, bytes)) return known.installed;
     let manifest: PackageManifest;
     try {
       manifest = parsePackageManifest(JSON.parse(new TextDecoder().decode(bytes)));
       if (packageId(manifest) !== id) throw new Error('Manifest names a different package');
     } catch (error) {
-      throw new PackageDamagedError(id, error);
+      throw this.damaged(id, error);
     }
-    for (const asset of packageAssets(manifest)) {
-      const stored = await cache.match(new URL(asset.path, manifestUrl));
-      if (!stored) throw new PackageDamagedError(id, new Error(`Asset is missing: ${asset.path}`));
-      const data = new Uint8Array(await stored.arrayBuffer());
-      try { await verifyAsset(data, asset); } catch (error) { throw new PackageDamagedError(id, error); }
-    }
-    return { id, manifestUrl, manifest, manifestSha256: await sha256Hex(bytes) };
+    for (const asset of packageAssets(manifest)) await this.readVerified(id, cache, manifestUrl, asset);
+    const installed = { id, manifestUrl, manifest, manifestSha256: await sha256Hex(bytes) };
+    if (this.changes === changes) this.verified.set(id, { manifestBytes: bytes, installed });
+    return installed;
   }
 
   /** Every package with a finished installation, or the damage that makes it unusable. */
@@ -208,10 +255,15 @@ export class PackageInstaller {
         }
         options.signal?.throwIfAborted();
         await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
+        const installed = { id, manifestUrl: local, manifest, manifestSha256: await sha256Hex(manifestBytes) };
+        // Every asset was verified before it was stored.
+        this.changed(id);
+        this.verified.set(id, { manifestBytes, installed });
         publish('installed');
-        return { id, manifestUrl: local, manifest, manifestSha256: await sha256Hex(manifestBytes) };
+        return installed;
       } catch (error) {
         await this.environment.caches.delete(name);
+        this.changed(id);
         publish(options.signal?.aborted ? 'cancelled' : 'failed', { error: String(error) });
         throw error;
       }
@@ -229,11 +281,7 @@ export class PackageInstaller {
         if (!active) throw new Error('Package lease has been released');
         const asset = packageAssets(installed.manifest).find(item => item.path === path);
         if (!asset) throw new Error(`Asset is not part of package: ${path}`);
-        const response = await cache.match(new URL(path, installed.manifestUrl));
-        if (!response) throw new Error(`Installed package asset is missing: ${path}`);
-        const data = new Uint8Array(await response.arrayBuffer());
-        await verifyAsset(data, asset);
-        return data;
+        return this.readVerified(id, cache, installed.manifestUrl, asset);
       } };
     } catch (error) { await release(); throw error; }
   }
@@ -242,6 +290,7 @@ export class PackageInstaller {
     await this.environment.locks.request(this.lockName(id), { mode: 'exclusive', ifAvailable: true }, async lock => {
       if (!lock) throw new PackageInUseError(id);
       await this.environment.caches.delete(packageCache(id));
+      this.changed(id);
     });
   }
 
