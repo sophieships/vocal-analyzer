@@ -383,7 +383,7 @@ function renderHero(block: D.Block, ctx: HomeContext) {
         el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: heroGreeting(ctx) }),
         heroSubline(ctx),
       ] }),
-      el("div", { class: "flex items-center gap-3", children: [
+      el("div", { class: "flex flex-wrap items-center gap-3", children: [
         hearProgressButton(ctx),
         el("label", {
           class: "btn-ghost relative rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
@@ -793,14 +793,16 @@ function recordingRow(session: Session) {
   var rawName = session.label || session.filename || session.id;
   var displayName = F.displayName(session);
   return el("div", {
-    class: "row-rec flex items-center gap-4 py-4",
+    class: "row-rec flex flex-wrap items-center gap-4 py-4",
     children: [
       el("span", { class: "tick", style: "background:var(--mint)" }),
+      // At least 8rem wide, so with large text the actions wrap under the
+      // name rather than squeezing it to a few letters.
       el("div", {
-        class: "min-w-0 flex-1",
+        class: "min-w-32 flex-1",
         children: [
           el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
-          // Wraps like clusterRow's meta line. The `min-w-0 flex-1` box
+          // Wraps like clusterRow's meta line. The `min-w-32 flex-1` box
           // shrinks, but these spans stop at their min-content width, so
           // once those widths sum past the box an unwrapped line overflows
           // it and paints over the `shrink-0` row actions (#475).
