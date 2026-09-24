@@ -1592,7 +1592,7 @@ def test_practice_recap_makes_save_the_only_primary_action(
     """While a take's recap waits for Save or Discard, Save is the one primary
     action; the transport's Start drops to secondary."""
     dom = _render(rendered_scenarios, "practice_summary.json")
-    assert _primary_actions(dom) == ["Save to practice log"]
+    assert _primary_actions(dom) == ["Save and analyze"]
 
 
 def test_practice_empty_recap_makes_discard_the_primary_action(
