@@ -690,6 +690,27 @@ async function routesAndCustomize() {
   assert.ok(hidden(customize), "Customize is hidden on Practice");
 }
 
+// A session added on another surface in this tab (a backup import in
+// Settings) shows in the rail on returning to Studio. Moving between sessions
+// inside Studio does not reload the list.
+async function railReloadsOnReturn() {
+  const server = new FakeServer({ items: [summary("s2", "2026-06-01T10:00:00Z")] });
+  const { window, doc } = await boot(server);
+  assert.ok(libRow(doc, "s2"));
+  assert.ok(!libRow(doc, "s1"));
+
+  await setHash(window, "settings");
+  server.library = TWO;
+  await setHash(window, "analyze");
+  assert.ok(libRow(doc, "s1"), "the imported session shows on returning to Studio");
+
+  const lists = server.count("GET", "/api/v1/sessions");
+  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze/s1");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions"), lists, "opening a session keeps the loaded list");
+}
+
 // A page opened at #analyze/<id> loads that session once.
 async function deepLinkBoot() {
   const server = new FakeServer(TWO);
@@ -959,6 +980,7 @@ const CASES = {
   "rail-collapse": railCollapse,
   "rail-first-load-failure": railFirstLoadFailure,
   "rail-compare-gating": railCompareGating,
+  "rail-reloads-on-return": railReloadsOnReturn,
   "select-and-close": selectAndClose,
   "delete-open-session": deleteOpenSession,
   "delete-errored": deleteErrored,

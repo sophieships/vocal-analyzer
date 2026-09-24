@@ -44,6 +44,9 @@ service worker's own requests in Chromium.
 harnesses cannot apply. Its tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS.
 
+`accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
+which jsdom does not compute.
+
 `pyodide-policy-probe.js` is copied into the release's Pyodide worker directory. It
 reports whether the Content-Security-Policy there allows the steps the Pyodide loader
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such

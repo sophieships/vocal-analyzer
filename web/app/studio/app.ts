@@ -1068,7 +1068,17 @@ function currentRoute() {
   return parseRoute().route;
 }
 
+// The route applyRoute last showed; null until the boot route is applied.
+let shownRoute: string | null = null;
+
 function applyRoute(route: string, arg: string | null = null) {
+  // The library loads at boot. Returning to Studio from another surface
+  // reloads it, so sessions added there in this tab (a backup import in
+  // Settings, a Practice save, a Home upload) appear without a page reload.
+  if (route === 'analyze' && shownRoute !== null && shownRoute !== 'analyze' && studioLibrary) {
+    void studioLibrary.refresh();
+  }
+  shownRoute = route;
   Object.keys(ROUTES).forEach((name) => {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);

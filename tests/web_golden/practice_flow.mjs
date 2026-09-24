@@ -381,6 +381,7 @@ const CASES = {
       audioSrc: ui.recapAudio.getAttribute("src"),
       numbersBlurred: ui.numbersBlock.classList.contains("blurred"),
       readOrder,
+      ratingScale: Array.from(ui.ratingDots[0].parentElement.children).map(text),
     };
   },
 

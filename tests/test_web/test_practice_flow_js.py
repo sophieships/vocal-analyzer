@@ -158,6 +158,8 @@ def test_stop_opens_the_recap_in_place_of_the_gauges(flow) -> None:
     assert case["audioSrc"] == "blob:job-1"
     assert case["numbersBlurred"] is True
     assert case["readOrder"] == ["listen", "rate", "numbers", "actions"]
+    # The scale's ends describe closeness to the user's own goal, not a gender.
+    assert case["ratingScale"] == ["not yet", "1", "2", "3", "4", "5", "close"]
     assert flow["save_linked"]["rated"]["numbersBlurred"] is False
 
 
