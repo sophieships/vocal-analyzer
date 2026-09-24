@@ -44,6 +44,7 @@ CASES = [
     "load-generations",
     # Shell wiring in app.ts
     "routes-and-customize",
+    "back-closes-report",
     "deep-link-boot",
     "close-cancels-pending-load",
     "phrase-chips",
@@ -53,6 +54,7 @@ CASES = [
     "reference-panel",
     "sidebar-collapse",
     "realtime-final-job",
+    "realtime-over-open-session",
     "live-socket-origin",
 ]
 

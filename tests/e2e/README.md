@@ -17,7 +17,7 @@ rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assem
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
-loader that answers only the Python that live capture runs.
+loader that answers only the Python that live capture and opening a saved report run.
 
 `offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
@@ -43,6 +43,11 @@ service worker's own requests in Chromium.
 `layout.spec.mjs` checks layout that depends on the compiled stylesheet, which the jsdom
 harnesses cannot apply. Its tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS.
+
+`studio-phone.spec.mjs` checks Studio's library and report pages at 375 and 390 px: opening a
+report, Back to the library's scroll position and row, and a deep link. It seeds the library by
+importing a backup in Settings and opens reports through a release whose fixture runtime has the
+stand-in Pyodide loader, which presents a saved report unchanged.
 
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
 which jsdom does not compute.

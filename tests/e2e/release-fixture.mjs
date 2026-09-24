@@ -2,7 +2,7 @@
 // recovered from an assembled release. The runtime fixture has the shape
 // and checksums that assembly and the package installer verify but no Pyodide, so a release
 // assembles in seconds and its runtime installs, but analysis cannot start. Its `pyodide`
-// option adds a loader that is enough for live capture.
+// option adds a loader that is enough for live capture and for opening saved reports.
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { appendFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -20,8 +20,9 @@ async function write(path, contents) {
 }
 
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
-// capture: the version check and starting a live session with the requested configuration, whose
-// packet calls return no packets. Any other Python, such as the practice targets, fails.
+// capture and for opening a saved report: the version check, starting a live session with the
+// requested configuration, whose packet calls return no packets, and presenting a report, which
+// returns it unchanged. Any other Python, such as the practice targets, fails.
 const FAKE_PYODIDE = `export async function loadPyodide() {
   const globals = new Map();
   return {
@@ -36,6 +37,7 @@ const FAKE_PYODIDE = `export async function loadPyodide() {
         const started = [globals.get('_live_config_json'), accept];
         return { get: index => started[index], destroy() {} };
       }
+      if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },

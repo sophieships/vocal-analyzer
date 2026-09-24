@@ -711,6 +711,37 @@ async function railReloadsOnReturn() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions"), lists, "opening a session keeps the loaded list");
 }
 
+// Back from #analyze/<id> to #analyze closes the report, as the Close button does. An upload
+// while a report is open closes it and follows the new job.
+async function backClosesReport() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
+    return undefined;
+  });
+  const { window, doc, sources } = await boot(server);
+  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  await drain();
+  assert.ok(!hidden(doc.getElementById("main-content")), "the row opens its report");
+
+  window.history.back();
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze");
+  assert.ok(hidden(doc.getElementById("main-content")), "Back hides the report");
+  assert.ok(!hidden(doc.getElementById("empty-state")), "Back shows the library's default state");
+  assert.deepStrictEqual(pressedRows(doc), [], "Back clears the active row");
+
+  await setHash(window, "analyze/s2");
+  assert.deepStrictEqual(pressedRows(doc), ["s2"], "a session opens again after Back");
+  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze", "the upload drops the open session's link");
+  assert.deepStrictEqual(pressedRows(doc), [], "the upload closes the open session");
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"], "the upload's job is followed");
+  assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
+  assert.ok(!hidden(doc.getElementById("loading-bar")), "the upload shows its progress bar");
+}
+
 // A page opened at #analyze/<id> loads that session once.
 async function deepLinkBoot() {
   const server = new FakeServer(TWO);
@@ -968,6 +999,31 @@ async function realtimeFinalJob() {
   assert.strictEqual(doc.getElementById("realtime-status").textContent, "Final report ready.");
 }
 
+// A live preview started over an open session drops the session's link and keeps the library
+// page, so Back cannot close the live take's final analysis.
+async function realtimeOverOpenSession() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/jobs/live1"
+    ? jsonResponse({ id: "live1", status: "done", filename: "live.wav", result: RESULT })
+    : undefined));
+  const { window, doc, sources } = await boot(server);
+  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  await drain();
+  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "report");
+
+  window.vaTestModules.app.beginRealtimePreview();
+  assert.strictEqual(window.location.hash, "#analyze", "the live preview drops the session link");
+  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "library",
+    "the live preview keeps the library page");
+  window.vaTestModules.app.handleRealtimeFinalJob("live1");
+  window.history.back();
+  await drain();
+  sources.at(-1).emit("done", JSON.stringify({ job_id: "live1" }));
+  await drain();
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "live.wav", "the final analysis renders");
+  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "report");
+}
+
 // A live take's socket opens on the page's own origin.
 async function liveSocketOrigin() {
   const { window, sockets } = await boot(new FakeServer(TWO));
@@ -992,6 +1048,7 @@ const CASES = {
   "compare-route-away": compareRouteAway,
   "load-generations": loadGenerations,
   "routes-and-customize": routesAndCustomize,
+  "back-closes-report": backClosesReport,
   "deep-link-boot": deepLinkBoot,
   "close-cancels-pending-load": closeCancelsPendingLoad,
   "phrase-chips": phraseChips,
@@ -1001,6 +1058,7 @@ const CASES = {
   "reference-panel": referencePanel,
   "sidebar-collapse": sidebarCollapse,
   "realtime-final-job": realtimeFinalJob,
+  "realtime-over-open-session": realtimeOverOpenSession,
   "live-socket-origin": liveSocketOrigin,
 };
 

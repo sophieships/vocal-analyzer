@@ -1777,9 +1777,9 @@ footer {
   }
   #analyzer-view .studio-library {
     position: sticky;
-    top: 4rem;
+    top: calc(4rem + var(--studio-status-height, 0px));
     align-self: start;
-    max-height: calc(100vh - 4rem);
+    max-height: calc(100vh - 4rem - var(--studio-status-height, 0px));
     overflow-y: auto;
     padding: 1.5rem 1.25rem 1.5rem 0;
     border-right: 1px solid var(--line);
@@ -1798,6 +1798,38 @@ footer {
   }
   #analyzer-view .studio-library.collapsed {
     padding: 0.6rem 0 0.5rem;
+  }
+}
+
+/* Phones: Studio is two pages (#677). app.ts sets data-studio-page from the
+   detail pane: the library page while the pane shows its empty state, the
+   report page while it shows a recording or a compare. The library page puts
+   the upload intro first and lets the list scroll with the page, so Back can
+   restore the page's scroll position; the report page drops the library and
+   the player bar's Back returns to it. Collapsing the rail is a split-view
+   control, so it is not offered here. */
+@media (max-width: 639px) {
+  #analyzer-view .dashboard[data-studio-page="library"] {
+    display: flex;
+    flex-direction: column;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main {
+    order: -1;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .studio-library {
+    max-height: none;
+    overflow-y: visible;
+    border-bottom: 0;
+  }
+  #analyzer-view .dashboard[data-studio-page="report"] .studio-library {
+    display: none;
+  }
+  #analyzer-view .studio-library:not(.collapsed) .lib-collapse {
+    display: none;
+  }
+  #analyzer-view .dashboard[data-studio-page="library"] .empty-state {
+    margin: 1.25rem 0 0;
+    padding: 1.5rem 1.25rem;
   }
 }
 
@@ -1982,7 +2014,9 @@ footer {
 
 #analyzer-view .player-bar {
   position: sticky;
-  top: 4rem;
+  /* Under the rail and the sticky status region, whose height
+     studio/status-region.ts publishes. */
+  top: calc(4rem + var(--studio-status-height, 0px));
   z-index: 30;
   display: flex;
   align-items: center;
