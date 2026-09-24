@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from '../release-fixture.mjs';
+import { agreeToRuntimeDownload } from '../releases.mjs';
 
 // CMU Arctic SLT utterance a0001, and the same recording as stereo 44.1 kHz MP3 (spikes/fixtures/README.md).
 export const SPEECH_WAV = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav');
@@ -27,6 +28,7 @@ export const libraryRows = page => page.getByRole('complementary', { name: 'Reco
 export async function upload(page, file) {
   await page.evaluate(() => { location.hash = '#analyze'; });
   await page.locator('#file-input').setInputFiles(file);
+  await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
 }
 
 // Uploads `file` in Studio, waits for the report and returns its median pitch in Hz. The first

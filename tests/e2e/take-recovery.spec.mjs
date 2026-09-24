@@ -13,9 +13,10 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
   const server = await site(await assembleRelease({ pyodide: true }));
   try {
     await page.goto(`${server.url}#practice`);
-    const start = page.getByRole('button', { name: 'Start' });
+    const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
+    await page.getByRole('button', { name: 'Download and start' }).click();
     await expect(page.getByText('Listening…')).toBeVisible();
     await page.waitForTimeout(2500);
     const devtools = await context.newCDPSession(page);

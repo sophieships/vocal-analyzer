@@ -86,6 +86,7 @@ test('at phone width a running analysis shows its status and Cancel, and the rai
     void navigator.locks.request(name, () => { granted(); return new Promise(() => {}); });
   }), `vocal-package:${runtimeId}`);
   await page.locator('#file-input').setInputFiles(silentWav());
+  await page.getByRole('button', { name: 'Download and analyze' }).click();
   const status = page.locator('#status-text');
   await expect(status).toHaveText('Analyzing the recording…');
   const cancel = page.getByRole('button', { name: 'Cancel analysis' });

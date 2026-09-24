@@ -46,9 +46,19 @@ export async function openInstalledApplication(page, url) {
 // runtime package and leases it for the take. Needs a browser with a fake microphone.
 export async function startPracticeTake(page) {
   await page.evaluate(() => { location.hash = '#practice'; });
-  const start = page.getByRole('button', { name: 'Start' });
+  const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
+  await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
+}
+
+// An action that needs the runtime first asks to download it, unless the runtime is installed
+// or the page already asked. Agrees when the page asks; `started` shows once the action went
+// ahead without asking.
+export async function agreeToRuntimeDownload(page, verb, started) {
+  const agree = page.getByRole('region', { name: 'Analysis runtime download' }).getByRole('button', { name: `Download and ${verb}` });
+  await expect(agree.or(started).first()).toBeVisible();
+  if (await agree.isVisible()) await agree.click();
 }
 
 // The SHA-256 of the runtime manifest that the worker serves from the installed package, or

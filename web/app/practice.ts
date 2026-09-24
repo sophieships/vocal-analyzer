@@ -5,7 +5,8 @@ import * as L from './practice-logic';
 import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
+import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
+import { confirmRuntimeDownload } from './runtime-consent';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
@@ -1651,7 +1652,7 @@ function clearSessionPanel() {
   voicingGate.reset();
   // The take's story is over: thaw the scoring bands and redraw the arcs
   // and aside from the live profile pair (they may have moved while the
-  // take held its frozen ones). start() re-freezes right after this runs.
+  // take held its frozen ones). startTake() re-freezes right after this runs.
   state.take = null;
   updateBands();
   renderTargetAside();
@@ -1663,7 +1664,17 @@ function clearSessionPanel() {
   renderSessionStats(); // reset the cells to "—"
 }
 
+// The first take on a device downloads the analysis runtime, so Start asks first.
 function start() {
+  if (state.running || state.starting || !realtimeClient) return;
+  confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, "start").then(function (agreed) {
+    if (agreed) startTake();
+  }, function (err) {
+    setStatus("The analysis runtime could not be checked: " + errorMessage(err));
+  });
+}
+
+function startTake() {
   // Guard on `starting` too, not just `running`: running only flips true on
   // the server's started ack, so during the multi-second startup window
   // (mic permission prompt + WS handshake) a second click used to sail past

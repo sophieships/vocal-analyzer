@@ -941,6 +941,50 @@ async function uploadFollowsJobEvents() {
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
 }
 
+// With the runtime not installed, an upload and a re-run ask before they
+// download it. Not now changes nothing: the open report stays open and no job
+// starts. Once the user agrees, the upload replaces the open report.
+async function runtimeDownloadAsksFirst() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
+    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
+  await setHash(window, "analyze/s1");
+  const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
+  const answer = async (label) => {
+    [...notice().querySelectorAll("button")].find((b) => b.textContent === label).click();
+    await drain();
+  };
+
+  doc.getElementById("reanalyze-btn").click();
+  await drain();
+  assert.ok(notice(), "a re-run asks first");
+  assert.strictEqual(notice().previousElementSibling, doc.getElementById("studio-status"));
+  await answer("Not now");
+  assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 0, "a declined re-run starts no job");
+
+  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  await drain();
+  assert.ok(notice(), "an upload asks first");
+  assert.strictEqual(window.location.hash, "#analyze/s1", "the open report stays open while Studio asks");
+  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+  await answer("Not now");
+  assert.strictEqual(notice(), null);
+  assert.strictEqual(window.location.hash, "#analyze/s1", "a declined upload keeps the open report");
+  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
+
+  chooseFile(window, doc.getElementById("file-input"), "take.wav");
+  await drain();
+  await answer("Download and analyze");
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
+  assert.strictEqual(window.location.hash, "#analyze", "the upload replaces the open report");
+}
+
 // A failed analysis reads as a sentence instead of the server's message. Retry is offered for
 // a retryable code and runs the job again; a recording that cannot be analyzed gets no Retry.
 async function jobFailureStatus() {
@@ -1115,6 +1159,7 @@ const CASES = {
   "whisper-defaults": whisperDefaults,
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
+  "runtime-download-asks-first": runtimeDownloadAsksFirst,
   "reference-panel": referencePanel,
   "sidebar-collapse": sidebarCollapse,
   "realtime-final-job": realtimeFinalJob,

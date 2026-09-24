@@ -116,6 +116,38 @@ def test_a_double_tap_on_start_does_not_stop_the_take(flow) -> None:
     assert case["laterStops"] == 1
 
 
+def test_start_discloses_the_runtime_download_before_the_first_take(flow) -> None:
+    """With the runtime not installed, Start shows the download size, where
+    audio goes and what the measures are, and starts no take until the user
+    agrees. Not now leaves Start usable; after agreeing, a later Start does not
+    ask again."""
+    case = flow["runtime_download_disclosure"]
+    asked = case["asked"]
+    assert "22 MB" in asked["text"]
+    for measure in ("pitch", "resonance", "expressiveness"):
+        assert measure in asked["text"]
+    assert asked["focused"] == "Download and start"
+    assert asked["clients"] == 0
+    assert case["declined"] == {"notice": False, "clients": 0, "startDisabled": False}
+    assert case["agreed"] == {"notice": False, "clients": 1, "startDisabled": True}
+    assert case["again"] == {"notice": False, "clients": 2}
+    assert case["checks"] == 2
+
+
+def test_a_question_open_in_practice_does_not_hide_the_one_home_asks(flow) -> None:
+    """A second Start while Practice asks adds no second notice. An upload on
+    Home shows its own notice, and agreeing there starts both the upload and
+    the Practice take that waited."""
+    case = flow["runtime_download_asked_on_two_pages"]
+    assert case["practiceNotices"] == 1
+    assert case["beforeAgree"] == {"notices": 2, "homeShown": True, "uploads": 0}
+    assert case["after"] == {"notices": 0, "uploads": 1, "clients": 1}
+
+
+def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:
+    assert flow["installed_runtime_starts_without_asking"] == {"notice": False, "clients": 1}
+
+
 def test_practice_owns_its_status_and_live_dot_once_running(flow) -> None:
     """Pre-start transport hints show in the status line; once the take runs,
     the client's Studio-preview wording no longer replaces "Listening…". The

@@ -1,15 +1,17 @@
 // A Practice take from a fake microphone, analyzed live and in full by the real acoustic runtime.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from '../browsers.mjs';
+import { agreeToRuntimeDownload } from '../releases.mjs';
 import { SPEECH_WAV } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
 
 test('a Practice take is saved to the practice log and is listed after a reload', async ({ page }) => {
   await page.goto(`${process.env.E2E_ORIGIN}/#practice`);
-  const start = page.getByRole('button', { name: 'Start' });
+  const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
+  await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
   await expect(page.getByText('Listening…')).toBeVisible();
   // A take shorter than one second of audio is not kept; wait for three seconds of it.
   await expect(page.getByText(/^0:0[3-9]$/).first()).toBeVisible();

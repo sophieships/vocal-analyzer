@@ -14,9 +14,10 @@ end. For the *what do the numbers mean?* version, see
 
 - Vocal Analyzer open in your browser:
   - **In the browser version**, open the app's web page. Nothing needs to
-    be installed. The first analysis downloads the analysis software
-    into the browser, which can take a minute on a slow connection;
-    later analyses reuse it, also without a network connection.
+    be installed. The first upload or Practice take asks before it
+    downloads the analysis software into the browser and shows its size;
+    the download can take a minute on a slow connection. Later analyses
+    reuse it, also without a network connection.
   - **In the installed app**, start the local server. The easiest path is
     `make up` (Docker, all optional extras baked in) and opening
     <http://localhost:8642>. The `make sync && make dev-serve` path works

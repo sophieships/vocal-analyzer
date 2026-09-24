@@ -3,7 +3,8 @@ import * as M from './home-math';
 import * as HL from './home-logic';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
-import { el } from './dom-helpers';
+import { el, errorMessage } from './dom-helpers';
+import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
 import { genderPrefs } from './gender-prefs';
@@ -2020,12 +2021,40 @@ function loadSessions() {
 }
 
 // ── multi-file upload + background queue + live refresh ────────────────────
+// Holds the runtime download disclosure above the page, outside the content
+// that each render rebuilds.
+function runtimeNoticeHost() {
+  var host = view.querySelector<HTMLElement>("#home-runtime-notice");
+  if (!host) {
+    host = el("div", { class: "max-w-[1180px] mx-auto px-6", attrs: { id: "home-runtime-notice" } });
+    view.insertBefore(host, getMain());
+  }
+  return host;
+}
+
+// The first analysis on a device downloads the analysis runtime, so an upload asks first.
 function uploadFiles(files: FileList | File[]) {
-  var list = Array.from(files);
-  list.forEach(function (file) {
+  var list = Array.from(files).filter(function (file) {
     var ext = (file.name.split(".").pop() || "").toLowerCase();
-    if (["wav", "mp3", "aiff", "aif"].indexOf(ext) === -1) return;
-    var tempId = "pending-" + file.name + "-" + file.size;
+    return ["wav", "mp3", "aiff", "aif"].indexOf(ext) !== -1;
+  });
+  if (!list.length) return;
+  confirmRuntimeDownload("home", function (notice) { runtimeNoticeHost().appendChild(notice); }, "analyze").then(function (agreed) {
+    if (agreed) queueUploads(list);
+  }, function (err) {
+    list.forEach(function (file) {
+      state.inflight.set(uploadId(file), { filename: file.name, status: "error",
+        message: "The analysis runtime could not be checked: " + errorMessage(err) });
+    });
+    render();
+  });
+}
+
+function uploadId(file: File) { return "pending-" + file.name + "-" + file.size; }
+
+function queueUploads(list: File[]) {
+  list.forEach(function (file) {
+    var tempId = uploadId(file);
     state.inflight.set(tempId, { filename: file.name, status: "queued", progress: "uploading", percent: 4 });
     render();
 
