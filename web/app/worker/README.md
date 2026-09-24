@@ -16,7 +16,11 @@ retain their original source for retries.
 bytes are read. The next request recreates the worker lazily. Pipeline checkpoints
 also handle cancellation received during asynchronous initialization. Worker
 errors terminate its heap; successful requests delete Python globals and temporary
-files, collect Python garbage, and clear main-thread callbacks.
+files, collect Python garbage, and clear main-thread callbacks. WebAssembly memory
+never shrinks, so each `result` and `exercises-result` carries `heapBytes`, the
+worker's memory size after the operation. Above 384 MiB the scheduler terminates the
+idle worker and the next request starts a new one; a 10 s take leaves about 290 MB
+and keeps its worker, a 60 s analysis leaves about 690 MB and retires it.
 
 `reserveLive(signal?)` waits for the active batch, then grants exclusive ownership.
 Reservations made while the worker is leased wait their turn in request order, ahead of

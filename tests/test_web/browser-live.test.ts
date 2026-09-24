@@ -251,6 +251,25 @@ test('one worker serves repeated takes through Stop, Save and Discard without re
   scheduler.dispose();
 });
 
+test('an analysis that leaves a large heap retires the worker, and the next take starts a new one', async () => {
+  const { workers, scheduler, analyses, take } = practice();
+  await take('stop');
+  await Promise.all(analyses);
+  workers[0].heapBytes = 690e6; // measured after analyzing 60 s of audio
+  await take('stop');
+  await Promise.all(analyses);
+  assert.equal(workers[0].analyses, 2, 'the saved take is analyzed on the worker that recorded it');
+  assert.equal(workers[0].terminated, true);
+  assert.equal(workers.length, 1, 'no worker starts before the next operation');
+  const events = await take('stop');
+  assert.equal(events[0].type, 'started');
+  await Promise.all(analyses);
+  assert.equal(workers.length, 2);
+  assert.equal(workers[1].analyses, 1);
+  assert.equal(workers[1].terminated, false);
+  scheduler.dispose();
+});
+
 test('a packet from an earlier take is dropped by the next take on the same worker', async () => {
   const { workers, scheduler, live, take } = practice();
   await take('discard');
