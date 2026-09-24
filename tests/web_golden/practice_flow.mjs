@@ -142,7 +142,11 @@ async function boot(options = {}) {
     clients.push(client);
     return client;
   };
-  M.app.getRealtimeConfig = async () => ({ schema_version: "realtime-config-v1" });
+  // Studio's live config enables every metric its live panel shows.
+  M.app.getRealtimeConfig = async () => ({
+    schema_version: "realtime-config-v1",
+    enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],
+  });
   const refreshes = { home: 0, studio: 0 };
   M.home.reload = () => { refreshes.home += 1; };
   M.studioLibrary.refresh = () => { refreshes.studio += 1; };
@@ -315,14 +319,18 @@ const CASES = {
     await ctx.pick("phrase-read");
     await ctx.click(ctx.ui.startBtn);
     const options = ctx.client.starts[0];
-    return { exercise: options.config.exercise, finalize: options.finalize };
+    return { exercise: options.config.exercise, metrics: options.config.enabled_metrics, finalize: options.finalize };
   },
 
   async start_request_for_free_practice() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.click(ctx.ui.startBtn);
     const options = ctx.client.starts[0];
-    return { hasExercise: "exercise" in options.config, finalize: options.finalize };
+    return {
+      hasExercise: "exercise" in options.config,
+      metrics: options.config.enabled_metrics,
+      finalize: options.finalize,
+    };
   },
 
   async startup_window() {

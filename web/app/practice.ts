@@ -134,6 +134,7 @@ var RES_MIN = 400, RES_MAX = 1600;
 // Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
 // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
 var TRACE_LEN = 400;
+var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
 // Exercise-contour strip geometry (viewBox units) + how many observed points
 // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
 // the strip; the cap bounds memory during a long take).
@@ -1768,6 +1769,10 @@ function start() {
     // library map — same contract realtime-dashboard.ts uses.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     if (exercise) config.exercise = exercise;
+    // Practice reads frame pitch, levels, resonance and the exercise score from
+    // each packet (handlePacket); the rolling, sibilant and quality estimates
+    // the Studio live panel shows are not computed for a take.
+    config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running
     // analysis; the label pre-names the eventual session after the exercise.
     var finalize = {
