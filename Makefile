@@ -261,6 +261,10 @@ bench-corridor: BENCH_SUBSET=all
 bench-corridor: CORRIDOR=on
 bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling search on and compare to its corridor-on baseline
 
+.PHONY: bench-repeatability
+bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
+	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json
+
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
 	uv run python -m benchmarks.baseline_audit
