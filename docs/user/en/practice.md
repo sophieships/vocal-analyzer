@@ -92,7 +92,7 @@ deliberately ordered so you judge by ear before you see any numbers:
 1. **Listen back first** — a player on the take you just recorded. (If the
    audio has expired it says so honestly rather than failing silently.)
 2. **Rate it by ear** — "How close did that sound to the voice you're
-   building?" on a 1–5 scale ("not yet" … "that's her"). The numeric
+   building?" on a 1–5 scale ("not yet" … "close"). The numeric
    results stay **blurred** until you rate — or until you choose "show the
    numbers without rating".
 3. **The numbers** — median pitch, formant dispersion, percent of pitch in

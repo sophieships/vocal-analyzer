@@ -1524,7 +1524,7 @@ function buildRecap() {
     ui.ratingDots.push(dot);
     dotsRow.appendChild(dot);
   });
-  dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "that's her" }));
+  dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
   ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
     el("p", { class: "font-600", text: "How close did that sound to the voice you're building?" }),
     el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
