@@ -265,7 +265,7 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert (record["target_low"], record["target_high"]) == (165, 255)
     assert record["duration_seconds"] == 30
     saved = case["saved"]
-    assert saved["savedNote"] == "Saved — the full analysis is running. "
+    assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
     assert case["link"] == {"text": "View it on Home →", "href": "#home"}
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
@@ -288,6 +288,37 @@ def test_a_linked_save_follows_the_analysis_and_refreshes_the_lists(flow) -> Non
     assert case["refreshes"] == {"home": 1, "studio": 1}
 
 
+def test_the_saved_note_follows_the_analysis_job_events(flow) -> None:
+    """After Save the note says the analysis is queued, then which phase it
+    is in, then that it is ready or failed."""
+    case = flow["save_follows_analysis"]
+    assert case["browser"]["notes"] == [
+        "Saved. Waiting for the analyzer to start… ",
+        "Saved. Waiting for the analyzer to start… ",
+        "Saved. Starting the analysis engine… ",
+        "Saved. Analyzing the recording… ",
+    ]
+    assert case["browser"]["noteAfterDone"] == "Saved — the full analysis is ready. "
+    assert case["failed"]["note"] == "Saved the summary — the full analysis failed. "
+
+
+def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
+    """In the browser build live capture shares the acoustic worker with the
+    analysis, so a Start pressed while it runs waits for it and says so,
+    including through the client's own startup hints. Once the analysis
+    has ended, or on the native server, Start says nothing about waiting."""
+    wait = " The take will start when the running analysis finishes."
+    browser = flow["save_follows_analysis"]["browser"]
+    assert browser["waiting"] == "Requesting microphone…" + wait
+    assert browser["clientHint"] == "Requesting microphone..." + wait
+    assert browser["started"] == "Listening…"
+    assert browser["afterDoneStart"] == "Requesting microphone…"
+    assert flow["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
+    native = flow["save_follows_analysis"]["http"]
+    assert native["waiting"] == "Requesting microphone…"
+    assert native["clientHint"] == "Requesting microphone..."
+
+
 def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     """404 or a 409 on an errored job: the audio expired, the record saves
     without a session link. A 409 on a job already analyzing: linked. Any
@@ -300,7 +331,7 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
         assert outcomes[name]["watched"] == [], name
     linked = outcomes["conflict_analyzing"]
     assert linked["recordSessionId"] == "job-9"
-    assert linked["after"]["savedNote"] == "Saved — the full analysis is running. "
+    assert linked["after"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
     assert linked["watched"] == ["job-9"]
     failed = outcomes["server_error"]
     assert failed["recordSessionId"] == "no record"
@@ -324,7 +355,7 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     assert case["refused"]["saveError"] == (
         "The server refused this session (HTTP 422) — it can't be saved as-is."
     )
-    assert case["saved"]["savedNote"] == "Saved — the full analysis is running. "
+    assert case["saved"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
     assert len(case["errors"]) == 2
     assert all(message.startswith("Practice save failed") for message in case["errors"])
     ids = case["firstTakeIds"]
