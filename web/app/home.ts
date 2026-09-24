@@ -4,6 +4,7 @@ import * as HL from './home-logic';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
 import { el, errorMessage } from './dom-helpers';
+import { pageOutline, type OutlineRow } from './page-outline';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
@@ -1643,44 +1644,35 @@ function currentLayout() {
   return registry.reconcile(saved, DEFAULT_HOME_LAYOUT);
 }
 
-// A single, minimal loading indicator — three muted dots that pulse via the
-// bundle's `breathe` keyframe. Deliberately NOT content-shaped: an earlier
-// per-block skeleton read as a finished page that then "reloaded" when the
-// real cards replaced it. This shows briefly in place of the page and is
-// swapped for the real content exactly once, when the data is ready. Inline
-// styles + tokens only, so it can't depend on a tree-shaken utility class.
-function loadingDot(delay: string) {
-  return el("span", { attrs: { "aria-hidden": "true" }, style:
-    "width:11px;height:11px;border-radius:999px;background:var(--fog);"
-    + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
-}
+// Until the first load settles, Home shows the outline of its default
+// sections (hero, standing strip, trend chart, focus, recordings); a failed
+// preferences read replaces it with the recovery message.
+var HOME_OUTLINE: OutlineRow[] = [
+  { height: 96 }, { height: 104, columns: 3 }, { height: 220 }, { height: 64 }, { height: 180 },
+];
 function renderLoader(main: HTMLElement) {
   while (main.firstChild) main.removeChild(main.firstChild);
-  // Fill the viewport below the rail and centre the indicator both ways, so
-  // it reads as a deliberate loading state — not a few stray dots up top.
-  var failed = state.prefsError !== null;
-  var children: HTMLElement[] = [
-    el("div", { style: "display:flex;gap:11px;align-items:center",
-      children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
-    el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
-      + "text-transform:uppercase", text: failed ? "Preferences unavailable" : "Loading…" }),
-  ];
-  if (failed) {
-    children.push(el("p", { style: "max-width:30rem;color:var(--fog-2);font-size:.86rem",
-      text: state.prefsError }));
-    children.push(el("button", {
-      class: "btn-ghost rounded-lg px-4 h-10 text-sm",
-      attrs: { type: "button" },
-      text: "Reload and try again",
-      on: { click: function () { window.location.reload(); } },
-    }));
+  if (state.prefsError === null) {
+    main.appendChild(pageOutline("Loading your progress", HOME_OUTLINE));
+    return;
   }
+  // Fill the viewport below the rail and centre the message both ways.
   main.appendChild(el("div", {
-    attrs: { role: failed ? "alert" : "status", "aria-label": failed
-      ? "Preferences unavailable" : "Loading your progress" },
+    attrs: { role: "alert", "aria-label": "Preferences unavailable" },
     style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
       + "align-items:center;justify-content:center;text-align:center",
-    children: children,
+    children: [
+      el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
+        + "text-transform:uppercase", text: "Preferences unavailable" }),
+      el("p", { style: "max-width:30rem;color:var(--fog-2);font-size:.86rem",
+        text: state.prefsError }),
+      el("button", {
+        class: "btn-ghost rounded-lg px-4 h-10 text-sm",
+        attrs: { type: "button" },
+        text: "Reload and try again",
+        on: { click: function () { window.location.reload(); } },
+      }),
+    ],
   }));
 }
 

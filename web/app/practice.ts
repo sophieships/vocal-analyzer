@@ -7,6 +7,7 @@ import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
 import { confirmRuntimeDownload } from './runtime-consent';
+import { pageOutline } from './page-outline';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
@@ -2527,37 +2528,17 @@ function loadPracticeRecords() {
 
 // ── activation ─────────────────────────────────────────────────────────────
 
-// A single, minimal loading indicator (three muted dots pulsing via the
-// bundle's `breathe` keyframe) shown in place of the cockpit until its
-// targets are ready — so the gauges/aside appear once, fully populated,
-// instead of drawing a default band that jumps to the loaded one. Inline
-// styles + tokens only, no utility classes to tree-shake away.
-function loadingDot(delay: string) {
-  return el("span", { attrs: { "aria-hidden": "true" }, style:
-    "width:11px;height:11px;border-radius:999px;background:var(--fog);"
-    + "display:inline-block;animation:breathe 1s ease-in-out " + delay + " infinite" });
-}
+// Until its targets are ready, Practice shows the outline of its transport
+// bar and cockpit in place of the gauges, so they appear once, fully
+// populated, instead of drawing a default band that jumps to the loaded one.
 function showLoader(on: boolean) {
   if (on && !ui.loader) {
-    // Fill the viewport below the rail and centre the indicator both ways so
-    // it's unmistakable, not a few stray dots near the top.
-    ui.loader = el("div", {
-      attrs: { role: "status", "aria-label": "Loading your practice targets" },
-      style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
-        + "align-items:center;justify-content:center;text-align:center",
-      children: [
-        el("div", { style: "display:flex;gap:11px;align-items:center",
-          children: [loadingDot("0s"), loadingDot(".16s"), loadingDot(".32s")] }),
-        el("p", { style: "color:var(--fog-2);font-size:.72rem;letter-spacing:.14em;"
-          + "text-transform:uppercase", text: "Loading…" }),
-      ],
-    });
+    ui.loader = pageOutline("Loading your practice targets", [{ height: 52 }, { height: 300, columns: 2 }]);
+    ui.loader.classList.add("max-w-[1180px]", "mx-auto", "px-6");
     view.appendChild(ui.loader);
   }
-  // Reveal with "flex", not "" — the loader's centring relies on display:flex
-  // from its style string, and setting .style.display = "" wipes that property,
-  // collapsing the dots to the top-left (the block fallback). "flex" keeps the
-  // viewport-centred column so it reads identically to Home's loader.
+  // Reveal with "flex", not "": the outline's column layout relies on
+  // display:flex from its style string, and .style.display = "" wipes it.
   if (ui.loader) ui.loader.style.display = on ? "flex" : "none";
   if (ui.bar) ui.bar.style.display = on ? "none" : "";
   if (ui.main) ui.main.style.display = on ? "none" : "";
