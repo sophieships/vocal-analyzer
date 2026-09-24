@@ -5,13 +5,12 @@ export interface TargetPoint { time_s?: number; value: number }
 export interface Exercise { targets: TargetPoint[]; tolerance: number; scoring_enabled?: boolean }
 export interface Score { metric?: string; observed_value?: number | null; within_target?: boolean | null; error?: number | null; timestamp_s?: number }
 export interface ScoreTally { scored: number; within: number; errorSum?: number; errorCount?: number }
-export interface SessionTallies { target: Band | null; resonanceTarget: Band | null; inTargetS: number; pitchScoredS: number; resInTargetS: number; resStableS: number }
+export interface SessionTallies { target: Band | null; inTargetS: number; pitchScoredS: number }
 export interface SessionCell { label: string; timeS?: number | null; pct?: number | null }
 export interface FeedbackView { phase: 'idle' | 'hold' | 'live'; value: number | null; state: FeedbackState | null; raw: number | null }
 export interface RollingView { phase: string; value: number | null; lo: number | null; hi: number | null; count: number; stable: boolean }
 export interface Readout { text: string; atMs: number }
 var NEAR_MARGIN = 12; // Hz below the band that still counts as "near"
-var DISPERSION_NEAR_MARGIN = 60;
 var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
 export function pitchState(pitch: number | null, low: number, high: number, direction?: string) {
   if (pitch == null || isNaN(pitch)) return "out";
@@ -19,14 +18,6 @@ export function pitchState(pitch: number | null, low: number, high: number, dire
   if (pitch > high + NEAR_MARGIN) return "out";
   if (pitch > high) return "near";
   if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
-  return "out";
-}
-export function dispersionState(value: number | null, low: number, high: number): FeedbackState {
-  if (value == null || isNaN(value)) return "out";
-  if (value >= low && value <= high) return "in";
-  if (value >= low - DISPERSION_NEAR_MARGIN && value <= high + DISPERSION_NEAR_MARGIN) {
-    return "near";
-  }
   return "out";
 }
 export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | null) {
@@ -58,13 +49,6 @@ export function roundStep(value: number | null, step?: number) {
   var s = step && step > 0 ? step : 1;
   return Math.round(value / s) * s;
 }
-export function sessionMetric(gaugeFields?: string[]) {
-  var fields = gaugeFields || [];
-  if (fields.indexOf("f0") === -1 && fields.indexOf("formant_dispersion") !== -1) {
-    return { key: "resonance", timeLabel: "time in resonance zone", pctLabel: "resonance in zone" };
-  }
-  return { key: "pitch", timeLabel: "time in pitch band", pctLabel: "pitch in band" };
-}
 export function pitchAmbiguous(frame?: { reasons?: string[] } | null) {
   return !!(
     frame &&
@@ -72,34 +56,12 @@ export function pitchAmbiguous(frame?: { reasons?: string[] } | null) {
     frame.reasons.indexOf("pitch_ambiguous") !== -1
   );
 }
-export function sessionCells(gaugeFields: string[], tallies: SessionTallies): SessionCell[] {
-  var fields = gaugeFields || [];
-  var hasPitch = fields.indexOf("f0") !== -1;
-  var hasResonance = fields.indexOf("formant_dispersion") !== -1;
-  var pitchBanded = tallies.target != null;
-  var resBanded = tallies.resonanceTarget != null;
-  function pct(inS: number, denomS: number) {
-    return denomS > 0 ? Math.round((inS / denomS) * 100) : null;
-  }
-  function pitchPct() {
-    return pitchBanded ? pct(tallies.inTargetS, tallies.pitchScoredS) : null;
-  }
-  if (hasPitch && hasResonance) {
-    return [
-      { label: "pitch in band", pct: pitchPct() },
-      { label: "resonance in zone", pct: pct(tallies.resInTargetS, tallies.resStableS) },
-    ];
-  }
-  var m = sessionMetric(fields);
-  if (m.key === "resonance") {
-    return [
-      { label: m.timeLabel, timeS: resBanded ? tallies.resInTargetS : null },
-      { label: m.pctLabel, pct: pct(tallies.resInTargetS, tallies.resStableS) },
-    ];
-  }
+export function sessionCells(tallies: SessionTallies): SessionCell[] {
+  var banded = tallies.target != null;
   return [
-    { label: m.timeLabel, timeS: pitchBanded ? tallies.inTargetS : null },
-    { label: m.pctLabel, pct: pitchPct() },
+    { label: "time in pitch band", timeS: banded ? tallies.inTargetS : null },
+    { label: "pitch in band", pct: banded && tallies.pitchScoredS > 0
+      ? Math.round((tallies.inTargetS / tallies.pitchScoredS) * 100) : null },
   ];
 }
 export function summarize(pitchSamples: number[], dispersionSamples: number[], low: number | null, high: number | null) {

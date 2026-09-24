@@ -21,7 +21,7 @@ type Recap = {
   recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
-type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number; band(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>};
+type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number; band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>};
 type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
 interface Gauge {
   def: GaugeDefinition;
@@ -39,7 +39,7 @@ interface PracticeState {
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
-  heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; resStableS: number; resInTargetS: number;
+  heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null};
@@ -196,8 +196,6 @@ var state: PracticeState = {
   voicedS: 0,
   pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
   inTargetS: 0, // voiced time spent inside the pitch band this take
-  resStableS: 0, // time the rolling resonance estimate held a settled value
-  resInTargetS: 0, // of that, time the settled estimate sat in the zone
   gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
   gauges: [],
   plan: null,
@@ -291,8 +289,9 @@ var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
 // with an inter-quartile uncertainty band, not a twitchy needle. maxAgeMs ~3 s
 // rejects the jitter; a deliberate shift crosses the median once recent
 // samples outweigh the aging ones (~1.5 s of voicing) and fully settles over
-// the window. minSamples gates the verdict behind a "stabilizing" state; the
-// verdict (dispersionState) is applied in the adapter, against the live band.
+// the window. minSamples holds the readout behind a "stabilizing" state. The
+// gauge draws no target band and gives no verdict: the live estimator is not
+// yet comparable to the offline target band (#561, #662).
 var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
 // Voicing-onset gate shared by every packet consumer (trace, tallies,
 // displays, summary samples): the first voiced frame after silence is junk
@@ -333,11 +332,9 @@ var GAUGE_DEFS: Record<string, GaugeDefinition> = {
       + "spaced. Lower reads as a longer, darker-sounding tract; higher as a shorter, brighter "
       + "one. The marker is a rolling median of the last few seconds, not the jumpy instant "
       + "reading (a low-confidence live estimate), and the shaded arc shows how much recent "
-      + "readings spread. It shows “Stabilizing…” until enough voiced sound builds up. "
-      + "Green / amber / blue mark in / near / outside your target band.",
+      + "readings spread. It shows “Stabilizing…” until enough voiced sound builds up.",
     min: RES_MIN,
     max: RES_MAX,
-    band: function () { return takeBands().resonanceTarget; },
     display: function () { return dispersionDisplay; },
   },
 };
@@ -345,9 +342,8 @@ var GAUGE_DEFS: Record<string, GaugeDefinition> = {
 // The resonance gauge reads out formant dispersion in Hz by default (the
 // canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
 // never a 0–100 score) when the user picks it in Settings. Only presentation
-// changes — the ring geometry, band arc, and scoring all stay in Hz. The spoken
-// live-region readout (ringReadout) shares these so it can't drift from the
-// visible numeral+unit.
+// changes — the ring geometry stays in Hz. The spoken live-region readout
+// (ringReadout) shares these so it can't drift from the visible numeral+unit.
 function resonanceUnit() {
   var prefs = P && P.get ? P.get() : null;
   return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
@@ -370,16 +366,6 @@ function gaugeNumeralText(def: GaugeDefinition, value: number | null | undefined
   }
   return String(L.roundStep(value, def.round));
 }
-// One band edge (dispersion Hz) formatted in the gauge's display unit, for the
-// ring's band-edge numerals.
-function gaugeEdgeText(def: GaugeDefinition, hz: number) {
-  
-  if (isResCm(def) && SL) {
-    var cm = SL.vtlCm(hz);
-    return cm == null ? "" : cm.toFixed(1);
-  }
-  return String(Math.round(hz));
-}
 // The resonance target band as a display string. vtl_cm inverts the axis, so
 // the endpoints swap (shared settings-logic.ts resonanceBand) to keep low ≤ high.
 function resBandText(band: L.Band) {
@@ -398,9 +384,9 @@ function updateResUnitLabels() {
     : "Resonance target · formant dispersion";
 }
 // Re-apply the resonance unit to the already-built DOM after a Settings flip:
-// the gauges' unit labels + band-edge numerals, the aside target line and its
-// section label. The live numeral picks up the new unit on the next packet
-// (idle gauges read "—"), so nothing here touches it.
+// the gauges' unit labels, the aside target line and its section label. The
+// live numeral picks up the new unit on the next packet (idle gauges read
+// "—"), so nothing here touches it.
 function applyResonanceUnit() {
   state.gauges.forEach(function (g) {
     if (g.unitLabel) g.unitLabel.textContent = gaugeUnitLabel(g.def);
@@ -410,7 +396,6 @@ function applyResonanceUnit() {
     ui.resTargetText.textContent = state.resonanceTarget
       ? resBandText(state.resonanceTarget) : "Not targeted";
   }
-  updateBands(); // redraw band-edge numerals in the new unit
 }
 
 // Canonical practice block list (catalog order) for layout PATCHes when the
@@ -505,7 +490,7 @@ function makeGauge(def: GaugeDefinition) {
   ] });
 
   g.updateBand = function () {
-    var band = def.band();
+    var band = def.band ? def.band() : null;
     g.band.setAttribute(
       "d",
       band ? L.describeArc(CX, CY, R, ang(band.low), ang(band.high)) : ""
@@ -520,7 +505,7 @@ function makeGauge(def: GaugeDefinition) {
       var pt = L.polar(CX, CY, R + 22, ang(value));
       node.setAttribute("x", pt.x.toFixed(1));
       node.setAttribute("y", (pt.y + 3).toFixed(1));
-      node.textContent = gaugeEdgeText(def, value);
+      node.textContent = String(Math.round(value));
       node.setAttribute("visibility", "visible");
     });
   };
@@ -597,20 +582,15 @@ function liveOpts(view: L.FeedbackView, centerView: L.RollingView): GaugeOptions
 
 // Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
 // render contract: the marker sits at the settled median, the band shows the
-// p25..p75 spread, and the verdict is withheld behind "Stabilizing…" until
-// enough voiced samples have accrued (so the pill never asserts a band on
-// one noisy frame). No band targeted → a value with no verdict.
+// p25..p75 spread, and the pill reads "Stabilizing…" until enough voiced
+// samples have accrued. There is never a verdict (see dispersionDisplay).
 function rollingOpts(view: L.RollingView): GaugeOptions {
   if (view.phase === "idle") return { phase: "idle" };
-  var resBand = takeBands().resonanceTarget;
-  var st = view.stable && resBand
-    ? L.dispersionState(view.value, resBand.low, resBand.high)
-    : null;
   return {
     phase: view.phase,
     marker: view.value,
     numeral: view.value,
-    state: st,
+    state: null,
     band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
     label: view.stable ? null : "Stabilizing…",
   };
@@ -636,25 +616,20 @@ function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   g.live.textContent = next.text;
 }
 
-// The "this session" cells follow the active gauges: pitch is the continuity
-// baseline, so a pitch (or both) layout scores pitch in-band per voiced frame;
-// a resonance-only layout scores time the settled estimate held its zone. The
-// labels always name the metric so the number is never an unattributed "in
-// target". Values stay neutral ("—") until a take has run.
+// The "this session" cells score pitch in-band per voiced frame whichever
+// gauges are showing: live resonance is not scored against a band (see
+// dispersionDisplay). The labels name the metric so the number is never an
+// unattributed "in target". Values stay neutral ("—") until a take has run.
 function renderSessionStats() {
   if (!ui.timeInTargetLabel) return;
-  var bands = takeBands();
-  var cells = L.sessionCells(state.gaugeFields, {
+  var cells = L.sessionCells({
     inTargetS: state.inTargetS,
     pitchScoredS: state.pitchScoredS,
-    resInTargetS: state.resInTargetS,
-    resStableS: state.resStableS,
-    target: bands.target,
-    resonanceTarget: bands.resonanceTarget,
+    target: takeBands().target,
   });
   var slots = [[ui.timeInTargetText, ui.timeInTargetLabel], [ui.inTargetPctText, ui.inTargetLabel]];
-  // Before a take, labels follow the gauge choice but the values stay "—"
-  // (no data yet); once running (or after a take) they render the tallies.
+  // Before a take the values stay "—" (no data yet); once running (or after
+  // a take) they render the tallies.
   var live = state.running || state.startMs;
   cells.forEach(function (cell, i) {
     slots[i][1].textContent = cell.label;
@@ -678,7 +653,6 @@ function rebuildGauges() {
     g.renderIdle(state.running ? "Listening" : "Ready");
   });
   syncGaugePicker();
-  renderSessionStats(); // labels track the active metric
 }
 
 function updateBands() {
@@ -1129,7 +1103,10 @@ function build() {
           ] }),
         ] }),
         // Symmetrical with pitch: the target band (not a live readout — the
-        // gauges carry live values) plus the same Settings affordance.
+        // gauges carry live values) plus the same Settings affordance. The
+        // live estimator is not yet comparable to this offline band (#561),
+        // so nothing on this surface scores live resonance against it, and
+        // this is the one place that says so.
         el("div", { class: "rule mt-5 pt-5", children: [
           ui.resTargetLabel = el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
           el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
@@ -1138,6 +1115,10 @@ function build() {
             document.createTextNode(" · "),
             el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
           ] }),
+          el("p", {
+            class: "text-xs text-fog2 mt-1.5",
+            text: "Live resonance is not yet comparable to the Studio target, so Practice shows it without a band or score.",
+          }),
         ] }),
         // Live session stats (prototype's THIS SESSION block): dwell time in
         // the band and the in-band share — derived from the streaming packets.
@@ -1242,9 +1223,6 @@ function updateExerciseInfo() {
   ui.exerciseCopy.textContent = exercise
     ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
     : FREE_PRACTICE_COPY;
-  if (exercise && exercise.scoring_enabled === false) {
-    ui.exerciseCopy.textContent += " Live resonance is not calibrated to the offline target, so no target band or score is shown.";
-  }
   // External-focus cue card: shown when the exercise carries a cue, hidden
   // for free practice (or an exercise without one).
   if (ui.cueCard) {
@@ -1632,8 +1610,6 @@ function clearSessionPanel() {
   state.voicedS = 0;
   state.pitchScoredS = 0;
   state.inTargetS = 0;
-  state.resStableS = 0;
-  state.resInTargetS = 0;
   state.selfRating = null;
   state.live = null;
   pitchDisplay.reset();
@@ -1651,7 +1627,7 @@ function clearSessionPanel() {
   ui.durationText.textContent = "0:00";
   ui.levelFill.style.width = "0%";
   ui.clipText.textContent = "no clipping";
-  renderSessionStats(); // reset the cells to "—" and label them per metric
+  renderSessionStats(); // reset the cells to "—"
 }
 
 function start() {
@@ -1891,9 +1867,9 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.
-  // No band targeted → no dwell tally (mirrors the resonance tally below).
-  // Both tallies score against the take's frozen bands (takeBands), never
-  // the live profile pair a mid-take refresh may have moved.
+  // No band targeted → no dwell tally. The tally scores against the take's
+  // frozen band (takeBands), never the live profile band a mid-take refresh
+  // may have moved.
   var scoringBands = takeBands();
   if (voiced) {
     state.voicedS += frameS;
@@ -1914,27 +1890,6 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   var pitchView = pitchDisplay.update(nowMs, voicedF0);
   var centerView = pitchCenter.update(nowMs, scoredPitchF0);
   var dispView = dispersionDisplay.update(nowMs, disp);
-  // Resonance dwell: voiced time the settled estimate held its zone. Gated on
-  // voicing (the median lingers up to maxAgeMs into silence, but a posture is
-  // not being *held* through a pause) and on a targeted band (no zone to be in
-  // otherwise), so the numerator and denominator cover the same eligible time.
-  // It shares the per-voiced-frame frameS accumulation of the pitch dwell
-  // above, but additionally gated on a settled estimate — so its denominator
-  // is voiced time minus the stabilizing stretches (the initial warm-up and
-  // any re-stabilization after a pause thins the window), a subset of pitch's.
-  // The verdict is still the settled median, not a per-frame hit: a posture.
-  if (dispView.stable && voiced && scoringBands.resonanceTarget) {
-    state.resStableS += frameS;
-    if (
-      L.dispersionState(
-        dispView.value,
-        scoringBands.resonanceTarget.low,
-        scoringBands.resonanceTarget.high
-      ) === "in"
-    ) {
-      state.resInTargetS += frameS;
-    }
-  }
   if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
   // Contour accumulation is also per packet (packet.exercise =
   // ExerciseFrameScore): every frame's verdict and observed point must be
@@ -2100,18 +2055,16 @@ function finishSession() {
   while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
   var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
   var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
-  // Per-metric stats: pitch in-band % (the baseline) when a band was
-  // targeted; resonance in-zone dwell only when its band was targeted and
-  // the estimate settled. A band-less take keeps the medians only.
+  // Pitch in-band % when a band was targeted; a band-less take keeps the
+  // medians only. Live resonance is never scored against the profile's
+  // resonance band; only an enabled resonance exercise scores it, against
+  // that exercise's own band.
   var stats = [["median pitch", medP], ["formant disp.", medD]];
   if (summary.percentInTarget != null) {
     stats.push([bandLabel, Math.round(summary.percentInTarget) + "%"]);
   }
   if (state.lastSummary.exerciseAdherence != null) {
     stats.push(["exercise adherence", state.lastSummary.exerciseAdherence + "%"]);
-  }
-  if (takeBands().resonanceTarget && state.resStableS > 0) {
-    stats.push(["resonance in zone", Math.round((state.resInTargetS / state.resStableS) * 100) + "%"]);
   }
   stats.push(["voiced time", clock(state.voicedS)]);
   stats.forEach(function (pair) {
@@ -2134,7 +2087,7 @@ function finishSession() {
   ui.recapDelta.textContent = delta
     ? recapDeltaText(delta)
     : (takeExercise && takeExercise.scoring_enabled === false
-      ? "Live resonance is experimental and is not calibrated to this offline target; this exercise is not scored."
+      ? "This exercise is not scored — the medians above stand on their own."
       : summary.percentInTarget == null
       ? (takeLoadFailed()
         ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."

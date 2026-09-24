@@ -64,7 +64,10 @@ The gauges themselves are 270° arcs:
 - **Resonance · dispersion** — a rolling-median marker with a p25–p75
   uncertainty band (not a twitchy needle). It reads "Stabilizing…" until it
   has heard enough voiced sound. Resonance is formant dispersion in hertz —
-  never a 0–100 score. See [Formants](/docs/formants).
+  never a 0–100 score. See [Formants](/docs/formants). The live estimate
+  comes from a different estimator than a full analysis and is not yet
+  comparable to your resonance target, so this gauge draws no target band,
+  gives no in-band verdict, and does not count toward your in-band scores.
 
 ## Exercise contour and cue
 
@@ -77,9 +80,9 @@ your larynx".
 
 Alongside, an aside shows the active exercise, your **pitch target** and
 **resonance target** bands (with their provenance and an **edit target**
-link into [Settings](/docs/settings)), a running **This session** tally, and
-duration / voiced-percent / input meters. A short live pitch trace shows the
-last several seconds. When the live estimator has two plausible octave
+link into [Settings](/docs/settings)), a running **This session** pitch
+tally, and duration / voiced-percent / input meters. A short live pitch
+trace shows the last several seconds. When the live estimator has two plausible octave
 readings, the gauge holds its contextual value briefly instead of flickering,
 but the trace shows a gap labelled as uncertain. Those uncertain frames do not
 count toward pitch-in-band time, the exercise contour score, or the take recap.
@@ -96,11 +99,10 @@ deliberately ordered so you judge by ear before you see any numbers:
    results stay **blurred** until you rate — or until you choose "show the
    numbers without rating".
 3. **The numbers** — median pitch, formant dispersion, percent of pitch in
-   band, resonance-in-zone (when targeted), and voiced time, plus a
-   supportive delta versus your recent average ("Up 6 points from your
-   recent 58% average"). The delta is never punitive, and has honest
-   wording for your first take of an exercise or when recent data could not
-   be loaded.
+   band, and voiced time, plus a supportive delta versus your recent
+   average ("Up 6 points from your recent 58% average"). The delta is
+   never punitive, and has honest wording for your first take of an
+   exercise or when recent data could not be loaded.
 
 Then choose **Discard** or **Save to practice log**. Saved takes appear on
 [Home](/docs/home) in your recordings stream and progress chart. In a guided
