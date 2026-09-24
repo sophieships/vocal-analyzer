@@ -16,10 +16,21 @@ import logging
 import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import cast
+from typing import cast, get_args
 
 from platformdirs import user_config_dir
 
+from vocal_analyzer.engine.analysis_types import (
+    DEFAULT_FORMANT_MODE,
+    DEFAULT_SIBILANT_METHOD,
+    SavedFormantMode,
+    SibilantAnalysisMethod,
+)
+from vocal_analyzer.engine.constants import (
+    DEFAULT_PITCH_CEILING_HZ,
+    DEFAULT_PITCH_FLOOR_HZ,
+    validate_pitch_bounds,
+)
 from vocal_analyzer.engine.transcription import (
     DEFAULT_BACKEND,
     DEFAULT_MODEL,
@@ -70,6 +81,13 @@ class UserConfig:
     # values are rejected. A destructive default, so it only ever touches jobs
     # in the ``error`` status — never held/queued/done.
     errored_job_retention_days: int = DEFAULT_ERRORED_JOB_RETENTION_DAYS
+    # Analysis defaults applied to every new analysis from the web app and the
+    # CLI. The CLI's per-run options and the jobs API's form fields override
+    # them for one analysis.
+    pitch_floor: float = DEFAULT_PITCH_FLOOR_HZ
+    pitch_ceiling: float = DEFAULT_PITCH_CEILING_HZ
+    formant_mode: SavedFormantMode = DEFAULT_FORMANT_MODE
+    sibilant_method: SibilantAnalysisMethod = DEFAULT_SIBILANT_METHOD
 
     def __post_init__(self) -> None:
         if self.whisper_model not in SUPPORTED_MODELS:
@@ -102,6 +120,23 @@ class UserConfig:
                 "errored_job_retention_days must be >= 0 "
                 f"(0 disables the sweep), got {self.errored_job_retention_days}."
             )
+        for name, value in (
+            ("pitch_floor", self.pitch_floor),
+            ("pitch_ceiling", self.pitch_ceiling),
+        ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"{name} must be a number, got {type(value).__name__}.")
+        validate_pitch_bounds(self.pitch_floor, self.pitch_ceiling)
+        if self.formant_mode not in get_args(SavedFormantMode):
+            raise ValueError(
+                f"Unsupported formant_mode {self.formant_mode!r}. "
+                f"Choose from: {', '.join(get_args(SavedFormantMode))}"
+            )
+        if self.sibilant_method not in get_args(SibilantAnalysisMethod):
+            raise ValueError(
+                f"Unsupported sibilant_method {self.sibilant_method!r}. "
+                f"Choose from: {', '.join(get_args(SibilantAnalysisMethod))}"
+            )
 
 
 def get_config_path() -> Path:
@@ -133,9 +168,7 @@ def load_config(path: Path | None = None) -> UserConfig:
     raw_backend = data.get("whisper_backend", DEFAULT_BACKEND)
     raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
     raw_show_classification = data.get("show_classification", True)
-    raw_retention = data.get(
-        "errored_job_retention_days", DEFAULT_ERRORED_JOB_RETENTION_DAYS
-    )
+    raw_retention = data.get("errored_job_retention_days", DEFAULT_ERRORED_JOB_RETENTION_DAYS)
     # Construction raises ValueError via __post_init__ on an invalid value.
     # Catch per-field so a hand-edited config file can't brick the CLI —
     # log the bad value(s) and fall back to defaults for any field that
@@ -195,12 +228,50 @@ def load_config(path: Path | None = None) -> UserConfig:
             DEFAULT_ERRORED_JOB_RETENTION_DAYS,
         )
         safe_retention = DEFAULT_ERRORED_JOB_RETENTION_DAYS
+    # The pitch bounds are validated as a pair (the floor must stay below the
+    # ceiling), so an invalid pair falls back to both defaults.
+    safe_pitch_floor = data.get("pitch_floor", DEFAULT_PITCH_FLOOR_HZ)
+    safe_pitch_ceiling = data.get("pitch_ceiling", DEFAULT_PITCH_CEILING_HZ)
+    try:
+        UserConfig(pitch_floor=safe_pitch_floor, pitch_ceiling=safe_pitch_ceiling)
+    except ValueError:
+        logger.warning(
+            "Ignoring invalid pitch_floor/pitch_ceiling %r/%r in %s; falling back to %r/%r.",
+            safe_pitch_floor,
+            safe_pitch_ceiling,
+            config_path,
+            DEFAULT_PITCH_FLOOR_HZ,
+            DEFAULT_PITCH_CEILING_HZ,
+        )
+        safe_pitch_floor, safe_pitch_ceiling = DEFAULT_PITCH_FLOOR_HZ, DEFAULT_PITCH_CEILING_HZ
+    safe_formant_mode = data.get("formant_mode", DEFAULT_FORMANT_MODE)
+    if safe_formant_mode not in get_args(SavedFormantMode):
+        logger.warning(
+            "Ignoring invalid formant_mode %r in %s; falling back to %r.",
+            safe_formant_mode,
+            config_path,
+            DEFAULT_FORMANT_MODE,
+        )
+        safe_formant_mode = DEFAULT_FORMANT_MODE
+    safe_sibilant_method = data.get("sibilant_method", DEFAULT_SIBILANT_METHOD)
+    if safe_sibilant_method not in get_args(SibilantAnalysisMethod):
+        logger.warning(
+            "Ignoring invalid sibilant_method %r in %s; falling back to %r.",
+            safe_sibilant_method,
+            config_path,
+            DEFAULT_SIBILANT_METHOD,
+        )
+        safe_sibilant_method = DEFAULT_SIBILANT_METHOD
     return UserConfig(
         whisper_model=safe_model,
         whisper_backend=safe_backend,
         goal_profile=safe_profile,
         show_classification=safe_show_classification,
         errored_job_retention_days=safe_retention,
+        pitch_floor=float(safe_pitch_floor),
+        pitch_ceiling=float(safe_pitch_ceiling),
+        formant_mode=safe_formant_mode,
+        sibilant_method=safe_sibilant_method,
     )
 
 
@@ -215,9 +286,9 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
 
     # Hand-write the TOML: this file holds a small set of scalar strings, so
     # pulling in a writer dependency (tomli_w) would be disproportionate.
-    # Safe because both fields are constrained to identifier-safe ASCII
-    # values (Whisper model literals; profile keys validated against
-    # BUILTIN_PROFILES). If a future field accepts a free-form user string,
+    # Safe because every string field is constrained to identifier-safe ASCII
+    # values (Whisper model and analysis-mode literals; profile keys validated
+    # against BUILTIN_PROFILES). If a future field accepts a free-form user string,
     # switch to tomli_w instead of expanding the hand-written escaping.
     body = (
         f'whisper_model = "{config.whisper_model}"\n'
@@ -225,6 +296,10 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
         f'goal_profile = "{config.goal_profile}"\n'
         f"show_classification = {str(config.show_classification).lower()}\n"
         f"errored_job_retention_days = {config.errored_job_retention_days}\n"
+        f"pitch_floor = {float(config.pitch_floor)!r}\n"
+        f"pitch_ceiling = {float(config.pitch_ceiling)!r}\n"
+        f'formant_mode = "{config.formant_mode}"\n'
+        f'sibilant_method = "{config.sibilant_method}"\n'
     )
     # Crash-safe: a kill or full disk mid-save leaves the previous config.toml
     # readable rather than a truncated, unparsable file.
@@ -239,6 +314,10 @@ def persist_config_update(
     goal_profile: str | None = None,
     show_classification: bool | None = None,
     errored_job_retention_days: int | None = None,
+    pitch_floor: float | None = None,
+    pitch_ceiling: float | None = None,
+    formant_mode: str | None = None,
+    sibilant_method: str | None = None,
     path: Path | None = None,
 ) -> UserConfig:
     """Persist a partial config update through the shared validation path."""
@@ -263,8 +342,19 @@ def persist_config_update(
         if show_classification is not None:
             new_config = replace(new_config, show_classification=show_classification)
         if errored_job_retention_days is not None:
+            new_config = replace(new_config, errored_job_retention_days=errored_job_retention_days)
+        # One replace for both bounds: moving the pair past the other saved
+        # bound (75/600 -> 650/1000) is valid only once both have changed.
+        new_config = replace(
+            new_config,
+            pitch_floor=new_config.pitch_floor if pitch_floor is None else pitch_floor,
+            pitch_ceiling=new_config.pitch_ceiling if pitch_ceiling is None else pitch_ceiling,
+        )
+        if formant_mode is not None:
+            new_config = replace(new_config, formant_mode=cast("SavedFormantMode", formant_mode))
+        if sibilant_method is not None:
             new_config = replace(
-                new_config, errored_job_retention_days=errored_job_retention_days
+                new_config, sibilant_method=cast("SibilantAnalysisMethod", sibilant_method)
             )
         save_config(new_config, config_path)
         return new_config

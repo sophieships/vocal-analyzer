@@ -215,8 +215,12 @@ export type Type = string;
 export type BlockTypes = BlockType[];
 export type MaxBlocks = number;
 export type Surface = string;
+export type FormantMode1 = ("whole" | "both") | null;
 export type GoalProfile2 = string | null;
+export type PitchCeiling1 = number | null;
+export type PitchFloor1 = number | null;
 export type ShowClassification1 = boolean | null;
+export type SibilantMethod = ("off" | "energy" | "word_gated") | null;
 export type WhisperBackend1 = string | null;
 export type WhisperModel1 = string | null;
 export type Cue = string;
@@ -553,13 +557,13 @@ export type AlignmentBackend1 = ("transcript" | "mfa") | null;
 export type AlignmentLanguage1 = string | null;
 export type ChannelCount1 = number;
 export type EnabledMetrics1 = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
-export type FormantMode1 = ("whole" | "per_vowel" | "both") | null;
+export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
 export type MinLevelDbfs1 = number;
 export type OptimizeFormantCeiling1 = boolean | null;
 export type PacketDurationS1 = number;
-export type PitchCeiling1 = number | null;
+export type PitchCeiling2 = number | null;
 export type PitchCeilingHz1 = number;
-export type PitchFloor1 = number | null;
+export type PitchFloor2 = number | null;
 export type PitchFloorHz1 = number;
 export type RollingWindowS1 = number;
 export type SampleRateHz1 = number;
@@ -1803,8 +1807,12 @@ export interface BlockType {
   type: Type;
 }
 export interface ConfigUpdate {
+  formant_mode?: FormantMode1;
   goal_profile?: GoalProfile2;
+  pitch_ceiling?: PitchCeiling1;
+  pitch_floor?: PitchFloor1;
   show_classification?: ShowClassification1;
+  sibilant_method?: SibilantMethod;
   whisper_backend?: WhisperBackend1;
   whisper_model?: WhisperModel1;
 }
@@ -2256,16 +2264,16 @@ export interface RealtimeConfig1 {
   channel_count?: ChannelCount1;
   enabled_metrics?: EnabledMetrics1;
   exercise?: ExerciseDefinition | null;
-  formant_mode?: FormantMode1;
+  formant_mode?: FormantMode2;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
   min_level_dbfs?: MinLevelDbfs1;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling1;
   packet_duration_s?: PacketDurationS1;
-  pitch_ceiling?: PitchCeiling1;
+  pitch_ceiling?: PitchCeiling2;
   pitch_ceiling_hz?: PitchCeilingHz1;
-  pitch_floor?: PitchFloor1;
+  pitch_floor?: PitchFloor2;
   pitch_floor_hz?: PitchFloorHz1;
   profile?: string;
   rolling_window_s?: RollingWindowS1;

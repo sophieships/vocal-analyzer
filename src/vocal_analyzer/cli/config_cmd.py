@@ -47,6 +47,10 @@ def show() -> None:
     console.print(
         f"errored_job_retention_days = [bold]{config.errored_job_retention_days}[/bold]"
     )
+    console.print(f"pitch_floor = [bold]{config.pitch_floor:g}[/bold]")
+    console.print(f"pitch_ceiling = [bold]{config.pitch_ceiling:g}[/bold]")
+    console.print(f"formant_mode = [bold]{config.formant_mode}[/bold]")
+    console.print(f"sibilant_method = [bold]{config.sibilant_method}[/bold]")
 
 
 @set_app.command("whisper-model")

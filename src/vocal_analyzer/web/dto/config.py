@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
+from pydantic import Field
+
+from vocal_analyzer.engine.analysis_types import SavedFormantMode, SibilantAnalysisMethod
+from vocal_analyzer.engine.constants import (
+    PITCH_CEILING_MAX,
+    PITCH_CEILING_MIN,
+    PITCH_FLOOR_MAX,
+    PITCH_FLOOR_MIN,
+)
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -24,3 +35,8 @@ class ConfigUpdate(BaseDTO):
     whisper_backend: str | None = None
     goal_profile: str | None = None
     show_classification: bool | None = None
+    # Analysis defaults; /config reports the saved values in analysis_settings.
+    pitch_floor: Annotated[float | None, Field(ge=PITCH_FLOOR_MIN, le=PITCH_FLOOR_MAX)] = None
+    pitch_ceiling: Annotated[float | None, Field(ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX)] = None
+    formant_mode: SavedFormantMode | None = None
+    sibilant_method: SibilantAnalysisMethod | None = None

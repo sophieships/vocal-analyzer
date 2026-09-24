@@ -995,6 +995,50 @@ def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch
     assert load_config(config_path).show_classification is False
 
 
+def test_saved_analysis_defaults_reach_the_config_analysis_settings(
+    client, tmp_path, monkeypatch
+):
+    """Analysis defaults saved through PUT /config are what uploads submit."""
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put(
+        "/api/v1/config",
+        json={
+            "pitch_floor": 90,
+            "pitch_ceiling": 450,
+            "formant_mode": "whole",
+            "sibilant_method": "off",
+        },
+    )
+
+    assert resp.status_code == 200
+    settings = client.get("/api/v1/config").json()["analysis_settings"]
+    assert settings["pitch_floor"] == 90
+    assert settings["pitch_ceiling"] == 450
+    assert settings["formant_mode"] == "whole"
+    assert settings["sibilant_method"] == "off"
+
+
+def test_update_config_rejects_a_pitch_floor_above_the_saved_ceiling(
+    client, tmp_path, monkeypatch
+):
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    resp = client.put("/api/v1/config", json={"pitch_floor": 590, "pitch_ceiling": 500})
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "config_validation"
+    assert "pitch_ceiling" in resp.json()["message"]
+
+
 def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
