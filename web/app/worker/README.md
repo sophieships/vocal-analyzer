@@ -25,6 +25,11 @@ queued until the lease is released. The lease supplies the raw
 worker port to the typed live/inference protocol adapter. Release terminates the
 worker and resumes queued work. Callers must release a lease in `finally`.
 
+A live session is a Python `BrowserRealtimeSession` that the worker reaches through
+one PyProxy, its bound `accept_pcm_json`, called once per packet. `close` destroys the
+proxy, and so does any failed packet, because the capture abandons its preview after
+an error. Releasing the lease terminates the worker, which frees the Python heap.
+
 The runtime checks the manifest's worker protocol and pinned scientific versions
 before loading code. SHA-256 and size checks cover the Python application,
 Parselmouth, NumPy, runtime JavaScript/WASM, lockfile and standard library. Internal
