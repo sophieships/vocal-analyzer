@@ -45,7 +45,7 @@ jobs:
       - uses: astral-sh/setup-uv@v8.0.0
       - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - name: Require successful runtime evidence from this commit
         run: |

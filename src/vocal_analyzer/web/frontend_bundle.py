@@ -22,7 +22,7 @@ SOURCES_FILE = "build-sources.json"
 CHECKOUT_ROOT = Path(__file__).resolve().parents[3]
 _REBUILD_HINT = (
     "Run `make web-build` to build it (run `make web-install` first if node_modules "
-    "is missing or package-lock.json changed; both need Node.js 22.12+ and npm)."
+    "is missing or package-lock.json changed; both need Node.js 24+ and npm)."
 )
 _LISTED_CHANGES = 5
 
