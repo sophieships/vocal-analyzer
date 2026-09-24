@@ -92,6 +92,20 @@ test('only the Pyodide worker may evaluate generated code', async ({ page }) => 
   }), probe)).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
 });
 
+test('the first visit installs the application shell without the speaker-similarity runtime', async ({ page }) => {
+  await openInstalledApplication(page);
+  const cached = await page.evaluate(async () => {
+    const paths = [];
+    for (const name of (await caches.keys()).filter(name => name.startsWith('vocal-shell-'))) {
+      for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname);
+    }
+    return paths;
+  });
+  expect(cached).toContain('/index.html');
+  // The speaker worker receives the ONNX Runtime WebAssembly from the installed speaker package.
+  expect(cached.filter(path => path.includes('ort-wasm'))).toEqual([]);
+});
+
 test('Chart.js loads only when the benchmark route opens', async ({ page }) => {
   const chartRequests = [];
   page.on('request', request => { if (request.url().endsWith('/vendor/chart.umd.js')) chartRequests.push(request.url()); });
