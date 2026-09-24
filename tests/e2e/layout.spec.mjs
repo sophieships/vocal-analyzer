@@ -2,24 +2,11 @@
 // Practice blind-mode veil, the footer on Practice, the sticky top rail, the rail at phone
 // width and keyboard access to Home's upload control. Runs against the assembled browser
 // release (see README.md).
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { assembleRelease, site } from './releases.mjs';
+import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
-
-// The browser application opens its recording store in the origin private file system when it
-// starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
-// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
-// Practice feedback-mode change is reverted. Tests that need a started application skip where
-// the origin private file system is unavailable.
-async function skipWithoutFileSystem(page) {
-  await page.goto('/');
-  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
-  test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
-}
 
 async function openPractice(page) {
   await page.goto('/#practice');
@@ -85,17 +72,6 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
 
-// The canonical 44-byte PCM header and one second of silence at 16 kHz.
-function silentWav() {
-  const data = Buffer.alloc(32_000);
-  const header = Buffer.alloc(44);
-  header.write('RIFF', 0); header.writeUInt32LE(36 + data.length, 4); header.write('WAVEfmt ', 8);
-  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(16_000, 24); header.writeUInt32LE(32_000, 28); header.writeUInt16LE(2, 32);
-  header.writeUInt16LE(16, 34); header.write('data', 36); header.writeUInt32LE(data.length, 40);
-  return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
-}
-
 test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
@@ -143,35 +119,6 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   expect((await chooser).isMultiple()).toBe(true);
 });
 
-// A browser backup (web/app/storage/README.md) of the report of spikes/fixtures/cmu-slt-a0001.wav
-// saved as `take-N.wav` for each timestamp, each with the silent recording above.
-function reportBackup(timestamps) {
-  const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-  const result = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/web/speech_report.json'), 'utf8'));
-  const audio = silentWav().buffer;
-  const body = JSON.stringify({
-    format: 'vocal-analyzer-backup', version: 1,
-    sessions: timestamps.map((timestamp, index) => ({
-      session: { id: `take-${index + 1}`, filename: `take-${index + 1}.wav`, label: null, timestamp, has_audio: true, result },
-      audioId: 'take', audioType: 'audio/wav',
-      provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
-    })),
-    preferences: { schema_version: 2 },
-    settings: [],
-    artifacts: [{ id: 'take', byteLength: audio.length, mediaType: 'audio/wav', sha256: sha256(audio) }],
-  });
-  const envelope = Buffer.from(JSON.stringify({ body, sha256: sha256(body) }));
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(envelope.length);
-  return { name: 'seed.vab', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('VABAK001'), length, envelope, audio]) };
-}
-
-async function importBackup(page, origin, timestamps) {
-  await page.goto(`${origin}#settings`);
-  await page.getByLabel('Backup file').setInputFiles(reportBackup(timestamps));
-  await expect(page.getByText(/^Imported \d+ recordings?\./)).toBeVisible();
-}
-
 test.describe('a saved report at phone width', () => {
   // Opening a saved report runs the runtime's report presentation, which the stand-in Pyodide
   // loader of this release's fixture runtime answers (release-fixture.mjs).
@@ -183,7 +130,7 @@ test.describe('a saved report at phone width', () => {
     test(`at ${width} px fits the viewport with every metric card inside it`, async ({ page }) => {
       await skipWithoutFileSystem(page);
       await page.setViewportSize({ width, height: 740 });
-      await importBackup(page, server.url, ['2026-09-22T00:00:00Z']);
+      await importBackup(page, server.url, reportBackup(['2026-09-22T00:00:00Z']));
       await page.evaluate(() => { location.hash = '#analyze'; });
       await page.getByRole('complementary', { name: 'Recording library' }).getByRole('button', { name: /^take-1\.wav / }).click();
       await expect(page.locator('#status-text')).toHaveText('take-1.wav - loaded from history');
@@ -208,7 +155,7 @@ test.describe('a saved report at phone width', () => {
 test('at phone width the Home trend chart labels are at least 11 px', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
-  await importBackup(page, '/', ['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']);
+  await importBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await page.evaluate(() => { location.hash = '#home'; });
   const chart = page.locator('#home-view svg[aria-label$="trend"]');
   await expect(chart).toBeVisible();

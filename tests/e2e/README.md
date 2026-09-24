@@ -67,7 +67,9 @@ checks run in files served by the release.
 
 `browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
 fake capture device. `releases.mjs` assembles further releases, serves them one after another
-at one origin, and reads the installed shell and runtime packages.
+at one origin, and reads the installed shell and runtime packages. `seed.mjs` writes browser
+backups of saved recordings, imports them in Settings, and skips a test where the browser cannot
+open the application store.
 
 ## Product checks with the real acoustic runtime
 

@@ -2,25 +2,16 @@
 // Opening a saved report runs the runtime's report presentation, so these tests use a release
 // whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs), and seed the
 // library by importing a backup in Settings.
-import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { assembleRelease, site } from './releases.mjs';
+import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
-// See layout.spec.mjs: Playwright's WebKit cannot open the application store.
-async function skipWithoutFileSystem(page) {
-  await page.goto(server.url);
-  const works = await page.evaluate(() => navigator.storage?.getDirectory?.().then(() => true, () => false) ?? false);
-  test.skip(!works, 'navigator.storage.getDirectory() fails in this browser build');
-}
-
-// A browser backup (web/app/storage/interchange.ts) of `count` saved recordings without audio,
-// newest first: take-01.wav is the newest.
-function backupOf(count) {
-  const sha256 = data => createHash('sha256').update(data).digest('hex');
+// `count` saved recordings without audio, newest first: take-01.wav is the newest.
+function libraryBackup(count) {
   const result = {
     analysis: {
       audio_info: { duration_seconds: 3, sample_rate: 16000, num_channels: 1, file_path: 'take.wav' },
@@ -38,35 +29,18 @@ function backupOf(count) {
       waveform_sample_rate: 4000,
     },
   };
-  const sessions = Array.from({ length: count }, (_, index) => {
+  return backupFile(Array.from({ length: count }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
     return {
-      session: {
-        id: `seed-${n}`, label: null, filename: `take-${n}.wav`, has_audio: false, result,
-        timestamp: new Date(Date.UTC(2026, 8, 1) - index * 3_600_000).toISOString(),
-      },
-      audioId: null,
-      audioType: null,
-      provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
+      id: `seed-${n}`, label: null, filename: `take-${n}.wav`, has_audio: false, result,
+      timestamp: new Date(Date.UTC(2026, 8, 1) - index * 3_600_000).toISOString(),
     };
-  });
-  const body = JSON.stringify({
-    format: 'vocal-analyzer-backup', version: 1, sessions,
-    preferences: { schema_version: 2 }, settings: [], artifacts: [],
-  });
-  const envelope = Buffer.from(JSON.stringify({ body, sha256: sha256(body) }));
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(envelope.length);
-  return { name: 'seed.vab', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('VABAK001'), length, envelope]) };
+  }));
 }
 
 const LIBRARY_SIZE = 24;
 
-async function seedLibrary(page) {
-  await page.goto(`${server.url}#settings`);
-  await page.getByLabel('Backup file').setInputFiles(backupOf(LIBRARY_SIZE));
-  await expect(page.getByText(`Imported ${LIBRARY_SIZE} recordings.`, { exact: false })).toBeVisible();
-}
+const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY_SIZE));
 
 const library = page => page.getByRole('complementary', { name: 'Recording library' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
@@ -96,7 +70,7 @@ async function expectReportPage(page, name) {
 for (const width of [375, 390]) {
   test.describe(`Studio at ${width} px`, () => {
     test.beforeEach(async ({ page }) => {
-      await skipWithoutFileSystem(page);
+      await skipWithoutFileSystem(page, server.url);
       await page.setViewportSize({ width, height: 740 });
       await seedLibrary(page);
     });
