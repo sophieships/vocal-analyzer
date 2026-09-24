@@ -27,6 +27,7 @@ plus an append-only history log.
 - `benchmarks/baseline_audit.py`: audits registry-pinned baseline bundles (`make bench-audit`)
 - `benchmarks/baseline_delta.py`: human-readable delta summary between two blessed baselines
 - `benchmarks/license_matrix.py`: renders the public corpus license matrix
+- `benchmarks/repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`)
 
 Subpackages:
 
