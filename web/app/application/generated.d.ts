@@ -1274,6 +1274,9 @@ export interface AnalysisReport {
   alignment?: AlignmentData;
   analysis: AnalysisResultWire;
   analysis_settings?: AnalysisSettings;
+  band_edge_tolerances?: {
+    [k: string]: number;
+  };
   evidence_status?: {
     [k: string]: unknown;
   };

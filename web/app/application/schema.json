@@ -137,6 +137,12 @@
         "analysis_settings": {
           "$ref": "#/$defs/AnalysisSettings"
         },
+        "band_edge_tolerances": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
         "evidence_status": {
           "additionalProperties": true,
           "type": "object"

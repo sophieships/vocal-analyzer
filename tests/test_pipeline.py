@@ -199,6 +199,15 @@ def test_presentation_resolves_leaf_and_dotted_method_versions(sine_200hz):
     }
 
 
+def test_report_carries_band_edge_tolerances_for_pitch_and_expressiveness(sine_200hz):
+    report = pipeline.run_analysis_pipeline(sine_200hz, **_inputs(AnalysisConfig())).report
+    tolerances = report["band_edge_tolerances"]
+    # Keyed like the targets they widen; resonance is held until #726.
+    assert set(tolerances) == {"pitch", "expressiveness"}
+    assert set(tolerances) <= set(report["targets"])
+    assert all(value > 0 for value in tolerances.values())
+
+
 def test_supplied_reference_of_another_size_is_unusable_and_logged(
     sine_200hz, caplog: pytest.LogCaptureFixture
 ):

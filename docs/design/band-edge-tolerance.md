@@ -145,6 +145,10 @@ A value within the tolerance of a band edge is at the edge of the band. With the
 figures, median F0 from 153 to 157 Hz or from 163 to 167 Hz, and expressiveness from
 2.8 to 3.2 ST or from 5.8 to 6.2 ST are at an edge.
 
+The published tolerances are `BAND_EDGE_TOLERANCES` in
+`src/vocal_analyzer/summaries/presentation.py`, the single source. Every report carries
+them as `band_edge_tolerances`, keyed like the report's `targets`.
+
 ### Why dispersion is held
 
 The dispersion tolerance measured after #484 is still 51 Hz, the same as before it. That
