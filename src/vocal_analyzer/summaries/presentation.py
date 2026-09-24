@@ -30,6 +30,16 @@ FRONTEND_RANGES: dict[str, MetricRanges] = {
     "formant_dispersion": FORMANT_DISPERSION_RANGES,
 }
 
+# How far a headline value moves when the same recording is re-encoded or
+# resampled, keyed like the report's targets. A value within this distance of
+# a target band edge is at the edge of the band. Derived and explained in
+# docs/design/band-edge-tolerance.md. Resonance is held out until the formant
+# ceiling search is stable across codecs (#726).
+BAND_EDGE_TOLERANCES: dict[str, float] = {
+    PITCH_METRIC: 2.0,
+    EXPRESSIVENESS_METRIC: 0.2,
+}
+
 
 def expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
     """Return the effective profile's expressiveness target band."""
@@ -75,6 +85,7 @@ def present_metrics(result: AnalysisResult, profile: VoiceGoalProfile) -> dict[s
             "resonance": target_band(profile, RESONANCE_METRIC),
             "expressiveness": expressiveness_band(profile),
         },
+        "band_edge_tolerances": dict(BAND_EDGE_TOLERANCES),
     }
 
 

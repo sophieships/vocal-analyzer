@@ -7,7 +7,7 @@ import * as SL from '../settings-logic';
 import {readViewState, writeViewState} from '../view-storage';
 import * as vowels from './vowel-charts';
 import type {AnalysisReport} from '../application/generated';
-import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types';
+import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} from './types';
 /*
  * Studio results renderer — the verdict-first redesign.
  *
@@ -137,8 +137,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
   // target bands when available (L.verdictDetail), with inline mono numbers
   // and a ✎ link to Settings targets; the generic practice-loop sentence is
   // the no-targets fallback (tracking-only profile, legacy payloads).
-  function verdictSubline(metrics: Metric[], targets?: Targets) {
-    var parts = L.verdictDetail(metrics, targets);
+  function verdictSubline(metrics: Metric[], targets?: Targets, tolerances?: Tolerances) {
+    var parts = L.verdictDetail(metrics, targets, tolerances);
     if (!parts) {
       return el("p", {
         class: "mt-3 text-fog leading-relaxed",
@@ -165,9 +165,9 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
 
   // Headline with the off-target phrase emphasized in amber (works in both
   // themes via --amber-ink), so the lever reads first.
-  function verdictHeadline(metrics: Metric[], targets?: Targets) {
+  function verdictHeadline(metrics: Metric[], targets?: Targets, tolerances?: Tolerances) {
     var p = el("p", { class: "text-[1.4rem] leading-snug font-600" });
-    L.verdictParts(metrics, targets).forEach(function (part) {
+    L.verdictParts(metrics, targets, tolerances).forEach(function (part) {
       if (part.emphasis) p.appendChild(el("span", { class: "text-amber", text: part.text }));
       else p.appendChild(document.createTextNode(part.text || ""));
     });
@@ -231,8 +231,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
         el("p", { class: "kicker mb-5", text: "Reading · this take" }),
         el("div", { class: "studio-verdict", children: [
           el("div", { class: "studio-verdict-copy", children: [
-            verdictHeadline(metrics, result.targets),
-            verdictSubline(metrics, result.targets),
+            verdictHeadline(metrics, result.targets, result.band_edge_tolerances),
+            verdictSubline(metrics, result.targets, result.band_edge_tolerances),
             el("div", { class: "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
           ] }),
           el("div", { children: [
@@ -251,14 +251,16 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
   // ── family patch-bays ──────────────────────────────────────────────────────
   var CATEGORY_RANK: Record<string, number> = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
 
-  function metricCell(metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges) {
+  function metricCell(
+    metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges, tolerances?: Tolerances
+  ) {
     // Status caption: target-band deltas / descriptive context from the
     // pure logic. The renderer-side notes below cover vtl_cm and legacy
     // PVQD payloads; compactCell's caption wins whenever structured extras
     // exist (the normal case for PVQD).
     var note = null;
     var tone = null;
-    var status = L.cellStatus(metric, targets);
+    var status = L.cellStatus(metric, targets, tolerances);
     if (status) {
       note = status.caption;
       tone = status.tone || null;
@@ -420,7 +422,9 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport} from './types
           ));
           return;
         }
-        cells.push(metricCell(m, L.isLead(m), result.targets, result.ranges));
+        cells.push(metricCell(
+          m, L.isLead(m), result.targets, result.ranges, result.band_edge_tolerances
+        ));
       });
       cellCount += cells.length;
       sections.push(el("section", {

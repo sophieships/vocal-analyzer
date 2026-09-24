@@ -3,6 +3,7 @@ export type Band = NonNullable<NonNullable<AnalysisReport["targets"]>[string]>;
 export type SpectrumRange = NonNullable<AnalysisReport["ranges"]>[string];
 export type Targets = NonNullable<AnalysisReport["targets"]>;
 export type Ranges = NonNullable<AnalysisReport["ranges"]>;
+export type Tolerances = NonNullable<AnalysisReport["band_edge_tolerances"]>;
 export interface EvidenceDefinition { label?: string; tier?: string; description?: string }
 export interface EvidenceStatus extends Record<string, unknown> { metrics?: unknown[]; validation_boundary?: string; counts?: Record<string, number>; tiers?: Record<string, EvidenceDefinition> }
 export interface Metric extends MetricDisplay {
