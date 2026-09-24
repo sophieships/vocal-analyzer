@@ -20,8 +20,8 @@ async function write(path, contents) {
 }
 
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
-// capture: the version check, starting a live session with the requested configuration, packets
-// (none) and closing. Any other Python, such as the practice targets, fails.
+// capture: the version check and starting a live session with the requested configuration, whose
+// packet calls return no packets. Any other Python, such as the practice targets, fails.
 const FAKE_PYODIDE = `export async function loadPyodide() {
   const globals = new Map();
   return {
@@ -31,11 +31,15 @@ const FAKE_PYODIDE = `export async function loadPyodide() {
     unpackArchive() {},
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
-      if (code.includes('BrowserRealtimeSession(')) return globals.get('_live_config_json');
-      if (code.includes('_live_session.accept_pcm(')) return '[]';
-      if (code.includes('del _live_session') || code.includes('gc.collect()')) return undefined;
+      if (code.includes('BrowserRealtimeSession(')) {
+        const accept = Object.assign(() => '[]', { destroy() {} });
+        const started = [globals.get('_live_config_json'), accept];
+        return { get: index => started[index], destroy() {} };
+      }
+      if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },
+    toPy: () => ({ destroy() {} }),
   };
 }
 `;

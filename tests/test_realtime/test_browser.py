@@ -1,5 +1,7 @@
 """PCM adapter parity with the native streaming analyzer."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -38,3 +40,25 @@ def test_browser_preview_drops_are_explicit() -> None:
     assert packets
     assert packets[-1]["status"]["dropped_samples"] == 640
     assert "dropped_packets" in packets[-1]["status"]["reasons"]
+
+
+def test_browser_json_call_matches_keyword_call_on_a_memoryview() -> None:
+    config = RealtimeConfig(sample_rate_hz=48_000)
+    direct = BrowserRealtimeSession(config.to_dict())
+    encoded = BrowserRealtimeSession(config.to_dict())
+    fixture = vowel_like_harmonic(sample_rate_hz=48_000, duration_s=0.6)
+    offset = 0
+    count = 0
+    for chunk in awkward_chunks(fixture.samples, 48_000):
+        pcm = chunk.astype("<f4").tobytes()
+        meta = {"timestamp_s": offset / 48_000, "queue_depth": 1, "dropped_packets": 2,
+                "dropped_samples": 3}
+        expected = direct.accept_pcm(pcm, **meta)
+        actual = json.loads(encoded.accept_pcm_json(memoryview(pcm), json.dumps(meta)))
+        for left, right in zip(actual, expected, strict=True):
+            left["status"]["analysis_latency_ms"] = 0
+            right["status"]["analysis_latency_ms"] = 0
+            assert left == right
+        offset += len(chunk)
+        count += len(actual)
+    assert count > 0

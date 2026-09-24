@@ -2,12 +2,19 @@ import { ApplicationError } from '../application/contracts';
 import { parseRuntimeManifest, fetchVerifiedAsset } from '../packages/manifest';
 import type { Asset } from '../packages/manifest';
 
+/** A JavaScript reference to a Python object. Python keeps the object alive until `destroy`. */
+export interface PyProxy {
+  (...args: unknown[]): unknown;
+  get(key: unknown): unknown;
+  destroy(): void;
+}
 export interface Pyodide {
   FS: { writeFile(path: string, bytes: Uint8Array): void; unlink(path: string): void; mkdirTree(path: string): void };
   globals: { set(name: string, value: unknown): void; delete(name: string): void };
   loadPackage(name: string): Promise<void>;
   unpackArchive(bytes: Uint8Array, format: 'zip', options: { extractDir: string }): void;
   runPythonAsync(code: string): Promise<unknown>;
+  toPy(value: unknown): PyProxy;
 }
 let runtime: Promise<Pyodide> | undefined;
 let runtimeIdentity: string | undefined;
