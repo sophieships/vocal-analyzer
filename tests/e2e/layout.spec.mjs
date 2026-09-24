@@ -4,7 +4,7 @@
 // against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the phone layout tests below needs a fake microphone.
@@ -173,7 +173,9 @@ test.describe('phone layout of every route', () => {
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
-    await expect(page.getByText('Listening…')).toBeVisible();
+    const listening = page.getByText('Listening…');
+    await agreeToRuntimeDownload(page, 'start', listening);
+    await expect(listening).toBeVisible();
   }
 
   const routes = [
