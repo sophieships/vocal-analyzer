@@ -110,8 +110,6 @@
  * =================================================================== */
 @layer base {
   html {
-    /* Pins the rem to 16px whatever text size the browser is set to. */
-    font-size: 16px;
     scroll-behavior: smooth;
   }
 
@@ -256,7 +254,9 @@
     position: absolute;
     left: 0;
     right: 0;
-    bottom: -21px;
+    /* On the rail's bottom edge: half of the 4rem rail less the link's
+       1.44rem line box, rounded up (21px at 16px text). */
+    bottom: -1.3125rem;
     height: 2px;
     background: var(--amber-ink);
     box-shadow: 0 0 8px var(--glow);

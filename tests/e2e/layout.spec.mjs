@@ -75,6 +75,16 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
 
+test('the page follows the text size set in the browser', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium lets a test change the default text size');
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
+  await page.goto('/#home');
+  const home = page.locator('header.va-rail nav').getByRole('link', { name: 'Home', exact: true });
+  // The rail's links are 0.9rem.
+  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(18);
+});
+
 // At phone width the rail scrolls sideways, so it clips its content at its scrollport. The bar
 // under the current route must be drawn inside it, or the route is not marked (#474).
 test('at phone width the current route indicator is drawn inside the rail', async ({ page }) => {
