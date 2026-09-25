@@ -287,7 +287,7 @@ function build() {
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("div", { class: "flex items-center justify-between flex-wrap gap-3 mb-2", children: [
       el("p", { class: "kicker", text: "Targets · your goal bands" }),
-      el("label", { class: "flex items-center gap-2.5 text-sm", children: [
+      el("label", { class: "flex items-center flex-wrap gap-2.5 text-sm", children: [
         el("span", { class: "text-fog2", text: "Base profile" }), ui.profileSelect,
       ] }),
     ] }),

@@ -195,6 +195,7 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
 //   the element under its own centre rather than a sticky bar;
 // - the sticky bars stack from the top of the viewport without gaps or overlap;
+// - no control reaches into the side padding of the page's <main>;
 // - no text is cut off by its own box or by an ancestor that hides overflow;
 // - Tab reaches every visible control.
 // A failure lists every problem of the test by text size and element.
@@ -390,6 +391,20 @@ test.describe('phone layout of every route', () => {
       if (Math.abs(box.top - edge) > 1) problems.push(`${name(node)} is stuck at ${Math.round(box.top)} px, not at ${Math.round(edge)} px under ${above}`);
       edge = box.bottom;
       above = name(node);
+    }
+
+    // Controls that reach into the side padding of the page's <main>, the gutter every block keeps.
+    for (const main of document.body.querySelectorAll('main')) {
+      if (!visible(main)) continue;
+      const box = main.getBoundingClientRect();
+      const style = getComputedStyle(main);
+      const left = box.left + parseFloat(style.paddingLeft);
+      const right = box.right - parseFloat(style.paddingRight);
+      for (const control of main.querySelectorAll('a[href], button, input:not([type="hidden"]), select, summary')) {
+        if (!visible(control)) continue;
+        const { left: start, right: end, width } = control.getBoundingClientRect();
+        if (width > 1 && (start < left - 1 || end > right + 1)) problems.push(`${name(control)} spans ${Math.round(start)} to ${Math.round(end)} px, outside the ${Math.round(left)} to ${Math.round(right)} px gutter`);
+      }
     }
 
     // Text that its own box or an ancestor that hides overflow cuts off. Visually hidden text
