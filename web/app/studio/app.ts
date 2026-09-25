@@ -1134,7 +1134,7 @@ function showEmptyState(visible: boolean, sessionId: string | null = null) {
 }
 
 /**
- * Below the sm breakpoint Studio is two pages (#677), and app.css hides the one not shown.
+ * Below the sm breakpoint Studio is two pages (#677), and input.css hides the one not shown.
  * Returning to the library restores its scroll position from before the row was opened and
  * focuses `sessionId`'s row.
  */
