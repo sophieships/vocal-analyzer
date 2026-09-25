@@ -189,8 +189,8 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
 });
 
 // Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
-// running and at its recap, and Settings, at 375 and 390 px in both themes, with Home and
-// Practice also at 125% text size. In each state:
+// running and at its recap, and Settings, at 375 and 390 px in both themes, with every route but
+// the Studio library also at 125% text size. In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
 //   the element under its own centre rather than a sticky bar;
@@ -262,7 +262,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Studio report',
-      textSizes: [100],
+      textSizes: [100, 125],
       async open(page) {
         await page.goto(`${server.url}#analyze/take-3`);
         const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
@@ -322,7 +322,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Settings',
-      textSizes: [100],
+      textSizes: [100, 125],
       async open(page) {
         await page.goto(`${server.url}#settings`);
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();

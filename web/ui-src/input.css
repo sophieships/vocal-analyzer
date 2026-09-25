@@ -609,6 +609,7 @@
   /* — metric "patch bay": bordered grid of readouts (scorelines, not cards) — */
   .bay-wrap {
     overflow: hidden;
+    container-type: inline-size;
   }
   .bay {
     display: grid;
@@ -2460,6 +2461,15 @@
       height: 36px;
       padding-left: 9px;
       padding-right: 9px;
+    }
+  }
+
+  /* A metric cell needs about 8rem across for its widest value ("matched"
+     in the large mono type, plus the cell padding), so a bay narrower than
+     two of those (a 375px phone at 125% text) lists its cells in one column. */
+  @container (max-width: 16rem) {
+    .bay {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
