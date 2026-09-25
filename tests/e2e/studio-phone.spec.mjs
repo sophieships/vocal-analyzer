@@ -3,7 +3,7 @@
 // whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs), and seed the
 // library by importing a backup in Settings.
 import { expect, test } from '@playwright/test';
-import { assembleRelease, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';
 
 let server;
@@ -88,6 +88,7 @@ for (const width of [375, 390]) {
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
         await expect(page).toHaveURL(/#analyze\/seed-18$/);
+        await agreeToRuntimeDownload(page, 'open', backButton(page));
         await expectReportPage(page, 'take-18.wav');
 
         await back();
@@ -103,6 +104,7 @@ for (const width of [375, 390]) {
     test('a deep link opens the report page, and Back goes to the library on its row', async ({ page }) => {
       await page.goto(`${server.url}#analyze/seed-05`);
       await page.reload();
+      await agreeToRuntimeDownload(page, 'open', backButton(page));
       await expectReportPage(page, 'take-05.wav');
       await backButton(page).click();
       await expect(page).toHaveURL(/#analyze$/);

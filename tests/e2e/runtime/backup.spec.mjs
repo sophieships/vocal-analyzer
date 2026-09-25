@@ -1,5 +1,6 @@
 // A backup exported from one browser profile restores the analyzed session in another.
 import { expect, test } from '@playwright/test';
+import { agreeToRuntimeDownload } from '../releases.mjs';
 import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, recordPlayback, reportStatus } from './studio.mjs';
 
 test('a backup restores the saved session, its report and its recording in a new browser profile', async ({ browser, page }) => {
@@ -28,6 +29,8 @@ test('a backup restores the saved session, its report and its recording in a new
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(1);
     await rows.first().getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
+    // The new profile has no runtime, and showing the report needs it.
+    await agreeToRuntimeDownload(other, 'open', other.locator('#status-text').filter({ hasText: 'loaded from history' }));
     await expect(await reportStatus(other)).toHaveText('cmu-slt-a0001.wav - loaded from history');
     expect(await medianPitch(other)).toBe(median);
     await expectPlayback(other);

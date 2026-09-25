@@ -237,7 +237,9 @@ test.describe('phone layout of every route', () => {
       textSizes: [100],
       async open(page) {
         await page.goto(`${server.url}#analyze/take-3`);
-        await expect(page.locator('#status-text')).toHaveText('take-3.wav - loaded from history');
+        const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
+        await agreeToRuntimeDownload(page, 'open', loaded);
+        await expect(loaded).toBeVisible();
         await expect(page.locator('#vowel-space-host svg')).toBeVisible();
         // The metric cards sit in the closed "All metrics" disclosure; open it to include them.
         await page.locator('#studio-all-metrics > summary').click();

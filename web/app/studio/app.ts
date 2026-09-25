@@ -17,7 +17,7 @@ import {BenchmarkDashboard} from '../benchmarks';
 import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
-import {errorMessage} from '../dom-helpers';
+import {el, errorMessage} from '../dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
 import {confirmRuntimeDownload} from '../runtime-consent';
@@ -207,6 +207,8 @@ let currentSessionId: string | null = null;
 let compareState: {aId: string; bId: string} | null = null;
 let compareArtifacts: AudioArtifact[] = [];
 let loadedResultId: string | null = null;
+// What the detail pane shows in place of a report that needs the runtime (standInForReport).
+let reportStandIn: HTMLElement | null = null;
 let eventGeneration = 0;
 let realtimeDashboard: ReturnType<typeof realtimeModule.init> | null = null;
 
@@ -244,6 +246,7 @@ async function loadSession(sessionId: string) {
 async function loadJob(jobId: string, options?: {session?: boolean}) {
   const loadToken = (studioLoadGeneration || 0) + 1;
   studioLoadGeneration = loadToken;
+  if (options && options.session && !await reportRuntimeAgreed(loadToken, () => loadSession(jobId))) return;
   let data;
   try {
     setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
@@ -459,13 +462,58 @@ document.addEventListener('drop', (e) => {
 
 // The first analysis on a device downloads the analysis runtime, so an upload,
 // a re-run or a retry asks first. False when the user declined or the check failed.
-async function runtimeAgreed(verb: string) {
+async function runtimeAgreed(verb: string, place = (notice: HTMLElement) => { studioStatusRegion.after(notice); }, surface = 'studio') {
   try {
-    return await confirmRuntimeDownload('studio', notice => { studioStatusRegion.after(notice); }, verb);
+    return await confirmRuntimeDownload(surface, place, verb);
   } catch (err) {
     setStatus('The analysis runtime could not be checked: ' + errorMessage(err), true);
     return false;
   }
+}
+
+// Showing a saved report runs the analysis runtime, which refreshes its summary from the
+// current targets, so opening a report or a compare on a device without the runtime asks
+// first. The question, and after "Not now" a way to ask again, stand in the detail pane
+// where the report would show; the library stays usable. False when the user declined or
+// another load replaced this one (`loadToken`).
+async function reportRuntimeAgreed(loadToken: number, askAgain: () => void) {
+  const agreed = await runtimeAgreed('open', standInForReport, 'report');
+  if (loadToken !== studioLoadGeneration) return false;
+  standInForReport(agreed ? null : reportDeclined(askAgain));
+  return agreed;
+}
+
+/** Shows `node` in the detail pane in place of the empty state, or with null removes the one shown. */
+function standInForReport(node: HTMLElement | null) {
+  if (reportStandIn) {
+    reportStandIn.remove();
+    emptyState.style.display = '';
+  }
+  reportStandIn = node;
+  if (!node) return;
+  emptyState.style.display = 'none';
+  setStudioPage('library');
+  emptyState.before(node);
+  // At phone width the pane is above the library, often out of view after scrolling the list.
+  // Jump to it rather than letting focus start a smooth scroll that is still running when the
+  // report opens and swallows the reader's first scroll there.
+  node.scrollIntoView({block: 'nearest', behavior: 'instant'});
+}
+
+function reportDeclined(askAgain: () => void) {
+  const again = el('button', {class: 'btn-ghost rounded-lg px-4 h-9 text-sm mt-3', attrs: {type: 'button'},
+    text: 'Ask again', on: {click: askAgain}});
+  // "Not now" removed the focused button; keep keyboard focus in the pane.
+  queueMicrotask(() => { if (document.activeElement === document.body) again.focus(); });
+  return el('section', {
+    class: 'text-sm',
+    attrs: {role: 'region', 'aria-label': 'Report not opened'},
+    style: 'padding:1.5rem 0',
+    children: [
+      el('p', {class: 'text-fog2', text: 'This report is not open. Showing a saved report needs the analysis runtime, which this browser has not downloaded.'}),
+      again,
+    ],
+  });
 }
 
 async function handleFile(file: File) {
@@ -985,9 +1033,10 @@ async function openCompare(aId: string, bId: string) {
   currentSessionId = null;
   audio.pause();
   hideResults();
+  if (studioLibrary) studioLibrary.setActive(null);
+  if (!await reportRuntimeAgreed(loadToken, () => openCompare(aId, bId))) return;
   compareState = { aId, bId };
   showEmptyState(false);
-  if (studioLibrary) studioLibrary.setActive(null);
   setStatus('Loading compare…');
 
 
@@ -1116,6 +1165,7 @@ function hideResults() {
   timelineContainer.classList.add('hidden');
   mainContent.classList.add('hidden');
   loadedResultId = null;
+  standInForReport(null);
   if (reanalyzeBtn) {
     reanalyzeBtn.disabled = true;
     reanalyzeBtn.style.display = '';
