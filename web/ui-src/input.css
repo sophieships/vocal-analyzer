@@ -2503,8 +2503,8 @@
      select shares its first row with Start/Stop and the session controls wrap
      below them; the select and session controls fold away while a take runs
      (data-take; Stop restores them), and the gauge and feedback pickers sit
-     below the gauges. The bar and the gauge panel are flex containers, so
-     `order` moves items without touching the DOM the recap state machine owns. */
+     below the gauges. practice.ts moves the session controls and the pickers
+     to those places in the DOM, so Tab follows the screen. */
   @media (max-width: 639px) {
     .practice-bar .kicker {
       display: none;
@@ -2513,14 +2513,11 @@
       flex: 1 1 8rem;
       min-width: 0;
     }
-    .practice-bar [data-block="session_plan"] > * {
-      order: 1;
-    }
-    .practice-bar[data-take] .practice-setup {
+    .practice-bar[data-take] .practice-setup,
+    .practice-bar[data-take] [data-block="session_plan"] {
       display: none;
     }
     .gauge-controls {
-      order: 1;
       margin: 1.25rem 0 0;
     }
   }
