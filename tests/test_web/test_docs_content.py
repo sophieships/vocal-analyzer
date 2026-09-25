@@ -166,12 +166,7 @@ def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
 
 
 def test_layout_consumes_app_design_tokens(built_site: dict[str, str]) -> None:
-    """Layout CSS should reuse the palette names from web/static/app.css.
-
-    Drift here means the docs site will stop matching the dashboard's
-    look. The token names (not the exact hex values, which may evolve)
-    are the stable contract between the two surfaces.
-    """
+    """The docs layout declares its palette as these custom properties."""
     html = built_site["index"]
     for token in ["--bg", "--card", "--text", "--accent", "--border"]:
         assert token in html, f"Docs layout should declare the shared design token {token!r}."

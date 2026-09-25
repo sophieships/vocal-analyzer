@@ -428,7 +428,7 @@ function makeGauge(def: GaugeDefinition) {
     var range = def.key === "f0" ? L.pitchRange(takeBands().target) : { min: def.min, max: def.max };
     return A0 + L.pitchFraction(v, range.min, range.max) * (A1 - A0);
   }
-  // No inline max-width: .practice-ring (app.css) owns the size so short
+  // No inline max-width: .practice-ring (web/ui-src/input.css) owns the size so short
   // viewports can shrink the ring (width: min(360px, 34vh)).
   var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
   svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
@@ -1072,7 +1072,7 @@ function build() {
   // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
   // on the left; live status + the Start/Stop button on the right. The
   // sticky bar keeps the button above the fold on every viewport. On phones
-  // the setup controls fold away while a take runs (data-take, app.css).
+  // the setup controls fold away while a take runs (data-take, web/ui-src/input.css).
   ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
     el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
       el("span", { class: "kicker shrink-0", text: "Live practice" }),

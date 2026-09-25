@@ -25,12 +25,10 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/martian-mono-latin-700-normal.woff2">
   <!-- Redesign foundation: theme.js runs synchronously to set data-theme
        before first paint (no flash); tokens.css + the compiled Tailwind
-       bundle carry the design system. app.css remains for the not-yet-migrated
-       Studio view and is loaded last so it wins on the legacy view. -->
+       bundle carry the design system. -->
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="dist/app.css">
-  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <!-- ░░ Top rail — prototype IA: Home · Studio · Practice ░░ -->
@@ -243,9 +241,9 @@
       <div class="empty-state" id="empty-state">
         <h2>Studio</h2>
         <p>Pick a recording from the library to see its pitch, resonance, and quality mapped on an interactive timeline — or analyze a new one.</p>
-        <button class="upload-btn" id="empty-upload-btn">Upload audio file</button>
-        <p style="font-size:0.75rem; color:var(--text-dim);">or drop a file anywhere · WAV / MP3 / AIFF</p>
-        <p id="audio-privacy" style="font-size:0.75rem; color:var(--text-dim);"></p>
+        <button class="btn-amber rounded-xl px-6 py-2.5 cursor-pointer" id="empty-upload-btn">Upload audio file</button>
+        <p style="font-size:0.75rem; color:var(--fog-2);">or drop a file anywhere · WAV / MP3 / AIFF</p>
+        <p id="audio-privacy" style="font-size:0.75rem; color:var(--fog-2);"></p>
       </div>
 
     </main>

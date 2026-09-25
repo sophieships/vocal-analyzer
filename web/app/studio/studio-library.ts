@@ -138,7 +138,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     // Delete reuses the session row's affordance + app.ts's confirm → DELETE →
     // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
     // jobs. On an errored row it stays visible (no select target to hover
-    // against — see .lib-row-errored .lib-row-del in app.css). The errored flag
+    // against — see .lib-row-errored .lib-row-del in web/ui-src/input.css). The errored flag
     // lets app.ts pick accurate confirm copy (a failed analysis, not a session).
     var del = el("button", {
       class: "lib-row-del",
