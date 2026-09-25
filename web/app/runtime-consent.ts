@@ -8,8 +8,8 @@ let agreed = false;
 // The runtime size, read once for the questions on screen.
 let size: Promise<number> | null = null;
 // The questions on screen, one per surface (Home, Practice, Studio): each shows
-// its own notice, a surface that asks again gets its pending answer, and an
-// answer to any of them answers them all.
+// its own notice, a surface that asks again gets its pending answer with the
+// notice placed again, and an answer to any of them answers them all.
 const waiting = new Map<string, { notice: HTMLElement; answered: Promise<boolean>; resolve: (yes: boolean) => void }>();
 
 /**
@@ -25,15 +25,16 @@ export async function confirmRuntimeDownload(surface: string, place: (notice: HT
   size ??= operations().then(context => context.runtimeDownloadSize()).finally(() => { size = null; });
   const bytes = await size;
   if (bytes === 0 || agreed) return true;
-  const pending = waiting.get(surface);
-  if (pending) return pending.answered;
-  let resolve!: (yes: boolean) => void;
-  const answered = new Promise<boolean>(settle => { resolve = settle; });
-  const notice = disclosure(bytes, verb, answer);
-  waiting.set(surface, { notice, answered, resolve });
-  place(notice);
-  notice.querySelector('button')?.focus();
-  return answered;
+  let question = waiting.get(surface);
+  if (!question) {
+    let resolve!: (yes: boolean) => void;
+    const answered = new Promise<boolean>(settle => { resolve = settle; });
+    question = { notice: disclosure(bytes, verb, answer), answered, resolve };
+    waiting.set(surface, question);
+  }
+  place(question.notice);
+  question.notice.querySelector('button')?.focus();
+  return question.answered;
 }
 
 function answer(yes: boolean): void {

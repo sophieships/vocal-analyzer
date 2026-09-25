@@ -425,6 +425,8 @@ def _run_load_audio_scenario(
         let lastLoadedStatus = '';
         const studioLibrary = {{setActive() {{}}}};
         function errorMessage(error) {{return error.message;}}
+        // The runtime is installed: opening a report asks nothing.
+        async function reportRuntimeAgreed() {{ return true; }}
         const application = {{
           getJob: async () => (await fetch()).json(),
           getSession: async () => (await fetch()).json(),

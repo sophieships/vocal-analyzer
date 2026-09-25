@@ -211,6 +211,8 @@ async function boot(server, storage = {}, hash = "analyze") {
       window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
         return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
       };
+      // jsdom has no layout, so it does not implement scrolling an element into view.
+      window.Element.prototype.scrollIntoView = function () {};
       window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
       window.HTMLMediaElement.prototype.pause = function () {};
       window.HTMLMediaElement.prototype.load = function () {
@@ -919,8 +921,9 @@ async function runtimeDownloadAsksFirst() {
     return undefined;
   });
   const { window, doc } = await boot(server);
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
+  // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
   await setHash(window, "analyze/s1");
+  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
   const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
   const answer = async (label) => {
     [...notice().querySelectorAll("button")].find((b) => b.textContent === label).click();
@@ -950,6 +953,92 @@ async function runtimeDownloadAsksFirst() {
   await answer("Download and analyze");
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
   assert.strictEqual(window.location.hash, "#analyze", "the upload replaces the open report");
+}
+
+// Showing a saved report needs the runtime too. With it not installed, opening
+// a report or a compare asks in the detail pane before the report is fetched.
+// Not now leaves the library usable and the pane saying the report is not open,
+// with Ask again. With the runtime installed nothing asks.
+async function reportAsksBeforeRuntimeDownload() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  let size = 22_400_000;
+  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => size });
+  const pane = doc.getElementById("dashboard-main");
+  const region = (name) => doc.querySelector(`[aria-label="${name}"]`);
+  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
+
+  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  await drain();
+  assert.ok(pane.contains(region("Analysis runtime download")), "opening a report asks in the detail pane");
+  assert.ok(button("Analysis runtime download", "Download and open"));
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "the report is not fetched before the answer");
+  assert.strictEqual(doc.getElementById("empty-state").style.display, "none");
+
+  // Back while the question waits restores the empty state; opening the report again asks again.
+  await setHash(window, "analyze");
+  assert.strictEqual(region("Analysis runtime download"), null);
+  assert.strictEqual(doc.getElementById("empty-state").style.display, "");
+  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  await drain();
+  assert.ok(pane.contains(region("Analysis runtime download")), "the waiting question shows again");
+  assert.strictEqual(doc.activeElement, button("Analysis runtime download", "Download and open"));
+
+  button("Analysis runtime download", "Not now").click();
+  await drain();
+  assert.strictEqual(region("Analysis runtime download"), null);
+  assert.ok(pane.contains(region("Report not opened")), "the pane says the report is not open");
+  assert.match(region("Report not opened").textContent, /needs the analysis runtime/);
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "a declined open fetches nothing");
+  assert.ok(doc.getElementById("player-bar").classList.contains("hidden"));
+  assert.ok(libRow(doc, "s2"), "the library stays");
+
+  // Another row asks again, in place of the declined message.
+  libRow(doc, "s2").querySelector(".lib-row-main").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#analyze/s2");
+  assert.strictEqual(region("Report not opened"), null);
+  assert.ok(pane.contains(region("Analysis runtime download")));
+  button("Analysis runtime download", "Not now").click();
+  await drain();
+
+  button("Report not opened", "Ask again").click();
+  await drain();
+  button("Analysis runtime download", "Download and open").click();
+  await drain();
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "the agreed report is fetched");
+  assert.strictEqual(region("Report not opened"), null);
+  assert.ok(!doc.getElementById("player-bar").classList.contains("hidden"), "the report shows");
+  assert.deepStrictEqual(pressedRows(doc), ["s2"]);
+
+  // The runtime installed: opening a report and a compare asks nothing.
+  size = 0;
+  await setHash(window, "analyze/s1");
+  assert.strictEqual(region("Analysis runtime download"), null);
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
+}
+
+// A compare shows two saved reports, so it asks the same way; Ask again asks again.
+async function compareAsksBeforeRuntimeDownload() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
+  const region = (name) => doc.querySelector(`[aria-label="${name}"]`);
+  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
+
+  await setHash(window, compareLogic.compareArg("s1", "s2"));
+  assert.ok(button("Analysis runtime download", "Download and open"), "a compare asks first");
+  button("Analysis runtime download", "Not now").click();
+  await drain();
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0);
+  button("Report not opened", "Ask again").click();
+  await drain();
+  button("Analysis runtime download", "Download and open").click();
+  await drain();
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1);
+  assert.strictEqual(region("Report not opened"), null);
+  assert.strictEqual(statusText(doc), "Comparing takes.");
 }
 
 // A failed analysis reads as a sentence instead of the server's message. Retry is offered for
@@ -1063,6 +1152,8 @@ const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
+  "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
+  "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "realtime-final-job": realtimeFinalJob,
   "realtime-over-open-session": realtimeOverOpenSession,
   "live-socket-origin": liveSocketOrigin,
