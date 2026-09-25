@@ -34,8 +34,8 @@ from pathlib import Path
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "src" / "vocal_analyzer" / "web" / "static"
 
-# Palette mirrors app.css :root tokens (--bg, --masc, --andro, --fem); keep
-# in sync by hand — nothing enforces it automatically.
+# The dark dashboard background and the masculine, androgynous and feminine
+# classification colours.
 BACKGROUND = "#0F1117"
 SPECTRUM = (("0", "#4A90D9"), ("0.5", "#E6C04A"), ("1", "#D94A8C"))
 

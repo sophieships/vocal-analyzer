@@ -1254,7 +1254,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
     body = el("div", { children: rows });
   }
   var expander = total <= ACTIVITY_CAP ? null : el("button", {
-    class: "mt-5 text-xs nav-link",
+    class: "mt-5 nav-link",
     text: capped ? "Show all " + total + " recordings →" : "Show fewer ←",
     attrs: { type: "button", "aria-expanded": capped ? "false" : "true" },
     on: { click: function () {
@@ -1341,7 +1341,7 @@ function renderSuggested(block: D.Block, ctx: HomeContext) {
 function monthStatCell(value: string | number, label: string, amber?: boolean) {
   return el("div", { children: [
     el("div", { class: "mono text-xl font-600" + (amber ? " text-amber" : ""), text: value }),
-    el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: label }),
+    el("div", { class: "kicker justify-center mt-1.5", text: label }),
   ] });
 }
 
@@ -1928,7 +1928,7 @@ function emptyPlaceholder(block: D.Block) {
 function fieldSwapper(block: D.Block) {
   if (block.type !== "progress_chart" && block.type !== "metric_channel") return null;
   var current = (block.fields && block.fields[0]) || "f0";
-  var sel = el("select", { class: "sel text-xs", attrs: { "aria-label": "Field for " + blockLabel(block.type) },
+  var sel = el("select", { class: "sel", attrs: { "aria-label": "Field for " + blockLabel(block.type) },
     on: { change: function (e) { setBlockField(block.id, this.value); } },
     children: CHANNELS.map(function (c) { return el("option", { text: c.label, attrs: { value: c.key } }); }) });
   sel.value = current;

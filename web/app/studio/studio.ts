@@ -91,7 +91,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
       valueRow.appendChild(el("span", { class: "text-xs text-fog2 ml-1", text: vu.unit }));
     }
     return el("div", { children: [
-      el("div", { class: "text-[.6rem] kicker", text: label }),
+      el("div", { class: "kicker", text: label }),
       valueRow,
     ] });
   }

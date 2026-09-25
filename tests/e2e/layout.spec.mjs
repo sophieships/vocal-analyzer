@@ -75,6 +75,26 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
 
+// At phone width the rail scrolls sideways, so it clips its content at its scrollport. The bar
+// under the current route must be drawn inside it, or the route is not marked (#474).
+test('at phone width the current route indicator is drawn inside the rail', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  for (const [hash, name] of [['#home', 'Home'], ['#analyze', 'Studio'], ['#practice', 'Practice']]) {
+    await page.goto(`/${hash}`);
+    const link = page.locator('header.va-rail nav').getByRole('link', { name, exact: true });
+    await expect(link).toHaveClass(/\bactive\b/);
+    const { indicatorBottom, scrollportBottom } = await link.evaluate(anchor => {
+      const scroller = anchor.closest('.va-rail-inner');
+      const indicator = getComputedStyle(anchor, '::after');
+      return {
+        indicatorBottom: anchor.getBoundingClientRect().bottom - parseFloat(indicator.bottom),
+        scrollportBottom: scroller.getBoundingClientRect().top + scroller.clientHeight,
+      };
+    });
+    expect(indicatorBottom, name).toBeLessThanOrEqual(scrollportBottom);
+  }
+});
+
 test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
