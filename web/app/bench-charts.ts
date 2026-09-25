@@ -1,29 +1,55 @@
 import type { Chart, ChartDataset, TooltipItem } from 'chart.js';
 import { loadChart } from './chart-runtime';
 import type { BenchmarkRecord, BenchmarkComparison } from './benchmark-data';
-
-
+import { resolveTokenRgba } from './studio/timeline';
 
 export const BenchCharts = (function () {
   'use strict';
 
   const _charts: Partial<Record<string, Chart<'bar' | 'line'>>> = {};
+  // How to draw each chart again, so a theme toggle repaints it in the new tokens.
+  const _redraw: Partial<Record<string, () => void>> = {};
+  let _followsTheme = false;
+
+  function _track(key: string, redraw: () => void) {
+    _redraw[key] = redraw;
+    if (_followsTheme) return;
+    _followsTheme = true;
+    window.addEventListener('va-theme-change', function () {
+      Object.values(_redraw).forEach(function (draw) { draw!(); });
+    });
+  }
+
+  // A canvas cannot use var(), so the charts read the theme tokens (tokens.css)
+  // each time they draw.
+  function _palette() {
+    var cs = window.getComputedStyle(document.documentElement);
+    function token(name: string) { return cs.getPropertyValue(name).trim(); }
+    return {
+      tick: token('--fog-2'),
+      label: token('--fog'),
+      grid: token('--line'),
+      pass: token('--mint'),
+      warn: token('--amber-fill'),
+      fail: token('--rust'),
+      amber: token('--amber-fill'),
+      azure: token('--azure'),
+      tooltip: {
+        backgroundColor: token('--raise'),
+        titleColor: token('--chalk'),
+        bodyColor: token('--fog'),
+        borderColor: token('--line-2'),
+        borderWidth: 1,
+      },
+      series: [token('--amber-fill'), token('--azure'), token('--rust'), token('--mint'), token('--fog')],
+    };
+  }
 
   function _destroy(key: string) {
     if (_charts[key]) {
       _charts[key].destroy();
       delete _charts[key];
     }
-  }
-
-  function _tooltipDefaults() {
-    return {
-      backgroundColor: '#1E2230',
-      titleColor: '#E8E9ED',
-      bodyColor: '#8B8FA3',
-      borderColor: '#2A2E3D',
-      borderWidth: 1,
-    };
   }
 
   function _formatDate(ts?: string) {
@@ -43,6 +69,8 @@ export const BenchCharts = (function () {
     const Chart = await loadChart();
     _destroy('history');
     if (!canvas) return null;
+    _track('history', function () { void createHistoryChart(canvas, records, onClick); });
+    var p = _palette();
 
     var labels = records.map(function (r) {
       return _formatDate(r.timestamp);
@@ -56,9 +84,9 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Pass', data: passData, backgroundColor: '#5CE88C', stack: 'counts' },
-          { label: 'Warn', data: warnData, backgroundColor: '#E6C04A', stack: 'counts' },
-          { label: 'Fail', data: failData, backgroundColor: '#E85C5C', stack: 'counts' },
+          { label: 'Pass', data: passData, backgroundColor: p.pass, stack: 'counts' },
+          { label: 'Warn', data: warnData, backgroundColor: p.warn, stack: 'counts' },
+          { label: 'Fail', data: failData, backgroundColor: p.fail, stack: 'counts' },
         ],
       },
       options: {
@@ -68,24 +96,24 @@ export const BenchCharts = (function () {
           x: {
             stacked: true,
             ticks: {
-              color: '#555B6E',
+              color: p.tick,
               maxRotation: 45,
               maxTicksLimit: 30,
               autoSkip: true,
             },
-            grid: { color: '#2A2E3D' },
+            grid: { color: p.grid },
           },
           y: {
             stacked: true,
             beginAtZero: true,
-            title: { display: true, text: 'File Count', color: '#8B8FA3' },
-            ticks: { color: '#555B6E' },
-            grid: { color: '#2A2E3D' },
+            title: { display: true, text: 'File Count', color: p.label },
+            ticks: { color: p.tick },
+            grid: { color: p.grid },
           },
         },
         plugins: {
-          legend: { labels: { color: '#8B8FA3' } },
-          tooltip: Object.assign({}, _tooltipDefaults(), {
+          legend: { labels: { color: p.label } },
+          tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               title: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = records[items[0].dataIndex];
@@ -115,6 +143,8 @@ export const BenchCharts = (function () {
     const Chart = await loadChart();
     _destroy('perfTiming');
     if (!canvas) return null;
+    _track('perfTiming', function () { void createPerfTimingChart(canvas, records); });
+    var p = _palette();
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
@@ -131,25 +161,25 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Both modes (s)', data: bothData, borderColor: '#E6C04A', backgroundColor: 'rgba(230,192,74,0.1)', fill: true, tension: 0.3 },
-          { label: 'Whole only (s)', data: wholeData, borderColor: '#4A90D9', backgroundColor: 'rgba(74,144,217,0.1)', fill: true, tension: 0.3 },
+          { label: 'Both modes (s)', data: bothData, borderColor: p.amber, backgroundColor: resolveTokenRgba(p.amber, 0.1) ?? undefined, fill: true, tension: 0.3 },
+          { label: 'Whole only (s)', data: wholeData, borderColor: p.azure, backgroundColor: resolveTokenRgba(p.azure, 0.1) ?? undefined, fill: true, tension: 0.3 },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { ticks: { color: '#555B6E', maxTicksLimit: 10 }, grid: { color: '#2A2E3D' } },
+          x: { ticks: { color: p.tick, maxTicksLimit: 10 }, grid: { color: p.grid } },
           y: {
             beginAtZero: true,
-            title: { display: true, text: 'Seconds', color: '#8B8FA3' },
-            ticks: { color: '#555B6E' },
-            grid: { color: '#2A2E3D' },
+            title: { display: true, text: 'Seconds', color: p.label },
+            ticks: { color: p.tick },
+            grid: { color: p.grid },
           },
         },
         plugins: {
-          legend: { labels: { color: '#8B8FA3' } },
-          tooltip: Object.assign({}, _tooltipDefaults(), {
+          legend: { labels: { color: p.label } },
+          tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               label: function (ctx: TooltipItem<'bar' | 'line'>) {
                 return ctx.dataset.label + ': ' + ctx.parsed.y + 's';
@@ -167,6 +197,8 @@ export const BenchCharts = (function () {
     const Chart = await loadChart();
     _destroy('perfMemory');
     if (!canvas) return null;
+    _track('perfMemory', function () { void createPerfMemoryChart(canvas, records); });
+    var p = _palette();
 
     var labels = records.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
@@ -180,24 +212,24 @@ export const BenchCharts = (function () {
       data: {
         labels: labels,
         datasets: [
-          { label: 'Peak RSS (MB)', data: rssData, backgroundColor: '#D94A8C' },
+          { label: 'Peak RSS (MB)', data: rssData, backgroundColor: p.azure },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { ticks: { color: '#555B6E', maxTicksLimit: 10 }, grid: { color: '#2A2E3D' } },
+          x: { ticks: { color: p.tick, maxTicksLimit: 10 }, grid: { color: p.grid } },
           y: {
             beginAtZero: true,
-            title: { display: true, text: 'MB', color: '#8B8FA3' },
-            ticks: { color: '#555B6E' },
-            grid: { color: '#2A2E3D' },
+            title: { display: true, text: 'MB', color: p.label },
+            ticks: { color: p.tick },
+            grid: { color: p.grid },
           },
         },
         plugins: {
-          legend: { labels: { color: '#8B8FA3' } },
-          tooltip: Object.assign({}, _tooltipDefaults(), {
+          legend: { labels: { color: p.label } },
+          tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               label: function (ctx: TooltipItem<'bar' | 'line'>) {
                 return ctx.parsed.y + ' MB';
@@ -215,18 +247,19 @@ export const BenchCharts = (function () {
     const Chart = await loadChart();
     _destroy('drilldown');
     if (!canvas || !compareData) return null;
+    _track('drilldown', function () { void createDrillDownChart(canvas, compareData); });
+    var p = _palette();
 
     var labels = compareData.runs.map(function (r) {
       return _shortBranch(r.branch) + ' @ ' + (r.short_sha || '');
     });
     const datasets: ChartDataset<'bar' | 'line'>[] = [];
-    var colors = ['#E6C04A', '#4A90D9', '#D94A8C', '#5CE88C', '#E85C5C'];
 
     compareData.entries.forEach(function (entry, i) {
       datasets.push({
         label: entry.entry_id,
         data: entry.values,
-        borderColor: colors[i % colors.length],
+        borderColor: p.series[i % p.series.length],
         backgroundColor: 'transparent',
         tension: 0.3,
         pointRadius: 4,
@@ -241,16 +274,16 @@ export const BenchCharts = (function () {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          x: { ticks: { color: '#555B6E', maxTicksLimit: 10 }, grid: { color: '#2A2E3D' } },
+          x: { ticks: { color: p.tick, maxTicksLimit: 10 }, grid: { color: p.grid } },
           y: {
-            title: { display: true, text: compareData.metric || 'Value', color: '#8B8FA3' },
-            ticks: { color: '#555B6E' },
-            grid: { color: '#2A2E3D' },
+            title: { display: true, text: compareData.metric || 'Value', color: p.label },
+            ticks: { color: p.tick },
+            grid: { color: p.grid },
           },
         },
         plugins: {
-          legend: { labels: { color: '#8B8FA3' } },
-          tooltip: Object.assign({}, _tooltipDefaults(), {
+          legend: { labels: { color: p.label } },
+          tooltip: Object.assign({}, p.tooltip, {
             callbacks: {
               title: function (items: TooltipItem<'bar' | 'line'>[]) {
                 var r = compareData.runs[items[0].dataIndex];

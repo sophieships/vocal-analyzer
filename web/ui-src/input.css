@@ -1046,6 +1046,383 @@
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
     color: var(--amber-ink);
   }
+  /* — Studio live microphone panel (#realtime-panel, realtime-dashboard.ts).
+     The dashboard toggles realtime-panel-active / -error / -warn. — */
+  .realtime-panel {
+    margin: 1rem 1.5rem 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--amber-fill);
+    border-radius: 8px;
+    background: var(--raise);
+  }
+  .realtime-panel-error {
+    border-left-color: var(--rust);
+  }
+  .realtime-panel-warn #realtime-backpressure-value {
+    color: var(--amber-ink);
+  }
+  .realtime-header,
+  .realtime-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .realtime-header {
+    justify-content: space-between;
+    margin-bottom: 0.9rem;
+  }
+  .realtime-header h2 {
+    color: var(--chalk);
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .realtime-header p {
+    margin-top: 0.1rem;
+    color: var(--fog);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .realtime-exercise-select {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 190px;
+  }
+  .realtime-label {
+    color: var(--fog);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .realtime-grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(140px, 1fr));
+    gap: 0.75rem;
+  }
+  .realtime-meter,
+  .realtime-stat {
+    min-height: 86px;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--ink);
+  }
+  .realtime-meter {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .realtime-stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+  }
+  .realtime-value {
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+  .realtime-detail {
+    min-height: 1.2em;
+    color: var(--fog-2);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+  .realtime-meter-track {
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--raise);
+  }
+  .realtime-meter-fill {
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, var(--mint), var(--amber-fill));
+    transition: width 80ms linear;
+  }
+  .realtime-panel-active .realtime-meter-fill {
+    box-shadow: 0 0 14px var(--glow);
+  }
+  .realtime-experimental {
+    margin-top: 0.75rem;
+    color: var(--fog);
+    font-size: 0.8rem;
+  }
+  .realtime-experimental summary {
+    cursor: pointer;
+  }
+  .realtime-experimental dl {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(100px, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  .realtime-experimental dl > div {
+    padding: 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--ink);
+  }
+  .realtime-experimental dt {
+    color: var(--fog-2);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+  }
+  .realtime-experimental dd {
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+  @media (max-width: 980px) {
+    .realtime-grid {
+      grid-template-columns: repeat(2, minmax(160px, 1fr));
+    }
+    .realtime-exercise-select {
+      min-width: 160px;
+    }
+  }
+  @media (max-width: 620px) {
+    .realtime-panel {
+      margin: 0.75rem 0.75rem 0;
+    }
+    .realtime-header,
+    .realtime-actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .realtime-grid,
+    .realtime-experimental dl {
+      grid-template-columns: 1fr;
+    }
+  }
+  /* — Benchmark dashboard (#benchmark-view, dev-only; benchmarks.ts). The
+     charts are canvases drawn by bench-charts.ts. — */
+  .bench-dashboard {
+    max-width: 1200px;
+    min-height: calc(100vh - 4rem);
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  .bench-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .bench-header h2 {
+    color: var(--chalk);
+    font-size: 1.1rem;
+    font-weight: 400;
+  }
+  .bench-tabs {
+    display: flex;
+    margin-left: 0.5rem;
+  }
+  .bench-tab {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-right: none;
+    background: transparent;
+    color: var(--fog-2);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .bench-tab:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .bench-tab:last-child {
+    border-right: 1px solid var(--line);
+    border-radius: 0 4px 4px 0;
+  }
+  .bench-tab:hover {
+    color: var(--chalk);
+  }
+  .bench-tab.active {
+    border-color: var(--amber-fill);
+    background: var(--raise);
+    color: var(--amber-ink);
+  }
+  .bench-tab.active + .bench-tab {
+    border-left-color: var(--amber-fill);
+  }
+  .bench-filters {
+    display: flex;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+  .bench-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--fog-2);
+    font-size: 0.78rem;
+  }
+  .bench-card {
+    padding: 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--raise);
+  }
+  .bench-chart-card {
+    margin-bottom: 1rem;
+  }
+  .bench-description {
+    margin: 0.25rem 0 0.75rem;
+    color: var(--fog-2);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .bench-meta-item {
+    display: inline-block;
+    margin-right: 1.25rem;
+  }
+  .bench-meta-item strong {
+    color: var(--fog-2);
+    font-weight: 400;
+  }
+  .bench-chart-wrap {
+    position: relative;
+    height: 280px;
+  }
+  .bench-chart-wrap-sm {
+    height: 200px;
+  }
+  /* Chart.js sizes the canvas inline; the wrapper decides its size. */
+  .bench-chart-wrap canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .bench-empty {
+    padding: 3rem 1rem;
+    color: var(--fog-2);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .bench-empty code {
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    background: var(--raise);
+    font-size: 0.8rem;
+  }
+  .bench-table-wrap {
+    margin-top: 0.75rem;
+    overflow-x: auto;
+  }
+  .bench-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  .bench-table th,
+  .bench-table td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .bench-table th {
+    color: var(--fog-2);
+    font-size: 0.72rem;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .bench-table tbody tr:hover {
+    background: var(--ink);
+  }
+  .bench-row-link {
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .bench-table tbody .bench-row-link:hover {
+    background: color-mix(in srgb, var(--amber-fill) 8%, transparent);
+  }
+  .bench-run-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    color: var(--fog);
+    font-size: 0.8rem;
+  }
+  .bench-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .bench-badge-pass {
+    background: color-mix(in srgb, var(--mint) 15%, transparent);
+    color: var(--mint-ink);
+  }
+  .bench-badge-fail {
+    background: color-mix(in srgb, var(--rust) 15%, transparent);
+    color: var(--rust);
+  }
+  .bench-badge-warn {
+    background: color-mix(in srgb, var(--amber-fill) 15%, transparent);
+    color: var(--amber-ink);
+  }
+  /* benchmarks.ts composes these names at runtime ('bench-class-' + a
+     classification label), so a search for a class name will not find its use.
+     The classification colours are the ones Studio uses (COLORS in
+     studio/summary.ts); the token set has no matching tokens. */
+  .bench-class-masculine {
+    color: #4a90d9;
+  }
+  .bench-class-androgynous {
+    color: #e6c04a;
+  }
+  .bench-class-feminine {
+    color: #d94a8c;
+  }
+  .bench-metric-pass {
+    color: var(--mint-ink);
+  }
+  .bench-metric-warn {
+    color: var(--amber-ink);
+  }
+  .bench-metric-fail {
+    color: var(--rust);
+    font-weight: 600;
+  }
+  .bench-metric-expected {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--fog-2);
+    font-size: 0.68rem;
+  }
+  .bench-drilldown-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 900px) {
+    .bench-header {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .bench-filters {
+      margin-left: 0;
+    }
+    .bench-chart-wrap {
+      height: 220px;
+    }
+    .bench-drilldown-controls {
+      flex-direction: column;
+    }
+  }
   /* — Studio status region (studio/status-region.ts): docks under the rail so
      progress, errors and Cancel stay on screen while the page scrolls — */
   .studio-status {

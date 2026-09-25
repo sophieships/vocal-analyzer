@@ -19,9 +19,8 @@ summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
   ordered layout (`DEFAULT_HOME_LAYOUT`, or the saved
   `preferences.layout.home`). The Customize edit mode is built from the pure
   reducers in `descriptors.ts`.
-- The **Analyze** dashboard's realtime panel and the benchmark view are still
-  legacy markup styled by the unmigrated `app.css`. Removing `app.css` waits
-  on those two migrating.
+- The legacy `app.css` still carries the top rail, the loading bar and some
+  older unlayered rules. Removing it is the last step of the migration.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters; the `injectSvg` helper (`studio/summary.ts`) parses SVG
   with `DOMParser` instead of `innerHTML`.
@@ -49,9 +48,8 @@ hardcode hex values in JS or component CSS.
   **synchronously in `<head>`** to set `data-theme` from `localStorage` (or
   the OS `prefers-color-scheme`) **before first paint**, so there's no flash.
   `theme.toggle()` in `web/app/theme.ts` flips it; the header toggle calls it.
-- The legacy `#benchmark-view` is pinned dark via scoped token
-  re-declarations (it predates full theming); every other surface, Studio
-  included, follows the toggle.
+- Every surface follows the toggle. Canvas charts cannot use `var()`, so
+  they read the tokens when they draw and draw again on `va-theme-change`.
 
 ## Component classes
 
