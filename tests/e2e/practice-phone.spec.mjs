@@ -72,3 +72,50 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
 });
+
+test('Tab moves through Practice in the order the controls appear on screen', async ({ page }) => {
+  await page.goto(`${server.url}#practice`);
+  const exercise = page.getByRole('combobox', { name: 'Exercise' });
+  await expect(exercise).toBeVisible();
+  await exercise.focus();
+  // Each control Tab reaches in the Practice view, until focus leaves it.
+  const reached = [];
+  for (let press = 0; press < 60; press += 1) {
+    const inView = await page.evaluate(() => {
+      const control = document.activeElement;
+      if (!control.closest('#practice-view')) return false;
+      control.dataset.tabStop = String(document.querySelectorAll('[data-tab-stop]').length);
+      return true;
+    });
+    if (!inView) break;
+    reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
+    await page.keyboard.press('Tab');
+  }
+  expect(reached).toEqual(expect.arrayContaining(['About the Live pitch gauge', 'Pitch', 'Blind']));
+  // Measured with the page at the top, where the sticky bar is where it scrolls from. Each control
+  // is on the row of the one before it and to its right, or on a lower row.
+  const outOfOrder = await page.evaluate(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const stops = [...document.querySelectorAll('[data-tab-stop]')]
+      .sort((a, b) => Number(a.dataset.tabStop) - Number(b.dataset.tabStop))
+      .map(node => ({ name: node.getAttribute('aria-label') ?? node.textContent.trim(), box: node.getBoundingClientRect() }));
+    const problems = [];
+    for (let index = 1; index < stops.length; index += 1) {
+      const [before, after] = [stops[index - 1], stops[index]];
+      const sameRow = after.box.top < before.box.bottom && before.box.top < after.box.bottom;
+      if (sameRow ? after.box.left < before.box.left : after.box.top < before.box.top) problems.push(`${after.name} after ${before.name}`);
+    }
+    return problems;
+  });
+  expect(outOfOrder).toEqual([]);
+});
+
+test('a picker keeps focus when the window turns wider than a phone and back', async ({ page }) => {
+  await page.goto(`${server.url}#practice`);
+  const guide = page.getByRole('button', { name: 'Guide', exact: true });
+  await guide.focus();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(guide).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(guide).toBeFocused();
+});

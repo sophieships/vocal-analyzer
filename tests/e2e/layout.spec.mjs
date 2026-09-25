@@ -75,12 +75,39 @@ test('at phone width the rail fits one row without scrolling the page sideways',
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
 });
 
+test('the page follows the text size set in the browser', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium lets a test change the default text size');
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
+  await page.goto('/#home');
+  const home = page.locator('header.va-rail nav').getByRole('link', { name: 'Home', exact: true });
+  // The rail's links are 0.9rem.
+  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(18);
+});
+
+// A larger text size widens the full rail, so it compacts at wider windows too (#721).
+test('at tablet width and 125% text the rail shows every control without scrolling', async ({ page }) => {
+  for (const width of [700, 768]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/#home');
+    await page.addStyleTag({ content: ':root { font-size: 125% !important; }' });
+    const rail = page.locator('header.va-rail');
+    const inner = rail.locator('.va-rail-inner');
+    expect(await inner.evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
+    for (const name of ['Customize', 'Toggle light or dark theme']) {
+      const { x, width: controlWidth } = await rail.getByRole('button', { name }).boundingBox();
+      expect(x + controlWidth, `${name} at ${width} px`).toBeLessThanOrEqual(width);
+    }
+  }
+});
+
 // At phone width the rail scrolls sideways, so it clips its content at its scrollport. The bar
 // under the current route must be drawn inside it, or the route is not marked (#474).
 test('at phone width the current route indicator is drawn inside the rail', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
-  for (const [hash, name] of [['#home', 'Home'], ['#analyze', 'Studio'], ['#practice', 'Practice']]) {
+  for (const [hash, name] of [['#home', 'Home'], ['#analyze', 'Studio'], ['#practice', 'Practice']]) for (const textSize of [100, 125]) {
     await page.goto(`/${hash}`);
+    await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
     const link = page.locator('header.va-rail nav').getByRole('link', { name, exact: true });
     await expect(link).toHaveClass(/\bactive\b/);
     const { indicatorBottom, scrollportBottom } = await link.evaluate(anchor => {
@@ -91,7 +118,7 @@ test('at phone width the current route indicator is drawn inside the rail', asyn
         scrollportBottom: scroller.getBoundingClientRect().top + scroller.clientHeight,
       };
     });
-    expect(indicatorBottom, name).toBeLessThanOrEqual(scrollportBottom);
+    expect(indicatorBottom, `${name} at ${textSize}% text`).toBeLessThanOrEqual(scrollportBottom);
   }
 });
 
@@ -162,13 +189,13 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
 });
 
 // Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
-// running and at its recap, and Settings, at 375 and 390 px in both themes, with Home and
-// Practice also at 125% text size. In each state:
+// running and at its recap, and Settings, at 375 and 390 px in both themes, with every route but
+// the Studio library also at 125% text size. In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
-//   the element under its own centre rather than a sticky bar (the rail's controls at 100% text
-//   only, see below);
+//   the element under its own centre rather than a sticky bar;
 // - the sticky bars stack from the top of the viewport without gaps or overlap;
+// - no control reaches into the side padding of the page's <main>;
 // - no text is cut off by its own box or by an ancestor that hides overflow;
 // - Tab reaches every visible control.
 // A failure lists every problem of the test by text size and element.
@@ -181,10 +208,12 @@ test.describe('phone layout of every route', () => {
 
   const HEIGHTS = { 375: 667, 390: 844 };
 
-  const rail = page => {
+  // At 125% text the rail drops its Home mark to fit a phone; the Home link beside it leads to the
+  // same place.
+  const rail = (page, textSize) => {
     const header = page.locator('header.va-rail');
     return [
-      ['rail Home mark', header.getByRole('link', { name: 'Vocal Analyzer — Home' })],
+      ...(textSize === 100 ? [['rail Home mark', header.getByRole('link', { name: 'Vocal Analyzer — Home' })]] : []),
       ...['Home', 'Studio', 'Practice', 'Settings'].map(name => [`rail ${name}`, header.getByRole('link', { name, exact: true })]),
       ['rail theme toggle', header.getByRole('button', { name: 'Toggle light or dark theme' })],
     ];
@@ -234,7 +263,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Studio report',
-      textSizes: [100],
+      textSizes: [100, 125],
       async open(page) {
         await page.goto(`${server.url}#analyze/take-3`);
         const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
@@ -294,7 +323,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Settings',
-      textSizes: [100],
+      textSizes: [100, 125],
       async open(page) {
         await page.goto(`${server.url}#settings`);
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
@@ -362,6 +391,20 @@ test.describe('phone layout of every route', () => {
       if (Math.abs(box.top - edge) > 1) problems.push(`${name(node)} is stuck at ${Math.round(box.top)} px, not at ${Math.round(edge)} px under ${above}`);
       edge = box.bottom;
       above = name(node);
+    }
+
+    // Controls that reach into the side padding of the page's <main>, the gutter every block keeps.
+    for (const main of document.body.querySelectorAll('main')) {
+      if (!visible(main)) continue;
+      const box = main.getBoundingClientRect();
+      const style = getComputedStyle(main);
+      const left = box.left + parseFloat(style.paddingLeft);
+      const right = box.right - parseFloat(style.paddingRight);
+      for (const control of main.querySelectorAll('a[href], button, input:not([type="hidden"]), select, summary')) {
+        if (!visible(control)) continue;
+        const { left: start, right: end, width } = control.getBoundingClientRect();
+        if (width > 1 && (start < left - 1 || end > right + 1)) problems.push(`${name(control)} spans ${Math.round(start)} to ${Math.round(end)} px, outside the ${Math.round(left)} to ${Math.round(right)} px gutter`);
+      }
     }
 
     // Text that its own box or an ancestor that hides overflow cuts off. Visually hidden text
@@ -439,10 +482,7 @@ test.describe('phone layout of every route', () => {
             for (const textSize of route.textSizes) {
               if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
               const at = `${textSize}% text:`;
-              // At 125% text the compact rail is wider than a phone, scrolls sideways inside itself
-              // and hides the theme toggle, so its controls are checked at 100% only.
-              const actions = textSize === 100 ? [...rail(page), ...route.actions(page)] : route.actions(page);
-              for (const [label, action] of actions) {
+              for (const [label, action] of [...rail(page, textSize), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }

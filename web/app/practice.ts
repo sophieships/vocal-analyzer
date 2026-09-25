@@ -15,6 +15,7 @@ import { home } from './home';
 import { studioLibrary } from './studio/studio-library';
 import { jobEvents } from './job-events';
 import { jobProgressText } from './studio/status-region';
+import { phoneLayout } from './phone-layout';
 import type { LayoutBlock } from './application/generated';
 
 type Exercise = Contracts['ExerciseLibrary']['items'][number];
@@ -84,6 +85,7 @@ interface PracticeUI {
   blindCard: HTMLDivElement;
   cueText: HTMLParagraphElement;
   cueCard: HTMLDivElement;
+  gaugeControls: HTMLDivElement;
   gaugePanel: HTMLDivElement;
   retentionNote: HTMLSpanElement;
   savedNoteText: HTMLSpanElement;
@@ -98,6 +100,8 @@ interface PracticeUI {
   freePracticeLink: HTMLButtonElement;
   stepper: HTMLSpanElement;
   sessionControls: HTMLSpanElement;
+  practiceSetup: HTMLDivElement;
+  practiceTransport: HTMLDivElement;
   bar: HTMLDivElement;
   sessionContext: HTMLParagraphElement;
   resTargetLabel: HTMLDivElement;
@@ -841,6 +845,23 @@ function stopIcon() {
   return svg;
 }
 
+// Phones show the guided-session controls on a row under Start/Stop and the
+// gauge and feedback pickers under the gauges. Both move in the DOM, not by
+// CSS `order`, so Tab follows the order on screen (#721).
+// Moving a node drops focus from a control inside it, so the control that had
+// focus gets it back.
+function placeForLayout() {
+  var focused = document.activeElement;
+  if (phoneLayout && phoneLayout.matches) {
+    ui.practiceTransport.after(ui.sessionControls);
+    ui.gaugePanel.appendChild(ui.gaugeControls);
+  } else {
+    ui.practiceSetup.appendChild(ui.sessionControls);
+    ui.gaugePanel.insertBefore(ui.gaugeControls, ui.gaugeZone);
+  }
+  if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
+}
+
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
   // One button starts and stops a take, so it never moves; its text (and
@@ -981,14 +1002,16 @@ function build() {
     // Gauge choice is per-surface customization: persisted as the ring
     // block's fields in preferences.layout.practice (additive, catalog-
     // validated), so it survives reloads like any layout edit.
-    el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
+    ui.gaugeControls = el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
       el("p", { class: "kicker", text: "Live gauges" }),
       el("div", { class: "flex items-center gap-3 flex-wrap", children: [
         ui.gaugePicker,
         // The two segmented controls sat unlabeled side by side — nothing
         // said which one fades the gauges (prototype labels it "Feedback").
-        // Label and control share a wrapper so they wrap onto a line together.
-        el("div", { class: "flex items-center gap-3", children: [
+        // Label and control share a wrapper so they wrap onto a line together;
+        // where that line is too narrow (a phone at large text) the control
+        // wraps under its label.
+        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
           el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
           ui.feedbackControl,
         ] }),
@@ -1076,8 +1099,8 @@ function build() {
   ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
     el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
       el("span", { class: "kicker shrink-0", text: "Live practice" }),
-      el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
-      el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
+      ui.practiceSetup = el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
+      ui.practiceTransport = el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
         el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
           ui.liveDot,
           ui.status,
@@ -1088,6 +1111,8 @@ function build() {
     ] }),
   ] });
   view.appendChild(ui.bar);
+  placeForLayout();
+  if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
 
   main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
     el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [

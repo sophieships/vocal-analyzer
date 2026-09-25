@@ -27,6 +27,7 @@ import {startAnalysisWithinCap} from '../application/audio-length';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
+import {phoneLayout} from '../phone-layout';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -82,8 +83,6 @@ const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const emptyState = element<HTMLElement>('empty-state');
 const dashboard = element<HTMLElement>('dashboard');
-// Studio's phone layout, the sm breakpoint in app.css; jsdom has no matchMedia.
-const phoneLayout = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 639px)') : null;
 // The library page's scroll position when a row or Compare opened `arg`'s report, and the one
 // Back restores.
 let libraryReturn: {arg: string; scrollY: number} | null = null;
@@ -1135,7 +1134,7 @@ function showEmptyState(visible: boolean, sessionId: string | null = null) {
 }
 
 /**
- * Below the sm breakpoint Studio is two pages (#677), and app.css hides the one not shown.
+ * Below the sm breakpoint Studio is two pages (#677), and input.css hides the one not shown.
  * Returning to the library restores its scroll position from before the row was opened and
  * focuses `sessionId`'s row.
  */
