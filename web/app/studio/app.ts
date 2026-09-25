@@ -1148,14 +1148,16 @@ function setStudioPage(page: 'library' | 'report', sessionId: string | null = nu
     returnScrollY = null;
     return;
   }
+  // The page changes under the reader, so the scroll jumps: a smooth scroll (from a page-wide
+  // scroll-behavior) would still run when the new page shows and take the reader's first scroll.
   if (page === 'report') {
     returnScrollY = opened ? opened.scrollY : null;
-    window.scrollTo(0, 0);
+    window.scrollTo({top: 0, behavior: 'instant'});
     // The opened row is hidden now; move focus to Back.
     if (opened && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
     return;
   }
-  window.scrollTo(0, returnScrollY ?? 0);
+  window.scrollTo({top: returnScrollY ?? 0, behavior: 'instant'});
   if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: returnScrollY !== null});
   returnScrollY = null;
 }
