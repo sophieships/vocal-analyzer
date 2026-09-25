@@ -54,3 +54,27 @@ reports a method mismatch as a warning and still applies every tolerance check, 
 method change that moves a value past tolerance fails until the baseline is reblessed.
 Review scientific drift before generating and blessing
 new versioned baselines. Normalization preserves method metadata.
+
+## Chunked CPPS
+
+Recordings with more than 5,000 CPPS frames (10 s) compute CPPS a chunk of frames at a
+time instead of from one whole-recording cepstrogram, so its memory no longer grows
+with duration. This refactor preserves the estimator, so `cpps_db` keeps its version.
+The frame count and first frame time are Praat's, computed from the original sound as
+"To PowerCepstrogram" computes them. The 10 kHz resample and the pre-emphasis are
+Praat's own, so every window reads the samples of the whole-recording analysis.
+Chunks overlap by more frames than the 10 ms time smoothing reaches. Shorter
+recordings still use Praat's whole-recording analysis unchanged.
+
+When the resample has an even sample count, every window start falls halfway between
+two samples. Praat's whole-recording choice is then decided per frame by
+floating-point rounding, and the choice differs between builds: native arm64 fuses the
+frame-time multiply-add, while WebAssembly and x86-64 do not. Chunks always take the
+later sample, the direction of Praat's rounding rule. This tie resolution changes
+values only below stored precision and is an implementation detail. It never needs a
+version bump.
+
+`python -m benchmarks.cpps_parity` is the parity gate for changes to this computation.
+It runs the chunked computation on every recording, at the production chunk size and a
+small one. Each recording must match Praat's frame count and first frame time, and its
+mean per-frame CPP must be within 0.005 dB of Praat's.
