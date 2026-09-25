@@ -276,7 +276,7 @@ function build() {
   var main = el("main", { class: "va-settings max-w-[1040px] mx-auto px-6" });
 
   main.appendChild(el("section", { class: "reveal pt-9 pb-2", children: [
-    el("a", { class: "text-xs nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
+    el("a", { class: "nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
     el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
     el("p", { class: "text-fog mt-1.5", text:
       "Most changes apply across Studio, Practice, and Home when you press Save below. "
@@ -360,7 +360,7 @@ function build() {
     spellcheck: "false", placeholder: "Paste your access key",
     "aria-label": "Remote access key" },
     on: { change: function (e) { onAuthKeyChange(this.value); } } });
-  ui.authStatus = el("div", { class: "set-help mt-1", text: "" });
+  ui.authStatus = el("div", { class: "set-help", text: "" });
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("p", { class: "kicker mb-2", text: "Remote access" }),
     settingRow("Access key",
@@ -479,7 +479,7 @@ function setReferenceStatus(message: string, isError = false) {
 
 function renderReferences(references: Contracts["ReferenceList"]["references"]) {
   referenceUi.list.replaceChildren(...references.filter(ref => ref && typeof ref.name === "string" && ref.name)
-    .map(ref => el("li", { class: "set-row items-center", children: [
+    .map(ref => el("li", { class: "set-row", children: [
       el("span", { class: "set-label min-w-0 truncate", text: ref.name }),
       el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Delete",
         attrs: { type: "button", "aria-label": "Delete " + ref.name }, on: { click: () => deleteReference(ref.name) } }),

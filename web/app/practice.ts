@@ -1148,25 +1148,25 @@ function build() {
           el("div", { class: "grid grid-cols-2", children: [
             el("div", { class: "score-cell pr-4", children: [
               ui.timeInTargetText,
-              ui.timeInTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "time in pitch band" }),
+              ui.timeInTargetLabel = el("div", { class: "kicker mt-1.5", text: "time in pitch band" }),
             ] }),
             el("div", { class: "score-cell pl-4", children: [
               ui.inTargetPctText,
-              ui.inTargetLabel = el("div", { class: "text-[.6rem] kicker mt-1.5", text: "pitch in the target band" }),
+              ui.inTargetLabel = el("div", { class: "kicker mt-1.5", text: "pitch in the target band" }),
             ] }),
           ] }),
         ] }),
         el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
           scoreCell("duration", ui.durationText),
           el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "text-[.6rem] kicker", text: "voiced" }),
+            el("div", { class: "kicker", text: "voiced" }),
             el("div", { class: "mt-1.5", children: [
               ui.voicedText,
               el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
             ] }),
           ] }),
           el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "text-[.6rem] kicker", text: "input" }),
+            el("div", { class: "kicker", text: "input" }),
             ui.levelBar,
             ui.clipText,
           ] }),
@@ -1479,7 +1479,7 @@ function renderExerciseContour() {
 
 function scoreCell(label: string, valueNode: HTMLElement) {
   return el("div", { class: "score-cell px-4", children: [
-    el("div", { class: "text-[.6rem] kicker", text: label }),
+    el("div", { class: "kicker", text: label }),
     el("div", { class: "mt-1.5 text-sm font-600", children: [valueNode] }),
   ] });
 }
@@ -2113,7 +2113,7 @@ function finishSession() {
   stats.forEach(function (pair) {
       ui.summaryStats.appendChild(el("div", { children: [
         el("div", { class: "mono text-2xl font-600", text: pair[1] }),
-        el("div", { class: "text-[.6rem] kicker justify-center mt-1.5", text: pair[0] }),
+        el("div", { class: "kicker justify-center mt-1.5", text: pair[0] }),
       ] }));
     });
   // Delta vs the user's recent average for this exercise (loaded practice
