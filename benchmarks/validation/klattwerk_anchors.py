@@ -29,6 +29,7 @@ class KlattwerkFormantAnchor:
     bandwidths_hz: tuple[float, ...]
     safe_domain: bool
     tags: tuple[str, ...]
+    seed: int | None = None
 
 
 def require_klattwerk() -> None:
@@ -82,7 +83,9 @@ def build_spec(anchor: KlattwerkFormantAnchor) -> dict[str, object]:
             "sample_rate_hz": 48000,
             "duration_s": 1.2,
             "source_oversample_factor": 8,
-            "seed": int.from_bytes(hashlib.sha256(anchor.entry_id.encode()).digest()[:4]),
+            "seed": anchor.seed
+            if anchor.seed is not None
+            else int.from_bytes(hashlib.sha256(anchor.entry_id.encode()).digest()[:4]),
             "headroom_policy": "error",
             "output_gain_db": -12.0,
         },
@@ -147,7 +150,12 @@ def is_entry_materialized(path: Path) -> bool:
 
 
 def materialize_entry(
-    spec: ArchiveSpec, entry: CorpusEntry, destination: Path, *, force: bool = False
+    spec: ArchiveSpec,
+    entry: CorpusEntry,
+    destination: Path,
+    *,
+    force: bool = False,
+    anchor: KlattwerkFormantAnchor | None = None,
 ) -> None:
     """Render the reference float WAV and retain its complete input and hashes."""
     require_klattwerk()
@@ -157,7 +165,10 @@ def materialize_entry(
 
     if spec.format != "klattwerk_anchors":
         raise ValueError(f"Unsupported klattwerk format: {spec.format}")
-    anchor = next((a for a in anchors() if f"{a.entry_id}.wav" == entry.source_name), None)
+    if anchor is None:
+        anchor = next((a for a in anchors() if f"{a.entry_id}.wav" == entry.source_name), None)
+    elif entry.source_name != f"{anchor.entry_id}.wav":
+        raise ValueError("Registered anchor and entry identity disagree")
     if anchor is None:
         raise FileNotFoundError(f"Undeclared klattwerk fixture {entry.source_name!r}")
     reference = reference_source(anchor)
