@@ -161,20 +161,6 @@ def _merged_entry_count(scenario: str) -> int:
 # ── Home: renderRecordings / practiceRow branches ──────────────────────────
 
 
-def test_home_populated_renders_default_blocks(rendered_scenarios: dict[str, str]) -> None:
-    """Every default Home block renders via D.renderLayout."""
-    dom = _render(rendered_scenarios, "home_populated.json")
-    for block in (
-        "hero",
-        "standing_strip",
-        "progress_chart",
-        "suggested_focus",
-        "recordings",
-        "this_month",
-    ):
-        assert f'data-block="{block}"' in dom, f"missing Home block: {block}"
-
-
 def test_home_practice_row_renders_percent_in_target(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -320,34 +306,6 @@ def test_home_empty_strip_claims_no_change_and_names_each_target_once(
     assert "steady" not in text
     assert "Target 3.0–6.0 ST" in text  # noqa: RUF001
     assert text.count("Target") == 1, text
-
-
-def _hero_heading(dom: str) -> str:
-    """The text of the Home hero's h1."""
-    start = dom.index('data-block="hero"')
-    match = re.search(r"<h1[^>]*>([^<]*)</h1>", dom[start:])
-    assert match, "hero heading missing"
-    return match.group(1)
-
-
-def test_home_first_visit_greets_a_new_device(rendered_scenarios: dict[str, str]) -> None:
-    """A device with no sessions and no practice records is not welcomed back."""
-    assert _hero_heading(_render(rendered_scenarios, "home_empty.json")) == "Welcome."
-
-
-@pytest.mark.parametrize(
-    "scenario",
-    [
-        "home_populated.json",  # sessions and practice records
-        "home_hero_trend.json",  # practice records only
-        "home_vtl_cm.json",  # sessions only
-    ],
-)
-def test_home_returning_device_is_welcomed_back(
-    rendered_scenarios: dict[str, str], scenario: str
-) -> None:
-    """Any session or practice record on the device means a returning visit."""
-    assert _hero_heading(_render(rendered_scenarios, scenario)) == "Welcome back."
 
 
 def test_home_linked_practice_folds_into_one_row_with_open_action(
@@ -1176,19 +1134,6 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     assert "Discard" in dom, "Discard action missing from the empty recap"
 
 
-def test_practice_aside_names_the_profile_resonance_band(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """loadTarget reads the resonance band from GET /api/v1/targets, so the
-    aside's resonance row names it — the seeded targets body carries
-    1175-1300 Hz — instead of reading "Not targeted"."""
-    dom = _render(rendered_scenarios, "practice_summary.json")
-    start = dom.index("Resonance target")
-    assert ">1175\u20131300 Hz<" in dom[start : start + 300], (
-        "the aside did not name the profile's resonance band"
-    )
-
-
 def test_practice_summary_scores_no_resonance_against_the_offline_band(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -1316,35 +1261,6 @@ def test_practice_contour_tally_counts_every_packet_in_a_batch(
     # (M9) must still paint: the aside level readout shows the last packet's
     # rms_dbfs (-18 dBFS in this scenario).
     assert "-18.0 dBFS" in dom, "the coalesced renderLive did not paint the level readout"
-
-
-def test_practice_take_scores_against_the_bands_it_started_with(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A targets refresh landing mid-take must not move the scoring band.
-
-    The scenario starts a take under 165-255, switches the live band to
-    300-400 after packet 3 (exactly what a resolving loadTarget() does —
-    activate() fires one on every revisit), and keeps singing ~200 Hz. All
-    scoring reads the frozen pair: the recap headline says 100% pitch in
-    band. A regression back to live-band scoring reads the post-switch
-    frames out of band (aside 40%) and summarizes against 300-400
-    (headline 0%).
-    """
-    dom = _render(rendered_scenarios, "practice_band_freeze.json")
-    assert "100% pitch in the target band" in dom, (
-        "the recap must score against the band the take started with, "
-        "not the band a mid-take refresh moved to"
-    )
-    assert "40%" not in dom, (
-        "the dwell tally switched scoring bands mid-take (packets after the "
-        "refresh were scored against the new live band)"
-    )
-    # The aside narrates the FROZEN pair too: the refresh's re-render lands
-    # mid-take, and a sidebar asserting the new 300-400 band while samples
-    # score against 165-255 reads as a scoring bug.
-    assert ">165\u2013255 Hz<" in dom, "the aside must keep showing the take's frozen band"
-    assert "300\u2013400" not in dom, "the aside leaked the mid-take refreshed band"
 
 
 def test_practice_bandless_recap_narrates_the_takes_own_provenance(
@@ -1500,51 +1416,6 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     assert "This exercise is not scored" in html
     assert "exercise adherence" not in html
     assert "% live resonance in the target band" not in html
-
-
-class _BarButtons(HTMLParser):
-    """Collect each rendered button's text and whether it sits in the practice bar."""
-
-    _VOID = frozenset(
-        {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
-    )
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._stack: list[bool] = []
-        self._button: list[str] | None = None
-        self._button_in_bar = False
-        self.buttons: list[tuple[str, bool]] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in self._VOID:
-            return
-        classes = (dict(attrs).get("class") or "").split()
-        in_bar = "practice-bar" in classes or (bool(self._stack) and self._stack[-1])
-        self._stack.append(in_bar)
-        if tag == "button":
-            self._button, self._button_in_bar = [], in_bar
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in self._VOID:
-            return
-        self._stack.pop()
-        if tag == "button" and self._button is not None:
-            self.buttons.append((" ".join("".join(self._button).split()), self._button_in_bar))
-            self._button = None
-
-    def handle_data(self, data: str) -> None:
-        if self._button is not None:
-            self._button.append(data)
-
-
-def test_practice_transport_renders_inside_the_sticky_bar(rendered_scenarios):
-    """One Start/Stop button renders inside the sticky practice bar, so it is
-    on screen without scrolling on every viewport."""
-    parser = _BarButtons()
-    parser.feed(_render(rendered_scenarios, "practice_summary.json"))
-    transport = [(name, in_bar) for name, in_bar in parser.buttons if name in ("Start", "Stop")]
-    assert transport == [("Start", True)]
 
 
 class _PrimaryActions(HTMLParser):

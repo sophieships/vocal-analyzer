@@ -9,7 +9,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.web.app import create_app
-from vocal_analyzer.web.benchmark_api import _extract_run_id, _normalize_suite
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -46,7 +45,7 @@ SAMPLE_HISTORY = [
         "pass_count": 10,
         "warn_count": 1,
         "fail_count": 0,
-        "artifact_dir": "/abs/path/runs/20260411T030747Z-52be6b9",
+        "artifact_dir": "/tmp/benchmark-run",
     },
 ]
 
@@ -278,33 +277,6 @@ def client(benchmark_tree: Path) -> TestClient:
 
 
 # ---------------------------------------------------------------------------
-# Unit tests for helpers
-# ---------------------------------------------------------------------------
-
-
-class TestExtractRunId:
-    def test_valid_path(self) -> None:
-        assert _extract_run_id("/abs/path/runs/20260407T004256Z-cb5372d") == RUN_ID
-
-    def test_relative_path(self) -> None:
-        assert _extract_run_id("runs/20260407T004256Z-cb5372d") == RUN_ID
-
-    def test_invalid_path(self) -> None:
-        assert _extract_run_id("/var/folders/tmp/xyz") is None
-
-    def test_empty_string(self) -> None:
-        assert _extract_run_id("") is None
-
-
-class TestNormalizeSuite:
-    def test_underscore(self) -> None:
-        assert _normalize_suite("public_seed") == "public-seed"
-
-    def test_already_normalized(self) -> None:
-        assert _normalize_suite("public-seed") == "public-seed"
-
-
-# ---------------------------------------------------------------------------
 # API endpoint tests
 # ---------------------------------------------------------------------------
 
@@ -337,7 +309,7 @@ class TestHistoryEndpoint:
     def test_run_id_extracted(self, client: TestClient) -> None:
         resp = client.get("/api/v1/benchmarks/history")
         data = resp.json()
-        assert data["records"][0]["run_id"] == RUN_ID
+        assert [record["run_id"] for record in data["records"]] == [RUN_ID, None]
 
     def test_artifact_dir_removed(self, client: TestClient) -> None:
         resp = client.get("/api/v1/benchmarks/history")

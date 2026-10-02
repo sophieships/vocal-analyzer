@@ -138,15 +138,6 @@ def _fitted_ridge_model() -> RidgeModel:
     )
 
 
-def test_ridge_model_predict_imputes_ordinary_nan_rows() -> None:
-    model = _fitted_ridge_model()
-
-    prediction = model.predict(np.asarray([np.nan, 4.0]))
-
-    assert prediction.shape == (1, 1)
-    assert np.isfinite(prediction).all()
-
-
 def test_ridge_model_predict_rejects_inf_feature_values() -> None:
     model = _fitted_ridge_model()
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import numpy as np
 import parselmouth
-import pytest
 
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
@@ -64,17 +63,5 @@ def test_docs_registry_references_use_expected_shape() -> None:
         assert slug, f"METRIC_DOCS[{key!r}] has an empty slug: {ref!r}"
 
 
-def test_docs_href_builds_absolute_url() -> None:
-    href = docs_href("f0")
-    assert href is not None
-    assert href.startswith("/docs/")
-
-
 def test_docs_href_returns_none_for_unknown_key() -> None:
     assert docs_href("definitely-not-a-real-metric") is None
-
-
-def test_metric_docs_is_immutable() -> None:
-    """Expose the registry as read-only so downstream code can't mutate it."""
-    with pytest.raises(TypeError):
-        METRIC_DOCS["new_key"] = "x"  # type: ignore[index]

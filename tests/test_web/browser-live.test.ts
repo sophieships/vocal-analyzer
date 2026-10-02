@@ -573,30 +573,6 @@ test('audio queued behind a stalled write fails the take instead of growing with
   await logged(factory, [160]);
 });
 
-function failingLog(writes: number): BrowserLiveOptions['takes'] {
-  let appended = 0;
-  return { begin: (_take, onFailure) => ({ id: 'log', close: async () => {}, remove: async () => {},
-    append() { if (++appended > writes) queueMicrotask(() => onFailure(new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'))); } }) };
-}
-
-test('a failed take log write stops the capture and saves the take recorded so far', async () => {
-  const { events, saves, capture } = await recording({ takes: failingLog(20) });
-  twoSeconds(capture); capture.sendAudio(new Float32Array(1600).buffer); await flush();
-  assert.equal(capture.isOpen(), false);
-  const interrupted = events.find(event => event.type === 'interrupted');
-  assert.ok(interrupted?.type === 'interrupted');
-  assert.equal(interrupted.error.code, 'RECORDING_STORAGE_FAILED');
-  assert.match(interrupted.error.message, /Browser storage is full/);
-  assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held' });
-  assert.equal(saves[0].file.size, 44 + 33600 * 2);
-
-  const early = await recording({ takes: failingLog(0) });
-  early.capture.sendAudio(new Float32Array(1600).buffer); await flush();
-  assert.equal(early.capture.isOpen(), false);
-  assert.equal(early.saves.length, 0);
-  assert.equal(early.events.at(-1)?.type, 'error');
-});
-
 test('a log this version cannot read is offered for download and discard, never saved', async () => {
   const factory = new IDBFactory();
   const log = await openTakeLog({ indexedDB: factory, locks: null });

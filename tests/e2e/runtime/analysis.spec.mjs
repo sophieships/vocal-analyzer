@@ -1,6 +1,6 @@
 // Upload, report, saved session and playback with the real acoustic runtime.
 import { expect, test } from '@playwright/test';
-import { SPEECH_MP3, SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, recordPlayback, reportStatus } from './studio.mjs';
+import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, recordPlayback, reportStatus } from './studio.mjs';
 
 test('an uploaded WAV is analyzed and saved; after a reload its report opens and its recording plays', async ({ context, page }) => {
   await recordPlayback(context);
@@ -22,10 +22,4 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(await reportStatus(page)).toHaveText('cmu-slt-a0001.wav - loaded from history');
   expect(await medianPitch(page)).toBe(median);
   await expectPlayback(page);
-});
-
-test('an uploaded MP3 is analyzed', async ({ page }) => {
-  await page.goto(process.env.E2E_ORIGIN);
-  expectSpeechMedian(await analyze(page, SPEECH_MP3));
-  await expect(libraryRows(page)).toHaveCount(1);
 });

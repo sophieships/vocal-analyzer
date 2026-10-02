@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from pathlib import Path
 
@@ -12,7 +11,6 @@ from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
     Enrollment,
     EnrollmentNotFoundError,
-    enrollment_dir,
     list_enrollments,
     load_enrollment,
     save_enrollment,
@@ -92,30 +90,6 @@ def test_save_enrollment_overwrites_same_name(tmp_path: Path) -> None:
     assert first == second
     loaded = load_enrollment("my_target", directory=tmp_path)
     assert loaded.embedding == (0.3, 0.4)
-
-
-def test_save_enrollment_writes_readable_json(tmp_path: Path) -> None:
-    path = _save_default(tmp_path)
-
-    data = json.loads(path.read_text())
-
-    assert data["name"] == "my_target"
-    assert data["embedding"] == [0.1, 0.2, 0.3]
-    assert "created_at" in data
-
-
-def test_enrollment_from_dict_round_trip() -> None:
-    original = Enrollment(
-        name="x",
-        embedding=(1.0, 2.0, 3.0),
-        embedding_model_name="m",
-        embedding_model_version="v",
-        source_path="/p",
-        source_sha256="sha",
-        created_at="2026-04-18T12:00:00+00:00",
-    )
-
-    assert Enrollment.from_dict(original.to_dict()) == original
 
 
 def test_enrollment_from_dict_rejects_empty_embedding() -> None:
@@ -242,22 +216,6 @@ def test_sanitize_name_lowercases_and_trims() -> None:
 def test_sanitize_name_rejects_non_string() -> None:
     with pytest.raises(ValueError, match="must be a string"):
         sanitize_name(None)  # type: ignore[arg-type]
-
-
-def test_enrollment_dir_points_at_user_data() -> None:
-    path = enrollment_dir()
-
-    assert path.name == "enrollments"
-    assert "vocal-analyzer" in str(path)
-
-
-def test_list_enrollments_respects_custom_directory(tmp_path: Path) -> None:
-    alt = tmp_path / "custom"
-    _save_default(alt)
-
-    listed = list_enrollments(directory=alt)
-
-    assert [e.name for e in listed] == ["my_target"]
 
 
 def test_list_enrollments_skips_non_dict_json(

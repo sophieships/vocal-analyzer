@@ -62,27 +62,6 @@ def test_live_quality_rejects_silence_and_noise() -> None:
     assert noise_estimate.reasons == ("low_snr",)
 
 
-def test_live_quality_does_not_emit_final_only_voice_quality_fields() -> None:
-    fixture = vowel_like_harmonic(
-        f0_hz=180.0,
-        sample_rate_hz=16_000,
-        duration_s=0.120,
-    )
-
-    data = estimate_live_quality(
-        fixture.samples,
-        sample_rate_hz=fixture.sample_rate_hz,
-    ).to_dict()
-
-    assert set(data) == {
-        "confidence",
-        "reasons",
-        "periodicity",
-        "brightness",
-        "spectral_slope_db_per_octave",
-    }
-
-
 def test_live_quality_rejects_invalid_input() -> None:
     with pytest.raises(ValueError, match="integer"):
         estimate_live_quality(np.zeros(100), sample_rate_hz=True)

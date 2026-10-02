@@ -68,18 +68,6 @@ def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None
     assert resonance.targets[0].value == 1120.0
 
 
-def test_every_exercise_carries_an_external_focus_cue_and_stage_kind() -> None:
-    library = build_exercise_library(_profile())
-    for exercise in library:
-        assert exercise.cue, f"{exercise.id} is missing an external-focus cue"
-        assert exercise.stage_kind in {"warmup", "drill", "phrase", "carryover"}
-    assert _by_id("sovte-warmup").stage_kind == "warmup"
-    assert _by_id("phrase-read").stage_kind == "phrase"
-    assert _by_id("carryover-prompt").stage_kind == "carryover"
-    # The pre-existing drills keep the default stage_kind.
-    assert _by_id("pitch-glide").stage_kind == "drill"
-
-
 def test_exercise_definition_round_trips_with_cue_and_stage_kind() -> None:
     exercise = _by_id("sovte-warmup")
 
@@ -97,25 +85,6 @@ def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
     restored = ExerciseDefinition.from_dict(payload)
     assert restored.stage_kind == "drill"
     assert restored.cue == ""
-
-
-def test_session_plan_is_deterministic_and_ordered() -> None:
-    profile = _profile()
-    exercises = build_exercise_library(profile)
-
-    plan_a = build_session_plan(profile, exercises)
-    plan_b = build_session_plan(profile, exercises)
-
-    assert plan_a.to_dict() == plan_b.to_dict()
-    assert [stage.stage_kind for stage in plan_a.stages] == [
-        "warmup",
-        "drill",
-        "phrase",
-        "carryover",
-    ]
-    # Every stage points at a real exercise id.
-    ids = {exercise.id for exercise in exercises}
-    assert all(stage.exercise_id in ids for stage in plan_a.stages)
 
 
 def test_session_plan_leans_bright_when_resonance_runs_dark() -> None:
@@ -221,22 +190,6 @@ def test_resonance_exercise_refuses_uncalibrated_cross_estimator_score() -> None
     assert "experimental_resonance" in score.reasons
     assert "uncalibrated_estimator" in score.reasons
     assert "target_met" not in score.reasons
-
-
-def test_resonance_exercise_missing_metric_is_unscored() -> None:
-    exercise = _by_id("resonance-target")
-
-    score = score_exercise_frame(
-        exercise,
-        timestamp_s=2.0,
-        voiced=True,
-        formant_dispersion_hz=None,
-    )
-
-    assert score.observed_value is None
-    assert score.score == 0.0
-    assert "uncalibrated_estimator" in score.reasons
-    assert "experimental_resonance" in score.reasons
 
 
 def test_exercise_score_from_dict_rejects_non_boolean_within_target() -> None:

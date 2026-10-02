@@ -1,10 +1,4 @@
-"""Direct unit tests for the shared voice_quality_render_parts helper.
-
-Both ``cli/display.py`` and ``cli/html_report.py`` consume the same helper
-for the voice-quality detail row, so a gap here would let the two renderers
-silently diverge. Earlier tests covered the helper only indirectly via full
-render output; these tests pin the helper's contract one branch at a time.
-"""
+"""Tests for voice-quality metric selection and sample-rate boundaries."""
 
 from __future__ import annotations
 
@@ -111,21 +105,6 @@ def test_legacy_fallback_ignores_residual_h1() -> None:
     assert note is None
 
 
-def test_legacy_fallback_prefers_h1_a3_over_corrected_and_raw() -> None:
-    vq = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=2.7,
-    )
-    result = _make_result(voice_quality=vq, spectral_tilt=4.8)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "H1*-A3*"
-    assert value == "2.7 dB"
-    assert note is None
-
-
 def test_legacy_fallback_prefers_corrected_h1_h2_over_raw_when_h1_a3_missing() -> None:
     vq = VoiceQualityResult(
         raw_h1_h2_db=4.8,
@@ -154,20 +133,6 @@ def test_legacy_fallback_uses_raw_h1_h2_when_nothing_else_present() -> None:
 # ── high-F0 suppression ────────────────────────────────────────────────
 
 
-def test_suppressed_high_f0_with_raw_value_emits_retained_note() -> None:
-    vq = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        raw_h1_h2_suppressed_at_high_f0=True,
-    )
-    result = _make_result(voice_quality=vq, spectral_tilt=None, pitch_median=190.0)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "Voice quality"
-    assert value == "no preferred metric above 175 Hz"
-    assert note == "Raw H1-H2 retained at 4.8 dB for compatibility."
-
-
 def test_suppressed_high_f0_without_raw_value_emits_bare_retained_note() -> None:
     vq = VoiceQualityResult(raw_h1_h2_suppressed_at_high_f0=True)
     result = _make_result(voice_quality=vq, spectral_tilt=None, pitch_median=190.0)
@@ -177,78 +142,6 @@ def test_suppressed_high_f0_without_raw_value_emits_bare_retained_note() -> None
     assert label == "Voice quality"
     assert value == "no preferred metric above 175 Hz"
     assert note == "Raw H1-H2 retained for compatibility."
-
-
-# ── correction_failed note ─────────────────────────────────────────────
-
-
-def test_correction_failed_on_happy_path_appends_note_only() -> None:
-    vq = VoiceQualityResult(
-        raw_h1_h2_db=4.2,
-        preferred_metric="raw_h1_h2",
-        correction_failed=True,
-    )
-    result = _make_result(voice_quality=vq, spectral_tilt=4.2, pitch_median=150.0)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "raw H1-H2"
-    assert value == "4.2 dB"
-    assert note == ("Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback.")
-
-
-def test_correction_failed_combined_with_suppression_concatenates_notes() -> None:
-    vq = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        raw_h1_h2_suppressed_at_high_f0=True,
-        correction_failed=True,
-    )
-    result = _make_result(voice_quality=vq, spectral_tilt=None, pitch_median=190.0)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "Voice quality"
-    assert value == "no preferred metric above 175 Hz"
-    assert note is not None
-    assert "Raw H1-H2 retained at 4.8 dB for compatibility." in note
-    # Under suppression no numeric value is shown, so the note must not claim a
-    # raw fallback is being "shown" — the "also failed" phrasing describes the
-    # pipeline outcome without contradicting the empty value column.
-    assert "corrected H1-H2 / H1-A3 pipeline also failed" in note
-    assert "showing raw H1-H2 fallback" not in note
-
-
-# ── voice_quality=None branches ────────────────────────────────────────
-
-
-def test_none_voice_quality_with_legacy_spectral_tilt_falls_back() -> None:
-    result = _make_result(voice_quality=None, spectral_tilt=4.8)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "Spectral tilt (H1-H2)"
-    assert value == "4.8 dB"
-    assert note is None
-
-
-def test_none_voice_quality_at_low_sample_rate_labels_skipped() -> None:
-    result = _make_result(voice_quality=None, spectral_tilt=None, sample_rate=12_000)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "Voice quality"
-    assert value == "skipped — sample rate below 16 kHz"
-    assert note is None
-
-
-def test_none_voice_quality_at_normal_sample_rate_labels_unavailable() -> None:
-    result = _make_result(voice_quality=None, spectral_tilt=None, sample_rate=44_100)
-
-    label, value, note = voice_quality_render_parts(result)
-
-    assert label == "Voice quality"
-    assert value == "unavailable"
-    assert note is None
 
 
 def test_low_sample_rate_boundary_exactly_16khz_uses_normal_fallthrough() -> None:

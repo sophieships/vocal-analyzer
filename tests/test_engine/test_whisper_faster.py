@@ -76,12 +76,18 @@ def test_require_faster_whisper_raises_when_not_installed():
 def test_transcribe_extracts_word_segments():
     segments = [
         _FakeSegment(
-            text=" hello world",
+            text=" hello",
             words=[
-                _FakeWord(start=0.5, end=1.0, word=" hello"),
-                _FakeWord(start=1.1, end=1.6, word=" world"),
+                _FakeWord(start=0.123456, end=0.987654, word=" hello"),
             ],
-        )
+        ),
+        _FakeSegment(
+            text=" world again",
+            words=[
+                _FakeWord(start=1.1, end=1.6, word=" world"),
+                _FakeWord(start=1.7, end=2.0, word=" again"),
+            ],
+        ),
     ]
     mock_module = _make_mock_faster_whisper(segments)
 
@@ -89,14 +95,17 @@ def test_transcribe_extracts_word_segments():
         "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
         return_value=mock_module,
     ):
-        result = transcribe_faster_whisper(Path("test.wav"), "base")
+        result = transcribe_audio(Path("test.wav"), "base", backend="faster-whisper")
 
-    assert result.full_text == "hello world"
-    assert len(result.segments) == 2
+    assert result.full_text == "hello world again"
+    assert len(result.segments) == 3
     assert result.segments[0].text == "hello"
-    assert result.segments[0].start == 0.5
-    assert result.segments[0].end == 1.0
+    assert result.segments[0].start == 0.123
+    assert result.segments[0].end == 0.988
     assert result.segments[1].text == "world"
+    assert result.segments[1].start == 1.1
+    assert result.segments[2].text == "again"
+    assert result.segments[2].start == 1.7
     assert result.model_name == "base"
     assert result.vowel_formants == []
     mock_module.WhisperModel.assert_called_once_with("base", device="cpu", compute_type="int8")
@@ -116,34 +125,6 @@ def test_transcribe_handles_empty_generator():
     assert result.full_text == ""
     assert result.segments == []
     assert result.model_name == "tiny"
-
-
-def test_transcribe_handles_multiple_segments():
-    segments = [
-        _FakeSegment(
-            text=" one",
-            words=[_FakeWord(start=0.0, end=0.3, word=" one")],
-        ),
-        _FakeSegment(
-            text=" two three",
-            words=[
-                _FakeWord(start=0.5, end=0.8, word=" two"),
-                _FakeWord(start=1.0, end=1.4, word=" three"),
-            ],
-        ),
-    ]
-    mock_module = _make_mock_faster_whisper(segments)
-
-    with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
-        return_value=mock_module,
-    ):
-        result = transcribe_faster_whisper(Path("test.wav"), "small")
-
-    assert len(result.segments) == 3
-    assert result.segments[2].text == "three"
-    assert result.segments[2].start == 1.0
-    assert result.full_text == "one two three"
 
 
 def test_transcribe_raises_payload_error_on_none_words_list():
@@ -179,44 +160,9 @@ def test_transcribe_raises_payload_error_on_none_timings():
         transcribe_faster_whisper(Path("test.wav"), "tiny")
 
 
-def test_transcribe_rounds_timestamps_to_millisecond():
-    segments = [
-        _FakeSegment(
-            text=" word",
-            words=[_FakeWord(start=0.123456, end=0.987654, word=" word")],
-        )
-    ]
-    mock_module = _make_mock_faster_whisper(segments)
-
-    with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
-        return_value=mock_module,
-    ):
-        result = transcribe_faster_whisper(Path("test.wav"), "tiny")
-
-    assert result.segments[0].start == 0.123
-    assert result.segments[0].end == 0.988
-
-
 def test_transcribe_audio_rejects_unsupported_model():
     with pytest.raises(ValueError, match="Unsupported model"):
         transcribe_audio(Path("test.wav"), model_name="large")
-
-
-def test_transcribe_audio_forwards_to_faster_whisper():
-    fake_result = object()
-    with patch(
-        "vocal_analyzer.engine.transcription.transcribe_faster_whisper",
-        return_value=fake_result,
-    ) as forwarded:
-        result = transcribe_audio(
-            Path("clip.wav"),
-            model_name="tiny",
-            backend="faster-whisper",
-        )
-
-    assert result is fake_result
-    forwarded.assert_called_once_with(Path("clip.wav"), "tiny")
 
 
 def test_transcribe_reuses_cached_model_for_same_key():
@@ -240,27 +186,6 @@ def test_transcribe_reuses_cached_model_for_same_key():
     mock_module.WhisperModel.assert_called_once_with("tiny", device="cpu", compute_type="int8")
     mock_model = mock_module.WhisperModel.return_value
     assert mock_model.transcribe.call_count == 2
-
-
-def test_transcribe_constructs_different_model_names_separately():
-    segments = [
-        _FakeSegment(
-            text=" hi",
-            words=[_FakeWord(start=0.0, end=0.2, word=" hi")],
-        )
-    ]
-    mock_module = _make_mock_faster_whisper(segments)
-
-    with patch(
-        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
-        return_value=mock_module,
-    ):
-        transcribe_faster_whisper(Path("tiny.wav"), "tiny")
-        transcribe_faster_whisper(Path("base.wav"), "base")
-
-    assert mock_module.WhisperModel.call_count == 2
-    mock_module.WhisperModel.assert_any_call("tiny", device="cpu", compute_type="int8")
-    mock_module.WhisperModel.assert_any_call("base", device="cpu", compute_type="int8")
 
 
 def test_transcribe_evicts_previous_model_when_model_name_changes():

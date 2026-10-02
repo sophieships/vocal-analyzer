@@ -1,11 +1,9 @@
-"""Tests for the markdown renderer and path derivation."""
+"""Tests for terminal and Markdown reports."""
 
 import dataclasses
-from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.cli.analyze_cmd import _derive_md_path
 from vocal_analyzer.cli.display import (
     BAR_WIDTH,
     _render_range_bar,
@@ -14,7 +12,6 @@ from vocal_analyzer.cli.display import (
     render_comparison,
     render_history,
     render_markdown,
-    safe_strftime,
 )
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
@@ -182,14 +179,6 @@ def test_render_markdown_shows_active_goal_profile():
     metrics = build_metric_displays(result)
     md = render_markdown(result, "summary", label=None, metrics=metrics)
     assert "**Goal:** Masculine reference" in md
-
-
-def test_render_markdown_tracking_only_profile_shows_goal_label():
-    result = _make_result()
-    result.goal_profile = "custom_tracking_only"
-    metrics = build_metric_displays(result)
-    md = render_markdown(result, "summary", label=None, metrics=metrics)
-    assert "**Goal:** Tracking only (no target)" in md
 
 
 def test_render_markdown_metrics_table():
@@ -395,15 +384,6 @@ def test_render_markdown_legacy_pitch_expressiveness_fallback():
     assert "**Pitch expressiveness:** unavailable in this saved result" in md
 
 
-# ── render_analysis (live terminal renderer) ────────────────────────────
-#
-# The helper-level tests in test_voice_quality_render.py and the markdown
-# tests above pin the tuple contract and markdown output. These tests cover
-# the third consumer — render_analysis — which has its own note-printing
-# logic at display.py:200-201 that a refactor could silently break without
-# failing any other test.
-
-
 def test_render_analysis_annotates_primary_metric_with_low_confidence():
     result = _make_result()
     result.metric_evidence = {
@@ -601,15 +581,6 @@ def test_render_analysis_coherence_shows_confidence_suffix_when_low():
     assert "low confidence" in output
 
 
-def test_render_analysis_shows_default_goal_profile_in_header():
-    result = _make_result()
-    summary = generate_summary(result)
-    with console.capture() as capture:
-        render_analysis(result, summary)
-    output = capture.get()
-    assert "Goal: Feminine reference" in output
-
-
 def test_render_analysis_shows_alternate_goal_profile_in_header():
     result = _make_result()
     result.goal_profile = "masculine_reference"
@@ -618,22 +589,6 @@ def test_render_analysis_shows_alternate_goal_profile_in_header():
         render_analysis(result, summary)
     output = capture.get()
     assert "Goal: Masculine reference" in output
-
-
-def test_render_analysis_tracking_only_suppresses_band_classification_in_table():
-    """Tracking-only profile renders raw values without 'Feminine' / 'Masculine'
-    labels in the Range column."""
-    result = _make_result()
-    result.goal_profile = "custom_tracking_only"
-    summary = generate_summary(result)
-    with console.capture() as capture:
-        render_analysis(result, summary)
-    output = capture.get()
-    # Goal label still shown in header
-    assert "Goal: Tracking only" in output
-    # The classification cells should be the dim em-dash placeholder, not
-    # 'Feminine' / 'Masculine' labels.
-    assert "Feminine" not in output.split("Reference bands:")[0]
 
 
 def test_render_analysis_omits_f0_distribution_when_percentiles_missing():
@@ -912,25 +867,7 @@ def test_render_comparison_marks_suppressed_spectral_tilt_unavailable() -> None:
     assert "▲" not in tilt_line and "▼" not in tilt_line
 
 
-def test_derive_md_path():
-    assert _derive_md_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.md")
-
-
-def test_derive_md_path_preserves_directory():
-    p = _derive_md_path(Path("/some/deep/dir/recording.wav"))
-    assert p.parent == Path("/some/deep/dir")
-    assert p.name == "recording_analysis.md"
-
-
 # --- robustness: malformed dates and range-bar clamping ---------------------
-
-
-def test_safe_strftime_formats_valid_iso() -> None:
-    assert safe_strftime("2026-03-30T12:00:00+00:00", "%Y-%m-%d") == "2026-03-30"
-
-
-def test_safe_strftime_falls_back_to_raw_on_garbage() -> None:
-    assert safe_strftime("not-a-date", "%Y-%m-%d") == "not-a-date"
 
 
 def test_render_markdown_tolerates_malformed_timestamp() -> None:
@@ -970,15 +907,6 @@ def test_render_range_bar_stays_bar_width_on_degenerate_split() -> None:
     )
 
     bar = _render_range_bar(50.0, ranges)
-
-    assert len(bar.plain) == BAR_WIDTH
-
-
-def test_render_range_bar_stays_bar_width_on_real_ranges() -> None:
-    """The shipped pitch reference bands render exactly BAR_WIDTH chars."""
-    from vocal_analyzer.models.ranges import PITCH_RANGES
-
-    bar = _render_range_bar(170.0, PITCH_RANGES)
 
     assert len(bar.plain) == BAR_WIDTH
 

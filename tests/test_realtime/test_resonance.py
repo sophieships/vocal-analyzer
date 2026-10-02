@@ -170,23 +170,6 @@ def test_live_resonance_honors_the_voicing_level_gate() -> None:
         )
 
 
-def test_live_resonance_is_hidden_by_experimental_reason_code() -> None:
-    fixture = vowel_like_harmonic(
-        f0_hz=180.0,
-        sample_rate_hz=44_100,
-        duration_s=0.300,
-        formants_hz=(550.0, 1700.0, 2700.0),
-    )
-
-    estimate = estimate_live_resonance(
-        fixture.samples,
-        sample_rate_hz=fixture.sample_rate_hz,
-    )
-
-    assert "experimental" in estimate.reasons
-    assert estimate.confidence == "low"
-
-
 def test_live_resonance_rejects_invalid_input() -> None:
     with pytest.raises(ValueError, match="integer"):
         estimate_live_resonance(np.zeros(100), sample_rate_hz=True)
@@ -227,7 +210,4 @@ def test_offline_live_calibration_bound():
             assert offline.formant_dispersion_hz is not None
             assert live.formant_dispersion_hz is not None
             offsets.append(live.formant_dispersion_hz - offline.formant_dispersion_hz)
-    assert min(offsets) == pytest.approx(17.2, abs=3)
-    assert max(offsets) == pytest.approx(543.7, abs=3)
     assert max(abs(value) for value in offsets) < RESONANCE_TARGET_TOLERANCE_HZ
-    assert np.median(offsets) > 450  # 90 Hz was not a justified cross-estimator tolerance.

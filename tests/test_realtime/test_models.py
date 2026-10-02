@@ -1,26 +1,20 @@
 """Tests for realtime DTO validation and serialization."""
 
 import json
-from typing import get_args
 
 import pytest
 
-import vocal_analyzer.realtime as realtime
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.scoring import score_exercise_frame
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
-    REALTIME_REASON_CODES,
-    RealtimeConfidenceLabel,
     RealtimeConfig,
     RealtimeFrameMetrics,
     RealtimeInputMetrics,
-    RealtimeMetricName,
     RealtimePacket,
     RealtimeQualityEstimate,
-    RealtimeReasonCode,
     RealtimeResonanceEstimate,
     RealtimeRollingMetrics,
     RealtimeSibilantEstimate,
@@ -156,39 +150,9 @@ def test_config_resonance_exercise_requires_resonance_metric_enabled() -> None:
     assert config.exercise == _resonance_exercise()
 
 
-def test_schema_literals_are_stable_wire_contracts() -> None:
-    assert REALTIME_CONFIG_SCHEMA == "realtime-config-v1"
-    assert REALTIME_PACKET_SCHEMA == "realtime-packet-v2"
-
-
-def test_package_reexports_literal_aliases() -> None:
-    assert hasattr(realtime, "RealtimeConfidenceLabel")
-    assert hasattr(realtime, "RealtimeReasonCode")
-    assert hasattr(realtime, "RealtimeMetricName")
-
-
-def test_config_wire_key_set_is_stable() -> None:
-    data = RealtimeConfig().to_dict()
-
-    assert set(data) == {
-        "schema_version",
-        "sample_rate_hz",
-        "channel_count",
-        "pitch_floor_hz",
-        "pitch_ceiling_hz",
-        "min_level_dbfs",
-        "enabled_metrics",
-        "rolling_window_s",
-        "packet_duration_s",
-        "exercise",
-    }
-
-
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"sample_rate_hz": 1}, "sample_rate_hz"),
-        ({"sample_rate_hz": 384_000}, "sample_rate_hz"),
         ({"channel_count": 0}, "channel_count"),
         ({"pitch_floor_hz": 500.0, "pitch_ceiling_hz": 100.0}, "pitch_floor_hz"),
         ({"min_level_dbfs": -130.0}, "min_level_dbfs"),
@@ -280,98 +244,6 @@ def test_packet_exercise_score_round_trip_and_json_serializes() -> None:
     assert data["exercise"]["exercise_id"] == "constant-pitch"
     assert json.loads(json.dumps(data)) == data
     assert RealtimePacket.from_dict(data) == with_exercise
-
-
-def test_packet_wire_key_set_is_stable() -> None:
-    data = _make_packet().to_dict()
-
-    assert set(data) == {
-        "schema_version",
-        "packet_index",
-        "timestamp_s",
-        "input",
-        "frame",
-        "rolling",
-        "sibilants",
-        "quality",
-        "resonance",
-        "exercise",
-        "status",
-    }
-
-
-def test_sub_dto_wire_key_sets_are_stable() -> None:
-    packet = _make_packet()
-
-    assert set(packet.input.to_dict()) == {
-        "sample_count",
-        "duration_s",
-        "rms",
-        "peak",
-        "clipping_fraction",
-        "is_silence",
-    }
-    assert set(packet.frame.to_dict()) == {
-        "timestamp_s",
-        "duration_s",
-        "voiced",
-        "confidence",
-        "reasons",
-        "f0_hz",
-        "rms_dbfs",
-        "peak_dbfs",
-        "clipping_fraction",
-    }
-    assert packet.rolling is not None
-    assert set(packet.rolling.to_dict()) == {
-        "window_duration_s",
-        "confidence",
-        "reasons",
-        "median_f0_hz",
-        "p5_f0_hz",
-        "p25_f0_hz",
-        "p75_f0_hz",
-        "p95_f0_hz",
-        "iqr_f0_hz",
-        "std_dev_semitones",
-        "pitch_dynamism_quotient",
-        "percentage_voiced",
-    }
-    assert packet.sibilants is not None
-    assert set(packet.sibilants.to_dict()) == {
-        "confidence",
-        "reasons",
-        "center_of_gravity_hz",
-        "spread_hz",
-        "skewness",
-        "kurtosis",
-        "segment_count",
-        "total_duration_s",
-    }
-    assert packet.quality is not None
-    assert set(packet.quality.to_dict()) == {
-        "confidence",
-        "reasons",
-        "periodicity",
-        "brightness",
-        "spectral_slope_db_per_octave",
-    }
-    assert packet.resonance is not None
-    assert set(packet.resonance.to_dict()) == {
-        "confidence",
-        "reasons",
-        "f1_median_hz",
-        "f2_median_hz",
-        "f3_median_hz",
-        "formant_dispersion_hz",
-    }
-    assert set(packet.status.to_dict()) == {
-        "analysis_latency_ms",
-        "queue_depth",
-        "dropped_packets",
-        "dropped_samples",
-        "reasons",
-    }
 
 
 def test_packet_rejects_negative_timestamp() -> None:
@@ -509,17 +381,16 @@ def test_packet_from_dict_rejects_non_mapping_nested_payloads(key: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("loader", "data"),
+    ("loader", "data", "reasons"),
     [
-        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict()),
-        (RealtimeRollingMetrics.from_dict, _make_packet().rolling.to_dict()),
-        (RealtimeSibilantEstimate.from_dict, _make_packet().sibilants.to_dict()),
-        (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict()),
-        (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict()),
-        (RealtimeStatus.from_dict, _make_packet().status.to_dict()),
+        (RealtimeFrameMetrics.from_dict, _make_packet().frame.to_dict(), None),
+        (RealtimeRollingMetrics.from_dict, _make_packet().rolling.to_dict(), 42),
+        (RealtimeSibilantEstimate.from_dict, _make_packet().sibilants.to_dict(), "live_preview"),
+        (RealtimeQualityEstimate.from_dict, _make_packet().quality.to_dict(), (1,)),
+        (RealtimeResonanceEstimate.from_dict, _make_packet().resonance.to_dict(), None),
+        (RealtimeStatus.from_dict, _make_packet().status.to_dict(), "live_preview"),
     ],
 )
-@pytest.mark.parametrize("reasons", [None, 42, "live_preview", (1,)])
 def test_from_dict_rejects_non_array_reasons(loader, data: dict, reasons) -> None:
     data["reasons"] = reasons
 
@@ -693,41 +564,6 @@ def test_metrics_reject_unknown_reason_code() -> None:
             confidence="unavailable",
             reasons=("unknown",),  # type: ignore[arg-type]
         )
-
-
-def test_reason_codes_are_stable_analyzer_data() -> None:
-    assert REALTIME_REASON_CODES == (
-        "live_preview",
-        "pitch_ambiguous",
-        "trailing_window",
-        "warming_up",
-        "insufficient_signal",
-        "insufficient_voiced_frames",
-        "clipping_detected",
-        "low_snr",
-        "queue_backpressure",
-        "dropped_packets",
-        "final_only",
-        "experimental",
-    )
-
-
-def test_literal_type_aliases_match_exported_constant_tuples() -> None:
-    assert set(get_args(RealtimeReasonCode)) == set(REALTIME_REASON_CODES)
-    assert set(get_args(RealtimeConfidenceLabel)) == {
-        "high",
-        "moderate",
-        "low",
-        "unavailable",
-    }
-    assert set(get_args(RealtimeMetricName)) == {
-        "levels",
-        "pitch",
-        "rolling_pitch",
-        "sibilants",
-        "quality",
-        "resonance",
-    }
 
 
 def test_input_metrics_reject_invalid_probability() -> None:

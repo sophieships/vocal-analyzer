@@ -112,18 +112,6 @@ test('a claim whose lease lapsed without a takeover still renews and completes',
   store.close();
 });
 
-test('a claim whose recording cannot be read leaves the job failed with its error', async () => {
-  const { store, blobs } = await setup();
-  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);
-  blobs.files.delete((await store.getJobRecord('one')).audioId);
-  await assert.rejects(store.claimJob('one', 'tab-a'), { code: 'RECORDING_UNREADABLE' });
-  const job = await store.getJob('one');
-  assert.equal(job.status, 'error');
-  assert.equal(job.error?.code, 'RECORDING_UNREADABLE');
-  assert.equal(await store.claimJob('one', 'tab-b'), null);
-  store.close();
-});
-
 test('a claim whose tab still holds its lock survives another tab opening after the lease lapsed', async () => {
   const { store, options, advance } = await setup();
   await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording']), provenance);

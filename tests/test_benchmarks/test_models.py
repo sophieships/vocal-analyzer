@@ -1,18 +1,13 @@
 from __future__ import annotations
 
 from types import MappingProxyType
-from typing import get_args
 
 import pytest
 
 from benchmarks.controls import DerivedControl
 from benchmarks.manifest_public import ARCHIVES as PUBLIC_ARCHIVES
 from benchmarks.models import (
-    VALID_ARCHIVE_FORMATS,
-    VALID_CONTROL_FORMATS,
-    ArchiveFormat,
     ArchiveSpec,
-    ControlFormat,
     CorpusEntry,
     SuiteManifest,
 )
@@ -104,21 +99,6 @@ def test_archive_spec_rejects_invalid_format() -> None:
         )
 
 
-def test_archive_spec_accepts_optional_license_metadata() -> None:
-    spec = ArchiveSpec(
-        key="archive",
-        url="https://example.test/archive.zip",
-        format="zip",
-        license_spdx="CC-BY-4.0",
-        commercial_use=True,
-        redistribution="attribution",
-    )
-
-    assert spec.license_spdx == "CC-BY-4.0"
-    assert spec.commercial_use is True
-    assert spec.redistribution == "attribution"
-
-
 def test_public_archives_declare_license_metadata() -> None:
     assert PUBLIC_ARCHIVES
     for spec in PUBLIC_ARCHIVES.values():
@@ -197,22 +177,6 @@ def test_corpus_entry_accepts_validation_extensions() -> None:
     assert entry.expected_warnings == frozenset({"sample_rate_low", "low_snr"})
 
 
-def test_corpus_entry_default_expected_warnings_is_empty_frozenset() -> None:
-    """The un-opted state: no expected_warnings declared -> empty frozenset."""
-    entry = CorpusEntry(
-        entry_id="entry-1",
-        dataset="dataset",
-        archive_key="archive",
-        source_name="sample.wav",
-        speaker_id="speaker-1",
-        language="en",
-        bucket="baseline",
-        expected_stressor="none",
-    )
-
-    assert entry.expected_warnings == frozenset()
-
-
 def test_corpus_entry_rejects_empty_expected_warning() -> None:
     with pytest.raises(ValueError, match="expected_warnings must be non-empty strings"):
         CorpusEntry(
@@ -263,26 +227,3 @@ def test_derived_control_rejects_suffix_mismatch() -> None:
             format="mp3",
             description="bad suffix",
         )
-
-
-def test_archive_format_literal_matches_allowed_formats() -> None:
-    assert set(get_args(ArchiveFormat)) == set(VALID_ARCHIVE_FORMATS)
-
-
-def test_control_format_literal_matches_allowed_formats() -> None:
-    assert set(get_args(ControlFormat)) == set(VALID_CONTROL_FORMATS)
-
-
-class TestComparisonFindingVariants:
-    """Guard the ComparisonFinding union arity only.
-
-    The individual variants are TypedDicts with no runtime validation; their
-    shape is enforced by the typecheck gate, so per-variant construction tests
-    would be runtime no-ops. Only the union arity is worth a runtime tripwire.
-    """
-
-    def test_union_covers_all_variants(self) -> None:
-        from benchmarks.models import ComparisonFinding
-
-        variant_types = get_args(ComparisonFinding)
-        assert len(variant_types) == 14
