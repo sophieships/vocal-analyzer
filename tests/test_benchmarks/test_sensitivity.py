@@ -16,7 +16,6 @@ import pytest
 
 from benchmarks.sensitivity_report import pair_metrics, summarize
 from benchmarks.validation.klattwerk_anchors import anchors, build_spec
-from benchmarks.validation.klattwerk_reference import ordered_assignments, peak_diagnostics
 
 
 def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_path: Path) -> None:
@@ -61,6 +60,9 @@ def test_family_seed_preserves_source_while_scaling_all_sections() -> None:
 
 
 def test_peaks_use_plateau_midpoint_and_absolute_half_power_crossings() -> None:
+    pytest.importorskip("scipy")
+    from benchmarks.validation.klattwerk_reference import peak_diagnostics
+
     frequency = np.arange(50.0, 120.0, 10.0)
     level = np.array([-10.0, -4.0, 0.0, 0.0, -4.0, -1.0, 0.0])
     (peak,) = peak_diagnostics(frequency, level)
@@ -74,6 +76,9 @@ def test_peaks_use_plateau_midpoint_and_absolute_half_power_crossings() -> None:
 
 
 def test_assignments_keep_cardinalities_and_exact_ties_without_relabeling() -> None:
+    pytest.importorskip("scipy")
+    from benchmarks.validation.klattwerk_reference import ordered_assignments
+
     poles = [500.0, 1500.0, 2500.0, 3500.0, 4500.0]
     result = ordered_assignments(poles, poles)["cardinalities"]
     assert result["1"]["margin_hz"] == 0
