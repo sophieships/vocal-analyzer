@@ -263,7 +263,7 @@ bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling se
 
 .PHONY: bench-repeatability
 bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
-	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json
+	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
 
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
