@@ -470,7 +470,8 @@ def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
     return numeric_metric(row.get("result"), path) is not None
 
 
-def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+def comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+    """Resolve suite-specific criteria shared by comparisons and validation reports."""
     manifest = get_suite_manifest(suite_name)
     tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
     if suite_name == "klattwerk-anchors":
@@ -857,7 +858,7 @@ def compare_to_baseline(
     failures: list[ComparisonFinding] = []
     warnings: list[ComparisonFinding] = []
     info: list[ComparisonFinding] = []
-    tolerances = _comparison_tolerances(resolved_suite)
+    tolerances = comparison_tolerances(resolved_suite)
 
     for row in current_rows:
         for finding in _expected_warning_findings(row):

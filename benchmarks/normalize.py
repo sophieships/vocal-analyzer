@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import parselmouth
 from benchmarks.download import materialize_manifest
 from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
+from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 from benchmarks.validation import ptdb_tug, synthetic_formants
 
@@ -33,9 +35,26 @@ def normalize_entry(
     """Convert a raw file to mono 44.1 kHz WAV for deterministic analysis."""
     ensure_layout()
     destination = normalized_path(manifest, entry)
+    anchor_provenance = None
+    if entry.dataset == "klattwerk_anchors":
+        anchor_provenance = json.loads(synthetic_formants.provenance_path(raw_path).read_text())
+        normalization = {
+            "raw_sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+            "sample_rate_hz": TARGET_SAMPLE_RATE,
+            "peak": TARGET_PEAK,
+        }
+        sidecar = synthetic_formants.provenance_path(destination)
+        if destination.exists() and sidecar.exists() and not force:
+            previous = json.loads(sidecar.read_text())
+            previous_normalization = previous.pop("normalization", None)
+            if previous == anchor_provenance and previous_normalization == {
+                **normalization,
+                "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+            }:
+                return destination
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
-    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "klattwerk_anchors"}:
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
         _copy_synthetic_sidecars(raw_path, destination)
     if destination.exists() and not force and entry.dataset != "klattwerk_anchors":
         return destination
@@ -52,8 +71,19 @@ def normalize_entry(
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
-    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "klattwerk_anchors"}:
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
         _copy_synthetic_sidecars(raw_path, destination)
+    if anchor_provenance is not None:
+        write_json(
+            synthetic_formants.provenance_path(destination),
+            {
+                **anchor_provenance,
+                "normalization": {
+                    **normalization,
+                    "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+                },
+            },
+        )
     return destination
 
 
