@@ -880,6 +880,15 @@ class SuiteManifest:
     def archive(self, key: str) -> ArchiveSpec:
         return self.archives[key]
 
+    def __reduce__(self) -> tuple:
+        return type(self), (
+            self.name,
+            self.version,
+            dict(self.archives),
+            self.entries,
+            dict(self.metric_tolerances),
+        )
+
     def by_bucket(self, bucket: str) -> tuple[CorpusEntry, ...]:
         return tuple(entry for entry in self.entries if entry.bucket == bucket)
 

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +14,28 @@ import pytest
 from benchmarks.sensitivity_report import pair_metrics
 from benchmarks.validation.klattwerk_anchors import anchors, build_spec
 from benchmarks.validation.klattwerk_reference import ordered_assignments, peak_diagnostics
+
+
+def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_path: Path) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from benchmarks.manifest_klattwerk_anchors import build_manifest
+    from benchmarks.sensitivity import measure_row
+
+    row = {
+        "entry_id": "missing-saved-input",
+        "population": "existing-anchor",
+        "raw_path": str(tmp_path / "absent.wav"),
+    }
+    worker = partial(measure_row, output=tmp_path, manifest=build_manifest(), filters={})
+    with ProcessPoolExecutor(
+        max_workers=1, mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
+        (result,) = pool.map(worker, [row])
+
+    assert result["entry_id"] == row["entry_id"]
+    assert result["failures"]["saved_input"]["error_type"] == "FileNotFoundError"
+    assert result["qualification"] == {}
+    assert (tmp_path / "rows" / row["entry_id"] / "row.json").is_file()
 
 
 def test_family_seed_preserves_source_while_scaling_all_sections() -> None:
