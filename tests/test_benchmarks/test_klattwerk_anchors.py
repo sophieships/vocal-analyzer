@@ -145,5 +145,7 @@ def test_f4_remains_unchecked_in_comparison_and_validation_report() -> None:
     assert f4["measured_count"] == f4["unchecked_count"] == 2
     assert f4["pass_count"] == f4["fail_count"] == 0
     for row in rows:
-        failures, warnings = expected_value_findings(row, comparison_tolerances("klattwerk-anchors"))
+        failures, warnings = expected_value_findings(
+            row, comparison_tolerances("klattwerk-anchors")
+        )
         assert [finding["metric"] for finding in failures + warnings] == ["formants.f1_median"]
