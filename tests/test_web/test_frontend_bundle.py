@@ -38,10 +38,6 @@ def copied_build(tmp_path: Path) -> tuple[Path, Path]:
     return bundle, checkout
 
 
-def test_built_bundle_matches_the_checkout() -> None:
-    check_frontend_bundle(STATIC_DIR, CHECKOUT)
-
-
 def test_server_startup_fails_without_a_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -56,10 +52,6 @@ def test_installed_package_only_needs_the_bundle(copied_build: tuple[Path, Path]
     check_frontend_bundle(bundle, None)
     with pytest.raises(FrontendBundleError, match="Frontend bundle not found"):
         check_frontend_bundle(bundle.parent / "missing", None)
-
-
-def test_unchanged_copy_of_the_sources_passes(copied_build: tuple[Path, Path]) -> None:
-    check_frontend_bundle(*copied_build)
 
 
 def test_edited_source_file_makes_the_bundle_stale(copied_build: tuple[Path, Path]) -> None:

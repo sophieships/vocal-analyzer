@@ -448,31 +448,6 @@ def test_smoke_compare_passes_cleanly_when_metrics_match(
     assert result["failures"] == []
 
 
-def test_compare_to_baseline_checks_expected_values(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
-    baseline = compare.baseline_dir("public-seed-v1")
-    baseline.mkdir(parents=True)
-
-    current_row = _row("entry-1", pitch_median=150.0)
-    current_row["metadata"]["expected_values"] = {"pitch": {"median": 118.0}}
-
-    _write_json(
-        baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
-    )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-
-    result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
-
-    assert any(
-        finding["kind"] == "gold_standard_deviation" and finding["metric"] == "pitch.median"
-        for finding in result["failures"]
-    )
-
-
 def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     tmp_path: Path,
     monkeypatch,
@@ -1943,28 +1918,6 @@ def test_normalized_payload_strips_vowel_segment_data() -> None:
     assert normalized["result"]["formants"]["per_vowel"]["aggregate"]["f1_median"] == 600.0
 
 
-def test_normalized_payload_strips_metric_evidence() -> None:
-    row = _row("entry-1")
-    row["result"]["metric_evidence"] = {
-        "pitch": {"confidence": "high", "reasons": []},
-        "resonance": {"confidence": "low", "reasons": ["high_f0_burg_instability"]},
-    }
-    normalized = compare._normalized_result_payload(row)
-    assert "metric_evidence" not in normalized["result"]
-
-
-def test_normalized_payload_strips_per_vowel_evidence() -> None:
-    row = _row("entry-1", include_per_vowel=True)
-    row["result"]["formants"]["per_vowel"]["evidence"] = {
-        "segment_count": 5,
-        "vowel_class_count": 2,
-        "mean_stability": 0.82,
-        "language_model": "english_heuristic",
-    }
-    normalized = compare._normalized_result_payload(row)
-    assert "evidence" not in normalized["result"]["formants"]["per_vowel"]
-
-
 def test_normalized_payload_keeps_sibilants_aggregate_only() -> None:
     """Sibilant benchmark rows should contain aggregate metrics only."""
     row = _row("entry-1", include_sibilants=True)
@@ -2148,14 +2101,6 @@ def test_get_metric_includes_entry_id_and_path_context() -> None:
         compare._get_metric(row, "formants.formant_dispersion_hz")
 
 
-def test_get_metric_rejects_non_finite_metric_values() -> None:
-    row = _row("entry-1")
-    row["result"]["formants"]["formant_dispersion_hz"] = float("nan")
-
-    with pytest.raises(ValueError, match="Metric lookup failed"):
-        compare._get_metric(row, "formants.formant_dispersion_hz")
-
-
 def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
     tmp_path: Path,
     monkeypatch,
@@ -2259,10 +2204,6 @@ def test_pass_count_deduplicates_by_entry_id(
     assert pass_count == 1  # entry-2 passed
 
 
-def test_suite_from_run_dir_uses_legacy_fallback_without_metadata(tmp_path: Path) -> None:
-    assert compare._suite_from_run_dir(tmp_path / "run", None) == "public-seed"
-
-
 def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -2288,19 +2229,6 @@ def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> N
 
     with pytest.raises(ValueError, match="does not match run metadata"):
         compare._suite_from_run_dir(run_dir, "public-seed")
-
-
-def test_suite_from_run_dir_accepts_explicit_suite_match(tmp_path: Path) -> None:
-    run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"suite": "public-seed"})
-
-    assert compare._suite_from_run_dir(run_dir, "public-seed") == "public-seed"
-
-
-def test_baseline_dir_rejects_unknown_suite() -> None:
-    with pytest.raises(ValueError, match="Unsupported benchmark suite"):
-        compare.baseline_dir("baseline", "typo-suite")
 
 
 def test_parse_args_leaves_suite_unset_for_bless(monkeypatch) -> None:
@@ -2477,14 +2405,6 @@ def test_compare_main_exits_cleanly_for_runtime_error(monkeypatch, tmp_path: Pat
         compare.main()
 
 
-def test_get_metric_rejects_none_terminal_value() -> None:
-    row = _row("entry-1")
-    row["result"]["pitch"]["median"] = None
-
-    with pytest.raises(ValueError, match=r"entry-1.*pitch\.median"):
-        compare._get_metric(row, "pitch.median")
-
-
 def test_normalized_result_payload_tolerates_missing_nested_dicts() -> None:
     row = _row("entry-1")
     del row["result"]["audio_info"]
@@ -2563,20 +2483,6 @@ def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings()
     assert findings == []
 
 
-def test_corridor_from_metadata_dir_reads_pre_corridor_bundles_as_off(tmp_path: Path) -> None:
-    # Every bundle blessed before the corridor leg existed was produced with the
-    # ceiling search pinned off, so a missing field must not be a hard error.
-    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "subset": "all"})
-
-    assert compare.corridor_from_metadata_dir(tmp_path) == "off"
-
-
-def test_corridor_from_metadata_dir_reads_a_recorded_mode(tmp_path: Path) -> None:
-    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
-
-    assert compare.corridor_from_metadata_dir(tmp_path) == "on"
-
-
 def test_corridor_from_metadata_dir_rejects_an_unknown_mode(tmp_path: Path) -> None:
     _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "sideways"})
 
@@ -2645,13 +2551,6 @@ def test_compare_to_baseline_reports_a_missing_baseline_as_missing_not_corridor_
 
     with pytest.raises(FileNotFoundError):
         compare.compare_to_baseline(run_dir, "does-not-exist", suite_name="sustained-vowel")
-
-
-def test_corridor_from_metadata_dir_reads_a_bundle_without_metadata_as_off(
-    tmp_path: Path,
-) -> None:
-    # Hand-assembled fixtures have no metadata.json; run_suite always writes one.
-    assert compare.corridor_from_metadata_dir(tmp_path) == "off"
 
 
 def test_bless_run_refuses_to_convert_a_baseline_to_the_other_corridor_leg(

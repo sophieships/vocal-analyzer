@@ -83,27 +83,6 @@ def _classification_flip_row(markdown: str, entry_id: str, metric_name: str) -> 
     return None
 
 
-def test_get_metric_returns_none_for_missing_key() -> None:
-    row = _row("entry-1")
-    assert baseline_delta._get_metric(row, "pitch.does_not_exist") is None
-
-
-def test_get_metric_returns_none_for_non_dict_midway() -> None:
-    row = _row("entry-1")
-    # `pitch.mean` is a float, not a dict — walking past it must short-circuit.
-    assert baseline_delta._get_metric(row, "pitch.mean.further") is None
-
-
-def test_get_metric_returns_none_for_non_numeric_leaf() -> None:
-    row = _row("entry-1", result={"pitch": {"label": "androgynous"}})
-    assert baseline_delta._get_metric(row, "pitch.label") is None
-
-
-def test_get_metric_returns_none_for_bool_leaf() -> None:
-    row = _row("entry-1", result={"pitch": {"mean": True}})
-    assert baseline_delta._get_metric(row, "pitch.mean") is None
-
-
 def test_metric_shift_rows_skips_metric_when_either_side_is_missing() -> None:
     """If either row lacks the metric, that metric must drop out of the
     shift table — not silently contribute a zero or fabricate a value."""

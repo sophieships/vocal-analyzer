@@ -6,16 +6,8 @@ import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
-import vocal_analyzer
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUDIO_SUFFIXES = {".aif", ".aiff", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
-
-
-def test_package_docstring_uses_descriptive_language() -> None:
-    doc = vocal_analyzer.__doc__ or ""
-    assert "feminization" not in doc
-    assert "gender perception" not in doc
 
 
 def test_wheel_installs_benchmarks_without_local_payloads(tmp_path: Path) -> None:

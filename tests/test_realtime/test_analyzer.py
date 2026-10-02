@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
-
 import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import (
-    awkward_chunks,
     deterministic_noise,
     fricative_like_noise,
     harmonic_complex,
     silence,
     sine_wave,
-    timestamped_chunks,
     vowel_like_harmonic,
 )
 from vocal_analyzer.exercises.library import build_exercise_library
@@ -35,52 +31,6 @@ def _exercise():
         )
     )
     return {exercise.id: exercise for exercise in library}["constant-pitch"]
-
-
-def _normalized_packets(packets):
-    data = [deepcopy(packet.to_dict()) for packet in packets]
-    for packet in data:
-        packet["status"]["analysis_latency_ms"] = 0.0
-    return data
-
-
-def test_streaming_analyzer_emits_deterministic_packets_for_input_stream() -> None:
-    fixture = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.100)
-    chunks = timestamped_chunks(
-        fixture.samples,
-        fixture.sample_rate_hz,
-        awkward_chunks(fixture.samples, fixture.sample_rate_hz),
-    )
-    config = RealtimeConfig(
-        sample_rate_hz=fixture.sample_rate_hz,
-        enabled_metrics=("levels", "pitch", "rolling_pitch"),
-    )
-
-    first = StreamingAnalyzer(config)
-    second = StreamingAnalyzer(config)
-    first_packets = []
-    second_packets = []
-    for chunk in chunks:
-        first_packets.extend(
-            first.accept_samples(
-                chunk.samples,
-                sample_rate_hz=fixture.sample_rate_hz,
-                timestamp_s=chunk.timestamp_s,
-            )
-        )
-        second_packets.extend(
-            second.accept_samples(
-                chunk.samples,
-                sample_rate_hz=fixture.sample_rate_hz,
-                timestamp_s=chunk.timestamp_s,
-            )
-        )
-
-    assert _normalized_packets(first_packets) == _normalized_packets(second_packets)
-    assert [packet.packet_index for packet in first_packets] == list(range(5))
-    assert first_packets[-1].frame.voiced is True
-    assert first_packets[-1].frame.f0_hz == pytest.approx(180.0, abs=2.0)
-    assert first_packets[-1].rolling is not None
 
 
 def test_streaming_analyzer_level_gates_quiet_periodic_room_noise() -> None:

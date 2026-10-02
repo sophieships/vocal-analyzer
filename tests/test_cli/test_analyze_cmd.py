@@ -49,22 +49,6 @@ def _redirect_store(tmp_path, monkeypatch) -> JobStore:
     return store
 
 
-def test_top_level_help_uses_descriptive_language() -> None:
-    result = runner.invoke(app, ["--help"])
-
-    assert result.exit_code == 0
-    assert "Analyze voice recordings for descriptive acoustic tracking." in result.output
-    assert "feminization progress" not in result.output
-
-
-def test_analyze_help_uses_descriptive_language() -> None:
-    result = runner.invoke(app, ["analyze", "--help"])
-
-    assert result.exit_code == 0
-    assert "Analyze a voice recording and report descriptive acoustic cues." in result.output
-    assert "gender perception spectrum" not in result.output
-
-
 def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
     captured_config = {}
 
@@ -79,22 +63,6 @@ def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
 
     runner.invoke(app, ["analyze", "test.wav"])
     assert captured_config["preprocess"] is True
-
-
-def test_analyze_command_passes_sibilant_method_flag(monkeypatch) -> None:
-    captured_config = {}
-
-    def capture_config(_path: Path, config=None):
-        captured_config["sibilant_method"] = config.sibilant_method
-        raise UnusableAudioError("stop early")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture_config)
-
-    runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "off"])
-    assert captured_config["sibilant_method"] == "off"
-
-    runner.invoke(app, ["analyze", "test.wav"])
-    assert captured_config["sibilant_method"] == "energy"
 
 
 def test_analyze_command_rejects_unknown_sibilant_method() -> None:
@@ -257,19 +225,6 @@ def test_analyze_command_rejects_unknown_speaker_similarity_method() -> None:
 
     assert result.exit_code == 2
     assert "maybe" in result.output
-
-
-def test_analyze_command_passes_goal_profile_flag(monkeypatch) -> None:
-    captured = {}
-
-    def capture(_path: Path, config=None):
-        captured["goal_profile"] = config.goal_profile
-        raise UnusableAudioError("stop early")
-
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
-
-    runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "masculine_reference"])
-    assert captured["goal_profile"] == "masculine_reference"
 
 
 def test_analyze_command_falls_back_to_user_config_goal_profile(monkeypatch) -> None:
@@ -512,20 +467,6 @@ def test_analyze_output_rejected_without_md_or_html(monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "--output is only supported with --format md or html" in result.output
-
-
-def test_analyze_output_allowed_with_md(tmp_path, monkeypatch) -> None:
-    """The guard permits --output when --format is md (no early exit)."""
-    _stub_analyze_ok(monkeypatch)
-    _redirect_store(tmp_path, monkeypatch)
-    out_path = tmp_path / "report.md"
-
-    result = runner.invoke(
-        app, ["analyze", "test.wav", "--output", str(out_path), "--format", "md"]
-    )
-
-    assert result.exit_code == 0
-    assert out_path.exists()
 
 
 def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:

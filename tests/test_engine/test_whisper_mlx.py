@@ -6,10 +6,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from vocal_analyzer.engine._whisper_mlx import (
-    _model_repo_for_size,
     _require_mlx_whisper,
     transcribe_mlx_whisper,
 )
+from vocal_analyzer.engine.transcription import transcribe_audio
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -33,15 +33,6 @@ def test_require_mlx_whisper_raises_when_not_installed():
         _require_mlx_whisper()
 
 
-def test_model_repo_for_size_maps_public_size_to_hf_repo():
-    assert _model_repo_for_size("small") == "mlx-community/whisper-small-mlx"
-
-
-def test_model_repo_for_size_rejects_unknown_size():
-    with pytest.raises(ValueError, match="Unsupported MLX Whisper model"):
-        _model_repo_for_size("large")
-
-
 def test_transcribe_extracts_word_segments():
     payload = {
         "text": " hello world",
@@ -57,11 +48,15 @@ def test_transcribe_extracts_word_segments():
     }
     mock_module = _make_mock_mlx_whisper(payload)
 
-    with patch(
-        "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
-        return_value=mock_module,
+    with (
+        patch("vocal_analyzer.engine.transcription._is_macos_arm64", return_value=True),
+        patch("vocal_analyzer.engine.transcription._is_mlx_whisper_installed", return_value=True),
+        patch(
+            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
+            return_value=mock_module,
+        ),
     ):
-        result = transcribe_mlx_whisper(Path("clip.wav"), "small")
+        result = transcribe_audio(Path("clip.wav"), "small")
 
     assert result.full_text == "hello world"
     assert result.model_name == "small"

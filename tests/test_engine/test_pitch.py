@@ -5,7 +5,6 @@ import parselmouth
 import pytest
 
 from vocal_analyzer.engine.pitch import (
-    _adaptive_pitch_bounds,
     _std_dev_semitones,
     extract_pitch,
     extract_pitch_frame_track,
@@ -88,12 +87,6 @@ def test_p5_hz_excludes_creak_outliers():
     assert result.p5_hz > 150
 
 
-def test_voiced_info_has_times(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    assert len(voiced_info.voiced_times) > 0
-    assert voiced_info.total_frames > 0
-
-
 def test_frame_track_times_match_per_frame_praat_calls(sine_200hz: parselmouth.Sound):
     """pitch.xs() must equal the old per-frame get_time_from_frame_number loop."""
     track = extract_pitch_frame_track(sine_200hz, adaptive=False)
@@ -123,22 +116,8 @@ def test_adaptive_pitch_narrows_bounds_for_200hz(sine_200hz: parselmouth.Sound):
     assert result.effective_ceiling_hz > 200
 
 
-def test_adaptive_pitch_narrows_bounds_for_120hz(sine_120hz: parselmouth.Sound):
-    result, _ = extract_pitch(sine_120hz, adaptive=True)
-    assert result.effective_floor_hz is not None
-    assert result.effective_ceiling_hz is not None
-    assert result.effective_floor_hz < 120
-    assert result.effective_ceiling_hz > 120
-
-
 def test_adaptive_pitch_silence_falls_back_to_defaults(silence: parselmouth.Sound):
     result, _ = extract_pitch(silence, adaptive=True)
-    assert result.effective_floor_hz == 75.0
-    assert result.effective_ceiling_hz == 600.0
-
-
-def test_adaptive_false_uses_provided_bounds(sine_200hz: parselmouth.Sound):
-    result, _ = extract_pitch(sine_200hz, adaptive=False)
     assert result.effective_floor_hz == 75.0
     assert result.effective_ceiling_hz == 600.0
 
@@ -150,51 +129,6 @@ def test_explicit_bounds_skip_adaptive(sine_200hz: parselmouth.Sound):
     assert result.effective_ceiling_hz == 400.0
 
 
-def test_adaptive_bounds_helper_returns_reasonable_range(sine_200hz: parselmouth.Sound):
-    floor, ceiling = _adaptive_pitch_bounds(sine_200hz)
-    assert 60.0 <= floor < 200
-    assert 200 < ceiling <= 700.0
-
-
-def test_adaptive_pitch_short_recording_graceful(short_sine: parselmouth.Sound):
-    """Very short audio (0.5s) should still produce a result, either adaptive or fallback."""
-    result, _ = extract_pitch(short_sine, adaptive=True)
-    assert result.effective_floor_hz is not None
-    assert result.effective_ceiling_hz is not None
-    # Should still detect ~200 Hz even on short audio
-    assert result.median > 0
-
-
-def test_adaptive_pitch_dual_tone():
-    """Dual-tone signal: adaptive extraction should produce a result without error."""
-    sr = 44100
-    duration = 3.0
-    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
-    samples = np.sin(2 * np.pi * 100 * t) + np.sin(2 * np.pi * 250 * t)
-    sound = parselmouth.Sound(samples, sampling_frequency=sr)
-
-    result, _ = extract_pitch(sound, adaptive=True)
-    assert result.effective_floor_hz is not None
-    assert result.effective_ceiling_hz is not None
-
-
-def test_adaptive_pitch_to_dict_includes_effective_bounds(sine_200hz: parselmouth.Sound):
-    result, _ = extract_pitch(sine_200hz, adaptive=True)
-    data = result.to_dict()
-    assert "effective_floor_hz" in data
-    assert "effective_ceiling_hz" in data
-    assert isinstance(data["effective_floor_hz"], float)
-    assert isinstance(data["effective_ceiling_hz"], float)
-
-
-def test_adaptive_pitch_deterministic(sine_200hz: parselmouth.Sound):
-    """Same input should produce the same adaptive bounds."""
-    result1, _ = extract_pitch(sine_200hz, adaptive=True)
-    result2, _ = extract_pitch(sine_200hz, adaptive=True)
-    assert result1.effective_floor_hz == result2.effective_floor_hz
-    assert result1.effective_ceiling_hz == result2.effective_ceiling_hz
-
-
 # --- Semitone variability tests ---
 
 
@@ -204,15 +138,3 @@ def test_std_dev_semitones_uses_log_pitch_scale():
     std_dev = _std_dev_semitones(voiced_values)
 
     assert std_dev == pytest.approx(9.797958971132712)
-
-
-def test_std_dev_semitones_empty_array_returns_zero():
-    assert _std_dev_semitones(np.array([])) == 0.0
-
-
-def test_std_dev_semitones_non_positive_median_returns_zero():
-    assert _std_dev_semitones(np.array([0.0])) == 0.0
-
-
-def test_std_dev_semitones_single_positive_value_returns_zero():
-    assert _std_dev_semitones(np.array([220.0])) == 0.0

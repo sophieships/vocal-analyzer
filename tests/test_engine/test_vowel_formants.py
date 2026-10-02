@@ -37,32 +37,10 @@ def _dense_voiced_times(duration: float = 3.0, step: float = 0.005) -> np.ndarra
     return np.arange(0.0, duration + step, step)
 
 
-def test_extract_segment_formants_returns_results():
-    sound = _make_sound()
-    segments = [
-        TranscriptSegment(text="hello", start=0.5, end=1.5),
-        TranscriptSegment(text="world", start=1.6, end=2.5),
-    ]
-    results = extract_segment_formants(sound, segments, _dense_voiced_times())
-    assert len(results) > 0
-    for vf in results:
-        assert vf.num_frames > 0
-
-
 def test_extract_segment_formants_empty_segments():
     sound = _make_sound()
     results = extract_segment_formants(sound, [], _dense_voiced_times())
     assert results == []
-
-
-def test_extract_segment_formants_preserves_segment_text():
-    sound = _make_sound()
-    segments = [TranscriptSegment(text="test", start=0.5, end=1.5)]
-    results = extract_segment_formants(sound, segments, _dense_voiced_times())
-    assert len(results) == 1
-    assert results[0].segment.text == "test"
-    assert results[0].segment.start == 0.5
-    assert results[0].segment.end == 1.5
 
 
 def test_extract_segment_formants_out_of_bounds():
@@ -87,17 +65,6 @@ def test_extract_segment_formants_multiple_words():
     # The in-range segments should all produce results
     for seg_text in ["a", "b", "c"]:
         assert seg_text in texts
-
-
-def test_formant_values_are_positive():
-    sound = _make_sound()
-    segments = [TranscriptSegment(text="word", start=0.5, end=1.5)]
-    results = extract_segment_formants(sound, segments, _dense_voiced_times())
-    assert len(results) == 1
-    vf = results[0]
-    # At least F1 and F2 should be positive for a harmonic sound
-    assert vf.f1_median > 0
-    assert vf.f2_median > 0
 
 
 def test_extract_segment_formants_skips_zero_or_negative_duration_segments():

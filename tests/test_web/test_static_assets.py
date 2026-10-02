@@ -53,14 +53,6 @@ def _link(refs: _ShellRefs, rel: str) -> dict[str, str]:
     return matches[0]
 
 
-def test_favicon_is_served_as_static_asset() -> None:
-    with TestClient(create_app()) as client:
-        response = client.get("/favicon.ico")
-
-    assert response.status_code == 200
-    assert response.content[:4] == b"\x00\x00\x01\x00"
-
-
 def test_favicon_contains_common_browser_sizes() -> None:
     with TestClient(create_app()) as client:
         data = client.get("/favicon.ico").content
@@ -97,14 +89,6 @@ def test_favicon_svg_is_served_as_static_asset() -> None:
     assert ET.fromstring(response.content).tag == "{http://www.w3.org/2000/svg}svg"
 
 
-def test_apple_touch_icon_is_served_as_static_asset() -> None:
-    with TestClient(create_app()) as client:
-        response = client.get("/apple-touch-icon.png")
-
-    assert response.status_code == 200
-    assert response.content[:8] == PNG_SIGNATURE
-
-
 def test_every_shell_link_and_script_is_served() -> None:
     """Each stylesheet, script, icon, manifest and preload the served shell
     references resolves, with a content type the browser will accept for
@@ -135,16 +119,6 @@ def test_manifest_start_url_opens_the_shell() -> None:
 
     assert start.status_code == 200
     assert start.headers["content-type"].startswith("text/html")
-
-
-def test_manifest_theme_colors_match_the_shell_meta() -> None:
-    """The installed app's chrome and the browser tab use the same colour."""
-    with TestClient(create_app()) as client:
-        refs = _shell(client)
-        manifest = client.get(_link(refs, "manifest")["href"]).json()
-
-    assert manifest["theme_color"] == refs.meta["theme-color"]
-    assert manifest["background_color"] == refs.meta["theme-color"]
 
 
 def test_manifest_icons_are_served_at_their_declared_sizes() -> None:

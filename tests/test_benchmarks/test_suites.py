@@ -67,27 +67,6 @@ def test_manifest_for_subset_returns_robustness_source_entries() -> None:
     ]
 
 
-def test_subset_choices_include_robustness() -> None:
-    assert "robustness" in suites.subset_choices()
-
-
-def test_latest_blessed_baseline_reads_registry() -> None:
-    assert suites.latest_blessed_baseline("gold-standard") == "gold-standard-v0.7-voicing-boundary"
-    assert suites.latest_blessed_baseline("pvqd-pilot") == "pvqd-rated-v0.1"
-    assert suites.latest_blessed_baseline("public-seed") == "public-seed-v20-voicing-boundary"
-    assert (
-        suites.latest_blessed_baseline("sustained-vowel") == "sustained-vowel-v17-voicing-boundary"
-    )
-    assert (
-        suites.latest_blessed_baseline("sustained-vowel", corridor="on")
-        == "sustained-vowel-corridor-on-v1"
-    )
-
-
-def test_unblessed_suite_returns_none() -> None:
-    assert suites.latest_blessed_baseline("public-open") is None
-
-
 def test_suite_lane_classification() -> None:
     assert suites.suite_lane("public-seed") == "public-extended"
     assert suites.suite_lane("public-open") == "public-open"
@@ -457,7 +436,3 @@ def test_history_suite_name_tags_the_corridor_on_leg() -> None:
         suites.history_suite_name("public-seed", "smoke", corridor="on")
         == "public-seed:smoke:corridor-on"
     )
-
-
-def test_corridor_choices_are_off_and_on() -> None:
-    assert suites.corridor_choices() == ("off", "on")

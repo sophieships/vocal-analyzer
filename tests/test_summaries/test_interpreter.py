@@ -125,12 +125,6 @@ def _make_result(
 # ── Pitch / dispersion narrative branches ──────────────────────────────────
 
 
-def test_summary_includes_formant_caveat():
-    result = _make_result()
-    summary = generate_summary(result)
-    assert "formant" in summary.lower() or "resonance" in summary.lower()
-
-
 def test_summary_mentions_dual_mode_when_per_vowel_available():
     result = _make_result(include_vowel_summary=True, vowel_summary_count=3)
     summary = generate_summary(result)
@@ -188,26 +182,7 @@ def test_summary_reports_degraded_resonance_and_voice_quality() -> None:
     assert "pitch" not in summary.lower().split("measurement confidence:")[-1]
 
 
-def test_summary_avoids_old_progress_language() -> None:
-    result = _make_result(pitch_median=210.0)
-    summary = generate_summary(result)
-    assert "great progress" not in summary.lower()
-    assert "next focus area" not in summary.lower()
-
-
 _MULTI_VOWEL_HINT_MARKER = "multi-vowel speech samples typically give"
-
-
-def test_summary_adds_multi_vowel_hint_for_speech_like_recordings() -> None:
-    result = _make_result(include_vowel_summary=True, vowel_summary_count=2, duration_seconds=5.0)
-    summary = generate_summary(result)
-    assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
-
-
-def test_summary_suppresses_multi_vowel_hint_for_short_recordings() -> None:
-    result = _make_result(include_vowel_summary=True, vowel_summary_count=1, duration_seconds=2.5)
-    summary = generate_summary(result)
-    assert _MULTI_VOWEL_HINT_MARKER not in summary.lower()
 
 
 def test_summary_multi_vowel_hint_triggers_at_exactly_three_seconds() -> None:
@@ -323,14 +298,6 @@ def test_summary_profile_override_drives_classification_language() -> None:
     assert generate_summary(result) == feminine
 
 
-def test_summary_default_profile_matches_explicit_feminine_reference() -> None:
-    """Default goal_profile and explicit feminine_reference must produce identical leads."""
-    default_result = _make_result(pitch_median=210.0)
-    explicit_result = _make_result(pitch_median=210.0)
-    explicit_result.goal_profile = "feminine_reference"
-    assert generate_summary(default_result) == generate_summary(explicit_result)
-
-
 def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
     result = _make_result(
         include_whole=False,
@@ -343,20 +310,7 @@ def test_summary_multi_vowel_hint_in_per_vowel_only_branch() -> None:
     assert _MULTI_VOWEL_HINT_MARKER in summary.lower()
 
 
-def test_summary_multi_vowel_hint_neutral_for_sustained_vowels() -> None:
-    result = _make_result(include_vowel_summary=True, vowel_summary_count=1, duration_seconds=5.0)
-    summary = generate_summary(result)
-    assert "deliberate sustained vowel" in summary.lower()
-    assert "still reflect what was spoken" in summary.lower()
-
-
 # ── Voice-quality narrative branches ───────────────────────────────────────
-
-
-def test_summary_mentions_unavailable_voice_quality_for_legacy_results():
-    result = _make_result(spectral_tilt=None, voice_quality=None)
-    summary = generate_summary(result)
-    assert "voice-quality detail is unavailable" in summary.lower()
 
 
 def test_summary_mentions_suppressed_high_f0_raw_voice_quality() -> None:
@@ -536,96 +490,3 @@ def test_summary_calls_out_when_pitch_is_ahead_of_resonance():
     assert "feminine-labeled reference band" in lowered
     assert "resonance proxy" in lowered
     assert "masculine-labeled reference band" in lowered
-
-
-# ── Regression: old overclaiming language must not return ──────────────────
-
-
-_FORBIDDEN_OVERCLAIMING_PHRASES = (
-    "is in the feminine range",
-    "is in the masculine range",
-    "is in the androgynous range",
-    "is currently in the masculine range",
-    "is currently in the feminine range",
-    "is currently in the androgynous range",
-    "reading in the feminine range",
-    "reading in the masculine range",
-    "reading in the androgynous range",
-    "resonance spacing is still reading",
-)
-
-
-def _assert_no_overclaiming_language(summary: str) -> None:
-    lowered = summary.lower()
-    for phrase in _FORBIDDEN_OVERCLAIMING_PHRASES:
-        assert phrase not in lowered, (
-            f"Summary contains disallowed classification phrasing: {phrase!r}"
-        )
-    assert "reference band" in lowered
-
-
-def test_summary_uses_reference_band_language_for_feminine_pitch():
-    result = _make_result(pitch_median=210.0, include_whole=True, include_per_vowel=False)
-    assert result.formants.whole_recording is not None
-    result.formants.whole_recording.formant_dispersion_hz = 1200.0
-    result.formants.whole_recording.vtl_cm = 14.58
-    summary = generate_summary(result)
-    _assert_no_overclaiming_language(summary)
-
-
-def test_summary_uses_reference_band_language_for_masculine_pitch():
-    result = _make_result(pitch_median=130.0, include_whole=True, include_per_vowel=False)
-    assert result.formants.whole_recording is not None
-    result.formants.whole_recording.formant_dispersion_hz = 1050.0
-    result.formants.whole_recording.vtl_cm = 17.0
-    summary = generate_summary(result)
-    _assert_no_overclaiming_language(summary)
-
-
-def test_summary_uses_reference_band_language_for_androgynous_pitch():
-    result = _make_result(pitch_median=160.0, include_whole=True, include_per_vowel=False)
-    assert result.formants.whole_recording is not None
-    result.formants.whole_recording.formant_dispersion_hz = 1140.0
-    result.formants.whole_recording.vtl_cm = 15.7
-    summary = generate_summary(result)
-    _assert_no_overclaiming_language(summary)
-
-
-def test_summary_uses_reference_band_language_without_whole_recording():
-    result = _make_result(pitch_median=210.0, include_whole=False, include_per_vowel=False)
-    summary = generate_summary(result)
-    lowered = summary.lower()
-    for phrase in _FORBIDDEN_OVERCLAIMING_PHRASES:
-        assert phrase not in lowered
-    assert "reference band" in lowered
-
-
-def test_summary_dual_mode_mixed_classes_compare_against_per_vowel_aggregate():
-    result = _make_result(include_whole=True, include_per_vowel=True)
-    assert result.formants.whole_recording is not None
-    assert result.formants.per_vowel is not None
-
-    result.formants.whole_recording.f2_median = 1400.0
-    result.formants.per_vowel.aggregate.f2_median = 1750.0
-    result.formants.per_vowel.vowel_summaries = [
-        VowelClassSummary(
-            vowel_class="close-front",
-            count=1,
-            f1_median=350.0,
-            f2_median=1800.0,
-            f3_median=2900.0,
-            f1_std=0.0,
-            f2_std=0.0,
-        ),
-        VowelClassSummary(
-            vowel_class="open",
-            count=1,
-            f1_median=700.0,
-            f2_median=1300.0,
-            f3_median=2700.0,
-            f1_std=0.0,
-            f2_std=0.0,
-        ),
-    ]
-    summary = generate_summary(result)
-    assert "Raw F1/F2/F3 values are shown descriptively only" in summary

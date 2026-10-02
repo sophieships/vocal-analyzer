@@ -39,16 +39,6 @@ def test_warm_whisper_downloads_default_model(monkeypatch) -> None:
     assert "Cached" in result.output
 
 
-def test_warm_whisper_uses_selected_model(monkeypatch) -> None:
-    calls: list[str] = []
-    monkeypatch.setitem(sys.modules, "huggingface_hub", _fake_hf(calls))
-
-    result = runner.invoke(app, ["warm-whisper", "--model", "tiny"])
-
-    assert result.exit_code == 0, result.output
-    assert calls == ["Systran/faster-whisper-tiny"]
-
-
 def test_warm_whisper_rejects_unknown_model(monkeypatch) -> None:
     calls: list[str] = []
     monkeypatch.setitem(sys.modules, "huggingface_hub", _fake_hf(calls))

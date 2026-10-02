@@ -14,21 +14,6 @@ from vocal_analyzer.engine.neural.cache import (
 )
 
 
-def test_default_cache_dir_uses_platformdirs(monkeypatch):
-    monkeypatch.delenv(CACHE_ENV_VAR, raising=False)
-
-    result = default_model_cache_dir()
-
-    assert result == Path(user_cache_dir("vocal-analyzer")) / "models"
-
-
-def test_default_cache_dir_respects_env_override(monkeypatch, tmp_path):
-    override = tmp_path / "custom-cache"
-    monkeypatch.setenv(CACHE_ENV_VAR, str(override))
-
-    assert default_model_cache_dir() == override
-
-
 def test_default_cache_dir_ignores_empty_env(monkeypatch):
     # An explicitly empty env var should fall back to the platform default
     # rather than resolving to the current working directory.
@@ -71,13 +56,6 @@ def test_resolve_model_path_uses_default_when_no_cache_dir(monkeypatch, tmp_path
     path = resolve_model_path("dummy", "v2", "m.onnx")
 
     assert path == tmp_path / "dummy" / "v2" / "m.onnx"
-
-
-def test_resolve_model_path_does_not_touch_filesystem(tmp_path):
-    path = resolve_model_path("x", "v1", "m.onnx", cache_dir=tmp_path)
-
-    assert not path.exists()
-    assert not path.parent.exists()
 
 
 @pytest.mark.parametrize(

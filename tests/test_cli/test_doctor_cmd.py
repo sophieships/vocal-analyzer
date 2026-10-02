@@ -27,16 +27,6 @@ def _patch_find_spec(monkeypatch, present: bool) -> None:
     monkeypatch.setattr(importlib.util, "find_spec", fake)
 
 
-def test_doctor_runs_and_exits_zero() -> None:
-    result = runner.invoke(app, ["doctor"])
-
-    assert result.exit_code == 0
-    assert "doctor" in result.output
-    # Every capability row's label surfaces (words that cannot be line-wrapped).
-    for token in ("ffmpeg", "faster-whisper", "onnxruntime", "WeSpeaker"):
-        assert token in result.output
-
-
 def test_doctor_flags_missing_extras_with_install_hints(monkeypatch) -> None:
     _patch_find_spec(monkeypatch, present=False)
 

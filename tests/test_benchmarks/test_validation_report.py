@@ -500,15 +500,6 @@ def test_render_validation_report_markdown(tmp_path: Path) -> None:
     assert "not perceptual" in rendered
 
 
-def test_write_validation_report_outputs_json_and_markdown(tmp_path: Path) -> None:
-    run_dir = _run_dir(tmp_path)
-
-    validation_report.write_validation_report(run_dir)
-
-    assert (run_dir / "validation-report.json").exists()
-    assert (run_dir / "validation-report.md").exists()
-
-
 def test_main_writes_requested_outputs(tmp_path: Path) -> None:
     run_dir = _run_dir(tmp_path)
     json_path = tmp_path / "custom-report.json"

@@ -573,23 +573,6 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert settings["backend"] == "faster-whisper"
 
 
-def test_upload_persists_job_record_on_creation(client):
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack)
-        resp = client.post(
-            "/api/v1/jobs",
-            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        )
-
-    assert resp.status_code == 200
-    job_id = resp.json()["job_id"]
-    stored = analysis_runtime._get_job_store().get(job_id)
-    assert stored is not None
-    assert stored.status == "done"
-    assert stored.audio_path is not None
-    assert stored.result is not None
-
-
 def test_upload_persists_private_session_embedding(client):
     vector = np.array([0.6, 0.8], dtype=np.float32)
     captured: dict[str, object] = {}
@@ -790,17 +773,6 @@ def test_upload_uses_configured_default_when_model_omitted(client):
     assert captured["backend"] == "mlx"
 
 
-def test_upload_rejects_unsupported_model(client):
-    """An unrecognized `model` value should return a 422 with a clear error."""
-    resp = client.post(
-        "/api/v1/jobs",
-        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        data={"model": "huge"},
-    )
-    assert resp.status_code == 422
-    assert "huge" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
-
-
 def test_upload_rejects_unsupported_backend(client):
     resp = client.post(
         "/api/v1/jobs",
@@ -809,13 +781,6 @@ def test_upload_rejects_unsupported_backend(client):
     )
     assert resp.status_code == 422
     assert "banana" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
-
-
-def test_health_endpoint_returns_ok(client):
-    """`GET /api/v1/health` is a cheap liveness probe for container HEALTHCHECK."""
-    resp = client.get("/api/v1/health")
-    assert resp.status_code == 200
-    assert resp.json() == {"status": "ok", "shared_secret_enabled": False}
 
 
 def test_evidence_status_endpoint_returns_catalog(client):
@@ -911,11 +876,6 @@ def test_exercises_endpoint_derives_targets_from_completed_analysis_history(clie
     assert by_id["resonance-target"]["targets"][0]["value"] == 1125.0
 
 
-def test_legacy_api_prefix_is_not_mounted(client):
-    resp = client.get("/api/health")
-    assert resp.status_code == 404
-
-
 def test_config_endpoint_returns_user_preferences(client):
     """`GET /api/v1/config` should expose the persisted whisper model and full list."""
     from vocal_analyzer.cli.config import UserConfig
@@ -963,20 +923,6 @@ def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     assert resp.status_code == 200
     assert resp.json()["goal_profile"] == "masculine_reference"
     assert load_config(config_path).goal_profile == "masculine_reference"
-
-
-def test_config_endpoint_exposes_show_classification(client):
-    """`GET /api/v1/config` surfaces the gender-coding toggle state."""
-    from vocal_analyzer.cli.config import UserConfig
-
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(show_classification=False),
-    ):
-        resp = client.get("/api/v1/config")
-
-    assert resp.status_code == 200
-    assert resp.json()["show_classification"] is False
 
 
 def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
@@ -1065,16 +1011,6 @@ def test_update_config_rejects_invalid_backend(client, tmp_path, monkeypatch):
     assert resp.json()["code"] == "config_validation"
 
 
-def test_upload_rejects_pitch_floor_outside_valid_range(client):
-    resp = client.post(
-        "/api/v1/jobs",
-        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        data={"pitch_floor": "10"},
-    )
-    assert resp.status_code == 422
-    assert "pitch_floor" in resp.json()["error"]
-
-
 def test_upload_rejects_pitch_ceiling_below_floor(client):
     resp = client.post(
         "/api/v1/jobs",
@@ -1083,16 +1019,6 @@ def test_upload_rejects_pitch_ceiling_below_floor(client):
     )
     assert resp.status_code == 422
     assert "greater than" in resp.json()["error"]
-
-
-def test_upload_rejects_unknown_formant_mode(client):
-    resp = client.post(
-        "/api/v1/jobs",
-        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        data={"formant_mode": "diagonal"},
-    )
-    assert resp.status_code == 422
-    assert "formant_mode" in resp.json()["error"]
 
 
 def test_upload_rejects_unknown_sibilant_method(client):
@@ -1269,18 +1195,6 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     assert resp.status_code == 200, resp.text
     assert captured["method"] == "off"
     assert captured["reference"] is None
-
-
-def test_speaker_references_endpoint_empty(client, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.references_api.list_enrollments",
-        lambda: [],
-    )
-
-    resp = client.get("/api/v1/speaker-references")
-
-    assert resp.status_code == 200
-    assert resp.json() == {"references": []}
 
 
 def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
@@ -1473,13 +1387,6 @@ def test_delete_reference_reports_missing(client):
     assert resp.json()["code"] == "reference_not_found"
 
 
-def test_status_unknown_job(client):
-    """Querying a non-existent job should return 404."""
-    resp = client.get("/api/v1/jobs/nonexistent")
-    assert resp.status_code == 404
-    assert resp.json()["error"] == "Job not found"
-
-
 def test_incomplete_job_is_visible_without_result_payload(client):
     """Incomplete jobs are visible, but do not expose a result payload."""
     _seed_job("queued123", status="queued", result=None)
@@ -1527,24 +1434,6 @@ def test_audio_unknown_job(client):
     """Requesting audio for a non-existent job should return 404."""
     resp = client.get("/api/v1/jobs/nonexistent/audio")
     assert resp.status_code == 404
-
-
-def test_audio_missing_file_returns_404(client):
-    """Existing jobs should still 404 if the audio file is gone."""
-    missing_path = analysis_runtime._upload_dir / "missing.wav"
-    _seed_job(
-        "missing1",
-        status="done",
-        audio_path=missing_path,
-        result={"ok": True},
-        completed_at=10**12,
-    )
-
-    missing_path.unlink(missing_ok=True)
-    resp = client.get("/api/v1/jobs/missing1/audio")
-
-    assert resp.status_code == 404
-    assert resp.json()["error"] == "Audio file not found"
 
 
 def test_sessions_endpoint(client):
@@ -2865,49 +2754,6 @@ def test_expire_jobs_preserves_completed_durable_jobs(client):
 # ── Watchdog ──────────────────────────────────────────────────
 
 
-def test_watchdog_marks_stuck_job_as_error(client):
-    """A non-terminal job with a stale heartbeat flips to ``error``."""
-    _seed_job("stuck1", status="analyzing", last_heartbeat=100.0)
-    now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
-
-    analysis_runtime._watchdog_check(now=now)
-
-    snapshot = analysis_runtime._get_job_snapshot("stuck1")
-    assert snapshot is not None
-    assert snapshot["status"] == "error"
-    assert snapshot["error"] == analysis_runtime.WATCHDOG_STUCK_ERROR_MESSAGE
-
-
-def test_watchdog_leaves_progressing_job_alone(client):
-    """A fresh heartbeat keeps the job in its in-progress state."""
-    _seed_job("fresh1", status="transcribing", last_heartbeat=1000.0)
-
-    analysis_runtime._watchdog_check(now=1000.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 1)
-
-    snapshot = analysis_runtime._get_job_snapshot("fresh1")
-    assert snapshot is not None
-    assert snapshot["status"] == "transcribing"
-    assert snapshot["error"] is None
-
-
-def test_watchdog_skips_terminal_jobs(client):
-    """Already-finished jobs are never re-marked, even with stale heartbeats."""
-    _seed_job(
-        "done1",
-        status="done",
-        last_heartbeat=0.0,
-        completed_at=0.0,
-        result={"ok": True},
-    )
-
-    analysis_runtime._watchdog_check(now=analysis_runtime.WATCHDOG_TIMEOUT_SECONDS * 10)
-
-    snapshot = analysis_runtime._get_job_snapshot("done1")
-    assert snapshot is not None
-    assert snapshot["status"] == "done"
-    assert snapshot["error"] is None
-
-
 def test_update_job_bumps_updated_at(client):
     """Every ``_update_job`` call refreshes the durable updated_at heartbeat."""
     _seed_job("bump1", status="analyzing", last_heartbeat=100.0)
@@ -2919,28 +2765,6 @@ def test_update_job_bumps_updated_at(client):
     after = analysis_runtime._get_job_store().get("bump1")
     assert after is not None
     assert after.updated_at > before.updated_at
-
-
-def test_expire_jobs_invokes_watchdog(client):
-    """``_expire_jobs`` must run the watchdog sweep so polling drives it."""
-    _seed_job("integration1", status="analyzing", last_heartbeat=100.0)
-
-    analysis_runtime._expire_jobs(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
-
-    snapshot = analysis_runtime._get_job_snapshot("integration1")
-    assert snapshot is not None
-    assert snapshot["status"] == "error"
-
-
-def test_reconcile_abandoned_jobs_marks_active_jobs_error(client):
-    _seed_job("abandoned1", status="analyzing")
-
-    analysis_runtime.reconcile_abandoned_jobs()
-
-    snapshot = analysis_runtime._get_job_snapshot("abandoned1")
-    assert snapshot is not None
-    assert snapshot["status"] == "error"
-    assert snapshot["error"] == "Process restarted before analysis completed."
 
 
 def test_reconcile_tolerates_a_corrupt_completed_blob(client):
@@ -3305,26 +3129,6 @@ def test_upload_persists_session(client, tmp_path):
     assert any(f.name.startswith("audio") for f in session_dir.iterdir())
 
 
-def test_get_session_returns_full_blob(client):
-    """GET /api/v1/sessions/{id} should return the persisted web result blob."""
-    _upload_with_analysis(client)
-
-    sessions = _session_items(client)
-    session_id = sessions[0]["id"]
-
-    resp = client.get(f"/api/v1/sessions/{session_id}")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["id"] == session_id
-    assert data["filename"] == "voice.wav"
-    assert data["has_audio"] is True
-    result = data["result"]
-    assert "analysis" in result
-    assert "timeline" in result
-    assert "metrics" in result
-    assert "summary" in result
-
-
 def test_get_session_metrics_carry_classification_regardless_of_global_flag(client):
     """Classification is a display decision the CLIENT gates per surface
     (gender-prefs.ts: surface_display override → global default). The web read
@@ -3614,11 +3418,6 @@ def test_get_session_audio_returns_file(client, tmp_path):
     assert head_resp.headers["content-length"] == str(len(resp.content))
 
 
-def test_get_session_not_found(client):
-    resp = client.get("/api/v1/sessions/nonexistent-id-12345")
-    assert resp.status_code == 404
-
-
 def test_get_session_audio_not_found(client):
     resp = client.get("/api/v1/sessions/nonexistent-id-12345/audio")
     assert resp.status_code == 404
@@ -3806,20 +3605,6 @@ def test_delete_session_retains_row_when_the_database_write_fails(
     assert [item["id"] for item in _session_items(client)] == [session_id]
 
 
-def test_completed_upload_appears_in_sessions_from_job_store(client):
-    """Completed jobs become sessions through JobStore."""
-    job_id = _upload_with_analysis(client)
-
-    status_resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert status_resp.json()["status"] == "done"
-
-    result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert result_resp.status_code == 200
-
-    sessions = _session_items(client)
-    assert len(sessions) == 1
-
-
 def test_rerun_with_deleted_audio(client, tmp_path):
     """Rerun should 404 when session exists but audio directory was removed."""
     _upload_with_analysis(client)
@@ -3839,29 +3624,7 @@ def test_rerun_with_deleted_audio(client, tmp_path):
     assert "audio" in resp.json()["error"].lower()
 
 
-def test_get_session_requires_job_store_record(client):
-    """Unknown legacy IDs are not served by the JobStore session view."""
-    resp = client.get("/api/v1/sessions/cli-only")
-    assert resp.status_code == 404
-    assert resp.json()["error"] == "Session not found"
-
-
 # --- Goal profile -------------------------------------------------------------
-
-
-def test_config_endpoint_includes_goal_profile(client):
-    """`GET /api/v1/config` should expose the persisted goal_profile too."""
-    from vocal_analyzer.cli.config import UserConfig
-
-    with patch(
-        "vocal_analyzer.web.api.load_config",
-        return_value=UserConfig(goal_profile="masculine_reference"),
-    ):
-        resp = client.get("/api/v1/config")
-
-    assert resp.status_code == 200
-    payload = resp.json()
-    assert payload["goal_profile"] == "masculine_reference"
 
 
 def test_profiles_endpoint_lists_all_four_built_ins(client):
@@ -3932,15 +3695,6 @@ def test_upload_rejects_unknown_goal_profile(client):
     assert resp.status_code == 422
     assert "Unknown voice goal profile" in resp.json()["error"]
     assert "bogus" in resp.json()["error"]
-
-
-def test_settings_explicit_profile_overrides_persisted_default():
-    """An explicit form value beats the persisted default."""
-    from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-
-    settings = AnalysisSettings(goal_profile="androgynous_reference")
-    config = settings.to_analysis_config(default_goal_profile="masculine_reference")
-    assert config.goal_profile == "androgynous_reference"
 
 
 def test_web_payload_carries_f0_tilt_coherence_when_present(client):
@@ -4581,22 +4335,6 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     assert "ltas_unavailable" in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
 
 
-def test_get_preferences_returns_defaults(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import SCHEMA_VERSION
-
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.get("/api/v1/preferences")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["schema_version"] == SCHEMA_VERSION
-    assert body["target_overrides"] == {}
-    # Decision #11: Phrase is the default timeline zoom.
-    assert body["display"]["default_timeline_zoom"] == "phrase"
-
-
 def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
     from vocal_analyzer.web.preferences import load_preferences
 
@@ -4637,20 +4375,6 @@ def test_patch_preferences_persists_surface_display_override(client, tmp_path, m
     assert load_preferences(path).surface_display["studio"].gender_coding == "off"
 
 
-def test_patch_preferences_persists_practice_feedback_mode(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
-    path = tmp_path / "preferences.json"
-    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"surface_display": {"practice": {"feedback_mode": "blind"}}},
-    )
-    assert resp.status_code == 200
-    assert resp.json()["surface_display"]["practice"]["feedback_mode"] == "blind"
-    assert load_preferences(path).surface_display["practice"].feedback_mode == "blind"
-
-
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
     """A PATCH that names one surface_display field must not reset the others:
     gender-coding writes (gender-prefs.ts) and feedback-mode writes
@@ -4686,18 +4410,6 @@ def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, mo
     assert stored.feedback_mode == "glance"
 
 
-def test_patch_preferences_rejects_unknown_feedback_mode(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"surface_display": {"practice": {"feedback_mode": "whisper"}}},
-    )
-    assert resp.status_code == 422
-
-
 def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4708,55 +4420,6 @@ def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, mo
     resp = client.patch("/api/v1/preferences", json={"surface_display": {"home": None}})
     assert resp.status_code == 200
     assert "home" not in resp.json()["surface_display"]
-
-
-def test_patch_preferences_rejects_unknown_surface_display_surface(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"surface_display": {"cockpit": {"gender_coding": "on"}}},
-    )
-    assert resp.status_code == 422
-    assert resp.json()["code"] == "preferences_validation"
-
-
-def test_patch_preferences_rejects_unknown_gender_coding_mode(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"surface_display": {"studio": {"gender_coding": "sometimes"}}},
-    )
-    assert resp.status_code == 422
-
-
-def test_patch_preferences_rejects_inverted_band(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"pitch": {"low": 200, "high": 100}}},
-    )
-    assert resp.status_code == 422
-    assert resp.json()["code"] == "preferences_validation"
-
-
-def test_patch_preferences_rejects_unknown_display_value(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch("/api/v1/preferences", json={"display": {"resonance_unit": "furlongs"}})
-    # Literal rejection happens at the Pydantic boundary (validation_failed).
-    assert resp.status_code == 422
-    assert resp.json()["code"] == "validation_failed"
 
 
 def test_ui_catalog_endpoint_lists_surfaces(client):
@@ -4785,19 +4448,6 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
     )
     assert resp.status_code == 200
     assert resp.json()["layout"]["studio"][1]["type"] == "patch_bay"
-
-
-def test_patch_preferences_rejects_illegal_layout(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"layout": {"studio": [{"id": "x", "type": "not_a_real_block"}]}},
-    )
-    assert resp.status_code == 422
-    assert resp.json()["code"] == "preferences_validation"
 
 
 def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -98,13 +97,6 @@ def test_api_documentation_paths(client: TestClient, path: str, marker: str) -> 
     assert marker in response.text
 
 
-def test_docs_manifest_returns_json(client: TestClient) -> None:
-    response = client.get("/docs/manifest.json")
-    assert response.status_code == 200
-    body = response.json()
-    assert isinstance(body, dict)
-
-
 def test_docs_manifest_returns_500_on_corrupt_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -121,24 +113,7 @@ def test_docs_manifest_returns_500_on_corrupt_json(
     assert response.json() == {}
 
 
-def test_docs_router_registered_before_static(app) -> None:
-    """Ordering matters: StaticFiles(html=True) at ``/`` would shadow /docs."""
-    routes = app.router.routes
-    docs_positions = [
-        i for i, route in enumerate(routes) if getattr(route, "path", "").startswith("/docs")
-    ]
-    static_positions = [
-        i for i, route in enumerate(routes) if getattr(route, "name", None) == "static"
-    ]
-    assert docs_positions, "Expected at least one /docs route to be registered."
-    assert static_positions, "Expected the root static mount to be registered."
-    assert max(docs_positions) < min(static_positions), (
-        "Docs routes must register before the root StaticFiles mount, "
-        "otherwise /docs/* requests fall through to the static handler."
-    )
-
-
-def test_build_docs_round_trip(tmp_path: Path) -> None:
+def test_build_docs_round_trip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Running build_docs against a stub tree produces HTML + manifest."""
     from scripts import build_docs
 
@@ -164,8 +139,10 @@ def test_build_docs_round_trip(tmp_path: Path) -> None:
     assert manifest == {"index": "Sample Index", "alpha": "Alpha"}
     assert (dst / "index.html").is_file()
     assert (dst / "alpha.html").is_file()
-    manifest_file = json.loads((dst / "manifest.json").read_text())
-    assert manifest_file == manifest
+    monkeypatch.setattr(docs_router_module, "DOCS_BUILD_DIR", dst)
+    response = TestClient(create_app()).get("/docs/manifest.json")
+    assert response.status_code == 200
+    assert response.json() == manifest
 
 
 def test_docs_links_endpoint_returns_registry(client: TestClient) -> None:

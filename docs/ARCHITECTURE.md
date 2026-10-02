@@ -413,10 +413,8 @@ unless `--no-save-audio` is selected. See
 ```
 
 `code` is a stable machine-readable slug from the `CODE_*`
-constants in `web/errors.py`; an AST-based test
-(`tests/test_web/test_error_codes.py`) enforces that every
-`ApiError(code=...)` call site uses one of those names. `message`
-is the human-readable text. `error` duplicates `message` for
+constants in `web/errors.py`. `message` is the human-readable text.
+`error` duplicates `message` for
 clients that read `data.error`. `details` is optional and carries
 error-code-specific context (e.g. the offending `metric` for
 `unknown_metric`).

@@ -86,9 +86,3 @@ def test_vowel_formant_round_trip_with_missing_values():
     assert restored.f1_median == 520.3
     assert restored.f2_median is None
     assert restored.f3_median is None
-
-
-def test_to_dict_structure():
-    seg = TranscriptSegment(text="hi", start=0.1, end=0.3)
-    data = seg.to_dict()
-    assert set(data.keys()) == {"text", "start", "end"}

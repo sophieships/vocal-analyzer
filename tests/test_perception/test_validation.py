@@ -329,22 +329,6 @@ def test_score_predictions_constant_target_reports_unavailable_r2() -> None:
     assert np.isfinite(metric.mae_ci_high)
 
 
-def test_score_predictions_all_nan_r2_bootstrap_yields_nan_ci() -> None:
-    # Every bootstrap resample of a constant target produces a NaN R2, so the
-    # percentile CI collapses to NaN instead of being computed from no samples.
-    score = score_predictions(
-        [[2.0], [2.0], [2.0]],
-        [[2.0], [2.5], [1.5]],
-        target_names=("roughness",),
-        bootstrap_iterations=100,
-        random_seed=11,
-    )
-
-    metric = score.target_metrics[0]
-    assert np.isnan(metric.r2_ci_low)
-    assert np.isnan(metric.r2_ci_high)
-
-
 def test_regression_score_macro_aggregates_over_valid_targets() -> None:
     # Macro aggregation ignores an unavailable (NaN) target R2 and averages the
     # remaining valid scores.

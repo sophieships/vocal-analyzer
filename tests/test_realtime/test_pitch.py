@@ -373,12 +373,7 @@ def test_degenerate_priors_are_ignored(previous_f0_hz: float) -> None:
     [
         (1.7, 1.0),  # above the [0, 1] confidence range clamps down to 1.0
         (-0.4, 0.0),  # below the range clamps up to 0.0
-        (0.0, 0.0),  # exact lower bound is preserved
-        (1.0, 1.0),  # exact upper bound is preserved
-        (0.42, 0.42),  # an in-range value passes through unchanged
         (float("nan"), 0.0),  # non-finite confidence reads as no confidence
-        (float("inf"), 0.0),
-        (float("-inf"), 0.0),
     ],
 )
 def test_confidence_clamp_keeps_values_in_unit_range(

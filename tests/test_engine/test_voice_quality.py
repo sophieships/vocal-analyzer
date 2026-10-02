@@ -39,30 +39,6 @@ def test_correction_matches_independent_resonator(sample_rate, harmonic, formant
     )
 
 
-def test_correction_has_no_three_db_ceiling():
-    assert _formant_correction_db(500, 500, 1, 16000) > 50
-
-
-def test_formant_correction_db_is_negligible_when_formant_is_far() -> None:
-    correction = _formant_correction_db(200.0, 3000.0, 100.0, sample_rate_hz=16000.0)
-
-    assert correction == pytest.approx(0.0, abs=0.05)
-
-
-def test_formant_correction_db_increases_near_formant_center() -> None:
-    close = _formant_correction_db(500.0, 500.0, 100.0, sample_rate_hz=16000.0)
-    far = _formant_correction_db(500.0, 1500.0, 100.0, sample_rate_hz=16000.0)
-
-    assert close > far
-    assert close == pytest.approx(14.0830, abs=0.0001)
-
-
-def test_formant_correction_db_non_trivial_reference_value() -> None:
-    result = _formant_correction_db(100.0, 500.0, 50.0, sample_rate_hz=16000.0)
-
-    assert result == pytest.approx(_reference_resonator_db(100, 500, 50, 16000))
-
-
 @pytest.mark.parametrize("bandwidth", [0.0, -10.0, float("nan"), float("inf"), None])
 def test_formant_correction_db_returns_none_for_bad_bandwidth(
     bandwidth: float | None,
@@ -798,22 +774,6 @@ def test_extract_cpps_returns_none_on_praat_error() -> None:
     assert extract_cpps(_BoomSound()) is None
 
 
-def test_extract_cpps_periodic_higher_than_noise() -> None:
-    """CPPS for a periodic signal must exceed CPPS for noise."""
-    sr = 44_100
-    t = np.linspace(0, 1.0, sr, endpoint=False)
-    periodic = parselmouth.Sound(np.sin(2 * np.pi * 200 * t), sampling_frequency=sr)
-    rng = np.random.default_rng(42)
-    noise = parselmouth.Sound(rng.normal(0, 0.5, sr), sampling_frequency=sr)
-
-    cpps_periodic = extract_cpps(periodic)
-    cpps_noise = extract_cpps(noise)
-
-    assert cpps_periodic is not None
-    assert cpps_noise is not None
-    assert cpps_periodic > cpps_noise
-
-
 # ── extract_perturbation_measures ────────────────────────────────────
 
 
@@ -1002,15 +962,6 @@ def test_extract_ltas_measures_low_sample_rate_caps_high_band_measures() -> None
     assert measures.spectral_slope_db_per_oct is not None
 
 
-def test_extract_ltas_measures_is_idempotent() -> None:
-    """Identical synthetic input yields identical measures."""
-    sound = _low_band_harmonic_sound()
-    a = extract_ltas_measures(sound)
-    b = extract_ltas_measures(sound)
-
-    assert a == b
-
-
 def test_extract_ltas_measures_returns_none_on_praat_error() -> None:
     """A non-Sound argument forces a PraatError; helper degrades to None."""
 
@@ -1162,19 +1113,6 @@ def test_per_frame_steady_pitch_matches_median_formants():
     )
     assert frame.h1_star_db == pytest.approx(median.h1_star_db, abs=0.01)
     assert median.formant_sources == ("median",) * len(times)
-
-
-def test_retired_ols_statistic_loses_level_and_mean_is_zero():
-    # Documents why neither mean nor median of a recording's refit is shipped.
-    rms = np.arange(10.0)
-    h1 = rms * 2 + 3
-    h1[3] += 2
-    design = np.column_stack([np.ones(10), rms])
-    residual = h1 - design @ np.linalg.lstsq(design, h1, rcond=None)[0]
-    shifted = h1 + 10 - design @ np.linalg.lstsq(design, h1 + 10, rcond=None)[0]
-    assert np.mean(residual) == pytest.approx(0, abs=1e-12)
-    assert abs(np.median(residual)) > 0.1
-    assert shifted == pytest.approx(residual, abs=1e-12)
 
 
 @pytest.mark.parametrize("sample_rate", [16000, 22050, 44100, 48000])

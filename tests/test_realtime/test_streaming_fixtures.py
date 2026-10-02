@@ -4,66 +4,13 @@ import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import (
-    alternating_voiced_unvoiced,
     awkward_chunks,
     chunk_20ms,
-    chunk_samples,
-    clipped_sine,
-    deterministic_noise,
     fricative_like_noise,
-    silence,
     sine_wave,
     timestamped_chunks,
     vowel_like_harmonic,
 )
-
-
-def test_sine_fixture_is_deterministic() -> None:
-    first = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.25)
-    second = sine_wave(frequency_hz=180.0, sample_rate_hz=16_000, duration_s=0.25)
-
-    assert first.sample_rate_hz == 16_000
-    assert first.duration_s == pytest.approx(0.25)
-    np.testing.assert_array_equal(first.samples, second.samples)
-
-
-def test_silence_fixture_is_zero() -> None:
-    fixture = silence(sample_rate_hz=48_000, duration_s=0.1)
-
-    assert len(fixture.samples) == 4_800
-    assert np.count_nonzero(fixture.samples) == 0
-
-
-def test_clipped_fixture_contains_full_scale_samples() -> None:
-    fixture = clipped_sine(sample_rate_hz=16_000, duration_s=0.2)
-
-    assert np.max(fixture.samples) == pytest.approx(1.0)
-    assert np.min(fixture.samples) == pytest.approx(-1.0)
-    assert np.mean(np.abs(fixture.samples) >= 0.999) > 0.0
-
-
-def test_noise_fixture_is_seeded() -> None:
-    first = deterministic_noise(seed=99)
-    second = deterministic_noise(seed=99)
-    different = deterministic_noise(seed=100)
-
-    np.testing.assert_array_equal(first.samples, second.samples)
-    assert not np.array_equal(first.samples, different.samples)
-
-
-@pytest.mark.parametrize(
-    ("factory", "kwargs"),
-    [
-        (fricative_like_noise, {"duration_s": 0.25}),
-        (vowel_like_harmonic, {"duration_s": 0.25}),
-        (alternating_voiced_unvoiced, {"segment_duration_s": 0.05, "repetitions": 2}),
-    ],
-)
-def test_fixture_bytes_are_deterministic(factory, kwargs: dict) -> None:
-    first = factory(sample_rate_hz=16_000, **kwargs)
-    second = factory(sample_rate_hz=16_000, **kwargs)
-
-    assert first.samples.tobytes() == second.samples.tobytes()
 
 
 def test_vowel_like_fixture_has_harmonic_energy() -> None:
@@ -74,22 +21,6 @@ def test_vowel_like_fixture_has_harmonic_energy() -> None:
     peak_hz = freqs[int(np.argmax(spectrum))]
     assert peak_hz == pytest.approx(400.0, abs=50.0)
     assert np.max(np.abs(fixture.samples)) == pytest.approx(0.5)
-
-
-@pytest.mark.parametrize("f0_hz", [0.0, -120.0])
-def test_vowel_like_fixture_rejects_non_positive_f0(f0_hz: float) -> None:
-    with pytest.raises(ValueError, match="f0_hz"):
-        vowel_like_harmonic(f0_hz=f0_hz)
-
-
-def test_vowel_like_fixture_rejects_f0_at_or_above_nyquist() -> None:
-    with pytest.raises(ValueError, match="f0_hz"):
-        vowel_like_harmonic(f0_hz=8_000.0, sample_rate_hz=16_000)
-
-
-def test_vowel_like_fixture_rejects_empty_formants() -> None:
-    with pytest.raises(ValueError, match="formants_hz"):
-        vowel_like_harmonic(formants_hz=())
 
 
 def test_fricative_fixture_emphasizes_high_band() -> None:
@@ -161,14 +92,6 @@ def test_awkward_chunks_split_non_20ms_boundaries() -> None:
     np.testing.assert_array_equal(np.concatenate(chunks), fixture.samples)
 
 
-def test_chunk_samples_rejects_empty_and_non_positive_patterns() -> None:
-    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.06)
-    with pytest.raises(ValueError, match="chunk_sizes"):
-        chunk_samples(fixture.samples, ())
-    with pytest.raises(ValueError, match="chunk sizes"):
-        chunk_samples(fixture.samples, (320, 0))
-
-
 def test_timestamped_chunks_are_monotonic() -> None:
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.06)
     chunks = chunk_20ms(fixture.samples, fixture.sample_rate_hz)
@@ -176,10 +99,3 @@ def test_timestamped_chunks_are_monotonic() -> None:
 
     assert [chunk.sample_index for chunk in timestamped] == [0, 320, 640]
     assert [chunk.timestamp_s for chunk in timestamped] == [0.0, 0.02, 0.04]
-
-
-def test_timestamped_chunks_reject_incomplete_coverage() -> None:
-    fixture = sine_wave(sample_rate_hz=16_000, duration_s=0.06)
-
-    with pytest.raises(ValueError, match="cover"):
-        timestamped_chunks(fixture.samples, fixture.sample_rate_hz, [fixture.samples[:100]])

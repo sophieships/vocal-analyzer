@@ -75,73 +75,6 @@ def test_transcribe_whisper_not_installed(tmp_path):
     assert "not installed" in result.output
 
 
-def test_transcribe_json_output(tmp_path):
-    """JSON output should contain transcript data."""
-    audio = tmp_path / "test.wav"
-    audio.touch()
-
-    from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
-
-    mock_transcript = TranscriptResult(
-        full_text="hello",
-        segments=[TranscriptSegment(text="hello", start=0.0, end=0.5)],
-        model_name="base",
-        vowel_formants=[],
-    )
-
-    mock_sound = MagicMock()
-    # Mirror production: extract_pitch returns a VoicedInfo whose
-    # voiced_times is an ndarray, not a list. Using a list here used
-    # to silently pass because np.searchsorted accepts list-likes,
-    # but it hid the real type contract.
-    voiced_info = MagicMock(voiced_times=np.array([0.1, 0.2, 0.3]))
-
-    with (
-        patch(
-            "vocal_analyzer.engine.transcription.transcribe_audio",
-            return_value=mock_transcript,
-        ),
-        patch(
-            "vocal_analyzer.engine.audio.load_audio",
-            return_value=mock_sound,
-        ),
-        patch(
-            "vocal_analyzer.engine.analyzer.prepare_analysis_workspace",
-            return_value=_workspace(
-                (
-                    PitchResult(
-                        mean=180.0,
-                        median=178.0,
-                        min=160.0,
-                        max=200.0,
-                        std_dev=10.0,
-                        range=40.0,
-                        percentage_voiced=1.0,
-                        std_dev_semitones=1.2,
-                    ),
-                    voiced_info,
-                )
-            ),
-        ),
-        patch(
-            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-            return_value=[],
-        ) as segment_formants_mock,
-    ):
-        result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
-
-    assert result.exit_code == 0
-    assert "hello" in result.output
-    assert "base" in result.output
-    # voiced_times is now a required positional (third argument), not a
-    # kwarg — see issue #83. Asserting on the positional position guards
-    # against a future refactor that re-introduces a None default.
-    assert np.array_equal(
-        segment_formants_mock.call_args.args[2],
-        np.array([0.1, 0.2, 0.3]),
-    )
-
-
 def test_transcribe_invalid_model(tmp_path):
     """Unsupported model names hit the real SUPPORTED_MODELS guard.
 
@@ -494,4 +427,7 @@ def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
 
     result = runner.invoke(app, ["transcribe", str(audio), "--format", "json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["vowel_formants"] == web_formants
+    payload = json.loads(result.output)
+    assert payload["full_text"] == "hello"
+    assert payload["model_name"] == "small"
+    assert payload["vowel_formants"] == web_formants

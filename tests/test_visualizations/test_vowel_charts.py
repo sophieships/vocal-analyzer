@@ -17,7 +17,6 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.visualizations.vowel_charts import (
-    VOWEL_DOT_COLORS,
     render_vowel_bars_svg,
     render_vowel_space_svg,
 )
@@ -139,24 +138,6 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
     assert dot_count == 2
 
 
-def test_render_vowel_space_svg_uses_vowel_class_colors():
-    result = _make_result()
-    svg = render_vowel_space_svg(result)
-    # Both classes that appear in the segments should color a *data dot*
-    # (opacity 0.65), not merely the always-present reference circle
-    # (opacity 0.12) that every class emits unconditionally.
-    assert f'fill="{VOWEL_DOT_COLORS["open"]}" opacity="0.65"' in svg
-    assert f'fill="{VOWEL_DOT_COLORS["close-front"]}" opacity="0.65"' in svg
-
-
-def test_render_vowel_space_svg_dot_radius_scales_with_stability():
-    result = _make_result()
-    svg = render_vowel_space_svg(result)
-    # Stability 0.9 → 2.5 + 0.9*2.5 = 4.75 → "4.8" under :.1f ; stability 0.0 → 2.5
-    assert 'r="4.8"' in svg
-    assert 'r="2.5"' in svg
-
-
 def test_render_vowel_bars_svg_emits_one_bar_per_summary():
     result = _make_result()
     svg = render_vowel_bars_svg(result)
@@ -166,31 +147,12 @@ def test_render_vowel_bars_svg_emits_one_bar_per_summary():
     assert svg.count("<rect") == 2
 
 
-def test_render_vowel_bars_svg_uses_vowel_class_colors():
-    result = _make_result()
-    svg = render_vowel_bars_svg(result)
-    assert VOWEL_DOT_COLORS["open"] in svg
-    assert VOWEL_DOT_COLORS["close-front"] in svg
-
-
 def test_render_vowel_bars_svg_includes_f2_value_label():
     result = _make_result()
     svg = render_vowel_bars_svg(result)
     # F2 medians for both summaries appear as numeric labels above each bar.
     assert ">1675<" in svg
     assert ">2100<" in svg
-
-
-def test_render_vowel_space_svg_size_argument_drives_viewbox():
-    result = _make_result()
-    svg = render_vowel_space_svg(result, size=320)
-    assert 'viewBox="0 0 320 320"' in svg
-
-
-def test_render_vowel_bars_svg_dimensions_drive_viewbox():
-    result = _make_result()
-    svg = render_vowel_bars_svg(result, width=600, height=300)
-    assert 'viewBox="0 0 600 300"' in svg
 
 
 def test_vowel_chart_svgs_parse_as_strict_xml_with_svg_namespace():

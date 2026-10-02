@@ -1,14 +1,10 @@
 """Backend resolution tests for the public transcription facade."""
 
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from vocal_analyzer.engine.transcription import (
-    resolve_whisper_backend,
-    transcribe_audio,
-)
+from vocal_analyzer.engine.transcription import resolve_whisper_backend
 from vocal_analyzer.engine.transcription_errors import WhisperNotAvailableError
 
 
@@ -71,21 +67,3 @@ def test_resolve_explicit_mlx_rejects_missing_dependency():
 def test_resolve_rejects_unknown_backend():
     with pytest.raises(ValueError, match="Unsupported Whisper backend"):
         resolve_whisper_backend("banana")
-
-
-def test_transcribe_audio_routes_to_mlx_after_auto_resolution():
-    fake_result = object()
-    with (
-        patch(
-            "vocal_analyzer.engine.transcription.resolve_whisper_backend",
-            return_value="mlx",
-        ),
-        patch(
-            "vocal_analyzer.engine.transcription.transcribe_mlx_whisper",
-            return_value=fake_result,
-        ) as mlx,
-    ):
-        result = transcribe_audio(Path("clip.wav"), model_name="tiny")
-
-    assert result is fake_result
-    mlx.assert_called_once_with(Path("clip.wav"), "tiny")

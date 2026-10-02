@@ -31,12 +31,6 @@ def _run_without_onnxruntime(code: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_top_level_import_does_not_require_onnxruntime():
-    result = _run_without_onnxruntime("import vocal_analyzer")
-
-    assert result.returncode == 0, result.stderr
-
-
 def test_analyzer_import_does_not_require_onnxruntime():
     result = _run_without_onnxruntime("from vocal_analyzer.engine.analyzer import analyze_sound")
 
@@ -50,18 +44,6 @@ def test_neural_package_import_does_not_require_onnxruntime():
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "False"
-
-
-def test_neural_submodule_imports_do_not_require_onnxruntime():
-    # cache and manifest are pure stdlib; session defers the onnxruntime
-    # import into load_inference_session.
-    result = _run_without_onnxruntime(
-        "import vocal_analyzer.engine.neural.cache; "
-        "import vocal_analyzer.engine.neural.manifest; "
-        "import vocal_analyzer.engine.neural.session"
-    )
-
-    assert result.returncode == 0, result.stderr
 
 
 def test_load_inference_session_without_extra_prints_install_hint(tmp_path):

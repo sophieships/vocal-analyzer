@@ -127,12 +127,6 @@ def test_classifications_skip_missing_optional_science_metrics() -> None:
     assert classifications == {"pitch": "masculine"}
 
 
-def test_source_kind_for_suite_uses_private_for_private_local() -> None:
-    assert run._source_kind_for_suite("public-seed") == "public"
-    assert run._source_kind_for_suite("sustained-vowel") == "public"
-    assert run._source_kind_for_suite("private-local") == "private"
-
-
 def test_run_controls_preserves_stressor_metadata(monkeypatch) -> None:
     control = next(
         control
@@ -574,14 +568,6 @@ def test_run_main_exits_cleanly_for_runtime_error(monkeypatch) -> None:
         run.main()
 
 
-def test_analysis_config_for_corridor_off_keeps_the_pinned_benchmark_config() -> None:
-    config = run.analysis_config_for_corridor("off")
-
-    assert config is run.BENCHMARK_ANALYSIS_CONFIG
-    assert config.optimize_formant_ceiling is False
-    assert config.preprocess is False
-
-
 def test_analysis_config_for_corridor_on_overrides_only_the_ceiling_search() -> None:
     off = run.analysis_config_for_corridor("off")
     on = run.analysis_config_for_corridor("on")
@@ -593,11 +579,6 @@ def test_analysis_config_for_corridor_on_overrides_only_the_ceiling_search() -> 
     assert {
         field: value for field, value in vars(on).items() if field != "optimize_formant_ceiling"
     } == {field: value for field, value in vars(off).items() if field != "optimize_formant_ceiling"}
-
-
-def test_analysis_config_for_corridor_rejects_unknown_mode() -> None:
-    with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
-        run.analysis_config_for_corridor("sideways")
 
 
 def _corridor_run(
@@ -660,7 +641,7 @@ def test_run_suite_corridor_on_analyzes_with_the_ceiling_search_enabled(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
-    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, "on")
+    run_dir, seen_configs, recorded_history = _corridor_run(monkeypatch, tmp_path, "on")
 
     assert seen_configs
     assert all(config.optimize_formant_ceiling is True for config in seen_configs)
@@ -669,20 +650,7 @@ def test_run_suite_corridor_on_analyzes_with_the_ceiling_search_enabled(
     metadata = json.loads((run_dir / "metadata.json").read_text())
     assert metadata["corridor"] == "on"
     assert "Corridor ceiling search: on" in (run_dir / "summary.md").read_text()
-
-
-def test_run_suite_explicit_corridor_off_keeps_the_pinned_config(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
-    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, "off")
-
-    assert seen_configs
-    assert all(config.optimize_formant_ceiling is False for config in seen_configs)
-
-    metadata = json.loads((run_dir / "metadata.json").read_text())
-    assert metadata["corridor"] == "off"
-    assert "Corridor ceiling search: off" in (run_dir / "summary.md").read_text()
+    assert [record["suite"] for record in recorded_history] == ["public-seed:corridor-on"]
 
 
 def test_run_suite_defaults_to_the_pinned_corridor_off_leg(
@@ -692,28 +660,15 @@ def test_run_suite_defaults_to_the_pinned_corridor_off_leg(
     # Deliberately omits `corridor=`. Flipping run_suite's default to "on" would
     # silently re-point every registry continuity baseline at the ceiling search,
     # so the default itself has to be pinned, not just the explicit "off" path.
-    run_dir, seen_configs, _history = _corridor_run(monkeypatch, tmp_path, None)
+    run_dir, seen_configs, recorded_history = _corridor_run(monkeypatch, tmp_path, None)
 
     assert seen_configs
     assert all(config.optimize_formant_ceiling is False for config in seen_configs)
 
     metadata = json.loads((run_dir / "metadata.json").read_text())
     assert metadata["corridor"] == "off"
-
-
-def test_run_suite_corridor_on_tags_the_history_row(monkeypatch, tmp_path: Path) -> None:
-    _run_dir, _configs, recorded = _corridor_run(monkeypatch, tmp_path, "on")
-
-    assert [record["suite"] for record in recorded] == ["public-seed:corridor-on"]
-
-
-def test_run_suite_corridor_off_leaves_the_history_row_name_unchanged(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
-    _run_dir, _configs, recorded = _corridor_run(monkeypatch, tmp_path, "off")
-
-    assert [record["suite"] for record in recorded] == ["public-seed"]
+    assert "Corridor ceiling search: off" in (run_dir / "summary.md").read_text()
+    assert [record["suite"] for record in recorded_history] == ["public-seed"]
 
 
 def test_run_suite_rejects_an_unknown_corridor_mode(monkeypatch, tmp_path: Path) -> None:
