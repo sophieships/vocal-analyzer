@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import multiprocessing
+import sys
 from concurrent.futures import ProcessPoolExecutor
+from copy import deepcopy
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -11,7 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from benchmarks.sensitivity_report import pair_metrics
+from benchmarks.sensitivity_report import pair_metrics, summarize
 from benchmarks.validation.klattwerk_anchors import anchors, build_spec
 from benchmarks.validation.klattwerk_reference import ordered_assignments, peak_diagnostics
 
@@ -25,8 +28,10 @@ def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_
         "entry_id": "missing-saved-input",
         "population": "existing-anchor",
         "raw_path": str(tmp_path / "absent.wav"),
+        "spec_sha256": "mock-spec",
     }
-    worker = partial(measure_row, output=tmp_path, manifest=build_manifest(), filters={})
+    filters = {"mock-spec": {"path": "saved-filter.json", "sha256": "mock-filter"}}
+    worker = partial(measure_row, output=tmp_path, manifest=build_manifest(), filters=filters)
     with ProcessPoolExecutor(
         max_workers=1, mp_context=multiprocessing.get_context("spawn")
     ) as pool:
@@ -34,7 +39,7 @@ def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_
 
     assert result["entry_id"] == row["entry_id"]
     assert result["failures"]["saved_input"]["error_type"] == "FileNotFoundError"
-    assert result["qualification"] == {}
+    assert result["qualification"]["filter"] == filters["mock-spec"]
     assert (tmp_path / "rows" / row["entry_id"] / "row.json").is_file()
 
 
@@ -163,9 +168,6 @@ def test_registry_mismatch_stops_before_loading_measurement_inputs(
     tmp_path: Path, monkeypatch
 ) -> None:
     pytest.importorskip("klattwerk_analysis")
-    import json
-    import sys
-
     from benchmarks import sensitivity
 
     registry = tmp_path / "registry.json"
@@ -191,3 +193,207 @@ def test_registry_mismatch_stops_before_loading_measurement_inputs(
     with pytest.raises(ValueError, match="differs from published registry"):
         sensitivity.main()
     assert not (tmp_path / "run").exists()
+
+
+@pytest.mark.parametrize("population", ["development", "existing-anchor"])
+@pytest.mark.parametrize("filter_failed", [False, True])
+def test_early_row_failure_retains_precomputed_filter(
+    tmp_path: Path, monkeypatch, population: str, filter_failed: bool
+) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from benchmarks import sensitivity
+    from benchmarks.manifest_klattwerk_anchors import build_manifest
+
+    manifest = build_manifest()
+    row = {
+        "entry_id": manifest.entries[0].entry_id,
+        "population": population,
+        "spec_sha256": "mock-spec",
+        "raw_path": str(tmp_path / "missing.wav"),
+    }
+    record = (
+        {"error_type": "ValueError", "error": "mock filter failure"}
+        if filter_failed
+        else {"path": "filter.json", "sha256": "filter-hash"}
+    )
+    monkeypatch.setattr(sensitivity, "row_anchor", lambda row: None)
+
+    def fail_render(*args, **kwargs):
+        raise RuntimeError("mock render failure")
+
+    monkeypatch.setattr(sensitivity, "materialize_entry", fail_render)
+    result = sensitivity.measure_row(row, tmp_path, manifest, {"mock-spec": record})
+    stage = "materialization" if population == "development" else "saved_input"
+    assert stage in result["failures"]
+    assert result["failures" if filter_failed else "qualification"]["filter"] == record
+    assert json.loads((tmp_path / "rows" / row["entry_id"] / "row.json").read_text()) == result
+
+
+def test_failed_pairs_retain_family_counts_for_every_definition_and_formant() -> None:
+    from benchmarks.manifest_sensitivity import F0_SWEEP, SCALE_F0, SCALES
+    from benchmarks.repeatability import DEFINITIONS
+
+    measured = {
+        "medians_hz": dict(zip(("f1", "f2", "f3", "f4"), (500, 1500, 2500, 3500), strict=True)),
+        "formant_dispersion_hz": 1000,
+        "nominal_errors_hz": dict.fromkeys(("f1", "f2", "f3", "f4"), 0),
+        "ceiling_hz": 5500,
+        "median_f0_hz": 165,
+    }
+    entries = []
+    recipes = [("f0-sweep", f0, 1.0) for f0 in F0_SWEEP]
+    recipes += [("filter-scale", f0, scale) for f0 in SCALE_F0 for scale in SCALES]
+    for family in ("failed", "partial", "available"):
+        for i, (lane, f0, scale) in enumerate(recipes):
+            entries.append(
+                {
+                    "entry_id": f"{family}-{i}",
+                    "population": "development",
+                    "family": family,
+                    "lane": lane,
+                    "f0_hz": f0,
+                    "scale": scale,
+                    "safe_domain": f0 < 180,
+                    "spec_sha256": f"mock-{i}",
+                    "qualification": {},
+                    "failures": {},
+                    "values": {
+                        "native": None
+                        if family == "failed" or (family == "partial" and i == 0)
+                        else measured
+                    },
+                }
+            )
+    result = summarize(entries)
+    assert result["unavailable_pairs"] == 31
+    for definition in (*DEFINITIONS, "f1", "f2", "f3", "f4"):
+        missing = [
+            s
+            for s in result["family_summaries"]
+            if s["definition"] == definition and s["support_stratum"] == "unavailable"
+        ]
+        for family, expected in (("failed", 30), ("partial", 1)):
+            for metric in ("delta_hz", "absolute_delta_hz", "ratio", "relative_recovery_error"):
+                counts = [
+                    s["metrics"][metric]["families"][family]
+                    for s in missing
+                    if family in s["metrics"][metric]["families"]
+                ]
+                assert sum(c["unavailable"] for c in counts) == expected
+                assert all(c["n"] == 0 for c in counts)
+        assert all(
+            s["metrics"]["delta_hz"]["equal_family_mean_distribution"]["n"] == 0 for s in missing
+        )
+    available = [s for s in result["family_summaries"] if s["support_stratum"] == "full-support"]
+    assert all(
+        s["metrics"]["delta_hz"]["equal_family_mean_distribution"]["mean"] == 0 for s in available
+    )
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        None,
+        "empty",
+        "unknown",
+        "duplicate",
+        "repeated",
+        "no-failure",
+        "unknown-failure",
+        "unavailable-value",
+        "wrong-input",
+    ],
+)
+def test_external_join_requires_registered_lanes_and_explicit_failures(monkeypatch, defect) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from benchmarks import sensitivity
+
+    inventory = sensitivity.external_lane_inventory(
+        {
+            "external_lanes": {
+                "external": {"status": "unavailable", "reason": "frozen missing runtime"},
+            }
+        }
+    )
+    entries = [
+        {
+            "entry_id": str(i),
+            "population": "development",
+            "values": {},
+            "failures": {},
+            "normalized_sha256": "input-hash",
+        }
+        for i in range(372)
+    ]
+    external = {
+        "metadata": {"analysis_lanes": ["external"]},
+        "entries": [
+            {
+                "entry_id": str(i),
+                "values": {"external": None},
+                "failures": {
+                    "external": {"error_type": "Unavailable", "error": "frozen missing runtime"}
+                },
+            }
+            for i in range(372)
+        ],
+    }
+    monkeypatch.setattr(sensitivity, "add_nominal_errors", lambda row: None)
+    if defect == "empty":
+        for row in external["entries"]:
+            row.update(values={}, failures={})
+    elif defect == "unknown":
+        external["metadata"]["analysis_lanes"] = ["unknown"]
+    elif defect == "duplicate":
+        external["metadata"]["analysis_lanes"].append("external")
+    elif defect == "repeated":
+        entries[0]["values"]["external"] = None
+    elif defect == "no-failure":
+        external["entries"][0]["failures"] = {}
+    elif defect == "unknown-failure":
+        external["entries"][0]["failures"]["unknown"] = {"error_type": "Error", "error": "unknown"}
+    elif defect in ("unavailable-value", "wrong-input"):
+        external["entries"][0].update(
+            values={"external": {"audio_sha256": "different"}}, failures={}
+        )
+        if defect == "wrong-input":
+            inventory["external"]["status"] = "available"
+    before = deepcopy(entries)
+    if defect:
+        with pytest.raises(ValueError):
+            sensitivity.merge_external(entries, external, inventory)
+        assert entries == before
+    else:
+        sensitivity.merge_external(entries, external, inventory)
+        assert all(
+            r["values"] == {"external": None} and "external" in r["failures"] for r in entries
+        )
+
+
+def test_offline_report_rejects_unjoined_registered_lanes(tmp_path: Path, monkeypatch) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from benchmarks import sensitivity
+
+    saved = tmp_path / "saved.json"
+    saved.write_text(
+        json.dumps(
+            {
+                "metadata": {
+                    "registry": {
+                        "external_lanes": {
+                            "external": {"status": "available"},
+                        }
+                    }
+                },
+                "entries": [{"population": "development", "values": {"current-native-on": None}}],
+            }
+        )
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["sensitivity", "--report-from", str(saved), "--output", str(tmp_path / "report")],
+    )
+    with pytest.raises(ValueError, match="missing registered external lanes"):
+        sensitivity.main()
+    assert not (tmp_path / "report").exists()

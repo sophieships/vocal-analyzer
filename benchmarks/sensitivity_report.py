@@ -16,7 +16,20 @@ def pair_metrics(
 ) -> dict[str, Any]:
     """Retain missing denominators and support transitions for all four saved definitions."""
     if reference is None or variant is None:
-        return {"state": "unavailable", "definitions": {}}
+        missing = {
+            "delta_hz": None,
+            "absolute_delta_hz": None,
+            "ratio": None,
+            "relative_recovery_error": None,
+            "opposite_direction": None,
+            "denominator_status": "unavailable",
+            "support_stratum": "unavailable",
+        }
+        return {
+            "state": "unavailable",
+            "definitions": {name: dict(missing) for name in DEFINITIONS},
+            "formants": {f"f{i}": dict(missing) for i in range(1, 5)},
+        }
     a, b = (definition_matrix(r["medians_hz"]) for r in (reference, variant))
     definitions = {}
     for name in DEFINITIONS:

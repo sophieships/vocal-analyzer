@@ -155,6 +155,11 @@ def measure_row(
     }
     row_dir = output / "rows" / row["entry_id"]
     row_dir.mkdir(parents=True, exist_ok=True)
+    filter_record = filters[row["spec_sha256"]]
+    if "error_type" in filter_record:
+        row["failures"]["filter"] = filter_record
+    else:
+        row["qualification"]["filter"] = filter_record
     if row.get("repeat_render"):
         row["identity"] = {"entry_id": row["entry_id"], "equal": None, "state": "unavailable"}
     if row["population"] == "development":
@@ -226,11 +231,6 @@ def measure_row(
             return row
     sections = row["resolved_spec"]["tract"]["oral_formants"]
     poles = [s["frequency_hz"]["points"][0][1] for s in sections]
-    filter_record = filters[row["spec_sha256"]]
-    if "error_type" in filter_record:
-        row["failures"]["filter"] = filter_record
-    else:
-        row["qualification"]["filter"] = filter_record
     crops = {}
     for version, path in (("raw", raw), ("normalized", normalized)):
         try:
@@ -326,8 +326,35 @@ def add_nominal_errors(row: dict[str, Any]) -> None:
         }
 
 
-def merge_external(entries: list[dict[str, Any]], external: dict[str, Any]) -> None:
-    """Join separately frozen runtimes only to the exact normalized input they analyzed."""
+def external_lane_inventory(registry: dict[str, Any]) -> dict[str, Any]:
+    """Read the expected external lanes and runtime availability from the frozen registry."""
+    lanes = registry["external_lanes"]
+    if not isinstance(lanes, dict) or not lanes:
+        raise ValueError("Registry must declare a nonempty external lane inventory")
+    for lane, record in lanes.items():
+        if (
+            not lane
+            or lane in {"current-native-on", "current-native-off"}
+            or record["status"] not in {"available", "unavailable"}
+            or (record["status"] == "unavailable" and not record.get("reason"))
+        ):
+            raise ValueError(f"Invalid frozen external lane: {lane}")
+    return lanes
+
+
+def merge_external(
+    entries: list[dict[str, Any]], external: dict[str, Any], inventory: dict[str, Any]
+) -> None:
+    """Join every declared lane to each exact input, retaining explicit unavailable results."""
+    declared = external["metadata"]["analysis_lanes"]
+    lanes = set(declared)
+    if (
+        not isinstance(declared, list)
+        or not lanes
+        or len(lanes) != len(declared)
+        or not lanes <= inventory.keys()
+    ):
+        raise ValueError("External metadata declares missing, duplicate or unknown lanes")
     rows = {r["entry_id"]: r for r in entries if r["population"] == "development"}
     if len(external["entries"]) != len(rows) or {r["entry_id"] for r in external["entries"]} != set(
         rows
@@ -335,12 +362,24 @@ def merge_external(entries: list[dict[str, Any]], external: dict[str, Any]) -> N
         raise ValueError("External lane must retain every development row exactly once")
     for result in external["entries"]:
         row = rows[result["entry_id"]]
+        if set(result["values"]) != lanes:
+            raise ValueError("Every external row must contain every declared lane")
+        if lanes & row["values"].keys():
+            raise ValueError("Duplicate external lane")
+        missing = {lane for lane, measured in result["values"].items() if measured is None}
+        if set(result["failures"]) != missing or any(
+            not failure.get("error_type") or not failure.get("error")
+            for failure in result["failures"].values()
+        ):
+            raise ValueError("Every null external lane must have an explicit failure")
         for lane, measured in result["values"].items():
-            if lane in row["values"]:
-                raise ValueError(f"Duplicate lane {lane}")
+            if inventory[lane]["status"] == "unavailable" and measured is not None:
+                raise ValueError(f"Frozen unavailable lane has a measurement: {lane}")
             if measured is not None and measured["audio_sha256"] != row["normalized_sha256"]:
                 raise ValueError("External lane analyzed a different input")
-            row["values"][lane] = measured
+    for result in external["entries"]:
+        row = rows[result["entry_id"]]
+        row["values"].update(result["values"])
         row["failures"].update(result["failures"])
         add_nominal_errors(row)
 
@@ -378,6 +417,7 @@ def main() -> None:
             raise ValueError(
                 "Executable/configuration/input identity differs from published registry"
             )
+        external_lane_inventory(registry)
         if args.output.exists():
             raise FileExistsError("Use a new output directory for each frozen execution")
         manifest, planned = registered_manifest(args.plan)
@@ -449,9 +489,10 @@ def main() -> None:
                 ]
             },
         )
+    inventory = external_lane_inventory(result["metadata"]["registry"])
     for path in args.external_lanes:
         external = json.loads(path.read_text())
-        merge_external(result["entries"], external)
+        merge_external(result["entries"], external, inventory)
         result["metadata"].setdefault("external_lanes", []).append(
             {
                 "path": str(path),
@@ -459,6 +500,10 @@ def main() -> None:
                 "metadata": external["metadata"],
             }
         )
+    if args.report_from or args.external_lanes:
+        for row in result["entries"]:
+            if row["population"] == "development" and not inventory.keys() <= row["values"].keys():
+                raise ValueError("Report is missing registered external lanes")
     result["summary"] = summarize(result["entries"])
     write_json(args.output / "results.json", result)
 
