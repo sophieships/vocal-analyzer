@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from benchmarks.manifest_gold_standard import ARCHIVES as GOLD_STANDARD_ARCHIVES
+from benchmarks.manifest_klattwerk_anchors import ARCHIVES as KLATTWERK_ARCHIVES
 from benchmarks.manifest_public import ARCHIVES as PUBLIC_SEED_ARCHIVES
 from benchmarks.manifest_pvqd_pilot import ARCHIVES as PVQD_PILOT_ARCHIVES
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
@@ -15,6 +16,7 @@ def render_license_matrix() -> str:
         ("public-seed", PUBLIC_SEED_ARCHIVES),
         ("sustained-vowel", SUSTAINED_VOWEL_ARCHIVES),
         ("gold-standard", GOLD_STANDARD_ARCHIVES),
+        ("klattwerk-anchors", KLATTWERK_ARCHIVES),
         ("pvqd-pilot", PVQD_PILOT_ARCHIVES),
     ):
         for key, spec in sorted(archives.items()):

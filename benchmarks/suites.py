@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal, assert_never
 
@@ -21,6 +22,7 @@ Suite = Literal[
     "public-open",
     "sustained-vowel",
     "gold-standard",
+    "klattwerk-anchors",
     "pvqd-pilot",
     "private-local",
 ]
@@ -31,6 +33,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "public-open",
     "sustained-vowel",
     "gold-standard",
+    "klattwerk-anchors",
     "pvqd-pilot",
     "private-local",
 )
@@ -149,6 +152,7 @@ def baseline_root(suite_name: str) -> Path:
         "public-open",
         "sustained-vowel",
         "gold-standard",
+        "klattwerk-anchors",
         "pvqd-pilot",
     }:
         return PUBLIC_BASELINES_DIR
@@ -166,6 +170,10 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return PUBLIC_OPEN_MANIFEST
     if suite == "sustained-vowel":
         return SUSTAINED_VOWEL_MANIFEST
+    if suite == "klattwerk-anchors":
+        from benchmarks.manifest_klattwerk_anchors import build_manifest
+
+        return build_manifest()
     if suite == "gold-standard":
         return GOLD_STANDARD_MANIFEST
     if suite == "pvqd-pilot":
@@ -180,7 +188,7 @@ def suite_lane(suite_name: str) -> Lane:
     suite = _as_suite(suite_name)
     if suite == "private-local":
         return "private-local"
-    if suite in {"gold-standard", "pvqd-pilot"}:
+    if suite in {"gold-standard", "pvqd-pilot", "klattwerk-anchors"}:
         return "gold-standard"
     manifest = get_suite_manifest(suite)
     for spec in manifest.archives.values():
@@ -201,6 +209,17 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         return manifest
     if subset not in {"smoke", "robustness"}:
         raise ValueError(f"Unsupported benchmark subset: {subset}")
+    if suite_name == "klattwerk-anchors" and subset == "smoke":
+        return replace(
+            manifest,
+            entries=tuple(
+                entry for entry in manifest.entries
+                if entry.entry_id in {
+                    f"klattwerk-{tract}-{f0}-u"
+                    for tract in ("masc", "andro", "fem") for f0 in (120, 300)
+                }
+            ),
+        )
     if suite_name != "public-seed":
         raise ValueError(
             f"Subset '{subset}' is only defined for the public-seed suite, not '{suite_name}'."

@@ -57,7 +57,7 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 
 .PHONY: sync
 sync: ## Install all extras and test dependencies (web, transcribe, neural, docs)
-	uv sync --extra web --extra transcribe --extra neural --group docs
+	uv sync --extra web --extra transcribe --extra neural --group docs --group anchors
 
 .PHONY: dev-serve
 dev-serve: web-build ## Run the web UI locally (needs `make sync` first)
@@ -226,8 +226,8 @@ transcription-smoke: ## Transcribe a committed fixture with faster-whisper tiny
 	uv run --no-sync python -c "from pathlib import Path; from vocal_analyzer.engine.transcription import transcribe_audio; result = transcribe_audio(Path('spikes/fixtures/cmu-slt-a0001.wav'), model_name='tiny'); assert result.full_text, 'faster-whisper returned an empty transcript'; assert result.segments, 'faster-whisper returned no word segments'; print(f'OK: {len(result.segments)} segments')"
 
 .PHONY: bench
-bench: ## Run the benchmark harness (takes 5-10 min)
-	uv run python -m benchmarks.run
+bench: ## Run the benchmark harness (BENCH_ARGS accepts suite/corridor options)
+	uv run python -m benchmarks.run $(BENCH_ARGS)
 
 .PHONY: bench-compare
 bench-compare: ## Run a suite and compare it to the registry baseline (SUITE=public-seed CORRIDOR=off)

@@ -21,7 +21,7 @@ from pathlib import Path
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR, DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.validation import ptdb_tug, synthetic_formants
+from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,7 @@ DIRECT_SOURCE_FORMATS = {
     "mendeley_public_dataset",
     "ptdb_tug_http",
     "synthetic_formants",
+    "klattwerk_anchors",
 }
 
 
@@ -62,6 +63,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "mendeley_public_dataset": ".json",
         "ptdb_tug_http": ".json",
         "synthetic_formants": ".json",
+        "klattwerk_anchors": ".json",
     }[spec.format]
 
 
@@ -953,6 +955,9 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     """Download the source archive and extract the requested raw file."""
     raw_path = _raw_entry_path(manifest, entry)
     spec = manifest.archive(entry.archive_key)
+    if spec.format == "klattwerk_anchors":
+        klattwerk_anchors.materialize_entry(spec, entry, raw_path, force=force)
+        return raw_path
     if spec.format == "ptdb_tug_http" and ptdb_tug.is_entry_materialized(raw_path) and not force:
         return raw_path
     if (
@@ -998,6 +1003,10 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         entries_by_archive.setdefault(entry.archive_key, []).append(entry)
 
     for archive_key, archive_entries in entries_by_archive.items():
+        if manifest.archive(archive_key).format == "klattwerk_anchors":
+            for entry in archive_entries:
+                resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
+            continue
         pending: list[CorpusEntry] = []
         for entry in archive_entries:
             raw_path = _raw_entry_path(manifest, entry)
