@@ -11,6 +11,7 @@ from pathlib import Path
 from statistics import median, stdev
 from typing import Any, cast
 
+from benchmarks.compare import comparison_tolerances
 from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
 from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult
 from benchmarks.reporting import write_json
@@ -181,11 +182,6 @@ def _numeric_metric(row: BenchmarkResultRow, path: str) -> float | None:
     return numeric_metric(row.get("result"), path)
 
 
-def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
-    manifest = get_suite_manifest(suite_name)
-    return METRIC_TOLERANCES | dict(manifest.metric_tolerances)
-
-
 def _allowed_delta(tolerance: object, expected: float) -> float:
     allowed_delta = getattr(tolerance, "allowed_delta", None)
     if not callable(allowed_delta):
@@ -197,7 +193,7 @@ def _expected_value_aggregate(
     rows: Sequence[BenchmarkResultRow],
     suite_name: str,
 ) -> dict[str, object]:
-    tolerances = _comparison_tolerances(suite_name)
+    tolerances = comparison_tolerances(suite_name)
     by_metric: dict[str, dict[str, object]] = {}
     expected_row_count = 0
     for row in rows:
@@ -360,7 +356,7 @@ def _voice_quality_aggregate(
 def _voice_quality_comparator_agreement(
     rows: Sequence[BenchmarkResultRow],
 ) -> dict[str, object]:
-    tolerances = _comparison_tolerances("gold-standard")
+    tolerances = comparison_tolerances("gold-standard")
     by_comparator: dict[str, dict[str, object]] = {}
     for row in rows:
         metadata = row.get("metadata", {})

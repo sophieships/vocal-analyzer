@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
 
-from benchmarks import download, normalize
-from benchmarks.compare import _comparison_tolerances, expected_value_findings, relation_checks
+from benchmarks import download, normalize, validation_report
+from benchmarks.compare import comparison_tolerances, expected_value_findings, relation_checks
 from benchmarks.models import BenchmarkResultRow
 from benchmarks.suites import get_suite_manifest, manifest_for_subset
 from benchmarks.validation import klattwerk_anchors as anchors
@@ -58,7 +59,53 @@ def test_dispatch_rerenders_identical_bytes_and_repairs_corrupt_cache(
     assert destination.read_bytes() == original
     monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
     normalized = normalize.normalize_entry(manifest, entry, destination)
-    assert json.loads(provenance_path(normalized).read_text()) == provenance
+    normalized_provenance = json.loads(provenance_path(normalized).read_text())
+    normalization = normalized_provenance.pop("normalization")
+    assert normalized_provenance == provenance
+    assert normalization["raw_sha256"] == hashlib.sha256(original).hexdigest()
+    assert normalization["sha256"] == hashlib.sha256(normalized.read_bytes()).hexdigest()
+
+
+def test_normalized_anchor_cache_preserves_analysis_metadata_and_repairs_stale_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("klattwerk")
+    from vocal_analyzer.engine.audio import load_audio, validate_audio
+
+    manifest = manifest_for_subset("klattwerk-anchors", "smoke")
+    entry = manifest.entries[0]
+    raw = tmp_path / entry.source_name
+    monkeypatch.setattr(download, "_raw_entry_path", lambda manifest, entry: raw)
+    monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
+    download.materialize_entry(manifest, entry)
+    normalized = normalize.normalize_entry(manifest, entry, raw)
+    os.utime(normalized, (1_600_000_000, 1_600_000_000))
+    first_info = validate_audio(load_audio(normalized), normalized).to_dict()
+    original = normalized.read_bytes()
+    download.materialize_entry(manifest, entry, force=True)
+    normalize.normalize_entry(manifest, entry, raw)
+    assert validate_audio(load_audio(normalized), normalized).to_dict() == first_info
+
+    stale = json.loads(provenance_path(normalized).read_text())
+    stale["reference_source"]["spec_sha256"] = "stale"
+    provenance_path(normalized).write_text(json.dumps(stale))
+    normalize.normalize_entry(manifest, entry, raw)
+    assert normalized.stat().st_mtime != 1_600_000_000
+    assert json.loads(provenance_path(normalized).read_text())["reference_source"] == (
+        json.loads(provenance_path(raw).read_text())["reference_source"]
+    )
+    normalized.write_bytes(b"corrupt")
+    normalize.normalize_entry(manifest, entry, raw)
+    assert normalized.read_bytes() == original
+
+    sound = load_audio(raw)
+    sound.scale_peak(0.25)
+    sound.save(str(raw), normalize.parselmouth.SoundFileFormat.WAV)
+    normalize.normalize_entry(manifest, entry, raw)
+    assert normalized.read_bytes() != original
+    updated = json.loads(provenance_path(normalized).read_text())["normalization"]
+    assert updated["raw_sha256"] == hashlib.sha256(raw.read_bytes()).hexdigest()
+    assert updated["sha256"] == hashlib.sha256(normalized.read_bytes()).hexdigest()
 
 
 def _row(vowel: str, *, stress: bool) -> BenchmarkResultRow:
@@ -71,13 +118,13 @@ def _row(vowel: str, *, stress: bool) -> BenchmarkResultRow:
             "relation_role": vowel,
             "expected_values": {"formants": {"f1_median": 400, "f4_median": 3500}},
         },
-        "result": {"formants": {"f1_median": 1000, "f2_median": 1200}},
+        "result": {"formants": {"f1_median": 1000, "f2_median": 1200, "f4_median": 5000}},
     }
 
 
 def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
     pytest.importorskip("klattwerk")
-    tolerances = _comparison_tolerances("klattwerk-anchors")
+    tolerances = comparison_tolerances("klattwerk-anchors")
     for stress in (False, True):
         failures, warnings = expected_value_findings(_row("u", stress=stress), tolerances)
         selected = warnings if stress else failures
@@ -88,3 +135,15 @@ def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
         relations = relation_checks([_row(vowel, stress=stress) for vowel in ("a", "i", "u")])
         assert len(relations) == 3
         assert all(row["severity"] == ("warn" if stress else "fail") for row in relations)
+
+
+def test_f4_remains_unchecked_in_comparison_and_validation_report() -> None:
+    pytest.importorskip("klattwerk")
+    rows = [_row("u", stress=stress) for stress in (False, True)]
+    aggregate = validation_report._expected_value_aggregate(rows, "klattwerk-anchors")
+    f4 = aggregate["metrics"]["formants.f4_median"]
+    assert f4["measured_count"] == f4["unchecked_count"] == 2
+    assert f4["pass_count"] == f4["fail_count"] == 0
+    for row in rows:
+        failures, warnings = expected_value_findings(row, comparison_tolerances("klattwerk-anchors"))
+        assert [finding["metric"] for finding in failures + warnings] == ["formants.f1_median"]
