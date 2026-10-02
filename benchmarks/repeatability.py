@@ -229,11 +229,16 @@ def _crossed_ceilings(
         (variant_workspace, reference["ceiling_hz"]),
         (reference_workspace, variant["ceiling_hz"]),
     ):
-        analysis = prepare_formant_analysis(workspace.sound, max_formant=ceiling)
-        measurements.append(_formant_values(workspace, analysis))
+        try:
+            analysis = prepare_formant_analysis(workspace.sound, max_formant=ceiling)
+            measurements.append(_formant_values(workspace, analysis))
+        except parselmouth.PraatError as exc:
+            measurements.append(
+                {"ceiling_hz": ceiling, "error_type": type(exc).__name__, "error": str(exc)}
+            )
     vr, rv = measurements
     a, b, c, d = (
-        row["definitions"]["available-free"]["dispersion_hz"]
+        None if "error_type" in row else row["definitions"]["available-free"]["dispersion_hz"]
         for row in (reference, vr, rv, variant)
     )
     return {
@@ -269,12 +274,6 @@ def measure_entry(entry_id: str, reference_path: Path, config: AnalysisConfig) -
             variant.make(reference_path, variant_path)
             try:
                 measured, workspace = _diagnose(variant_path, config)
-                measured["attribution"] = attribution(reference, measured)
-                if measured["ceiling_hz"] != reference["ceiling_hz"]:
-                    measured["crossed_ceilings"] = _crossed_ceilings(
-                        reference, measured, reference_workspace, workspace
-                    )
-                values[variant.variant_id] = measured
             except (
                 AudioLoadError,
                 AudioTooShortError,
@@ -289,12 +288,28 @@ def measure_entry(entry_id: str, reference_path: Path, config: AnalysisConfig) -
                     }
                 )
                 values[variant.variant_id] = dict.fromkeys(HEADLINE_METRICS)
+                continue
+            values[variant.variant_id] = measured
+            measured["attribution"] = attribution(reference, measured)
+            if measured["ceiling_hz"] != reference["ceiling_hz"]:
+                measured["crossed_ceilings"] = _crossed_ceilings(
+                    reference, measured, reference_workspace, workspace
+                )
     return {"entry_id": entry_id, "values": values, "failures": failures}
 
 
 def joint_scaling(entry_id: str, reference_path: Path, config: AnalysisConfig) -> dict[str, Any]:
     """Change only PCM WAV sample-rate metadata; application preprocessing follows."""
-    reference, _ = _diagnose(reference_path, config)
+    try:
+        reference, _ = _diagnose(reference_path, config)
+    except (AudioLoadError, AudioTooShortError, UnusableAudioError, parselmouth.PraatError) as exc:
+        return {
+            "entry_id": entry_id,
+            "reference": None,
+            "rows": [],
+            "error_type": type(exc).__name__,
+            "error": str(exc),
+        }
     rows = []
     with wave.open(str(reference_path), "rb") as source:
         params = source.getparams()
@@ -311,7 +326,29 @@ def joint_scaling(entry_id: str, reference_path: Path, config: AnalysisConfig) -
             with wave.open(str(path), "wb") as target:
                 target.setparams(params._replace(framerate=rate))
                 target.writeframes(pcm)
-            measured, _ = _diagnose(path, config)
+            row = {
+                "requested_scale": requested,
+                "actual_scale": scale,
+                "sample_rate_hz": rate,
+                "mapped_reference_interval_seconds": [0.0, params.nframes / rate],
+                "expected_f0_hz": f0 * scale,
+                "expected_threshold_crossings_hz": [
+                    t for t in (150, 180) if (f0 < t) != (f0 * scale < t)
+                ],
+            }
+            rows.append(row)
+            try:
+                measured, _ = _diagnose(path, config)
+            except (
+                AudioLoadError,
+                AudioTooShortError,
+                UnusableAudioError,
+                parselmouth.PraatError,
+            ) as exc:
+                row.update(
+                    {"measured": None, "error_type": type(exc).__name__, "error": str(exc)}
+                )
+                continue
             residuals = {}
             for name in DEFINITIONS:
                 a, b = reference["definitions"][name], measured["definitions"][name]
@@ -327,16 +364,8 @@ def joint_scaling(entry_id: str, reference_path: Path, config: AnalysisConfig) -
                     if comparable
                     else None,
                 }
-            rows.append(
+            row.update(
                 {
-                    "requested_scale": requested,
-                    "actual_scale": scale,
-                    "sample_rate_hz": rate,
-                    "mapped_reference_interval_seconds": [0.0, params.nframes / rate],
-                    "expected_f0_hz": f0 * scale,
-                    "expected_threshold_crossings_hz": [
-                        t for t in (150, 180) if (f0 < t) != (f0 * scale < t)
-                    ],
                     "heuristic_threshold_crossings_hz": [
                         t for t in (150, 180) if (f0 < t) != (measured["median_f0_hz"] < t)
                     ],
@@ -536,7 +565,7 @@ def main() -> None:
     metadata = {
         "generated_at": now_utc().isoformat(),
         "git": git_metadata(),
-        "environment": environment_metadata(),
+        "environment": environment_metadata() | {"numpy_version": np.__version__},
         "analysis_config": asdict(config),
         "manifest": {
             "name": manifest.name,
