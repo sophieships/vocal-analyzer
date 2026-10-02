@@ -59,6 +59,21 @@ Local-only private baselines:
 - `gold-standard`: acoustic reference rows with manifest-level expected
   values; v0.5 includes PTDB-TUG pitch, SpAA-LAB formant, synthetic
   KlattGrid formant, and synthetic voice-quality seeded-noise smoke checks
+- `klattwerk-anchors`: 96 project-generated exact-target cascade vowels from
+  klattwerk 0.2.0 (MIT), pinned by Git commit in the dev-only `anchors` group.
+  `make sync` installs it using authorized access to the private source repository.
+  All eight F0 values cross three tracts and the catalogue's /u/, /ɔ/ (`o`),
+  /ɑ/ (`a`), and /i/. The catalogue has no /ʊ/; `a` and /ɑ/ describe one vowel.
+  Retaining every back-vowel combination plus matched /i/ controls requires 96 rows.
+  The six-row smoke subset spans /u/ at 120/300 Hz across all three tracts.
+  `safe_domain` means only F1 ≥ max(250 Hz, 2.5 × F0); remaining rows are `stress`.
+  Proposed F1/F2/F3 criteria are 80/120/150 Hz; stress deviations and relations warn.
+  F4 targets are diagnostic, without a numeric acceptance gate. Source specifications,
+  version, spec hash and rendered WAV hash are retained in provenance sidecars.
+  These are synthetic fixtures; natural speech requires separate validation.
+  Run with `make bench BENCH_ARGS="--suite klattwerk-anchors --corridor on"`
+  (or `off`). These legs pin preprocessing off, as other benchmark suites do.
+  No baseline is blessed for this exploratory suite.
 - `pvqd-pilot`: the full 296-file PVQD v4 human-rated connected-speech cohort
   downloaded on demand from Mendeley Data, verified by file-level SHA256/size
   metadata, and pinned as `pvqd-rated-v0.1`. This is natural-speech acoustic coverage for
