@@ -83,4 +83,3 @@ def test_renderer_unavailable(monkeypatch):
     monkeypatch.setitem(sys.modules, "klattwerk", None)
     with pytest.raises(SynthesisUnavailable, match="make sync"):
         render_sketch(params)
-
