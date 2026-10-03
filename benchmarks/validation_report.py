@@ -11,7 +11,12 @@ from pathlib import Path
 from statistics import median, stdev
 from typing import Any, cast
 
-from benchmarks.compare import comparison_tolerances
+from benchmarks.compare import (
+    _allowed_delta,
+    comparison_tolerances,
+    expected_value_findings,
+    is_stress_reference,
+)
 from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
 from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult
 from benchmarks.reporting import write_json
@@ -182,18 +187,25 @@ def _numeric_metric(row: BenchmarkResultRow, path: str) -> float | None:
     return numeric_metric(row.get("result"), path)
 
 
-def _allowed_delta(tolerance: object, expected: float) -> float:
-    allowed_delta = getattr(tolerance, "allowed_delta", None)
-    if not callable(allowed_delta):
-        raise ValueError(f"Invalid metric tolerance for expected value {expected!r}")
-    return float(allowed_delta(expected))
-
-
 def _expected_value_aggregate(
     rows: Sequence[BenchmarkResultRow],
     suite_name: str,
 ) -> dict[str, object]:
     tolerances = comparison_tolerances(suite_name)
+    aggregate = _expected_value_group(rows, tolerances)
+    if suite_name == "klattwerk-anchors":
+        aggregate["domains"] = {
+            domain: _expected_value_group(
+                [row for row in rows if is_stress_reference(row) == stress], tolerances
+            )
+            for domain, stress in (("safe", False), ("stress", True))
+        }
+    return aggregate
+
+
+def _expected_value_group(
+    rows: Sequence[BenchmarkResultRow], tolerances: Mapping[str, object]
+) -> dict[str, object]:
     by_metric: dict[str, dict[str, object]] = {}
     expected_row_count = 0
     for row in rows:
@@ -203,6 +215,9 @@ def _expected_value_aggregate(
         expected_values = flatten_numeric_metrics(metadata.get("expected_values"))
         if expected_values:
             expected_row_count += 1
+        failures, warnings = expected_value_findings(row, tolerances)
+        outcomes = {finding["metric"]: "fail_count" for finding in failures}
+        outcomes.update({finding["metric"]: "warn_count" for finding in warnings})
         for metric_path, expected in expected_values.items():
             metric = by_metric.setdefault(
                 metric_path,
@@ -212,12 +227,16 @@ def _expected_value_aggregate(
                     "missing_count": 0,
                     "pass_count": 0,
                     "fail_count": 0,
+                    "warn_count": 0,
                     "unchecked_count": 0,
                     "differences": [],
                     "absolute_errors": [],
                 },
             )
             metric["expected_count"] = int(metric["expected_count"]) + 1
+            outcome = outcomes.get(metric_path)
+            if outcome:
+                metric[outcome] = int(metric[outcome]) + 1
             actual = _numeric_metric(row, metric_path)
             if actual is None:
                 metric["missing_count"] = int(metric["missing_count"]) + 1
@@ -227,15 +246,10 @@ def _expected_value_aggregate(
             absolute_error = abs(difference)
             cast(list[float], metric["differences"]).append(difference)
             cast(list[float], metric["absolute_errors"]).append(absolute_error)
-            tolerance = tolerances.get(metric_path)
-            if tolerance is None:
+            if metric_path not in tolerances:
                 metric["unchecked_count"] = int(metric["unchecked_count"]) + 1
-                continue
-            allowed = _allowed_delta(tolerance, expected)
-            if absolute_error <= allowed:
+            elif outcome is None:
                 metric["pass_count"] = int(metric["pass_count"]) + 1
-            else:
-                metric["fail_count"] = int(metric["fail_count"]) + 1
 
     rendered: dict[str, dict[str, object]] = {}
     for metric_path, payload in sorted(by_metric.items()):
@@ -914,17 +928,21 @@ def render_markdown(report: Mapping[str, object]) -> str:
         note = aggregate.get("note")
         if isinstance(note, str) and note:
             lines.append(f"- Note: {note}")
-        aggregate_metrics = cast(
-            Mapping[str, Mapping[str, object]],
-            aggregate.get("metrics", {}),
-        )
-        if aggregate_metrics:
+        domains = cast(Mapping[str, Mapping[str, object]], aggregate.get("domains", {}))
+        for domain, group in (domains or {"all": aggregate}).items():
+            if domains:
+                lines.append(f"- {domain.capitalize()} domain rows: {group.get('row_count')}")
+            aggregate_metrics = cast(
+                Mapping[str, Mapping[str, object]],
+                group.get("metrics", {}),
+            )
             for metric_name, stats in aggregate_metrics.items():
                 rendered = (
                     f"- `{metric_name}`: n={stats.get('measured_count')}, "
+                    f"expected={stats.get('expected_count')}, "
                     f"missing={stats.get('missing_count')}, "
                     f"pass={stats.get('pass_count')}, fail={stats.get('fail_count')}, "
-                    f"unchecked={stats.get('unchecked_count')}"
+                    f"warn={stats.get('warn_count')}, unchecked={stats.get('unchecked_count')}"
                 )
                 if "bias" in stats:
                     rendered += (

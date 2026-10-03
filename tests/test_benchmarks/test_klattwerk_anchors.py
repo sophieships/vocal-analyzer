@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,6 +22,34 @@ def test_missing_instrument_refuses_suite(monkeypatch: pytest.MonkeyPatch) -> No
         get_suite_manifest("klattwerk-anchors")
 
 
+@pytest.mark.parametrize(
+    ("version", "direct_url", "message"),
+    [
+        ("0.1.0", None, "klattwerk 0.2.0 required"),
+        (anchors.VERSION, None, "klattwerk Git revision"),
+        (anchors.VERSION, "{}", "klattwerk Git revision"),
+        (anchors.VERSION, '{"vcs_info":{"commit_id":"other"}}', "klattwerk Git revision"),
+    ],
+)
+def test_instrument_identity_refuses_unpinned_install(
+    monkeypatch: pytest.MonkeyPatch, version: str, direct_url: str | None, message: str
+) -> None:
+    instrument = pytest.importorskip("klattwerk")
+    monkeypatch.setattr(instrument, "__version__", version)
+    monkeypatch.setattr(
+        anchors, "distribution", lambda name: SimpleNamespace(read_text=lambda file: direct_url)
+    )
+    with pytest.raises(RuntimeError, match=message):
+        anchors.require_klattwerk()
+
+
+@pytest.mark.parametrize(
+    "f1, f0, safe", [(249, 90, False), (250, 90, True), (499, 200, False), (500, 200, True)]
+)
+def test_safe_domain_boundary(f1: float, f0: float, safe: bool) -> None:
+    assert anchors.safe_domain(f1, f0) is safe
+
+
 def test_catalogue_covers_back_vowels_and_matching_front_controls() -> None:
     pytest.importorskip("klattwerk")
     from klattwerk.spec.loader import load_voice_spec
@@ -30,7 +59,6 @@ def test_catalogue_covers_back_vowels_and_matching_front_controls() -> None:
     for row in anchors.anchors():
         document = load_voice_spec(json.dumps(anchors.build_spec(row)))
         assert document.tract.oral_formants[3].frequency_hz.values[0] == row.formants_hz[3]
-        assert row.safe_domain == (row.formants_hz[0] >= max(250, 2.5 * row.f0_hz))
         assert ("safe_domain" in row.tags) == row.safe_domain
     smoke = manifest_for_subset("klattwerk-anchors", "smoke")
     assert len(smoke.entries) == 6
@@ -52,8 +80,10 @@ def test_dispatch_rerenders_identical_bytes_and_repairs_corrupt_cache(
     assert provenance["audio"]["sha256"] == hashlib.sha256(original).hexdigest()
     assert provenance["reference_source"]["spec_sha256"] == entry.reference_source["spec_sha256"]
     assert provenance["reference_source"]["validation_boundary"]
+    provenance_path(destination).write_text("{malformed")
     download.materialize_entry(manifest, entry, force=True)
     assert destination.read_bytes() == original
+    assert json.loads(provenance_path(destination).read_text()) == provenance
     destination.write_bytes(b"corrupt")
     download.materialize_entry(manifest, entry)
     assert destination.read_bytes() == original
@@ -123,7 +153,6 @@ def _row(vowel: str, *, stress: bool) -> BenchmarkResultRow:
 
 
 def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
-    pytest.importorskip("klattwerk")
     tolerances = comparison_tolerances("klattwerk-anchors")
     for stress in (False, True):
         failures, warnings = expected_value_findings(_row("u", stress=stress), tolerances)
@@ -137,15 +166,36 @@ def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
         assert all(row["severity"] == ("warn" if stress else "fail") for row in relations)
 
 
-def test_f4_remains_unchecked_in_comparison_and_validation_report() -> None:
-    pytest.importorskip("klattwerk")
+def test_comparison_and_report_preserve_safe_stress_and_diagnostic_results() -> None:
     rows = [_row("u", stress=stress) for stress in (False, True)]
     aggregate = validation_report._expected_value_aggregate(rows, "klattwerk-anchors")
-    f4 = aggregate["metrics"]["formants.f4_median"]
-    assert f4["measured_count"] == f4["unchecked_count"] == 2
-    assert f4["pass_count"] == f4["fail_count"] == 0
-    for row in rows:
+    f1 = aggregate["metrics"]["formants.f1_median"]
+    assert f1["fail_count"] == f1["warn_count"] == 1
+    assert f1["expected_count"] == f1["measured_count"] == 2
+    assert f1["mae"] == 600
+    for domain, row in zip(("safe", "stress"), rows, strict=True):
         failures, warnings = expected_value_findings(
             row, comparison_tolerances("klattwerk-anchors")
         )
+        group = aggregate["domains"][domain]
+        assert group["row_count"] == 1
+        metric = group["metrics"]["formants.f1_median"]
+        assert metric["expected_count"] == metric["measured_count"] == 1
+        assert metric["fail_count"] == len(failures)
+        assert metric["warn_count"] == len(warnings)
+        assert metric["mae"] == 600
+        f4 = group["metrics"]["formants.f4_median"]
+        assert f4["measured_count"] == f4["unchecked_count"] == 1
+        assert f4["pass_count"] == f4["fail_count"] == f4["warn_count"] == 0
+        assert f4["mae"] == 1500
         assert [finding["metric"] for finding in failures + warnings] == ["formants.f1_median"]
+
+    rows[0]["result"]["formants"] = {}
+    rows[1]["result"]["formants"] = {}
+    aggregate = validation_report._expected_value_aggregate(rows, "klattwerk-anchors")
+    f1 = aggregate["metrics"]["formants.f1_median"]
+    assert f1["missing_count"] == 2
+    assert f1["fail_count"] == f1["warn_count"] == 1
+    f4 = aggregate["metrics"]["formants.f4_median"]
+    assert f4["missing_count"] == 2
+    assert f4["fail_count"] == f4["warn_count"] == 0

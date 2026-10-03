@@ -5,12 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from importlib.metadata import distribution
 from importlib.util import find_spec
 from pathlib import Path
 
 from benchmarks.models import ArchiveSpec, CorpusEntry
 from benchmarks.reporting import write_json
-from benchmarks.validation.synthetic_formants import provenance_path
+from benchmarks.validation.synthetic_formants import _hash_file, provenance_path
 
 VERSION = "0.2.0"
 REVISION = "54e6298570fd6d1f878854c7406e31a814365a66"
@@ -39,6 +40,17 @@ def require_klattwerk() -> None:
 
     if __version__ != VERSION:
         raise RuntimeError(f"klattwerk {VERSION} required, found {__version__}")
+    direct_url = distribution("klattwerk").read_text("direct_url.json")
+    if (
+        direct_url is None
+        or json.loads(direct_url).get("vcs_info", {}).get("commit_id") != REVISION
+    ):
+        raise RuntimeError(f"klattwerk Git revision {REVISION} required: uv sync --group anchors")
+
+
+def safe_domain(f1_hz: float, f0_hz: float) -> bool:
+    """Apply the declared F1/F0 floor for anchor classification."""
+    return f1_hz >= max(250, 2.5 * f0_hz)
 
 
 def anchors() -> tuple[KlattwerkFormantAnchor, ...]:
@@ -52,7 +64,7 @@ def anchors() -> tuple[KlattwerkFormantAnchor, ...]:
         for f0 in (90, 120, 155, 165, 210, 255, 300, 350):
             for vowel in ("u", "o", "a", "i"):
                 first_three = vowel_formants(profile, vowel)
-                safe = first_three[0] >= max(250, 2.5 * f0)
+                safe = safe_domain(first_three[0], f0)
                 tags = [tract, vowel, "safe_domain" if safe else "stress"]
                 if vowel in {"u", "o", "a"}:
                     tags.append("back_vowel")
@@ -142,7 +154,7 @@ def is_entry_materialized(path: Path) -> bool:
     provenance = json.loads(provenance_path(path).read_text())
     return (
         provenance["reference_source"]["klattwerk_revision"] == REVISION
-        and provenance["audio"]["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+        and provenance["audio"]["sha256"] == _hash_file(path)
     )
 
 
@@ -161,7 +173,7 @@ def materialize_entry(
     if anchor is None:
         raise FileNotFoundError(f"Undeclared klattwerk fixture {entry.source_name!r}")
     reference = reference_source(anchor)
-    if is_entry_materialized(destination) and not force:
+    if not force and is_entry_materialized(destination):
         previous = json.loads(provenance_path(destination).read_text())
         if previous["reference_source"]["spec_sha256"] == reference["spec_sha256"]:
             return

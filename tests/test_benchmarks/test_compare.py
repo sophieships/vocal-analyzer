@@ -448,6 +448,22 @@ def test_smoke_compare_passes_cleanly_when_metrics_match(
     assert result["failures"] == []
 
 
+@pytest.mark.parametrize("actual", [None, 2.0])
+def test_expected_value_without_tolerance_still_requires_metric(actual: float | None) -> None:
+    row = _row("entry-1")
+    row["metadata"]["expected_values"] = {"custom": {"foo": 1.0}}
+    row["result"]["custom"] = {} if actual is None else {"foo": actual}
+
+    failures, warnings = compare.expected_value_findings(row, {})
+
+    assert warnings == []
+    assert failures == (
+        [{"entry_id": "entry-1", "kind": "missing_metric", "metric": "custom.foo"}]
+        if actual is None
+        else []
+    )
+
+
 def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     tmp_path: Path,
     monkeypatch,
@@ -1239,8 +1255,7 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     monkeypatch.setattr(
-        compare,
-        "get_suite_manifest",
+        "benchmarks.suites.get_suite_manifest",
         lambda _suite_name: SuiteManifest(
             name="public-seed",
             version="v1",
@@ -1277,8 +1292,7 @@ def test_manifest_metric_tolerance_overrides_global(
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     monkeypatch.setattr(
-        compare,
-        "get_suite_manifest",
+        "benchmarks.suites.get_suite_manifest",
         lambda _suite_name: SuiteManifest(
             name="public-seed",
             version="v1",

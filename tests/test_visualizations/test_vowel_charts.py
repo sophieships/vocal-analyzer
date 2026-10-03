@@ -17,6 +17,7 @@ from vocal_analyzer.models.results import (
     WholeRecordingFormantAnalysis,
 )
 from vocal_analyzer.visualizations.vowel_charts import (
+    VOWEL_DOT_COLORS,
     render_vowel_bars_svg,
     render_vowel_space_svg,
 )
@@ -132,10 +133,13 @@ def test_render_vowel_space_svg_emits_one_dot_per_segment():
     svg = render_vowel_space_svg(result)
     assert svg.startswith("<svg")
     assert svg.endswith("</svg>")
-    # Two segments → exactly two data circles (opacity 0.65). Reference
-    # markers use a distinct opacity (0.12), so this count is exact.
-    dot_count = svg.count('opacity="0.65"')
-    assert dot_count == 2
+    dots = ET.fromstring(svg).findall('.//{http://www.w3.org/2000/svg}circle[@opacity="0.65"]')
+    assert len(dots) == 2
+    assert [dot.attrib["fill"] for dot in dots] == [
+        VOWEL_DOT_COLORS["open"],
+        VOWEL_DOT_COLORS["close-front"],
+    ]
+    assert float(dots[0].attrib["r"]) > float(dots[1].attrib["r"]) > 0
 
 
 def test_render_vowel_bars_svg_emits_one_bar_per_summary():

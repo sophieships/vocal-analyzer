@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -39,7 +38,7 @@ def normalize_entry(
     if entry.dataset == "klattwerk_anchors":
         anchor_provenance = json.loads(synthetic_formants.provenance_path(raw_path).read_text())
         normalization = {
-            "raw_sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+            "raw_sha256": synthetic_formants._hash_file(raw_path),
             "sample_rate_hz": TARGET_SAMPLE_RATE,
             "peak": TARGET_PEAK,
         }
@@ -49,7 +48,7 @@ def normalize_entry(
             previous_normalization = previous.pop("normalization", None)
             if previous == anchor_provenance and previous_normalization == {
                 **normalization,
-                "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+                "sha256": synthetic_formants._hash_file(destination),
             }:
                 return destination
     if entry.dataset == "ptdb_tug":
@@ -80,7 +79,7 @@ def normalize_entry(
                 **anchor_provenance,
                 "normalization": {
                     **normalization,
-                    "sha256": hashlib.sha256(destination.read_bytes()).hexdigest(),
+                    "sha256": synthetic_formants._hash_file(destination),
                 },
             },
         )
