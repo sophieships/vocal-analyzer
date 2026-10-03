@@ -52,6 +52,7 @@ from vocal_analyzer.web.security import (
     log_guard_posture,
 )
 from vocal_analyzer.web.sessions_api import sessions_router
+from vocal_analyzer.web.synthesis_api import synthesis_router
 
 # Vite's build.assetsDir: every file written there has a content hash in its name.
 HASHED_ASSETS_DIR = "assets"
@@ -279,6 +280,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(router, prefix="/api/v1")
     app.include_router(jobs_router, prefix="/api/v1")
     app.include_router(sessions_router, prefix="/api/v1")
+    app.include_router(synthesis_router, prefix="/api/v1")
     app.include_router(references_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
