@@ -6,7 +6,6 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
-from vocal_analyzer.synthesis import SketchParams
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -55,21 +54,6 @@ class SketchParamsView(BaseDTO):
     provenance: list[str]
     vowel: str | None
     measured_slope_db_per_oct: float | None
-
-    @classmethod
-    def from_params(cls, params: SketchParams) -> SketchParamsView:
-        return cls(
-            f0_hz=params.f0_hz,
-            formants_hz=list(params.formants_hz),
-            bandwidths_hz=list(params.bandwidths_hz),
-            oq=params.oq,
-            tilt_db=params.tilt_db,
-            ah_db=params.ah_db,
-            duration_s=params.duration_s,
-            provenance=list(params.provenance),
-            vowel=params.vowel,
-            measured_slope_db_per_oct=params.measured_slope_db_per_oct,
-        )
 
 
 class SketchView(BaseDTO):

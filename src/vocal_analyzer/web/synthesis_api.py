@@ -51,24 +51,15 @@ def _synthesize_sketch_sync(request: SketchRequest) -> SketchView:
                 duration_s=request.duration_s,
             )
         params = match_tilt(params)
-        wav = render_sketch(params)
         return SketchView(
-            params=SketchParamsView.from_params(params),
-            wav_base64=base64.b64encode(wav).decode(),
+            params=SketchParamsView.model_validate(params, from_attributes=True),
+            wav_base64=base64.b64encode(render_sketch(params)).decode(),
         )
     except SynthesisUnavailable as exc:
         raise RaisedApiError(
-            ApiError(
-                code=CODE_SYNTHESIS_UNAVAILABLE,
-                message=str(exc),
-                status=503,
-            )
+            ApiError(code=CODE_SYNTHESIS_UNAVAILABLE, message=str(exc), status=503)
         ) from exc
     except SketchUnavailable as exc:
         raise RaisedApiError(
-            ApiError(
-                code=CODE_SKETCH_UNAVAILABLE,
-                message=str(exc),
-                status=422,
-            )
+            ApiError(code=CODE_SKETCH_UNAVAILABLE, message=str(exc), status=422)
         ) from exc

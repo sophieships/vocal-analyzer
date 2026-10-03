@@ -82,11 +82,7 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     if (file) data.append('file', file);
     return data;
   }
-  async function audio(path: string | Blob): Promise<AudioArtifact> {
-    if (path instanceof Blob) {
-      const objectUrl = URL.createObjectURL(path);
-      return { url: objectUrl, release() { URL.revokeObjectURL(objectUrl); } };
-    }
+  async function audio(path: string): Promise<AudioArtifact> {
     const probe = await env.fetch(url(path), { method: 'HEAD' });
     if (!probe.ok) await request(path);
     return { url: url(path), release() {} };
@@ -95,7 +91,8 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     async synthesizeSketch(request) {
       const sketch = await json('/synthesis/sketch', 'SketchView', body(validate('SketchRequest', request), 'POST'));
       const bytes = Uint8Array.from(atob(sketch.wav_base64), (char) => char.charCodeAt(0));
-      return { params: sketch.params, audio: await audio(new Blob([bytes], { type: 'audio/wav' })) };
+      const audioUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+      return { params: sketch.params, audio: { url: audioUrl, release() { URL.revokeObjectURL(audioUrl); } } };
     },
     getTargets: () => json('/targets', 'Targets'),
     getExercises: () => json('/exercises', 'ExerciseLibrary'),

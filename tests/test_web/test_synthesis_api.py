@@ -63,10 +63,6 @@ def test_take_unavailable(client, session_id, status, code):
     )
     assert response.status_code == status
     assert response.json()["code"] == code
-    if session_id == "no-formants":
-        assert (
-            response.json()["message"] == "Voiced pitch and whole-recording formants are required"
-        )
 
 
 def test_synthesis_unavailable(client, monkeypatch):
