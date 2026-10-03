@@ -39,11 +39,12 @@ def test_absent_metric_provenance(result):
                      formants=replace(result.formants, whole_recording=whole))
     params = sketch_from_result(result)
     assert params.oq == 0.6
-    assert params.tilt_db == 0
+    assert params.tilt_db == params.ah_db == 0
     assert params.formants_hz[3:] == pytest.approx((4166.05, 5356.35))
     assert "F4 absent: filled from tube frame" in params.provenance
     assert "OQ default 0.6: H1-H2 unavailable" in params.provenance
     assert "Tilt default 0 dB: spectral slope unavailable" in params.provenance
+    assert "Aspiration default 0 dB: breathiness unavailable" in params.provenance
 
 
 def test_measured_sketch_uses_whole_recording_fixture(result):
@@ -52,6 +53,7 @@ def test_measured_sketch_uses_whole_recording_fixture(result):
     assert params.formants_hz == pytest.approx((597.4, 1715.2, 2978.1, 4064.9, 5249.25))
     assert params.oq == pytest.approx(0.7676)
     assert params.tilt_db == pytest.approx(2.35)
+    assert params.ah_db == 0
 
 
 def test_target_midpoints_and_tube_frame():

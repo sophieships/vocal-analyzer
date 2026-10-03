@@ -98,11 +98,17 @@ def sketch_from_result(result: AnalysisResult, *, duration_s: float = 1.5) -> Sk
         notes.append("OQ default 0.6: H1-H2 unavailable")
     if slope is None:
         notes.append("Tilt default 0 dB: spectral slope unavailable")
+    perception = result.voice_quality_perception
+    ah = 0.0
+    if h1_h2 is not None and h1_h2 > 10 and perception is not None:
+        ah = 0.47 * perception.breathiness
+    elif perception is None:
+        notes.append("Aspiration default 0 dB: breathiness unavailable")
     formants = (f1, f2, f3, f4, frame[4])
     return SketchParams(
         f0_hz=result.pitch.median, formants_hz=formants, bandwidths_hz=_bandwidths(formants),
         oq=0.6 if h1_h2 is None else _oq(h1_h2),
-        tilt_db=0.0 if slope is None else _tilt(slope), ah_db=0.0,
+        tilt_db=0.0 if slope is None else _tilt(slope), ah_db=ah,
         duration_s=duration_s, provenance=tuple(notes),
     )
 

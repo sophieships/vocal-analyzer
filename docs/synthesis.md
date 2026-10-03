@@ -18,3 +18,4 @@ they are not calibrated inversions of acoustic measurements.
 | --- | --- | --- |
 | Corrected H1–H2 (dB) | `OQ = clamp(0.6 + 0.02 H1–H2, 0.4, 0.8)`; absent: 0.6 | Higher H1–H2 gives larger OQ, following the Holmberg/Hanson direction. |
 | LTAS spectral slope (dB/oct) | `tilt = clamp(-slope - 6, 0, 24)` dB; absent: 0 | More negative slope gives more attenuation; the -6 dB/oct zero is a sketch choice. |
+| Breathiness (0–100 perception score) | `aspiration = 0.47 × breathiness` dB when corrected H1–H2 exceeds 10 dB; otherwise 0 | Breathy voice with a strong first harmonic gets audible aspiration noise. |
