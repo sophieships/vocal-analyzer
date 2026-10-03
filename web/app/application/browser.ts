@@ -160,6 +160,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
   }
   const operations: BrowserApplication = {
+    synthesizeSketch: async () => unavailable('Synthesis'),
     async getCatalog() { return structuredClone(defaults.catalog); },
     async getProfiles() { return structuredClone(defaults.profiles); },
     async getConfig() {

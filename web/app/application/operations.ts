@@ -31,6 +31,8 @@ export interface LiveCapture extends Subscription {
   discard(): void;
 }
 export interface ApplicationOperations {
+  synthesizeSketch(request: Contracts['SketchRequest']):
+    Promise<{ params: Contracts['SketchView']['params']; audio: AudioArtifact }>;
   getTargets(): Promise<Contracts['Targets']>;
   getExercises(): Promise<Contracts['ExerciseLibrary']>;
   listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
