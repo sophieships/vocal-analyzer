@@ -402,3 +402,20 @@ def test_offline_report_rejects_unjoined_registered_lanes(tmp_path: Path, monkey
     with pytest.raises(ValueError, match="missing registered external lanes"):
         sensitivity.main()
     assert not (tmp_path / "report").exists()
+
+
+def test_offline_report_preserves_existing_output(tmp_path: Path, monkeypatch) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from benchmarks import sensitivity
+
+    output = tmp_path / "report"
+    output.mkdir()
+    saved = output / "results.json"
+    original = b'{"frozen": "original evidence"}\n'
+    saved.write_bytes(original)
+    monkeypatch.setattr(
+        sys, "argv", ["sensitivity", "--report-from", str(saved), "--output", str(output)]
+    )
+    with pytest.raises(FileExistsError, match="new output directory"):
+        sensitivity.main()
+    assert saved.read_bytes() == original

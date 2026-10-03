@@ -402,6 +402,8 @@ def main() -> None:
         return
     if args.output is None:
         parser.error("--output is required for measurement or reporting")
+    if args.output.exists():
+        raise FileExistsError("Use a new output directory for each frozen execution")
     if args.report_from:
         result = json.loads(args.report_from.read_text())
     else:
@@ -418,8 +420,6 @@ def main() -> None:
                 "Executable/configuration/input identity differs from published registry"
             )
         external_lane_inventory(registry)
-        if args.output.exists():
-            raise FileExistsError("Use a new output directory for each frozen execution")
         manifest, planned = registered_manifest(args.plan)
         existing = json.loads(args.anchor_inputs.read_text())["rows"]
         catalogue = {a.entry_id: a for a in anchors()}
