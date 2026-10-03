@@ -23,12 +23,13 @@ import scipy
 from scipy.signal import welch
 
 from benchmarks.download import _hash_file
-from benchmarks.manifest_sensitivity import registered_manifest, row_anchor
+from benchmarks.manifest_sensitivity import registered_manifest
 from benchmarks.normalize import TARGET_PEAK, TARGET_SAMPLE_RATE, normalize_entry
-from benchmarks.repeatability import _diagnose, definition_matrix
+from benchmarks.repeatability import _diagnose
 from benchmarks.reporting import environment_metadata, git_metadata, write_json
-from benchmarks.sensitivity_report import summarize
+from benchmarks.sensitivity_report import add_nominal_errors, summarize
 from benchmarks.validation.klattwerk_anchors import (
+    KlattwerkFormantAnchor,
     anchors,
     build_spec,
     materialize_entry,
@@ -144,7 +145,11 @@ def verify_saved_input(record: dict[str, Any]) -> None:
 
 
 def measure_row(
-    item: dict[str, Any], output: Path, manifest: Any, filters: dict[str, Any]
+    item: dict[str, Any],
+    output: Path,
+    manifest: Any,
+    filters: dict[str, Any],
+    descriptors: dict[str, KlattwerkFormantAnchor],
 ) -> dict[str, Any]:
     """Keep every registered row and each failed stage while continuing other rows/lanes."""
     from klattwerk.spec.canonical import resolved_document, spec_sha256
@@ -178,7 +183,7 @@ def measure_row(
     if row.get("repeat_render"):
         row["identity"] = {"entry_id": row["entry_id"], "equal": None, "state": "unavailable"}
     if row["population"] == "development":
-        anchor = row_anchor(row)
+        anchor = descriptors[row["entry_id"]]
         entry = next(e for e in manifest.entries if e.entry_id == row["entry_id"])
         raw = output / "raw" / entry.source_name
         try:
@@ -190,16 +195,12 @@ def measure_row(
                 raise ValueError("Rendered spec differs from registration")
             normalized = normalize_entry(manifest, entry, raw)
             row.update(
-                {
-                    "raw_path": str(raw),
-                    "raw_sha256": _hash_file(raw, "sha256"),
-                    "normalized_path": str(normalized),
-                    "normalized_sha256": _hash_file(normalized, "sha256"),
-                    "raw_provenance_sha256": _hash_file(provenance_path(raw), "sha256"),
-                    "normalized_provenance_sha256": _hash_file(
-                        provenance_path(normalized), "sha256"
-                    ),
-                }
+                raw_path=str(raw),
+                raw_sha256=_hash_file(raw, "sha256"),
+                normalized_path=str(normalized),
+                normalized_sha256=_hash_file(normalized, "sha256"),
+                raw_provenance_sha256=_hash_file(provenance_path(raw), "sha256"),
+                normalized_provenance_sha256=_hash_file(provenance_path(normalized), "sha256"),
             )
         except Exception as exc:
             # Row failure retention is part of the registered measurement protocol.
@@ -244,8 +245,7 @@ def measure_row(
             row["failures"]["saved_input"] = {"error_type": type(exc).__name__, "error": str(exc)}
             write_json(row_dir / "row.json", row)
             return row
-    sections = row["resolved_spec"]["tract"]["oral_formants"]
-    poles = [s["frequency_hz"]["points"][0][1] for s in sections]
+    poles = list(descriptors[row["entry_id"]].formants_hz)
     crops = {}
     for version, path in (("raw", raw), ("normalized", normalized)):
         try:
@@ -274,22 +274,16 @@ def measure_row(
         if len(crops) == 2
         else [None] * 5
     )
-    row["acoustic_identification_uncertainty_hz"] = None
-    row["uncertainty_status"] = "unavailable"
-    row["qualification_status"] = ["unresolved"] * 5
     if row["population"] == "development":
         for label, on in (("on", True), ("off", False)):
             lane = f"current-native-{label}"
-            row["values"][lane] = None
             try:
                 measured, _ = _diagnose(normalized, AnalysisConfig(optimize_formant_ceiling=on))
                 measured.update(
-                    {
-                        "confidence": None,
-                        "confidence_status": "not-exposed",
-                        "status": "available",
-                        "window_match": False,
-                    }
+                    confidence=None,
+                    confidence_status="not-exposed",
+                    status="available",
+                    window_match=False,
                 )
                 row["values"][lane] = measured
             except Exception as exc:
@@ -297,48 +291,6 @@ def measure_row(
     add_nominal_errors(row)
     write_json(row_dir / "row.json", row)
     return row
-
-
-def add_nominal_errors(row: dict[str, Any]) -> None:
-    """Attach nominal targets while retaining the unresolved independent accuracy fields."""
-    poles = [
-        s["frequency_hz"]["points"][0][1] for s in row["resolved_spec"]["tract"]["oral_formants"]
-    ]
-    targets = dict(zip(("f1", "f2", "f3", "f4"), poles[:4], strict=True))
-    for measurement in row["values"].values():
-        if measurement is None:
-            continue
-        measurement["definitions"] = definition_matrix(measurement["medians_hz"])
-        measurement["nominal_errors_hz"] = {
-            key: value - targets[key] if value is not None else None
-            for key, value in measurement["medians_hz"].items()
-        }
-        measurement["nominal_definition_targets"] = definition_matrix(targets)
-        matched_targets = definition_matrix(
-            {
-                key: target if measurement["medians_hz"][key] is not None else None
-                for key, target in targets.items()
-            }
-        )
-        measurement["nominal_targets_at_observed_support"] = matched_targets
-        measurement["nominal_definition_errors_hz"] = {
-            name: definition["dispersion_hz"] - matched_targets[name]["dispersion_hz"]
-            if definition["dispersion_hz"] is not None
-            and matched_targets[name]["dispersion_hz"] is not None
-            else None
-            for name, definition in measurement["definitions"].items()
-        }
-        measurement["qualified_definition_errors_hz"] = dict.fromkeys(measurement["definitions"])
-        measurement["qualified_target_errors_hz"] = dict.fromkeys(targets)
-        measurement["original_anchor_proposals"] = {
-            key: {
-                "absolute_criterion_hz": criterion,
-                "within_proposal": abs(measurement["nominal_errors_hz"][key]) <= criterion
-                if measurement["nominal_errors_hz"][key] is not None
-                else None,
-            }
-            for key, criterion in zip(("f1", "f2", "f3"), (80, 120, 150), strict=True)
-        }
 
 
 def external_lane_inventory(registry: dict[str, Any]) -> dict[str, Any]:
@@ -435,9 +387,10 @@ def main() -> None:
                 "Executable/configuration/input identity differs from published registry"
             )
         external_lane_inventory(registry)
-        manifest, planned = registered_manifest(args.plan)
+        manifest, planned, descriptors = registered_manifest(args.plan)
         existing = json.loads(args.anchor_inputs.read_text())["rows"]
         catalogue = {a.entry_id: a for a in anchors()}
+        descriptors.update(catalogue)
         if len(existing) != 96 or {r["entry_id"] for r in existing} != set(catalogue):
             raise ValueError("Anchor input index must retain all 96 saved anchors exactly once")
         from klattwerk.spec.canonical import resolved_document, spec_sha256
@@ -465,11 +418,11 @@ def main() -> None:
             digest = item["spec_sha256"]
             if digest in filters:
                 continue
-            sections = item["resolved_spec"]["tract"]["oral_formants"]
+            anchor = descriptors[item["entry_id"]]
             try:
                 reference = filter_diagnostics(
-                    [s["frequency_hz"]["points"][0][1] for s in sections],
-                    [s["bandwidth_hz"]["points"][0][1] for s in sections],
+                    list(anchor.formants_hz),
+                    list(anchor.bandwidths_hz),
                     item["f0_hz"],
                 )
                 path = args.output / "filters" / f"{digest}.json"
@@ -480,7 +433,13 @@ def main() -> None:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             entries = list(
                 pool.map(
-                    partial(measure_row, output=args.output, manifest=manifest, filters=filters),
+                    partial(
+                        measure_row,
+                        output=args.output,
+                        manifest=manifest,
+                        filters=filters,
+                        descriptors=descriptors,
+                    ),
                     inputs,
                 )
             )

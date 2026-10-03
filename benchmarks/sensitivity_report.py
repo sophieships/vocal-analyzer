@@ -8,7 +8,56 @@ from typing import Any
 
 import numpy as np
 
+from benchmarks.manifest_klattwerk_anchors import ANCHOR_METRIC_TOLERANCES
 from benchmarks.repeatability import DEFINITIONS, _stats, attribution, definition_matrix
+
+
+def add_nominal_errors(row: dict[str, Any]) -> None:
+    """Attach nominal targets while retaining the unresolved independent accuracy fields."""
+    if not any(measurement is not None for measurement in row["values"].values()):
+        return
+    poles = [
+        s["frequency_hz"]["points"][0][1] for s in row["resolved_spec"]["tract"]["oral_formants"]
+    ]
+    targets = dict(zip(("f1", "f2", "f3", "f4"), poles[:4], strict=True))
+    nominal_definitions = definition_matrix(targets)
+    for measurement in row["values"].values():
+        if measurement is None:
+            continue
+        measurement["definitions"] = definition_matrix(measurement["medians_hz"])
+        measurement["nominal_errors_hz"] = {
+            key: value - targets[key] if value is not None else None
+            for key, value in measurement["medians_hz"].items()
+        }
+        measurement["nominal_definition_targets"] = nominal_definitions
+        matched_targets = definition_matrix(
+            {
+                key: target if measurement["medians_hz"][key] is not None else None
+                for key, target in targets.items()
+            }
+        )
+        measurement["nominal_targets_at_observed_support"] = matched_targets
+        measurement["nominal_definition_errors_hz"] = {
+            name: definition["dispersion_hz"] - matched_targets[name]["dispersion_hz"]
+            if definition["dispersion_hz"] is not None
+            and matched_targets[name]["dispersion_hz"] is not None
+            else None
+            for name, definition in measurement["definitions"].items()
+        }
+        measurement["qualified_definition_errors_hz"] = dict.fromkeys(measurement["definitions"])
+        measurement["qualified_target_errors_hz"] = dict.fromkeys(targets)
+        measurement["original_anchor_proposals"] = {
+            key: {
+                "absolute_criterion_hz": criterion,
+                "within_proposal": abs(measurement["nominal_errors_hz"][key]) <= criterion
+                if measurement["nominal_errors_hz"][key] is not None
+                else None,
+            }
+            for key, criterion in (
+                (f"f{i}", ANCHOR_METRIC_TOLERANCES[f"formants.f{i}_median"].absolute)
+                for i in range(1, 4)
+            )
+        }
 
 
 def pair_metrics(
@@ -30,7 +79,10 @@ def pair_metrics(
             "definitions": {name: dict(missing) for name in DEFINITIONS},
             "formants": {f"f{i}": dict(missing) for i in range(1, 5)},
         }
-    a, b = (definition_matrix(r["medians_hz"]) for r in (reference, variant))
+    a, b = (
+        r["definitions"] if "definitions" in r else definition_matrix(r["medians_hz"])
+        for r in (reference, variant)
+    )
     definitions = {}
     for name in DEFINITIONS:
         left, right = a[name], b[name]
@@ -104,21 +156,17 @@ def pair_metrics(
 
 def distribution(values: list[float]) -> dict[str, Any]:
     """Reuse empirical summaries and add signed extrema without inferential intervals."""
-    return {
-        **_stats(values),
-        **(
-            {
-                "min": min(values),
-                "max": max(values),
-                "mean": float(np.mean(values)),
-                "p10": float(np.percentile(values, 10)),
-                "p25": float(np.percentile(values, 25)),
-                "p75": float(np.percentile(values, 75)),
-            }
-            if values
-            else {}
-        ),
-    }
+    result = _stats(values)
+    if values:
+        result.update(
+            min=min(values),
+            max=max(values),
+            mean=float(np.mean(values)),
+            p10=float(np.percentile(values, 10)),
+            p25=float(np.percentile(values, 25)),
+            p75=float(np.percentile(values, 75)),
+        )
+    return result
 
 
 def family_statistics(observations: dict[str, list[float | None]]) -> dict[str, Any]:
@@ -139,6 +187,7 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
     """Compare registered adjacent F0 rows and scale controls within each complete family."""
     families: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in entries:
+        add_nominal_errors(row)
         if row["population"] == "development":
             families[row["family"]].append(row)
     lanes = sorted({lane for row in entries for lane in row["values"]})
@@ -146,13 +195,12 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
     for family, rows in sorted(families.items()):
         f0_rows = sorted((r for r in rows if r["lane"] == "f0-sweep"), key=lambda r: r["f0_hz"])
         comparisons = [(a, b, "f0-sweep", 1.0) for a, b in pairwise(f0_rows)]
-        for row in (r for r in rows if r["lane"] == "filter-scale"):
-            control = next(
-                r
-                for r in rows
-                if r["lane"] == "filter-scale" and r["f0_hz"] == row["f0_hz"] and r["scale"] == 1.0
-            )
-            comparisons.append((control, row, "filter-scale", row["scale"]))
+        scale_rows = [r for r in rows if r["lane"] == "filter-scale"]
+        controls = {r["f0_hz"]: r for r in scale_rows if r["scale"] == 1.0}
+        comparisons.extend(
+            (controls[r["f0_hz"]], r, "filter-scale", r["scale"]) for r in scale_rows
+        )
+        family_pairs = []
         for a, b, experiment, scale in comparisons:
             for lane in lanes:
                 pair = {
@@ -170,24 +218,23 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
                     ),
                     **pair_metrics(a["values"].get(lane), b["values"].get(lane), scale),
                 }
-                pairs.append(pair)
+                family_pairs.append(pair)
+        pairs.extend(family_pairs)
         for lane in lanes:
+            measurements = [r["values"].get(lane) for r in f0_rows]
+            boundary_pairs = [
+                p
+                for p in family_pairs
+                if p["analysis_lane"] == lane and p["boundary_hz"] is not None
+            ]
             for definition in DEFINITIONS:
                 values = [
-                    definition_matrix(r["values"][lane]["medians_hz"])[definition]["dispersion_hz"]
-                    if r["values"].get(lane) is not None
-                    else None
-                    for r in f0_rows
+                    m["definitions"][definition]["dispersion_hz"] if m is not None else None
+                    for m in measurements
                 ]
                 present = [v for v in values if v is not None]
                 boundary = [
-                    p["definitions"][definition]["absolute_delta_hz"]
-                    for p in pairs
-                    if p["family"] == family
-                    and p["analysis_lane"] == lane
-                    and p["experiment"] == "f0-sweep"
-                    and p["boundary_hz"] is not None
-                    and definition in p["definitions"]
+                    p["definitions"][definition]["absolute_delta_hz"] for p in boundary_pairs
                 ]
                 boundary = [v for v in boundary if v is not None]
                 sweeps.append(
@@ -200,12 +247,8 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
                         "unavailable": len(values) - len(present),
                         "max_boundary_adjacent_jump_hz": max(boundary) if boundary else None,
                         "definition_support": [
-                            definition_matrix(r["values"][lane]["medians_hz"])[definition][
-                                "support"
-                            ]
-                            if r["values"].get(lane) is not None
-                            else None
-                            for r in f0_rows
+                            m["definitions"][definition]["support"] if m is not None else None
+                            for m in measurements
                         ],
                         "values": values,
                         "movement_from_first_hz": [
@@ -214,10 +257,7 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
                         ],
                         "requested_f0_hz": [r["f0_hz"] for r in f0_rows],
                         "selected_ceilings_hz": [
-                            r["values"][lane]["ceiling_hz"]
-                            if r["values"].get(lane) is not None
-                            else None
-                            for r in f0_rows
+                            m["ceiling_hz"] if m is not None else None for m in measurements
                         ],
                     }
                 )
@@ -236,51 +276,36 @@ def summarize(entries: list[dict[str, Any]]) -> dict[str, Any]:
             grouped[key][pair["family"]].append(values)
     summaries = []
     for key, by_family in sorted(grouped.items()):
+        lane, experiment, definition, support, domain, scale, f0 = key
+        observations = [v for values in by_family.values() for v in values]
         metrics = {}
         for metric in ("delta_hz", "absolute_delta_hz", "ratio", "relative_recovery_error"):
             metrics[metric] = family_statistics(
-                {
-                    family: [v[metric] for v in observations]
-                    for family, observations in by_family.items()
-                }
+                {family: [v[metric] for v in values] for family, values in by_family.items()}
             )
         summaries.append(
-            dict(
-                zip(
-                    (
-                        "analysis_lane",
-                        "experiment",
-                        "definition",
-                        "support_stratum",
-                        "domain_stratum",
-                        "requested_scale",
-                        "fixed_f0_hz",
-                    ),
-                    key,
-                    strict=True,
-                )
-            )
-            | {
+            {
+                "analysis_lane": lane,
+                "experiment": experiment,
+                "definition": definition,
+                "support_stratum": support,
+                "domain_stratum": domain,
+                "requested_scale": scale,
+                "fixed_f0_hz": f0,
                 "metrics": metrics,
                 "qualification_stratum": "unresolved",
                 "opposite_direction_count": sum(
-                    v["opposite_direction"] is True
-                    for observations in by_family.values()
-                    for v in observations
+                    v["opposite_direction"] is True for v in observations
                 ),
                 "zero_denominator_count": sum(
-                    v["denominator_status"] == "zero"
-                    for observations in by_family.values()
-                    for v in observations
+                    v["denominator_status"] == "zero" for v in observations
                 ),
             }
         )
     nominal_errors: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     for row in entries:
         domain = "safe" if row["safe_domain"] else "stress"
-        for lane in lanes:
-            if row["population"] != "development":
-                continue
+        for lane in lanes if row["population"] == "development" else ():
             measured = row["values"].get(lane)
             for i in range(1, 5):
                 value = measured["nominal_errors_hz"][f"f{i}"] if measured is not None else None

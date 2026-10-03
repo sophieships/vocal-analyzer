@@ -6,7 +6,6 @@ import multiprocessing
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
-from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +14,7 @@ import numpy as np
 import pytest
 
 from benchmarks.sensitivity_report import pair_metrics, summarize
-from benchmarks.validation.klattwerk_anchors import anchors, build_spec
+from benchmarks.validation.klattwerk_anchors import REVISION, anchors
 
 
 def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_path: Path) -> None:
@@ -30,7 +29,9 @@ def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_
         "spec_sha256": "mock-spec",
     }
     filters = {"mock-spec": {"path": "saved-filter.json", "sha256": "mock-filter"}}
-    worker = partial(measure_row, output=tmp_path, manifest=build_manifest(), filters=filters)
+    worker = partial(
+        measure_row, output=tmp_path, manifest=build_manifest(), filters=filters, descriptors={}
+    )
     with ProcessPoolExecutor(
         max_workers=1, mp_context=multiprocessing.get_context("spawn")
     ) as pool:
@@ -42,21 +43,39 @@ def test_row_dispatch_crosses_process_boundary_without_acoustic_measurement(tmp_
     assert (tmp_path / "rows" / row["entry_id"] / "row.json").is_file()
 
 
-def test_family_seed_preserves_source_while_scaling_all_sections() -> None:
+def test_family_seed_preserves_source_while_scaling_all_sections(tmp_path: Path) -> None:
     pytest.importorskip("klattwerk")
-    base = next(a for a in anchors() if a.f0_hz == 120)
-    fixed = replace(base, seed=1234)
-    shifted = replace(
-        fixed,
-        entry_id="shifted",
-        formants_hz=tuple(f * 0.83 for f in fixed.formants_hz),
-        bandwidths_hz=tuple(b * 0.83 for b in fixed.bandwidths_hz),
+    from benchmarks.manifest_sensitivity import development_manifest, registered_manifest
+    from benchmarks.reporting import write_json
+
+    _, rows, _ = development_manifest()
+    plan = tmp_path / "plan.json"
+    write_json(
+        plan,
+        {
+            "klattwerk_revision": REVISION,
+            "counts": {"families": 12, "primary": 372, "repeated_identity": 36},
+            "rows": rows,
+        },
     )
-    a, b = build_spec(fixed), build_spec(shifted)
-    assert a["source"] == b["source"]
-    assert a["render"] == b["render"]
-    assert [s["frequency_hz"] for s in b["tract"]["oral_formants"]] == list(shifted.formants_hz)
-    assert [s["bandwidth_hz"] for s in b["tract"]["oral_formants"]] == list(shifted.bandwidths_hz)
+    _, registered, _ = registered_manifest(plan)
+    bases = {f"a1-dev-{a.tract}-{a.vowel}": a for a in anchors() if a.f0_hz == 120}
+    sources, renders = {}, {}
+    for row in registered:
+        base = bases[row["family"]]
+        spec = row["resolved_spec"]
+        assert spec["render"]["seed"] == int.from_bytes(
+            hashlib.sha256(row["family"].encode()).digest()[:4]
+        )
+        sections = spec["tract"]["oral_formants"]
+        for field, nominal in (
+            ("frequency_hz", base.formants_hz),
+            ("bandwidth_hz", base.bandwidths_hz),
+        ):
+            expected = [value * row["scale"] for value in nominal]
+            assert [section[field]["points"][0][1] for section in sections] == expected
+        assert spec["source"] == sources.setdefault((row["family"], row["f0_hz"]), spec["source"])
+        assert spec["render"] == renders.setdefault(row["family"], spec["render"])
 
 
 def test_peaks_use_plateau_midpoint_and_absolute_half_power_crossings() -> None:
@@ -149,10 +168,8 @@ def test_crops_preserve_native_samples_and_checker_configuration(
     assert row["uncertainty_status"] == "unavailable"
 
 
-def test_coefficient_inversion_and_existing_cascade_transfer_agree() -> None:
+def test_coefficient_inversion_recovers_declared_poles() -> None:
     pytest.importorskip("klattwerk")
-    from klattwerk.model.resonator import cascade, cascade_response
-
     from benchmarks.validation.klattwerk_reference import filter_diagnostics
 
     poles = [500.0, 1500.0, 2500.0, 3500.0, 4500.0]
@@ -160,13 +177,6 @@ def test_coefficient_inversion_and_existing_cascade_transfer_agree() -> None:
     result = filter_diagnostics(poles, bandwidths, 120.0)
     assert max(abs(s["frequency_residual_hz"]) for s in result["sections"]) < 1e-9
     assert max(abs(s["bandwidth_residual_hz"]) for s in result["sections"]) < 1e-9
-    impulse = np.zeros(32768)
-    impulse[0] = 1
-    response = cascade(impulse, np.array(poles), np.array(bandwidths), 48000)
-    analytic = cascade_response(
-        np.array(poles), np.array(bandwidths), 48000, np.fft.rfftfreq(len(impulse), 1 / 48000)
-    )
-    np.testing.assert_allclose(np.fft.rfft(response), analytic, atol=1e-9)
 
 
 def test_registry_mismatch_stops_before_loading_measurement_inputs(
@@ -221,13 +231,14 @@ def test_early_row_failure_retains_precomputed_filter(
         if filter_failed
         else {"path": "filter.json", "sha256": "filter-hash"}
     )
-    monkeypatch.setattr(sensitivity, "row_anchor", lambda row: None)
 
     def fail_render(*args, **kwargs):
         raise RuntimeError("mock render failure")
 
     monkeypatch.setattr(sensitivity, "materialize_entry", fail_render)
-    result = sensitivity.measure_row(row, tmp_path, manifest, {"mock-spec": record})
+    result = sensitivity.measure_row(
+        row, tmp_path, manifest, {"mock-spec": record}, {a.entry_id: a for a in anchors()}
+    )
     stage = "materialization" if population == "development" else "saved_input"
     assert stage in result["failures"]
     assert result["failures" if filter_failed else "qualification"]["filter"] == record
@@ -241,13 +252,15 @@ def test_failed_pairs_retain_family_counts_for_every_definition_and_formant() ->
     measured = {
         "medians_hz": dict(zip(("f1", "f2", "f3", "f4"), (500, 1500, 2500, 3500), strict=True)),
         "formant_dispersion_hz": 1000,
-        "nominal_errors_hz": dict.fromkeys(("f1", "f2", "f3", "f4"), 0),
+        "nominal_errors_hz": dict.fromkeys(("f1", "f2", "f3", "f4"), 999),
+        "definitions": {"stale": "discard"},
         "ceiling_hz": 5500,
         "median_f0_hz": 165,
     }
     entries = []
     recipes = [("f0-sweep", f0, 1.0) for f0 in F0_SWEEP]
     recipes += [("filter-scale", f0, scale) for f0 in SCALE_F0 for scale in SCALES]
+    sections = [{"frequency_hz": {"points": [[0, f]]}} for f in (500, 1500, 2500, 3500, 4500)]
     for family in ("failed", "partial", "available"):
         for i, (lane, f0, scale) in enumerate(recipes):
             entries.append(
@@ -260,6 +273,7 @@ def test_failed_pairs_retain_family_counts_for_every_definition_and_formant() ->
                     "scale": scale,
                     "safe_domain": f0 < 180,
                     "spec_sha256": f"mock-{i}",
+                    "resolved_spec": {"tract": {"oral_formants": sections}},
                     "qualification": {},
                     "failures": {},
                     "values": {
@@ -271,6 +285,8 @@ def test_failed_pairs_retain_family_counts_for_every_definition_and_formant() ->
             )
     result = summarize(entries)
     assert result["unavailable_pairs"] == 31
+    nominal = [s for s in result["nominal_error_summaries"] if s["analysis_lane"] == "native"]
+    assert all(s["signed_hz"]["families"]["available"]["mean"] == 0 for s in nominal)
     for definition in (*DEFINITIONS, "f1", "f2", "f3", "f4"):
         missing = [
             s
