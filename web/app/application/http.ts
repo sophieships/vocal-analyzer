@@ -1,6 +1,7 @@
 import { createRequestCache } from './request-cache';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
+import { audioArtifact } from './operations';
 import type { ApplicationOperations, AudioArtifact } from './operations';
 
 interface HttpEnvironment {
@@ -88,6 +89,11 @@ export function createHttpApplication(env: HttpEnvironment): ApplicationOperatio
     return { url: url(path), release() {} };
   }
   return {
+    async synthesizeSketch(request) {
+      const sketch = await json('/synthesis/sketch', 'SketchView', body(validate('SketchRequest', request), 'POST'));
+      const bytes = Uint8Array.from(atob(sketch.wav_base64), (char) => char.charCodeAt(0));
+      return { params: sketch.params, audio: audioArtifact(new Blob([bytes], { type: 'audio/wav' })) };
+    },
     getTargets: () => json('/targets', 'Targets'),
     getExercises: () => json('/exercises', 'ExerciseLibrary'),
     listPracticeRecords: () => json('/practice-records', 'PracticeRecordList'),

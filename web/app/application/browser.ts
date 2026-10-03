@@ -5,7 +5,8 @@ import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './c
 import { sessionHeadlines } from './headlines';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
-import type { ApplicationOperations, AudioArtifact, JobEvent, LiveCapture } from './operations';
+import { audioArtifact } from './operations';
+import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import type { BrowserStore } from '../storage/store';
 import type { AnalysisProvenance } from '../storage/types';
@@ -154,12 +155,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const snapshot = await (await contextForUse()).store.getPreferences();
     return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
-  function audioArtifact(blob: Blob): AudioArtifact {
-    const url = URL.createObjectURL(blob);
-    let released = false;
-    return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
-  }
   const operations: BrowserApplication = {
+    synthesizeSketch: async () => unavailable('Synthesis'),
     async getCatalog() { return structuredClone(defaults.catalog); },
     async getProfiles() { return structuredClone(defaults.profiles); },
     async getConfig() {

@@ -4733,6 +4733,188 @@
       "title": "SimilarityTrajectoryReferenceView",
       "type": "object"
     },
+    "SketchParamsView": {
+      "additionalProperties": false,
+      "properties": {
+        "ah_db": {
+          "title": "Ah Db",
+          "type": "number"
+        },
+        "bandwidths_hz": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Bandwidths Hz",
+          "type": "array"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "f0_hz": {
+          "title": "F0 Hz",
+          "type": "number"
+        },
+        "formants_hz": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Formants Hz",
+          "type": "array"
+        },
+        "measured_slope_db_per_oct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Measured Slope Db Per Oct"
+        },
+        "oq": {
+          "title": "Oq",
+          "type": "number"
+        },
+        "provenance": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Provenance",
+          "type": "array"
+        },
+        "tilt_db": {
+          "title": "Tilt Db",
+          "type": "number"
+        },
+        "vowel": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vowel"
+        }
+      },
+      "required": [
+        "f0_hz",
+        "formants_hz",
+        "bandwidths_hz",
+        "oq",
+        "tilt_db",
+        "ah_db",
+        "duration_s",
+        "provenance",
+        "vowel",
+        "measured_slope_db_per_oct"
+      ],
+      "title": "SketchParamsView",
+      "type": "object"
+    },
+    "SketchRequest": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "take"
+            },
+            "session_id": {
+              "type": "string"
+            },
+            "vowel": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "session_id"
+          ]
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "target"
+            },
+            "session_id": {
+              "type": "null"
+            }
+          }
+        }
+      ],
+      "properties": {
+        "duration_s": {
+          "default": 1.5,
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "kind": {
+          "enum": [
+            "take",
+            "target"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "vowel": {
+          "anyOf": [
+            {
+              "enum": [
+                "a",
+                "i",
+                "u"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vowel"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "SketchRequest",
+      "type": "object"
+    },
+    "SketchView": {
+      "additionalProperties": false,
+      "properties": {
+        "params": {
+          "$ref": "#/$defs/SketchParamsView"
+        },
+        "wav_base64": {
+          "title": "Wav Base64",
+          "type": "string"
+        }
+      },
+      "required": [
+        "params",
+        "wav_base64"
+      ],
+      "title": "SketchView",
+      "type": "object"
+    },
     "SpeakerSimilarityResult": {
       "description": "Cosine similarity between the current recording and an enrolled reference.\n\nDescriptive only. This is not speaker verification, not a judgement of\nthe person, and not a substitute for acoustic measures. The reference is\nuser-supplied; no default references ship with the project.\n\n``cosine_similarity`` is bounded to ``[-1, 1]`` by the dot product of two\nL2-normalised embeddings. The pair of model name/version fields lets the\nUI (and future integrity checks) surface when the live recording and the\nstored enrollment were computed under different embedding models \u2014 a\ncomparison across models is not meaningful and the analyzer treats it as\n``unavailable`` via an ``embedding_model_mismatch`` evidence reason.",
       "properties": {
@@ -6342,6 +6524,12 @@
     },
     "SimilarityTrajectory": {
       "$ref": "#/$defs/SimilarityTrajectory"
+    },
+    "SketchRequest": {
+      "$ref": "#/$defs/SketchRequest"
+    },
+    "SketchView": {
+      "$ref": "#/$defs/SketchView"
     },
     "Targets": {
       "$ref": "#/$defs/Targets"
