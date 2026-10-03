@@ -310,3 +310,7 @@ help: ## Show this help
 .PHONY: service-verify
 service-verify: ## Verify the running service rejects unauthenticated writes
 	uv run python scripts/verify_service.py
+
+.PHONY: bench-sensitivity
+bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires published freeze)
+	uv run python -m benchmarks.sensitivity $(SENSITIVITY_ARGS)
