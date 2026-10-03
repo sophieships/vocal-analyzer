@@ -448,6 +448,22 @@ def test_smoke_compare_passes_cleanly_when_metrics_match(
     assert result["failures"] == []
 
 
+@pytest.mark.parametrize("actual", [None, 2.0])
+def test_expected_value_without_tolerance_still_requires_metric(actual: float | None) -> None:
+    row = _row("entry-1")
+    row["metadata"]["expected_values"] = {"custom": {"foo": 1.0}}
+    row["result"]["custom"] = {} if actual is None else {"foo": actual}
+
+    failures, warnings = compare.expected_value_findings(row, {})
+
+    assert warnings == []
+    assert failures == (
+        [{"entry_id": "entry-1", "kind": "missing_metric", "metric": "custom.foo"}]
+        if actual is None
+        else []
+    )
+
+
 def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     tmp_path: Path,
     monkeypatch,
