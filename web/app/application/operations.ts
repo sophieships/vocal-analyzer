@@ -12,6 +12,11 @@ export interface AudioArtifact {
   url: string;
   release(): void;
 }
+export function audioArtifact(blob: Blob): AudioArtifact {
+  const url = URL.createObjectURL(blob);
+  let released = false;
+  return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
+}
 export type LiveEvent =
   | { type: 'started'; config: Contracts['RealtimeConfig'] }
   | { type: 'packet'; packet: Contracts['RealtimePacket'] }
