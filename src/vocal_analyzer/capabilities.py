@@ -60,9 +60,15 @@ def speaker_similarity_capabilities() -> dict[str, bool]:
     }
 
 
+def synthesis_capabilities() -> dict[str, bool]:
+    """Whether the pinned optional sketch renderer can be located."""
+    return {"klattwerk": _module_installed("klattwerk")}
+
+
 def capabilities() -> dict[str, dict[str, bool]]:
     """Full per-capability report for the ``/api/v1/config`` response."""
     return {
         "transcription": transcription_capabilities(),
+        "synthesis": synthesis_capabilities(),
         "speaker_similarity": speaker_similarity_capabilities(),
     }

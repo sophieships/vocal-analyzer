@@ -904,6 +904,7 @@ def test_config_endpoint_reports_capabilities(client):
     caps = resp.json()["capabilities"]
     assert set(caps["transcription"]) == {"faster_whisper", "mlx"}
     assert set(caps["speaker_similarity"]) == {"onnxruntime", "model_present"}
+    assert set(caps["synthesis"]) == {"klattwerk"}
     # Every capability value is a plain boolean (find_spec-derived).
     for group in caps.values():
         assert all(isinstance(v, bool) for v in group.values())
