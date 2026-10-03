@@ -47,10 +47,10 @@ from benchmarks.suites import (
     as_corridor,
     baseline_root,
     corridor_choices,
-    get_suite_manifest,
     history_suite_name,
     subset_choices,
     suite_choices,
+    suite_metric_tolerances,
 )
 from benchmarks.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.engine.method_versions import method_mismatches
@@ -472,8 +472,7 @@ def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
 
 def comparison_tolerances(suite_name: str) -> Mapping[str, object]:
     """Resolve suite-specific criteria shared by comparisons and validation reports."""
-    manifest = get_suite_manifest(suite_name)
-    tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+    tolerances = METRIC_TOLERANCES | dict(suite_metric_tolerances(suite_name))
     if suite_name == "klattwerk-anchors":
         tolerances.pop("formants.f4_median")
     return tolerances
@@ -775,6 +774,13 @@ def _metric_relation_finding(
     return None
 
 
+def is_stress_reference(row: BenchmarkResultRow) -> bool:
+    """Identify anchor rows whose metric deviations are warnings."""
+    return row.get("dataset") == "klattwerk_anchors" and "stress" in cast(
+        list[str], row["metadata"].get("tags", [])
+    )
+
+
 def expected_value_findings(
     row: BenchmarkResultRow, tolerances: Mapping[str, object]
 ) -> tuple[list[ComparisonFinding], list[ComparisonFinding]]:
@@ -809,11 +815,7 @@ def expected_value_findings(
                     allowed=allowed,
                 )
             )
-    stress = (
-        row.get("dataset") == "klattwerk_anchors"
-        and "stress" in row["metadata"].get("tags", [])
-    )
-    return ([], findings) if stress else (findings, [])
+    return ([], findings) if is_stress_reference(row) else (findings, [])
 
 
 def compare_to_baseline(
@@ -880,11 +882,7 @@ def compare_to_baseline(
                     comparator="analysis_method_version",
                 )
             )
-        stress = (
-            row.get("dataset") == "klattwerk_anchors"
-            and "stress" in row["metadata"].get("tags", [])
-        )
-        metric_findings = warnings if stress else failures
+        metric_findings = warnings if is_stress_reference(row) else failures
         for metric_path, tolerance in tolerances.items():
             if not _has_metric(baseline_row, metric_path):
                 continue
@@ -1146,7 +1144,7 @@ def relation_checks(
                 if higher_role not in items or lower_role not in items:
                     continue
                 higher, lower = items[higher_role][0], items[lower_role][0]
-                stress = any("stress" in row["metadata"].get("tags", []) for row in (higher, lower))
+                stress = any(is_stress_reference(row) for row in (higher, lower))
                 finding = _metric_relation_finding(
                     higher=higher,
                     lower=lower,

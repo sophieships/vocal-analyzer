@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import parselmouth
@@ -166,80 +167,74 @@ def extract_formants(
     )
 
 
-def extract_whole_recording_formants(
+@dataclass(frozen=True)
+class WholeRecordingFormantSummary:
+    """Unrounded voiced-frame medians and support from one sampling pass."""
+
+    medians: dict[str, float | None]
+    counts: dict[str, int]
+    num_voiced_frames: int
+    formant_ceiling_hz: float
+
+    def to_result(self) -> WholeRecordingFormantAnalysis:
+        medians = {
+            key: round(value, 1) if value is not None else None
+            for key, value in self.medians.items()
+        }
+        dispersion, vtl = _dispersion_and_vtl(_compute_formant_dispersion_hz(**medians))
+        return WholeRecordingFormantAnalysis(
+            f1_median=medians["f1"] or 0.0,
+            f2_median=medians["f2"] or 0.0,
+            f3_median=medians["f3"] or 0.0,
+            f4_median=medians["f4"],
+            num_voiced_frames=self.num_voiced_frames,
+            formant_ceiling_hz=self.formant_ceiling_hz,
+            formant_dispersion_hz=dispersion,
+            vtl_cm=vtl,
+        )
+
+
+def collect_whole_recording_formants(
     voiced_info: VoicedFrameInfo,
     *,
     analysis: PreparedFormantAnalysis,
-) -> WholeRecordingFormantAnalysis:
-    """Extract median F1, F2, F3, and F4 over all voiced frames.
-
-    Used for compatibility, benchmarking continuity, and comparison with
-    the segmented per-vowel analysis.
-    """
-    if len(voiced_info.voiced_times) == 0:
-        return WholeRecordingFormantAnalysis(
-            f1_median=0.0,
-            f2_median=0.0,
-            f3_median=0.0,
-            num_voiced_frames=0,
-            formant_ceiling_hz=analysis.formant_ceiling_hz,
-        )
-
-    formant = analysis.formant
+) -> WholeRecordingFormantSummary:
+    """Collect in-band F1-F4 medians and support over all voiced frames."""
     ceiling_hz = analysis.formant_ceiling_hz
-
-    f1_values: list[float] = []
-    f2_values: list[float] = []
-    f3_values: list[float] = []
-    f4_values: list[float] = []
+    values: dict[str, list[float]] = {f"f{i}": [] for i in range(1, 5)}
     out_of_band = 0
-
     for t in voiced_info.voiced_times:
-        for index, bucket in ((1, f1_values), (2, f2_values), (3, f3_values), (4, f4_values)):
-            value = formant.get_value_at_time(index, t)
+        for index, bucket in enumerate(values.values(), start=1):
+            value = analysis.formant.get_value_at_time(index, t)
             if is_formant_within_ceiling(value, ceiling_hz):
                 bucket.append(value)
             elif is_out_of_band_formant(value, ceiling_hz):
                 out_of_band += 1
 
     if out_of_band:
-        # One aggregate line rather than per-sample spam. Above-ceiling readings
-        # are physically impossible, so a nonzero count on the whole-recording
-        # path — the continuity/benchmark baseline, computed in the default
-        # "both" and "whole" modes — flags a defective Praat/BLAS build rather
-        # than ordinary sparse voicing (see issue #421 and the VTL-discard
-        # precedent below). The per-word extractor independently counts and
-        # warns about discarded readings using the selected analysis ceiling.
         logger.warning(
             "Discarded %d out-of-band formant reading(s) above the %.0f Hz Burg ceiling; "
             "a nonzero count can indicate a defective Praat/BLAS build (see issue #421).",
             out_of_band,
             ceiling_hz,
         )
-
-    f1_median = round(float(np.median(f1_values)), 1) if f1_values else 0.0
-    f2_median = round(float(np.median(f2_values)), 1) if f2_values else 0.0
-    f3_median = round(float(np.median(f3_values)), 1) if f3_values else 0.0
-    f4_median = round(float(np.median(f4_values)), 1) if f4_values else None
-    formant_dispersion_hz, vtl_cm = _dispersion_and_vtl(
-        _compute_formant_dispersion_hz(
-            f1=f1_median if f1_values else None,
-            f2=f2_median if f2_values else None,
-            f3=f3_median if f3_values else None,
-            f4=f4_median,
-        )
-    )
-
-    return WholeRecordingFormantAnalysis(
-        f1_median=f1_median,
-        f2_median=f2_median,
-        f3_median=f3_median,
+    return WholeRecordingFormantSummary(
+        medians={
+            key: float(np.median(bucket)) if bucket else None for key, bucket in values.items()
+        },
+        counts={key: len(bucket) for key, bucket in values.items()},
         num_voiced_frames=len(voiced_info.voiced_times),
-        f4_median=f4_median,
-        formant_ceiling_hz=analysis.formant_ceiling_hz,
-        formant_dispersion_hz=formant_dispersion_hz,
-        vtl_cm=vtl_cm,
+        formant_ceiling_hz=ceiling_hz,
     )
+
+
+def extract_whole_recording_formants(
+    voiced_info: VoicedFrameInfo,
+    *,
+    analysis: PreparedFormantAnalysis,
+) -> WholeRecordingFormantAnalysis:
+    """Extract canonical whole-recording medians for historical comparisons."""
+    return collect_whole_recording_formants(voiced_info, analysis=analysis).to_result()
 
 
 def extract_per_vowel_formants(

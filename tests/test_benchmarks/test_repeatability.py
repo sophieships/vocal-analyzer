@@ -24,6 +24,24 @@ def _entry(reference: float | None, shifted: dict[str, float | None]) -> dict[st
     return {"entry_id": "entry", "values": values}
 
 
+def test_formant_diagnostics_sample_once_and_preserve_raw_medians(caplog) -> None:
+    track = MagicMock()
+    track.get_value_at_time.side_effect = [500.04, 1500.08, 6501.0, np.nan] * 2
+    voiced = SimpleNamespace(voiced_times=[0.01, 0.02], total_frames=3)
+    result = repeatability._formant_values(
+        SimpleNamespace(voiced_info=voiced),
+        repeatability.PreparedFormantAnalysis(formant=track, formant_ceiling_hz=6500.0),
+    )
+    assert track.get_value_at_time.call_count == 8
+    assert result["medians_hz"] == {"f1": 500.04, "f2": 1500.08, "f3": None, "f4": None}
+    assert result["canonical_medians_hz"] == {"f1": 500.0, "f2": 1500.1, "f3": 0.0, "f4": None}
+    assert result["valid_frames"] == {"f1": 2, "f2": 2, "f3": 0, "f4": 0}
+    assert result["coverage"] == {"f1": 1.0, "f2": 1.0, "f3": 0.0, "f4": 0.0}
+    assert result["formant_dispersion_hz"] is None
+    assert len(caplog.records) == 1
+    assert "Discarded 2 out-of-band" in caplog.text
+
+
 def test_summarize_reports_absolute_deltas_per_variant_and_pooled() -> None:
     entries = [
         _entry(1167.0, {"mp3-64k": 1188.0}),
