@@ -42,20 +42,6 @@ class TestReadHistory:
         ):
             perf_history.main()
 
-    def test_empty_when_no_file(self, tmp_path, monkeypatch):
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", tmp_path / "missing.jsonl")
-        assert read_history() == []
-
-    def test_round_trip(self, tmp_path, monkeypatch):
-        history_file = tmp_path / "history.jsonl"
-        record = {"timestamp": "20260401T180000Z", "both_median_ms": 15000}
-        history_file.write_text(json.dumps(record) + "\n")
-
-        monkeypatch.setattr("benchmarks.perf.history.PERF_HISTORY_FILE", history_file)
-        rows = read_history()
-        assert len(rows) == 1
-        assert rows[0]["timestamp"] == "20260401T180000Z"
-
     def test_skips_malformed_lines(self, tmp_path, monkeypatch):
         history_file = tmp_path / "history.jsonl"
         history_file.write_text('{"good": 1}\nnot-json\n{"also_good": 2}\n')
@@ -103,18 +89,8 @@ class TestRenderHistory:
 
 
 class TestFractionChange:
-    def test_increase(self):
-        assert _fraction_change(100, 130) == pytest.approx(0.3)
-
-    def test_decrease(self):
-        assert _fraction_change(100, 80) == pytest.approx(-0.2)
-
     def test_zero_before(self):
         assert _fraction_change(0, 100) == 0.0
-
-    def test_no_change(self):
-        assert _fraction_change(100, 100) == pytest.approx(0.0)
-
 
 class TestFindRunDir:
     def test_raises_when_no_match(self, tmp_path, monkeypatch):

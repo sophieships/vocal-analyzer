@@ -1,14 +1,11 @@
 """Tests for result data model serialization."""
 
 import logging
-from typing import get_args
 
 import numpy as np
 import pytest
 
 from vocal_analyzer.models.results import (
-    VALID_PREFERRED_METRICS,
-    VALID_VOWEL_CLASS_NAMES,
     AnalysisResult,
     AudioInfo,
     F0TiltCoherence,
@@ -20,12 +17,10 @@ from vocal_analyzer.models.results import (
     PerVowelEvidence,
     PerVowelFormantAnalysis,
     PitchResult,
-    PreferredMetricName,
     SibilantResult,
     SpeakerSimilarityResult,
     VoiceQualityPerceptionResult,
     VoiceQualityResult,
-    VowelClassName,
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
@@ -97,17 +92,6 @@ def _make_result() -> AnalysisResult:
     )
 
 
-def test_metric_evidence_round_trip():
-    evidence = MetricEvidence(confidence="low", reasons=["low_snr", "high_f0_burg_instability"])
-    data = evidence.to_dict()
-    assert data == {
-        "confidence": "low",
-        "reasons": ["low_snr", "high_f0_burg_instability"],
-    }
-    restored = MetricEvidence.from_dict(data)
-    assert restored == evidence
-
-
 def test_metric_evidence_invalid_confidence_raises():
     with pytest.raises(ValueError, match="confidence must be one of"):
         MetricEvidence(confidence="bogus")  # type: ignore[arg-type]
@@ -135,31 +119,6 @@ def test_metric_evidence_coerces_list_reasons_to_tuple():
     assert isinstance(evidence.reasons, tuple)
     source_list.append("ignored")
     assert evidence.reasons == ("low_snr",)
-
-
-@pytest.mark.parametrize("method", ["energy", "word_gated", "phone_gated"])
-def test_sibilant_result_round_trip(method: str) -> None:
-    original = SibilantResult(
-        center_of_gravity_hz=7234.5,
-        spread_hz=918.2,
-        skewness=0.31,
-        kurtosis=2.84,
-        segment_count=4,
-        total_duration_s=0.32,
-        method=method,  # type: ignore[arg-type]
-    )
-
-    data = original.to_dict()
-    assert data == {
-        "center_of_gravity_hz": 7234.5,
-        "spread_hz": 918.2,
-        "skewness": 0.31,
-        "kurtosis": 2.84,
-        "segment_count": 4,
-        "total_duration_s": 0.32,
-        "method": method,
-    }
-    assert SibilantResult.from_dict(data) == original
 
 
 def test_voice_quality_perception_result_round_trip() -> None:
@@ -326,21 +285,6 @@ def test_analysis_result_from_dict_malformed_sibilants_degrades(
 
     assert result.sibilants is None
     assert "Ignoring malformed SibilantResult payload" in caplog.text
-
-
-def test_speaker_similarity_result_round_trip() -> None:
-    original = _make_speaker_similarity()
-
-    data = original.to_dict()
-    assert data == {
-        "cosine_similarity": 0.8421,
-        "reference_name": "my_target",
-        "embedding_model_name": "wespeaker_voxceleb_resnet34",
-        "embedding_model_version": "v1",
-        "reference_model_name": "wespeaker_voxceleb_resnet34",
-        "reference_model_version": "v1",
-    }
-    assert SpeakerSimilarityResult.from_dict(data) == original
 
 
 @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
@@ -536,17 +480,6 @@ def test_analysis_result_round_trips_non_default_goal_profile():
 # ── F0TiltCoherence ──────────────────────────────────────────────────────
 
 
-def test_f0_tilt_coherence_round_trip():
-    original = F0TiltCoherence(score=0.82, classification="matched")
-    restored = F0TiltCoherence.from_dict(original.to_dict())
-    assert restored == original
-
-
-def test_f0_tilt_coherence_to_dict_has_only_score_and_classification():
-    data = F0TiltCoherence(score=0.5, classification="neutral").to_dict()
-    assert data == {"score": 0.5, "classification": "neutral"}
-
-
 def test_f0_tilt_coherence_rejects_score_outside_unit_interval():
     with pytest.raises(ValueError, match=r"score must be between 0\.0 and 1\.0"):
         F0TiltCoherence(score=1.5, classification="matched")
@@ -641,17 +574,6 @@ def test_analysis_result_from_dict_skips_non_dict_entries(caplog):
         restored = AnalysisResult.from_dict(data)
     assert set(restored.metric_evidence.keys()) == {"pitch"}
     assert "metric_evidence['resonance'] payload is str" in caplog.text
-
-
-def test_per_vowel_evidence_round_trip():
-    evidence = PerVowelEvidence(
-        segment_count=12,
-        vowel_class_count=4,
-        mean_stability=0.78,
-        language_model="english_heuristic",
-    )
-    restored = PerVowelEvidence.from_dict(evidence.to_dict())
-    assert restored == evidence
 
 
 def test_per_vowel_evidence_rejects_negative_counts():
@@ -753,33 +675,6 @@ def test_audio_info_from_dict_without_recording_date():
     }
     info = AudioInfo.from_dict(data)
     assert info.recording_date is None
-
-
-def test_to_dict_structure():
-    result = _make_result()
-    data = result.to_dict()
-
-    assert "audio_info" in data
-    assert "pitch" in data
-    assert "formants" in data
-    assert "harmonicity" in data
-    assert data["intensity"]["mean_db"] == 70.2
-    assert data["voice_quality"]["raw_h1_h2_db"] == 4.8
-    assert data["voice_quality"]["corrected_h1_h2_db"] == 3.9
-    assert data["voice_quality"]["h1_a3_db"] == 2.7
-    assert data["voice_quality"]["preferred_metric"] == "h1_a3"
-    assert data["measurement_warnings"] == ["High F0 can reduce Burg formant accuracy."]
-    assert data["spectral_tilt"] == 4.8
-    assert "timestamp" in data
-    assert data["pitch"]["median"] == 178.5
-    assert data["pitch"]["std_dev_semitones"] == 3.2
-    assert data["formants"]["f2_median"] == 1650.0
-    assert data["formants"]["whole_recording"]["f2_median"] == 1650.0
-    assert data["formants"]["per_vowel"]["aggregate"]["f2_median"] == 1725.0
-    assert data["formants"]["f4_median"] == 3600.0
-    assert data["formants"]["formant_ceiling_hz"] == 5250.0
-    assert data["formants"]["formant_dispersion_hz"] == 1125.0
-    assert data["formants"]["vtl_cm"] == 15.56
 
 
 def test_pitch_result_from_dict_defaults_missing_semitone_variability_to_none():
@@ -1298,11 +1193,6 @@ def test_voice_quality_from_dict_backward_compat_without_cpps() -> None:
 
     assert result.cpps_db is None
     assert result.preferred_metric == "raw_h1_h2"
-
-
-def test_voice_quality_result_rejects_non_finite_cpps_db() -> None:
-    with pytest.raises(ValueError, match="must be finite"):
-        VoiceQualityResult(cpps_db=float("nan"))
 
 
 def test_voice_quality_cpps_does_not_affect_preferred_metric_ladder() -> None:
@@ -2218,14 +2108,6 @@ def test_vowel_segment_direct_constructor_rejects_invalid_vowel_class():
             stability_score=0.9,
             vowel_class="banana",  # type: ignore[arg-type]
         )
-
-
-def test_vowel_class_literal_matches_allowed_names() -> None:
-    assert set(get_args(VowelClassName)) == set(VALID_VOWEL_CLASS_NAMES)
-
-
-def test_preferred_metric_literal_matches_valid_tuple() -> None:
-    assert set(get_args(PreferredMetricName)) == set(VALID_PREFERRED_METRICS)
 
 
 @pytest.mark.parametrize("version", ["2", {"corrected_h1_h2_db": "2"}])

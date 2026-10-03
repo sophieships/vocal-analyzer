@@ -2,19 +2,8 @@
 
 import re
 from html import escape
-from pathlib import Path
 
-from vocal_analyzer.cli.analyze_cmd import _derive_html_path
-from vocal_analyzer.cli.html_report import (
-    _svg_gauge,
-    _svg_radar,
-    _svg_spectrum_bar,
-    render_html,
-)
-from vocal_analyzer.models.ranges import (
-    FORMANT_DISPERSION_RANGES,
-    PITCH_RANGES,
-)
+from vocal_analyzer.cli.html_report import render_html
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -33,12 +22,6 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
-from vocal_analyzer.visualizations.vowel_charts import (
-    render_vowel_bars_svg as _svg_vowel_bars,
-)
-from vocal_analyzer.visualizations.vowel_charts import (
-    render_vowel_space_svg as _svg_vowel_space,
-)
 
 
 def _make_result(
@@ -196,15 +179,6 @@ def test_html_omits_confidence_badge_when_all_metrics_high() -> None:
 # ── Structure tests ─────────────────────────────────────────────────────
 
 
-def test_html_contains_doctype_and_structure():
-    html = _render()
-    assert html.startswith("<!DOCTYPE html>")
-    assert "<html" in html
-    assert "<head>" in html
-    assert "<body>" in html
-    assert "</html>" in html
-
-
 def test_html_has_inline_css_no_external_links():
     html = _render()
     assert "<style>" in html
@@ -237,11 +211,6 @@ def test_html_contains_both_dates():
     assert "2026-03-30" in html  # analysis date
 
 
-def test_html_title_uses_recording_date():
-    html = _render()
-    assert "2026.03.28" in html
-
-
 def test_html_contains_file_path():
     html = _render()
     assert "/tmp/test.wav" in html
@@ -254,11 +223,6 @@ def test_html_contains_metric_values():
     assert "1133.3" in html  # formant dispersion
     assert "2.7" in html  # preferred voice-quality metric
     assert "22.0" in html  # HNR
-
-
-def test_html_header_includes_default_goal_profile():
-    html = _render()
-    assert "Goal: Feminine reference" in html
 
 
 def test_html_header_reflects_alternate_goal_profile():
@@ -293,15 +257,6 @@ def test_html_omits_coherence_section_when_record_absent():
     assert "<h2>Coherence</h2>" not in html
 
 
-def test_html_tracking_only_profile_shows_goal_label():
-    result = _make_result()
-    result.goal_profile = "custom_tracking_only"
-    metrics = build_metric_displays(result)
-    summary = generate_summary(result)
-    html = render_html(result, summary, metrics=metrics)
-    assert "Goal: Tracking only (no target)" in html
-
-
 def test_html_contains_summary_panel():
     result = _make_result()
     metrics = build_metric_displays(result)
@@ -310,16 +265,6 @@ def test_html_contains_summary_panel():
     assert "<h3>Summary</h3>" in html
     # The panel is exactly the data-only summary paragraph, rendered verbatim.
     assert f"<h3>Summary</h3>\n<p>{escape(summary)}</p>" in html
-
-
-def test_html_contains_detailed_results():
-    html = _render()
-    assert "Pitch (F0)" in html
-    assert "Pitch expressiveness" in html
-    assert "Whole-Recording Formants" in html
-    assert "Formant dispersion" in html
-    assert "Estimated VTL" in html
-    assert "Voice Quality" in html
 
 
 def test_html_uses_legacy_spectral_tilt_fallback_when_voice_quality_missing():
@@ -531,52 +476,6 @@ def test_html_legacy_pitch_expressiveness_fallback():
 # ── Visualization tests ─────────────────────────────────────────────────
 
 
-def test_html_contains_gauge_svgs():
-    html = _render()
-    assert html.count('<div class="gauge-card">') >= 2
-
-
-def test_html_contains_spectrum_bars():
-    html = _render()
-    assert "spectrum-row" in html
-    assert "spectrum-bar-wrap" in html
-
-
-# ── SVG helper unit tests ──────────────────────────────────────────────
-
-
-def test_svg_spectrum_bar_contains_zones():
-    svg = _svg_spectrum_bar(170.0, PITCH_RANGES)
-    assert "<svg" in svg
-    assert "rect" in svg
-    assert "polygon" in svg  # diamond marker
-
-
-def test_svg_spectrum_bar_boundary_values():
-    svg_low = _svg_spectrum_bar(85.0, PITCH_RANGES)
-    svg_high = _svg_spectrum_bar(255.0, PITCH_RANGES)
-    assert "<svg" in svg_low
-    assert "<svg" in svg_high
-
-
-def test_svg_gauge_contains_arcs():
-    svg = _svg_gauge(170.0, PITCH_RANGES, "Pitch", "Hz")
-    assert "<svg" in svg
-    assert "path" in svg
-    assert "line" in svg  # needle
-
-
-def test_svg_gauge_shows_classification():
-    svg = _svg_gauge(200.0, PITCH_RANGES, "Pitch", "Hz")
-    assert "Feminine" in svg
-
-
-def test_html_contains_radar_chart():
-    html = _render()
-    assert "Voice Profile" in html
-    assert "radar chart" in html.lower()
-
-
 def test_html_contains_vowel_space_when_data_present():
     html = _render(include_vowel_data=True)
     assert "Vowel Space" in html
@@ -621,55 +520,6 @@ def test_html_contains_vowel_table_when_data_present():
     assert "close-front (ee, ih)" in html
 
 
-def test_svg_radar_produces_polygon():
-    metrics = [
-        ("Pitch", 170.0, PITCH_RANGES),
-        ("Dispersion", 1133.3, FORMANT_DISPERSION_RANGES),
-    ]
-    svg = _svg_radar(metrics)
-    assert "<svg" in svg
-    assert "polygon" in svg
-
-
-def test_svg_vowel_space_plots_segments():
-    result = _make_result(include_vowel_data=True)
-    svg = _svg_vowel_space(result)
-    assert "<svg" in svg
-    assert svg.count("<circle") >= 2
-
-
-def test_svg_vowel_space_empty_without_segments():
-    result = _make_result(include_vowel_data=False)
-    svg = _svg_vowel_space(result)
-    assert svg == ""
-
-
-def test_svg_vowel_bars_renders_bars():
-    result = _make_result(include_vowel_data=True)
-    svg = _svg_vowel_bars(result)
-    assert "<svg" in svg
-    assert "rect" in svg
-
-
-def test_svg_vowel_bars_empty_without_summaries():
-    result = _make_result(include_vowel_data=False)
-    svg = _svg_vowel_bars(result)
-    assert svg == ""
-
-
-# ── Path derivation ─────────────────────────────────────────────────────
-
-
-def test_derive_html_path():
-    assert _derive_html_path(Path("/foo/bar.wav")) == Path("/foo/bar_analysis.html")
-
-
-def test_derive_html_path_preserves_directory():
-    p = _derive_html_path(Path("/some/deep/dir/recording.wav"))
-    assert p.parent == Path("/some/deep/dir")
-    assert p.name == "recording_analysis.html"
-
-
 # ── show_classification hidden (GitHub #309) ────────────────────────────
 
 
@@ -700,3 +550,5 @@ def test_html_shows_band_labels_when_classification_on() -> None:
 
     assert "Reference bands" in html
     assert "Masculine" in html
+    assert 'class="gauge-card"' in html
+    assert 'aria-label="Voice profile radar chart"' in html

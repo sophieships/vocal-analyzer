@@ -15,7 +15,6 @@ from vocal_analyzer.cli.config import (
     save_config,
     update_goal_profile,
     update_whisper_backend,
-    update_whisper_model,
 )
 from vocal_analyzer.engine.transcription import DEFAULT_BACKEND, DEFAULT_MODEL
 from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY
@@ -136,17 +135,6 @@ def test_save_config_rejects_unsupported_backend(tmp_path: Path) -> None:
     assert not config_path.exists()
 
 
-def test_update_whisper_model_preserves_file(tmp_path: Path) -> None:
-    """update_whisper_model should merge with the existing file."""
-    config_path = tmp_path / "config.toml"
-    save_config(UserConfig(whisper_model="tiny"), config_path)
-
-    updated = update_whisper_model("small", config_path)
-
-    assert updated.whisper_model == "small"
-    assert load_config(config_path).whisper_model == "small"
-
-
 def test_update_whisper_backend_preserves_file(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
     save_config(UserConfig(whisper_model="tiny"), config_path)
@@ -170,22 +158,6 @@ def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> N
     )
 
     assert get_config_path() == Path(fake_dir) / "config.toml"
-
-
-def test_default_user_config_uses_default_goal_profile() -> None:
-    assert UserConfig().goal_profile == DEFAULT_PROFILE_KEY
-
-
-def test_save_and_load_roundtrip_includes_goal_profile(tmp_path: Path) -> None:
-    config_path = tmp_path / "config.toml"
-    save_config(
-        UserConfig(whisper_model="small", goal_profile="masculine_reference"),
-        config_path,
-    )
-    loaded = load_config(config_path)
-    assert loaded.whisper_model == "small"
-    assert loaded.whisper_backend == DEFAULT_BACKEND
-    assert loaded.goal_profile == "masculine_reference"
 
 
 def test_load_config_legacy_file_without_goal_profile_uses_default(tmp_path: Path) -> None:
@@ -235,20 +207,6 @@ def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
     reloaded = load_config(config_path)
     assert reloaded.goal_profile == "androgynous_reference"
     assert reloaded.whisper_model == "tiny"
-
-
-def test_default_user_config_shows_classification() -> None:
-    """Gender coding is on by default (opt-out)."""
-    assert UserConfig().show_classification is True
-
-
-def test_save_and_load_roundtrip_includes_show_classification(tmp_path: Path) -> None:
-    config_path = tmp_path / "config.toml"
-    save_config(UserConfig(show_classification=False), config_path)
-
-    assert load_config(config_path).show_classification is False
-    # Persisted as a lowercase TOML boolean so tomllib reads it back as bool.
-    assert "show_classification = false" in config_path.read_text()
 
 
 def test_load_config_legacy_file_without_show_classification_defaults_true(

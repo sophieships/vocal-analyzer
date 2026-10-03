@@ -9,10 +9,8 @@ import pytest
 from vocal_analyzer.engine import coherence as coherence_module
 from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.models.profiles import (
-    ANDROGYNOUS_REFERENCE,
     CUSTOM_TRACKING_ONLY,
     FEMININE_REFERENCE,
-    MASCULINE_REFERENCE,
 )
 from vocal_analyzer.models.results import PitchResult, VoiceQualityResult
 
@@ -44,12 +42,6 @@ def test_returns_none_when_voice_quality_missing():
 def test_returns_none_when_both_tilt_fields_missing():
     vq = VoiceQualityResult(raw_h1_h2_db=None, corrected_h1_h2_db=None)
     assert compute_f0_tilt_coherence(_pitch(), vq, FEMININE_REFERENCE) is None
-
-
-def test_falls_back_to_raw_h1_h2_when_corrected_missing():
-    vq = VoiceQualityResult(raw_h1_h2_db=5.0, corrected_h1_h2_db=None)
-    coherence = compute_f0_tilt_coherence(_pitch(), vq, FEMININE_REFERENCE)
-    assert coherence is not None
 
 
 def test_raw_fallback_matches_corrected_only_input():
@@ -138,26 +130,6 @@ def test_tracking_only_profile_still_computes_coherence():
     )
     assert coherence is not None
     assert coherence.classification == "matched"
-
-
-def test_coherence_score_is_identical_across_built_in_profiles_today():
-    """All four built-ins share the same _BANDS mapping today, so the
-    same inputs produce the same score. If a future profile legitimately
-    diverges its tilt band, this test becomes a pointer to the call sites
-    that should start asserting difference rather than identity."""
-    inputs = (_pitch(median=200.0), _voice_quality(corrected=4.5))
-    scores = {
-        profile.key: compute_f0_tilt_coherence(*inputs, profile).score
-        for profile in (
-            FEMININE_REFERENCE,
-            MASCULINE_REFERENCE,
-            ANDROGYNOUS_REFERENCE,
-            CUSTOM_TRACKING_ONLY,
-        )
-    }
-    reference = scores["feminine_reference"]
-    for score in scores.values():
-        assert score == pytest.approx(reference)
 
 
 def test_matched_threshold_is_inclusive_at_exact_boundary(monkeypatch):

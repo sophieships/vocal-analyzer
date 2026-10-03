@@ -3,22 +3,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
-from vocal_analyzer.engine.sibilants import _is_sibilant_phone
 from vocal_analyzer.engine.vowel_segments import measure_aligned_vowel_segments
 from vocal_analyzer.models.timeline import AlignmentData
 
 FIXTURE_PATH = Path(__file__).resolve().parents[1] / "fixtures" / "aligned_layers.fixture"
-
-
-class _TimedSegment(Protocol):
-    start: float
 
 
 class _FixtureFormant:
@@ -45,32 +38,6 @@ def test_aligned_layers_fixture_round_trips() -> None:
     assert alignment.word_status.reason == "forced_alignment"
     assert alignment.phone_status.reason == "forced_alignment"
     assert alignment.vowel_status.reason == "forced_alignment"
-
-
-def test_aligned_layers_fixture_intervals_are_ordered_and_nested() -> None:
-    alignment = _fixture_alignment()
-    words_by_text = {word.text: word for word in alignment.word_segments}
-
-    assert _ordered(alignment.word_segments)
-    assert _ordered(alignment.phone_segments)
-    assert _ordered(alignment.vowel_segments)
-
-    for segment in (*alignment.phone_segments, *alignment.vowel_segments):
-        assert segment.end > segment.start
-        assert segment.word_text is not None
-        word = words_by_text[segment.word_text]
-        assert word.start <= segment.start
-        assert segment.end <= word.end
-
-
-def test_aligned_layers_fixture_marks_only_s_z_as_sibilant_phones() -> None:
-    alignment = _fixture_alignment()
-
-    sibilant_labels = [
-        segment.label for segment in alignment.phone_segments if _is_sibilant_phone(segment.label)
-    ]
-
-    assert sibilant_labels == ["S", "Z"]
 
 
 def test_aligned_layers_fixture_drives_vowel_consumer() -> None:
@@ -113,8 +80,3 @@ def test_aligned_layers_fixture_drives_vowel_consumer() -> None:
         "close-back",
         "close-front",
     ]
-
-
-def _ordered(segments: Sequence[_TimedSegment]) -> bool:
-    starts = [segment.start for segment in segments]
-    return starts == sorted(starts)

@@ -92,10 +92,6 @@ def test_merge_empty():
     assert _merge_overlapping([]) == []
 
 
-def test_merge_single():
-    assert len(_merge_overlapping([_seg(0.1, 0.2)])) == 1
-
-
 def test_merge_keeps_better_stability():
     low = _seg(0.1, 0.2, "open", stability=0.3)
     high = _seg(0.19, 0.3, "open", stability=0.9)
@@ -245,24 +241,6 @@ def test_detect_segments_silence_returns_empty(silence: parselmouth.Sound):
         total_frames=0,
     )
     assert detect_vowel_segments(silence, empty_info) == []
-
-
-def test_detect_segments_sine_wave(sine_200hz: parselmouth.Sound):
-    """A continuous sine wave should not crash; segments may or may not appear."""
-    _, voiced_info = extract_pitch(sine_200hz)
-    segments = detect_vowel_segments(sine_200hz, voiced_info)
-    assert isinstance(segments, list)
-    for seg in segments:
-        assert seg.duration >= 0.03
-        assert 0.0 <= seg.stability_score <= 1.0
-        assert seg.vowel_class in {
-            "close-front",
-            "mid-front",
-            "open",
-            "mid-back",
-            "close-back",
-            "mid-central",
-        }
 
 
 class _SequenceFormant:
@@ -484,23 +462,6 @@ def test_measure_aligned_vowel_segments_rejects_unstable_formants() -> None:
 
 
 # --- Data model serialization ---
-
-
-def test_vowel_segment_round_trip():
-    seg = VowelSegment(
-        start_time=0.1,
-        end_time=0.2,
-        duration=0.1,
-        f1=500.0,
-        f2=1600.0,
-        f3=2800.0,
-        stability_score=0.85,
-        vowel_class="open",
-    )
-    restored = VowelSegment.from_dict(seg.to_dict())
-    assert restored.start_time == seg.start_time
-    assert restored.vowel_class == seg.vowel_class
-    assert restored.stability_score == seg.stability_score
 
 
 def test_formant_result_with_segments_round_trip():

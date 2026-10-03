@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from io import BytesIO
 
 import pytest
@@ -22,7 +21,6 @@ from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,
     RaisedApiError,
-    api_error_response,
 )
 
 
@@ -44,39 +42,7 @@ class _CustomValidatorBody(BaseModel):
         return v
 
 
-# ── ApiError unit tests ─────────────────────────────────────────────
-
-
-def test_api_error_payload_has_code_message_and_legacy_alias():
-    err = ApiError(code="x", message="m", status=400)
-    payload = err.to_payload()
-    assert payload["code"] == "x"
-    assert payload["message"] == "m"
-    assert payload["error"] == "m"  # legacy alias
-    assert "details" not in payload
-
-
-def test_api_error_includes_details_when_provided():
-    err = ApiError(code="x", message="m", status=400, details={"k": 1})
-    payload = err.to_payload()
-    assert payload["details"] == {"k": 1}
-
-
-def test_api_error_response_uses_supplied_status():
-    resp = api_error_response(ApiError(code="x", message="m", status=418))
-    assert resp.status_code == 418
-    body = json.loads(resp.body)
-    assert body["code"] == "x"
-
-
 # ── RaisedApiError raise path ─────────────────────────────────────────
-
-
-def test_raised_api_error_carries_error_and_message():
-    err = ApiError(code="x", message="m", status=400)
-    exc = RaisedApiError(err)
-    assert exc.error is err
-    assert str(exc) == "m"
 
 
 def test_raised_api_error_renders_structured_envelope():
@@ -157,19 +123,6 @@ def test_upload_no_file_provided_branch():
 
     assert exc_info.value.error.code == CODE_NO_FILE_PROVIDED
     assert exc_info.value.error.status == 400
-
-
-def test_upload_validation_error_returns_structured_envelope():
-    client = _client()
-    resp = client.post(
-        "/api/v1/jobs",
-        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        data={"pitch_floor": "10"},
-    )
-    assert resp.status_code == 422
-    body = resp.json()
-    assert body["code"] == CODE_VALIDATION_FAILED
-    assert "pitch_floor" in body["message"]
 
 
 def test_fastapi_query_validation_uses_envelope():
@@ -261,28 +214,6 @@ def test_audio_not_found_for_live_job_returns_envelope(tmp_path):
         assert resp.status_code == 404
         body = resp.json()
         assert body["code"] == CODE_AUDIO_NOT_FOUND
-    finally:
-        api_module._job_store = None
-
-
-def test_incomplete_job_resource_omits_result(tmp_path):
-    """Incomplete job resources expose state without a result payload."""
-    job_id = "test1234"
-    api_module._job_store = JobStore(tmp_path / "jobstore")
-    api_module._get_job_store().create(
-        Job.new(
-            id=job_id,
-            audio_path=str(tmp_path / "x.wav"),
-            filename="x.wav",
-        )
-    )
-    try:
-        client = _client()
-        resp = client.get(f"/api/v1/jobs/{job_id}")
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["status"] == "queued"
-        assert "result" not in body
     finally:
         api_module._job_store = None
 

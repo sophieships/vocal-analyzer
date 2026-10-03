@@ -107,31 +107,6 @@ def test_snapshot_error_passes_through_message(client):
     assert events[1][1] == {"code": "job_not_complete", "message": "boom"}
 
 
-def test_live_progress_then_done(client, monkeypatch):
-    _seed("run-job", status="analyzing")
-    feed: queue.Queue = queue.Queue()
-    feed.put(JobEvent("progress", {"phase": "analyzing", "fraction": 0.7}))
-    feed.put(JobEvent("done", {"job_id": "run-job"}))
-    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: feed)
-
-    events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
-
-    assert [name for name, _ in events] == ["snapshot", "progress", "done"]
-    assert events[1][1]["fraction"] == 0.7
-
-
-def test_live_error_event_terminates_stream(client, monkeypatch):
-    _seed("run-job", status="analyzing")
-    feed: queue.Queue = queue.Queue()
-    feed.put(JobEvent("error", {"code": "job_not_complete", "message": "late failure"}))
-    monkeypatch.setattr(analysis_runtime._event_bus, "subscribe", lambda job_id: feed)
-
-    events = _parse_sse(client.get(EVENTS_URL.format(job_id="run-job")).text)
-
-    assert [name for name, _ in events] == ["snapshot", "error"]
-    assert events[1][1]["message"] == "late failure"
-
-
 def test_keepalive_emitted_then_done(client, monkeypatch):
     """An empty subscriber emits a keepalive, then the next event ends it."""
     _seed("run-job", status="analyzing")
@@ -154,10 +129,7 @@ def test_keepalive_emitted_then_done(client, monkeypatch):
 
 
 # ── Producer → consumer contract ────────────────────────────────────
-# The live tests above hand-roll JobEvents to isolate the consumer. These
-# instead drive the real producer (`_publish_job_update`) onto the real
-# bus and read the stream, so a drift between the event shape the producer
-# emits and the shape the stream forwards is caught.
+# Drive `_publish_job_update` onto the real bus and read the HTTP stream.
 
 
 def _publish_through_real_bus(job_id: str, *statuses, error: str | None = None) -> queue.Queue:

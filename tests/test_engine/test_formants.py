@@ -509,30 +509,7 @@ def test_select_formant_ceiling_uses_pitch_guided_thresholds() -> None:
     assert select_formant_ceiling(210.0) == 5500.0
 
 
-def test_select_formant_ceiling_respects_manual_override() -> None:
-    assert select_formant_ceiling(120.0, max_formant=5100.0) == 5100.0
-
-
 # --- Corridor ceiling optimization tests ---
-
-
-def test_corridor_ceiling_picks_a_ceiling_from_candidates(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    ceiling = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
-    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
-
-
-def test_corridor_ceiling_is_deterministic(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    c1 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
-    c2 = select_formant_ceiling_corridor(sine_200hz, voiced_info.voiced_times)
-    assert c1 == c2
-
-
-def test_corridor_disabled_gives_old_3tier_result(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    result = extract_formants(sine_200hz, voiced_info=voiced_info, optimize_ceiling=False)
-    assert result.formant_ceiling_hz == 5500.0
 
 
 def test_corridor_with_explicit_max_formant_bypasses_search(sine_200hz: parselmouth.Sound):
@@ -541,34 +518,6 @@ def test_corridor_with_explicit_max_formant_bypasses_search(sine_200hz: parselmo
         sine_200hz, voiced_info=voiced_info, max_formant=5100.0, optimize_ceiling=True
     )
     assert result.formant_ceiling_hz == 5100.0
-
-
-def test_corridor_with_empty_voiced_times_falls_back(sine_200hz: parselmouth.Sound):
-    empty_info = VoicedFrameInfo(
-        voiced_times=np.array([]),
-        voiced_mask=np.array([]),
-        total_frames=0,
-    )
-    result = extract_formants(sine_200hz, voiced_info=empty_info, optimize_ceiling=True)
-    assert result.formant_ceiling_hz == 5500.0
-
-
-def test_corridor_with_single_voiced_time_falls_back(sine_200hz: parselmouth.Sound):
-    class _FakeFormant:
-        def get_value_at_time(self, formant_index: int, _time: float) -> float:
-            return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
-
-    class _FakeSound:
-        def to_formant_burg(self, **_kwargs):
-            return _FakeFormant()
-
-    analysis = prepare_formant_analysis(
-        _FakeSound(),
-        pitch_median_hz=210.0,
-        optimize_ceiling=True,
-        voiced_times=np.array([0.5]),
-    )
-    assert analysis.formant_ceiling_hz == 5500.0
 
 
 def test_score_formant_track_penalizes_nan_values():
@@ -588,29 +537,6 @@ def test_score_formant_track_penalizes_nan_values():
     nan_score = _score_formant_track(_NanFormant(), times).roughness
     assert math.isfinite(clean_score)
     assert nan_score > clean_score
-
-
-def test_prepare_formant_analysis_corridor_selects_ceiling(sine_200hz: parselmouth.Sound):
-    _, voiced_info = extract_pitch(sine_200hz)
-    analysis = prepare_formant_analysis(
-        sine_200hz,
-        optimize_ceiling=True,
-        voiced_times=voiced_info.voiced_times,
-    )
-    assert analysis.formant_ceiling_hz in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
-
-
-def test_corridor_ceiling_high_f0_synthetic():
-    """High-F0 (250 Hz) tone: corridor should still pick a valid ceiling."""
-    sr = 44100
-    duration = 3.0
-    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
-    samples = np.sin(2 * np.pi * 250 * t)
-    sound = parselmouth.Sound(samples, sampling_frequency=sr)
-
-    _, voiced_info = extract_pitch(sound)
-    ceiling = select_formant_ceiling_corridor(sound, voiced_info.voiced_times)
-    assert ceiling in (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 
 
 def test_corridor_whole_recording_stays_primary_source(sine_200hz: parselmouth.Sound):

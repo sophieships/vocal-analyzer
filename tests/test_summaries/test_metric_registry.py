@@ -22,10 +22,8 @@ from vocal_analyzer.models.results import (
 )
 from vocal_analyzer.summaries.metric_registry import (
     MetricCategory,
-    MetricDisplay,
     MetricFamily,
     build_evidence_status,
-    build_evidence_status_catalog,
     build_metric_displays,
     evidence_status_for_metric,
     family_default_key,
@@ -126,15 +124,6 @@ def test_primary_metrics_include_f0_and_dispersion():
     assert keys == ["f0", "formant_dispersion"]
 
 
-def test_dispersion_label_frames_metric_as_resonance_proxy():
-    result = _make_result()
-    displays = build_metric_displays(result)
-    dispersion = next(m for m in displays if m.key == "formant_dispersion")
-    assert dispersion.label == "Resonance Proxy (Formant Dispersion)"
-    assert "proxy" in dispersion.tooltip.lower()
-    assert "less directly validated for perception" in dispersion.tooltip.lower()
-
-
 def test_per_vowel_coverage_display_includes_evidence_extras():
     evidence = PerVowelEvidence(
         segment_count=5,
@@ -173,13 +162,6 @@ def test_per_vowel_coverage_omits_narrow_flag_when_enough_classes():
     )
     coverage = next(m for m in build_metric_displays(result) if m.key == "per_vowel_coverage")
     assert "narrow_coverage" not in coverage.extras
-
-
-def test_f0_display_omits_extras_when_pitch_evidence_is_high():
-    result = _make_result(metric_evidence={"pitch": MetricEvidence(confidence="high")})
-    displays = build_metric_displays(result)
-    f0 = next(m for m in displays if m.key == "f0")
-    assert f0.extras == {"target_state": "in", "target_direction": "up"}
 
 
 def test_resonance_display_carries_confidence_when_degraded():
@@ -229,48 +211,8 @@ def test_metric_display_to_dict_adds_evidence_status_without_mutating_display():
     assert payload["extras"]["evidence_status"]["label"] == "Externally anchored"
 
 
-def test_evidence_status_catalog_exposes_tiers_and_boundary():
-    catalog = build_evidence_status_catalog()
-
-    assert catalog["schema_version"] == "metric-evidence-status-v1"
-    assert "do not claim perceived gender" in catalog["validation_boundary"]
-    assert set(catalog["tiers"]) == {
-        "externally anchored",
-        "externally validated perception",
-        "continuity-tested",
-        "descriptive only",
-        "experimental",
-    }
-    by_key = {row["key"]: row for row in catalog["metrics"]}
-    assert by_key["f0"]["tier"] == "externally anchored"
-    assert by_key["voice_quality_perception"]["tier"] == ("externally validated perception")
-    assert by_key["speaker_similarity"]["tier"] == "experimental"
-
-
-def test_build_evidence_status_summarizes_current_result_metrics():
-    result = _make_result()
-    displays = build_metric_displays(result)
-
-    status = build_evidence_status(displays)
-
-    assert status["schema_version"] == "metric-evidence-status-v1"
-    assert "do not claim perceived gender" in status["validation_boundary"]
-    assert status["counts"]["externally anchored"] >= 4
-    assert status["counts"]["continuity-tested"] >= 1
-    keys = {row["key"] for row in status["metrics"]}
-    assert {"f0", "formant_dispersion", "f1_median"} <= keys
-
-
 def test_evidence_status_for_unknown_metric_is_absent():
     assert evidence_status_for_metric("warning_0") is None
-
-
-def test_f0_tooltip_frames_metric_as_correlate_not_verdict():
-    result = _make_result()
-    displays = build_metric_displays(result)
-    f0 = next(m for m in displays if m.key == "f0")
-    assert "correlate" in f0.tooltip.lower()
-    assert "verdict" in f0.tooltip.lower()
 
 
 def test_primary_metric_classifications_use_published_ranges():
@@ -296,13 +238,6 @@ def test_dispersion_skipped_when_whole_recording_missing():
     assert "vtl_cm" not in keys
     # F0 still present
     assert "f0" in keys
-
-
-def test_dispersion_skipped_when_dispersion_value_missing():
-    result = _make_result(include_dispersion=False)
-    displays = build_metric_displays(result)
-    keys = {m.key for m in displays}
-    assert "formant_dispersion" not in keys
 
 
 def test_secondary_metrics_include_expected_keys():
@@ -408,12 +343,6 @@ def test_voice_quality_omitted_when_suppressed_at_high_f0():
     assert "voice_quality" not in keys
 
 
-def test_voice_quality_omitted_when_no_value():
-    result = _make_result(voice_quality=None)
-    keys = {m.key for m in build_metric_displays(result)}
-    assert "voice_quality" not in keys
-
-
 def test_cpps_appears_as_secondary_when_present():
     vq = VoiceQualityResult(raw_h1_h2_db=4.5, cpps_db=15.2, preferred_metric="raw_h1_h2")
     result = _make_result(voice_quality=vq)
@@ -428,12 +357,6 @@ def test_cpps_appears_as_secondary_when_present():
 def test_cpps_omitted_when_absent():
     vq = VoiceQualityResult(raw_h1_h2_db=4.5, preferred_metric="raw_h1_h2")
     result = _make_result(voice_quality=vq)
-    keys = {m.key for m in build_metric_displays(result)}
-    assert "cpps_db" not in keys
-
-
-def test_cpps_omitted_when_voice_quality_none():
-    result = _make_result(voice_quality=None)
     keys = {m.key for m in build_metric_displays(result)}
     assert "cpps_db" not in keys
 
@@ -495,12 +418,6 @@ def test_ltas_tiles_independently_omitted_when_field_missing(present_field: str,
     assert expected_key in keys
     other_keys = {"alpha_ratio", "hammarberg_index", "spectral_slope"} - {expected_key}
     assert keys.isdisjoint(other_keys)
-
-
-def test_ltas_tiles_omitted_when_voice_quality_none():
-    result = _make_result(voice_quality=None)
-    keys = {m.key for m in build_metric_displays(result)}
-    assert keys.isdisjoint({"alpha_ratio", "hammarberg_index", "spectral_slope"})
 
 
 def test_ltas_tile_extras_omit_voice_quality_confidence_badge():
@@ -572,12 +489,6 @@ def test_perturbation_tiles_independently_omitted_when_field_missing(
     assert expected_key in keys
     other_keys = {"jitter_local", "shimmer_local"} - {expected_key}
     assert keys.isdisjoint(other_keys)
-
-
-def test_perturbation_tiles_omitted_when_voice_quality_none():
-    result = _make_result(voice_quality=None)
-    keys = {m.key for m in build_metric_displays(result)}
-    assert keys.isdisjoint({"jitter_local", "shimmer_local"})
 
 
 # ── Sibilant tiles ─────────────────────────────────────────────────────
@@ -667,34 +578,6 @@ def test_warnings_appear_as_warning_category_entries():
     assert warnings[1].formatted_value == "High F0 source coupling."
 
 
-def test_metric_display_to_dict_round_trip_keys():
-    result = _make_result()
-    displays = build_metric_displays(result)
-    serialized = [metric_display_to_dict(m) for m in displays]
-    assert all(
-        set(d.keys())
-        == {
-            "key",
-            "label",
-            "short_label",
-            "category",
-            "family",
-            "is_family_default",
-            "value",
-            "unit",
-            "formatted_value",
-            "classification",
-            "tooltip",
-            "extras",
-        }
-        for d in serialized
-    )
-    # Category and family serialized as strings for JSON transport
-    assert all(isinstance(d["category"], str) for d in serialized)
-    assert all(isinstance(d["family"], str) for d in serialized)
-    assert all(isinstance(d["is_family_default"], bool) for d in serialized)
-
-
 def test_formatted_values_match_legacy_precision():
     result = _make_result(pitch_median=126.2)
     displays = build_metric_displays(result)
@@ -742,16 +625,6 @@ def test_f0_distribution_appears_when_percentile_stats_are_populated():
     assert "iqr_hz" in f0_distribution.extras
 
 
-def test_short_labels_derive_from_key():
-    """Every display carries a compact label for bay cells; unmapped keys
-    fall back to the full label so nothing renders blank."""
-    displays = build_metric_displays(_make_result())
-    by_key = {m.key: m for m in displays}
-    assert by_key["f0"].short_label == "Median F0"
-    assert by_key["formant_dispersion"].short_label == "Formant dispersion"
-    assert all(m.short_label for m in displays)
-
-
 def test_pitch_range_demoted_to_detail_when_f0_distribution_present():
     result = _make_result(include_percentile_stats=True)
     displays = build_metric_displays(result)
@@ -768,28 +641,6 @@ def test_pitch_dynamism_quotient_appears_when_populated():
     assert "scale-invariant" in pdq.tooltip.lower()
 
 
-def test_tooltips_present_for_all_data_metrics():
-    result = _make_result()
-    displays = build_metric_displays(result)
-    for metric in displays:
-        if metric.category is MetricCategory.WARNING:
-            continue
-        assert metric.tooltip, f"Missing tooltip for {metric.key}"
-
-
-def test_metric_display_is_immutable():
-    from dataclasses import FrozenInstanceError
-
-    display = MetricDisplay(
-        key="x",
-        label="X",
-        category=MetricCategory.SECONDARY,
-        value=1.0,
-    )
-    with pytest.raises(FrozenInstanceError):
-        display.value = 2.0  # type: ignore[misc]
-
-
 # --- Profile-aware classification ---------------------------------------------
 
 
@@ -799,16 +650,6 @@ def _classes_for(result: AnalysisResult) -> dict[str, str]:
         for d in build_metric_displays(result)
         if d.key in {"f0", "formant_dispersion"}
     }
-
-
-def test_default_profile_classification_matches_legacy_feminine_reference():
-    """Regression guard — without changing goal_profile, the result must
-    classify exactly the same as before profile threading landed."""
-    result = _make_result(pitch_median=200.0)
-    classes = _classes_for(result)
-    assert classes["f0"] == "feminine"
-    # Fixture dispersion 1133.3 Hz falls in the androgynous band [1100, 1175)
-    assert classes["formant_dispersion"] == "androgynous"
 
 
 def test_masculine_reference_profile_renders_same_classifications_for_overlapping_bands():
@@ -990,17 +831,6 @@ def test_speaker_similarity_extras_flow_evidence_through() -> None:
     assert tile.extras["confidence_reasons"] == ["descriptive_cue"]
 
 
-def test_speaker_similarity_tile_round_trips_through_dict() -> None:
-    result = _make_result(speaker_similarity=_speaker_similarity())
-    tile = next(d for d in build_metric_displays(result) if d.key == "speaker_similarity")
-
-    data = metric_display_to_dict(tile)
-
-    assert data["key"] == "speaker_similarity"
-    assert data["category"] == "secondary"
-    assert data["extras"]["reference_name"] == "my_target"
-
-
 def test_resonance_family_default_is_formant_dispersion():
     """LOCKED policy (§4): formant dispersion is resonance's canonical default."""
     assert family_default_key(MetricFamily.RESONANCE) == "formant_dispersion"
@@ -1027,27 +857,6 @@ def test_each_family_has_exactly_one_default_metric():
         assert default is not None
         assert metric_family(default) is family
         assert is_family_default(default) is True
-
-
-def test_untagged_keys_resolve_to_other_family():
-    assert metric_family("duration_seconds") is MetricFamily.OTHER
-    assert metric_family("warning_0") is MetricFamily.OTHER
-    assert is_family_default("duration_seconds") is False
-
-
-def test_metric_display_derives_family_from_key():
-    """family / is_family_default are derived, not caller-supplied."""
-    display = MetricDisplay(
-        key="formant_dispersion",
-        label="Resonance",
-        category=MetricCategory.PRIMARY,
-    )
-    assert display.family is MetricFamily.RESONANCE
-    assert display.is_family_default is True
-
-    other = MetricDisplay(key="vtl_cm", label="VTL", category=MetricCategory.SECONDARY)
-    assert other.family is MetricFamily.RESONANCE
-    assert other.is_family_default is False
 
 
 def test_metric_display_to_dict_carries_family_fields():

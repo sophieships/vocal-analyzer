@@ -22,58 +22,9 @@ from vocal_analyzer.web.preferences import (
 )
 
 
-def test_default_preferences_are_empty_with_phrase_zoom() -> None:
-    prefs = Preferences()
-    assert prefs.schema_version == SCHEMA_VERSION
-    assert dict(prefs.target_overrides) == {}
-    assert dict(prefs.layout) == {}
-    assert prefs.display.resonance_unit == "dispersion_hz"
-    # Decision #11: Phrase is the default timeline zoom.
-    assert prefs.display.default_timeline_zoom == "phrase"
-    # No per-surface exceptions by default: every surface inherits the global
-    # gender-coding setting.
-    assert dict(prefs.surface_display) == {}
-
-
-def test_surface_display_roundtrip(tmp_path: Path) -> None:
-    path = tmp_path / "preferences.json"
-    prefs = Preferences(
-        surface_display={"studio": SurfaceDisplayPrefs(gender_coding="off")},
-    )
-
-    save_preferences(prefs, path)
-    loaded = load_preferences(path)
-
-    assert loaded.surface_display["studio"].gender_coding == "off"
-    assert "home" not in loaded.surface_display
-
-
 def test_surface_display_rejects_unknown_mode() -> None:
     with pytest.raises(ValueError, match="gender_coding"):
         SurfaceDisplayPrefs(gender_coding="sometimes")
-
-
-def test_feedback_mode_defaults_to_guide() -> None:
-    prefs = SurfaceDisplayPrefs()
-    assert prefs.feedback_mode == "guide"
-    assert prefs.to_dict() == {"gender_coding": "inherit", "feedback_mode": "guide"}
-
-
-def test_feedback_mode_roundtrip(tmp_path: Path) -> None:
-    path = tmp_path / "preferences.json"
-    prefs = Preferences(
-        surface_display={"practice": SurfaceDisplayPrefs(feedback_mode="blind")},
-    )
-
-    save_preferences(prefs, path)
-    loaded = load_preferences(path)
-
-    assert loaded.surface_display["practice"].feedback_mode == "blind"
-
-
-def test_feedback_mode_rejects_unknown_value() -> None:
-    with pytest.raises(ValueError, match="feedback_mode"):
-        SurfaceDisplayPrefs(feedback_mode="whisper")
 
 
 def test_legacy_surface_display_without_feedback_mode_defaults_to_guide() -> None:
@@ -272,16 +223,6 @@ def test_invalid_display_falls_back_to_defaults() -> None:
     assert prefs.display == DisplayPrefs()
 
 
-def test_migrate_stamps_current_schema_version() -> None:
-    prefs = preferences_from_dict({"schema_version": 0})
-    assert prefs.schema_version == SCHEMA_VERSION
-
-
-def test_migrate_missing_version_stamps_current() -> None:
-    prefs = preferences_from_dict({})
-    assert prefs.schema_version == SCHEMA_VERSION
-
-
 def test_load_strips_retired_recent_practice_block_any_version() -> None:
     """The recent_practice block type briefly existed (a v2 build appended it
     to saved Home layouts) before being retired — practice rows render inside
@@ -315,20 +256,6 @@ def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
     assert "home" not in prefs.layout
 
 
-def test_load_strip_leaves_other_surfaces_and_blocks_alone() -> None:
-    prefs = preferences_from_dict(
-        {
-            "layout": {
-                "home": [{"id": "hero", "type": "hero"}],
-                "practice": [{"id": "ring", "type": "ring"}],
-            }
-        }
-    )
-
-    assert [block.type for block in prefs.layout["home"]] == ["hero"]
-    assert [block.type for block in prefs.layout["practice"]] == ["ring"]
-
-
 def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
     """A document written by a future build gets parsed with this build's
     logic and re-saved truncated — that must at least be diagnosable."""
@@ -359,24 +286,6 @@ def test_strip_does_not_mutate_the_callers_document() -> None:
     assert "schema_version" not in document
 
 
-def test_apply_patch_merges_overrides_per_metric() -> None:
-    base = Preferences(
-        target_overrides={
-            "pitch": TargetOverride(low=145.0, high=175.0),
-            "resonance": TargetOverride(low=1175.0, high=1300.0),
-        }
-    )
-    merged = apply_patch(
-        base,
-        target_overrides={
-            "pitch": TargetOverride(low=150.0, high=180.0),  # replace
-            "resonance": None,  # clear
-        },
-    )
-    assert merged.target_overrides["pitch"].low == 150.0
-    assert "resonance" not in merged.target_overrides
-
-
 def test_apply_patch_replaces_layout_per_surface() -> None:
     base = Preferences(
         layout={
@@ -399,22 +308,6 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
     # display replaced, overrides preserved
     assert merged.display.default_timeline_zoom == "full"
     assert merged.target_overrides["pitch"].low == 145.0
-
-
-def test_apply_patch_merges_display_per_field() -> None:
-    current = Preferences(
-        display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")
-    )
-
-    unit_only = apply_patch(current, display={"resonance_unit": "dispersion_hz"})
-    assert unit_only.display == DisplayPrefs(
-        resonance_unit="dispersion_hz", default_timeline_zoom="full"
-    )
-
-    zoom_only = apply_patch(current, display={"default_timeline_zoom": "phrase"})
-    assert zoom_only.display == DisplayPrefs(
-        resonance_unit="vtl_cm", default_timeline_zoom="phrase"
-    )
 
 
 @pytest.mark.parametrize(

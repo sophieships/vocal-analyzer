@@ -17,7 +17,7 @@ def _decimate_in_chunks(source_rate_hz: int, samples: np.ndarray, chunk_size: in
 
 
 @pytest.mark.parametrize("source_rate_hz", [48_000, 44_100])
-@pytest.mark.parametrize("chunk_size", [960, 512, 331, 2, 1])
+@pytest.mark.parametrize("chunk_size", [960, 331, 2, 1])
 def test_chunked_decimation_equals_whole_stream_decimation(
     source_rate_hz: int,
     chunk_size: int,

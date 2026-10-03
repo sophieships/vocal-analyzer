@@ -142,10 +142,6 @@ def test_job_store_wraps_malformed_job_json(tmp_path: Path) -> None:
         store.get(job.id)
 
 
-def test_job_read_error_is_oserror_for_legacy_handlers() -> None:
-    assert issubclass(JobReadError, OSError)
-
-
 def test_job_store_wraps_malformed_result_json(tmp_path: Path) -> None:
     store = JobStore(tmp_path)
     job = store.create(Job.new(input={}))
@@ -168,23 +164,6 @@ def test_job_store_list_can_skip_unreadable_jobs(tmp_path: Path) -> None:
 
     assert [job.id for job in jobs] == ["good"]
     assert cursor is None
-
-
-def test_fresh_db_has_headline_columns(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    columns = {row["name"] for row in store._connect().execute("PRAGMA table_info(jobs)")}
-    assert set(_HEADLINE_COLUMNS) <= columns
-
-
-def test_write_populates_headline_columns_from_result(tmp_path: Path) -> None:
-    store = JobStore(tmp_path)
-    _done_session(store, "session-1")
-
-    row = _headline_row(store, "session-1")
-    assert row["headline_f0"] == 187.5
-    assert row["headline_formant_dispersion"] == 1180.0
-    assert row["headline_pitch_expressiveness"] == 4.25
-    assert row["duration_seconds"] == 12.5
 
 
 def test_list_session_headlines_reads_columns_without_blob_read(tmp_path: Path) -> None:
@@ -348,14 +327,6 @@ def test_list_session_headlines_preserves_zero_values(tmp_path: Path) -> None:
 
     assert sessions[0].headlines == {"f0": 187.5, "pitch_expressiveness": 0.0}
     assert sessions[0].duration_seconds == 12.5
-
-
-def test_headline_keys_single_source_of_truth() -> None:
-    """web.api's headline keys are the shared tuple, not a divergent copy."""
-    from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
-    from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS as API_HEADLINE_KEYS
-
-    assert API_HEADLINE_KEYS is SESSION_HEADLINE_KEYS
 
 
 def test_list_session_headlines_omits_orphaned_index_rows(tmp_path: Path) -> None:

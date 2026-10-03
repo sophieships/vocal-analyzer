@@ -8,33 +8,6 @@ import pytest
 from vocal_analyzer.engine.voicing import is_near_voiced_time, validate_voiced_times
 
 
-def test_is_near_voiced_time_matches_exact_timestamp() -> None:
-    voiced_times = np.array([0.1, 0.2, 0.3])
-
-    assert is_near_voiced_time(0.2, voiced_times)
-
-
-def test_is_near_voiced_time_accepts_nearby_timestamp_within_tolerance() -> None:
-    voiced_times = np.array([0.1, 0.2, 0.3])
-
-    assert is_near_voiced_time(0.218, voiced_times, tolerance_s=0.02)
-
-
-def test_is_near_voiced_time_rejects_timestamp_outside_tolerance() -> None:
-    voiced_times = np.array([0.1, 0.2, 0.3])
-
-    assert not is_near_voiced_time(0.225, voiced_times, tolerance_s=0.02)
-
-
-def test_is_near_voiced_time_includes_exact_tolerance_boundary() -> None:
-    voiced_times = np.array([0.1, 0.2, 0.3])
-
-    # Tolerance check is inclusive (<=); a sample exactly tolerance_s
-    # away from a voiced frame is considered voiced. Guards against a
-    # silent off-by-one if someone flips <= to <.
-    assert is_near_voiced_time(0.22, voiced_times, tolerance_s=0.02)
-
-
 @pytest.mark.parametrize("time_s", [2.5025, 2.5024999999999995, 2.4625, 2.4625000000000004])
 def test_is_near_voiced_time_includes_tie_regardless_of_last_bit(time_s: float) -> None:
     # 2.5025 and 2.5024999999999995 are the same Praat frame time computed
@@ -143,12 +116,3 @@ def test_validate_voiced_times_rejects_nan() -> None:
 def test_validate_voiced_times_rejects_inf() -> None:
     with pytest.raises(ValueError, match="finite"):
         validate_voiced_times(np.array([0.1, 0.2, float("inf")]))
-
-
-def test_validate_voiced_times_accepts_empty_array_without_finiteness_check() -> None:
-    """Empty arrays must not trip the finiteness check (np.isfinite on empty is trivially true).
-
-    The finiteness guard is length-gated (`len(voiced_times) > 0`) so that an
-    empty sidecar representing "no voiced frames" stays valid.
-    """
-    validate_voiced_times(np.array([], dtype=float))

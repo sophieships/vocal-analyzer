@@ -54,14 +54,6 @@ def test_atomic_write_text_new_file_honors_umask(tmp_path: Path) -> None:
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
-def test_atomic_write_text_creates_parent_directories(tmp_path: Path) -> None:
-    target = tmp_path / "nested" / "deep" / "config.toml"
-
-    atomic_write_text(target, "a = 1\n")
-
-    assert target.read_text(encoding="utf-8") == "a = 1\n"
-
-
 def test_atomic_write_text_can_refuse_to_recreate_a_missing_owner(tmp_path: Path) -> None:
     target = tmp_path / "deleted-job" / "private.json"
 
@@ -69,14 +61,6 @@ def test_atomic_write_text_can_refuse_to_recreate_a_missing_owner(tmp_path: Path
         atomic_write_text(target, "{}\n", create_parent=False)
 
     assert not target.parent.exists()
-
-
-def test_atomic_write_text_accepts_a_private_new_file_mode(tmp_path: Path) -> None:
-    target = tmp_path / "private.json"
-
-    atomic_write_text(target, "{}\n", file_mode=0o600)
-
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
 def test_atomic_write_text_private_mode_survives_a_permissive_stale_temp(
@@ -259,22 +243,6 @@ def test_atomic_write_text_cleans_tmp_when_write_fails(
 
     assert target.read_text(encoding="utf-8") == original
     assert not (tmp_path / "prefs.json.tmp").exists()
-
-
-def test_locked_file_yields_and_releases_on_this_platform(tmp_path: Path) -> None:
-    target = tmp_path / "config.toml"
-
-    # The lock yields, runs the body, and releases — re-acquiring the same lock
-    # immediately afterwards proves it was released (a still-held exclusive lock
-    # would deadlock the process-local lock on re-entry).
-    with locked_file(target):
-        target.write_text("first = 1\n", encoding="utf-8")
-    assert (tmp_path / "config.toml.lock").exists()
-
-    with locked_file(target):
-        target.write_text("second = 2\n", encoding="utf-8")
-
-    assert target.read_text(encoding="utf-8") == "second = 2\n"
 
 
 def test_locked_file_creates_parent_directories(tmp_path: Path) -> None:

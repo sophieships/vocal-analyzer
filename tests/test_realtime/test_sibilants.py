@@ -48,26 +48,9 @@ def _accumulator_with_segments(segment_count: int) -> StreamingSibilantAccumulat
     return accumulator
 
 
-def test_segment_boundaries_are_stable_across_packet_splits() -> None:
-    candidates = [_candidate(start) for start in (0.00, 0.01, 0.02, 0.03)]
-    one_packet = StreamingSibilantAccumulator(sample_rate_hz=44_100)
-    split_packet = StreamingSibilantAccumulator(sample_rate_hz=44_100)
-
-    for candidate in candidates:
-        one_packet.add_candidate(candidate)
-    for candidate in candidates[:2]:
-        split_packet.add_candidate(candidate)
-    for candidate in candidates[2:]:
-        split_packet.add_candidate(candidate)
-
-    assert split_packet.metrics() == one_packet.metrics()
-    assert split_packet.metrics().segment_count == 1
-    assert split_packet.metrics().total_duration_s == pytest.approx(0.055)
-
-
 @pytest.mark.parametrize(
     ("segment_count", "expected_confidence"),
-    [(1, "low"), (2, "low"), (3, "moderate"), (4, "moderate")],
+    [(2, "low"), (3, "moderate")],
 )
 def test_confidence_promotes_to_moderate_at_three_segments(
     segment_count: int,

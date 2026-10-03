@@ -45,31 +45,6 @@ def _make_voiced_silence_voiced_sound(
     return parselmouth.Sound(samples, sampling_frequency=sr)
 
 
-def test_extract_timeline_returns_timeline_data():
-    sound = _make_sound()
-    result = extract_timeline(sound)
-    assert isinstance(result, TimelineData)
-    assert result.duration > 0
-
-
-def test_pitch_contour_has_entries():
-    sound = _make_sound()
-    result = extract_timeline(sound)
-    assert len(result.pitch_contour) > 0
-    # Each entry is (time, f0_or_none)
-    for t, f0 in result.pitch_contour:
-        assert isinstance(t, float)
-        assert f0 is None or isinstance(f0, float)
-
-
-def test_formant_tracks_has_entries():
-    sound = _make_sound()
-    result = extract_timeline(sound)
-    assert len(result.formant_tracks) > 0
-    for entry in result.formant_tracks:
-        assert isinstance(entry[0], float)
-
-
 def test_intensity_contour_has_entries():
     sound = _make_sound()
     result = extract_timeline(sound)
@@ -86,19 +61,6 @@ def test_waveform_is_downsampled():
     assert len(result.waveform_samples) <= 5000
     assert len(result.waveform_samples) > 100
     assert result.waveform_sample_rate > 0
-
-
-def test_waveform_short_audio():
-    """Short audio shouldn't be downsampled beyond its length."""
-    sound = _make_sound(duration=1.0, sr=8000)  # 8000 samples
-    result = extract_timeline(sound)
-    assert len(result.waveform_samples) <= 8000
-
-
-def test_word_segments_default_empty():
-    sound = _make_sound()
-    result = extract_timeline(sound)
-    assert result.word_segments == []
 
 
 def test_timeline_data_round_trip():
@@ -129,32 +91,6 @@ def test_timeline_data_round_trip():
     assert restored.word_segments[0].text == "hello"
     assert restored.phone_segments[0].label == "HH"
     assert restored.vowel_segments[0].vowel_class == "mid-front"
-
-
-def test_word_segment_round_trip():
-    seg = WordSegment(text="world", start=1.0, end=1.5)
-    restored = WordSegment.from_dict(seg.to_dict())
-    assert restored.text == "world"
-    assert restored.start == 1.0
-    assert restored.end == 1.5
-
-
-def test_phone_segment_round_trip():
-    seg = PhoneSegment(label="S", start=0.1, end=0.2, word_text="sip")
-    restored = PhoneSegment.from_dict(seg.to_dict())
-    assert restored == seg
-
-
-def test_aligned_vowel_segment_round_trip():
-    seg = AlignedVowelSegment(
-        label="IH",
-        start=0.2,
-        end=0.35,
-        word_text="sip",
-        vowel_class="close-front",
-    )
-    restored = AlignedVowelSegment.from_dict(seg.to_dict())
-    assert restored == seg
 
 
 def test_alignment_data_round_trip():

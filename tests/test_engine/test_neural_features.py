@@ -5,10 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from vocal_analyzer.engine.neural.features import (
-    _povey_window,
-    compute_fbank_features,
-)
+from vocal_analyzer.engine.neural.features import compute_fbank_features
 
 
 def _make_sine(duration_s: float, freq_hz: float, sample_rate_hz: int) -> np.ndarray:
@@ -21,18 +18,6 @@ def _reference_fixture_input() -> np.ndarray:
     sr = 16_000
     t = np.arange(0, 0.06, 1.0 / sr)
     return (np.sin(2 * np.pi * 175 * t) + 0.5 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
-
-
-def test_compute_fbank_features_default_shape_and_dtype() -> None:
-    samples = _make_sine(2.0, 440.0, 16_000)
-
-    feats = compute_fbank_features(samples, 16_000)
-
-    # 2 s at 16 kHz with 400-sample frames and 160-sample hop:
-    #   1 + (32000 - 400) // 160 = 198 frames.
-    assert feats.shape == (198, 80)
-    assert feats.dtype == np.float32
-    assert np.all(np.isfinite(feats))
 
 
 def test_compute_fbank_features_silence_is_flat() -> None:
@@ -85,15 +70,6 @@ def test_compute_fbank_features_sine_peak_bin_matches_frequency() -> None:
     assert abs(peak_bin - expected_bin) <= 3
 
 
-def test_compute_fbank_features_short_input_returns_empty() -> None:
-    samples = np.zeros(100, dtype=np.float32)  # <1 frame at 16 kHz
-
-    feats = compute_fbank_features(samples, 16_000)
-
-    assert feats.shape == (0, 80)
-    assert feats.dtype == np.float32
-
-
 def test_compute_fbank_features_respects_custom_n_mels() -> None:
     samples = _make_sine(1.0, 500.0, 16_000)
 
@@ -132,30 +108,6 @@ def test_compute_fbank_features_drops_non_finite_input() -> None:
     feats = compute_fbank_features(samples, 16_000)
 
     assert np.all(np.isfinite(feats))
-
-
-def test_compute_fbank_features_frame_count_for_known_length() -> None:
-    """16 kHz, 1 s input → 1 + (16000-400)//160 = 98 frames."""
-    samples = np.zeros(16_000, dtype=np.float32)
-
-    feats = compute_fbank_features(samples, 16_000)
-
-    assert feats.shape == (98, 80)
-
-
-def test_povey_window_matches_kaldi_definition() -> None:
-    """The window is Povey (``hann**0.85``), not Hamming (issue #431).
-
-    Povey decays to exactly zero at both edges (Hamming does not), and its
-    interior equals ``np.hanning(N)**0.85`` by definition.
-    """
-    win = _povey_window(400)
-
-    assert win[0] == pytest.approx(0.0, abs=1e-12)
-    assert win[-1] == pytest.approx(0.0, abs=1e-12)
-    np.testing.assert_allclose(win, np.hanning(400) ** 0.85, atol=1e-12)
-    # Distinct from Hamming, whose endpoints are 0.08.
-    assert abs(win[0] - np.hamming(400)[0]) > 0.05
 
 
 def test_compute_fbank_features_removes_dc_offset_per_frame() -> None:

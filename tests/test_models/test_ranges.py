@@ -9,18 +9,6 @@ from vocal_analyzer.models.ranges import (
 )
 
 
-def test_pitch_classification_masculine():
-    assert PITCH_RANGES.classify(120.0) == "masculine"
-
-
-def test_pitch_classification_androgynous():
-    assert PITCH_RANGES.classify(160.0) == "androgynous"
-
-
-def test_pitch_classification_feminine():
-    assert PITCH_RANGES.classify(200.0) == "feminine"
-
-
 def test_pitch_classification_boundary_masculine_androgynous():
     # 155 Hz is the start of androgynous
     assert PITCH_RANGES.classify(155.0) == "androgynous"

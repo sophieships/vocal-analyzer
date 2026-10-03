@@ -194,7 +194,10 @@ test('an unreadable recording ends its job in an error state', async () => {
   files.delete((await context.store.getJobRecord(id)).audioId);
   await app.submitHeldJob(id);
   assert.equal(await terminal(app, id), 'error');
-  assert.equal((await app.getJob(id)).error?.code, 'RECORDING_UNREADABLE');
+  const job = await app.getJob(id);
+  assert.equal(job.status, 'error');
+  assert.equal(job.error?.code, 'RECORDING_UNREADABLE');
+  assert.equal(await context.store.claimJob(id, 'other-tab'), null);
   app.dispose(); context.store.close();
 });
 

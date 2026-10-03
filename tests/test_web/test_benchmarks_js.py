@@ -1,10 +1,4 @@
-"""Regression tests for the benchmark dashboard.
-
-Mirrors test_summary_js.py: a static guard that the dashboard never writes
-innerHTML (issue #329 — one missed esc() on API-sourced text was an XSS), plus
-node-run behavioral tests of the pure formatting helpers and the DOM-building
-metricCell(), which now returns a <td> node instead of an HTML string.
-"""
+"""Benchmark dashboard behavior and its guard against raw-HTML injection."""
 
 from __future__ import annotations
 

@@ -17,7 +17,6 @@ from vocal_analyzer.engine.neural.manifest import (
     NeuralModelManifest,
 )
 from vocal_analyzer.engine.neural.speaker_embedding import (
-    WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
     AudioTooShortError,
     EmbeddingUnusableError,
     InferenceFailedError,
@@ -90,7 +89,7 @@ def test_compute_speaker_embedding_happy_path(tmp_path, monkeypatch):
     manifest = _manifest_for(model_path)
     # Simulate a 256-d embedding the stub model emits
     raw = np.array([3.0, 4.0] + [0.0] * 254, dtype=np.float32)
-    calls = _install_fake_onnxruntime(monkeypatch, embedding=raw)
+    calls = _install_fake_onnxruntime(monkeypatch, embedding=raw, input_name="feature")
 
     sound = _make_sound()
     embedding, name, version = compute_speaker_embedding(sound, manifest, model_path)
@@ -107,31 +106,11 @@ def test_compute_speaker_embedding_happy_path(tmp_path, monkeypatch):
     run_call = calls[1]
     assert run_call["output_names"] is None
     ((key, arr),) = run_call["inputs"].items()
-    assert key == "feats"
+    assert key == "feature"
     assert arr.dtype == np.float32
     # batch x T x 80: T depends on audio length but 80 mels is pinned
     assert arr.shape[0] == 1
     assert arr.shape[2] == 80
-
-
-def test_compute_speaker_embedding_uses_session_declared_input_name(
-    tmp_path,
-    monkeypatch,
-):
-    model_path = tmp_path / "m.onnx"
-    model_path.write_bytes(b"fake-onnx")
-    manifest = _manifest_for(model_path)
-    raw = np.ones(256, dtype=np.float32)
-    calls = _install_fake_onnxruntime(
-        monkeypatch,
-        embedding=raw,
-        input_name="feature",
-    )
-
-    compute_speaker_embedding(_make_sound(), manifest, model_path)
-
-    ((key, _),) = calls[1]["inputs"].items()
-    assert key == "feature"
 
 
 def test_compute_speaker_embedding_downsamples_high_rate_audio(
@@ -311,11 +290,3 @@ def test_compute_speaker_embedding_wraps_session_setup_failures(
 
     with pytest.raises(InferenceFailedError, match="loading or running"):
         compute_speaker_embedding(_make_sound(), manifest, model_path)
-
-
-def test_wespeaker_manifest_input_output_specs() -> None:
-    # These spec strings are informational documentation pins only
-    # (manifest.py:36-40); no downstream code parses them. They guard against
-    # accidental edits to the human-readable shape tags.
-    assert "80" in WESPEAKER_VOXCELEB_RESNET34_MANIFEST.input_spec
-    assert "256" in WESPEAKER_VOXCELEB_RESNET34_MANIFEST.output_spec

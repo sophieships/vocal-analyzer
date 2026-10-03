@@ -18,6 +18,7 @@ def test_silence_returns_explicit_silence_state() -> None:
     assert metrics.peak == 0.0
     assert metrics.rms_dbfs is None
     assert metrics.peak_dbfs is None
+    assert amplitude_to_dbfs(metrics.rms) is None
 
 
 def test_sine_level_metrics_are_finite() -> None:
@@ -40,11 +41,7 @@ def test_clipped_input_is_detected() -> None:
 
     assert metrics.clipping_fraction > 0.0
     assert metrics.peak == pytest.approx(1.0)
-
-
-def test_amplitude_to_dbfs_handles_zero_as_unavailable() -> None:
-    assert amplitude_to_dbfs(0.0) is None
-    assert amplitude_to_dbfs(1.0) == pytest.approx(0.0)
+    assert metrics.peak_dbfs == pytest.approx(0.0)
 
 
 def test_level_metrics_runtime_is_tiny_for_20ms_frames() -> None:

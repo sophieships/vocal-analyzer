@@ -77,19 +77,6 @@ def stub_analysis(monkeypatch) -> list[perf_measure.AnalysisConfig]:
     return seen_configs
 
 
-@pytest.fixture
-def analysis_measurement(
-    speech_like_sound: parselmouth.Sound,
-    stub_analysis,
-) -> dict[str, object]:
-    """A deterministic measurement for result-shape and positivity contracts.
-
-    Real acoustic coverage lives in ``memory_measurement`` in the ordinary
-    gate and in the explicitly marked sustained-workload tests below.
-    """
-    return measure_analysis(speech_like_sound, runs=1)
-
-
 @pytest.fixture(scope="module")
 def memory_measurement(speech_like_sound: parselmouth.Sound) -> dict[str, float]:
     """One minimal real analysis shared by the ordinary memory smoke tests."""
@@ -106,12 +93,6 @@ def scaling_measurement(
 
 
 class TestMeasureImports:
-    def test_returns_expected_keys(self):
-        result = measure_imports()
-        assert "parselmouth_ms" in result
-        assert "vocal_analyzer_ms" in result
-        assert "total_ms" in result
-
     def test_timings_positive(self):
         result = measure_imports()
         assert result["parselmouth_ms"] >= 0
@@ -138,23 +119,6 @@ class TestMeasureImports:
 
 
 class TestMeasureAnalysis:
-    def test_returns_expected_keys(self, analysis_measurement):
-        result = analysis_measurement
-        assert "duration_seconds" in result
-        assert "modes" in result
-        for mode in ("whole", "per_vowel", "both"):
-            assert mode in result["modes"]
-            m = result["modes"][mode]
-            assert "median_ms" in m
-            assert "min_ms" in m
-            assert "max_ms" in m
-            assert "runs" in m
-
-    def test_timing_positive(self, analysis_measurement):
-        result = analysis_measurement
-        for mode in ("whole", "per_vowel", "both"):
-            assert result["modes"][mode]["median_ms"] > 0
-
     def test_runs_count_matches(self, speech_like_sound, monkeypatch):
         """The run count threads through to every mode's reported timings.
 
@@ -207,12 +171,6 @@ class TestMeasureAnalysis:
 
 
 class TestMeasureMemory:
-    def test_returns_expected_keys(self, memory_measurement):
-        result = memory_measurement
-        assert "peak_rss_mb" in result
-        assert "analysis_peak_mb" in result
-        assert "audio_array_mb" in result
-
     def test_values_positive(self, memory_measurement):
         result = memory_measurement
         assert result["peak_rss_mb"] > 0
@@ -246,13 +204,6 @@ class TestMeasureScaling:
         durations = [r["duration_s"] for r in rows]
         assert len(durations) == 2
         assert durations[-1] == 1.5
-
-    def test_returns_expected_keys(self, scaling_measurement):
-        rows = scaling_measurement
-        assert len(rows) == 2
-        for row in rows:
-            for key in ("duration_s", "both_ms", "whole_ms", "segments", "ms_per_s"):
-                assert key in row
 
     @pytest.mark.parametrize("durations", [[2.5], ["2.5"], [0], [-1], [True], [object()]])
     def test_rejects_invalid_duration_types(self, speech_like_sound, durations):

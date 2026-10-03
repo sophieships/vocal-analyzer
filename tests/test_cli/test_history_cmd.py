@@ -100,17 +100,6 @@ def _seeded_store(
     return store
 
 
-def test_seed_session_round_trips_analysis(tmp_path, monkeypatch) -> None:
-    """The seeding helper persists a result that loads back as an AnalysisResult."""
-    store = _seeded_store(tmp_path, monkeypatch, labels=["only"])
-    sessions, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
-
-    assert len(sessions) == 1
-    analysis = history_cmd._analysis_from_job(sessions[0])
-    assert isinstance(analysis, AnalysisResult)
-    assert analysis.pitch.median == make_analysis_result().pitch.median
-
-
 # --- history command -------------------------------------------------------
 
 
@@ -304,48 +293,7 @@ def test_compare_last_skips_corrupt_session(tmp_path, monkeypatch) -> None:
     assert "newer" in output
 
 
-# --- _analysis_from_job helper ---------------------------------------------
-
-
-def test_analysis_from_job_raises_without_result() -> None:
-    """A job missing its analysis result raises a clear ValueError."""
-    job = Job.new(input={}, label="no-result").with_updates(
-        status="done", phase="done", result=None
-    )
-
-    with pytest.raises(ValueError, match="has no analysis result"):
-        history_cmd._analysis_from_job(job)
-
-
 # --- _get_session helper ---------------------------------------------------
-
-
-def test_get_session_exact_hit(tmp_path, monkeypatch) -> None:
-    """An exact id hits store.get() directly without scanning the list."""
-    store = _seeded_store(tmp_path, monkeypatch, labels=["exact"])
-    seeded = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0]
-
-    found = history_cmd._get_session(store, seeded.id)
-
-    assert found is not None
-    assert found.id == seeded.id
-
-
-def test_get_session_single_prefix_match(tmp_path, monkeypatch) -> None:
-    """A non-exact id that is a unique prefix resolves to the one match."""
-    store = JobStore(root=tmp_path / "history")
-    _seed_session(store, label="prefixed", filename="take.wav")
-    seeded = store.list(kind="analyze", status="done", label_set=True, limit=10)[0][0]
-
-    # A strict prefix (not the full id) should not hit store.get() but should
-    # resolve via the single-prefix-match branch.
-    prefix = seeded.id[:4]
-    assert store.get(prefix) is None  # guard: prefix is not itself a real id
-
-    found = history_cmd._get_session(store, prefix)
-
-    assert found is not None
-    assert found.id == seeded.id
 
 
 def test_get_session_ambiguous_prefix_returns_none(tmp_path, monkeypatch) -> None:

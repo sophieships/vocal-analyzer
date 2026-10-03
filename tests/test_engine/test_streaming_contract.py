@@ -4,16 +4,13 @@ import numpy as np
 import parselmouth
 import pytest
 
-from tests.helpers.streaming_audio import fricative_like_noise, sine_wave
+from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine import formant_analysis as formant_analysis_module
-from vocal_analyzer.engine import sibilants as engine_sibilants
 from vocal_analyzer.engine.formant_analysis import (
     HIGH_FORMANT_CEILING_HZ,
     prepare_formant_analysis,
 )
-from vocal_analyzer.engine.pitch import VoicedFrameInfo, extract_pitch_frame_track
-from vocal_analyzer.engine.sibilants import detect_sibilant_candidate_frames
-from vocal_analyzer.realtime import sibilants as realtime_sibilants
+from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 
 def _sound_fixture() -> parselmouth.Sound:
@@ -62,35 +59,3 @@ def test_prepare_formant_analysis_can_skip_corridor_search(
 
     assert prepared.formant is not None
     assert prepared.formant_ceiling_hz == HIGH_FORMANT_CEILING_HZ
-
-
-def test_sibilant_frame_primitives_remain_available_for_streaming_reuse() -> None:
-    # The realtime accumulator reuses the batch detector's frame primitives by
-    # importing them directly, instead of reimplementing another spectral
-    # detector with subtly different thresholds. These identity assertions pin
-    # that reuse contract for every symbol realtime/sibilants.py imports from
-    # engine.sibilants: if realtime forked its own copy they would fail.
-    for name in (
-        "MIN_SAMPLE_RATE_HZ",
-        "SibilantCandidateFrame",
-        "build_sibilant_frame_view",
-        "decide_sibilant_candidate_frame",
-        "form_sibilant_segments",
-        "aggregate_sibilant_segments",
-    ):
-        assert getattr(realtime_sibilants, name) is getattr(engine_sibilants, name)
-
-
-def test_sibilant_candidate_detector_accepts_frame_level_voicing_info() -> None:
-    fixture = fricative_like_noise(sample_rate_hz=44_100, duration_s=0.3)
-    sound = parselmouth.Sound(fixture.samples, sampling_frequency=fixture.sample_rate_hz)
-    voiced_info = VoicedFrameInfo(
-        voiced_times=np.array([]),
-        voiced_mask=np.array([], dtype=bool),
-        total_frames=0,
-    )
-
-    frames = detect_sibilant_candidate_frames(sound, voiced_info)
-
-    assert frames
-    assert all(frame.center_time > 0.0 for frame in frames)

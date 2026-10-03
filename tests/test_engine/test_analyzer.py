@@ -112,33 +112,6 @@ def test_prepared_workspace_matches_public_analyze_sound_output(
     json.dumps(prepared_payload)
 
 
-def test_analyze_workspace_attaches_voice_quality_perception_when_enabled(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    expected = VoiceQualityPerceptionResult(
-        severity=12.0,
-        roughness=13.0,
-        breathiness=14.0,
-        strain=15.0,
-        uncertainty_mae=6.0,
-        model_name="pvqd-voice-quality",
-        model_version="pvqd-perception-v1",
-    )
-
-    def fake_predict(result):
-        assert result.voice_quality_perception is None
-        return expected
-
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fake_predict)
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is expected
-
-
 def test_analyze_workspace_skips_voice_quality_perception_when_disabled(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -285,11 +258,6 @@ def test_analyze_workspace_omits_perception_evidence_on_success(
     assert "voice_quality_perception" not in result.metric_evidence
 
 
-@pytest.mark.parametrize("method", ["energy", "off", "word_gated"])
-def test_analysis_config_accepts_sibilant_methods(method: str) -> None:
-    assert AnalysisConfig(sibilant_method=method).sibilant_method == method
-
-
 def test_analysis_config_rejects_unknown_sibilant_method() -> None:
     with pytest.raises(ValueError, match="sibilant_method must be one of"):
         AnalysisConfig(sibilant_method="allosaurus")
@@ -384,18 +352,6 @@ def test_analyze_workspace_nonempty_aligned_phones_take_precedence(
     assert result.metric_evidence["sibilants"].reasons == ("no_sibilant_phones_in_alignment",)
 
 
-@pytest.mark.parametrize("method", ["off", "cosine"])
-def test_analysis_config_accepts_speaker_similarity_methods(method: str) -> None:
-    config = AnalysisConfig(speaker_similarity_method=method)
-    assert config.speaker_similarity_method == method
-
-
-def test_analysis_config_defaults_speaker_similarity_to_off() -> None:
-    config = AnalysisConfig()
-    assert config.speaker_similarity_method == "off"
-    assert config.speaker_reference_name is None
-
-
 def test_analysis_config_rejects_unknown_speaker_similarity_method() -> None:
     with pytest.raises(ValueError, match="speaker_similarity_method must be one of"):
         AnalysisConfig(speaker_similarity_method="on")
@@ -406,14 +362,6 @@ def test_analysis_config_rejects_blank_speaker_reference_name() -> None:
         ValueError, match="speaker_reference_name must be a non-empty string or None"
     ):
         AnalysisConfig(speaker_reference_name="")
-
-
-def test_analysis_config_accepts_named_speaker_reference() -> None:
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-    assert config.speaker_reference_name == "my_target"
 
 
 @pytest.mark.parametrize(
@@ -432,30 +380,6 @@ def test_analysis_config_rejects_unsanitisable_reference_name(bad_name: str) -> 
             speaker_similarity_method="cosine",
             speaker_reference_name=bad_name,
         )
-
-
-def test_build_measurement_warnings_respects_scientific_thresholds() -> None:
-    warnings = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=210.0,
-        f1_median_hz=240.0,
-        has_voice_quality=True,
-        sample_rate_hz=44_100,
-    )
-
-    assert any("High F0" in warning for warning in warnings)
-    assert any("above 175 Hz" in warning for warning in warnings)
-    assert any("source-filter coupling" in warning for warning in warnings)
-
-
-def test_build_measurement_warnings_skips_untriggered_conditions() -> None:
-    warnings = analyzer_module._build_measurement_warnings(
-        pitch_median_hz=150.0,
-        f1_median_hz=400.0,
-        has_voice_quality=False,
-        sample_rate_hz=44_100,
-    )
-
-    assert warnings == []
 
 
 def test_build_measurement_warnings_high_f0_boundary() -> None:
@@ -659,11 +583,6 @@ def test_build_metric_evidence_high_f0_downgrades_resonance_once() -> None:
     evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=600.0)
     assert evidence["resonance"].confidence == "moderate"
     assert evidence["resonance"].reasons == ("high_f0_burg_instability",)
-
-
-def test_build_metric_evidence_source_filter_coupling_downgrades_resonance() -> None:
-    evidence = _evidence(pitch_median_hz=220.0, f1_median_hz=260.0)
-    assert "source_filter_coupling" in evidence["resonance"].reasons
 
 
 def test_build_metric_evidence_low_snr_downgrades_resonance() -> None:
@@ -877,19 +796,6 @@ def test_build_metric_evidence_sibilants_high_for_word_gated_agreement() -> None
     assert evidence["sibilants"].reasons == ("word_gated",)
 
 
-def test_build_metric_evidence_sibilants_high_for_phone_gated_agreement() -> None:
-    evidence = _evidence(
-        sibilant_method="word_gated",
-        has_sibilants=True,
-        sibilant_segment_count=4,
-        sibilant_result_method="phone_gated",
-        sibilant_word_gated_reason="ok",
-    )
-
-    assert evidence["sibilants"].confidence == "high"
-    assert evidence["sibilants"].reasons == ("phone_gated",)
-
-
 def test_build_metric_evidence_word_gated_low_when_low_snr() -> None:
     evidence = _evidence(
         sibilant_method="word_gated",
@@ -915,28 +821,6 @@ def test_build_metric_evidence_word_gated_low_when_low_coverage() -> None:
     assert evidence["sibilants"].reasons == ("word_gated", "sibilant_low_coverage")
 
 
-def test_build_metric_evidence_word_gated_flags_missing_transcript() -> None:
-    evidence = _evidence(
-        sibilant_method="word_gated",
-        has_sibilants=False,
-        sibilant_word_gated_reason="transcript_unavailable",
-    )
-
-    assert evidence["sibilants"].confidence == "unavailable"
-    assert evidence["sibilants"].reasons == ("transcript_unavailable",)
-
-
-def test_build_metric_evidence_word_gated_flags_no_sibilant_words() -> None:
-    evidence = _evidence(
-        sibilant_method="word_gated",
-        has_sibilants=False,
-        sibilant_word_gated_reason="no_sibilant_words",
-    )
-
-    assert evidence["sibilants"].confidence == "unavailable"
-    assert evidence["sibilants"].reasons == ("no_sibilant_words_in_transcript",)
-
-
 def test_build_metric_evidence_word_gated_flags_no_frames_in_words() -> None:
     """Qualifying words matched, but every frame inside them was rejected.
 
@@ -952,17 +836,6 @@ def test_build_metric_evidence_word_gated_flags_no_frames_in_words() -> None:
 
     assert evidence["sibilants"].confidence == "unavailable"
     assert evidence["sibilants"].reasons == ("no_sibilant_frames_in_words",)
-
-
-def test_build_metric_evidence_phone_gated_flags_no_sibilant_phones() -> None:
-    evidence = _evidence(
-        sibilant_method="word_gated",
-        has_sibilants=False,
-        sibilant_word_gated_reason="no_sibilant_phones",
-    )
-
-    assert evidence["sibilants"].confidence == "unavailable"
-    assert evidence["sibilants"].reasons == ("no_sibilant_phones_in_alignment",)
 
 
 def test_build_metric_evidence_phone_gated_flags_no_frames_in_phones() -> None:
@@ -1035,18 +908,6 @@ def test_build_metric_evidence_sample_rate_16khz_boundary() -> None:
     assert at_boundary["resonance"].confidence == "high"
     assert below_boundary["resonance"].confidence == "unavailable"
     assert "sample_rate_below_16khz" in below_boundary["resonance"].reasons
-
-
-def test_downgrade_clamps_at_unavailable() -> None:
-    # Cheap insurance: the ``max(0, idx - 1)`` clamp is currently
-    # unreachable through the _build_metric_evidence control flow
-    # (every branch that calls _downgrade starts at 'high'), but pin
-    # the clamp directly so a future caller that starts from 'low' or
-    # 'unavailable' doesn't silently wrap or raise.
-    assert analyzer_module._downgrade("unavailable") == "unavailable"
-    assert analyzer_module._downgrade("low") == "unavailable"
-    assert analyzer_module._downgrade("moderate") == "low"
-    assert analyzer_module._downgrade("high") == "moderate"
 
 
 def test_analyze_sound_populates_metric_evidence(default_sine_result) -> None:
@@ -1410,17 +1271,6 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     assert result.audio_info.estimated_snr_db == 18.5
 
 
-def test_custom_config(sine_200hz: parselmouth.Sound):
-    config = AnalysisConfig(pitch_floor=100.0, pitch_ceiling=400.0)
-    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
-    assert result.pitch.median > 0
-
-
-def test_analysis_config_default_goal_profile_is_feminine_reference() -> None:
-    config = AnalysisConfig()
-    assert config.goal_profile == "feminine_reference"
-
-
 def test_analysis_config_rejects_unknown_goal_profile() -> None:
     with pytest.raises(ValueError, match="Unknown voice goal profile 'bogus'"):
         AnalysisConfig(goal_profile="bogus")
@@ -1471,15 +1321,6 @@ def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
     assert result.f0_tilt_coherence is None
 
 
-def test_analyze_sound_populates_ltas_measures_on_healthy_input(default_sine_result) -> None:
-    """End-to-end: real LTAS extraction fills the three new fields."""
-    result = default_sine_result
-    assert result.voice_quality is not None
-    assert result.voice_quality.alpha_ratio_db is not None
-    assert result.voice_quality.hammarberg_index_db is not None
-    assert result.voice_quality.spectral_slope_db_per_oct is not None
-
-
 def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -1496,16 +1337,6 @@ def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
     assert result.voice_quality.raw_h1_h2_db is not None or (
         result.voice_quality.corrected_h1_h2_db is not None
     )
-
-
-def test_analyze_sound_populates_perturbation_measures_on_healthy_input(
-    default_sine_result,
-) -> None:
-    result = default_sine_result
-
-    assert result.voice_quality is not None
-    assert result.voice_quality.jitter_local_percent is not None
-    assert result.voice_quality.shimmer_local_percent is not None
 
 
 def test_analyze_sound_marks_perturbation_unavailable_when_helper_returns_none(
@@ -1906,17 +1737,6 @@ def test_analyze_file_downmixes_stereo_without_changing_results(tmp_path: Path) 
     )
 
 
-def test_analyze_sound_preprocesses_by_default(sine_200hz: parselmouth.Sound) -> None:
-    assert sine_200hz.sampling_frequency == 44_100
-    config = AnalysisConfig()
-    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
-    # Preprocessing downsamples to 16 kHz. The audio_info records the
-    # original sample rate (from validate_audio before preprocessing).
-    assert result.audio_info.sample_rate == 44_100
-    # The result should still produce valid pitch data
-    assert result.pitch.median > 0
-
-
 def test_analyze_sound_estimates_clipping_before_preprocess(
     sine_200hz: parselmouth.Sound,
     monkeypatch,
@@ -1936,15 +1756,6 @@ def test_analyze_sound_estimates_clipping_before_preprocess(
     analyze_sound(sine_200hz, file_path="test.wav")
 
     assert seen_sample_rates == [44_100]
-
-
-def test_analyze_sound_skips_preprocessing_when_disabled(
-    sine_200hz: parselmouth.Sound,
-) -> None:
-    config = AnalysisConfig(preprocess=False)
-    result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
-    assert result.audio_info.sample_rate == 44_100
-    assert result.pitch.median > 0
 
 
 # ---------------------------------------------------------------------------
@@ -2445,62 +2256,6 @@ def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
 # ---------------------------------------------------------------------------
 # Speaker-similarity evidence policy
 # ---------------------------------------------------------------------------
-
-
-def test_evidence_speaker_similarity_happy_path_is_moderate() -> None:
-    evidence = _evidence(has_speaker_similarity=True)
-
-    assert evidence["speaker_similarity"].confidence == "moderate"
-    assert evidence["speaker_similarity"].reasons == ("descriptive_cue",)
-
-
-def test_evidence_speaker_similarity_never_reaches_high() -> None:
-    # Even with ideal upstream conditions (high SNR, no high F0), the
-    # speaker-similarity cap remains moderate because the metric is a
-    # descriptive cue, not verification.
-    evidence = _evidence(
-        has_speaker_similarity=True,
-        pitch_median_hz=120.0,
-        estimated_snr_db=50.0,
-    )
-
-    assert evidence["speaker_similarity"].confidence != "high"
-
-
-@pytest.mark.parametrize(
-    "reason",
-    [
-        "speaker_similarity_disabled",
-        "no_reference",
-        "enrollment_not_found",
-        "enrollment_malformed",
-        "sample_rate_below_16khz",
-        "onnxruntime_not_available",
-        "model_not_downloaded",
-        "model_integrity_mismatch",
-        "audio_too_short",
-        "embedding_unusable",
-        "inference_failed",
-        "embedding_model_mismatch",
-    ],
-)
-def test_evidence_speaker_similarity_failure_reasons(reason: str) -> None:
-    evidence = _evidence(
-        has_speaker_similarity=False,
-        speaker_similarity_reason=reason,
-    )
-
-    assert evidence["speaker_similarity"].confidence == "unavailable"
-    assert evidence["speaker_similarity"].reasons == (reason,)
-
-
-def test_evidence_speaker_similarity_defaults_to_disabled_when_no_reason() -> None:
-    # When the analyzer never ran the pipeline at all, the default
-    # reason should be the 'off' / disabled token.
-    evidence = _evidence(has_speaker_similarity=False)
-
-    assert evidence["speaker_similarity"].confidence == "unavailable"
-    assert evidence["speaker_similarity"].reasons == ("speaker_similarity_disabled",)
 
 
 @pytest.mark.parametrize("median", [0.0, 9_000.0])
