@@ -35,6 +35,7 @@ class SketchParams:
     duration_s: float
     provenance: tuple[str, ...]
     vowel: str | None = None
+    measured_slope_db_per_oct: float | None = None
 
 
 class SketchUnavailable(ValueError):  # noqa: N818
@@ -48,15 +49,6 @@ def _oq(h1_h2: float) -> float:
     The coefficients are chosen controls, not an inverse measurement model.
     """
     return min(0.8, max(0.4, 0.6 + 0.02 * h1_h2))
-
-
-def _tilt(slope: float) -> float:
-    """Sketch by construction: clamp(-slope - 6, 0, 24) dB.
-
-    A more negative LTAS slope gives greater source attenuation; -6 dB/oct
-    is the chosen zero. Tract, F0 and OQ also affect measured spectral slope.
-    """
-    return min(24.0, max(0.0, -slope - 6.0))
 
 
 def _tube(dispersion: float) -> tuple[float, ...]:
@@ -108,7 +100,7 @@ def sketch_from_result(result: AnalysisResult, *, duration_s: float = 1.5) -> Sk
     return SketchParams(
         f0_hz=result.pitch.median, formants_hz=formants, bandwidths_hz=_bandwidths(formants),
         oq=0.6 if h1_h2 is None else _oq(h1_h2),
-        tilt_db=0.0 if slope is None else _tilt(slope), ah_db=ah,
+        tilt_db=0.0, ah_db=ah, measured_slope_db_per_oct=slope,
         duration_s=duration_s, provenance=tuple(notes),
     )
 

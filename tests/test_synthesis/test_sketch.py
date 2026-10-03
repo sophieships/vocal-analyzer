@@ -9,11 +9,12 @@ from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.synthesis import (
     SketchUnavailable,
     SynthesisUnavailable,
+    match_tilt,
     render_sketch,
     sketch_from_result,
     sketch_from_targets,
 )
-from vocal_analyzer.synthesis.sketch import HILLENBRAND, _oq, _tilt
+from vocal_analyzer.synthesis.sketch import HILLENBRAND, _oq
 
 
 @pytest.fixture
@@ -24,8 +25,7 @@ def result():
 
 @pytest.mark.parametrize(
     "mapping, inputs, expected",
-    [(_oq, [-100, -10, 0, 5, 10, 100], [0.4, 0.4, 0.6, 0.7, 0.8, 0.8]),
-     (_tilt, [10, -6, -12, -18, -30, -100], [0, 0, 6, 12, 24, 24])],
+    [(_oq, [-100, -10, 0, 5, 10, 100], [0.4, 0.4, 0.6, 0.7, 0.8, 0.8])],
 )
 def test_source_maps_are_monotone_and_clamped(mapping, inputs, expected):
     values = [mapping(value) for value in inputs]
@@ -52,7 +52,8 @@ def test_measured_sketch_uses_whole_recording_fixture(result):
     assert params.f0_hz == 188.8
     assert params.formants_hz == pytest.approx((597.4, 1715.2, 2978.1, 4064.9, 5249.25))
     assert params.oq == pytest.approx(0.7676)
-    assert params.tilt_db == pytest.approx(2.35)
+    assert params.tilt_db == 0
+    assert params.measured_slope_db_per_oct == -8.35
     assert params.ah_db == 0
 
 
@@ -83,3 +84,19 @@ def test_renderer_unavailable(monkeypatch):
     monkeypatch.setitem(sys.modules, "klattwerk", None)
     with pytest.raises(SynthesisUnavailable, match="make sync"):
         render_sketch(params)
+
+
+@pytest.mark.parametrize("vowel", ["a", "i", "u"])
+def test_match_tilt(vowel, tmp_path):
+    pytest.importorskip("klattwerk")
+    import parselmouth
+
+    from vocal_analyzer.engine.voice_quality_perturbation import extract_ltas_measures
+
+    params = sketch_from_targets({"low": 110, "high": 110}, {"low": 1050, "high": 1050},
+                                 vowel=vowel, duration_s=1.5)
+    wav = tmp_path / "tilted.wav"
+    wav.write_bytes(render_sketch(replace(params, tilt_db=12)))
+    slope = extract_ltas_measures(parselmouth.Sound(str(wav))).spectral_slope_db_per_oct
+    measured = replace(params, tilt_db=0.0, measured_slope_db_per_oct=slope)
+    assert match_tilt(measured).tilt_db == pytest.approx(12, abs=4)
