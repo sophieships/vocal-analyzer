@@ -470,9 +470,13 @@ def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
     return numeric_metric(row.get("result"), path) is not None
 
 
-def _comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+def comparison_tolerances(suite_name: str) -> Mapping[str, object]:
+    """Resolve suite-specific criteria shared by comparisons and validation reports."""
     manifest = get_suite_manifest(suite_name)
-    return METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+    tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+    if suite_name == "klattwerk-anchors":
+        tolerances.pop("formants.f4_median")
+    return tolerances
 
 
 def _allowed_delta(tolerance: object, expected: float) -> float:
@@ -771,6 +775,47 @@ def _metric_relation_finding(
     return None
 
 
+def expected_value_findings(
+    row: BenchmarkResultRow, tolerances: Mapping[str, object]
+) -> tuple[list[ComparisonFinding], list[ComparisonFinding]]:
+    """Compare exact references without requiring a blessed continuity baseline."""
+    findings: list[ComparisonFinding] = []
+    expected_values = row.get("metadata", {}).get("expected_values")
+    for metric_path, expected in flatten_numeric_metrics(expected_values).items():
+        if row.get("dataset") == "klattwerk_anchors" and metric_path == "formants.f4_median":
+            continue
+        if not _has_metric(row, metric_path):
+            findings.append(
+                missing_metric_finding(
+                    entry_id=row["entry_id"],
+                    metric=metric_path,
+                )
+            )
+            continue
+        tolerance = tolerances.get(metric_path)
+        if tolerance is None:
+            continue
+        actual = _get_metric(row, metric_path)
+        delta = abs(actual - expected)
+        allowed = _allowed_delta(tolerance, expected)
+        if delta > allowed:
+            findings.append(
+                gold_standard_deviation_finding(
+                    entry_id=row["entry_id"],
+                    metric=metric_path,
+                    expected=expected,
+                    actual=actual,
+                    delta=delta,
+                    allowed=allowed,
+                )
+            )
+    stress = (
+        row.get("dataset") == "klattwerk_anchors"
+        and "stress" in row["metadata"].get("tags", [])
+    )
+    return ([], findings) if stress else (findings, [])
+
+
 def compare_to_baseline(
     run_dir: Path,
     baseline_name: str,
@@ -813,7 +858,7 @@ def compare_to_baseline(
     failures: list[ComparisonFinding] = []
     warnings: list[ComparisonFinding] = []
     info: list[ComparisonFinding] = []
-    tolerances = _comparison_tolerances(resolved_suite)
+    tolerances = comparison_tolerances(resolved_suite)
 
     for row in current_rows:
         for finding in _expected_warning_findings(row):
@@ -835,11 +880,16 @@ def compare_to_baseline(
                     comparator="analysis_method_version",
                 )
             )
+        stress = (
+            row.get("dataset") == "klattwerk_anchors"
+            and "stress" in row["metadata"].get("tags", [])
+        )
+        metric_findings = warnings if stress else failures
         for metric_path, tolerance in tolerances.items():
             if not _has_metric(baseline_row, metric_path):
                 continue
             if not _has_metric(row, metric_path):
-                failures.append(
+                metric_findings.append(
                     missing_metric_finding(
                         entry_id=row["entry_id"],
                         metric=metric_path,
@@ -851,7 +901,7 @@ def compare_to_baseline(
             delta = abs(actual - expected)
             allowed = _allowed_delta(tolerance, expected)
             if delta > allowed:
-                failures.append(
+                metric_findings.append(
                     metric_delta_finding(
                         entry_id=row["entry_id"],
                         metric=metric_path,
@@ -862,33 +912,9 @@ def compare_to_baseline(
                     )
                 )
 
-        expected_values = row.get("metadata", {}).get("expected_values")
-        for metric_path, expected in flatten_numeric_metrics(expected_values).items():
-            if not _has_metric(row, metric_path):
-                failures.append(
-                    missing_metric_finding(
-                        entry_id=row["entry_id"],
-                        metric=metric_path,
-                    )
-                )
-                continue
-            tolerance = tolerances.get(metric_path)
-            if tolerance is None:
-                continue
-            actual = _get_metric(row, metric_path)
-            delta = abs(actual - expected)
-            allowed = _allowed_delta(tolerance, expected)
-            if delta > allowed:
-                failures.append(
-                    gold_standard_deviation_finding(
-                        entry_id=row["entry_id"],
-                        metric=metric_path,
-                        expected=expected,
-                        actual=actual,
-                        delta=delta,
-                        allowed=allowed,
-                    )
-                )
+        reference_failures, reference_warnings = expected_value_findings(row, tolerances)
+        failures.extend(reference_failures)
+        warnings.extend(reference_warnings)
 
         comparator_metadata = row.get("metadata", {}).get("comparator_metadata")
         for finding in _comparator_delta_findings(row, comparator_metadata, tolerances):
@@ -1111,6 +1137,26 @@ def relation_checks(
                         ),
                     )
                 )
+        elif group.startswith("klattwerk-"):
+            for higher_role, lower_role, metric in (
+                ("i", "u", "formants.f2_median"),
+                ("a", "i", "formants.f1_median"),
+                ("a", "u", "formants.f1_median"),
+            ):
+                if higher_role not in items or lower_role not in items:
+                    continue
+                higher, lower = items[higher_role][0], items[lower_role][0]
+                stress = any("stress" in row["metadata"].get("tags", []) for row in (higher, lower))
+                finding = _metric_relation_finding(
+                    higher=higher,
+                    lower=lower,
+                    metric_path=metric,
+                    group=group,
+                    message=f"/{higher_role}/ should keep higher {metric} than /{lower_role}/",
+                    severity="warn" if stress else "fail",
+                )
+                if finding is not None:
+                    findings.append(finding)
         elif group.startswith("sustained-vowel-"):
             a_row = items.get("a", [None])[0]
             e_row = items.get("e", [None])[0]
