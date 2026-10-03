@@ -24,7 +24,16 @@ def client(tmp_path, monkeypatch):
     store.create(
         Job.new(id="no-formants", label="Empty").with_updates(status="done", result=report)
     )
-    return TestClient(create_app())
+    for session_id, result in [
+        ("missing-analysis", {"metrics": []}),
+        ("missing-result", None),
+        ("null-analysis", {"analysis": None}),
+        ("malformed-analysis", {"analysis": {"pitch": "broken"}}),
+    ]:
+        store.create(
+            Job.new(id=session_id, label="Invalid").with_updates(status="done", result=result)
+        )
+    return TestClient(create_app(), raise_server_exceptions=False)
 
 
 def test_target_sketch(client):
@@ -55,6 +64,10 @@ def test_take_sketch(client):
     [
         ("no-formants", 422, "sketch_unavailable"),
         ("unknown", 404, "session_not_found"),
+        ("missing-analysis", 422, "sketch_unavailable"),
+        ("missing-result", 422, "sketch_unavailable"),
+        ("null-analysis", 422, "sketch_unavailable"),
+        ("malformed-analysis", 422, "sketch_unavailable"),
     ],
 )
 def test_take_unavailable(client, session_id, status, code):

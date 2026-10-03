@@ -39,8 +39,12 @@ def _synthesize_sketch_sync(request: SketchRequest) -> SketchView:
         if request.kind == "take":
             assert request.session_id is not None
             job = analysis_runtime._load_saved_session(request.session_id)
-            assert job.result is not None
-            result = AnalysisResult.from_dict(job.result["analysis"])
+            if not isinstance(job.result, dict) or not isinstance(job.result.get("analysis"), dict):
+                raise SketchUnavailable("Saved session has no analysis dictionary")
+            try:
+                result = AnalysisResult.from_dict(job.result["analysis"])
+            except (KeyError, TypeError, AttributeError, ValueError, OverflowError) as exc:
+                raise SketchUnavailable(f"Saved analysis cannot be decoded: {exc}") from exc
             params = sketch_from_result(result, duration_s=request.duration_s)
         else:
             profile = _current_effective_profile()
