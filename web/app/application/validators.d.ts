@@ -30,6 +30,8 @@ export const Session: ValidateFunction;
 export const SessionArchive: ValidateFunction;
 export const SessionList: ValidateFunction;
 export const SimilarityTrajectory: ValidateFunction;
+export const SketchRequest: ValidateFunction;
+export const SketchView: ValidateFunction;
 export const Targets: ValidateFunction;
 export const WorkerEvent: ValidateFunction;
 export const WorkerRequest: ValidateFunction;
