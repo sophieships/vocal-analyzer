@@ -153,7 +153,6 @@ def _row(vowel: str, *, stress: bool) -> BenchmarkResultRow:
 
 
 def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
-    pytest.importorskip("klattwerk")
     tolerances = comparison_tolerances("klattwerk-anchors")
     for stress in (False, True):
         failures, warnings = expected_value_findings(_row("u", stress=stress), tolerances)
@@ -167,15 +166,36 @@ def test_exact_target_criteria_and_relations_warn_for_stress() -> None:
         assert all(row["severity"] == ("warn" if stress else "fail") for row in relations)
 
 
-def test_f4_remains_unchecked_in_comparison_and_validation_report() -> None:
-    pytest.importorskip("klattwerk")
+def test_comparison_and_report_preserve_safe_stress_and_diagnostic_results() -> None:
     rows = [_row("u", stress=stress) for stress in (False, True)]
     aggregate = validation_report._expected_value_aggregate(rows, "klattwerk-anchors")
-    f4 = aggregate["metrics"]["formants.f4_median"]
-    assert f4["measured_count"] == f4["unchecked_count"] == 2
-    assert f4["pass_count"] == f4["fail_count"] == 0
-    for row in rows:
+    f1 = aggregate["metrics"]["formants.f1_median"]
+    assert f1["fail_count"] == f1["warn_count"] == 1
+    assert f1["expected_count"] == f1["measured_count"] == 2
+    assert f1["mae"] == 600
+    for domain, row in zip(("safe", "stress"), rows, strict=True):
         failures, warnings = expected_value_findings(
             row, comparison_tolerances("klattwerk-anchors")
         )
+        group = aggregate["domains"][domain]
+        assert group["row_count"] == 1
+        metric = group["metrics"]["formants.f1_median"]
+        assert metric["expected_count"] == metric["measured_count"] == 1
+        assert metric["fail_count"] == len(failures)
+        assert metric["warn_count"] == len(warnings)
+        assert metric["mae"] == 600
+        f4 = group["metrics"]["formants.f4_median"]
+        assert f4["measured_count"] == f4["unchecked_count"] == 1
+        assert f4["pass_count"] == f4["fail_count"] == f4["warn_count"] == 0
+        assert f4["mae"] == 1500
         assert [finding["metric"] for finding in failures + warnings] == ["formants.f1_median"]
+
+    rows[0]["result"]["formants"] = {}
+    rows[1]["result"]["formants"] = {}
+    aggregate = validation_report._expected_value_aggregate(rows, "klattwerk-anchors")
+    f1 = aggregate["metrics"]["formants.f1_median"]
+    assert f1["missing_count"] == 2
+    assert f1["fail_count"] == f1["warn_count"] == 1
+    f4 = aggregate["metrics"]["formants.f4_median"]
+    assert f4["missing_count"] == 2
+    assert f4["fail_count"] == f4["warn_count"] == 0
