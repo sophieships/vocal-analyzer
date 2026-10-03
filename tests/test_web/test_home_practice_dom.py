@@ -286,6 +286,24 @@ def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, s
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
+@pytest.mark.parametrize(
+    ("scenario", "greeting"),
+    [
+        ("home_empty.json", "Welcome."),
+        ("home_vtl_cm.json", "Welcome back."),
+        ("home_hero_trend.json", "Welcome back."),
+        ("home_populated.json", "Welcome back."),
+    ],
+)
+def test_home_greeting_recognizes_recordings_or_practice(
+    rendered_scenarios: dict[str, str], scenario: str, greeting: str,
+) -> None:
+    dom = _render(rendered_scenarios, scenario)
+    heading = re.search(r"<h1[^>]*>([^<]*)</h1>", dom)
+    assert heading is not None
+    assert heading.group(1) == greeting
+
+
 def _strip_text(dom: str) -> str:
     """The standing strip's visible text, tags removed and whitespace collapsed."""
     start = dom.index('data-block="standing_strip"')

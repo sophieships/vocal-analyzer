@@ -1928,6 +1928,7 @@ def test_formant_result_primary_aggregate_prefers_whole_recording() -> None:
     assert aggregate.f1_median == 550.0
     assert aggregate.f2_median == 1650.0
     assert aggregate.f3_median == 2800.0
+    assert result.to_dict()["f2_median"] == 1650.0
 
 
 def test_formant_result_primary_aggregate_uses_per_vowel_when_needed() -> None:

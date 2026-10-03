@@ -200,7 +200,7 @@ def test_atomic_write_text_preserves_original_error_when_cleanup_fails(
 def test_atomic_write_text_honors_encoding_and_non_ascii(tmp_path: Path) -> None:
     # The encoding argument must be plumbed through; round-trip non-ASCII
     # content (an IPA vowel symbol relevant to this project's domain).
-    target = tmp_path / "config.toml"
+    target = tmp_path / "new" / "nested" / "config.toml"
     body = 'note = "ɛ open-mid front"\n'
 
     atomic_write_text(target, body, encoding="utf-8")
