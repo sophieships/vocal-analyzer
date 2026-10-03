@@ -64,10 +64,7 @@ def _tube(dispersion: float) -> tuple[float, ...]:
 
 
 def _bandwidths(formants: tuple[float, ...]) -> tuple[float, ...]:
-    """Fant-style affine losses; B1-B3 match klattwerk.vowel_bandwidths.
-
-    B4 = 60 + .04 F4 and B5 = 70 + .04 F5 extend the upper-formant rule.
-    """
+    """Fant-style affine losses; B1-B3 match klattwerk.vowel_bandwidths."""
     f1, f2, f3, f4, f5 = formants
     return (
         min(130.0, max(40.0, 30.0 + 0.08 * f1)),
@@ -89,7 +86,7 @@ def sketch_from_result(result: AnalysisResult, *, duration_s: float = 1.5) -> Sk
     if dispersion is None:
         raise SketchUnavailable("Whole-recording formants must yield positive dispersion")
     frame = _tube(dispersion)
-    notes = ["F1-F3: whole-recording medians", "F5: filled from fitted tube frame"]
+    notes: list[str] = []
     f4 = whole.f4_median
     if f4 is None:
         f4 = frame[3]
@@ -101,17 +98,11 @@ def sketch_from_result(result: AnalysisResult, *, duration_s: float = 1.5) -> Sk
         notes.append("OQ default 0.6: H1-H2 unavailable")
     if slope is None:
         notes.append("Tilt default 0 dB: spectral slope unavailable")
-    perception = result.voice_quality_perception
-    ah = 0.0
-    if h1_h2 is not None and h1_h2 > 10 and perception is not None:
-        ah = 0.47 * perception.breathiness
-    elif perception is None:
-        notes.append("Aspiration default 0 dB: breathiness unavailable")
     formants = (f1, f2, f3, f4, frame[4])
     return SketchParams(
         f0_hz=result.pitch.median, formants_hz=formants, bandwidths_hz=_bandwidths(formants),
         oq=0.6 if h1_h2 is None else _oq(h1_h2),
-        tilt_db=0.0 if slope is None else _tilt(slope), ah_db=ah,
+        tilt_db=0.0 if slope is None else _tilt(slope), ah_db=0.0,
         duration_s=duration_s, provenance=tuple(notes),
     )
 
