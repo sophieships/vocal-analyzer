@@ -419,3 +419,24 @@ def test_offline_report_preserves_existing_output(tmp_path: Path, monkeypatch) -
     with pytest.raises(FileExistsError, match="new output directory"):
         sensitivity.main()
     assert saved.read_bytes() == original
+
+
+def test_identity_hashes_loaded_runtime_resource_bytes(tmp_path: Path, monkeypatch) -> None:
+    pytest.importorskip("klattwerk_analysis")
+    from klattwerk.model import resample
+    from klattwerk.spec import schema
+
+    from benchmarks.sensitivity import executable_identity
+
+    monkeypatch.setattr(resample, "_ARTIFACT_DIR", tmp_path / "decimator")
+    monkeypatch.setattr(schema, "_SCHEMA_DIR", tmp_path / "schemas")
+    for name in ("decimator", "schemas"):
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / "resource").write_bytes(b"first")
+    before = executable_identity()["instrument_resource_sha256"]
+    (tmp_path / "decimator" / "resource").write_bytes(b"changed")
+    after = executable_identity()["instrument_resource_sha256"]
+    assert before["schemas"] == after["schemas"]
+    assert before["decimator"]["resource"] == hashlib.sha256(b"first").hexdigest()
+    assert after["decimator"]["resource"] == hashlib.sha256(b"changed").hexdigest()

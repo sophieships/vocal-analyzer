@@ -24,7 +24,7 @@ from scipy.signal import welch
 
 from benchmarks.download import _hash_file
 from benchmarks.manifest_sensitivity import registered_manifest, row_anchor
-from benchmarks.normalize import normalize_entry
+from benchmarks.normalize import TARGET_PEAK, TARGET_SAMPLE_RATE, normalize_entry
 from benchmarks.repeatability import _diagnose, definition_matrix
 from benchmarks.reporting import environment_metadata, git_metadata, write_json
 from benchmarks.sensitivity_report import summarize
@@ -33,13 +33,20 @@ from benchmarks.validation.klattwerk_anchors import (
     build_spec,
     materialize_entry,
 )
-from benchmarks.validation.klattwerk_reference import crop_diagnostics, filter_diagnostics
+from benchmarks.validation.klattwerk_reference import (
+    CHECKER_CONFIG,
+    crop_diagnostics,
+    filter_diagnostics,
+)
 from benchmarks.validation.synthetic_formants import provenance_path
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 
 
 def executable_identity() -> dict[str, Any]:
     """Inventory source/config/runtime before measurement for the externally published registry."""
+    from klattwerk.model.resample import _ARTIFACT_DIR
+    from klattwerk.spec.schema import _SCHEMA_DIR
+
     root = Path(__file__).resolve().parent.parent
     local = [
         *root.joinpath("benchmarks").rglob("*.py"),
@@ -76,16 +83,24 @@ def executable_identity() -> dict[str, Any]:
         ),
         "source_sha256": {str(p.relative_to(root)): _hash_file(p, "sha256") for p in sorted(local)},
         "instrument_source_sha256": packages,
+        "instrument_resource_sha256": {
+            name: {
+                str(path.relative_to(directory)): _hash_file(path, "sha256")
+                for path in sorted(directory.rglob("*"))
+                if path.is_file()
+            }
+            for name, directory in (("schemas", _SCHEMA_DIR), ("decimator", _ARTIFACT_DIR))
+        },
         "analysis_configs": {
             f"current-native-{label}": asdict(AnalysisConfig(optimize_formant_ceiling=on))
             for label, on in (("on", True), ("off", False))
         },
         "checker_config": {
-            "n_formants": 5,
-            "ceiling_hz": 6500.0,
-            "f0_hz": None,
-            "resampling_target_hz": 13000.0,
-            "lpc_order": 16,
+            **CHECKER_CONFIG,
+            "resampling_target_hz": 2 * CHECKER_CONFIG["ceiling_hz"],
+            "lpc_order": klattwerk_analysis.estimate_formants(
+                np.array([]), TARGET_SAMPLE_RATE, **CHECKER_CONFIG
+            ).details["lpc_order"],
         },
         "waveform_spectrum": {
             "welch_signature": str(inspect.signature(welch)),
@@ -102,10 +117,10 @@ def executable_identity() -> dict[str, Any]:
             "subtract_crop_mean": True,
         },
         "normalization": {
-            "rate_hz": 44100,
+            "rate_hz": TARGET_SAMPLE_RATE,
             "format": "PCM_16",
             "resampling_precision": 50,
-            "peak_rule": "scale to .99 only when absolute peak >= .99",
+            "peak_rule": f"scale to {TARGET_PEAK} only when absolute peak >= {TARGET_PEAK}",
         },
     }
 

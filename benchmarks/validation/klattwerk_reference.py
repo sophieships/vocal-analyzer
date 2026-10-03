@@ -14,6 +14,8 @@ from scipy.signal import find_peaks
 
 from benchmarks.download import _hash_file
 
+CHECKER_CONFIG = {"n_formants": 5, "ceiling_hz": 6500.0, "f0_hz": None}
+
 
 def peak_diagnostics(frequencies: np.ndarray, levels: np.ndarray) -> list[dict[str, Any]]:
     """Find sampled maxima and first absolute half-power crossings on either side."""
@@ -227,7 +229,7 @@ def crop_diagnostics(path: Path, version: str, poles: list[float]) -> dict[str, 
     ):
         raise ValueError("Input does not match registered complete mono 1.2-second file")
     crop = np.ascontiguousarray(sound.values[0, start:stop], dtype="<f8")
-    checker = asdict(estimate_formants(crop, rate, n_formants=5, ceiling_hz=6500.0, f0_hz=None))
+    checker = asdict(estimate_formants(crop, rate, **CHECKER_CONFIG))
     estimates = [slot["value"] for slot in checker["frequencies"]]
     frequencies, levels = _evidence_spectrum(crop - crop.mean(), rate, f0_hz=None)
     retained = (frequencies >= 50) & (frequencies <= 6500)
