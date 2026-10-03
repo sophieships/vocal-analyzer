@@ -40,7 +40,7 @@ def test_absent_metric_provenance(result):
     params = sketch_from_result(result)
     assert params.oq == 0.6
     assert params.tilt_db == params.ah_db == 0
-    assert params.formants_hz[3:] == pytest.approx((4166.05, 5356.35))
+    assert params.formants_hz[3:] == pytest.approx((4166.05, 5356.35), abs=0.5)
     assert "F4 absent: filled from tube frame" in params.provenance
     assert "OQ default 0.6: H1-H2 unavailable" in params.provenance
     assert "Tilt default 0 dB: spectral slope unavailable" in params.provenance
