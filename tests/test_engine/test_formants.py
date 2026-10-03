@@ -64,38 +64,22 @@ def test_is_formant_within_ceiling(value: float, ceiling: float, expected: bool)
     assert is_formant_within_ceiling(value, ceiling) is expected
 
 
-def test_whole_recording_drops_out_of_band_formant() -> None:
-    """A whole-recording F3 above the ceiling is excluded from the median.
-
-    Under a 6.5 kHz ceiling the out-of-band reading is dropped, leaving no F3
-    (median 0.0); raising the ceiling above the reading lets it back in, which
-    confirms the ceiling — not some other filter — is what gates it.
-    """
+@pytest.mark.parametrize(("ceiling", "f3"), [(6500.0, 0.0), (15000.0, 14050.9)])
+def test_whole_recording_drops_out_of_band_formant(ceiling: float, f3: float) -> None:
     voiced_info = VoicedFrameInfo(
         voiced_times=np.arange(0.0, 0.1, 0.005),
         voiced_mask=np.array([True] * 20),
         total_frames=20,
     )
-    values = {1: 500.0, 2: 1500.0, 3: 14050.9}
-
-    guarded = extract_whole_recording_formants(
+    result = extract_whole_recording_formants(
         voiced_info,
         analysis=PreparedFormantAnalysis(
-            formant=_ConstantFormant(values),  # type: ignore[arg-type]
-            formant_ceiling_hz=6500.0,
+            formant=_ConstantFormant({1: 500.0, 2: 1500.0, 3: 14050.9}),  # type: ignore[arg-type]
+            formant_ceiling_hz=ceiling,
         ),
     )
-    assert guarded.f1_median == 500.0
-    assert guarded.f3_median == 0.0
-
-    kept = extract_whole_recording_formants(
-        voiced_info,
-        analysis=PreparedFormantAnalysis(
-            formant=_ConstantFormant(values),  # type: ignore[arg-type]
-            formant_ceiling_hz=15000.0,
-        ),
-    )
-    assert kept.f3_median == 14050.9
+    assert result.f1_median == 500.0
+    assert result.f3_median == f3
 
 
 def test_whole_recording_warns_on_out_of_band(

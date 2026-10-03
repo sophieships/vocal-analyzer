@@ -47,10 +47,9 @@ from vocal_analyzer.engine.audio import (
 from vocal_analyzer.engine.formant_analysis import (
     PreparedFormantAnalysis,
     _select_formant_analysis_corridor,
-    is_formant_within_ceiling,
     prepare_formant_analysis,
 )
-from vocal_analyzer.engine.formants import extract_whole_recording_formants
+from vocal_analyzer.engine.formants import collect_whole_recording_formants
 
 HEADLINE_METRICS: dict[str, str] = {
     "median_f0_hz": "pitch.median",
@@ -119,20 +118,10 @@ def definition_matrix(medians: Mapping[str, float | None]) -> dict[str, Any]:
 def _formant_values(
     workspace: AnalysisWorkspace, analysis: PreparedFormantAnalysis
 ) -> dict[str, Any]:
-    whole = extract_whole_recording_formants(workspace.voiced_info, analysis=analysis)
-    medians = {}
-    counts = {}
-    for index in range(1, 5):
-        valid = [
-            value
-            for t in workspace.voiced_info.voiced_times
-            if is_formant_within_ceiling(
-                value := analysis.formant.get_value_at_time(index, t), analysis.formant_ceiling_hz
-            )
-        ]
-        medians[f"f{index}"] = float(np.median(valid)) if valid else None
-        counts[f"f{index}"] = len(valid)
-    total = len(workspace.voiced_info.voiced_times)
+    summary = collect_whole_recording_formants(workspace.voiced_info, analysis=analysis)
+    whole = summary.to_result()
+    medians, counts = summary.medians, summary.counts
+    total = summary.num_voiced_frames
     return {
         "ceiling_hz": analysis.formant_ceiling_hz,
         "medians_hz": medians,
@@ -164,6 +153,16 @@ def _diagnose(path: Path, config: AnalysisConfig) -> tuple[dict[str, Any], Analy
     if analysis is None:
         raise UnusableAudioError("Sample rate is below the formant analysis minimum.")
     result = _formant_values(workspace, analysis)
+    if not config.optimize_formant_ceiling:
+        selection_state = "heuristic-disabled"
+    elif not selector.called:
+        selection_state = "heuristic-insufficient-voicing"
+    elif selection is None:
+        selection_state = "heuristic-search-failed"
+    else:
+        selection_state = (
+            "corridor-plausible" if selection.plausible else "corridor-all-implausible"
+        )
     result.update(
         {
             "median_f0_hz": workspace.pitch_result.median,
@@ -172,15 +171,7 @@ def _diagnose(path: Path, config: AnalysisConfig) -> tuple[dict[str, Any], Analy
             "input_sample_rate_hz": workspace.original_sound.sampling_frequency,
             "analysis_sample_rate_hz": workspace.sound.sampling_frequency,
             "interval_seconds": [0.0, workspace.original_sound.duration],
-            "selection_state": "heuristic-disabled"
-            if not config.optimize_formant_ceiling
-            else "heuristic-insufficient-voicing"
-            if not selector.called
-            else "heuristic-search-failed"
-            if selection is None
-            else "corridor-plausible"
-            if selection.plausible
-            else "corridor-all-implausible",
+            "selection_state": selection_state,
             "selection": _selection_diagnostics(selection) if selection is not None else None,
         }
     )
