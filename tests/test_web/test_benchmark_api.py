@@ -564,8 +564,7 @@ def test_dashboard_uses_pinned_comparator(
     (run / "metadata.json").write_text(json.dumps({"suite": suite}))
     monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
     manifest = SimpleNamespace(metric_tolerances={"pitch.median": MetricTolerance(absolute=10.0)})
-    monkeypatch.setattr("benchmarks.compare.get_suite_manifest", lambda _: manifest)
-    monkeypatch.setattr("vocal_analyzer.web.benchmark_api.get_suite_manifest", lambda _: manifest)
+    monkeypatch.setattr("benchmarks.suites.get_suite_manifest", lambda _: manifest)
 
     expected = compare_to_baseline(run, baseline_id, suite_name=suite)
     response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
@@ -580,3 +579,49 @@ def test_dashboard_uses_pinned_comparator(
     assert data["tolerance_provenance"]["pitch.median"] == "manifest override"
     assert data["tolerance_provenance"]["pitch.mean"] == "global"
     assert "Required unavailable run metrics fail" in data["missing_value_policy"]
+
+
+def test_saved_anchor_run_uses_static_comparison_criteria(
+    benchmark_tree: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from benchmarks.compare import comparison_tolerances
+
+    monkeypatch.setattr("benchmarks.validation.klattwerk_anchors.find_spec", lambda _: None)
+    baseline_id = "klattwerk-anchors-v1"
+    root = benchmark_tree / "baselines"
+    baseline = root / baseline_id
+    baseline.mkdir(parents=True)
+    baseline_row = {
+        **SAMPLE_RESULTS[0],
+        "dataset": "klattwerk_anchors",
+        "metadata": {"tags": ["safe_domain"]},
+        "result": {"formants": {"f1_median": 400, "f4_median": 3400}},
+    }
+    (baseline / "results.json").write_text(json.dumps([baseline_row]))
+    run = benchmark_tree / "runs" / RUN_ID
+    (run / "results.json").write_text(
+        json.dumps(
+            [{**baseline_row, "result": {"formants": {"f1_median": 500, "f4_median": 5000}}}]
+        )
+    )
+    (run / "metadata.json").write_text(json.dumps({"suite": "klattwerk-anchors"}))
+    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(
+        "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
+        lambda *args, **kwargs: baseline_id,
+    )
+
+    response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    details = data["results"][0]["metric_details"]
+    assert details["formants.f1_median"]["status"] == "fail"
+    assert details["formants.f1_median"]["allowed"] == 80
+    assert data["results"][0]["metrics"]["formants.f4_median"] == 5000
+    assert data["tolerance_provenance"]["formants.f1_median"] == "manifest override"
+    assert data["tolerance_provenance"]["pitch.mean"] == "global"
+    assert set(data["tolerance_provenance"]) == set(comparison_tolerances("klattwerk-anchors"))
+    assert [finding["metric"] for finding in data["comparison"]["failures"]] == [
+        "formants.f1_median"
+    ]

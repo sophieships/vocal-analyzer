@@ -4,6 +4,12 @@ from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.tolerances import MetricTolerance
 from benchmarks.validation import klattwerk_anchors
 
+ANCHOR_METRIC_TOLERANCES = {
+    "formants.f1_median": MetricTolerance(absolute=80.0),
+    "formants.f2_median": MetricTolerance(absolute=120.0),
+    "formants.f3_median": MetricTolerance(absolute=150.0),
+}
+
 ARCHIVES = {
     "klattwerk_anchors": ArchiveSpec(
         key="klattwerk_anchors",
@@ -42,9 +48,5 @@ def build_manifest() -> SuiteManifest:
             )
             for anchor in klattwerk_anchors.anchors()
         ),
-        metric_tolerances={
-            "formants.f1_median": MetricTolerance(absolute=80.0),
-            "formants.f2_median": MetricTolerance(absolute=120.0),
-            "formants.f3_median": MetricTolerance(absolute=150.0),
-        },
+        metric_tolerances=ANCHOR_METRIC_TOLERANCES,
     )

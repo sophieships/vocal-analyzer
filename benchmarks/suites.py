@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Literal, assert_never
@@ -181,6 +182,15 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
     if suite == "private-local":
         return load_private_local_manifest()
     assert_never(suite)
+
+
+def suite_metric_tolerances(suite_name: str) -> Mapping[str, object]:
+    """Read suite criteria without constructing optional generated fixtures."""
+    if _as_suite(suite_name) == "klattwerk-anchors":
+        from benchmarks.manifest_klattwerk_anchors import ANCHOR_METRIC_TOLERANCES
+
+        return ANCHOR_METRIC_TOLERANCES
+    return get_suite_manifest(suite_name).metric_tolerances
 
 
 def suite_lane(suite_name: str) -> Lane:

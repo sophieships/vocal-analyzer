@@ -47,10 +47,10 @@ from benchmarks.suites import (
     as_corridor,
     baseline_root,
     corridor_choices,
-    get_suite_manifest,
     history_suite_name,
     subset_choices,
     suite_choices,
+    suite_metric_tolerances,
 )
 from benchmarks.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.engine.method_versions import method_mismatches
@@ -472,8 +472,7 @@ def _has_metric(row: BenchmarkResultRow, path: str) -> bool:
 
 def comparison_tolerances(suite_name: str) -> Mapping[str, object]:
     """Resolve suite-specific criteria shared by comparisons and validation reports."""
-    manifest = get_suite_manifest(suite_name)
-    tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+    tolerances = METRIC_TOLERANCES | dict(suite_metric_tolerances(suite_name))
     if suite_name == "klattwerk-anchors":
         tolerances.pop("formants.f4_median")
     return tolerances

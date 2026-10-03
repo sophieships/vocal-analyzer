@@ -1239,8 +1239,7 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     monkeypatch.setattr(
-        compare,
-        "get_suite_manifest",
+        "benchmarks.suites.get_suite_manifest",
         lambda _suite_name: SuiteManifest(
             name="public-seed",
             version="v1",
@@ -1277,8 +1276,7 @@ def test_manifest_metric_tolerance_overrides_global(
 ) -> None:
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     monkeypatch.setattr(
-        compare,
-        "get_suite_manifest",
+        "benchmarks.suites.get_suite_manifest",
         lambda _suite_name: SuiteManifest(
             name="public-seed",
             version="v1",

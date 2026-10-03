@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,16 @@ from fastapi.responses import JSONResponse
 
 import benchmarks.history as bench_history
 import benchmarks.perf.history as perf_history
-from benchmarks.compare import _allowed_delta, baseline_dir, compare_to_baseline
+from benchmarks.compare import (
+    _allowed_delta,
+    baseline_dir,
+    compare_to_baseline,
+    comparison_tolerances,
+)
 from benchmarks.metric_lookup import MISSING_VALUE_POLICY, numeric_metric
 from benchmarks.paths import RUNS_DIR
 from benchmarks.perf.paths import PERF_RUNS_DIR
-from benchmarks.suites import get_suite_manifest, latest_blessed_baseline
+from benchmarks.suites import latest_blessed_baseline, suite_metric_tolerances
 from benchmarks.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.web.errors import (
     CODE_BENCHMARK_HISTORY_UNREADABLE,
@@ -294,15 +300,15 @@ def get_run_results(
     baseline_index = None
     comparison = None
     tolerance_provenance: dict[str, str] = {}
-    tolerances = {}
+    tolerances: Mapping[str, object] = {}
     if suite:
         suite = _normalize_suite(suite)
         corridor = metadata.get("corridor", "off")
         baseline_name = latest_blessed_baseline(suite, corridor=corridor)
-        manifest = get_suite_manifest(suite)
-        tolerances = METRIC_TOLERANCES | dict(manifest.metric_tolerances)
+        overrides = suite_metric_tolerances(suite)
+        tolerances = comparison_tolerances(suite)
         tolerance_provenance = {
-            key: "manifest override" if key in manifest.metric_tolerances else "global"
+            key: "manifest override" if key in overrides else "global"
             for key in tolerances
         }
         # compare_to_baseline reads failures.json itself, so an unparseable one
