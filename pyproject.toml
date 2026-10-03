@@ -113,6 +113,8 @@ module = [
     "faster_whisper.*",
     "huggingface_hub",
     "huggingface_hub.*",
+    "klattwerk",
+    "klattwerk.*",
     "librosa",
     "librosa.*",
     "onnxruntime",

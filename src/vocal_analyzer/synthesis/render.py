@@ -16,7 +16,7 @@ def render_sketch(params: SketchParams, *, seed: int = 0) -> bytes:
     would change the tract-scale blend a second time.
     """
     try:
-        import klattwerk  # type: ignore[import-untyped]
+        import klattwerk
     except ImportError as exc:
         raise SynthesisUnavailable(
             "klattwerk is unavailable: run make sync with private repository access"
