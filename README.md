@@ -42,7 +42,7 @@ make dev-serve     # builds the UI and serves it at http://localhost:8642
 ```
 
 `make service-install` keeps it running at login, and `make tailnet-on` makes it reachable
-from your phone over Tailscale; see [docs/deploy/remote-access.md](docs/deploy/remote-access.md).
+from your phone over Tailscale; see [the remote-access guide](docs/user/en/remote-access.md).
 The command line is `uv run vocal-analyzer --help`.
 
 To work on the code, follow [CONTRIBUTING.md](CONTRIBUTING.md) instead.

@@ -76,7 +76,7 @@ service-uninstall: ## Stop + remove the launchd user service
 	scripts/install_service.sh --uninstall
 
 .PHONY: tailnet-on
-tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/deploy/remote-access.md)
+tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/user/en/remote-access.md)
 	scripts/tailnet.sh on
 
 .PHONY: tailnet-off
