@@ -148,6 +148,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   acoustic cues, not validated gender-perception predictors.
 - Alpha ratio, Hammarberg index, and spectral slope are descriptive
   timbre cues unless a future comparator lane explicitly anchors them.
+
 ### Experimental
 
 | Metric key | Evidence tier |
@@ -208,73 +209,83 @@ and stability signals rather than correlation alone; they are not population
 accuracy, perceptual, listener-outcome, device-fairness, pathology,
 diagnostic, clinical, or outcome validation.
 
+## Perceptual model methodology
 
-### Harmonic correction revision (issues #526–528)
+A perceptual model is a supervised regression from acoustic measurements to human
+listener ratings, validated only for the construct, population, rater group, corpus
+and held-out thresholds recorded with its baseline. The feature vector
+(`perception/`) exports measurements the analyzer already produces: F0 summaries,
+HNR, H1-H2 and corrected voice-quality measures, CPPS, jitter, shimmer, LTAS
+measures and whole-recording plus per-vowel formant summaries. Per-vowel features
+never replace whole-recording fields. Missing acoustic fields are `NaN` and imputed
+from training-set means; a feature column missing from the whole training split is
+rejected, and rows without a human label are dropped.
 
-The corrected H1–H2 and H1–A3 methods now use the DC-normalized digital
-conjugate-pole response in Iseli, Shue & Alwan (2007), Eq. 1
-([primary paper](https://www.seas.ucla.edu/spapl/paper/Iseli_JASA_07.pdf),
-DOI 10.1121/1.2697522), evaluated at the 16 kHz preprocessing target rate for
-every recording because the response is sample-rate dependent. Numerical
-tests compare against an independently evaluated polynomial transfer function
-at 16, 22.05, 44.1 and 48 kHz, including narrow/wide bandwidths and harmonics
-on/off the resonance. These validate the correction mathematics, not the
-accuracy of estimated formants or the clinical interpretation of the metric.
+Every split that estimates generalization is grouped by speaker (or the closest
+identifier), so no speaker is in both training and held-out rows. Reports name the
+grouping key, random seed, targets and rating scale, speaker and recording counts,
+R2 and MAE with bootstrap confidence intervals, and any pre-registered bless
+thresholds. A model reaches the externally validated perception tier only when it is
+pinned to a registry baseline trained and scored on an external human-rated corpus,
+with clean provenance and a fresh-run compare gate.
 
-Residual H1* is retired (option 3 of #527). We do not have validated fixed
-population regression coefficients, and analysis does not receive speaker
-history. A within-recording OLS fit with an intercept removes every constant
-H1* level shift: the residual mean is zero by construction, while its median
-need not be zero but is equally level-insensitive. Tests pin that distinction
-and verify that new results emit no residual for any level shift. This is
-not an implementation of Chai & Garellek's population-reference measure.
-The nullable historical schema remains readable; no new population measure
-or substitute coefficients are claimed.
+## Method changes that affect evidence
 
-The retained experimental frame helper accepts aligned reliable pitch
-candidates, skips zero/nonfinite F0, and scales its window/search radius to
-each frame. It reads formant frequencies/bandwidths at that frame time when
-a track is supplied, skips unavailable track measurements, and uses median
-pairs only when no track exists. Each accepted frame records its F0, time
-and `frame`/`median` source. Glide and steady-tone tests cover that contract.
-It no longer feeds a production residual summary. Whole-recording harmonic
-differences keep their existing aggregation policy.
+- Corrected H1-H2 and H1-A3 use the DC-normalized conjugate-pole response of Iseli,
+  Shue & Alwan (2007), Eq. 1 (DOI 10.1121/1.2697522), at the 16 kHz preprocessing
+  rate (#526). Tests check it against an independent polynomial transfer function
+  at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
+  formant estimates it uses.
+- Residual H1* is retired for new analyses (#527): a within-recording fit removes
+  every level shift, and no validated population coefficients exist. Historical
+  values stay readable.
+- The committed PVQD v1 model was trained on the earlier correction and residual
+  semantics, so it refuses method-2 inputs with `incompatible_model` until a
+  retrained model passes corpus evaluation (#560).
+- The formant-ceiling search fix (#484) changed method versions for corridor-on
+  formants (`docs/design/measurement-methods.md`). Its baseline is
+  `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
+  `benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md`.
 
-The committed PVQD v1 ridge artifact was trained on the former correction
-and residual semantics; its validation does not transfer to these methods.
-It must not produce predictions on method-v2 inputs until a new model has
-passed corpus evaluation. No baseline or model is blanket re-blessed.
+## Known limits
 
-### Formant ceiling search baseline (issues #452, #476, #484, #487)
+Vocal Analyzer does not claim:
 
-Production analysis searches for the formant ceiling per recording
-(`optimize_formant_ceiling`, the corridor); the benchmark suites pin the
-ceiling so their baselines measure only extraction drift. The corridor-on leg
-of the sustained-vowel suite runs the search and compares against its own
-baseline, `sustained-vowel-corridor-on-v1` (registry key
-`sustained-vowel:corridor-on`). Its first bless followed the #484 fix, which
-stopped the search choosing a ceiling at which the tracker loses F2 (#476:
-male /u/ read F2 2641 Hz at a 6500 Hz ceiling, 800 Hz after the fix).
+- Perceived-gender correlation or listener-outcome prediction.
+- Perceptual prediction outside the PVQD CAPE-V severity, roughness, breathiness and
+  strain boundary. PVQD perception holds only within that corpus's recording
+  protocol and population, not arbitrary microphones, tasks, languages or noise; its
+  MAE is typical held-out error, not a per-recording interval.
+- Transfeminine outcome validation.
+- Accent, dialect, device, microphone, room, codec or population robustness beyond
+  the exact benchmark rows and synthetic stressors tested.
+- Clinical diagnosis or voice-health screening.
+- Speaker verification.
+- Pronunciation scoring, accent assessment or phone-level correctness from the
+  optional alignment layers.
 
-Evidence recorded for the bless, all at the merge of #484:
+Residual H1* is never the preferred voice-quality value; the preferred ladder is
+H1*-A3*, then corrected H1*-H2*, then eligible raw H1-H2. Undefined harmonicity is
+unavailable (`null`), not 0 dB.
 
-- Sustained vowels, corridor on: one of ten entries changed (`spaa-male-u`),
-  and the harness invariant that /e/ keeps a higher F2 than /u/ went from
-  failing to passing for both speakers.
-- KlattGrid synthetic anchors, gold-standard corridor on: summed
-  |F1| + |F2| + |F3| error 594.9 Hz before and after, with all twelve anchors
-  within the gold-standard tolerances. These anchors are project-generated
-  vowels with exact synthesis targets; they check extraction against known
-  resonances and are not natural-speech or perceptual validation.
-- `benchmarks/corridor_survey.py` over the 66 WAVs PR #448 used: the chosen
-  ceiling changed on 2 of 66 entries (both `spaa-male-u` recordings).
-- Corridor-off legs (`make bench-gold`, `make bench-robustness`, sustained
-  vowels) compared against their existing baselines with no failures;
-  `bench-gold` kept its two shimmer warnings, which do not depend on formants.
-  Those baselines were not re-blessed.
+### Uncited-but-tested thresholds
 
-`benchmarks/baselines/deltas/sustained-vowel-corridor-on-v1-bless.md` has the
-per-entry tables. Corridor-on formants carry method versions
-`formants.formant_dispersion_hz` and `formants.vtl_cm` `"2"` and
-`formants.f1_median` to `f3_median` `"3"`, so results from before the fix are
-marked as a method change rather than compared as continuous.
+Some detector thresholds are tuned operating points with no literature source. They
+are documented where they are defined and covered by tests: the sibilant detector's
+high-band ratio, relative-dB, zero-crossing, segment-duration, segment-gap and
+centre-of-gravity floors (`engine/sibilants.py`); the realtime analysis windows and
+adaptive noise-floor gate (`realtime/analyzer.py`); the formant-ceiling search's
+plausibility bands and identity-continuity weight and tolerance
+(`engine/formant_analysis.py`: `PLAUSIBLE_*`, `FORMANT_IDENTITY_WEIGHT`,
+`FORMANT_IDENTITY_TOLERANCE_RATIO`); and the clipping-warning fraction
+(`engine/quality.py`: `CLIPPING_WARNING_FRACTION`).
+
+### Deferred
+
+- Rated listener-study or partner-corpus work for perceived-gender perception.
+- Accent and speaker-diversity sweeps such as VCTK or L2-ARCTIC.
+- Real-device, real-room, microphone and codec corpora with license-clean
+  redistribution.
+- External anchors for sibilant metrics.
+- More natural-speech pitch and formant anchors, and voice-quality anchors beyond PVQD.
+- Phone and vowel alignment beyond English.
