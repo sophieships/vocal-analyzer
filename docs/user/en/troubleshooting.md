@@ -6,157 +6,94 @@ category: reference
 
 # Troubleshooting
 
-What to do when a recording produces surprising numbers, a stuck
-analysis, or an unavailable tile.
+Find the message you see, or the symptom, and what to do about it.
 
-## The pitch value looks extreme
+## An upload is refused
 
-- **Far too low** (below ~50 Hz): the pitch tracker is probably
-  picking up creak or noise. Check the **pitch floor** setting (a
-  command-line option in the installed app; see
-  [Configuration](/docs/configuration)) — the default 75 Hz is usually fine; drop to 60 Hz if you know you have
-  regular creak frames you want to keep, or raise it to 90 Hz to
-  reject creak outright.
-- **Far too high** (above ~600 Hz): likely an octave-jump error,
-  where the tracker locks onto the first harmonic instead of the
-  fundamental. Check whether the recording includes falsetto or very
-  high-pitched content; if so, raise the pitch ceiling. If not,
-  re-record — octave errors usually mean the signal has strong
-  harmonic energy without a clear fundamental.
+| Message | What to do |
+|---|---|
+| **Unsupported format. Use WAV, MP3, or AIFF.** | Convert the file first. Phone voice-memo apps often save `.m4a`, which the app doesn't read. See [Accepted files](/docs/recording#accepted-files). |
+| **This recording is … long. The browser analyzes up to 2 minutes of audio.** | The browser version offers to analyze the first 2 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
+| **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
+| **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |
 
-See [Pitch](/docs/pitch) for how the two-pass adaptive extraction
-actually works.
+## An analysis fails or a report won't open
 
-## A tile says "unavailable"
+Studio's status line, under the top rail, says what went wrong, with **Retry** when retrying can help. The recording is kept, and a failed analysis waits in the library under **Needs attention**.
 
-Studio hides the value and shows a reason. Common causes:
+| Message | What to do |
+|---|---|
+| **The analysis engine could not be downloaded or started. Check the connection, then retry.** | The browser version downloads the analysis runtime once. Connect to the internet and press **Retry**. |
+| **The analysis was interrupted. …** or **Analysis cancelled. …** | Press **Retry**. In the browser version, keep the tab open until the analysis finishes. |
+| **This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.** | Play the file to check it has speech in it, then upload it again or record a new take. |
+| **This recording needs more memory than the browser allows. Trim it or split it into shorter recordings.** | Close other tabs, then upload a shorter recording. |
+| **This browser cannot run the analysis engine. Use a current version of Chrome, Firefox or Safari.** | Update the browser or switch to one of those. |
+| **This page is out of date. Reload it, then retry the analysis.** | The page and the analysis runtime belong to different versions of the app, for example after an update in another tab. Reload the page. |
+| **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
+| **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
+| **This report is not open. Showing a saved report needs the analysis runtime, which this browser has not downloaded.** | Press **Ask again** and accept the download. |
+| **The analysis failed. The recording is saved, so you can retry the analysis.** | Press **Retry**. If it fails again, see [If you report a bug](#if-you-report-a-bug). |
 
-- **`sample_rate_below_16khz`** — record at 16 kHz or higher. See
-  [Record a good sample](/docs/recording).
-- **`insufficient_usable_formants`** — the recording is too short or
-  too unvoiced to aggregate stable formants. Record 3–30 seconds of
-  connected speech.
-- **`voice_quality_extraction_failed`** — an internal error in the
-  voice-quality pipeline. Rare; see the job-status error text in
-  Studio.
-- **`sibilant_analysis_disabled`** — turned off in settings.
-- **`model_not_installed`** — the browser version does not include
-  speaker similarity yet.
-- **`onnxruntime_not_available`** (installed app) — install the neural
-  extra: `uv sync --extra neural`.
-- **`model_not_downloaded`** (installed app) — the WeSpeaker model file
-  has not been fetched. See `docs/neural/wespeaker.md` in the repository.
+In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row under **Needs attention** then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.
 
-## A tile says "low confidence"
+## Recordings or results are missing
 
-The value still renders, with a reason. Treat it as informational —
-the metric is usable but less reliable than usual. Common reasons:
+In the browser version, recordings are kept in this browser, for this web address only. If the library is empty, check that you opened the same address in the same browser, outside a private window. [How it can be lost](/docs/your-data#how-it-can-be-lost) lists what deletes the data and how a backup brings it back.
 
-- **`high_f0_suppression`** — F0 above 175 Hz; voice-quality metrics
-  fall back from the raw rung to the corrected rungs.
-- **`low_snr`** — SNR below 30 dB; HNR and voice-quality metrics are
-  the most affected. See the SNR warning tile for a full explanation.
-- **`correction_failed`** — voice-quality correction could not
-  complete; ladder fell back a rung.
-- **`perturbation_unavailable`** — local jitter/shimmer could not be
-  computed for this recording; other voice-quality fields may still
-  render normally.
+- **This browser window does not allow Vocal Analyzer to save files. …** Open the app in a normal window, not a private one.
+- **Storage is full. Export recordings, then delete recordings or downloaded models to free space.** Use **Export backup** in Settings first, then delete what you no longer need.
 
-## The analysis is stuck
+## Studio shows a Recording quality note
 
-- **Status has not changed for a while.** Studio shows the
-  current stage. In the browser version, the first analysis waits for
-  the analysis software to download, and the analysis stops if you close
-  the tab (the recording is kept; use **Retry**). In the installed app,
-  Whisper transcription is the slowest step on CPU — a multi-minute
-  recording can take 5–10 minutes with the `medium` Whisper model.
-- **Status is stuck for more than 30 minutes (installed app).** The
-  server marks stuck jobs as **error** at 30 minutes with a message
-  suggesting a shorter recording or a smaller Whisper model. If you
-  hit this, pick `tiny` or `base` and retry.
-- **Status shows "error" immediately.** The recording failed to
-  load. Most likely the file is corrupt, unsupported, or zero-length.
+Each line under **Recording quality** names a problem with the recording, and [Recording quality](/docs/first-result#recording-quality) says which numbers it affects. What to do:
 
-## Live microphone preview will not start
+- **Recording appears noisy**: record in a quieter room, closer to the microphone. See [Room and noise](/docs/recording#room-and-noise).
+- **Sample rate is below 16 kHz**: record or export at 16 kHz or higher. Video-call and phone-call audio is often lower.
+- **Recording appears clipped**: lower the input level or move back from the microphone. See [Level](/docs/recording#level).
+- **High pitch makes formant tracking less accurate**: nothing to fix. Read resonance as approximate.
 
-- **The browser asks for permission every time.** Allow microphone
-  access for the exact address you are using. In the installed app, if
-  you switch between `localhost` and `127.0.0.1`, the browser treats
-  them as different sites.
-- **Permission was denied.** Re-enable microphone access in browser
-  site settings, then reload the page and press **Start** on Practice
-  again.
-- **No microphone was found.** Check the operating-system input device,
-  then restart the browser if a newly attached USB interface does not
-  appear.
-- **AudioWorklet or WebSocket is unsupported.** Use a current desktop
-  browser. Live recording depends on AudioWorklet, and the installed app
-  also on WebSocket; uploading still works without them.
-- **The realtime connection closes during Stop (installed app).** The
-  take may still have been saved. Check Home before recording the same
-  take again.
+## A number is missing
 
-See [Practise](/docs/practice#microphone-messages) for every microphone
-message and why live numbers differ from the saved analysis.
+- **Listed under Not measured.** The row gives the reason. A better recording doesn't bring these back; see [Not measured](/docs/first-result#not-measured).
+- **No resonance, Voice quality H1* or sibilant cells.** The sample rate is below 16 kHz, and the **Recording quality** note says so.
+- **No sibilant cells at a normal sample rate.** No /s/ or /z/ sounds were found, or **Sibilant analysis** is **Off** in Settings → **Analysis defaults**.
+- **No vowel charts.** **Formant mode** is **Whole recording**, or the analysis did not find enough different vowels. Read a longer passage with varied words.
+- **No Transcript.** Transcripts exist only in the installed app with transcription installed.
 
-## Live preview feels delayed or drops packets
+## Pitch looks an octave off
 
-The app drops stale live packets rather than letting memory grow without
-bound. If the Status tile reports dropped packets or the display lags:
+If **Median F0** is about half or double what you expect, the pitch tracker locked onto the wrong octave. Creak, falsetto and noisy recordings make this more likely; see [Pitch](/docs/pitch#when-its-unreliable). Record again in your usual voice. If it still happens, set **Pitch range** in Settings → **Analysis defaults** to a range that covers your whole voice, then press **Re-analyze**. A custom range is used exactly, so pitch outside it is not found.
 
-- close other CPU-heavy apps;
-- keep takes short while testing microphone placement;
-- in the installed app, prefer running the browser and server on the
-  same machine;
-- use upload mode for canonical analysis when the live preview is under
-  load.
+## Numbers jump between takes
 
-Dropped live packets are a preview-quality warning. A stopped final
-report is produced from the recorded WAV through the normal batch
-pipeline.
+Some variation between takes is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). A **Method changed** cell in **Compare · A / B** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
 
-## The numbers jump between takes
+## Practice won't start or stops
 
-Most variability across short, back-to-back takes is real — voice is
-variable. But systematic, large jumps usually point to one of:
+[Microphone messages](/docs/practice#microphone-messages) covers permission, a missing microphone and interruptions. Other messages:
 
-- **Different recording conditions** — mic, distance, room, input
-  gain. See [Record a good sample](/docs/recording).
-- **Different formant mode** between sessions — whole vs per-vowel
-  aggregation are not the same value. See
-  [Resonance](/docs/resonance#whole-recording-and-per-vowel).
-- **A warning fired on one session and not the other** — check the
-  warning tile row.
+- **Could not start the microphone.** or **Microphone error.** Reload the page and press **Start** again. If it repeats, restart the browser.
+- **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
+- **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
+- **Final analysis did not finish. Check History before recording again.** Open Studio's library; the take may have been saved and be waiting there.
+- **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
+- **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
 
-## Nothing is rendering
+## If you report a bug
 
-- **Spectrum bars empty:** the analysis did not produce valid pitch
-  or dispersion values. Check for "unavailable" confidence and the
-  reason codes listed above.
-- **Vowel space / per-vowel cards hidden:** vowel detection did not
-  find vowels of enough distinct classes, often because the recording is
-  short, quiet or has little varied speech. These cards hide silently when empty rather
-  than showing a placeholder.
-- **Studio library empty:** in the browser version, check that you
-  opened the same web address as before (storage belongs to one
-  address), that you are not in a private window, and that the site's
-  data was not cleared; the app shows an error when the browser does not
-  allow it to store data. In the installed app, the local storage layer
-  may not be writable; check disk permissions on the platform-data
-  directory. See [Keep your data](/docs/your-data#how-it-can-be-lost) for the
-  browser version and [Storage and privacy](/docs/storage-privacy) for the
-  installed app.
+Tell the person who shared the app with you, and include:
 
-## How to file a useful report
+- the exact message, or a screenshot of Studio showing it;
+- whether you use the browser version or the installed app, and which browser and device;
+- how the recording was made: microphone, file format, length;
+- the reason code for the message, if the table below lists it.
 
-When something looks wrong and you want to report it:
-
-- Note the **recording conditions** (mic, sample rate, duration).
-- Screenshot Studio including the warning row and confidence
-  badges.
-- Copy the **reason codes** that appear on unavailable / low-
-  confidence tiles.
-- Mention which **formant mode** and **goal profile** were active.
-
-That set of information is usually enough to reproduce or
-disambiguate a surprising result.
+| On screen | Reason code |
+|---|---|
+| **Recording appears noisy** | `low_snr` |
+| **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
+| **Recording appears clipped** | `clipping_detected` |
+| **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
+| **PVQD perception — model needs retraining for the current voice-quality methods** | `incompatible_model` |
+| **Speaker similarity — not part of the browser version yet** | `model_not_installed` |
+| **Analysis stalled after 30 minutes …** | `job_not_complete` |
