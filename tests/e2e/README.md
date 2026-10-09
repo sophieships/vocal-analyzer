@@ -76,6 +76,10 @@ idle and while a take runs, one button starts and stops the take, the exercise p
 while it runs and returns on Stop, and blind mode hides the trace. The take runs on the stand-in
 Pyodide loader and a fake microphone, so WebKit skips it.
 
+`help-link.spec.mjs` follows the rail's Help link from Home, Studio, Practice and Settings at
+desktop and phone width. Its release carries the browser help pages that global-setup builds,
+so the page that opens has the docs layout.
+
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
 which jsdom does not compute.
 
