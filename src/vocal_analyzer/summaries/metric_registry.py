@@ -87,8 +87,9 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
     "pitch_range": MetricFamily.PITCH,
     "pitch_dynamism_quotient": MetricFamily.PITCH,
     "percentage_voiced": MetricFamily.PITCH,
-    # Resonance (formant_dispersion is the canonical default — see §4 of the
-    # integration plan; VTL is the same information in cm; F1-F4 are inputs).
+    # Resonance (formant_dispersion is the canonical default — see
+    # docs/design/presentation-policy.md; VTL is the same information in cm;
+    # F1-F4 are inputs).
     "formant_dispersion": MetricFamily.RESONANCE,
     "vtl_cm": MetricFamily.RESONANCE,
     "f1_median": MetricFamily.RESONANCE,
@@ -116,7 +117,7 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
 }
 
 # The one canonical default field per family. Resonance = formant_dispersion is
-# LOCKED (integration plan §4); the others are the lead readout for each
+# LOCKED (docs/design/presentation-policy.md); the others are the lead readout for each
 # patch-bay and are reversible if a surface needs a different default.
 _FAMILY_DEFAULT_KEYS: Final[dict[MetricFamily, str]] = {
     MetricFamily.PITCH: "f0",
