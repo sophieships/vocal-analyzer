@@ -24,6 +24,7 @@ sections:
       - goal
       - practice
       - progress
+      - your-data
 
   - label: Background
     category: explanation
@@ -45,8 +46,6 @@ sections:
   - label: Using the app
     category: how-to
     pages:
-      - home
-      - settings
       - configuration
       - storage-privacy
 

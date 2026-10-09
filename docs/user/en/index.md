@@ -39,7 +39,7 @@ The browser version can be added to your home screen and opens in its own window
 - **iPhone and iPad (Safari):** open the app's page, tap **Share**, then **Add to Home Screen**.
 - **Android (Chrome):** open the app's page, open the menu (⋮), then choose **Add to Home screen** or **Install app**.
 
-Your recordings are stored on the phone, not synced between devices. Use **Export backup** before you change phones or browsers; see [Storage and privacy](/docs/storage-privacy#storage-belongs-to-one-web-address).
+Your recordings are stored on the phone, not synced between devices. Use **Export backup** before you change phones or browsers; see [Keep your data](/docs/your-data#move-to-a-new-phone-or-browser).
 
 ## Where to go next
 

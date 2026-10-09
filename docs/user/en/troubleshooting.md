@@ -146,7 +146,9 @@ variable. But systematic, large jumps usually point to one of:
   data was not cleared; the app shows an error when the browser does not
   allow it to store data. In the installed app, the local storage layer
   may not be writable; check disk permissions on the platform-data
-  directory. See [Storage and privacy](/docs/storage-privacy).
+  directory. See [Keep your data](/docs/your-data#how-it-can-be-lost) for the
+  browser version and [Storage and privacy](/docs/storage-privacy) for the
+  installed app.
 
 ## How to file a useful report
 

@@ -1,0 +1,52 @@
+---
+title: Keep your data
+slug: your-data
+category: how-to
+---
+
+# Keep your data
+
+This page is about the browser version. The installed app keeps everything in a folder on the computer that runs it; see [Storage and privacy](/docs/storage-privacy).
+
+## Where it lives
+
+Your recordings, results, settings, goal and practice records are stored in this browser, for the web address you opened the app from. There is no account and no copy on a server. Analysis runs in the browser, and the page is not allowed to connect to any address other than the one it came from, so nothing you record is sent anywhere.
+
+Because the data belongs to one browser and one web address, it doesn't appear in another browser, another browser profile, on another device or at a different address for the app. Nothing is synced between your devices.
+
+## How it can be lost
+
+The browser can delete your data:
+
+- when you clear the site's data, or the browsing history and cookies that include it;
+- when a private or incognito window closes. Some browsers don't let the app store anything in a private window; it then says **This browser window does not allow Vocal Analyzer to save files.**;
+- when the device runs low on space and the storage is not persistent.
+
+The app asks the browser to keep its storage persistent each time you save a recording. Settings → **Storage on this device** shows how much space the app uses and whether storage is persistent, with **Keep storage persistent** to ask again. Even persistent storage is deleted when you clear the site's data.
+
+A backup file is the only copy of your data outside this browser.
+
+## Back up
+
+Settings → **Storage on this device** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. It doesn't include the analysis runtime, which the app downloads again when it needs it.
+
+Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice, so treat it as private. The backup is the only way to save data out of the browser version; there is no download for a single recording.
+
+## Move to a new phone or browser
+
+1. On the old device, choose **Export backup**.
+2. Copy the `.vab` file to the new device.
+3. On the new device, open the app at the same web address, go to Settings → **Storage on this device** and choose **Import backup**, then pick the file.
+
+Import adds the recordings that aren't already on the device. It never replaces data saved there, and it skips recordings you deleted on that device. Preferences, settings and practice records from the backup are added only where the device has none. A backup can be up to 2 GiB.
+
+## Delete
+
+- **One recording:** the × beside it in Studio's library, or the delete control on its row on Home. Deleting removes its analysis and audio.
+- **A practice entry:** the delete control on its row in Home's **Recordings**.
+- **The analysis runtime:** remove it under **Downloaded packages** in Settings to free space; the app downloads it again for your next analysis.
+- **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
+
+If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in Studio; **Delete files** removes them.
+
+When storage is full, the app says **Storage is full. Export recordings, then delete recordings or downloaded models to free space.**

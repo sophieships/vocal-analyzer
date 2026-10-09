@@ -79,7 +79,8 @@ No. Analysis runs on your own device in both versions.
   persist under your local platform-data directory. No network calls
   leave your machine during analysis.
 
-See [Storage and privacy](/docs/storage-privacy).
+See [Keep your data](/docs/your-data) for the browser version and
+[Storage and privacy](/docs/storage-privacy) for the installed app.
 
 ### Does this tool know what gender I am?
 
