@@ -6,99 +6,40 @@ category: reference
 
 # FAQ
 
-### Why does my pitch look feminine but my formants look masculine (or vice versa)?
+### Why is my pitch in one band and my resonance in another?
 
-Because pitch and resonance are **independent cues**. F0 is
-controlled mostly by how tense and thick your vocal folds are;
-formant frequencies come from the shape and length of your vocal
-tract. You can shift one without shifting the other. In the perception
-literature, this combination places the voice in the overlap zone
-where listener agreement is lower. That is acoustically normal, not
-a bug. See [What listeners respond to](/docs/limits#what-listeners-respond-to).
+Pitch and resonance are produced separately: pitch by the vocal folds, resonance by the length and shape of the throat and mouth. You can change one without the other, so it is common for them to sit in different bands. Neither band decides how you are heard; see [What listeners respond to](/docs/limits#what-listeners-respond-to).
 
-### Why are my numbers different from another voice-analysis tool?
+### How often should I record?
 
-Several reasons, usually in combination:
+Record a comparison reading at a regular interval, for example once a week, with the same passage and setup each time. Single takes vary for reasons unrelated to training, so look at the direction over several weeks. See [Track progress](/docs/progress).
 
-- **Different aggregation.** Whole-recording median vs per-vowel mean
-  vs long-term average will all differ on the same audio.
-- **Different algorithms.** Pitch extraction (autocorrelation vs
-  YIN-style), formant extraction (Burg LPC vs peak-picking), and
-  voice-quality corrections (Iseli-Alwan vs uncorrected) all give
-  different numbers.
-- **Different band definitions.** Each tool picks different
-  boundaries from different source studies.
-- **Different pre-processing.** Some tools apply pre-emphasis,
-  high-pass filters, or normalisation; Vocal Analyzer does not
-  by default.
+### Why did a number change after an update?
 
-None of this means one tool is "right" and the other is "wrong".
-Voice analysis is a field with many valid choices; compare numbers
-against themselves (this tool, across sessions) rather than against
-another tool's numbers directly.
+An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare · A / B** shows **Method changed** instead of a difference, and Home's chart breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
 
-### Does recording quality really matter that much?
+### Why do other tools give different numbers?
 
-Yes for voice quality, HNR, and sibilants — noticeably. Low SNR and
-low sample rate are the biggest offenders; see
-[Record a good sample](/docs/recording) and [Recording quality](/docs/first-result#recording-quality).
-Pitch is the most robust metric under degraded conditions, which is
-why the SNR warning explicitly calls pitch out as "usually the most
-robust metric".
+Each tool makes its own choices: how it finds pitch and formants, which parts of the recording it averages over (every voiced moment, selected vowels, or a long-term spectrum), and which studies its bands come from. The same recording can therefore give different numbers in two tools, and neither is wrong. Compare this app's numbers with its own earlier numbers, not with another tool's.
 
-### What is a realistic target?
+### Why is there no loudness number?
 
-Vocal Analyzer deliberately does not prescribe target values. The
-reference bands exist so you can see where a recording lands; they
-are not "scores to achieve". Two reasons for this framing:
+The app measures the recording's level but doesn't show it. The level of a recording depends on the microphone, its gain setting and your distance from it as much as on your voice: moving twice as far from the microphone lowers it by about 6 dB. Without a calibrated microphone, the level says nothing about how loud you spoke and can't be compared between recordings. The noise check behind **Recording appears noisy** is a separate calculation within one recording.
 
-1. Published bands are descriptive, not prescriptive — they describe
-   what listeners heard in specific corpora, not what listeners
-   "should hear" for any given speaker.
-2. Targets without context mislead. A pitch of 200 Hz in a pressed,
-   hyperarticulated voice lands very differently from 200 Hz in a
-   natural connected speech recording. A voice teacher is the right
-   partner for turning "where does my voice land?" into "what do I
-   practice?".
+### Will hormones change my voice?
 
-### Can I compare across sessions?
+Testosterone lowers pitch over months. In one study, average pitch fell at 3, 6 and 12 months of treatment, with large differences between people ([Nygren 2016](/docs/sources#nygren-2016)). A meta-analysis of 19 studies found that after one year of testosterone, 21% of participants (95% CI 5–43%) had not reached the cisgender male norm of a pitch at or below 131 Hz; 21% reported that their voice did not fully match their gender, and 16% were not fully satisfied with it ([Ziegler 2018](/docs/sources#ziegler-2018)).
 
-Yes, when both were recorded the same way: same passage, same setup, same
-kind of speech and the same file format. See [Track progress](/docs/progress).
+Oestrogen has not been associated with measurable voice changes ([Coleman 2022](/docs/sources#coleman-2022), chapter 14), and hormone treatment for trans women does not affect the voice ([Leyns 2021](/docs/sources#leyns-2021)). Feminizing hormones alone won't raise your pitch or change your resonance.
 
 ### Is my audio uploaded anywhere?
 
-No. Analysis runs on your own device in both versions.
+No. In the browser version, analysis runs in your browser and recordings stay in its storage; the app downloads its analysis runtime once but never sends your recordings. In the installed app, analysis runs on the computer that runs the server; the first time you use transcription, it downloads the speech-recognition model. See [Keep your data](/docs/your-data).
 
-- **In the browser version**, the analysis runs inside your browser, and
-  recordings and results are stored in that browser's storage for the
-  site. The app downloads its own software from the site but does not
-  send your recordings, results or settings to it.
-- **In the installed app**, the web UI runs on your machine (`make up` or
-  `make dev-serve`); uploads go to a local temporary directory; sessions
-  persist under your local platform-data directory. No network calls
-  leave your machine during analysis.
+### Does the app know my gender?
 
-See [Keep your data](/docs/your-data) for the browser version and
-[Storage and privacy](/docs/storage-privacy) for the installed app.
+No. It measures sound. It doesn't infer anyone's gender or identity, and the bands describe averages of other people's voices, not a judgement of yours. See [What it isn't](/docs/#what-it-isnt).
 
-### Does this tool know what gender I am?
+### Can I use it for languages other than English?
 
-No. It measures acoustic cues that correlate with listener judgement
-of perceived gender in English-speaking adult corpora. It does not
-infer, predict, or determine anyone's gender, identity, or
-self-perception. See
-[Start here](/docs/#what-it-isnt).
-
-### Can I use this for languages other than English?
-
-You can, but with caveats:
-
-- Pitch (F0) measurement is language-agnostic — semitones are
-  semitones. The **bands** are calibrated against English adult
-  speech, so they may not overlay cleanly for other languages.
-- Formant measurement is language-agnostic, but the **per-vowel**
-  aggregation uses an English vowel class set.
-- Tonal languages will have F0 dynamics the tool is not designed for
-  — the statistics still compute, but the perceptual framing does
-  not fit tonal systems.
+Pitch and formants are measured the same way in any language. The bands and the vowel classes come from English speakers, and in tonal languages pitch also distinguishes words, so the pitch bands and **Expressiveness** don't carry the same meaning. See [Other languages](/docs/limits#other-languages).

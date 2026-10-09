@@ -5,10 +5,8 @@
 # suite (tests/test_web/test_docs_nav.py) verifies that every file in
 # docs/user/en/ is referenced here and every entry resolves to a real file.
 #
-# Sections are ordered top-to-bottom in the sidebar. Pages inside a section
-# render in the order listed. The Diátaxis-adapted information architecture
-# goes tutorial → explanation → reference → how-to → further reading, with
-# reference helpers (glossary, FAQ, troubleshooting) landing at the end.
+# Sections are ordered top-to-bottom in the sidebar, by the questions a
+# learner asks; pages inside a section render in the order listed.
 
 sections:
   - label: Start here
@@ -35,10 +33,22 @@ sections:
       - quality
       - spectral
 
+  - label: When something looks wrong
+    category: reference
+    pages:
+      - troubleshooting
+      - faq
+      - glossary
+
+  - label: Reference
+    category: reference
+    pages:
+      - sources
+      - whats-new
+
   - label: Metric reference
     category: reference
     pages:
-      - intensity
       - speaker-similarity
 
   - label: Using the app
@@ -51,20 +61,3 @@ sections:
     category: explanation
     pages:
       - alignment
-
-  - label: Reference helpers
-    category: reference
-    pages:
-      - glossary
-      - faq
-      - troubleshooting
-
-  - label: Further reading
-    category: further-reading
-    pages:
-      - further-reading
-
-  - label: Reference
-    category: reference
-    pages:
-      - sources

@@ -1,136 +1,53 @@
-# User Docs Style Guide
+# User docs style guide
 
-This guide governs the user-facing docs site under `docs/user/en/*.md`. It
-is separate from the developer-facing docs under `docs/design/` and
-`docs/ARCHITECTURE.md` — those stay technical, this site stays approachable.
+Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
+`docs/ARCHITECTURE.md` or `docs/design/`.
 
-## Audience
+## Content
 
-Voice-training learners and curious users, not clinicians, teachers, or
-developers. Assume:
+1. **One reader per page.** Learner pages contain no repo paths, Python names, API routes,
+   `make` or `uv` commands, reason codes or algorithm names the reader doesn't need.
+   Installed-app pages (`versions: installed`) may give commands. Reason codes appear only
+   in Troubleshooting's "If you report a bug" section.
+2. **State each fact once.** Each limit has one home page; elsewhere, one sentence and a
+   link to it. The general framing (bands are references, not verdicts) lives on
+   *What the numbers can and can't tell you*.
+3. **Use the app's words.** Name every cell, button and message in bold, exactly as the app
+   renders it. Check the string in the code before quoting it.
+4. **Don't repeat the screen.** Skip label lists, status strings, colours and button tours.
+   Explain what a number means, why it changed and what to do next.
+5. **Methods in one plain sentence**, such as "Searches several formant ceilings and keeps
+   the steadiest tracks." The exact procedure goes in `docs/design/`.
+6. **Edit in place.** When behaviour changes, rewrite the sentence that describes it. Record
+   the change on *What's new*, not in a paragraph added to the page.
+7. **Cite only checked sources**, inline as `([Author Year](/docs/sources#anchor))`. Every
+   work is listed once, on *Sources*; pages have no reference lists.
+8. **Metric pages** have **In brief** (three bullets: what it measures, what moves it, what
+   it can't tell you), **What you see** (cells by on-screen label), **Reference bands**
+   (only where the app draws them) and **When it's unreliable**.
 
-- Basic English reading ability; no acoustics jargon without a definition.
-- No Python or command-line background.
-- Interest in "what does this number mean for my voice?", not
-  "which flag to pass to which function."
+## Voice
 
-## Heading levels
+- Descriptive about measurements: say what a number measures and how it relates to
+  perception, not what the reader should do about it. Suggestions are allowed for
+  practice: how to record, which exercise to try, what to do about a message.
+- Plain, literal sentences. No metaphor, flourish, "simply" or marketing.
+- Follow the spelling of the existing pages, and the app's spelling of its own words.
+- Stay within the page's length budget; shorter is better.
 
-- Every page has exactly one `# H1`, matching the `title` frontmatter field.
-- Subsections use `## H2`; deeper nesting (`### H3`, `#### H4`) is fine but
-  avoid going past H4.
-- Do not use bare bold lines as pseudo-headings; use a real heading so
-  the sidebar / anchor machinery can find the section.
+## Mechanics
 
-## Frontmatter
-
-Each page must include a YAML-style frontmatter block:
-
-```
----
-title: Short, sentence case
-slug: kebab-case-slug
-category: one of getting-started | explanation | reference | how-to | further-reading
-versions: all | installed   (optional, default all)
----
-```
-
-- `slug` drives the URL (`/docs/<slug>`) and must match the file stem.
-- `category` seeds the sidebar grouping (see `_nav.yml`).
-- `versions: installed` marks a page that applies only to the installed app. The browser
-  build (`scripts/build_docs.py --version browser`) leaves it out of the site and the
-  sidebar, and fails if a page it keeps links to it.
-
-## Voice and tone
-
-- Descriptive, never prescriptive. We explain what a number measures and
-  how it relates to perception, not what the user "should" do with it.
-- Avoid coaching language ("try to", "aim for") in reference pages. The
-  goal profiles page is the single place where targets are discussed.
-- Use second person sparingly and only when it is clearly more natural
-  than a generic phrasing.
-
-## Citation format
-
-Cite inline as `(Author YEAR)` or `(Author1 & Author2 YEAR)`. Each page
-that cites anything ends with a level-2 `## References` section listing
-the full references in plain text. Links to DOIs or publisher pages are
-encouraged but not required.
-
-## Metric-bands tables
-
-Reference pages for classified metrics (pitch, resonance) render band
-values from Python so the docs can never drift from the runtime. Use this
-table shape:
-
-```
-| Band        | Low    | High   |
-|-------------|--------|--------|
-| Masculine   | {{ masculine_low }} | {{ masculine_high }} |
-| Androgynous | {{ androgynous_low }} | {{ androgynous_high }} |
-| Feminine    | {{ feminine_low }} | {{ feminine_high }} |
-```
-
-The template engine (commit 4) substitutes the bracketed values from
-`models/ranges.py`. Never inline the raw numbers by hand.
-
-## Callouts
-
-Use blockquote callouts for notes, caveats, and warnings:
-
-```
-> **Note:** Extra context that is useful but not critical.
-
-> **Caveat:** A limitation or assumption the reader must know.
-
-> **Warning:** Something the reader might do that would give misleading
-> results.
-```
-
-These render with the blockquote tint defined in the docs layout.
-
-## File naming and IA
-
-Files live flat under `docs/user/en/`. No subdirectories inside the
-content tree — the sidebar structure is driven entirely by `_nav.yml`,
-not filesystem layout. This keeps i18n ports simple: `docs/user/<lang>/`
-mirrors the English tree exactly.
-
-File names use kebab case and match the slug (`first-result.md`
-serves at `/docs/first-result`).
-
-Edit Markdown sources under `docs/user/en/` and rebuild with `make docs`.
-`src/vocal_analyzer/web/docs/` is generated output and should not be edited directly.
-
-## Internal links
-
-Link to other pages by slug: `[pitch reference](/docs/pitch)`. Every `##`, `###`
-and `####` heading gets an id made from its text: lowercased, punctuation removed,
-spaces turned into hyphens. `(/docs/pitch#algorithm)` lands on the `## Algorithm`
-heading, and `### Pitch dynamism quotient (PDQ)` becomes
-`#pitch-dynamism-quotient-pdq`. A second heading with the same text on one page gets
-`-2`, a third `-3`. Renaming a heading changes its id; the docs link test
-(`tests/test_web/test_docs_content.py`) fails for any link it breaks, including links
-in `docs_registry.py` and the app.
-
-Do not link to the on-disk Markdown paths — readers only see the rendered
-site, and those links would break under the `/docs/<slug>` URL shape.
-
-## Length and density
-
-Reference pages are skimmable, not read linearly. Aim for:
-
-- A one-paragraph lead that states what the metric measures and why it
-  matters for perception.
-- A table of the reference bands when applicable.
-- A short "Algorithm" section that links into deeper developer docs for
-  people who want the exact implementation.
-- A short "Caveats" section listing measurement conditions that degrade
-  the metric.
-
-Tutorial pages (getting started, first analysis) can run longer — they
-are read end to end.
-
-Wheel builds (including the Docker image) render this tree automatically through
-the Hatch build hook. Runtime docs are read as package resources. Run `make docs`
-after editing Markdown in an existing development environment.
+- Pages live flat in `docs/user/en/`, named `<slug>.md`, with front matter `title`, `slug`,
+  `category` (`getting-started`, `how-to`, `explanation` or `reference`) and optionally
+  `versions: installed`. The browser build leaves installed pages out and fails if a
+  browser page links to one.
+- Each page has one `# H1` matching its title. `##`–`####` headings get ids from their text
+  (`## Median F0` → `#median-f0`); renaming a heading changes its id.
+- Link by slug: `[Pitch](/docs/pitch#median-f0)`. The docs tests fail on any `/docs/` link
+  in pages, `docs_registry.py`, the catalog or the app that doesn't land on a page and
+  heading.
+- Adding or removing a page updates `_nav.yml` and, for metric pages,
+  `src/vocal_analyzer/web/docs_registry.py` and the regenerated catalog, in the same commit.
+- Band values are template variables (`{{ pitch_feminine_low }}` and so on) filled from
+  `models/ranges.py` by `scripts/build_docs.py`. Never type a band number.
+- Edit the Markdown and run `make docs`; `src/vocal_analyzer/web/docs/` is generated.

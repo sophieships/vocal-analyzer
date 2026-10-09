@@ -1,0 +1,37 @@
+---
+title: What's new
+slug: whats-new
+category: reference
+---
+
+# What's new
+
+Changes that affect what you see or what you can compare, newest first.
+
+## October 2026
+
+- The user guide is rewritten around the questions people ask, with every cited study checked and listed on [Sources](/docs/sources).
+- Studio shows a **Recording quality** note under the key numbers when a recording is noisy, clipped or below 16 kHz, or when a high pitch makes resonance approximate.
+- **PVQD perception** is listed under **Not measured** with its reason, instead of disappearing.
+
+## September 2026
+
+- **The browser version.** The app runs in a web page: analysis happens in your browser, after a one-time download of the analysis runtime, and recordings stay in that browser. Settings has **Export backup** and **Import backup**, and shows how much storage the app uses.
+- The browser version analyzes up to 2 minutes of a recording and offers to keep the first 2 minutes of a longer one. Practice takes stop at 2 minutes.
+- A live take interrupted by a closed or crashed tab is offered back the next time you open the app.
+- Opening a saved report asks before it downloads the analysis runtime.
+- **Resonance changed.** The formant ceiling search now rejects formant tracks that can't be right, such as one that skipped a formant. Some recordings get different resonance numbers. Takes analyzed before and after are marked: Home's chart reads **Resonance measurement corrected** and Compare shows **Method changed**. **Re-analyze** an older take to compare it.
+- Sibilant numbers and per-vowel formants can differ slightly from earlier takes, after a fix that makes them identical on every computer and in the browser.
+- Each saved result records which version of each measurement method produced it, and Compare and Home's chart mark only the numbers whose method changed.
+- Studio says **at the edge of your target band** when your pitch or expressiveness is too close to a band edge to place on either side.
+- **Pitch range**, **Formant mode** and **Sibilant analysis** moved to Settings → **Analysis defaults**.
+- On phones, Studio's library and report are separate pages, and Practice shows the gauge first with one Start/Stop button.
+- Practice no longer draws a target band on live resonance, because the live estimate reads higher than the saved analysis.
+- Practice's **Save and analyze** shows whether the saved take's analysis is still running.
+- **PVQD perception** is no longer computed for new recordings until its model is retrained for the current voice-quality measurements.
+
+## July 2026
+
+- **Compare · A / B** can draw both takes' contours on one timeline.
+- Expressiveness has a target band that you can edit in Settings.
+- A failed analysis stays in the library under **Needs attention**, where you can retry or delete it.
