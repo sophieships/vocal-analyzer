@@ -195,17 +195,24 @@ class _RailLinks(HTMLParser):
             self._in_header = False
 
 
-def test_rail_help_link_opens_the_user_guide(client: TestClient) -> None:
+def test_rail_help_link_opens_the_user_guide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The app's Help link lands on the docs index the installed server serves.
 
     The browser build's Help link is followed end to end in
     tests/e2e/help-link.spec.mjs; the installed build serves the same app page.
     """
+    from scripts import build_docs
+
+    build_root = tmp_path / "en"
+    build_docs.build(build_root=build_root)
+    monkeypatch.setattr(docs_router_module, "DOCS_BUILD_DIR", build_root)
     rail = _RailLinks()
     rail.feed(APP_PAGE.read_text(encoding="utf-8"))
     (help_link,) = [link for link in rail.links if link.get("aria-label") == "Help"]
     assert "hidden" not in (help_link.get("class") or "").split()
 
-    response = client.get(help_link["href"] or "")
+    response = TestClient(create_app()).get(help_link["href"] or "")
     assert response.status_code == 200
     assert 'class="docs-sidebar"' in response.text
