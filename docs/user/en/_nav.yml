@@ -61,3 +61,8 @@ sections:
     category: explanation
     pages:
       - alignment
+
+  - label: Installed app
+    category: how-to
+    pages:
+      - install

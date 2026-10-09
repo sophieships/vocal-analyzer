@@ -30,8 +30,8 @@ cd vocal-analyzer
 make up        # then open http://localhost:8642
 ```
 
-`make logs` follows the output and `make down` stops it. Volumes, model downloads and
-the security model are in [docs/deploy/docker.md](docs/deploy/docker.md).
+`make logs` follows the output and `make down` stops it. The speaker model download
+and the Docker options are in [the install guide](docs/user/en/install.md).
 
 **Native** (needs Python 3.11+, [uv](https://docs.astral.sh/uv/), Node.js 24 and npm):
 

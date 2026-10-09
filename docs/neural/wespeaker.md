@@ -32,22 +32,8 @@ No model ships with the package. The model path is
 `resolve_model_path(name, version, filename)`, which is
 `<model root>/<name>/<version>/<filename>`. The model root is
 `<user_cache_dir>/models`, or `VOCAL_ANALYZER_MODEL_CACHE` used as given
-when it is set.
-
-## Downloading the model
-
-Install the extras with `make sync` (never `uv sync --extra neural` alone,
-which removes the other extras), then:
-
-```bash
-# Find the target cache location
-uv run python -c "from vocal_analyzer.engine.neural.cache import resolve_model_path; print(resolve_model_path('wespeaker_voxceleb_resnet34', 'LM', 'voxceleb_resnet34_LM.onnx'))"
-
-mkdir -p "$(dirname <path-from-above>)"
-curl -L -o <path-from-above> \
-  https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/main/voxceleb_resnet34_LM.onnx
-shasum -a 256 <path-from-above>
-```
+when it is set. The download steps for users, with the path on each platform
+and in Docker, are in the user guide (`docs/user/en/install.md`).
 
 ## Features
 
