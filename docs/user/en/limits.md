@@ -39,7 +39,7 @@ The bands and the vowel classes come from English speakers. In tonal languages p
 - **No diagnosis.** HNR, CPPS, jitter and shimmer describe the sound; they are not health checks.
 - **One speaker per recording.** Overlapping voices are not separated, so a second voice is measured as if it were yours.
 - **No pronunciation scoring.** The installed app's word and vowel timing is used to place measurements, not to judge how you pronounce anything.
-- **No loudness.** The app doesn't calibrate your microphone, so it doesn't report how loud you speak; see [Intensity](/docs/intensity).
+- **No loudness.** The app doesn't calibrate your microphone, so it doesn't report how loud you speak; see [Why is there no loudness number?](/docs/faq#why-is-there-no-loudness-number).
 
 ## Evidence dots
 

@@ -38,7 +38,6 @@ sections:
   - label: Metric reference
     category: reference
     pages:
-      - intensity
       - speaker-similarity
 
   - label: Using the app
