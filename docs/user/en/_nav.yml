@@ -33,12 +33,11 @@ sections:
       - pitch
       - resonance
       - quality
+      - spectral
 
   - label: Metric reference
     category: reference
     pages:
-      - voice-quality
-      - sibilants
       - intensity
       - speaker-similarity
 

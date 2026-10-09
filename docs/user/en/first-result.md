@@ -58,7 +58,7 @@ Below it, depending on the take and the version:
 
 ## All metrics
 
-**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Sibilants](/docs/sibilants)) explain each cell.
+**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
 
 ### Evidence dots
 

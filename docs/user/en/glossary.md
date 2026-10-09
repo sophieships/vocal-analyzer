@@ -62,7 +62,7 @@ extract formant peaks from speech. Praat uses Burg-method LPC.
 The averaged frequency spectrum across the whole recording. The
 alpha ratio, Hammarberg index, and spectral slope tiles are LTAS-
 derived complements to the spectral-tilt ladder. See
-[Voice quality](/docs/voice-quality).
+[Spectral & sibilants](/docs/spectral).
 
 ### Semitone
 
@@ -75,14 +75,14 @@ than 5 Hz at 250 Hz. See [Pitch](/docs/pitch) and Pépiot (2014).
 
 A high-frequency fricative sound like `/s/` or `/ʃ/`. Vocal
 Analyzer's sibilant detector is a heuristic, not phone-level
-segmentation. See [Sibilants](/docs/sibilants).
+segmentation. See [Spectral & sibilants](/docs/spectral#sibilant-cog).
 
 ### Source-filter model
 
 The acoustic model where the vocal folds act as a periodic source
 and the vocal tract acts as a filter that shapes the source spectrum.
 Most of what listeners call "voice quality" lives in the source part
-of this model. See [Voice quality](/docs/voice-quality).
+of this model. See [Weight & quality](/docs/quality#voice-quality-h1).
 
 ### Spectral tilt
 

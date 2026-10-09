@@ -45,19 +45,19 @@ _RAW: Final[dict[str, str]] = {
     "voice_quality": "quality#voice-quality-h1",
     "residual_h1_db": "quality#voice-quality-h1",
     "cpps_db": "quality#cpps",
-    "alpha_ratio": "voice-quality#ltas-complements",
-    "hammarberg_index": "voice-quality#ltas-complements",
-    "spectral_slope": "voice-quality#ltas-complements",
+    "alpha_ratio": "spectral#alpha-ratio",
+    "hammarberg_index": "spectral#hammarberg",
+    "spectral_slope": "spectral#spectral-slope",
     "jitter_local": "quality#jitter-shimmer",
     "shimmer_local": "quality#jitter-shimmer",
     "voice_quality_perception": "quality#pvqd-perception",
     # ── HNR ───────────────────────────────────────────────────────
     "hnr_db": "quality#hnr-clarity",
     # ── Sibilants ─────────────────────────────────────────────────
-    "sibilant_cog": "sibilants#center-of-gravity",
-    "sibilant_spread": "sibilants#spread",
-    "sibilant_skewness": "sibilants#skewness",
-    "sibilant_kurtosis": "sibilants#kurtosis",
+    "sibilant_cog": "spectral#sibilant-cog",
+    "sibilant_spread": "spectral#sibilant-spread",
+    "sibilant_skewness": "spectral#sibilant-skewness",
+    "sibilant_kurtosis": "spectral#sibilant-kurtosis",
     # ── Coherence ─────────────────────────────────────────────────
     "f0_tilt_coherence": "pitch#f0-tilt-coherence",
     # ── Speaker similarity ────────────────────────────────────────
