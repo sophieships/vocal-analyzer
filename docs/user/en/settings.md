@@ -31,7 +31,7 @@ per-row **reset** link back to the profile default once you have
 overridden it. A tracking-only profile shows "This profile tracks your
 measurements without a target band". Your edits are stored as target
 overrides and drive the target bands and meters everywhere. For what each
-profile targets, see [Goal profiles](/docs/profiles).
+profile targets, see [Set your goal](/docs/goal).
 
 ## Display
 

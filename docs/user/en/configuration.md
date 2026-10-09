@@ -145,8 +145,8 @@ timeline-word features and word/phone-gated analysis are unavailable.
 ## Goal profile
 
 The web **Settings** page selects which built-in profile the app applies to its
-target overlay, and lets you reshape the target bands. See [Goal
-profiles](/docs/profiles) for the full list and how Studio shows them.
+target overlay, and lets you reshape the target bands. See [Set your
+goal](/docs/goal) for the profiles and how they combine with gender coding.
 
 ## Errored-analysis retention
 

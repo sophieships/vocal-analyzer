@@ -18,6 +18,11 @@ sections:
       - recording
       - first-result
 
+  - label: Your voice over time
+    category: how-to
+    pages:
+      - goal
+
   - label: Background
     category: explanation
     pages:
@@ -43,7 +48,6 @@ sections:
       - realtime
       - exercises
       - settings
-      - profiles
       - configuration
       - storage-privacy
 

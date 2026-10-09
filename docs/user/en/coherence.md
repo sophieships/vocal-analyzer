@@ -53,7 +53,7 @@ positions are. The tile surfaces three classifications:
 ## Caveats
 
 - Coherence depends on the active **goal profile** (see
-  [Goal profiles](/docs/profiles)). Switching profiles changes which
+  [Set your goal](/docs/goal)). Switching profiles changes which
   bands percentile positions are computed against, which changes the
   classification even though nothing about your recording changed.
 - Coherence is skipped when either input metric is at *low* or
