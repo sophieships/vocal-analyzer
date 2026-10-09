@@ -31,11 +31,15 @@ Each page must include a YAML-style frontmatter block:
 title: Short, sentence case
 slug: kebab-case-slug
 category: one of getting-started | explanation | reference | how-to | further-reading
+versions: all | installed   (optional, default all)
 ---
 ```
 
 - `slug` drives the URL (`/docs/<slug>`) and must match the file stem.
 - `category` seeds the sidebar grouping (see `_nav.yml`).
+- `versions: installed` marks a page that applies only to the installed app. The browser
+  build (`scripts/build_docs.py --version browser`) leaves it out of the site and the
+  sidebar, and fails if a page it keeps links to it.
 
 ## Voice and tone
 

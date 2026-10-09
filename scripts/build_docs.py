@@ -4,6 +4,11 @@ Walks ``docs/user/en/*.md`` and emits ``src/vocal_analyzer/web/docs/en/*.html`` 
 ``manifest.json`` of slug → title. The FastAPI ``/docs`` route serves the
 built HTML verbatim so no markdown parser runs in the request hot path.
 
+A page whose front matter sets ``versions: installed`` describes only the installed app.
+``--version browser`` leaves those pages out of the output, the manifest and the sidebar,
+and fails if a remaining page links to one; ``--output`` writes the site elsewhere, so the
+browser release does not overwrite the installed app's docs.
+
 Band constants from :mod:`vocal_analyzer.models.ranges` are injected into
 pages as template variables so reference values never drift from Python
 to Markdown. The sidebar is rendered from ``docs/user/en/_nav.yml``.
@@ -13,6 +18,7 @@ Run via ``make docs`` (which invokes ``uv run python scripts/build_docs.py``).
 
 from __future__ import annotations
 
+import argparse
 import html
 import json
 import re
@@ -54,6 +60,8 @@ NAV_PATH = SOURCE_ROOT / "_nav.yml"
 
 _FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n(.*)", re.DOTALL)
 _TEMPLATE_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
+_DOCS_HREF_RE = re.compile(r'href="/docs/([a-z0-9-]+)')
+_PAGE_VERSIONS = ("all", "installed")
 _TAG_RE = re.compile(r"<[^>]+>")
 _SLUG_DROP_RE = re.compile(r"[^\w\s-]")
 _SLUG_SEPARATOR_RE = re.compile(r"[\s_-]+")
@@ -64,6 +72,7 @@ class DocPage:
     slug: str
     title: str
     category: str
+    versions: str
     body_html: str
 
 
@@ -186,21 +195,25 @@ def _render_page(source: Path, band_vars: dict[str, str]) -> DocPage:
     # renderer to know about them.
     body = _substitute(body, band_vars, source)
     body_html = _markdown()(body)
+    versions = metadata.get("versions", "all")
+    if versions not in _PAGE_VERSIONS:
+        raise SystemExit(
+            f"{source}: versions must be one of {list(_PAGE_VERSIONS)}, not {versions!r}."
+        )
     return DocPage(
         slug=metadata["slug"],
         title=metadata["title"],
         category=metadata["category"],
+        versions=versions,
         body_html=body_html,
     )
 
 
-def _load_nav() -> list[dict]:
-    if not NAV_PATH.is_file():
-        raise SystemExit(f"Sidebar manifest {NAV_PATH} is missing.")
-    data = yaml.safe_load(NAV_PATH.read_text(encoding="utf-8"))
+def _load_nav(nav_path: Path) -> list[dict]:
+    data = yaml.safe_load(nav_path.read_text(encoding="utf-8"))
     sections = data.get("sections") if isinstance(data, dict) else None
     if not sections:
-        raise SystemExit(f"{NAV_PATH}: no 'sections' list found.")
+        raise SystemExit(f"{nav_path}: no 'sections' list found.")
     return sections
 
 
@@ -248,8 +261,13 @@ def build(
     build_root: Path = BUILD_ROOT,
     layout_path: Path = LAYOUT_PATH,
     nav_path: Path = NAV_PATH,
+    version: str = "installed",
 ) -> dict[str, str]:
-    """Render every ``*.md`` under ``source_root`` into ``build_root``."""
+    """Render the ``*.md`` pages under ``source_root`` for ``version`` into ``build_root``.
+
+    The ``installed`` version renders every page. The ``browser`` version leaves out pages
+    marked ``versions: installed``.
+    """
     if not source_root.exists():
         raise SystemExit(
             f"Docs source directory {source_root} does not exist."
@@ -267,9 +285,12 @@ def build(
     # the final HTML with the sidebar so the active-page highlight is
     # accurate. A one-pass build would force the sidebar to fall back to
     # slug text for cross-referenced pages.
-    pages: list[DocPage] = []
-    for source in _iter_sources(source_root):
-        pages.append(_render_page(source, band_vars))
+    pages = [_render_page(source, band_vars) for source in _iter_sources(source_root)]
+    omitted: set[str] = set()
+    if version == "browser":
+        omitted = {page.slug for page in pages if page.versions == "installed"}
+        pages = [page for page in pages if page.slug not in omitted]
+        _reject_links_to(omitted, pages)
 
     manifest: dict[str, str] = {}
     for page in pages:
@@ -277,19 +298,39 @@ def build(
             raise SystemExit(f"Duplicate slug {page.slug!r}.")
         manifest[page.slug] = page.title
 
-    sections = _load_nav() if nav_path.exists() else []
+    sections = _load_nav(nav_path) if nav_path.exists() else []
+    sections = [
+        {**section, "pages": kept}
+        for section in sections
+        if (kept := [slug for slug in section.get("pages", []) if slug not in omitted])
+    ]
     layout = layout_path.read_text(encoding="utf-8") if layout_path.is_file() else None
 
     for page in pages:
         sidebar_html = _render_sidebar(sections, manifest, page.slug)
-        html = _render_with_layout(layout, page, sidebar_html)
-        (build_root / f"{page.slug}.html").write_text(html, encoding="utf-8")
+        page_html = _render_with_layout(layout, page, sidebar_html)
+        (build_root / f"{page.slug}.html").write_text(page_html, encoding="utf-8")
 
     (build_root / "manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return manifest
+
+
+def _reject_links_to(omitted: set[str], pages: list[DocPage]) -> None:
+    """Fail when a page in this build links to a page the build leaves out."""
+    broken = sorted(
+        f"{page.slug} -> /docs/{target}"
+        for page in pages
+        for target in set(_DOCS_HREF_RE.findall(page.body_html))
+        if target in omitted
+    )
+    if broken:
+        raise SystemExit(
+            "These pages link to installed-only pages, which the browser docs leave out: "
+            + ", ".join(broken)
+        )
 
 
 def _render_with_layout(layout: str | None, page: DocPage, sidebar_html: str) -> str:
@@ -318,8 +359,19 @@ def _render_with_layout(layout: str | None, page: DocPage, sidebar_html: str) ->
 
 
 def main() -> None:
-    manifest = build()
-    print(f"Built {len(manifest)} docs page(s) into {BUILD_ROOT}.")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--version",
+        choices=("installed", "browser"),
+        default="installed",
+        help="installed renders every page; browser leaves out installed-only pages",
+    )
+    parser.add_argument(
+        "--output", type=Path, default=BUILD_ROOT, help=f"output directory (default {BUILD_ROOT})"
+    )
+    args = parser.parse_args()
+    manifest = build(build_root=args.output, version=args.version)
+    print(f"Built {len(manifest)} {args.version} docs page(s) into {args.output}.")
 
 
 if __name__ == "__main__":
