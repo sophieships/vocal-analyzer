@@ -65,7 +65,7 @@ def test_load_inference_session_without_extra_prints_install_hint(tmp_path):
         try:
             load_inference_session(manifest, pathlib.Path({str(model_path)!r}))
         except OnnxRuntimeNotAvailableError as exc:
-            print('HINT_OK' if 'uv sync --extra neural' in str(exc) else 'HINT_MISSING')
+            print('HINT_OK' if 'make sync' in str(exc) else 'HINT_MISSING')
         else:
             print('NO_ERROR')
         """

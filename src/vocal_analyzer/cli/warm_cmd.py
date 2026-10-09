@@ -13,6 +13,7 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.transcription import (
     DEFAULT_MODEL,
     WhisperModelName,
@@ -28,14 +29,14 @@ def warm_whisper(
 ) -> None:
     """Download the configured backend's weights for MODEL into the local HF cache.
 
-    Requires the optional whisper dependency:  uv sync --extra transcribe
+    Requires the optional whisper dependency; install it with ``make sync``.
     """
     try:
         import huggingface_hub
     except ImportError as exc:
         console.print(
             "[red]Error:[/red] warm-whisper requires the transcribe extra. "
-            "Install it with: [bold]uv sync --extra transcribe[/bold]"
+            f"{TRANSCRIPTION_INSTALL_HINT}"
         )
         raise typer.Exit(1) from exc
 

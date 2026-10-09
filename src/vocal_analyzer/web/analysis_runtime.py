@@ -30,6 +30,7 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.native_inference import (
     try_compute_speaker_embedding,
     try_compute_speaker_similarity,
@@ -819,8 +820,7 @@ def _run_analysis(
             if config.sibilant_method == "word_gated":
                 message = (
                     "Transcription unavailable, so the word-gated sibilant "
-                    "analysis cannot run. Install with: "
-                    "uv sync --extra transcribe"
+                    f"analysis cannot run. {TRANSCRIPTION_INSTALL_HINT}"
                 )
             else:
                 message = "Transcription unavailable for this recording."
@@ -838,14 +838,12 @@ def _run_analysis(
                     message = (
                         "Transcription unavailable, so the word-gated sibilant "
                         "analysis cannot run. An optional dependency could "
-                        "not be imported. Install with: "
-                        "uv sync --extra transcribe"
+                        f"not be imported. {TRANSCRIPTION_INSTALL_HINT}"
                     )
                 else:
                     message = (
                         "Transcription unavailable: an optional dependency "
-                        "could not be imported. Install with: "
-                        "uv sync --extra transcribe"
+                        f"could not be imported. {TRANSCRIPTION_INSTALL_HINT}"
                     )
                 transcript_status = {
                     "state": "unavailable",

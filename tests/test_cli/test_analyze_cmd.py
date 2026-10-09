@@ -144,7 +144,7 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     output = result.output.replace("\n", " ")
     # Rich wraps the hint mid-line at narrow widths; match on the
     # distinctive tail so the test is resilient to terminal width.
-    assert "--extra transcribe" in output
+    assert "make sync" in output
     # Assert the arm-specific wording so a swap of the two word_gated
     # install-hint blocks (faster-whisper vs transcribe-extra) is caught:
     # this is the WhisperNotAvailableError arm, not the ImportError arm.
@@ -659,7 +659,7 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     assert result.exit_code == 1
     output = result.output.replace("\n", " ")
     assert "requires the transcribe extra" in output
-    assert "--extra transcribe" in output
+    assert "make sync" in output
 
 
 

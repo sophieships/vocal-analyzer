@@ -2,7 +2,7 @@
 
 Install with::
 
-    uv sync --extra transcribe
+    make sync
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Final, Literal, get_args
 
 from vocal_analyzer.engine._whisper_faster import transcribe_faster_whisper
 from vocal_analyzer.engine._whisper_mlx import transcribe_mlx_whisper
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -84,8 +85,7 @@ def resolve_whisper_backend(
             )
         if not _is_mlx_whisper_installed():
             raise WhisperNotAvailableError(
-                "mlx-whisper is not installed. On Apple Silicon, install it with:\n"
-                "  uv sync --extra transcribe"
+                f"mlx-whisper is not installed. {TRANSCRIPTION_INSTALL_HINT}"
             )
         return "mlx"
 

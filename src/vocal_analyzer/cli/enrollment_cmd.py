@@ -20,6 +20,10 @@ from vocal_analyzer.cli.display import console
 # engine.audio and engine.neural.speaker_embedding imports are deferred into the
 # functions that use them so importing this module (and cli.app) stays light.
 from vocal_analyzer.engine import neural
+from vocal_analyzer.engine.install_hints import (
+    SPEAKER_SIMILARITY_INSTALL_HINT,
+    WESPEAKER_MODEL_HINT,
+)
 from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
 from vocal_analyzer.storage.enrollments import (
@@ -69,12 +73,11 @@ def enroll_from_audio(
 
     if not neural.is_available():
         raise NeuralUnavailableError(
-            "onnxruntime is not installed. Install the neural extra with: uv sync --extra neural"
+            f"onnxruntime is not installed. {SPEAKER_SIMILARITY_INSTALL_HINT}"
         )
     if not resolved_model_path.exists():
         raise EnrollmentModelMissingError(
-            f"Model file not found at {resolved_model_path}. "
-            "See docs/neural/wespeaker.md for the download command."
+            f"Model file not found at {resolved_model_path}. {WESPEAKER_MODEL_HINT}"
         )
 
     sound = load_audio(audio_file)

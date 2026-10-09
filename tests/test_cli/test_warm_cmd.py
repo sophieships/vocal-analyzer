@@ -58,7 +58,7 @@ def test_warm_whisper_missing_dependency_prints_hint(monkeypatch) -> None:
     assert result.exit_code == 1
     # Collapse rich's line-wrapping so the hint matches regardless of width.
     normalized = " ".join(result.output.split())
-    assert "uv sync --extra transcribe" in normalized
+    assert "make sync" in normalized
 
 
 def test_warm_whisper_auto_warms_mlx_on_apple_silicon(monkeypatch):

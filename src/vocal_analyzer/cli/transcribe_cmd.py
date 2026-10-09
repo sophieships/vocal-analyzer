@@ -10,6 +10,7 @@ import typer
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS
 
 # engine.transcription is import-light (no parselmouth) and its SUPPORTED_*
 # tuples are used in the option help below, so it stays at module scope. The
@@ -68,7 +69,7 @@ def transcribe(
 ) -> None:
     """Transcribe a recording with Whisper and show per-word formant analysis.
 
-    Requires the optional whisper dependency:  uv sync --extra transcribe
+    Requires the optional whisper dependency; install it with ``make sync``.
     """
     from vocal_analyzer.engine.analyzer import AnalysisConfig, prepare_analysis_workspace
     from vocal_analyzer.engine.audio import AudioLoadError, AudioTooShortError, load_audio
@@ -129,7 +130,7 @@ def transcribe(
         console.print(
             "[red]Error:[/red] Whisper returned an unexpected payload format. "
             "This usually means faster-whisper is out of sync with the analyzer; "
-            "try `uv sync --extra transcribe`.\n"
+            f"reinstall with {INSTALL_ALL_EXTRAS}.\n"
             f"  Details: {e}"
         )
         raise typer.Exit(1) from None

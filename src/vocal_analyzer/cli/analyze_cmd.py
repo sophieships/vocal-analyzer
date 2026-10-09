@@ -24,6 +24,7 @@ from vocal_analyzer.engine.analysis_types import (
     SibilantAnalysisMethod,
     SpeakerSimilarityMethod,
 )
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     validate_profile_key,
@@ -226,8 +227,7 @@ def analyze(
             except ImportError as exc:
                 console.print(
                     f"[red]Error:[/red] {sibilant_source} requires the "
-                    "transcribe extra. Install it with: "
-                    "[bold]uv sync --extra transcribe[/bold]"
+                    f"transcribe extra. {TRANSCRIPTION_INSTALL_HINT}"
                 )
                 raise typer.Exit(1) from exc
             try:
@@ -239,8 +239,7 @@ def analyze(
             except WhisperNotAvailableError as exc:
                 console.print(
                     f"[red]Error:[/red] {sibilant_source} requires "
-                    "faster-whisper. Install it with: "
-                    "[bold]uv sync --extra transcribe[/bold]"
+                    f"faster-whisper. {TRANSCRIPTION_INSTALL_HINT}"
                 )
                 raise typer.Exit(1) from exc
             except Exception as exc:

@@ -35,4 +35,4 @@ def test_dependency_error_reports_install_package_name(
     # user-facing error must name the package they can actually install.
     assert "scikit-learn" in message
     assert "sklearn" not in message
-    assert "uv sync --extra perception" in message
+    assert "--extra perception" in message
