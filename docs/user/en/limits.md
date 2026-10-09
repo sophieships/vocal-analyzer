@@ -12,7 +12,7 @@ Vocal Analyzer measures the sound of a recording: how high it is, how far apart 
 
 No band in the app has been tested against listeners. The masculine, androgynous and feminine bands on pitch and resonance summarise published group averages, mostly from cisgender, English-speaking adults. A marker inside a band says where your number sits relative to those averages, not how a particular listener will hear you. A review of the listener studies found a significant risk of bias in them ([Leung 2018](/docs/sources#leung-2018)).
 
-The pitch bands have the most evidence behind them, and the published studies still disagree about where the edges lie: see [Pitch](/docs/pitch#reference-bands). The resonance bands rest on weaker evidence: see [Formants](/docs/formants#formant-dispersion). Your target band is your own choice and doesn't have to match either; see [Set your goal](/docs/goal).
+The pitch bands have the most evidence behind them, and the published studies still disagree about where the edges lie: see [Pitch](/docs/pitch#reference-bands). The resonance bands rest on weaker evidence: see [Resonance](/docs/resonance#reference-bands). Your target band is your own choice and doesn't have to match either; see [Set your goal](/docs/goal).
 
 ## What listeners respond to
 

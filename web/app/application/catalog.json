@@ -415,17 +415,17 @@
     "f0": "/docs/pitch#median-f0",
     "f0_distribution": "/docs/pitch#distribution",
     "f0_tilt_coherence": "/docs/pitch#f0-tilt-coherence",
-    "f1_median": "/docs/formants#f1-f2-f3-medians",
-    "f2_median": "/docs/formants#f1-f2-f3-medians",
-    "f3_median": "/docs/formants#f1-f2-f3-medians",
-    "f4_median": "/docs/formants#f1-f2-f3-medians",
-    "formant_ceiling_hz": "/docs/formants#formant-ceiling",
-    "formant_dispersion": "/docs/formants#formant-dispersion",
+    "f1_median": "/docs/resonance#formant-medians",
+    "f2_median": "/docs/resonance#formant-medians",
+    "f3_median": "/docs/resonance#formant-medians",
+    "f4_median": "/docs/resonance#formant-medians",
+    "formant_ceiling_hz": "/docs/resonance#formant-ceiling",
+    "formant_dispersion": "/docs/resonance#formant-dispersion",
     "hammarberg_index": "/docs/voice-quality#ltas-complements",
     "hnr_db": "/docs/hnr",
     "jitter_local": "/docs/voice-quality#perturbation-measures",
     "num_voiced_frames": "/docs/pitch#voiced",
-    "per_vowel_coverage": "/docs/formants#per-vowel-coverage",
+    "per_vowel_coverage": "/docs/resonance#per-vowel-coverage",
     "percentage_voiced": "/docs/pitch#voiced",
     "pitch_dynamism_quotient": "/docs/pitch#dynamism-pdq",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
@@ -441,7 +441,7 @@
     "spectral_slope": "/docs/voice-quality#ltas-complements",
     "voice_quality": "/docs/voice-quality#the-preferred-metric-ladder",
     "voice_quality_perception": "/docs/voice-quality#pvqd-perception",
-    "vtl_cm": "/docs/formants#vocal-tract-length"
+    "vtl_cm": "/docs/resonance#vocal-tract-length"
   },
   "evidence": {
     "metrics": [

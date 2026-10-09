@@ -124,7 +124,7 @@ variable. But systematic, large jumps usually point to one of:
   gain. See [Record a good sample](/docs/recording).
 - **Different formant mode** between sessions — whole vs per-vowel
   aggregation are not the same value. See
-  [Formants](/docs/formants#whole-recording-vs-per-vowel).
+  [Resonance](/docs/resonance#whole-recording-and-per-vowel).
 - **A warning fired on one session and not the other** — check the
   warning tile row.
 

@@ -57,7 +57,7 @@ be saved as a default.
 
 - **Whole recording** — one set of F1/F2/F3 medians across every
   voiced frame. The **benchmark-continuity baseline**; see
-  [Formants](/docs/formants#whole-recording-vs-per-vowel).
+  [Resonance](/docs/resonance#whole-recording-and-per-vowel).
 - **Per vowel** — per-class aggregates when enough vowel timing is
   available from heuristic detection or aligned vowel intervals.
 - **Both** (default) — compute both, render both. Recommended.

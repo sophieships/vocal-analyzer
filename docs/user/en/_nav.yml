@@ -31,11 +31,11 @@ sections:
     pages:
       - limits
       - pitch
+      - resonance
 
   - label: Metric reference
     category: reference
     pages:
-      - formants
       - voice-quality
       - hnr
       - sibilants

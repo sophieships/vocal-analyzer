@@ -14,7 +14,7 @@ Analyzer uses in Studio and across these docs.
 An LPC variant Praat uses internally for formant estimation. The
 relevant fact here is that Burg-derived formants become less reliable
 at high F0 (see
-[Formants](/docs/formants#caveats-and-measurement-warnings)).
+[Resonance](/docs/resonance#when-its-unreliable)).
 
 ### Cepstrum / CPP / CPPS
 
@@ -35,7 +35,7 @@ measured in Hz. Directly perceived as pitch. See
 The first through fourth **formants** — acoustic resonances of the
 vocal tract. F1 varies with vowel height, F2 with frontness, F3 with
 rounding, F4 with overall tract length. See
-[Formants](/docs/formants).
+[Resonance](/docs/resonance).
 
 ### Formant
 
@@ -45,7 +45,7 @@ See F1/F2/F3/F4 above.
 
 The average spacing between successive formants, used as a whole-
 recording proxy for apparent vocal-tract size. Lower dispersion →
-longer apparent tract. See [Formants](/docs/formants).
+longer apparent tract. See [Resonance](/docs/resonance).
 
 ### HNR (harmonics-to-noise ratio)
 

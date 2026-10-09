@@ -26,7 +26,7 @@ The line under it compares your median pitch with your target band and says how 
 ## Key numbers
 
 - **Median pitch:** the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
-- **Resonance · formant disp.:** the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **Vocal tract length (cm)** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Formants](/docs/formants#formant-dispersion).
+- **Resonance · formant disp.:** the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **Vocal tract length (cm)** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
 - **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
 
 ### Recording quality
@@ -58,7 +58,7 @@ Below it, depending on the take and the version:
 
 ## All metrics
 
-**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Formants](/docs/formants), [Voice quality](/docs/voice-quality), [HNR](/docs/hnr), [Sibilants](/docs/sibilants)) explain each cell.
+**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Voice quality](/docs/voice-quality), [HNR](/docs/hnr), [Sibilants](/docs/sibilants)) explain each cell.
 
 ### Evidence dots
 
