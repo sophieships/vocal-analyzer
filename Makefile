@@ -273,6 +273,11 @@ bench-audit: ## Validate registry-pinned baseline bundles and provenance
 docs: ## Build the user-facing docs site from Markdown
 	uv run --group docs python scripts/build_docs.py
 
+.PHONY: docs-browser
+docs-browser: ## Build the browser release's docs, without installed-only pages, into DOCS_OUTPUT
+	$(if $(DOCS_OUTPUT),,$(error Set DOCS_OUTPUT to the directory to build the browser docs into))
+	uv run --only-group docs python scripts/build_docs.py --version browser --output "$(DOCS_OUTPUT)"
+
 .PHONY: openapi
 openapi: ## Regenerate the committed OpenAPI schema
 	uv run python scripts/dump_openapi.py docs/api/openapi.json

@@ -125,6 +125,12 @@ export async function writeAppFixture(app, { applicationMode = 'browser' } = {})
   await write(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', applicationMode, files: ['/index.html'] }));
 }
 
+// The real help pages, built as the Pages release builds them.
+export function buildBrowserDocs(docs) {
+  const build = spawnSync('make', ['--no-print-directory', 'docs-browser', `DOCS_OUTPUT=${docs}`], { cwd: ROOT, encoding: 'utf8' });
+  if (build.status !== 0) throw new Error(`docs build failed:\n${build.stdout}${build.stderr}`);
+}
+
 // The real application, built as the Pages release builds it.
 export function buildBrowserApp(app) {
   const build = spawnSync(resolve(ROOT, 'node_modules/.bin/vite'), ['build', '--outDir', app, '--emptyOutDir', '--logLevel', 'error'], {

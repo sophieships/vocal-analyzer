@@ -1,4 +1,4 @@
-// Builds the real application in browser mode, assembles it with fixture runtime and docs,
+// Builds the real application and help pages in browser mode, assembles them with a fixture runtime,
 // and serves the release with Pages semantics for the whole run.
 //
 // The acoustic runtime configuration (runtime/playwright.config.mjs) sets the metadata
@@ -9,14 +9,14 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
-import { assemble, buildBrowserApp, extractReleaseInputs, writeDocsFixture, writeRuntimeFixture } from './release-fixture.mjs';
+import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writeRuntimeFixture } from './release-fixture.mjs';
 
 async function assembleRelease(directory, runtime) {
   const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
   buildBrowserApp(paths.app);
   await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, 'assets/pyodide-worker/pyodide-policy-probe.js'));
   if (!runtime) await writeRuntimeFixture(paths.runtime);
-  await writeDocsFixture(paths.docs);
+  buildBrowserDocs(paths.docs);
   const assembled = assemble(paths);
   if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);
   return paths;

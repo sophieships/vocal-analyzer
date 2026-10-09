@@ -31,6 +31,8 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
+        "docs/user/en/pitch.md",
+        "scripts/build_docs.py",
     ):
         assert needs_browser_e2e([path]), path
     for path in (

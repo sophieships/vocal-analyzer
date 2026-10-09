@@ -18,11 +18,11 @@ npm run typecheck
 npm run contracts:test
 node --test tests/test_web/pages-release.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
-VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs
+VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs-browser DOCS_OUTPUT=/tmp/vocal-pages-docs
 node web/deploy/assemble.mjs \
   --app-dir src/vocal_analyzer/web/build \
   --runtime-dir /tmp/vocal-wasm-build/distribution \
-  --docs-dir src/vocal_analyzer/web/docs/en \
+  --docs-dir /tmp/vocal-pages-docs \
   --output /tmp/vocal-pages-release \
   --previous-release /tmp/vocal-live-release
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release
@@ -44,8 +44,11 @@ node web/deploy/check.mjs --url "$LIVE_ORIGIN" --save /tmp/vocal-live-release
 `--revoke <shell version>` withdraws a broken release; see
 [Revoke a broken release](#revoke-a-broken-release).
 
-The output directory must be new. The existing docs builder renders the help pages
-with the canonical reference bands. Assembly copies them under `/docs/`, preserving
+The output directory must be new. `make docs-browser` renders the help pages with the
+canonical reference bands and leaves out the pages marked `versions: installed`, so the
+release has no help for features only the installed app has. It writes outside the
+package tree, so the installed app's docs under `src/vocal_analyzer/web/docs/en` stay
+complete. Assembly copies them under `/docs/`, preserving
 the report and sidebar links at `/docs/{slug}`; Pages resolves the generated HTML
 using those extensionless URLs. Help pages join the verified offline shell inventory. The assembler checks every runtime file against
 `SHA256SUMS` and every manifest descriptor against its hash and size. Application
@@ -145,7 +148,8 @@ which Pages otherwise joins. [Cloudflare header rules](https://developers.cloudf
 
 ## Preview, smoke, and production
 
-`make web-e2e` builds the application, assembles it with a small fixture runtime, and
+`make web-e2e` builds the application and the browser help pages, assembles them with a
+small fixture runtime, and
 tests the release through the real service worker in Chromium, Firefox and WebKit
 ([tests/e2e](../../tests/e2e/README.md)). It serves the release with
 `web/deploy/preview.mjs`, a local server that follows the Pages routing and `_headers`

@@ -58,8 +58,9 @@ test('offline, the installed shell opens the application and its help, but not o
     await preview.close();
     await page.goto(preview.url);
     await expect(page).toHaveTitle(title);
+    const docs = JSON.parse(await readFile(releaseFile('docs/manifest.json'), 'utf8'));
     await page.goto(`${preview.url}/docs/pitch`);
-    await expect(page).toHaveTitle('Pitch');
+    await expect.poll(() => page.title()).toContain(docs.pitch);
     await expect(page.goto(`${preview.url}/sources`)).rejects.toThrow();
   } finally {
     await preview.close();
