@@ -3,7 +3,17 @@
 The benchmark harness is intentionally local-first. It downloads benchmark
 corpora, normalizes the inputs, generates deterministic edge controls for the
 public seed suite, runs the analyzer in batch, and writes structured artifacts
-plus an append-only history log.
+plus an append-only history log. What each suite's results do and do not show is in
+[docs/validation.md](docs/validation.md); the current blessed baseline for each suite is
+in `benchmarks/baselines/registry.json`.
+
+Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
+[Corridor Legs](#corridor-legs) · [Compare and bless](#compare-and-bless) ·
+[Bless a baseline](#bless-a-baseline) · [Benchmark pull requests](#benchmark-pull-requests) ·
+[Local Heavy Runs vs. Hosted Smoke](#local-heavy-runs-vs-hosted-smoke) ·
+[Artifact Contents](#artifact-contents) · [Baseline Policy](#baseline-policy) ·
+[Performance Benchmarks](#performance-benchmarks) ·
+[Gold-Standard Acoustic Anchors](#gold-standard-acoustic-anchors) · [Scope notes](#scope-notes)
 
 ## Layout
 
@@ -42,6 +52,11 @@ Local-only working data:
 - `benchmarks/.cache/normalized/`
 - `benchmarks/.artifacts/runs/<timestamp>-<shortsha>/`
 - `benchmarks/.artifacts/history/history.jsonl`
+
+In a checkout these live under `benchmarks/`. Installed wheels write benchmark output
+under the platform user data directory instead; `VOCAL_ANALYZER_ARTIFACTS_DIR` overrides
+the output root, and `VOCAL_ANALYZER_RUNS_DIR` and `VOCAL_ANALYZER_HISTORY_DIR` override
+individual directories.
 
 Committed public baselines:
 
@@ -199,110 +214,96 @@ uv run python -m benchmarks.corridor_survey compare \
   /tmp/survey-main/survey.json /tmp/survey-branch/survey.json --output-dir /tmp/survey-diff
 ```
 
-Render a reviewable validation report for a run directory:
+Review recent benchmark history and run the opt-in pytest wrappers:
+
+```bash
+uv run python -m benchmarks.history --limit 10
+VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression
+```
+
+## Compare and bless
+
+Render a reviewable validation report for a run directory (it writes into the run
+directory unless `--json` and `--markdown` name other paths):
 
 ```bash
 uv run python -m benchmarks.validation_report benchmarks/.artifacts/runs/<run>
-uv run python -m benchmarks.validation_report benchmarks/.artifacts/runs/<run> \
-  --json /tmp/validation-report.json \
-  --markdown /tmp/validation-report.md
 ```
 
-Run the exact same suite twice and check local stability:
+Run the same suite twice and check local stability:
 
 ```bash
 uv run python -m benchmarks.compare stability --suite public-seed
 uv run python -m benchmarks.compare stability --suite public-seed --subset smoke
 ```
 
-Bless a run as a suite baseline:
+Compare a run against the suite's current baseline (`make bench-compare SUITE=<suite>`
+does the run, the comparison and the report in one step):
 
 ```bash
-uv run python -m benchmarks.compare bless \
+uv run python -m benchmarks.compare against-baseline \
   benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  public-seed-v1 \
-  --suite public-seed
-```
-
-```bash
-uv run python -m benchmarks.compare bless \
-  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  sustained-vowel-v1 \
+  "$(jq -r '.["sustained-vowel"]' benchmarks/baselines/registry.json)" \
   --suite sustained-vowel
 ```
 
-Committed baseline blessings must come from clean git metadata. The bless
-command refuses `public-seed`, `public-open`, `sustained-vowel`, and
-`gold-standard` runs whose `metadata.json` is missing git provenance or records
-`git.dirty: true`; commit or stash local changes, rerun the suite, then bless
-the clean run. The only dirty-metadata escape hatch is for local-only
-`private-local` baselines:
+For a subset run such as the hosted smoke, add `--subset smoke`: rows missing from the
+subset become informational findings. `--exit-nonzero-on-fail` makes a failure fail the
+command.
 
-```bash
-uv run python -m benchmarks.compare bless \
-  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  private-holdout-v1 \
-  --suite private-local \
-  --allow-dirty-private-local
-```
+`make bench-robustness` runs `public-seed:robustness`: clean source rows plus
+deterministic stressors (noise, clipping, sample rate, codec, short clips, room
+response, channel layout, high F0). Its validation report groups stressor rows by
+family and severity.
 
-Use that flag only for private/local lanes under
-`benchmarks/private_local/baselines/`; do not commit those bundles.
+Committed baselines must come from clean git metadata: `bless` refuses `public-seed`,
+`public-open`, `sustained-vowel` and `gold-standard` runs whose `metadata.json` lacks git
+provenance or records `git.dirty: true`. The only exception is the local-only
+`private-local` lane, with `--allow-dirty-private-local`; never commit those bundles.
 
-Compare a run against the blessed baseline:
+## Bless a baseline
 
-```bash
-uv run python -m benchmarks.compare against-baseline \
-  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  public-seed-v1 \
-  --suite public-seed
-```
+`benchmarks.compare bless` copies a run into a bundle; the rest of the procedure is
+manual. Name the baseline `<suite>-v<N+1>-<change>` (for example
+`sustained-vowel-v18-<change>`), never an earlier name such as `public-seed-v1`.
 
-For hosted smoke runs, compare the subset against the registry-pinned full
-baseline and demote missing full-suite rows to informational findings:
+1. Commit every change, including control warning expectations in
+   `benchmarks/controls.py` (they are evaluated at compare time), and run the suite with
+   `--subset all` from that clean commit.
+2. Compare the run with the current baseline and review it by metric family. Pitch,
+   whole-recording formants, HNR, CPPS and raw H1-H2 should not move unless the change
+   is meant to move them.
+3. `uv run python -m benchmarks.compare bless <run> <new-name> --suite <suite>`.
+   A corridor-on run gets its own name; `bless` refuses to overwrite the other leg.
+4. `uv run python -m benchmarks.compare against-baseline <run> <new-name> --suite <suite>`.
+   This rewrites the run's `comparison.json` as a passing comparison against the new
+   name; `make bench-audit` rejects a bundle whose comparison failed, and the first
+   bless copied the failing comparison against the old baseline.
+5. `uv run python -m benchmarks.validation_report <run>`, then bless again with
+   `--force` so the bundle carries the passing comparison and both validation reports.
+6. Point the suite's key in `benchmarks/baselines/registry.json` at the new name.
+7. Write the delta report:
+   `uv run python -m benchmarks.baseline_delta <old-name> <new-name> --out benchmarks/baselines/deltas/<old-name>-to-<new-name>.md`.
+8. Run `make bench-audit`, and commit the bundle, registry and delta report in one
+   dedicated commit.
 
-```bash
-uv run python -m benchmarks.compare against-baseline \
-  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  "$(jq -r '.["public-seed"]' benchmarks/baselines/registry.json)" \
-  --suite public-seed \
-  --subset smoke \
-  --exit-nonzero-on-fail
-```
+Existing baselines were produced on macOS arm64; Linux CI smoke passes against them
+within tolerance.
 
-Run the local robustness subset:
+## Benchmark pull requests
 
-```bash
-make bench-robustness
-```
+State in the pull request:
 
-This uses `public-seed:robustness`: clean source rows plus deterministic
-recording stressors for noise, clipping, sample-rate, codec/transcode,
-duration/short-clip, room-response, channel-layout, and high-F0/source-filter
-risk. The validation report groups synthetic stressor rows by family and
-severity and reports warning recall/precision, metric missing rates,
-confidence downgrades, and control-minus-clean bias/drift. These artifacts
-describe constructed transforms in the checked rows; they are not universal
-device, room, codec, microphone, accent, or population robustness evidence.
-
-```bash
-uv run python -m benchmarks.compare against-baseline \
-  benchmarks/.artifacts/runs/<timestamp>-<shortsha> \
-  sustained-vowel-v1 \
-  --suite sustained-vowel
-```
-
-Review recent benchmark history:
-
-```bash
-uv run python -m benchmarks.history --limit 10
-```
-
-Run the opt-in pytest wrappers:
-
-```bash
-VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression
-```
+- the regression risk and which corpus, tolerance or baseline changes it makes;
+- the commands run (at least `make bench-compare SUITE=<suite>` for each affected suite,
+  `make bench-corridor` or `CORRIDOR=on` legs when formant-ceiling selection can move,
+  `make bench-audit`, and `make bench-gold` for gold-standard changes; for PVQD
+  membership changes, `benchmarks.download` and `benchmarks.run --suite pvqd-pilot`;
+  for perception model changes,
+  `uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality <run>`);
+- the run directory reviewed, and an explanation for every comparison failure or warning;
+- for a bless, why the previous baseline is no longer correct, and the delta report;
+- gaps the harness still does not cover, and any threshold that is temporary.
 
 ## Local Heavy Runs vs. Hosted Smoke
 
@@ -335,38 +336,20 @@ directory.
 
 ## Baseline Policy
 
-- Public baselines are committed under `benchmarks/baselines/public/`.
-- `benchmarks/baselines/registry.json` is the authoritative pointer to the
-  current blessed baseline for each suite.
-- Public, sustained-vowel, and gold-standard blessings must be produced from a
-  clean worktree. `benchmarks.compare bless` rejects missing git provenance and
-  `git.dirty: true` metadata for committed lanes.
-- The `--allow-dirty-private-local` escape hatch is limited to the
-  local-only `private-local` lane and should never be used for committed
-  baseline artifacts.
-- Gold-standard baselines may be blessed once a reviewable run exists. Before
-  blessing, the v0.2 PTDB-TUG pitch anchor is exercised through manifest,
-  adapter, and comparison tests; after blessing, baseline comparison checks
-  `metadata.expected_values` and emits `gold_standard_deviation` findings. Keep
-  the PTDB-TUG REF F0 comparison framed as acoustic pitch validation only.
-- The `pvqd-pilot` baseline is a natural-speech acoustic continuity baseline
-  for voice-quality/timbre extraction. It uses the global metric tolerances
-  unchanged and remains acoustic-only, not perceptual or clinical validation.
-- Private-local baselines stay under `benchmarks/private_local/baselines/`.
-- Raw downloads, normalized audio, derived controls, and local history are not
-  committed.
-- Private manifests, private downloads, and private baselines are not committed.
-- Re-blessing a baseline should happen in a dedicated reviewable commit.
-- Comparison output should be reviewed before changing tolerances or baselines.
-- Release-grade registry-pinned baseline bundles carry the same reviewable
-  artifact family across `gold-standard`, `pvqd-pilot`, `public-seed`, and
-  `sustained-vowel`:
-  `metadata.json`, `results.json`, `failures.json`, `comparison.json`,
-  `summary.md`, `validation-report.json`, and `validation-report.md`.
-- `make bench-audit` (wrapping `uv run python -m benchmarks.baseline_audit`)
-  validates that every registry-pinned bundle exists, matches its key's suite
-  and corridor mode, has clean git provenance, contains non-empty results,
-  records a passing comparison, and uses `validation-report-v2`.
+- `benchmarks/baselines/registry.json` is the authoritative pointer to each suite's
+  current baseline. Public bundles are committed under `benchmarks/baselines/public/`;
+  private-local bundles stay under `benchmarks/private_local/baselines/`.
+- Raw downloads, normalized audio, derived controls, local history, private manifests
+  and private audio are never committed.
+- Review comparison output before changing tolerances or baselines, and rebless in a
+  dedicated commit.
+- Gold-standard comparisons check `metadata.expected_values` and emit
+  `gold_standard_deviation` findings. `pvqd-pilot` uses the global tolerances unchanged.
+- Registry-pinned bundles carry `metadata.json`, `results.json`, `failures.json`,
+  `comparison.json`, `summary.md`, `validation-report.json` and `validation-report.md`.
+  `make bench-audit` checks that every registry key's bundle exists, matches its suite
+  and corridor mode, has clean git provenance and non-empty results, records a passing
+  comparison and uses `validation-report-v2`.
 
 ## Performance Benchmarks
 
@@ -505,10 +488,6 @@ The v0.5 gold-standard suite adds project-generated acoustic fixtures:
   remains on the analyzer-captured continuity fixture pending a VoiceSauce or
   COVAREP-style export.
 
-These generated rows are acoustic pipeline checks only. They do not replace
-natural-speech validation and do not claim perceptual, listener,
-gender-classification, diagnostic, pathology, or clinical validity.
-
 PVQD now provides the registry-pinned `pvqd-rated-v0.1` natural-speech
 voice-quality/timbre baseline outside the v0.5 gold-standard suite. The Zenodo
 Saarbruecken Voice Database mirror remains a CC-BY-4.0 candidate for future
@@ -522,34 +501,8 @@ The committed v2 openSMILE fixture externally anchors local jitter/shimmer on
 the synthetic voice-quality rows; the older synthetic CPPS seed remains a
 parser/continuity fixture, not external-tool evidence.
 
-## Validation Reports
+## Scope notes
 
-`benchmarks.validation_report` renders benchmark run artifacts into
-`validation-report.json` and `validation-report.md`. The report includes run
-metadata, corpus provenance and license lane, comparison failure/warning/info
-counts, expected-value deviations, aggregate expected-value statistics
-(bias/MAE/MedAE/RMSE/max error and pass/fail counts), baseline drift findings,
-per-metric evidence tiers, warning expectation summaries, validation-scope
-text, and machine-readable non-claims. The report is an acoustic evidence
-review artifact only; it does not make perceptual, listener,
-gender-classification, or clinical validation claims.
-
-## Current Scope
-
-- `public-seed-v20-voicing-boundary` is the active whole-recording continuity
-  baseline with clean git provenance and complete review artifacts.
-- `sustained-vowel-v17-voicing-boundary` is the active formant-anchor baseline
-  for sustained vowels with clean git provenance and complete review artifacts.
-- `sustained-vowel-corridor-on-v1` (registry key `sustained-vowel:corridor-on`)
-  is the active corridor-on baseline for the same ten sustained vowels, blessed
-  after the ceiling-search fix (#484) with clean git provenance and complete
-  review artifacts.
-- `gold-standard-v0.7-voicing-boundary` is the active registry-pinned blessed
-  baseline for selected acoustic pitch, formant, and synthetic voice-quality
-  acoustic checks with clean git provenance and complete review artifacts.
-- `pvqd-rated-v0.1` (296 human-rated files, suite `pvqd-pilot`) is the active
-  registry-pinned natural-speech voice-quality/timbre baseline with clean git
-  provenance and complete review artifacts.
 - Per-vowel metrics remain additive inside benchmark artifacts and comparisons.
 - Structured per-metric confidence (`metric_evidence`) and per-vowel coverage
   evidence (`formants.per_vowel.evidence`) are stored in run JSON for
@@ -561,9 +514,8 @@ gender-classification, or clinical validation claims.
   including low-SNR, clipping, low-sample-rate, and high-F0 formant-risk
   invariants. The robustness subset additionally summarizes warning behavior,
   missing rates, confidence downgrades, and control-minus-clean drift by
-  stressor family/severity. Baselines were re-blessed alongside the original
-  warning-contract change; the newest stressor rows still surface
-  missing-baseline warnings until a dedicated robustness baseline is blessed.
+  stressor family/severity. The newest stressor rows surface missing-baseline
+  warnings until a dedicated robustness baseline is blessed.
 - Relation checks that reason about emotional expressiveness use semitone
   variability when available, with legacy Hz-SD fallback for older rows.
 - Raw whole-recording and sustained-vowel F1/F2/F3 values remain part of the
