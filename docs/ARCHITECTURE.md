@@ -58,9 +58,9 @@ flowchart LR
 
 In the installed app the browser talks only to the local FastAPI server over same-origin
 HTTP, Server-Sent Events (job progress) and a WebSocket (live preview). In the browser
-version the static site serves code and the runtime package; analysis, storage and
-optional speaker inference run on the device. Whisper models and the WeSpeaker ONNX
-model are optional, user-installed and loaded on demand.
+version the static site serves code and the runtime package; analysis and storage run
+on the device. In the installed app, Whisper models and the WeSpeaker ONNX model are
+optional, user-installed and loaded on demand.
 
 Questions to ask of any change:
 
@@ -309,9 +309,11 @@ time by `VITE_APPLICATION_MODE`:
 - `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
   Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
   (`web/app/storage/`); the runtime as a hash-verified package served offline by a service
-  worker (`web/app/packages/`). Speaker similarity runs in the browser through
-  `web/app/inference/` (wired in `web/app/application/browser-bootstrap.ts` and the acoustic
-  worker); transcription code there is not connected, so the browser build reports no
+  worker (`web/app/packages/`). The speaker-similarity code in `web/app/inference/` is
+  wired (`web/app/application/browser-bootstrap.ts` and the acoustic worker), but it runs
+  only from an installed speaker package, and neither the app nor a release installs one, so
+  the browser build reports the model as not installed (`model_not_installed`). The
+  transcription code there is not connected, so the browser build reports no
   transcription backend. Releases are assembled by
   `web/deploy/` ([the Pages release guide](deploy/browser-pages-release.md)).
 
