@@ -34,7 +34,7 @@ The line under it compares your median pitch with your target band and says how 
 When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the key numbers, one line per problem:
 
 - **Recording appears noisy**: the signal-to-noise ratio is below 30 dB. Pitch is the most reliable number; read resonance with caution; the voice-quality numbers, including HNR, are the most likely to be off.
-- **Sample rate is below 16 kHz**: resonance, voice quality and the sibilant numbers were not measured.
+- **Sample rate is below 16 kHz**: resonance, **Voice quality H1\*** and the sibilant numbers were not measured.
 - **Recording appears clipped**: part of the recording hit the maximum level. Read resonance and voice quality with caution.
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
