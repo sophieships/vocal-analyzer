@@ -30,17 +30,16 @@ sections:
     category: explanation
     pages:
       - limits
+      - pitch
 
   - label: Metric reference
     category: reference
     pages:
-      - pitch
       - formants
       - voice-quality
       - hnr
       - sibilants
       - intensity
-      - coherence
       - speaker-similarity
 
   - label: Using the app

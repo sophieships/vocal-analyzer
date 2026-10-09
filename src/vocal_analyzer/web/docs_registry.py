@@ -26,11 +26,11 @@ from typing import Final
 _RAW: Final[dict[str, str]] = {
     # ── Pitch family ──────────────────────────────────────────────
     "f0": "pitch#median-f0",
-    "f0_distribution": "pitch#f0-distribution",
-    "pitch_expressiveness": "pitch#pitch-expressiveness",
+    "f0_distribution": "pitch#distribution",
+    "pitch_expressiveness": "pitch#expressiveness",
     "pitch_range": "pitch#pitch-range",
-    "pitch_dynamism_quotient": "pitch#pitch-dynamism-quotient-pdq",
-    "percentage_voiced": "pitch#percentage-voiced",
+    "pitch_dynamism_quotient": "pitch#dynamism-pdq",
+    "percentage_voiced": "pitch#voiced",
     # ── Resonance / formants ──────────────────────────────────────
     "formant_dispersion": "formants#formant-dispersion",
     "vtl_cm": "formants#vocal-tract-length",
@@ -39,7 +39,7 @@ _RAW: Final[dict[str, str]] = {
     "f3_median": "formants#f1-f2-f3-medians",
     "f4_median": "formants#f1-f2-f3-medians",
     "formant_ceiling_hz": "formants#formant-ceiling",
-    "num_voiced_frames": "formants#algorithm",
+    "num_voiced_frames": "pitch#voiced",
     "per_vowel_coverage": "formants#per-vowel-coverage",
     # ── Voice quality ─────────────────────────────────────────────
     "voice_quality": "voice-quality#the-preferred-metric-ladder",
@@ -59,7 +59,7 @@ _RAW: Final[dict[str, str]] = {
     "sibilant_skewness": "sibilants#skewness",
     "sibilant_kurtosis": "sibilants#kurtosis",
     # ── Coherence ─────────────────────────────────────────────────
-    "f0_tilt_coherence": "coherence",
+    "f0_tilt_coherence": "pitch#f0-tilt-coherence",
     # ── Speaker similarity ────────────────────────────────────────
     "speaker_similarity": "speaker-similarity",
     # ── Recording meta ────────────────────────────────────────────
