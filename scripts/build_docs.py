@@ -13,6 +13,7 @@ Run via ``make docs`` (which invokes ``uv run python scripts/build_docs.py``).
 
 from __future__ import annotations
 
+import html
 import json
 import re
 import sys
@@ -53,6 +54,9 @@ NAV_PATH = SOURCE_ROOT / "_nav.yml"
 
 _FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n(.*)", re.DOTALL)
 _TEMPLATE_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
+_TAG_RE = re.compile(r"<[^>]+>")
+_SLUG_DROP_RE = re.compile(r"[^\w\s-]")
+_SLUG_SEPARATOR_RE = re.compile(r"[\s_-]+")
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,44 @@ def _parse_frontmatter(text: str, source: Path) -> tuple[dict[str, str], str]:
             f"{sorted(missing)}"
         )
     return metadata, body
+
+
+def heading_slug(text_html: str) -> str:
+    """Return the fragment id for a heading whose rendered inner HTML is ``text_html``.
+
+    Tags and entities are removed, the text is lowercased, punctuation is dropped and runs
+    of spaces or hyphens become one hyphen: ``Pitch range`` gives ``pitch-range``.
+    """
+    text = html.unescape(_TAG_RE.sub("", text_html)).lower()
+    text = _SLUG_DROP_RE.sub("", text)
+    return _SLUG_SEPARATOR_RE.sub("-", text).strip("-") or "section"
+
+
+class _HeadingIdRenderer(mistune.HTMLRenderer):
+    """Gives each h2, h3 and h4 an ``id`` so ``/docs/<slug>#<id>`` links land on the heading.
+
+    Ids repeated within one page get ``-2``, ``-3`` and so on, in document order. One
+    renderer instance renders one page.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(escape=False)
+        self._seen: dict[str, int] = {}
+
+    def heading(self, text: str, level: int, **attrs) -> str:
+        if 2 <= level <= 4:
+            base = heading_slug(text)
+            count = self._seen.get(base, 0) + 1
+            self._seen[base] = count
+            attrs["id"] = base if count == 1 else f"{base}-{count}"
+        return super().heading(text, level, **attrs)
+
+
+def _markdown() -> mistune.Markdown:
+    return mistune.create_markdown(
+        renderer=_HeadingIdRenderer(),
+        plugins=["strikethrough", "table", "url", "footnotes"],
+    )
 
 
 def _band_variables() -> dict[str, str]:
@@ -136,14 +178,14 @@ def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
     return _TEMPLATE_VAR_RE.sub(repl, text)
 
 
-def _render_page(source: Path, markdown: mistune.Markdown, band_vars: dict[str, str]) -> DocPage:
+def _render_page(source: Path, band_vars: dict[str, str]) -> DocPage:
     raw = source.read_text(encoding="utf-8")
     metadata, body = _parse_frontmatter(raw, source)
     # Variable substitution happens before Markdown rendering so bands can
     # land inside tables and inline text alike without needing the HTML
     # renderer to know about them.
     body = _substitute(body, band_vars, source)
-    body_html = markdown(body)
+    body_html = _markdown()(body)
     return DocPage(
         slug=metadata["slug"],
         title=metadata["title"],
@@ -219,10 +261,6 @@ def build(
     for stale in build_root.glob("*.html"):
         stale.unlink()
 
-    markdown = mistune.create_markdown(
-        plugins=["strikethrough", "table", "url", "footnotes"],
-        escape=False,
-    )
     band_vars = _band_variables()
 
     # Two-pass build: render each page's body + collect titles, then emit
@@ -231,7 +269,7 @@ def build(
     # slug text for cross-referenced pages.
     pages: list[DocPage] = []
     for source in _iter_sources(source_root):
-        pages.append(_render_page(source, markdown, band_vars))
+        pages.append(_render_page(source, band_vars))
 
     manifest: dict[str, str] = {}
     for page in pages:

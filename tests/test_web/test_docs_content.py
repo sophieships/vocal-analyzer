@@ -145,3 +145,22 @@ def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
             f"Page {slug!r} content region has {content_h1} <h1> elements — "
             "every page must have exactly one content H1."
         )
+
+
+def test_repeated_headings_get_distinct_ids(tmp_path: Path) -> None:
+    """Two headings with the same text on one page are both linkable."""
+    import re
+
+    src = tmp_path / "en"
+    dst = tmp_path / "build"
+    src.mkdir(parents=True)
+    (src / "index.md").write_text(
+        "---\ntitle: Ids\nslug: index\ncategory: reference\n---\n\n"
+        "# Ids\n\n## Caveats\n\nFirst.\n\n## Caveats\n\nSecond.\n",
+        encoding="utf-8",
+    )
+    build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
+
+    ids = re.findall(r'<h2 id="([^"]+)">Caveats</h2>', (dst / "index.html").read_text())
+    assert len(ids) == 2
+    assert len(set(ids)) == 2
