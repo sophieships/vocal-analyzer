@@ -20,8 +20,7 @@ summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
   `preferences.layout.home`). The Customize edit mode is built from the pure
   reducers in `descriptors.ts`.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
-  raw-HTML setters; the `injectSvg` helper (`studio/summary.ts`) parses SVG
-  with `DOMParser` instead of `innerHTML`.
+  raw-HTML setters.
 
 ## Design tokens
 

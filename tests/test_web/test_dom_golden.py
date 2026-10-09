@@ -9,7 +9,7 @@ committed snapshot.
 
 Driving the real `renderResultPayload` (rather than a harness-side
 re-implementation) means the snapshot observes the actual success
-path: visibility flips, buildSummary, timeline.setData, and the
+path: visibility flips, studio.render, timeline.setData, and the
 transcript path all run through their production code.
 
 What this catches:
@@ -19,9 +19,9 @@ What this catches:
     - Wiring regressions in `renderResultPayload` itself: dropped
       visibility flips, broken try/catch arms, reordered renderer
       calls.
-    - Wiring regressions in `summary.ts` (spectrum bars, tile grid,
-      evidence status, vowel charts, detail list) when the canned
-      fixture's renderer output changes.
+    - Rendering regressions in `studio.ts` (verdict, key numbers,
+      perception spectrum, patch-bay cells) when the canned fixture's
+      renderer output changes.
 
 What this deliberately does NOT cover:
     - Canvas-rendered timeline pixel output (jsdom has no canvas 2d

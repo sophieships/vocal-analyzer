@@ -46,8 +46,7 @@ async function buildJsdom() {
   // stderr. The pytest wrapper treats any stderr output as a test
   // failure, so this single channel covers:
   //   - jsdomError (thrown but uncaught script errors)
-  //   - error      (console.error from page scripts, e.g. the
-  //                  injectSvg fallback path in summary.ts)
+  //   - error      (console.error from page scripts)
   //   - warn       (console.warn, e.g. a boot fetch whose response
   //                  fails contract validation)
   // Without these handlers the page can call console.error/warn and
@@ -103,7 +102,7 @@ async function renderFixture(dom, fixturePath) {
   }
 
   // Drive the actual production render path twice. The first call
-  // exercises the success-path flow (visibility flips, buildSummary,
+  // exercises the success-path flow (visibility flips, studio.render,
   // timeline.setData, transcript.setData) end-to-end. The second
   // call exercises the re-render contract: every renderer is
   // expected to fully replace its container's children, not append.

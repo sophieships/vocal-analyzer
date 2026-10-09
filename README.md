@@ -146,9 +146,9 @@ troubleshooting. The Markdown sources live under `docs/user/en/` and
 are rendered to HTML at build time via `make docs` (pre-commit
 validates freshness).
 
-Every metric tile on the dashboard carries a "Learn more →" link into
-the matching reference page, so users can get from a surprising
-number to the explanation in one click.
+In the app, the Help button in the top rail opens the docs in a new
+tab, and each metric's ⓘ explanation in Studio's **All metrics** ends
+with a "Read more" link to the matching reference page.
 
 The Live Mic panel is documented in
 [Live microphone preview](docs/user/en/realtime.md), including

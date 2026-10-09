@@ -340,6 +340,105 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     )
 
 
+# Loads studio.ts under jsdom, renders a take whose metrics all carry an
+# explanation, then hands Studio the user guide's links and opens each ⓘ.
+# Reports, per patch-bay cell, the explanation's text and its links.
+_READ_MORE_HARNESS = r"""
+const { JSDOM } = require('jsdom');
+
+const dom = new JSDOM(
+  '<!doctype html><html><body>'
+    + '<div id="studio-top"></div><div id="studio-bays"></div>'
+    + '<div id="vowel-charts-grid"></div>'
+    + '</body></html>',
+  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+);
+const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
+const {studio} = require(appDir + '/studio/studio.ts');
+
+const metric = (key, label, family) => ({
+  key, label, family, category: 'secondary', value: 1, unit: 'Hz',
+  formatted_value: '1 Hz', tooltip: label + ' explained.', extras: {},
+});
+studio.render({
+  metrics: [
+    metric('f0', 'Median pitch', 'Pitch'),
+    metric('pitch_range', 'Pitch range', 'Pitch'),
+    metric('jitter_local', 'Local jitter', 'Weight & quality'),
+    metric('shimmer_local', 'Local shimmer', 'Weight & quality'),
+  ],
+  ranges: {},
+  targets: {},
+});
+studio.setDocsLinks({
+  f0: '/docs/pitch#median-f0',
+  jitter_local: '/docs/voice-quality#perturbation-measures',
+});
+
+const cells = [...window.document.querySelectorAll('#studio-bays .cell')].map((cell) => {
+  const info = cell.querySelector('button.info-btn');
+  info.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  const help = cell.querySelector('.cell-help');
+  return {
+    explain: info.getAttribute('aria-label'),
+    shown: !help.hidden,
+    text: help.textContent,
+    links: [...help.querySelectorAll('a')].map((a) => ({
+      text: a.textContent, href: a.getAttribute('href'), target: a.getAttribute('target'),
+    })),
+  };
+});
+console.log(JSON.stringify(cells));
+"""
+
+
+def test_metric_explanations_link_to_the_user_guide(tmp_path: Path) -> None:
+    """Each ⓘ explanation ends with a Read more link to the metric's guide page.
+
+    The links arrive after a take is on screen (application.getDocsLinks), and
+    Studio re-renders the take with them. A metric the guide has no page for
+    keeps its explanation without a link; the merged jitter / shimmer cell
+    uses jitter's page.
+    """
+    _require_dom_runtime()
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(_READ_MORE_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    result = subprocess.run(
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    cells = {cell["explain"]: cell for cell in json.loads(result.stdout.strip())}
+
+    pitch = cells["Explain Median pitch"]
+    assert pitch["shown"]
+    assert pitch["text"].startswith("Median pitch explained.")
+    assert pitch["links"] == [
+        {"text": "Read more", "href": "/docs/pitch#median-f0", "target": "_blank"}
+    ]
+    assert cells["Explain Local jitter / local shimmer"]["links"] == [
+        {
+            "text": "Read more",
+            "href": "/docs/voice-quality#perturbation-measures",
+            "target": "_blank",
+        }
+    ]
+    no_page = cells["Explain Pitch range"]
+    assert no_page["text"] == "Pitch range explained."
+    assert no_page["links"] == []
+
+
 # Renders reports produced by the browser build's Python entry point
 # (web/browser-runtime/browser_entry.py) through studio.ts under jsdom and
 # prints the text of the patch-bay host for each.

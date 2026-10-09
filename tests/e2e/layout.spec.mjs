@@ -70,9 +70,9 @@ test('at phone width the rail fits one row without scrolling the page sideways',
     expect(x).toBeGreaterThanOrEqual(0);
     expect(x + width).toBeLessThanOrEqual(375);
   }
-  // With the wordmark folded away, the mark and the icon-only Customize keep their names.
-  await expect(page.getByRole('link', { name: 'Vocal Analyzer — Home' })).toBeVisible();
+  // With the wordmark and the mark folded away, the icon-only actions keep their names.
   await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Help', exact: true })).toBeVisible();
 });
 
 test('the page follows the text size set in the browser', async ({ page, browserName }) => {
@@ -94,8 +94,13 @@ test('at tablet width and 125% text the rail shows every control without scrolli
     const rail = page.locator('header.va-rail');
     const inner = rail.locator('.va-rail-inner');
     expect(await inner.evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
-    for (const name of ['Customize', 'Toggle light or dark theme']) {
-      const { x, width: controlWidth } = await rail.getByRole('button', { name }).boundingBox();
+    const controls = [
+      ['Customize', rail.getByRole('button', { name: 'Customize' })],
+      ['Help', rail.getByRole('link', { name: 'Help', exact: true })],
+      ['theme toggle', rail.getByRole('button', { name: 'Toggle light or dark theme' })],
+    ];
+    for (const [name, control] of controls) {
+      const { x, width: controlWidth } = await control.boundingBox();
       expect(x + controlWidth, `${name} at ${width} px`).toBeLessThanOrEqual(width);
     }
   }
@@ -208,13 +213,11 @@ test.describe('phone layout of every route', () => {
 
   const HEIGHTS = { 375: 667, 390: 844 };
 
-  // At 125% text the rail drops its Home mark to fit a phone; the Home link beside it leads to the
-  // same place.
-  const rail = (page, textSize) => {
+  // At phone width the rail drops its Home mark; the Home link beside it leads to the same place.
+  const rail = page => {
     const header = page.locator('header.va-rail');
     return [
-      ...(textSize === 100 ? [['rail Home mark', header.getByRole('link', { name: 'Vocal Analyzer — Home' })]] : []),
-      ...['Home', 'Studio', 'Practice', 'Settings'].map(name => [`rail ${name}`, header.getByRole('link', { name, exact: true })]),
+      ...['Home', 'Studio', 'Practice', 'Help', 'Settings'].map(name => [`rail ${name}`, header.getByRole('link', { name, exact: true })]),
       ['rail theme toggle', header.getByRole('button', { name: 'Toggle light or dark theme' })],
     ];
   };
@@ -482,7 +485,7 @@ test.describe('phone layout of every route', () => {
             for (const textSize of route.textSizes) {
               if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
               const at = `${textSize}% text:`;
-              for (const [label, action] of [...rail(page, textSize), ...route.actions(page)]) {
+              for (const [label, action] of [...rail(page), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }

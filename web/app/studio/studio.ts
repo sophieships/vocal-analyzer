@@ -6,7 +6,7 @@ import {genderPrefs as G} from '../gender-prefs';
 import * as SL from '../settings-logic';
 import {readViewState, writeViewState} from '../view-storage';
 import * as vowels from './vowel-charts';
-import type {AnalysisReport} from '../application/generated';
+import type {AnalysisReport, DocsLinks} from '../application/generated';
 import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} from './types';
 /*
  * Studio results renderer — the verdict-first redesign.
@@ -265,7 +265,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
   var CATEGORY_RANK: Record<string, number> = { primary: 0, coherence: 1, secondary: 2, detail: 3, warning: 9 };
 
   function metricCell(
-    metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges, tolerances?: Tolerances
+    metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges, tolerances?: Tolerances,
+    docsKey: string = metric.key
   ) {
     // Status caption: target-band deltas / descriptive context from the
     // pure logic. The renderer-side notes below cover vtl_cm and legacy
@@ -286,14 +287,30 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 
     // The plain-language explanation used to hide in a native title tooltip —
     // undiscoverable and untouchable on mobile (UX review U2). A visible ⓘ
-    // toggles it inline; the hover title stays for mouse users.
+    // toggles it inline; the hover title stays for mouse users. It ends with
+    // a link to the metric's page in the user guide, opened in a new tab like
+    // the rail's Help link, when the guide has one.
     var help: HTMLDivElement | null = null;
     var infoBtn: HTMLButtonElement | null = null;
     if (metric.tooltip) {
+      var docsUrl = Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null;
       help = el("div", {
         class: "cell-help text-[.62rem] text-fog2 mt-1.5",
-        text: metric.tooltip,
         attrs: { hidden: "" },
+        children: [
+          document.createTextNode(metric.tooltip),
+          docsUrl ? document.createTextNode(" ") : null,
+          docsUrl ? el("a", {
+            class: "underline underline-offset-2",
+            text: "Read more",
+            attrs: {
+              href: docsUrl,
+              target: "_blank",
+              rel: "noopener",
+              "aria-label": "Read more about " + metric.label + " in the user guide (opens in a new tab)",
+            },
+          }) : null,
+        ],
       });
       infoBtn = el("button", {
         class: "info-btn",
@@ -433,7 +450,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
         if (m.key === "shimmer_local" && byKey.jitter_local) return;
         if (m.key === "jitter_local" && byKey.shimmer_local) {
           cells.push(metricCell(
-            L.mergedJitterShimmer(m, byKey.shimmer_local), false, result.targets, result.ranges
+            L.mergedJitterShimmer(m, byKey.shimmer_local), false, result.targets, result.ranges,
+            undefined, m.key
           ));
           return;
         }
@@ -576,7 +594,16 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
     if (vowels) vowels.clear();
   }
 
-  export const studio = { render: renderStudio, clear: clearStudio, setStatusHandler };
+  // The user guide's page for each metric key (application.getDocsLinks).
+  // Until it arrives the ⓘ explanations render without a Read more link; its
+  // arrival re-renders the take on screen.
+  var docsLinks: DocsLinks = {};
+  function setDocsLinks(links: DocsLinks) {
+    docsLinks = links;
+    if (lastResult) renderStudio(lastResult);
+  }
+
+  export const studio = { render: renderStudio, clear: clearStudio, setStatusHandler, setDocsLinks };
 
 let onStatus: ((message: string, error: boolean) => void) | undefined;
 function setStatusHandler(handler: (message: string, error: boolean) => void) { onStatus = handler; }
