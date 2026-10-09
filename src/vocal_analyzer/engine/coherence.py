@@ -1,11 +1,13 @@
-"""F0/spectral-tilt percentile-position coherence.
+"""F0/spectral-tilt position coherence.
 
-Descriptive cue: how closely does the speaker's median F0 percentile-
-position within the active profile's pitch band match their spectral-
-tilt percentile-position within the spectral_tilt band?
+Descriptive cue: how closely does the speaker's median F0 position within
+the active profile's pitch bands match their spectral-tilt position within
+the spectral_tilt bands? Each position is linear, from 0 at the bottom of
+the masculine band to 1 at the top of the feminine band, clamped to 0-1
+(``MetricRanges.position``).
 
 Works under every built-in profile today, including tracking-only:
-percentile math needs only the bands already attached to each profile.
+the positions need only the bands already attached to each profile.
 A profile that omits the ``spectral_tilt`` band short-circuits to
 ``None`` instead of raising.
 
