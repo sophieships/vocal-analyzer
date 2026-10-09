@@ -1095,6 +1095,9 @@ export const app = {
 
 queueMicrotask(() => {realtimeDashboard = realtimeModule.init();});
 studio.setStatusHandler(setStatus);
+application.getDocsLinks().then(studio.setDocsLinks, (err) => {
+  console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
+});
 
 
 function isAnalyzerActive() {
