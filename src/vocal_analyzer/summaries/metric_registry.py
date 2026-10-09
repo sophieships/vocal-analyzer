@@ -399,8 +399,7 @@ _TOOLTIPS: dict[str, str] = {
     ),
     "pitch_expressiveness": (
         "Standard deviation of F0 in semitones. A measure of how much pitch "
-        "varies during speech. Around 2-4 ST is typical for conversational "
-        "speech."
+        "varies during speech."
     ),
     "pitch_range": (
         "Lowest and highest voiced F0 detected in the recording. Sensitive "
@@ -412,10 +411,12 @@ _TOOLTIPS: dict[str, str] = {
         "interquartile range. More stable than raw min/max."
     ),
     "f0_tilt_coherence": (
-        "How closely your median F0 percentile-position within the active "
-        "profile's pitch band tracks your spectral-tilt percentile-position "
-        "within the spectral-tilt band. Descriptive correlation cue, not a "
-        "perception verdict."
+        "Compares where your median F0 sits in the active profile's pitch "
+        "bands with where your spectral tilt sits in its spectral-tilt bands. "
+        "Each position runs in a straight line from 0 at the bottom of the "
+        "masculine band to 1 at the top of the feminine band, and the score "
+        "is 1 minus the gap between the two positions. Descriptive "
+        "correlation cue, not a perception verdict."
     ),
     "pitch_dynamism_quotient": (
         "Pitch Dynamism Quotient (SD / mean). A scale-invariant measure "
@@ -426,9 +427,9 @@ _TOOLTIPS: dict[str, str] = {
         "or unvoiced sections lower this number."
     ),
     "vtl_cm": (
-        "Estimated vocal tract length, derived from formant dispersion via "
-        "Reby & McComb's regression method. Shown as a concrete way to "
-        "track resonance changes."
+        "Apparent vocal tract length: the speed of sound (35,000 cm/s) "
+        "divided by twice the formant dispersion. It is the dispersion in "
+        "another unit, shown as a concrete way to track resonance changes."
     ),
     "hnr_db": (
         "Harmonics-to-noise ratio. Higher values mean a cleaner, more "
@@ -437,7 +438,7 @@ _TOOLTIPS: dict[str, str] = {
     "cpps_db": (
         "Cepstral peak prominence (smoothed). Measures vocal periodicity "
         "and clarity. Higher values indicate clearer, more periodic "
-        "voicing. More robust to recording conditions than HNR."
+        "voicing."
     ),
     "alpha_ratio": (
         "Alpha ratio (LTAS). Mean energy 1-5 kHz minus mean energy "
@@ -466,9 +467,7 @@ _TOOLTIPS: dict[str, str] = {
     ),
     "sibilant_cog": (
         "Center of gravity for /s/-like high-frequency frication. Higher "
-        "values indicate more high-frequency concentration; read it with the "
-        "reported method because default heuristic detection and optional "
-        "timing-gated detection carry different confidence."
+        "values indicate more high-frequency concentration."
     ),
     "sibilant_spread": (
         "Spectral spread around the sibilant center of gravity. "
