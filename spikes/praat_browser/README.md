@@ -43,9 +43,8 @@ CPPS/spectrum/perturbation, WAV/AIFF/FLAC roundtrips, and exception recovery.
 [provenance.json](provenance.json) and [evidence.json](evidence.json) record
 the September 22, 2026 run of the first version of this harness, which called
 Parselmouth directly rather than the entry point, on five fixtures with Chrome
-153 on macOS ARM64. Current evidence comes from the **Browser acoustic runtime**
-workflow's artifact (see
-[browser release validation](../../docs/deploy/browser-release-validation.md)).
+153 on macOS ARM64. Current evidence comes from the artifact of the **Browser acoustic runtime**
+workflow (`.github/workflows/browser-runtime.yml`).
 
 The native oracle for that run was arm64 macOS. [The numerical
 investigation](numerics/REPORT.md) reproduced native arm64 FMA versus WASM

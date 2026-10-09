@@ -20,7 +20,7 @@ def test_frontend_changes_verify_built_and_packaged_app() -> None:
     ):
         assert needs_full_suite([path]), path
         assert needs_packaged_artifacts([path]), path
-    assert not needs_packaged_artifacts(["docs/deploy/pages-browser-port-spec.md"])
+    assert not needs_packaged_artifacts(["docs/deploy/browser-pages-release.md"])
 
 
 def test_browser_release_changes_run_browser_tests() -> None:
