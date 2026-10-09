@@ -41,7 +41,7 @@ another tool's numbers directly.
 
 Yes for voice quality, HNR, and sibilants — noticeably. Low SNR and
 low sample rate are the biggest offenders; see
-[Recording tips](/docs/recording-tips) and [Methodology](/docs/methodology).
+[Record a good sample](/docs/recording) and [Methodology](/docs/methodology).
 Pitch is the most robust metric under degraded conditions, which is
 why the SNR warning explicitly calls pitch out as "usually the most
 robust metric".
@@ -99,7 +99,7 @@ No. It measures acoustic cues that correlate with listener judgement
 of perceived gender in English-speaking adult corpora. It does not
 infer, predict, or determine anyone's gender, identity, or
 self-perception. See
-[What is Vocal Analyzer?](/docs/what-is-vocal-analyzer).
+[Start here](/docs/#what-it-isnt).
 
 ### Can I use this for languages other than English?
 

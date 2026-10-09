@@ -32,7 +32,7 @@ actually works.
 Studio hides the value and shows a reason. Common causes:
 
 - **`sample_rate_below_16khz`** — record at 16 kHz or higher. See
-  [Recording tips](/docs/recording-tips).
+  [Record a good sample](/docs/recording).
 - **`insufficient_usable_formants`** — the recording is too short or
   too unvoiced to aggregate stable formants. Record 3–30 seconds of
   connected speech.
@@ -124,7 +124,7 @@ Most variability across short, back-to-back takes is real — voice is
 variable. But systematic, large jumps usually point to one of:
 
 - **Different recording conditions** — mic, distance, room, input
-  gain. See [Recording tips](/docs/recording-tips).
+  gain. See [Record a good sample](/docs/recording).
 - **Different formant mode** between sessions — whole vs per-vowel
   aggregation are not the same value. See
   [Methodology](/docs/methodology).

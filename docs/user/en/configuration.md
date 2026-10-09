@@ -124,7 +124,7 @@ measurement-warning territory:
   only when needed for specific sub-pipelines; your input is
   preserved for playback.
 
-See [Recording tips](/docs/recording-tips) and
+See [Record a good sample](/docs/recording) and
 [Troubleshooting](/docs/troubleshooting).
 
 ## Transcription availability

@@ -147,8 +147,7 @@ cross-session comparison. This matters in practice:
   is a timing aid, not pronunciation scoring or perceptual validation.
 - **Uncalibrated intensity.** See [Intensity](/docs/intensity).
 - **Reference bands are English-adult overlays.** See
-  [What is Vocal Analyzer?](/docs/what-is-vocal-analyzer) for the
-  language/scope limitations in full.
+  [Start here](/docs/#what-it-isnt).
 
 ## References
 

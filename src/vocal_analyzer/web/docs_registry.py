@@ -63,8 +63,8 @@ _RAW: Final[dict[str, str]] = {
     # ── Speaker similarity ────────────────────────────────────────
     "speaker_similarity": "speaker-similarity",
     # ── Recording meta ────────────────────────────────────────────
-    "duration_seconds": "dashboard#metric-patch-bays",
-    "sample_rate": "dashboard#metric-patch-bays",
+    "duration_seconds": "recording#accepted-files",
+    "sample_rate": "recording#accepted-files",
 }
 
 

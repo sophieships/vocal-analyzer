@@ -9,7 +9,7 @@ category: how-to
 The **Settings** surface (the gear icon in the top bar; hash URL
 `#settings`) is where you set your goals and control how the app displays
 your results. Most changes apply across [Home](/docs/home),
-[Studio](/docs/dashboard), and [Practice](/docs/practice) when you press
+[Studio](/docs/first-result), and [Practice](/docs/practice) when you press
 **Save**; the gender-coding switch applies immediately.
 
 This page covers the web Settings surface. For when to change the

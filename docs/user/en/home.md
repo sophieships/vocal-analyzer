@@ -9,7 +9,7 @@ category: how-to
 **Home** is the surface you land on when you open the app (the hash URL is
 `#home`). It is your progress overview: a running read of where your voice
 sits, how it has moved over time, and what to work on next. Unlike
-[Studio](/docs/dashboard), which reads one recording in depth, Home
+[Studio](/docs/first-result), which reads one recording in depth, Home
 summarizes everything you have recorded and practiced.
 
 Home is assembled from a set of **blocks**. Their order is a saved
@@ -100,18 +100,3 @@ Three stats — **sessions**, **day streak**, and **practiced** time — plus a
 gentle consistency row with one dot per day of the month (filled for the
 days you practiced). It is framed as encouragement, not a streak you can
 "break".
-
-## Installing Home as an app
-
-The web app is an installable **PWA**. If your browser offers to install
-it, Home becomes a standalone app window, and — thanks to an offline app
-shell — a cold launch without a network shows the app rather than a browser
-error page.
-
-- **In the browser version**, analysis also works without a network once
-  the app has downloaded its analysis software.
-- **In the installed app**, live analysis still needs the local server
-  running.
-
-See [Storage and privacy](/docs/storage-privacy) for where each version
-stores your data.

@@ -11,14 +11,12 @@
 # reference helpers (glossary, FAQ, troubleshooting) landing at the end.
 
 sections:
-  - label: Getting started
+  - label: Start here
     category: getting-started
     pages:
       - index
-      - what-is-vocal-analyzer
-      - recording-tips
-      - first-analysis
-      - interpreting-your-first-result
+      - recording
+      - first-result
 
   - label: Background
     category: explanation
@@ -41,7 +39,6 @@ sections:
     category: how-to
     pages:
       - home
-      - dashboard
       - practice
       - realtime
       - exercises
