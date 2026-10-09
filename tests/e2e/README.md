@@ -10,8 +10,9 @@ make web-e2e                           # all three engines
 make web-e2e E2E_ARGS=--project=chromium
 ```
 
-`global-setup.mjs` builds the application into a temporary directory, writes a fixture
-runtime and fixture help pages (`release-fixture.mjs`), assembles the release and serves it
+`global-setup.mjs` builds the application and the browser help pages (`make docs-browser`,
+which needs uv) into a temporary directory, writes a fixture runtime
+(`release-fixture.mjs`), assembles the release and serves it
 with `web/deploy/preview.mjs`, which follows the Cloudflare Pages routing and `_headers`
 rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assembled
 files). The fixture runtime has the files and checksums that assembly verifies but no

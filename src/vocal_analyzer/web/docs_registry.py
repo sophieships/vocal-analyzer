@@ -9,7 +9,7 @@ key is covered — adding a new metric without a docs pointer fails CI, which
 is the drift-protection contract.
 
 Values are in the shape ``<slug>[#<anchor>]``. The router resolves
-``<slug>.html`` under ``docs/user/build/en/``; ``#<anchor>`` is a
+``<slug>.html`` under ``src/vocal_analyzer/web/docs/en/``; ``#<anchor>`` is a
 client-side fragment handled by the browser.
 
 Warning entries (``MetricCategory.WARNING`` items with keys like
@@ -29,7 +29,7 @@ _RAW: Final[dict[str, str]] = {
     "f0_distribution": "pitch#f0-distribution",
     "pitch_expressiveness": "pitch#pitch-expressiveness",
     "pitch_range": "pitch#pitch-range",
-    "pitch_dynamism_quotient": "pitch#pitch-dynamism-quotient",
+    "pitch_dynamism_quotient": "pitch#pitch-dynamism-quotient-pdq",
     "percentage_voiced": "pitch#percentage-voiced",
     # ── Resonance / formants ──────────────────────────────────────
     "formant_dispersion": "formants#formant-dispersion",
@@ -39,11 +39,11 @@ _RAW: Final[dict[str, str]] = {
     "f3_median": "formants#f1-f2-f3-medians",
     "f4_median": "formants#f1-f2-f3-medians",
     "formant_ceiling_hz": "formants#formant-ceiling",
-    "num_voiced_frames": "formants#voiced-frames",
+    "num_voiced_frames": "formants#algorithm",
     "per_vowel_coverage": "formants#per-vowel-coverage",
     # ── Voice quality ─────────────────────────────────────────────
-    "voice_quality": "voice-quality#preferred-metric-ladder",
-    "residual_h1_db": "voice-quality#preferred-metric-ladder",
+    "voice_quality": "voice-quality#the-preferred-metric-ladder",
+    "residual_h1_db": "voice-quality#the-preferred-metric-ladder",
     "cpps_db": "voice-quality#cpps",
     "alpha_ratio": "voice-quality#ltas-complements",
     "hammarberg_index": "voice-quality#ltas-complements",
@@ -63,8 +63,8 @@ _RAW: Final[dict[str, str]] = {
     # ── Speaker similarity ────────────────────────────────────────
     "speaker_similarity": "speaker-similarity",
     # ── Recording meta ────────────────────────────────────────────
-    "duration_seconds": "dashboard#detailed-measurements",
-    "sample_rate": "dashboard#detailed-measurements",
+    "duration_seconds": "dashboard#metric-patch-bays",
+    "sample_rate": "dashboard#metric-patch-bays",
 }
 
 

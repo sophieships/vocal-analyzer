@@ -93,7 +93,7 @@ jobs:
           npm run contracts:test
           node --test tests/test_web/pages-release.test.mjs
           npm run build
-          make docs
+          make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
       # Tabs of the live release keep installing its runtime from this deployment, so the new
       # release carries it forward from a verified copy of the live origin, the only record of
       # what is deployed.
@@ -111,7 +111,7 @@ jobs:
           fi
           revoke=()
           for shell_version in $REVOKE_SHELL_VERSIONS; do revoke+=(--revoke "$shell_version"); done
-          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir src/vocal_analyzer/web/docs/en --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir "$RUNNER_TEMP/browser-docs" --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@v7
         with:

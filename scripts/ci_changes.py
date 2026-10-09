@@ -61,6 +61,9 @@ BROWSER_E2E_PATHS = (
     "src/vocal_analyzer/web/static/**",
     "tests/e2e/**",
     "tests/test_web/pages-release.test.mjs",
+    # The tests assemble the release with the browser help pages.
+    "docs/user/**",
+    "scripts/build_docs.py",
 )
 
 

@@ -31,11 +31,15 @@ Each page must include a YAML-style frontmatter block:
 title: Short, sentence case
 slug: kebab-case-slug
 category: one of getting-started | explanation | reference | how-to | further-reading
+versions: all | installed   (optional, default all)
 ---
 ```
 
 - `slug` drives the URL (`/docs/<slug>`) and must match the file stem.
 - `category` seeds the sidebar grouping (see `_nav.yml`).
+- `versions: installed` marks a page that applies only to the installed app. The browser
+  build (`scripts/build_docs.py --version browser`) leaves it out of the site and the
+  sidebar, and fails if a page it keeps links to it.
 
 ## Voice and tone
 
@@ -100,9 +104,14 @@ Edit Markdown sources under `docs/user/en/` and rebuild with `make docs`.
 
 ## Internal links
 
-Link to other pages by slug: `[pitch reference](/docs/pitch)`. Anchors
-within a page follow the slugified heading text: `(/docs/pitch#algorithm)`
-resolves to the `## Algorithm` heading on the pitch page.
+Link to other pages by slug: `[pitch reference](/docs/pitch)`. Every `##`, `###`
+and `####` heading gets an id made from its text: lowercased, punctuation removed,
+spaces turned into hyphens. `(/docs/pitch#algorithm)` lands on the `## Algorithm`
+heading, and `### Pitch dynamism quotient (PDQ)` becomes
+`#pitch-dynamism-quotient-pdq`. A second heading with the same text on one page gets
+`-2`, a third `-3`. Renaming a heading changes its id; the docs link test
+(`tests/test_web/test_docs_content.py`) fails for any link it breaks, including links
+in `docs_registry.py` and the app.
 
 Do not link to the on-disk Markdown paths — readers only see the rendered
 site, and those links would break under the `/docs/<slug>` URL shape.
