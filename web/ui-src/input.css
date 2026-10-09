@@ -1485,8 +1485,9 @@
   }
   /* benchmarks.ts composes these names at runtime ('bench-class-' + a
      classification label), so a search for a class name will not find its use.
-     The classification colours are the ones Studio uses (COLORS in
-     studio/summary.ts); the token set has no matching tokens. */
+     The classification colours are the ones the CLI's HTML report uses
+     (HTML_COLORS in cli/html_report.py); the token set has no matching
+     tokens. */
   .bench-class-masculine {
     color: #4a90d9;
   }

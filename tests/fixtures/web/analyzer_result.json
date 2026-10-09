@@ -1,5 +1,5 @@
 {
-  "_comment": "Canned /api/v1/jobs/{id} result payload for the analyzer DOM golden test. Exercises every renderer in summary.js: two primary spectrum bars, secondary tiles with each extras branch (confidence chip, evidence_status chip, tooltip with info button, method footer, docsUrl link), detail-list rows, the evidence-status card (non-empty), and both vowel SVG cards (vowel_space_svg + vowel_bars_svg). Also carries a minimal `timeline` block so renderResultPayload's timeline.setData call does not throw under jsdom's stubbed canvas. Edit this fixture only when intentionally expanding what the golden covers; regenerate the snapshot with UPDATE_GOLDEN=1.",
+  "_comment": "Canned /api/v1/jobs/{id} result payload for the analyzer DOM golden test, rendered by renderResultPayload (web/app/studio/app.ts) through studio.ts. Also carries a minimal `timeline` block so renderResultPayload's timeline.setData call does not throw under jsdom's stubbed canvas. Edit this fixture only when intentionally expanding what the golden covers; regenerate the snapshot with UPDATE_GOLDEN=1.",
   "timeline": {
     "duration": 12.34,
     "waveform": [],
