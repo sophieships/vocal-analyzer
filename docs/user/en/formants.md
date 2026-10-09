@@ -45,9 +45,7 @@ Vocal Analyzer's formant section has two aggregation modes:
   The vowel classes are loosely inspired by the classic Hillenbrand et
   al. (1995) vowel corpus partitioning.
 
-Both modes can render in Studio at once. See
-[Goal profiles](/docs/profiles) for why the whole-recording mode is the
-continuity anchor.
+Both modes can render in Studio at once.
 
 ## Formant dispersion
 

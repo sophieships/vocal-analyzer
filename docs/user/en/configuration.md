@@ -12,7 +12,7 @@ Vocal Analyzer separates saved defaults from one-off analysis overrides:
   Studio, and Practice: goal profile and target bands, gender coding,
   resonance unit, timeline zoom, the **Analysis defaults** group (pitch
   range, formant mode, sibilant analysis), and (in the installed app)
-  Whisper model/backend. See [Settings](/docs/settings).
+  Whisper model/backend. See [Set your goal](/docs/goal) for targets and display.
 - Every new analysis and re-analysis uses the saved analysis defaults.
   Results you already have keep the settings they were analyzed with.
 - In the installed app, the command-line tool `vocal-analyzer analyze` uses
@@ -145,8 +145,8 @@ timeline-word features and word/phone-gated analysis are unavailable.
 ## Goal profile
 
 The web **Settings** page selects which built-in profile the app applies to its
-target overlay, and lets you reshape the target bands. See [Goal
-profiles](/docs/profiles) for the full list and how Studio shows them.
+target overlay, and lets you reshape the target bands. See [Set your
+goal](/docs/goal) for the profiles and how they combine with gender coding.
 
 ## Errored-analysis retention
 

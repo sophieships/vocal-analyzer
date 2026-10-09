@@ -1,0 +1,52 @@
+---
+title: Set your goal
+slug: goal
+category: how-to
+---
+
+# Set your goal
+
+Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or set no target and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
+
+You set your goal in Settings, under **Targets · your goal bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
+
+## Choose a base profile
+
+**Base profile** has four options:
+
+- **Feminine reference** (the default), **Masculine reference** and **Androgynous reference** make that reference band your target for pitch, resonance and expressiveness. Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
+- **Tracking only (no target)** has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
+
+The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets).
+
+## Adjust the bands
+
+Under the profile, **Speaking pitch (median F0)**, **Resonance — formant dispersion** and **Expressiveness (pitch variation)** each have a low and a high edge. Change them to make the target band your own. Your edits are kept on top of the profile you picked, and **reset** beside a changed row puts back the profile's band. Picking a different profile replaces the rows with that profile's bands. If you type a value outside the range the app supports, it caps the value and tells you.
+
+Resonance bands are always entered in Hz; the row shows the matching vocal-tract length in cm beside them. **Tracking only (no target)** has no bands to edit.
+
+Changes to the profile and the bands apply when you press **Save changes**.
+
+## Gender coding
+
+**Gender coding** is a display choice, separate from your goal. It shows or hides the masculine, androgynous and feminine reference bands and the colours that go with them. With it off, you see your values and your own target band only. Turning it off hides labels; it doesn't change or delete any measurement.
+
+- The **Gender coding** switch in Settings, under **Display**, applies everywhere at once, without **Save changes**.
+- Home and Studio each have their own **Gender coding · on** switch, which changes that page only. Using the Settings switch again sets both pages back to follow it.
+- Practice has no switch and never shows the reference bands.
+
+How the two settings combine:
+
+| | Your target band | Masculine, androgynous and feminine bands |
+|---|---|---|
+| A reference profile, gender coding on | Shown | Shown |
+| A reference profile, gender coding off | Shown | Hidden |
+| **Tracking only (no target)** | None | Hidden, whatever the switch says; Studio's switch reads **Gender coding · off** |
+
+## Your older recordings
+
+Changing your goal never re-measures a recording. In the browser version, older reports show your new profile and bands the next time you open them. In the installed app, they show your new bands but keep the profile they were analyzed with until you press **Re-analyze**.
+
+## Resonance in Hz or cm
+
+**Resonance unit**, under **Display**, shows resonance as **Formant dispersion (Hz)** or **Vocal tract length (cm)**. Both are the same measurement. The unit changes Studio's resonance key number, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; charts, the **Formant dispersion** cell and the band settings stay in Hz.

@@ -18,6 +18,14 @@ sections:
       - recording
       - first-result
 
+  - label: Your voice over time
+    category: how-to
+    pages:
+      - goal
+      - practice
+      - progress
+      - your-data
+
   - label: Background
     category: explanation
     pages:
@@ -38,12 +46,6 @@ sections:
   - label: Using the app
     category: how-to
     pages:
-      - home
-      - practice
-      - realtime
-      - exercises
-      - settings
-      - profiles
       - configuration
       - storage-privacy
 

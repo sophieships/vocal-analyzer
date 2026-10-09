@@ -1,24 +1,16 @@
 ---
-title: Storage and privacy
+title: Storage and privacy in the installed app
 slug: storage-privacy
 category: how-to
 ---
 
-# Storage and privacy
+# Storage and privacy in the installed app
 
-Vocal Analyzer comes in two versions, and they keep your data in
-different places:
-
-- **The browser version** runs entirely in your web browser. Analysis
-  runs on your device, and recordings, results and settings are stored
-  in that browser. There is no server copy.
-- **The installed app** runs a local server on your computer (with
-  Docker or `uv`) that you open in a browser. It stores data in a folder
-  or Docker volume on the machine that runs the server, and also has a
-  command-line tool (CLI).
-
-Neither version has an account system, and neither encrypts stored data
-itself.
+The installed app runs a local server on your computer (with Docker or
+`uv`) that you open in a browser. It stores data in a folder or Docker
+volume on the machine that runs the server, and also has a command-line
+tool (CLI). It has no account system and does not encrypt stored data
+itself. For the browser version, see [Keep your data](/docs/your-data).
 
 ## What is stored
 
@@ -36,98 +28,7 @@ include:
 Your preferences (goal profile, target bands, display choices, layouts)
 and practice records are stored as well.
 
-## In the browser version
-
-### Where it lives
-
-The browser version stores everything in the storage the browser gives
-to the web address the app was opened from:
-
-- Recordings are files in the browser's Origin Private File System, a
-  private storage area that other sites and ordinary file browsers cannot
-  see.
-- Sessions, analysis results, preferences, settings and practice records
-  are in the browser's IndexedDB database. A live take is also written
-  to IndexedDB while you record it, so it can be recovered if the tab
-  closes or crashes.
-- The analysis software the app downloads the first time you analyze a
-  recording is kept in the browser's cache storage, so later analyses
-  work without a network connection.
-- A few display conveniences, such as the colour theme and whether the
-  Studio library is collapsed, are in the browser's local storage.
-
-**Settings → Storage on this device** shows how much space the app uses.
-
-### Nothing leaves your device
-
-Analysis runs inside the browser. The app downloads its own code and
-analysis software from the site it was opened from, and the page is not
-allowed to connect to any other address. It does not send recordings,
-results, transcripts or settings anywhere.
-
-### Storage belongs to one web address
-
-Browser storage belongs to the exact web address (origin) you opened the
-app from. Sessions saved at one address do not appear at another, and
-they do not appear in a different browser, a different browser profile,
-or on another device. Before you switch to another address, browser or
-device, export a backup and import it there.
-
-### The browser can delete your data
-
-There is no server copy of your data. The browser can remove it:
-
-- when you clear the site's data, cookies or browsing history for it;
-- when the browsing session ends in a private or incognito window (some
-  browsers, such as Firefox in private browsing, do not allow the app to
-  store data at all);
-- when the device runs low on space and the storage is not marked as
-  persistent.
-
-The app asks the browser to keep its storage persistent each time a
-recording is saved. **Settings → Storage on this device** shows whether
-the browser agreed and offers the request again. Even persistent storage
-is removed if you clear the site's data.
-
-### Backups
-
-**Settings → Export backup** saves every recording with its audio and
-results, your preferences, settings and practice records in one `.vab`
-file. Downloaded analysis software is not included; the app downloads it
-again when needed. Keep backup files private: they contain your
-recordings.
-
-**Settings → Import backup** adds the sessions from a backup that are not
-already in this browser. It never replaces data saved here, and it skips
-sessions you deleted in this browser.
-
-You can also download one session's result as JSON, or its original
-audio, from the history row.
-
-### Live takes
-
-While you record a live take, its audio is written to the browser's
-storage as it arrives. After **Stop**, **Save and analyze** saves the
-take as a session and deletes the temporary copy; **Discard** deletes it
-without saving. If the tab
-closes or crashes during a take, the app offers the unsaved take the
-next time it opens, so you can save, download or discard it. Live
-preview numbers are not saved; the saved result is the full analysis of
-the recording.
-
-### Deleting
-
-Deleting a session removes its record, result and recording from the
-browser. To remove everything, clear the site's data in your browser's
-settings; export a backup first if you might want it back.
-
-If the browser's database is lost but recording files remain,
-**Settings** lists them under **Files without a database entry** so you
-can download or delete them.
-
-## In the installed app
-
-### Speaker references and model files
+## Speaker references and model files
 
 Speaker similarity is available only in the installed app. When the
 optional WeSpeaker runtime and model are available, a completed web
@@ -146,7 +47,7 @@ Whisper and WeSpeaker model files may also be cached locally when you
 enable those optional features. Those caches are model artifacts, not
 recordings or results.
 
-### Where it lives
+## Where it lives
 
 For local `make dev-serve` or CLI use, jobs, enrollments, and lightweight
 practice summaries share the platform data directory reported by
@@ -166,7 +67,7 @@ important one is `vocal-data` mounted at `/data`, which holds completed
 web sessions and speaker enrollments. `vocal-config` stores config and
 `vocal-cache` stores downloaded model files.
 
-### Lifecycle and deletion
+## Lifecycle and deletion
 
 A completed session remains on disk until you delete it or remove the
 underlying data directory/volume. The application currently does not
@@ -204,7 +105,7 @@ Docker users can remove all application state with `docker compose down
 -v`. That deletes sessions, enrollments, config, and model cache
 volumes, so use it only when you really want a reset.
 
-### Exporting your data
+## Exporting your data
 
 You can export a completed result from the Studio library row, or by
 saving the JSON returned from `GET /api/v1/sessions/{session_id}`. The
@@ -218,7 +119,7 @@ write analysis results wherever you choose. Those exported files are
 separate from the Studio library and are not removed when a web
 session is deleted.
 
-### Remote deployment risks
+## Remote deployment risks
 
 The default Docker Compose port is bound to `127.0.0.1`, so the service
 is intended for local use. If you expose it to a LAN or the internet,
@@ -230,7 +131,7 @@ Do not expose the app directly on a public network. Put it behind an
 authenticating reverse proxy and treat uploaded recordings, result JSON,
 transcripts, and speaker embeddings as sensitive local data.
 
-### Deferred improvements
+## Deferred improvements
 
 The storage lifecycle is explicit, but a few privacy affordances remain
 future work:

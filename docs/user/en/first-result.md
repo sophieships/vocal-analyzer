@@ -44,7 +44,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 **Pitch (F0)** and **Resonance · formant dispersion** each show your take as a marker on a scale divided into masculine, androgynous and feminine reference bands. The bands summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a marker inside a band does not mean listeners will hear you that way ([Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets)).
 
-The **Gender coding · on** switch turns the bands off for this page only; the default for every page is in Settings. With coding off, the spectrum rows are hidden and only your own target band is drawn. Under the **Tracking only** profile there are no reference bands, so the switch reads **Gender coding · off**. See [Goal profiles](/docs/profiles).
+The **Gender coding · on** switch turns the bands off for this page only; the default for every page is in Settings. With coding off, the spectrum rows are hidden and only your own target band is drawn. Under the **Tracking only** profile there are no reference bands, so the switch reads **Gender coding · off**. See [Set your goal](/docs/goal#gender-coding).
 
 ## Timeline
 
@@ -81,6 +81,6 @@ The legend groups the last two as **Validated / experimental**, because they sha
 
 ## Next
 
-- Record again with the same setup and passage, then use **Compare A/B** in the library to hear and compare two takes. A difference marked **Method changed** was measured with a different version of a method and can't be compared directly.
+- Record again with the same setup and passage, then use **Compare A/B** in the library to hear and compare two takes. See [Track progress](/docs/progress) for what makes two takes comparable.
 - Try [Practice](/docs/practice) for live feedback while you speak.
 - If a number looks wrong, see [Troubleshooting](/docs/troubleshooting).
