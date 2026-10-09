@@ -80,9 +80,12 @@ export function byKey(metrics: Metric[] | undefined, key: string) {
 
 // Metrics the report lists without a value because they could not be
 // measured, each with the registry's plain-language reason.
+export function isUnmeasured(m: Metric) {
+    return m.value == null && !!(m.extras && m.extras.unavailable_note);
+  }
 export function unavailableNotes(metrics: Metric[]) {
     return metrics
-      .filter(function (m) { return m.value == null && !!(m.extras && m.extras.unavailable_note); })
+      .filter(isUnmeasured)
       .map(function (m) { return { label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
   }
 
