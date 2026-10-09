@@ -25,7 +25,7 @@ end. For the *what do the numbers mean?* version, see
     WebSocket runtime needed for live microphone feedback.
 - A voice recording in `.wav`, `.mp3`, `.aiff`, or `.aif` (other formats,
   such as `.flac` or `.m4a`, are not accepted), prepared per
-  [Recording tips](/docs/recording-tips).
+  [Record a good sample](/docs/recording).
 
 ## Step 1 — upload a recording
 

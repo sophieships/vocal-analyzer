@@ -43,7 +43,7 @@ Your recordings are stored on the phone, not synced between devices. Use **Expor
 
 ## Where to go next
 
-1. [Record a good sample](/docs/recording-tips): the setup that keeps your numbers comparable, and a passage to read.
+1. [Record a good sample](/docs/recording): the setup that keeps your numbers comparable, and a passage to read.
 2. [Your first result](/docs/first-analysis): what Studio shows after an analysis, in the order you read it.
 3. [Practice](/docs/practice): live exercises with feedback while you speak.
 
