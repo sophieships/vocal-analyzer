@@ -456,6 +456,9 @@ def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
     # The shipped PVQD model predates the current voice-quality methods, so the
     # browser build lists it under Not measured with that reason.
     assert "PVQD perception — model needs retraining" in out["browser"]["notMeasured"]
+    # A row listed there has no value to show, so no family bay draws a cell for it.
+    bays_without_note = out["browser"]["bays"].replace(out["browser"]["notMeasured"], "")
+    assert "PVQD" not in bays_without_note
 
 
 @pytest.mark.requires_node

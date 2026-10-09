@@ -375,7 +375,9 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 
   function familyMetrics(metrics: Metric[], family: string) {
     return metrics
-      .filter(function (m) { return L.familyOf(m) === family && m.category !== "warning"; })
+      .filter(function (m) {
+        return L.familyOf(m) === family && m.category !== "warning" && !L.isUnmeasured(m);
+      })
       .sort(function (a, b) {
         var la = L.isLead(a), lb = L.isLead(b);
         if (la !== lb) return la ? -1 : 1;
