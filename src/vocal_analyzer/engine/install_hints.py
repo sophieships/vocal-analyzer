@@ -16,7 +16,7 @@ INSTALL_ALL_EXTRAS: Final = (
     "make sync (without make: uv sync --extra web --extra transcribe --extra neural)"
 )
 TRANSCRIPTION_INSTALL_HINT: Final = (
-    f"Install transcription with {INSTALL_ALL_EXTRAS}. User guide: /docs/alignment"
+    f"Install transcription with {INSTALL_ALL_EXTRAS}. User guide: /docs/transcription"
 )
 SPEAKER_SIMILARITY_INSTALL_HINT: Final = (
     f"Install speaker similarity with {INSTALL_ALL_EXTRAS}. "

@@ -56,14 +56,10 @@ sections:
     pages:
       - storage-privacy
 
-  - label: Methodology
-    category: explanation
-    pages:
-      - alignment
-
   - label: Installed app
     category: how-to
     pages:
       - install
       - remote-access
       - cli
+      - transcription

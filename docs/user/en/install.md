@@ -47,7 +47,7 @@ After a `git pull`, run `make sync` and `make dev-serve` again. The server refus
 
 `vocal-analyzer doctor` lists the optional features (transcription, speaker similarity) and how to install any that are missing. Run it as `uv run vocal-analyzer doctor`, or in Docker as `docker compose exec vocal-analyzer vocal-analyzer doctor`. The server also prints a line at startup when a feature is missing.
 
-The first analysis with transcription downloads the speech-recognition model.
+The first analysis with transcription downloads the speech-recognition model; see [Transcription and alignment](/docs/transcription).
 
 ## Speaker similarity model
 

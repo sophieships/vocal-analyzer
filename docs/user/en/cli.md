@@ -13,7 +13,7 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 |---|---|
 | `analyze <file>` | Analyse a recording and print the result |
 | `history`, `compare` | List saved sessions; compare two of them, or the last two |
-| `transcribe <file>` | Transcribe a recording and show formants per word ([Transcription](/docs/alignment)) |
+| `transcribe <file>` | Transcribe a recording and show formants per word ([Transcription](/docs/transcription)) |
 | `enroll-reference`, `list-references` | Manage speaker-similarity references ([Install and run](/docs/install#speaker-similarity-model)) |
 | `config show`, `config set` | Read and change the config file |
 | `serve` | Start the web server (`make dev-serve` runs it for you) |
