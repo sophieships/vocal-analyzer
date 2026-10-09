@@ -22,7 +22,7 @@ The cepstrum is a transform of the spectrum that makes periodicity
 easy to measure. **CPP** (Cepstral Peak Prominence) and **CPPS**
 (smoothed variant) measure how prominent the main cepstral peak is —
 a high CPPS means a clean, periodic signal; low CPPS means a noisy
-or rough signal. See [Voice quality](/docs/voice-quality).
+or rough signal. See [Weight & quality](/docs/quality#cpps).
 
 ### F0 (fundamental frequency)
 
@@ -50,7 +50,7 @@ longer apparent tract. See [Resonance](/docs/resonance).
 ### HNR (harmonics-to-noise ratio)
 
 The ratio of periodic (harmonic) to aperiodic (noise) energy in a
-voiced signal, in dB. Higher = cleaner voice. See [HNR](/docs/hnr).
+voiced signal, in dB. Higher = cleaner voice. See [Weight & quality](/docs/quality#hnr-clarity).
 
 ### LPC (linear predictive coding)
 

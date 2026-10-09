@@ -42,7 +42,7 @@ The share of the recording in which the app found a pitch. Pauses, silence befor
 
 ### F0 / tilt coherence
 
-This cell compares two positions: where your median pitch sits across the profile's pitch bands, and where your H1–H2 voice-quality value sits across the profile's tilt bands, each from the bottom of the masculine band to the top of the feminine band. **matched** means the two positions are close, **divergent** means they are far apart and **neutral** is in between; the number in brackets runs from 0 (furthest apart) to 1 (same position). Two values near the middle of their bands are therefore matched. Coherence is the project's own measure, and no study links it to how listeners hear a voice. It changes when you change your profile, and it is missing when there is no H1–H2 value (see [Voice quality H1*](/docs/voice-quality#the-preferred-metric-ladder)) or the profile has no bands.
+This cell compares two positions: where your median pitch sits across the profile's pitch bands, and where your H1–H2 voice-quality value sits across the profile's tilt bands, each from the bottom of the masculine band to the top of the feminine band. **matched** means the two positions are close, **divergent** means they are far apart and **neutral** is in between; the number in brackets runs from 0 (furthest apart) to 1 (same position). Two values near the middle of their bands are therefore matched. Coherence is the project's own measure, and no study links it to how listeners hear a voice. It changes when you change your profile, and it is missing when there is no H1–H2 value (see [Voice quality H1*](/docs/quality#voice-quality-h1)) or the profile has no bands.
 
 ## Reference bands
 

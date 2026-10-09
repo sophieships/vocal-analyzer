@@ -32,12 +32,12 @@ sections:
       - limits
       - pitch
       - resonance
+      - quality
 
   - label: Metric reference
     category: reference
     pages:
       - voice-quality
-      - hnr
       - sibilants
       - intensity
       - speaker-similarity
