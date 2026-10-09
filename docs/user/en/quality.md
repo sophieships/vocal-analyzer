@@ -39,7 +39,7 @@ This would predict how expert listeners rate the overall quality of a voice on a
 - **High pitch.** Above a median pitch of 175 Hz the app doesn't use the uncorrected H1–H2; it shows only the corrected values and treats them as less certain, and if neither can be measured, the cell is missing. The 175 Hz line comes from a study of 335 speakers in which, above that pitch, H1*–H2* depended on the vowel rather than on pitch ([Iseli 2007](/docs/sources#iseli-2007)). This affects exactly the people training towards a higher voice.
 - **Very high pitch.** CPPS searches for a pitch between 60 and 330 Hz, so a median pitch above 330 Hz gives a misleading value.
 - **Noise and clipping.** Studio's **Recording quality** note names voice quality and HNR as the numbers most affected by a noisy recording. Record in a quiet room; see [Record a good sample](/docs/recording).
-- **Sample rate below 16 kHz.** **Voice quality H1*** is not measured; HNR, CPPS, jitter and shimmer still are.
+- **Sample rate below 16 kHz.** **Voice quality H1\*** is not measured; HNR, CPPS, jitter and shimmer still are.
 - **Microphone and distance.** Voice-quality numbers change with the microphone and how far it is from your mouth ([Awan 2024](/docs/sources#awan-2024)). Compare recordings made with the same setup.
 
 None of these numbers can tell whether your voice is strained or a technique is safe; see [Practise safely](/docs/practice#practise-safely).
