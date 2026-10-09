@@ -7,7 +7,7 @@ PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 changed_paths=$(git diff --cached --name-only || true)
 
 # Rebuild the docs site whenever the content, layout, nav, or build
-# script changes. The build output lives under docs/user/build/ (which
+# script changes. The build output lives under src/vocal_analyzer/web/docs/ (which
 # is gitignored), so this is really a "does it still build cleanly"
 # check — a broken template variable or missing frontmatter fails fast
 # instead of shipping a 500 to users from /docs/<slug>.

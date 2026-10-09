@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -14,9 +16,11 @@ pytest.importorskip("mistune")
 pytest.importorskip("yaml")
 
 from scripts import build_docs
+from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EN_ROOT = REPO_ROOT / "docs" / "user" / "en"
+CATALOG_PATH = REPO_ROOT / "web" / "app" / "application" / "catalog.json"
 
 
 @pytest.fixture
@@ -56,19 +60,65 @@ def test_sidebar_reflects_nav_order(built_site: dict[str, str]) -> None:
     )
 
 
-def test_every_internal_docs_link_targets_a_built_page(
-    built_site: dict[str, str],
-) -> None:
-    """No page anywhere in the corpus links to a slug that would 404."""
-    import re
+# A docs URL as the app, the server and the pages write it: ``/docs/<slug>`` with an
+# optional ``#<heading id>``. The lookbehind skips ``/api/docs`` and file paths that
+# contain ``/docs/``; the lookahead skips files such as ``/docs/manifest.json``.
+_DOCS_URL = re.compile(r"(?<![\w.-])/docs/([a-z0-9-]*)(?:#([\w-]+))?(?![\w./#-])")
+_ELEMENT_ID = re.compile(r'\bid="([^"]+)"')
 
-    link = re.compile(r'href="/docs/([^"#?]+)"')
-    for page_slug, html in built_site.items():
-        for target in link.findall(html):
-            assert target in built_site, (
-                f"{page_slug!r} links to /docs/{target}, which is not a built "
-                "page and would 404 in docs_router."
-            )
+
+def _site_ids(built: dict[str, str]) -> dict[str, set[str]]:
+    return {slug: set(_ELEMENT_ID.findall(html)) for slug, html in built.items()}
+
+
+def _source_urls(paths: list[Path]) -> list[tuple[str, str]]:
+    found = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for match in _DOCS_URL.finditer(text):
+            found.append((str(path.relative_to(REPO_ROOT)), match.group(0)))
+    return found
+
+
+def _broken_links(links: list[tuple[str, str]], site: dict[str, set[str]]) -> list[str]:
+    broken = []
+    for origin, url in links:
+        match = _DOCS_URL.fullmatch(url)
+        assert match, f"{origin}: {url!r} is not a /docs/<slug>[#<id>] URL"
+        slug = match.group(1) or "index"
+        fragment = match.group(2)
+        if slug not in site:
+            broken.append(f"{origin}: {url} (no page {slug!r})")
+        elif fragment and fragment not in site[slug]:
+            broken.append(f"{origin}: {url} (no id {fragment!r} on {slug!r})")
+    return broken
+
+
+def test_every_docs_link_lands_on_a_page_and_heading(built_site: dict[str, str]) -> None:
+    """Every docs URL the pages, the app, the server and the CLI write opens a built page and,
+    when it has a fragment, scrolls to an element on that page."""
+    links: list[tuple[str, str]] = []
+    for slug, html in built_site.items():
+        links.extend((f"docs page {slug!r}", match.group(0)) for match in _DOCS_URL.finditer(html))
+    links.extend(
+        (f"docs_registry {key!r}", href) for key in METRIC_DOCS if (href := docs_href(key))
+    )
+    catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    links.extend(
+        (f"catalog.json docs_links {key!r}", href) for key, href in catalog["docs_links"].items()
+    )
+    links.extend(_source_urls(sorted((REPO_ROOT / "src").rglob("*.py"))))
+    app_sources = [
+        path
+        for pattern in ("*.ts", "*.mjs", "*.js")
+        for path in (REPO_ROOT / "web" / "app").rglob(pattern)
+        if ".test." not in path.name
+    ]
+    app_sources.extend((REPO_ROOT / "src" / "vocal_analyzer" / "web" / "static").glob("*.html"))
+    links.extend(_source_urls(sorted(app_sources)))
+
+    broken = _broken_links(links, _site_ids(built_site))
+    assert not broken, "Docs links that do not land:\n" + "\n".join(broken)
 
 
 def test_missing_frontmatter_fails_the_build(tmp_path: Path) -> None:
