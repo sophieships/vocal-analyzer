@@ -35,7 +35,7 @@ Validation depth (in decreasing order):
   deliberately not a gender-classification range.
 
 Future direction: today's bands act as one named reference overlay. A
-goal-profile layer (see docs/design/metric-model-v3.md and issue #100)
+goal-profile layer (issue #100)
 will let users pick alternative overlays or turn classification off
 entirely; `MetricRanges` will be preserved and wrapped rather than
 replaced.

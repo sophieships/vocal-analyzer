@@ -11,7 +11,7 @@ Profiles do NOT affect acoustic extraction — only how the resulting
 numbers are interpreted and labelled. A profile change re-renders
 existing measurements; it never re-measures.
 
-Issue #100. Architecture sketch in `docs/design/metric-model-v3.md`.
+Issue #100.
 """
 
 from __future__ import annotations
