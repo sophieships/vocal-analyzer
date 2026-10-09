@@ -43,8 +43,7 @@ the source reference audio after enrollment. Delete enrollments you no
 longer use, and treat the embedding file as sensitive local data.
 
 See `docs/neural/wespeaker.md` in the repository for the full
-enrollment workflow and the supported embedding models, and see
-[Storage and privacy](/docs/storage-privacy) for data lifecycle details.
+enrollment workflow and the supported embedding models.
 
 ## Similarity over time on Home
 

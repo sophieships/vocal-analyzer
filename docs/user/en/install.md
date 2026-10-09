@@ -23,7 +23,7 @@ Then open <http://localhost:8642>. `make up` builds an image with transcription 
 
 Without `make`, `docker compose up -d --build` builds an image without transcription or speaker similarity. Set `VOCAL_EXTRAS=web,transcribe,neural` in the environment to include them.
 
-The container runs as an unprivileged user on a read-only file system, and its port is bound to `127.0.0.1`, so other devices can't reach it. To use the app from your phone, see [Use it from another device](/docs/remote-access). `VOCAL_PORT=9000 make up` changes the port, and `VOCAL_MEM_LIMIT` (default `2g`) sets the container's memory limit. Your data is kept in Docker volumes; see [Storage and privacy](/docs/storage-privacy).
+The container runs as an unprivileged user on a read-only file system, and its port is bound to `127.0.0.1`, so other devices can't reach it. To use the app from your phone, see [Use it from another device](/docs/remote-access). `VOCAL_PORT=9000 make up` changes the port, and `VOCAL_MEM_LIMIT` (default `2g`) sets the container's memory limit. Your data is kept in Docker volumes; see [Where your data lives](/docs/installed-data).
 
 ## Without Docker
 

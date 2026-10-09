@@ -6,7 +6,7 @@ category: how-to
 
 # Keep your data
 
-This page is about the browser version. The installed app keeps everything in a folder on the computer that runs it; see [Storage and privacy](/docs/storage-privacy).
+This page is about the browser version. The installed app keeps its data in a folder on the computer that runs it instead, and its own guide describes that folder.
 
 ## Where it lives
 

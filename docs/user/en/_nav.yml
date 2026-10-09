@@ -51,11 +51,6 @@ sections:
     pages:
       - speaker-similarity
 
-  - label: Using the app
-    category: how-to
-    pages:
-      - storage-privacy
-
   - label: Installed app
     category: how-to
     pages:
@@ -63,3 +58,4 @@ sections:
       - remote-access
       - cli
       - transcription
+      - installed-data

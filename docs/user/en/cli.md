@@ -38,7 +38,7 @@ When gender coding is off (`show_classification = false`), the command line leav
 
 ## The config file
 
-`config.toml` holds the settings the web app and the command line share. `vocal-analyzer config show` prints its location and the current values; a missing file means the defaults apply. It sits in the config folder ([Storage and privacy](/docs/storage-privacy)). Settings in the web app write to the same file. Layouts and other display preferences are kept separately in `preferences.json` in the same folder.
+`config.toml` holds the settings the web app and the command line share. `vocal-analyzer config show` prints its location and the current values; a missing file means the defaults apply. It sits in the config folder ([Where your data lives](/docs/installed-data)). Settings in the web app write to the same file. Layouts and other display preferences are kept separately in `preferences.json` in the same folder.
 
 | Key | Default | Set with |
 |---|---|---|
