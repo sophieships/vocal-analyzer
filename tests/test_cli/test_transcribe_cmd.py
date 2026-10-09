@@ -381,7 +381,7 @@ def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
 
     assert result.exit_code == 1
     assert "Whisper returned an unexpected payload format" in result.output
-    assert "uv sync --extra" in result.output
+    assert "make sync" in result.output
     assert "transcribe" in result.output
     assert "Transcription failed unexpectedly" not in result.output
 

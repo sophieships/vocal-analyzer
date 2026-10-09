@@ -578,6 +578,56 @@ def test_warnings_appear_as_warning_category_entries():
     assert warnings[1].formatted_value == "High F0 source coupling."
 
 
+@pytest.mark.parametrize(
+    ("conditions", "reason"),
+    [
+        ({"estimated_snr_db": 12.0}, "low_snr"),
+        ({"sample_rate_hz": 8_000}, "sample_rate_below_16khz"),
+        ({"clipping_fraction": 0.05}, "clipping_detected"),
+        ({"pitch_median_hz": 230.0, "f1_median_hz": 700.0}, "high_f0_burg_instability"),
+    ],
+)
+def test_recording_quality_warnings_carry_their_reason(
+    conditions: dict[str, float], reason: str
+) -> None:
+    """Each recording-quality warning the analyzer writes is tagged with its reason code."""
+    from vocal_analyzer.engine.analyzer import _build_measurement_warnings
+
+    arguments: dict = {
+        "pitch_median_hz": 150.0,
+        "f1_median_hz": 500.0,
+        "has_voice_quality": False,
+        "sample_rate_hz": 44_100,
+        **conditions,
+    }
+    warnings = _build_measurement_warnings(**arguments)
+    rows = metrics_by_category(
+        build_metric_displays(_make_result(measurement_warnings=warnings)),
+        MetricCategory.WARNING,
+    )
+
+    assert [row.extras.get("reason") for row in rows] == [reason]
+
+
+def test_other_warnings_carry_no_reason() -> None:
+    """Warnings outside the recording-quality set stay untagged."""
+    from vocal_analyzer.engine.analyzer import _build_measurement_warnings
+
+    warnings = _build_measurement_warnings(
+        pitch_median_hz=190.0,
+        f1_median_hz=220.0,
+        has_voice_quality=True,
+        sample_rate_hz=44_100,
+    )
+    rows = metrics_by_category(
+        build_metric_displays(_make_result(measurement_warnings=warnings)),
+        MetricCategory.WARNING,
+    )
+
+    assert len(rows) == 2  # voice quality above 175 Hz; F0 close to F1
+    assert all("reason" not in row.extras for row in rows)
+
+
 def test_formatted_values_match_legacy_precision():
     result = _make_result(pitch_median=126.2)
     displays = build_metric_displays(result)
@@ -782,6 +832,35 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
         assert "evidence_status" not in metric_display_to_dict(row)["extras"]
         status = build_evidence_status(displays)
         assert "speaker_similarity" not in {m["key"] for m in status["metrics"]}
+
+
+@pytest.mark.parametrize(
+    ("reason", "shown"),
+    [
+        ("incompatible_model", True),
+        ("low_signal_quality", False),
+        ("perception_disabled", False),
+        ("perception_artifact_missing", False),
+    ],
+)
+def test_unmeasured_pvqd_perception_row_only_when_model_needs_retraining(
+    reason: str, shown: bool
+) -> None:
+    """A model trained on older methods adds a valueless row with a reason; others add none."""
+    evidence = MetricEvidence(confidence="unavailable", reasons=(reason,))
+    displays = build_metric_displays(
+        _make_result(metric_evidence={"voice_quality_perception": evidence})
+    )
+    rows = [d for d in displays if d.key == "voice_quality_perception"]
+
+    assert bool(rows) is shown
+    if shown:
+        (row,) = rows
+        assert row.value is None
+        assert "retrain" in row.extras["unavailable_note"]
+        assert "evidence_status" not in metric_display_to_dict(row)["extras"]
+        status = build_evidence_status(displays)
+        assert "voice_quality_perception" not in {m["key"] for m in status["metrics"]}
 
 
 def test_speaker_similarity_tile_present_when_result_set() -> None:

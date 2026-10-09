@@ -49,5 +49,5 @@ def require_perception_dependencies() -> None:
     missing_list = ", ".join(_install_package_name(module) for module in missing)
     raise PerceptionDependencyError(
         "The optional perception dependencies are required for this workflow. "
-        f"Missing: {missing_list}. Install with `uv sync --extra perception`."
+        f"Missing: {missing_list}. Install with `uv sync --inexact --extra perception`."
     )

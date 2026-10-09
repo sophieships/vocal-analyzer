@@ -15,6 +15,10 @@ from vocal_analyzer.cli.enrollment_cmd import (
     NeuralUnavailableError,
     enroll_from_audio,
 )
+from vocal_analyzer.engine.install_hints import (
+    SPEAKER_SIMILARITY_INSTALL_HINT,
+    WESPEAKER_MODEL_HINT,
+)
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
@@ -119,7 +123,7 @@ async def create_reference(
                 code=CODE_NEURAL_UNAVAILABLE,
                 message=str(exc),
                 status=503,
-                details={"install_hint": "uv sync --extra neural"},
+                details={"install_hint": SPEAKER_SIMILARITY_INSTALL_HINT},
             ),
         ) from exc
     except ValueError as exc:
@@ -132,7 +136,7 @@ async def create_reference(
                 code=CODE_NEURAL_UNAVAILABLE,
                 message=str(exc),
                 status=503,
-                details={"install_hint": "uv sync --extra neural"},
+                details={"install_hint": WESPEAKER_MODEL_HINT},
             ),
         ) from exc
     finally:

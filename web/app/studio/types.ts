@@ -12,7 +12,7 @@ export interface Metric extends MetricDisplay {
   extras?: MetricDisplay['extras'] & {
     p5_hz?: number; p95_hz?: number; iqr_hz?: number; severity?: number; uncertainty_mae?: number;
     segment_count?: number; vowel_class_count?: number; mean_stability?: number; confidence?: string;
-    evidence_status?: EvidenceDefinition; method?: string; unavailable_note?: string;
+    evidence_status?: EvidenceDefinition; method?: string; unavailable_note?: string; reason?: string;
   };
 }
 export interface StudioReport extends Omit<AnalysisReport, 'metrics' | 'targets' | 'ranges' | 'evidence_status'> {

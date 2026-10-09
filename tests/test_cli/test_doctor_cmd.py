@@ -34,9 +34,8 @@ def test_doctor_flags_missing_extras_with_install_hints(monkeypatch) -> None:
 
     assert result.exit_code == 0
     assert "missing" in result.output
-    # The exact extra names appear as install hints for the missing capabilities.
-    assert "transcribe" in result.output
-    assert "neural" in result.output
+    # Missing extras point at the command that installs all of them together.
+    assert "make sync" in result.output
     assert "synthesis" in result.output
     assert "private repository" in result.output
 

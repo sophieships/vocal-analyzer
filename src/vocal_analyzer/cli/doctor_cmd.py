@@ -1,6 +1,6 @@
 """The 'doctor' CLI command — report which optional capabilities are installed.
 
-``uv sync --extra web`` silently lacks whisper transcription and WeSpeaker
+A partial ``uv sync`` silently lacks whisper transcription or WeSpeaker
 similarity; nothing else reports what is actually available. ``doctor`` prints a
 per-capability status table with the exact install hint for anything missing,
 using :func:`importlib.util.find_spec` so it never imports (or fails on) an
@@ -19,6 +19,7 @@ from rich.table import Table
 
 from vocal_analyzer.capabilities import synthesis_capabilities, wespeaker_model_present
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS, WESPEAKER_MODEL_HINT
 
 
 def _module_installed(module: str) -> bool:
@@ -62,13 +63,15 @@ def doctor() -> None:
     )
 
     web_ok = _module_installed("fastapi") and _module_installed("uvicorn")
-    table.add_row("web UI (fastapi + uvicorn)", _status(web_ok), "" if web_ok else "make sync")
+    table.add_row(
+        "web UI (fastapi + uvicorn)", _status(web_ok), "" if web_ok else INSTALL_ALL_EXTRAS
+    )
 
     faster_ok = _module_installed("faster_whisper")
     table.add_row(
         "transcription — faster-whisper",
         _status(faster_ok),
-        "" if faster_ok else "uv sync --extra transcribe",
+        "" if faster_ok else INSTALL_ALL_EXTRAS,
     )
 
     mlx_installed = _module_installed("mlx_whisper")
@@ -77,7 +80,7 @@ def doctor() -> None:
         table.add_row(
             "transcription — MLX (Apple Silicon)",
             _status(mlx_installed),
-            "" if mlx_installed else "uv sync --extra transcribe",
+            "" if mlx_installed else INSTALL_ALL_EXTRAS,
         )
     else:
         table.add_row(
@@ -90,14 +93,14 @@ def doctor() -> None:
     table.add_row(
         "speaker similarity — onnxruntime",
         _status(onnx_ok),
-        "" if onnx_ok else "uv sync --extra neural",
+        "" if onnx_ok else INSTALL_ALL_EXTRAS,
     )
 
     model_ok = wespeaker_model_present()
     table.add_row(
         "speaker similarity — WeSpeaker model",
         _status(model_ok),
-        "" if model_ok else "see docs/neural/wespeaker.md to download the model",
+        "" if model_ok else WESPEAKER_MODEL_HINT,
     )
 
     synthesis_ok = synthesis_capabilities()["klattwerk"]

@@ -2,7 +2,7 @@
 
 Requires the optional ``faster-whisper`` package::
 
-    uv sync --extra transcribe
+    make sync
 
 This module is a private implementation detail of
 ``vocal_analyzer.engine.transcription``; callers should go through
@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, cast
 
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -77,7 +78,7 @@ def _require_faster_whisper() -> _FasterWhisperModule:
         return cast(_FasterWhisperModule, importlib.import_module("faster_whisper"))
     except ImportError as e:
         raise WhisperNotAvailableError(
-            "faster-whisper is not installed. Install it with:\n  uv sync --extra transcribe"
+            f"faster-whisper is not installed. {TRANSCRIPTION_INSTALL_HINT}"
         ) from e
 
 

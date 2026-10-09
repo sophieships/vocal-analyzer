@@ -19,7 +19,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
-from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.engine.constants import (
+    HIGH_F0_SUPPRESSION_HZ,
+    RECORDING_QUALITY_WARNING_OPENINGS,
+)
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
@@ -598,6 +601,7 @@ _REASON_DISPLAY: dict[str, str] = {
     "correction_failed": "H1-H2 correction fell back",
     "voice_quality_extraction_failed": "voice-quality extraction failed",
     "model_not_installed": "not part of the browser version yet",
+    "incompatible_model": "model needs retraining for the current voice-quality methods",
 }
 
 
@@ -610,6 +614,25 @@ def render_reasons(reasons: Sequence[str]) -> str:
 # browser build ships without the speaker model (#633), so its reports say so.
 # Every other reason stays in ``metric_evidence`` only.
 _SHOWN_SPEAKER_REASONS: Final = frozenset({"model_not_installed"})
+
+# PVQD perception reasons shown in place of a value. The shipped model was
+# trained on the version-1 voice-quality methods, so it refuses every analysis
+# made with the current methods until it is retrained. Every other reason stays
+# in ``metric_evidence`` only.
+_SHOWN_PERCEPTION_REASONS: Final = frozenset({"incompatible_model"})
+
+
+def _recording_quality_reason(warning: str) -> str | None:
+    """Return the reason code of a recording-quality warning, or ``None``.
+
+    Recording-quality warnings (noise, low sample rate, clipping, high pitch
+    for resonance) change how a user should read the numbers, so their rows
+    carry ``extras["reason"]`` and Studio shows them. Other warnings carry none.
+    """
+    for reason, opening in RECORDING_QUALITY_WARNING_OPENINGS.items():
+        if warning.startswith(opening):
+            return reason
+    return None
 
 
 # --- Builder -----------------------------------------------------------------
@@ -856,6 +879,7 @@ def build_metric_displays(
             )
         )
 
+    perception_evidence = result.metric_evidence.get("voice_quality_perception")
     if result.voice_quality_perception is not None:
         perception = result.voice_quality_perception
         displays.append(
@@ -883,6 +907,24 @@ def build_metric_displays(
                         "PVQD CAPE-V voice-quality ratings only; not perceived "
                         "gender, clinical diagnosis, or treatment outcome validation."
                     ),
+                },
+            )
+        )
+    elif perception_evidence is not None and _SHOWN_PERCEPTION_REASONS.intersection(
+        perception_evidence.reasons
+    ):
+        displays.append(
+            MetricDisplay(
+                key="voice_quality_perception",
+                label="Voice-quality perception (PVQD)",
+                category=MetricCategory.SECONDARY,
+                value=None,
+                unit="CAPE-V VAS",
+                formatted_value="",
+                tooltip=_TOOLTIPS["voice_quality_perception"],
+                extras={
+                    **_evidence_extras(perception_evidence),
+                    "unavailable_note": render_reasons(perception_evidence.reasons),
                 },
             )
         )
@@ -1203,6 +1245,7 @@ def build_metric_displays(
 
     # ── WARNINGS ───────────────────────────────────────────────────────────
     for index, warning in enumerate(result.measurement_warnings):
+        reason = _recording_quality_reason(warning)
         displays.append(
             MetricDisplay(
                 key=f"warning_{index}",
@@ -1212,6 +1255,7 @@ def build_metric_displays(
                 unit="",
                 formatted_value=warning,
                 tooltip="",
+                extras={"reason": reason} if reason is not None else {},
             )
         )
 

@@ -33,6 +33,7 @@ from vocal_analyzer.engine.coherence import compute_f0_tilt_coherence
 from vocal_analyzer.engine.constants import (
     DEFAULT_PITCH_CEILING_HZ,
     DEFAULT_PITCH_FLOOR_HZ,
+    RECORDING_QUALITY_WARNING_OPENINGS,
     validate_pitch_bounds,
 )
 from vocal_analyzer.engine.constants import (
@@ -206,13 +207,13 @@ def _build_measurement_warnings(
     clipping_fraction: float = 0.0,
 ) -> list[str]:
     """Return scientific caution messages for unstable measurement conditions."""
+    opening = RECORDING_QUALITY_WARNING_OPENINGS
     warnings: list[str] = []
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     if low_sample_rate:
         warnings.append(
-            "Sample rate is below 16 kHz; resonance and voice-quality metrics were "
-            "skipped because formant and harmonic estimates are unreliable below an "
-            "8 kHz Nyquist."
+            f"{opening['sample_rate_below_16khz']}, so resonance and voice quality were "
+            "not measured: the recording lacks the high frequencies they need."
         )
     # The Burg and source-filter warnings only make sense when formants were
     # actually extracted; below 16 kHz the analyzer skips that pipeline so the
@@ -220,7 +221,8 @@ def _build_measurement_warnings(
     # resonance estimates exist.
     if not low_sample_rate and pitch_median_hz > 200.0:
         warnings.append(
-            "High F0 can reduce Burg formant accuracy, so treat resonance estimates cautiously."
+            f"{opening['high_f0_burg_instability']} (median pitch above 200 Hz), so read "
+            "resonance numbers with caution."
         )
     if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ and has_voice_quality:
         warnings.append(
@@ -244,17 +246,15 @@ def _build_measurement_warnings(
     # biased. Per #74 this is informational only, never gates any metric.
     if estimated_snr_db is not None and estimated_snr_db < SNR_WARNING_THRESHOLD_DB:
         warnings.append(
-            f"Recording appears noisy (SNR ≈ {estimated_snr_db:.0f} dB). "
-            "Pitch usually remains the most robust metric. Whole-recording "
-            "formant and resonance estimates may still be usable, but "
-            "interpret them with added caution under noisy conditions. "
-            "Voice-quality and HNR values are the most likely to be biased."
+            f"{opening['low_snr']} (signal-to-noise ratio about {estimated_snr_db:.0f} dB). "
+            "Pitch is the most reliable number here. Read resonance with caution; "
+            "voice-quality numbers, including HNR, are the most likely to be off."
         )
     if clipping_fraction >= CLIPPING_WARNING_FRACTION:
         warnings.append(
-            f"Recording appears clipped ({clipping_fraction:.1%} of samples near full scale). "
-            "Pitch may remain usable, but resonance, HNR, and voice-quality cues should be "
-            "treated cautiously."
+            f"{opening['clipping_detected']} ({clipping_fraction:.1%} of samples at the "
+            "maximum level). Pitch may still be usable; read resonance and voice-quality "
+            "numbers, including HNR, with caution."
         )
     return warnings
 

@@ -1358,7 +1358,7 @@ def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
     assert resp.status_code == 503
     body = resp.json()
     assert body["code"] == "neural_unavailable"
-    assert body["details"]["install_hint"] == "uv sync --extra neural"
+    assert "make sync" in body["details"]["install_hint"]
 
 
 def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
@@ -2207,7 +2207,7 @@ def test_upload_word_gated_surfaces_install_hint_when_whisper_unavailable(client
     assert payload["transcript_status"]["state"] == "unavailable"
     message = payload["transcript_status"]["message"]
     assert "word-gated" in message
-    assert "uv sync --extra transcribe" in message
+    assert "make sync" in message
 
 
 def test_upload_alignment_mfa_request_falls_back_to_transcript_words(client):
@@ -2486,7 +2486,7 @@ def test_upload_classifies_optional_dep_importerror_as_unavailable(client):
     assert result_resp.status_code == 200
     assert payload["transcript"] is None
     assert payload["transcript_status"]["state"] == "unavailable"
-    assert "uv sync --extra transcribe" in payload["transcript_status"]["message"]
+    assert "make sync" in payload["transcript_status"]["message"]
 
 
 def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client):
@@ -2511,7 +2511,7 @@ def test_upload_word_gated_surfaces_install_hint_on_optional_importerror(client)
     message = payload["transcript_status"]["message"]
     assert payload["transcript_status"]["state"] == "unavailable"
     assert "word-gated" in message
-    assert "uv sync --extra transcribe" in message
+    assert "make sync" in message
 
 
 def test_upload_classifies_first_party_importerror_as_error(client):

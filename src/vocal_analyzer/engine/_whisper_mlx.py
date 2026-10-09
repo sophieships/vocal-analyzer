@@ -2,7 +2,7 @@
 
 Requires the optional ``mlx-whisper`` package::
 
-    uv sync --extra transcribe
+    make sync
 
 This module is a private implementation detail of
 ``vocal_analyzer.engine.transcription``; callers should go through
@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final, Protocol, cast
 
+from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -47,8 +48,7 @@ def _require_mlx_whisper() -> _MlxWhisperModule:
         return cast(_MlxWhisperModule, importlib.import_module("mlx_whisper"))
     except ImportError as e:
         raise WhisperNotAvailableError(
-            "mlx-whisper is not installed. On Apple Silicon, install it with:\n"
-            "  uv sync --extra transcribe"
+            f"mlx-whisper is not installed. {TRANSCRIPTION_INSTALL_HINT}"
         ) from e
 
 

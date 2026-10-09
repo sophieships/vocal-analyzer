@@ -7,7 +7,7 @@ change the default install footprint.
 
 Consumers opt in via::
 
-    uv sync --extra neural
+    make sync
 
 At call time, use :func:`is_available` to check whether
 ``onnxruntime`` is importable without raising.
@@ -17,12 +17,14 @@ from __future__ import annotations
 
 from types import ModuleType
 
+from vocal_analyzer.engine.install_hints import SPEAKER_SIMILARITY_INSTALL_HINT
+
 
 class OnnxRuntimeNotAvailableError(RuntimeError):
     """Raised when onnxruntime is not installed but a neural path was invoked."""
 
 
-_INSTALL_HINT = "onnxruntime is not installed. Install it with:\n  uv sync --extra neural"
+_INSTALL_HINT = f"onnxruntime is not installed. {SPEAKER_SIMILARITY_INSTALL_HINT}"
 
 
 def is_available() -> bool:

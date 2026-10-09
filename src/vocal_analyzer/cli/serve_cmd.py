@@ -7,12 +7,13 @@ from typing import Annotated
 import typer
 
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS, WESPEAKER_MODEL_HINT
 
 
 def _print_capability_banner() -> None:
     """Warn once at startup when optional web capabilities are missing.
 
-    ``uv sync --extra web`` yields a UI without whisper transcription or
+    A partial ``uv sync`` yields a UI without whisper transcription or
     WeSpeaker similarity and gives no startup signal. Reuse the shared
     capability probes — module checks are find_spec-based and the WeSpeaker
     model check is a cache-file existence probe, so none import the heavy
@@ -24,16 +25,24 @@ def _print_capability_banner() -> None:
     )
 
     missing: list[str] = []
+    hints: list[str] = []
     if not any(transcription_capabilities().values()):
-        missing.append("whisper transcription (uv sync --extra transcribe)")
+        missing.append("whisper transcription")
+        hints.append(f"Install with {INSTALL_ALL_EXTRAS}.")
     similarity = speaker_similarity_capabilities()
-    if not similarity["onnxruntime"] or not similarity["model_present"]:
-        missing.append("WeSpeaker speaker similarity (uv sync --extra neural + download the model)")
+    if not similarity["onnxruntime"]:
+        missing.append("WeSpeaker speaker similarity")
+        hints.append(f"Install with {INSTALL_ALL_EXTRAS}.")
+    elif not similarity["model_present"]:
+        missing.append("WeSpeaker speaker similarity")
+        hints.append(WESPEAKER_MODEL_HINT)
     if missing:
         console.print(
             "[yellow]Running with reduced capabilities[/yellow] — unavailable: "
             + "; ".join(missing)
-            + ".\n  Run 'vocal-analyzer doctor' for the full report."
+            + "."
+            + "".join(f"\n  {hint}" for hint in dict.fromkeys(hints))
+            + "\n  Run 'vocal-analyzer doctor' for the full report."
         )
 
 
@@ -53,7 +62,7 @@ def serve(
 ) -> None:
     """Start the web interface for interactive voice analysis.
 
-    Requires the optional web dependency:  uv sync --extra web
+    Requires the optional web dependency; install it with ``make sync``.
     """
     # Import uvicorn and the FastAPI app inside the same guard. If either
     # fails, surface the specific missing module so users can tell a
@@ -68,7 +77,7 @@ def serve(
         console.print(
             f"[red]Error:[/red] Web dependencies not installed "
             f"(failed to import [bold]{missing}[/bold]).\n"
-            "  Install with: uv sync --extra web --extra transcribe --extra neural"
+            f"  Install with {INSTALL_ALL_EXTRAS}."
         )
         raise typer.Exit(1) from None
 
