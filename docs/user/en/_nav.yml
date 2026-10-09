@@ -67,3 +67,8 @@ sections:
     category: further-reading
     pages:
       - further-reading
+
+  - label: Reference
+    category: reference
+    pages:
+      - sources
