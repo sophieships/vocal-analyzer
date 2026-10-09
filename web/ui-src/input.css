@@ -2326,9 +2326,9 @@
   }
 
   /* The rail's compaction below follows its own width in rem (47.5rem is
-     760px and 39.9375rem is 639px at 16px text), so it also applies to a
+     760px and 42.5rem is 680px at 16px text), so it also applies to a
      wider window when the browser's text size is larger: at 125% text the
-     full rail needs ~770px. */
+     full rail needs ~810px. */
   @container va-rail (max-width: 47.5rem) {
     .va-rail-inner {
       gap: 1rem;
@@ -2384,18 +2384,17 @@
     }
   }
 
-  /* The rail in its full form measures ~604px (wordmark + three nav links +
-     Customize/Settings/theme), so on a 375px viewport it overflowed and the
-     scroller above hid Customize, Settings and the theme toggle off-screen
-     behind a horizontal scroll nothing signposts (#463). Compact the rail
-     below `sm` instead: the full form needs ~615px once fallback font metrics
-     widen it, and 640px is the first Tailwind breakpoint at or above that.
-     The waveform mark then keeps the Home link on its own (the anchor is
+  /* The rail in its full form measures ~652px (wordmark + three nav links +
+     Customize/Help/Settings/theme), so on a 375px viewport it overflowed and
+     the scroller above hid the actions off-screen behind a horizontal scroll
+     nothing signposts (#463). Compact the rail below 680px instead: the full
+     form needs ~663px once fallback font metrics widen it. The waveform mark
+     then keeps the Home link on its own (the anchor is
      aria-labelled) and Customize keeps its icon plus a screen-reader-only
      label, so the button keeps its Customize/Done accessible name. Re-measure
      `.va-rail-inner` at 320-768px, with the fonts both loaded and blocked,
      if an action is ever added to the cluster. */
-  @container va-rail (max-width: 39.9375rem) {
+  @container va-rail (max-width: 42.5rem) {
     .va-rail-inner {
       gap: 0.75rem;
       padding-left: 1rem;
@@ -2431,36 +2430,36 @@
     }
   }
 
-  /* The compact rail measures ~22.75rem (364px at 16px text, ~445px at
-     20px), so it no longer fits a phone once the text is larger or the
-     viewport narrower (a 375px phone at 125% text, or 360px at 100%). The
-     Home mark goes, since the Home link beside it leads to the same place,
-     and the spacing and icon buttons keep their 16px-text sizes in px while
-     the link labels grow with the text: at 125% text the rail then measures
-     ~351px. */
-  @container va-rail (max-width: 23rem) {
+  /* The compact rail measures ~25.5rem (408px at 16px text, ~413px with
+     fallback fonts), so it does not fit a phone. The Home mark goes, since
+     the Home link beside it leads to the same place, and the spacing and
+     icon buttons take smaller sizes in px that do not grow with the text,
+     while the link labels do: the rail then measures ~332px at 16px text and
+     ~367px at 125% text, so it fits a 375px phone at either size and a
+     360px phone at 100%. */
+  @container va-rail (max-width: 26.5rem) {
     .va-rail-inner {
       gap: 12px;
-      padding-left: 12px;
-      padding-right: 12px;
+      padding-left: 8px;
+      padding-right: 8px;
     }
     .va-rail-inner > a:first-child {
       display: none;
     }
     .va-rail nav {
-      gap: 12px;
+      gap: 10px;
     }
     .va-rail-actions {
-      gap: 6px;
+      gap: 4px;
     }
     .va-rail-actions .icon-btn {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
     }
     #header-customize-btn {
-      height: 36px;
-      padding-left: 9px;
-      padding-right: 9px;
+      height: 34px;
+      padding-left: 8px;
+      padding-right: 8px;
     }
   }
 
