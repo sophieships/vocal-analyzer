@@ -25,7 +25,7 @@ SNR_WARNING_THRESHOLD_DB = 30.0
 # The warn/no-warn boundary is pinned (by symbol, not literal) by
 # test_engine/test_analyzer.py::test_build_measurement_warnings_flags_clipping
 # and exercised on a clipped fixture by test_engine/test_quality.py. Listed in
-# docs/known-limits.md among the uncited-but-tested thresholds.
+# docs/validation.md among the uncited-but-tested thresholds.
 CLIPPING_WARNING_FRACTION = 0.001
 
 # 25 ms frames at 50% hop are the same scale as Praat's intensity

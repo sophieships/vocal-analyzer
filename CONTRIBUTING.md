@@ -1,93 +1,138 @@
-# Contributor Quickstart
+# Contributing
 
-This project is friendly to agents and human contributors when changes follow
-the same path every time: read the local rules, use the Makefile, touch the
-right subsystem, then run the narrow checks plus the standard gate.
+This file is the one setup and verification path for people and agents. Repository
+rules for agents are in `AGENTS.md` (`CLAUDE.md` only imports it, so edit `AGENTS.md`).
+`make help` lists every target.
 
-## First Read
+## Prerequisites
 
-1. Read `AGENTS.md` for repo-specific agent rules (`CLAUDE.md` just imports it).
-2. Run `make help` for the canonical command list.
-3. Read `README.md` for user-facing setup and CLI examples.
-4. Read `docs/ARCHITECTURE_QUICKSTART.md` before changing code paths.
-5. Read `BENCHMARKS.md` before touching benchmark-sensitive behavior.
+- Python 3.11 or later (`requires-python` in `pyproject.toml`)
+- [uv](https://docs.astral.sh/uv/)
+- Node.js 24 and npm (the front-end build, TypeScript checks, node tests and DOM goldens)
+- ffmpeg, for the benchmark codec controls (`benchmarks/controls.py`), `make bench-smoke`
+  and `make bench-repeatability`; the unit tests mock it
+- jq, for `make bench-compare` and the targets built on it (`bench-smoke`, `bench-gold`,
+  `bench-robustness`, `bench-corridor`)
+- Playwright browsers, for the end-to-end tests: `make web-e2e-install`
+- shellcheck, if you change `scripts/*.sh` (CI runs it)
+- Docker with Compose, only for `make up` and the packaged-docs check
 
-Use `make sync` for local development. Do not assemble a partial `uv sync`
-command for the web UI unless you intentionally want fewer extras; `make sync`
-installs the `web`, `transcribe`, and `neural` extras together.
+## Set up
 
-## If You Changed X, Run Y
+```bash
+make sync          # uv sync with the web, transcribe and neural extras and the docs and anchors groups
+make web-install   # npm ci for the front-end toolchain
+make hooks         # once per clone: enable .githooks/
+```
 
-| Change | Focused check | Standard gate |
-| --- | --- | --- |
-| Engine or model logic | Matching `tests/test_engine/*` or `tests/test_models/*` | `make verify` |
-| CLI command or renderer | Matching `tests/test_cli/*` | `make verify` |
-| Web API or static UI | Matching `tests/test_web/*`; visually inspect with `make dev-serve` or `make up` when feasible | `make verify` |
-| User docs source | `make docs` and docs tests under `tests/test_web/` | `make verify` |
-| Benchmark runner, manifests, tolerances, or baselines | Targeted `tests/test_benchmarks/*`; see `BENCHMARKS.md` | `make verify`, plus benchmark compare workflow when metrics drift |
-| Transcription, neural, perception, or realtime optional paths | Matching engine/web/CLI/API tests; install relevant extras through `make sync` when exercising live paths | `make verify` |
-| Packaging, Makefile, CI, or hooks | `make help` and `bash -n .githooks/pre-commit` (syntax-only smoke) | `make verify` |
+Never run `uv sync --extra <one>` on its own: uv removes every extra you do not name, so
+transcription and speaker similarity silently stop working. `uv run vocal-analyzer doctor`
+reports which optional capabilities are installed.
 
-Full benchmark suites are not part of the default gate. Use `make bench-smoke`
-for the hosted-style public smoke check, and use the full commands in
-`BENCHMARKS.md` only when the change justifies a 5-10 minute run.
+The pre-commit hook rebuilds the user guide when its sources change, checks the OpenAPI
+artifact when API sources change, and runs Ruff when Python, workflow, `pyproject.toml` or
+`Makefile` files change.
 
-### Coverage floor
+## Verify
 
-`make test-coverage` and the Python 3.11 pull-request CI leg share the
-`fail_under` setting in `pyproject.toml`. The initial 86% floor is one point
-below the clean non-regression CI baseline of 87.263% measured on 2026-07-11.
-When coverage improvements raise the clean baseline by at least one whole
-percentage point, raise the floor in the same pull request. Do not lower the
-floor to accommodate untested code; add tests or explicitly review and document
-any intentional change to the measured coverage scope.
+```text
+make verify  check-hooks, Ruff, mypy, tsc, Vite build, node tests, contract check, and pytest
+             in parallel without the performance tests (jsdom DOM goldens required). The local gate.
+make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
+             audit, OpenAPI check, and pytest with coverage without regression and performance tests.
+GitHub CI    also runs shellcheck, Playwright e2e (make web-e2e) and a Docker packaged-docs check.
+```
 
-## Common Destinations
+Run `make verify` before every push; run `make ci` too when you change `.github/`, the
+Makefile's CI targets, the OpenAPI schema or baselines. Two realtime performance tests are
+timing-sensitive and can fail under parallel load; rerun a failure alone before treating it
+as a regression. Any process other than pytest that must not touch your real sessions (a
+script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
+`VOCAL_ANALYZER_CONFIG_DIR` pointed at a temporary directory; pytest isolates itself.
+
+| Workflow | Local equivalent |
+| --- | --- |
+| `ci.yml` | `make ci`, plus `make web-e2e` |
+| `benchmark-smoke.yml` (pull requests, skipped on drafts) | `make bench-smoke` |
+| `transcription-smoke.yml` | `make transcription-smoke` |
+| `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
+| `pvqd-pilot-baseline.yml` (manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
+| `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
+
+### If you changed X, also run Y
+
+| Change | Focused check |
+| --- | --- |
+| Engine or model logic | Matching `tests/test_engine/*` or `tests/test_models/*`; follow `.claude/skills/metric-change/SKILL.md` for any metric |
+| CLI command or renderer | Matching `tests/test_cli/*` |
+| Web API or DTOs | Matching `tests/test_web/*`; `make openapi` and commit `docs/api/openapi.json` |
+| Web UI (`web/app/`, `index.html`) | Follow `.claude/skills/web-dom-tests/SKILL.md`; look at it in `make dev-serve` |
+| CSS (`web/ui-src/`) | `make css` and commit `src/vocal_analyzer/web/static/dist/app.css` |
+| User guide | `make docs` and `uv run pytest tests/test_web/test_docs_content.py` |
+| Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
+| Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
+
+`make test-coverage` and the pull-request CI leg share `fail_under` in `pyproject.toml`
+(86%, one point below the 87.26% measured on 2026-07-11). When coverage rises by a whole
+point, raise the floor in the same pull request; never lower it to admit untested code.
+
+## Front-end development
+
+The UI is strict TypeScript in `web/app/`, built by Vite (`vite.config.ts`) from the page
+shell `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`,
+which FastAPI serves. Studio code is in `web/app/studio/`. Tailwind sources are in
+`web/ui-src/` and compile to the committed bundle `src/vocal_analyzer/web/static/dist/app.css`.
+
+- `make dev-serve` builds the UI and starts the server on port 8642.
+- `make web-dev` runs Vite alongside it and proxies `/api` and `/docs` to port 8642
+  (`VOCAL_ANALYZER_API_URL` selects another backend).
+- The server refuses to start when `src/vocal_analyzer/web/build/` is missing or, in a
+  source checkout, was built from different front-end sources (for example after a
+  `git pull`); the error names `make web-build`.
+- `VITE_APPLICATION_MODE=browser npm run build` builds the browser version instead; its
+  release process is [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md).
+- Wheels include the built front end. Building a wheel or installing from an sdist runs
+  Vite, so it needs Node.js 24, npm and access to the npm registry.
+
+`prototypes/` holds the static HTML mock-ups of the four surfaces (Home, Studio, Practice,
+Settings) that the redesign was built from. They are design reference only: nothing builds,
+serves or tests them, and [docs/design/design-system.md](docs/design/design-system.md)
+records where the shipped UI deliberately differs.
+
+## Add a user-guide page
+
+1. Write the page as Markdown in `docs/user/en/<slug>.md`, with the same front matter
+   (`title`, `slug`, `category`) as the existing pages.
+2. Add the slug to `docs/user/en/_nav.yml`; a test fails if a page is missing from it.
+3. If a metric should link to the page, point its key at `<slug>#<heading-id>` in
+   `src/vocal_analyzer/web/docs_registry.py`. Every metric key needs an entry there.
+4. Run `make docs`. The output, `src/vocal_analyzer/web/docs/en/`, is generated and
+   gitignored; never edit it.
+
+User-facing wording rules are in `docs/user/STYLE.md`.
+
+## Where things live
 
 | Need | Start here |
 | --- | --- |
-| CLI commands and terminal/Markdown/HTML renderers | `src/vocal_analyzer/cli/` |
-| Core acoustic computation | `src/vocal_analyzer/engine/` |
-| Result shape, serialization, ranges, and profiles | `src/vocal_analyzer/models/` |
-| Metric display registry and plain-English summaries | `src/vocal_analyzer/summaries/` |
-| FastAPI routes | `src/vocal_analyzer/web/api.py`, `web/benchmark_api.py`, and `web/realtime_api.py` |
-| Realtime live-preview engine | `src/vocal_analyzer/realtime/` and `web/realtime_sessions.py` |
-| Guided practice exercises | `src/vocal_analyzer/exercises/` |
-| Optional PVQD voice-quality perception model | `src/vocal_analyzer/perception/` |
-| Shared vowel-chart SVG builders | `src/vocal_analyzer/visualizations/` |
-| Static web UI | `src/vocal_analyzer/web/static/` |
-| User docs source | `docs/user/en/` |
-| User docs build output | `src/vocal_analyzer/web/docs/` generated by `make docs`; do not edit directly |
-| Architecture and design docs | `docs/ARCHITECTURE*.md` and `docs/design/` |
-| Benchmark manifests, runs, comparisons, and baselines | `benchmarks/` |
-| Tests | Matching directory under `tests/test_*` |
-
-Prefer `rg --files` or `git ls-files` for clean navigation. Local ignored
-caches such as `__pycache__/`, `.pytest_cache/`, and benchmark artifacts may
-exist and can make broad `find` output noisy.
-
-## Procedures (extracted to skills)
-
-- Changing a metric? Follow `.claude/skills/metric-change/SKILL.md`.
-- Touching web UI/render code? Follow `.claude/skills/web-dom-tests/SKILL.md` (DOM
-  goldens, jsdom harnesses, and the SSE watcher harness).
+| System design, invariants, change impact | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| HTTP API contract | [docs/api/README.md](docs/api/README.md) and the committed `docs/api/openapi.json` |
+| Evidence for each metric | [docs/validation.md](docs/validation.md) |
+| Benchmark harness and baselines | [BENCHMARKS.md](BENCHMARKS.md) |
+| Design decisions | `docs/design/` |
+| CLI commands and renderers | `src/vocal_analyzer/cli/` |
+| Acoustic computation | `src/vocal_analyzer/engine/` |
+| Result shape, ranges and profiles | `src/vocal_analyzer/models/` |
+| Metric display registry and summaries | `src/vocal_analyzer/summaries/` |
+| FastAPI routers | `src/vocal_analyzer/web/` |
+| Live preview engine | `src/vocal_analyzer/realtime/` |
+| Browser worker, storage and packages | `web/app/worker/`, `web/app/storage/`, `web/app/packages/` |
+| Tests | the matching `tests/test_*` directory; `tests/e2e/` for Playwright |
 
 ## Conventions
 
-- Use `uv run`, Makefile targets, or the `uv run ...` form wrapped by the
-  Makefile. Do not use bare `python` or `pytest`.
-- Canonical verification is `make verify`, which warns if repo hooks are not
-  enabled and then runs Ruff, mypy, and the pytest suite.
-- Static checking is Ruff plus mypy (`make typecheck` → `uv run mypy
-  src/vocal_analyzer`), gated locally by `make verify` and in CI on every
-  Python matrix leg. Config lives in `[tool.mypy]` in `pyproject.toml`.
-- Keep commits small and scoped. Existing commit prefixes include `fix(...)`,
-  `test(...)`, `docs(...)`, and `feat(...)`.
-- Keep user-facing language descriptive, never clinical or prescriptive. See
-  `docs/user/STYLE.md` for user-doc wording rules.
-- Agent guidance lives in `AGENTS.md`; `CLAUDE.md` is a one-line
-  `@AGENTS.md` import, so edit only `AGENTS.md`.
-- Enable hooks once per clone with `make hooks`; the hook validates changed
-  user docs, checks the OpenAPI artifact, and runs Ruff when
-  staged paths under `src/`, `tests/`, `benchmarks/`, `scripts/`,
-  `.github/workflows/`, `pyproject.toml`, or `Makefile` change.
+- Use Makefile targets or `uv run`; never bare `python` or `pytest`.
+- Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
+- Open pull requests as drafts and mark one ready only when it should merge; the pull
+  request template asks which user-guide page and *What's new* entry you updated.
+- User-facing wording describes; it never diagnoses or prescribes.
