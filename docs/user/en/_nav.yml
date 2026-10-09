@@ -54,7 +54,6 @@ sections:
   - label: Using the app
     category: how-to
     pages:
-      - configuration
       - storage-privacy
 
   - label: Methodology
@@ -67,3 +66,4 @@ sections:
     pages:
       - install
       - remote-access
+      - cli

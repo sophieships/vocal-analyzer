@@ -7,7 +7,7 @@ versions: installed
 
 # Install and run
 
-The installed app is a server that runs on your computer; you use it in a web browser. Compared with the browser version it adds transcription, word-gated sibilant analysis, speaker similarity and a [command line](/docs/configuration), and it keeps your data in a folder you control.
+The installed app is a server that runs on your computer; you use it in a web browser. Compared with the browser version it adds transcription, word-gated sibilant analysis, speaker similarity and a [command line](/docs/cli), and it keeps your data in a folder you control.
 
 ## With Docker
 
