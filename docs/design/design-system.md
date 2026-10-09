@@ -4,7 +4,7 @@ The redesigned web UI (Home / Analyze / Practice / Settings) is **strict TypeScr
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `AGENTS.md` and specced in `canonical-default-metrics.md`.
+summarised in `AGENTS.md` and specced in `presentation-policy.md`.
 
 ## Surfaces & rendering
 

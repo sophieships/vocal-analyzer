@@ -35,7 +35,7 @@ needs fixing.
   comparisons, so older sessions stay comparable. Per-vowel formants add to them and
   never replace them.
 - Each metric family has one canonical default field, and every surface shows it
-  (`docs/design/canonical-default-metrics.md`). Resonance is formant dispersion in Hz;
+  (`docs/design/presentation-policy.md`). Resonance is formant dispersion in Hz;
   vocal-tract length in cm is a display unit, never a 0–100 score.
 - Gender coding is a display preference applied in the browser. Web payloads always
   carry the classification; the CLI applies `show_classification` to its own output.

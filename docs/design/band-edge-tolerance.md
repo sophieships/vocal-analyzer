@@ -24,7 +24,7 @@ and variant.
 | `resample-16k` | Resampled to 16 kHz, the usual Bluetooth headset rate |
 
 The headline metrics are the canonical default fields
-([canonical-default-metrics.md](canonical-default-metrics.md)):
+([presentation-policy.md](presentation-policy.md#canonical-default-metric-per-family)):
 
 | Metric | Result field | Band edges it is compared with |
 |---|---|---|
