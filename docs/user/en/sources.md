@@ -72,3 +72,8 @@ Every source on this page was checked against its full text or its abstract, and
   Introduced cepstral peak prominence (CPP) as an acoustic measure of breathy voice.
 - <span id="hillenbrand-1996"></span>Hillenbrand J, Houde RA (1996). Acoustic correlates of breathy vocal quality: dysphonic voices and continuous speech. *Journal of Speech and Hearing Research* 39(2), 311–321. [doi:10.1044/jshr.3902.311](https://doi.org/10.1044/jshr.3902.311)
   Introduced the smoothed form, CPPS, which predicted listeners' breathiness ratings in sustained vowels and in continuous speech.
+
+## Speaker similarity
+
+- <span id="wang-2023"></span>Wang H, Liang C, Wang S, Chen Z, Zhang B, Xiang X, Deng Y, Qian Y (2023). WeSpeaker: a research and production oriented speaker embedding learning toolkit. *Proceedings of IEEE ICASSP 2023*, 1–5. [doi:10.1109/ICASSP49357.2023.10096626](https://doi.org/10.1109/ICASSP49357.2023.10096626)
+  Describes the toolkit that provides the speaker model the installed app uses, a ResNet34 network trained on the VoxCeleb corpus.
