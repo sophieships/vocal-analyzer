@@ -22,6 +22,7 @@ sections:
     category: how-to
     pages:
       - goal
+      - practice
 
   - label: Background
     category: explanation
@@ -44,9 +45,6 @@ sections:
     category: how-to
     pages:
       - home
-      - practice
-      - realtime
-      - exercises
       - settings
       - configuration
       - storage-privacy

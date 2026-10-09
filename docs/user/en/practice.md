@@ -1,138 +1,100 @@
 ---
-title: Guided practice
+title: Practise
 slug: practice
 category: how-to
 ---
 
-# Guided practice
+# Practise
 
-**Practice** (the hash URL is `#practice`) is a coached live-microphone
-loop: you work through a short session of exercises, get live feedback you
-can dial up or down, and finish each take with an ear-first recap. It is
-built around a simple idea — you should be able to practice by *ear*, not
-glued to a gauge — so the feedback is designed to fade as you improve.
+Practice listens to your microphone and shows your pitch and resonance while you speak. Each take ends with a recap in which you listen back and rate the take by ear before you see its numbers. You can then save the take for a full analysis.
 
-For microphone and privacy requirements, and how the saved take differs
-from the live numbers, see [Live microphone preview](/docs/realtime). For
-what each exercise trains, see [Exercises](/docs/exercises).
+## Record a take
+
+Choose **Free practice** or an exercise at the top of the page, press **Start**, speak, then press **Stop**. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
+
+## The exercises
+
+| Exercise | What you do | Scored |
+|---|---|---|
+| **Warmup — straw hum** | Hum easily through a straw, or on "mmm". | Yes, against a wide band; no target line is drawn |
+| **Constant Pitch** | Hold a steady pitch near your recent median. | Yes |
+| **Pitch Glide** | Glide across your recent comfortable pitch span. | Yes |
+| **Pitch Stair** | Step between low, middle and high targets. | Yes |
+| **Chant** | Chant on one note, close to your recent pitch. | Yes |
+| **Intonation Arc** | Follow a small rise and fall, like a question. | Yes |
+| **Resonance Target** | Explore your live resonance. | No |
+| **Phrase — read a line** | Read a short line aloud. | Yes |
+| **Carryover — say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
+
+The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. Until you have analyzed recordings, the exercises start from fixed values. Each exercise's target line lasts 8–10 seconds and repeats while you keep going.
+
+The **Focus** card under the exercise gives a cue for how to do it. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
+
+**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. Moments without voice, and moments where the pitch is uncertain, are not counted. For the scored drills and **Phrase — read a line**, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
+
+**Resonance Target** is not scored, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](#live-numbers-are-not-the-saved-analysis)).
 
 ## Today's session
 
-When a session plan is available, a stepper across the top shows the rungs
-of today's session. Each rung is a stage:
+Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is **Resonance Target** when the formant dispersion of your recent recordings is below 1250 Hz, and **Pitch Glide** otherwise.
 
-- **Warmup** — gentle onset, no scoring pressure.
-- **Drill** — targeted work on one dimension (e.g. pitch or brightness).
-- **Phrase** — carrying the target into connected speech.
-- **Carryover** — speaking naturally with the gauges off, so the target
-  transfers to real conversation.
+Saving a take, or discarding a take that had voice in it, moves you to the next stage. The arrows go back to an earlier stage, and **exit to free practice** leaves the plan; choosing another exercise leaves it too. The plan's progress is not kept after you leave the page.
 
-Rungs show done (✓), active, or upcoming. You advance by saving or
-discarding a take. A **switch to free practice** link lets you step off the
-plan at any time (free practice keeps the classic single-exercise
-behaviour); the rail stays visible so you can rejoin. Plan progress is
-per-visit only and is never saved.
+## Guide, Glance and Blind
 
-## Choosing what to work on
+The **Feedback** control sets how much you see while you speak:
 
-A sticky transport bar holds an **Exercise** selector ("Free practice" plus
-the app's exercises), a live status and input-level readout, and
-**Start** / **Stop**.
+- **Guide** shows everything.
+- **Glance** dims the gauges; hover over them to see them clearly.
+- **Blind** hides the gauges, the **Live pitch trace** and the **This session** figures, and shows "Just you and your ear." Duration, voiced time and input level stay visible.
 
-## Live gauges and feedback fading
+The app keeps scoring in every mode, so the recap is the same whichever you choose. **Carryover — say it like you'd say it** always uses Blind.
 
-The centre of the surface is the **Live gauges** hero, with two controls:
+## The gauges
 
-- **Which gauges** — Pitch / Resonance / Both. Your choice is remembered
-  per surface.
-- **Feedback fading** — the flagship control:
-  - **Guide** — gauges fully shown.
-  - **Glance** — gauges dimmed ("hover to peek, or trust your ear").
-  - **Blind** — gauges replaced by a calm "Just you and your ear" card with
-    a breathing dot.
+- **Live pitch:** the needle is your pitch now; the hollow tick is your median over the last 4 seconds. The arc is green inside the target band, amber within 12 Hz of either edge and blue further out.
+- **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded range showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score.
+- **Live pitch trace:** the last 8 seconds of pitch. Gaps mark moments where the pitch was uncertain; those moments don't count towards any score.
 
-Feedback mode is remembered per surface. **Carryover** stages force Blind
-and lock the control — the point of carryover is to leave the gauges
-behind. Your scoring tallies accrue in every mode, so fading the display
-never costs you credit for the take.
+## Live numbers are not the saved analysis
 
-The gauges themselves are 270° arcs:
+The live numbers come from short stretches of sound, so they can update as you speak. The saved analysis looks at the whole recording at once, and can adapt its pitch range and formant settings to your voice. The two can differ, and the saved analysis is what Studio shows.
 
-- **Live pitch** — a solid needle for the live value and a faint tick for
-  your running median, with the arc colouring green inside the target band, amber just
-  outside, and blue well below. See [Pitch](/docs/pitch).
-- **Resonance · dispersion** — a rolling-median marker with a p25–p75
-  uncertainty band (not a twitchy needle). It reads "Stabilizing…" until it
-  has heard enough voiced sound. Resonance is formant dispersion in hertz —
-  never a 0–100 score. See [Formants](/docs/formants). The live estimate
-  comes from a different estimator than a full analysis and is not yet
-  comparable to your resonance target, so this gauge draws no target band,
-  gives no target-band verdict, and does not count toward your target-band scores.
+Live resonance uses a quicker, different method from the saved analysis and reads higher: in the project's own comparison, by about 460 Hz at the median. That is why Practice draws no resonance target band. Use the live resonance gauge to see which way your resonance moves within a take, not to compare it with Studio.
 
-## Exercise contour and cue
+In the browser version, the live numbers are computed in the browser tab. In the installed app, the browser sends the audio to the app's server, which computes them.
 
-Drill and phrase exercises that define a target contour add a strip that
-overlays the **target contour** (mint) with your **live trace** (amber) on a
-shared exercise-time axis, plus a running "on contour N%". A **cue card**
-shows an external-focus coaching prompt for the exercise ("brighter, like
-calling across a room") — the kind of image that works better than "raise
-your larynx".
+## The recap
 
-Alongside, an aside shows the active exercise, your **pitch target** and
-**resonance target** bands (with their provenance and an **edit target**
-link into [Settings](/docs/settings)), a running **This session** pitch
-tally, and duration / voiced-percent / input meters. A short live pitch
-trace shows the last several seconds. When the live estimator has two plausible octave
-readings, the gauge holds its contextual value briefly instead of flickering,
-but the trace shows a gap labelled as uncertain. Those uncertain frames do not
-count toward time in the pitch target band, the exercise contour score, or the take recap.
+After **Stop**, the gauges are replaced by the **Take recap**:
 
-## The take recap
+1. A headline with the time you practised and, when the take has a band, the share of your pitch inside it: the exercise's band, or your target band in free practice.
+2. **Listen back first**: play the take.
+3. "How close did that sound to the voice you're building?": rate it from 1 (**not yet**) to 5 (**close**) by ear, or choose **show the numbers without rating**.
+4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise, voiced time, and how the take compares with your recent average.
 
-Press **Stop** and the gauges are replaced by an **ear-first recap**,
-deliberately ordered so you judge by ear before you see any numbers:
+Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. In the browser version, a take you start while an analysis is running waits until it finishes.
 
-1. **Listen back first** — a player on the take you just recorded. (If the
-   audio has expired it says so honestly rather than failing silently.)
-2. **Rate it by ear** — "How close did that sound to the voice you're
-   building?" on a 1–5 scale ("not yet" … "close"). The numeric
-   results stay **blurred** until you rate — or until you choose "show the
-   numbers without rating".
-3. **The numbers** — median pitch, formant dispersion, percent of pitch in
-   band, and voiced time, plus a supportive delta versus your recent
-   average ("Up 6 points from your recent 58% average"). The delta is
-   never punitive, and has honest wording for your first take of an
-   exercise or when recent data could not be loaded.
+The installed app keeps your newest 500 practice records; the browser version keeps them all until you delete them.
 
-Then choose **Discard** or **Save and analyze**. Saved takes appear on
-[Home](/docs/home) in your recordings stream and progress chart. In a guided
-session, saving files the take and moves you to the next rung. A dropped
-connection mid-take still keeps the take — the recap is computed locally.
+## Microphone messages
 
-Saving runs the full analysis on the take, which takes tens of seconds
-for a one-minute take on a laptop and longer on a phone. The note under
-the controls says whether the analysis is waiting, running, ready or
-failed. In the browser version the analysis and the live gauges share one
-analyzer, so if you press **Start** while an analysis runs, the next take
-starts when that analysis finishes.
+| Message | What to do |
+|---|---|
+| **Microphone permission was denied.** | Allow the microphone for this site in the browser's site settings, reload the page and press **Start** again. |
+| **No microphone was found.** | Check that a microphone is connected and selected as the input device. |
+| **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
+| **This browser does not support AudioWorklet.** (or AudioContext, or **This browser does not expose microphone capture.**) | Use a current version of Chrome, Edge, Firefox or Safari. Uploading files still works. |
+| **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. |
+| **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | Reconnect or reselect the microphone and start again. |
+| **Microphone capture fell behind.** or **Microphone recording lost samples.** | Close other busy apps and keep takes short. |
 
+When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
 
-### Saved scores and retention
+In the browser version, a take is written to storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
 
-Free practice reports the percentage of eligible pitch samples inside your goal
-band. Exercise takes instead use the exercise's full target span plus tolerance
-for the band summary, and also save **exercise adherence**: the percentage of
-scored frames within tolerance of the moving contour. The exercise ID and that
-same live adherence percentage stay with the saved take. Pitch onset and ambiguous
-frames are excluded consistently from adherence on both live surfaces.
+## Practise safely
 
-Live resonance uses the `live_lpc_f1_f3_v1` estimator, recorded with each take.
-Exercises whose live estimate is not calibrated to their offline target remain
-unscored.
-The pitch ring and trace expand to include high exercise targets.
+The app can't hear strain and can't tell whether a technique is safe for your voice. HNR, CPPS, jitter and shimmer are measurements of the sound, not health checks. Stop if your voice hurts, or if hoarseness doesn't go away, and see a speech-language pathologist or a doctor.
 
-In the installed app, the practice log retains the newest 500 records. A save
-that exceeds this limit reports how many oldest records were removed, and the
-server logs a warning. The browser version keeps every practice record until
-you delete it.
-Studio loads every session page, so older sessions remain available for Compare.
+**Warmup — straw hum** is the app's gentle start, and each stage of **Today's session** lasts two or three minutes. If an exercise feels effortful, make it smaller: the **Pitch Glide** cue says "If it feels effortful, shrink the glide."

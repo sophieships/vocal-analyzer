@@ -52,7 +52,7 @@ Analyzes voice recordings and reports core acoustic cues (pitch, resonance proxy
   level, pitch, rolling F0, backpressure, clipping, and experimental
   resonance preview before a stopped take is finalized through the
   normal batch report pipeline. See
-  [Live microphone preview](docs/user/en/realtime.md).
+  [Practise](docs/user/en/practice.md).
 - **Local-first storage** - recordings, result JSON, and speaker enrollments stay on the machine or Docker volume you run; there is no built-in account, authentication, or encryption-at-rest layer. See [Storage and privacy](docs/user/en/storage-privacy.md).
 
 ## Requirements
@@ -150,11 +150,9 @@ In the app, the Help button in the top rail opens the docs in a new
 tab, and each metric's ⓘ explanation in Studio's **All metrics** ends
 with a "Read more" link to the matching reference page.
 
-The Live Mic panel is documented in
-[Live microphone preview](docs/user/en/realtime.md), including
-microphone permission requirements, local-only streaming behavior,
-Discard versus Stop storage behavior, and why live preview values can
-legitimately differ from the final report.
+Live recording is documented in [Practise](docs/user/en/practice.md),
+including the exercises, the microphone messages, and why live values
+can differ from the saved analysis.
 
 ## Usage
 

@@ -99,8 +99,8 @@ the metric is usable but less reliable than usual. Common reasons:
   take may still have been saved. Check Home before recording the same
   take again.
 
-See [Live microphone preview](/docs/realtime) for the full lifecycle,
-storage, and live-vs-final explanation.
+See [Practise](/docs/practice#microphone-messages) for every microphone
+message and why live numbers differ from the saved analysis.
 
 ## Live preview feels delayed or drops packets
 
