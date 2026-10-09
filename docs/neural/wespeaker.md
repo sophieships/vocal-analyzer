@@ -1,65 +1,16 @@
-# WeSpeaker Speaker-Similarity Integration
+# WeSpeaker speaker model
 
-This page covers the optional speaker-similarity feature: what it is,
-what it is *not*, where to download the pinned model, and how to
-enroll a reference.
+Speaker similarity compares a 256-d speaker embedding of a recording with a
+stored embedding: an enrolled reference, or the earliest compatible saved
+session. This page covers the pinned model, how the native and browser
+pipelines run it, the gate chain and the browser package. What a user sees
+and how to read it is in the user guide (`docs/user/en/speaker-similarity.md`).
 
-## What this feature is — and is not
-
-Speaker similarity produces a single scalar: the cosine similarity
-between a 256-d speaker embedding computed from your current
-recording and a 256-d embedding stored under a name you chose.
-
-**It is a tracking cue.** It answers "does today's recording sit
-closer to the one I enrolled on date X, or further?" That question
-has a clear, monotonic meaning over time for a single user enrolled
-against their own target recording.
-
-**It is not any of the following**, and the analyzer intentionally
-caps reported confidence at `moderate` so the UI cannot mis-frame it:
-
-- It is **not speaker verification.** Cosine is not a pass/fail gate
-  for "this is the same speaker."
-- It is **not a judgement of the voice** against any population
-  baseline. No default references ship with this project, precisely
-  because shipping a reference would turn descriptive tracking into
-  an externally-imposed target.
-- It is **not a substitute for acoustic measures.** The analyzer's
-  pitch, resonance, voice-quality, and sibilant measures remain the
-  primary continuous-perception proxies; similarity is an additional
-  descriptive cue only.
-
-If you find yourself reading meaning into a *single* similarity
-value, that's a sign to look at the acoustic metrics instead. The
-value only begins to be informative across multiple sessions against
-the same reference.
-
-## Saved-session trajectory
-
-When the neural extra and pinned model are available, each completed web
-analysis also stores its model-versioned embedding as a private sidecar inside
-that session's job directory. This is best-effort: a missing extra or model,
-short audio, or an embedding write failure never turns the acoustic analysis
-into a failed job. Older sessions simply remain absent from the trajectory.
-
-Home can plot an optional **Similarity** series against the earliest usable
-session in the newest usable model cohort. This keeps a historical embedding
-from an older pinned model from hiding a compatible run of newer sessions. The
-local API exposes the
-same scores at
-`GET /api/v1/sessions/similarity-trajectory?reference=earliest`; passing an
-enrolled reference name instead compares compatible sessions with that named
-self-reference. The response contains cosine scores, session labels/timestamps,
-and reference metadata only. It never returns raw embeddings.
-
-The selected cohort's earliest session scores exactly `1.0` against itself and
-is an anchor, not evidence of improvement. Read later points as “more or less
-alike under this model.” They are not a target band, a 0–100 score, a gender
-score, or identity verification.
+The value is a descriptive tracking cue. It is not speaker verification and
+not a judgement against a population, so no default references ship with
+the project, and the analyzer caps reported confidence at `moderate`.
 
 ## Pinned model
-
-The v1 implementation pins one manifest:
 
 | Field        | Value                                                     |
 |--------------|-----------------------------------------------------------|
@@ -71,86 +22,48 @@ The v1 implementation pins one manifest:
 | Output spec  | `float32[1, 256]` (L2-normalised after inference)         |
 | Source       | Hugging Face: `Wespeaker/wespeaker-voxceleb-resnet34-LM`  |
 
-The SHA256 pinned in
-`src/vocal_analyzer/engine/neural/speaker_embedding.py` must match
-the exact byte-content of the downloaded `.onnx`. If it does not,
-`load_inference_session` refuses to open the model with a clear
-`ModelIntegrityError` rather than producing silently-wrong
-inference.
+The manifest is in `src/vocal_analyzer/engine/neural/manifest.py`. The SHA256
+must match the exact bytes of the downloaded `.onnx`; if it does not,
+`load_inference_session` raises `ModelIntegrityError` instead of running the
+model. If the publisher re-releases the file, bump `version` and `sha256`
+together; changing one without the other is a bug.
 
-If the upstream publisher ever re-releases the file, bump both
-`version` and `sha256` in lockstep. A version bump alone without a
-sha bump, or vice versa, is a bug.
+No model ships with the package. The model path is
+`resolve_model_path(name, version, filename)`, which is
+`<model root>/<name>/<version>/<filename>`. The model root is
+`<user_cache_dir>/models`, or `VOCAL_ANALYZER_MODEL_CACHE` used as given
+when it is set. The download steps for users, with the path on each platform
+and in Docker, are in the user guide (`docs/user/en/install.md`).
 
-## Downloading the model
+## Features
 
-No model ships with the package. Install the neural extra and
-download the file manually:
+Native and browser inference share `compute_speaker_features`
+(`engine/neural/features.py`): resample above 16 kHz with precision 50,
+average channels, 25 ms frames with a 10 ms hop, frame DC removal,
+pre-emphasis 0.97, Povey window, 80 mel bins from 20 to 7600 Hz, natural log
+with a 1e-10 floor, utterance mean subtraction, and `float32[1,T,80]` input.
+The output is a finite, L2-normalised 256-vector.
 
-```bash
-# Install the neural runtime extra
-uv sync --extra neural
+## Enrollment
 
-# Find the target cache location
-uv run python -c "from vocal_analyzer.engine.neural.cache import resolve_model_path; print(resolve_model_path('wespeaker_voxceleb_resnet34', 'LM', 'voxceleb_resnet34_LM.onnx'))"
+References are created from Settings → Speaker references, with
+`vocal-analyzer enroll-reference`, or through `POST /api/v1/references`.
+The enrollment JSON lives at `<user_data_dir>/enrollments/<sanitized-name>.json`
+and records the L2-normalised embedding, the model name and version, the
+source audio path and sha256 (provenance only; the source is never re-read),
+and an ISO 8601 creation timestamp.
 
-# Download to that path (example; confirm the URL and sha256 match
-# what's pinned in speaker_embedding.py)
-mkdir -p "$(dirname <path-from-above>)"
-curl -L -o <path-from-above> \
-  https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/main/voxceleb_resnet34_LM.onnx
+Names are sanitised to lowercase ASCII letters, digits, hyphen and
+underscore, capped at 64 characters, and may not start with a dot or contain
+path separators. Enrolling an existing name overwrites it, because people
+re-record their references as their voice changes.
 
-# Verify the sha256 matches the pinned constant
-shasum -a 256 <path-from-above>
-```
-
-To override the cache root (e.g. to share models across machines or
-to pin a repo-local copy), set the `VOCAL_ANALYZER_MODEL_CACHE`
-environment variable.
-
-## Enrollment workflow
-
-Enrollment is deliberate and separate from the normal analyze upload
-flow. You can create a reference from Settings → Speaker references,
-from the CLI, or through the local
-`POST /api/v1/references` endpoint.
-
-```bash
-# Enroll a reference from a target recording
-uv run vocal-analyzer enroll-reference path/to/target.wav --name my_target
-
-# List enrolled references
-uv run vocal-analyzer list-references
-
-# Analyze a recording against an enrolled reference
-uv run vocal-analyzer analyze path/to/today.wav --speaker-reference my_target
-```
-
-The enrollment JSON lives at
-`platformdirs.user_data_dir("vocal-analyzer") / "enrollments" /
-<sanitized-name>.json` and records:
-
-- the L2-normalised 256-d embedding,
-- the model name and version used to compute it,
-- the source audio path and sha256 (for provenance only — the
-  analyzer never re-reads the source),
-- an ISO 8601 creation timestamp.
-
-Names are sanitised to lowercase ASCII alphanumeric plus hyphen /
-underscore, capped at 64 characters, and may not start with a dot
-or contain path separators. Re-running `enroll-reference` with an
-existing name overwrites in place — people re-record their own
-references as their voice changes.
-
-## Gate-chain behaviour
+## Gate chain
 
 `--speaker-reference NAME` on `analyze` implies
-`--speaker-similarity-method cosine` unless the user passed `off`
-explicitly. At analysis time the analyzer walks the following gate
-chain, returning `None` plus a reason code at the first failure.
-The table lists gates in the order they are checked — the first
-matching condition wins, so downstream gates never get a chance to
-fire for the same input:
+`--speaker-similarity-method cosine` unless the user passed `off`. The
+analyzer checks these gates in order and returns `None` plus the reason code
+of the first one that fails:
 
 | Reason code                      | Failing condition                                     |
 |----------------------------------|-------------------------------------------------------|
@@ -167,6 +80,125 @@ fire for the same input:
 | `embedding_unusable`             | model returned an embedding with non-positive L2 norm |
 | `inference_failed`               | `onnxruntime` raised mid-session                      |
 
-The same reason codes ride on the `speaker_similarity`
-`MetricEvidence` entry so the CLI, Markdown, HTML, and web surfaces
-can render a non-judgemental "unavailable because X" state.
+The reason codes ride on the `speaker_similarity` `MetricEvidence` entry, so
+every surface can render an "unavailable because X" state.
+
+## Saved-session trajectory
+
+When the extra and model are available, each completed web analysis stores
+its model-versioned embedding as a private sidecar (`speaker-embedding.json`)
+in the session's job directory. This is best-effort: a missing extra or model,
+short audio or a failed write never fails the acoustic analysis.
+
+Home plots the optional **Similarity** series against the earliest usable
+session in the newest usable model cohort, so an embedding from an older
+pinned model does not hide a compatible run of newer sessions.
+`GET /api/v1/sessions/similarity-trajectory?reference=earliest` returns the
+same scores; passing an enrolled reference name instead compares compatible
+sessions with that reference. The response holds cosine scores, session
+labels and timestamps, and reference metadata. It never returns raw
+embeddings. The anchor session scores exactly `1.0` against itself.
+
+## Browser package
+
+The browser build can run the same model as an optional installed package.
+`BrowserSpeakerInference` (`web/app/inference/speaker.ts`) runs the ONNX file
+in a dedicated ONNX Runtime Web 1.24.3 worker with the CPU/WASM provider and
+one thread, after the acoustic worker computes the shared features. The
+browser release does not ship this package, so the browser app reports
+speaker similarity as not available.
+
+Build the package from the pinned local model and `npm ci` dependencies:
+
+```sh
+uv run python web/app/inference/speaker-package.py /path/to/voxceleb_resnet34_LM.onnx /path/to/speaker-package
+```
+
+The output directory must be empty. Files over 24 MiB are split into hashed
+parts for static hosting; logical-file metadata keeps the original size and
+SHA-256, and `readPackageFile` reconstructs and verifies the bytes. Publish the
+directory and pass its `manifest.json` URL to `PackageInstaller.install`. The
+package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM and
+24,274 bytes of runtime module code, plus the model attribution
+(`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 licence text the
+VoxCeleb-trained model follows, and the ONNX Runtime licence and third-party
+notices from `web/app/inference/speaker-licenses/`. The installer verifies
+each asset and publishes the version atomically; the service worker serves
+installed packages offline.
+
+The inference service validates the exact model, WASM, module and
+preprocessing identities. Capability states are `uninstalled`,
+`incompatible`, `unsupported`, `failed` and `available`. No model is fetched
+during ordinary acoustic analysis.
+
+Feature extraction and ONNX inference hold one exclusive acoustic scheduler
+lease. The feature worker is terminated before the ONNX assets are allocated.
+Completion, failure and cancellation terminate the ONNX worker and release
+both leases. Model removal cancels active inference, waits for cleanup, then
+asks the installer to remove its cache; another tab's lease blocks removal
+until that tab releases it. The manifest's 512 MiB memory estimate is a
+planning allowance; peak memory depends on the browser and recording length.
+
+### Cohorts and upgrades
+
+Private browser embedding records have schema version 2, model name and
+version, `artifact_sha256`, `preprocessing_id` and the normalised vector. The
+preprocessing identity hashes this UTF-8 recipe string:
+
+```text
+praat-resample-16000-precision50-if-higher;mono-mean-float64;fbank-source:e181809843a7327fec0af093dacbd5c58a62cdabe8b583a05aa22181015cca05;batch-float32;embedding-l2-float32
+```
+
+The Fbank source hash identifies `engine/neural/features.py`. A recipe or
+artifact change requires a new identity and package version. A runtime
+upgrade requires numerical parity evidence before it can produce records in
+the same cohort.
+
+`asPipelineEmbedding` validates identities and the vector before passing
+`(vector, name, version)` to the shared pipeline. History comparison calls
+the shared Python `cosine_similarity`, including its six-decimal rounding.
+`BrowserSpeakerHistory` stores reference and session records under
+`speaker-references` and `speaker-embeddings` in the settings store. Full
+local export and import keep these records and their identities. Storage
+mutations use atomic IndexedDB updates, and the delete transaction removes
+the session embedding so a late completion cannot restore it.
+
+Only the current artifact and preprocessing cohort is eligible. Missing,
+legacy and incompatible session embeddings count towards
+`unavailable_session_count`; incompatible named references fail explicitly.
+Imported native records that carry only name and version stay ineligible,
+because their artifact identity cannot be proven. Recovery after an upgrade
+is deliberate re-enrollment or recomputation from retained audio. Model
+removal keeps enrolled references and history for a later reinstall.
+
+### Verification
+
+`spikes/speaker_browser/evidence.json` records a native/browser comparison on
+the committed public CMU SLT speech fixture and its deterministic stereo
+44.1 kHz resampling. `prepare.py` compiles the production speaker worker;
+`worker.js` runs it after shared Python feature extraction. `compare.py`
+fails unless the feature maximum absolute error is at most 1e-4, the
+normalised embedding error is at most 1e-4, and embedding cosine agreement is
+at least 0.999999.
+
+The recorded run used Parselmouth 0.4.7 / Praat 6.1.38, Pyodide 0.29.5 and
+NumPy 2.2.5, with native ONNX Runtime 1.24.4 and browser runtime 1.24.3.
+Features matched exactly in both cases. The `neural` extra now pins native
+ONNX Runtime to 1.24.3; the evidence has not been re-recorded since. The
+network trace beside the raw browser result contains only the local probe
+assets.
+
+| Browser/device | CPU/WASM numerical proof | Release status |
+| --- | --- | --- |
+| Chrome 153, macOS arm64 | Passed on both fixtures | Verified scientific baseline |
+| Safari, macOS/iOS | Pending | Unverified |
+| Firefox | Pending | Unverified |
+| Chromium, Android/Windows | Pending | Unverified |
+| WebGPU | Pending | Disabled |
+
+Lifecycle tests cover freeing the acoustic worker before allocating model
+assets, cancellation during model removal, reference and history reload, and
+exclusion of legacy or incompatible imports. They exercise the inference
+service and history layer; application release tests must also exercise
+enrollment, trajectory, offline reload of the installed package and removal
+through the assembled adapter.

@@ -32,6 +32,7 @@ sections:
       - resonance
       - quality
       - spectral
+      - speaker-similarity
 
   - label: When something looks wrong
     category: reference
@@ -46,18 +47,11 @@ sections:
       - sources
       - whats-new
 
-  - label: Metric reference
-    category: reference
-    pages:
-      - speaker-similarity
-
-  - label: Using the app
+  - label: Installed app
     category: how-to
     pages:
-      - configuration
-      - storage-privacy
-
-  - label: Methodology
-    category: explanation
-    pages:
-      - alignment
+      - install
+      - remote-access
+      - cli
+      - transcription
+      - installed-data

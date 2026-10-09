@@ -2,7 +2,7 @@
 
 Localhost runs zero-config: with the secret unset (the default) nothing here
 changes behaviour. It exists for the documented ``tailscale serve`` deployment
-(``docs/deploy/remote-access.md``), where the app is reachable at a known
+(``docs/user/en/remote-access.md``), where the app is reachable at a known
 tailnet hostname and the loopback-only bind is no longer the whole story.
 
 Two cheap, independent defences, both gated on the secret being configured:
@@ -87,7 +87,7 @@ def log_guard_posture(secret: str | None) -> None:
         logger.info(
             "Shared-secret write guard DISABLED (%s unset) — fine for "
             "localhost; recommended for tailnet exposure "
-            "(docs/deploy/remote-access.md).",
+            "(/docs/remote-access).",
             SHARED_SECRET_ENV_VAR,
         )
     else:

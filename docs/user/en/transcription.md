@@ -1,0 +1,38 @@
+---
+title: Transcription and alignment
+slug: transcription
+category: how-to
+versions: installed
+---
+
+# Transcription and alignment
+
+The installed app can transcribe a recording with Whisper, a speech-recognition model that runs on the computer running the server. Transcription is installed by `make sync` and included in the image `make up` builds; `vocal-analyzer doctor` shows whether it is available.
+
+## What it adds
+
+When transcription is installed, the server transcribes every analysis before measuring it. The result then has:
+
+- a **Transcript** in Studio, and words on the **Timeline**;
+- word names at the dips in **Phrase consistency**;
+- the **Word-gated** option for sibilant analysis (Settings → **Analysis defaults**), which measures only inside words whose spelling suggests an /s/ or /z/.
+
+The words only say where to look in time. Every measurement still comes from the audio, and the transcript is not a pronunciation or accent score. Transcription errors move or remove words. The default install aligns words only; it does not place individual speech sounds.
+
+On the command line, `vocal-analyzer analyze` transcribes only when the sibilant method is `word_gated`. `vocal-analyzer transcribe <file>` prints the transcript with formants for each word.
+
+## Model size and backend
+
+Settings → **Transcription** chooses the model size and the backend; `vocal-analyzer config set whisper-model` and `whisper-backend` do the same. The sizes are `tiny`, `base`, `small` (the default) and `medium`. Larger models make fewer mistakes but are slower, especially without a GPU. The backend `auto` uses MLX on Apple Silicon Macs when it is installed and faster-whisper everywhere else, including Docker.
+
+## First use downloads the model
+
+The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base` and 460 MB for `small`. Later analyses use the downloaded copy. Your recordings are never sent anywhere.
+
+Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
+
+To download ahead of time, for example before going offline, run `uv run vocal-analyzer warm-whisper --model small`, or `make warm-whisper MODEL=small` for Docker.
+
+## When it is slow or unavailable
+
+If transcription is not installed, the analysis runs without it and Studio says transcription was unavailable. An analysis that makes no progress for 30 minutes stops with **Analysis stalled after 30 minutes with no progress.** Use a shorter recording or a smaller model. On Docker Desktop, transcription speed depends on the CPUs given to Docker in its Resources settings.

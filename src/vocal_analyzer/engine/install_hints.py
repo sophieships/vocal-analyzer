@@ -16,9 +16,13 @@ INSTALL_ALL_EXTRAS: Final = (
     "make sync (without make: uv sync --extra web --extra transcribe --extra neural)"
 )
 TRANSCRIPTION_INSTALL_HINT: Final = (
-    f"Install transcription with {INSTALL_ALL_EXTRAS}. User guide: /docs/configuration"
+    f"Install transcription with {INSTALL_ALL_EXTRAS}. User guide: /docs/transcription"
 )
 SPEAKER_SIMILARITY_INSTALL_HINT: Final = (
-    f"Install speaker similarity with {INSTALL_ALL_EXTRAS}. User guide: /docs/speaker-similarity"
+    f"Install speaker similarity with {INSTALL_ALL_EXTRAS}. "
+    "User guide: /docs/install#speaker-similarity-model"
 )
-WESPEAKER_MODEL_HINT: Final = "See docs/neural/wespeaker.md for the model download command."
+WESPEAKER_MODEL_HINT: Final = (
+    "Download the model as /docs/install#speaker-similarity-model describes; "
+    "docs/neural/wespeaker.md has its source and checksum."
+)
