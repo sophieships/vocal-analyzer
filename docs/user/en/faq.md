@@ -63,20 +63,8 @@ are not "scores to achieve". Two reasons for this framing:
 
 ### Can I compare across sessions?
 
-Yes — **with the same formant mode and similar recording conditions**.
-
-Good comparisons:
-
-- Same hardware, same room, same target text, same formant mode.
-- Track pitch median, dispersion, and voice-quality-ladder trends
-  across a dozen sessions over weeks.
-
-Bad comparisons:
-
-- Whole-recording dispersion in one session vs per-vowel dispersion
-  in another — different aggregation.
-- Uncalibrated intensity across sessions — see [Intensity](/docs/intensity).
-- A WAV from an earlier session vs an MP3 from a later session.
+Yes, when both were recorded the same way: same passage, same setup, same
+kind of speech and the same file format. See [Track progress](/docs/progress).
 
 ### Is my audio uploaded anywhere?
 

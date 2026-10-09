@@ -23,6 +23,7 @@ sections:
     pages:
       - goal
       - practice
+      - progress
 
   - label: Background
     category: explanation

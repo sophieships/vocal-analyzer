@@ -81,6 +81,6 @@ The legend groups the last two as **Validated / experimental**, because they sha
 
 ## Next
 
-- Record again with the same setup and passage, then use **Compare A/B** in the library to hear and compare two takes. A difference marked **Method changed** was measured with a different version of a method and can't be compared directly.
+- Record again with the same setup and passage, then use **Compare A/B** in the library to hear and compare two takes. See [Track progress](/docs/progress) for what makes two takes comparable.
 - Try [Practice](/docs/practice) for live feedback while you speak.
 - If a number looks wrong, see [Troubleshooting](/docs/troubleshooting).

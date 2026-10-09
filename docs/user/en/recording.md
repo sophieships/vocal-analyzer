@@ -32,7 +32,7 @@ Read the same text each time you record for comparison. This passage takes 20–
 
 > On Saturday morning I walked to the market by the river. The air was cool and fresh, and boats were tied up near the shore. I bought some bread, a bag of green apples and a small pot of honey. Then I sat down on a bench in the sunshine and watched the shoppers pass. Should we go back next week? I think so; it was an easy, pleasant start to the day.
 
-It was written for Vocal Analyzer and is published under the project's MIT licence, so you can copy and share it. Training gains measured in reading and in spontaneous speech differ ([Schwarz 2023](/docs/sources#schwarz-2023)), so compare readings with readings. To check how your voice carries into everyday speech, record conversation as well and compare it with other conversation.
+It was written for Vocal Analyzer and is published under the project's MIT licence, so you can copy and share it. Compare readings with readings and conversation with conversation; [Track progress](/docs/progress#compare-like-with-like) explains why.
 
 ## Checklist
 
