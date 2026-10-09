@@ -7,7 +7,7 @@
 #
 # Sections are ordered top-to-bottom in the sidebar. Pages inside a section
 # render in the order listed. The Diátaxis-adapted information architecture
-# goes tutorial → explanation → reference → how-to → further reading, with
+# goes tutorial → explanation → reference → how-to, with
 # reference helpers (glossary, FAQ, troubleshooting) landing at the end.
 
 sections:
@@ -57,11 +57,6 @@ sections:
       - glossary
       - faq
       - troubleshooting
-
-  - label: Further reading
-    category: further-reading
-    pages:
-      - further-reading
 
   - label: Reference
     category: reference
