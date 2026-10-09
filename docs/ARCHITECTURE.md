@@ -18,9 +18,8 @@ diagram change.
 7. [API contract guarantees](#7-api-contract-guarantees)
 8. [Web application](#8-web-application)
 9. [Realtime live preview](#9-realtime-live-preview)
-10. [Operational attributes](#10-operational-attributes)
-11. [Critical invariants](#11-critical-invariants)
-12. [Change impact](#12-change-impact)
+10. [Critical invariants](#10-critical-invariants)
+11. [Change impact](#11-change-impact)
 
 ---
 
@@ -81,8 +80,10 @@ Questions to ask of any change:
 | **Persistence** | Installed: SQLite job index plus JSON and audio sidecars under the OS user data directory, `config.toml` and `preferences.json`. Browser: IndexedDB and OPFS |
 | **Regression** | `benchmarks/`, local-first; its modules and committed public baselines ship in the wheel for the benchmark dashboard |
 
-Non-goals: multi-tenant storage, cloud sync, a hosted streaming service and clinical
-certification.
+The CLI and server run anywhere Python runs, with SQLite embedded; the browser version needs
+WebAssembly, workers, IndexedDB and OPFS. Non-goals: multi-tenant storage, cloud sync, a
+hosted streaming service, clinical certification and an interactive performance SLA
+(`benchmarks/perf/` tracks timing and memory).
 
 ---
 
@@ -90,54 +91,10 @@ certification.
 
 The CLI, the FastAPI app and the browser worker are entrypoints over one shared library
 core (`engine`, `pipeline`, `realtime`, `models`, `summaries`). None of them owns analysis
-semantics, so a recording produces the same `AnalysisResult` on every path.
-
-```mermaid
-flowchart TB
-    subgraph cli [CLI entrypoint]
-        Typer[Typer CLI]
-        Display[Rich / JSON / Markdown / HTML renderers]
-    end
-
-    subgraph web [FastAPI app]
-        REST[REST routers /api/v1]
-        Bench[Benchmark router /api/v1/benchmarks]
-        RT[Realtime WebSocket /api/v1/realtime/ws]
-        DocsR[User-guide router /docs]
-        Static[Vite-built TypeScript UI]
-        Prefs[(config.toml + preferences.json)]
-    end
-
-    subgraph core [Shared library core]
-        Pipeline[pipeline.run_analysis_pipeline]
-        Engine[Analysis engine + engine/neural]
-        Realtime[Realtime streaming engine]
-        Summaries[metric_registry + interpreter]
-        Models[Models, ranges, profiles]
-        Storage[JobStore: SQLite + sidecars]
-    end
-
-    Typer --> Engine
-    Typer --> Summaries
-    Typer --> Display
-    Typer --> Storage
-    Static <--> REST
-    Static <--> RT
-    REST --> Pipeline
-    REST --> Storage
-    REST --> Prefs
-    RT --> Realtime
-    RT --> Storage
-    Pipeline --> Engine
-    Pipeline --> Summaries
-    Bench --> BenchArt[(benchmarks/.artifacts + baselines)]
-    DocsR --> UserDocs[(web/docs/en)]
-    Engine --> Models
-    Realtime --> Models
-    Summaries --> Models
-    Storage --> Models
-    Engine --> PM[[Parselmouth]]
-```
+semantics, so a recording produces the same `AnalysisResult` on every path. The CLI renders
+through Rich, JSON, Markdown and HTML writers and reads the same `JobStore` as the server;
+the server's routers are listed in §8 and its stores are `JobStore`, `config.toml` and
+`preferences.json`.
 
 A stopped live session does not persist its preview packets: it writes a WAV and submits
 a normal analysis job, so history, comparison and benchmarks stay anchored on the batch
@@ -164,14 +121,11 @@ a normal analysis job, so history, comparison and benchmarks stay anchored on th
 | `web/app/` | The TypeScript UI, the `ApplicationOperations` interface and its two implementations, the browser worker, storage and package installer (§8) |
 | `web/browser-runtime/`, `web/deploy/` | The pinned Pyodide/Parselmouth WASM build and the Pages release assembly |
 
-`benchmarks/` is a sibling of `src/`: it imports `vocal_analyzer` and adds corpus
-download, normalisation, runs, comparisons and baselines. Generated caches, run
-artifacts, private-local data, perf fixtures and audio stay out of the wheel.
+`benchmarks/` is a sibling of `src/` that imports `vocal_analyzer`
+([BENCHMARKS.md](../BENCHMARKS.md)).
 
-Optional extras: `web` (FastAPI, uvicorn, websockets, multipart), `transcribe`
-(faster-whisper; mlx-whisper on macOS arm64), `neural` (onnxruntime), `perception`
-(training only) and `validation-comparators` (offline benchmark comparators).
-`make sync` installs `web`, `transcribe` and `neural` together.
+Optional extras: `web`, `transcribe` (faster-whisper; mlx-whisper on macOS arm64),
+`neural` (onnxruntime), `perception` (training only) and `validation-comparators`.
 
 ---
 
@@ -294,17 +248,11 @@ an attempt number that workers must match when they write progress, results, ter
 state or embeddings. Writes take SQLite's `BEGIN IMMEDIATE` reservation and land through
 `atomic_write_text`. See [the job lifecycle](design/job-lifecycle.md).
 
-**Error envelope.** Errors under `/api/` go through `web/errors.py:api_error_response`:
-
-```json
-{"code": "validation_failed", "message": "pitch_floor: Input should be greater than or equal to 40",
- "error": "pitch_floor: Input should be greater than or equal to 40", "details": {"errors": []}}
-```
-
-`code` is a stable slug from the `CODE_*` constants; `error` repeats `message` for clients
-that read `data.error`; `details` is optional. FastAPI validation errors, HTTP exceptions
-(unknown routes, wrong methods) and unhandled exceptions use the same envelope; unhandled
-errors return a generic message and are logged. `format_pydantic_message` and
+**Error envelope.** Errors under `/api/` go through `web/errors.py:api_error_response`
+(shape in [api/README.md](api/README.md#errors)); `code` comes from the `CODE_*` constants
+and `error` repeats `message` for clients that read `data.error`. FastAPI validation errors,
+HTTP exceptions (unknown routes, wrong methods) and unhandled exceptions use the same
+envelope; unhandled errors return a generic message and are logged. `format_pydantic_message` and
 `scrub_pydantic_errors` are shared by both validation paths. The user guide and static
 files are outside this contract.
 
@@ -342,11 +290,10 @@ layouts against GET `/api/v1/ui/catalog`. `web/practice_records.py` is a capped 
 store. `web/docs_registry.py` maps each metric key to a user-guide page; a test fails if a
 metric has no entry.
 
-**Request security.** When `VOCAL_WEB_SECRET` is set, HTTP mutations and the WebSocket
-handshake require the key, which the browser sends in a WebSocket subprotocol that the
-server does not echo. Origin checks alone are not authentication. Audio routes enforce
-managed-root containment, fixed MIME types, `nosniff` and a sandbox CSP. See
-[the realtime API](api/realtime.md).
+**Request security.** `web/security.py` gates HTTP mutations and the WebSocket handshake on
+`VOCAL_WEB_SECRET` when it is set ([api/README.md](api/README.md#access-key)); the server
+never echoes the credential subprotocol, and origin checks alone are not authentication.
+Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a sandbox CSP.
 
 **UI.** Strict TypeScript in `web/app/`, built by Vite from
 `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
@@ -362,8 +309,10 @@ time by `VITE_APPLICATION_MODE`:
 - `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
   Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
   (`web/app/storage/`); the runtime as a hash-verified package served offline by a service
-  worker (`web/app/packages/`). Speaker-embedding and transcription code in
-  `web/app/inference/` is not yet connected to the surfaces. Releases are assembled by
+  worker (`web/app/packages/`). Speaker similarity runs in the browser through
+  `web/app/inference/` (wired in `web/app/application/browser-bootstrap.ts` and the acoustic
+  worker); transcription code there is not connected, so the browser build reports no
+  transcription backend. Releases are assembled by
   `web/deploy/` ([the Pages release guide](deploy/browser-pages-release.md)).
 
 ---
@@ -397,19 +346,7 @@ returns its `job_id`; **Discard** removes the take. See
 
 ---
 
-## 10. Operational attributes
-
-| Concern | Notes |
-|---------|--------|
-| **Portability** | CLI and local server anywhere Python runs; SQLite is embedded. The browser version needs a browser with WebAssembly, workers, IndexedDB and OPFS |
-| **Privacy** | All data stays local: the OS user data directory, a Docker volume or the browser's storage |
-| **Testability** | `analyze_sound` does no file I/O; engine tests use `Sound` objects |
-| **Performance** | No interactive SLA; `benchmarks/perf/` tracks timing and memory |
-| **Extensibility** | A new metric touches `engine/`, `models/results.py`, `ranges`, `summaries/metric_registry.py`, `interpreter`, `web/docs_registry.py` and benchmarks; follow `.claude/skills/metric-change/SKILL.md` |
-
----
-
-## 11. Critical invariants
+## 10. Critical invariants
 
 | Invariant | Why it matters |
 |-----------|----------------|
@@ -425,7 +362,7 @@ returns its `job_id`; **Discard** removes the take. See
 
 ---
 
-## 12. Change impact
+## 11. Change impact
 
 | If you change... | Expect to touch... | Coupling to remember |
 |------------------|--------------------|----------------------|
@@ -434,6 +371,7 @@ returns its `job_id`; **Discard** removes the take. See
 | Metric interpretation | `models/ranges.py`, `summaries/interpreter.py`, `cli/display.py` | Benchmarks classify with the same ranges |
 | Session or history behaviour | `storage/jobs.py`, `cli/history_cmd.py`, web API tests, `web/app/storage/` | CLI history, compare and the web UI read the same jobs |
 | Metric display | `summaries/metric_registry.py`, `web/docs_registry.py`, surface tests | One registry feeds every surface; a new metric needs a guide entry |
+| New metric | `engine/`, `models/results.py`, `ranges`, `metric_registry.py`, `interpreter`, `web/docs_registry.py`, benchmarks | Follow `.claude/skills/metric-change/SKILL.md` |
 | Web API or DTO | `web/*_api.py`, `web/analysis_runtime.py`, `web/dto/*`, `web/errors.py`, `docs/api/openapi.json` (`make openapi`) | The OpenAPI artifact is checked in CI; the browser implementation of `ApplicationOperations` must match |
 | Realtime preview | `realtime/*`, `web/realtime_*.py`, `web/app/worker/live-*.ts`, `docs/api/realtime.md` | Packets stay separate from `AnalysisResult` on both transports |
 | Benchmark corpus or tolerances | `benchmarks/manifest_*.py`, `controls.py`, `tolerances.py`, baselines | Rebless in a dedicated, reviewable change ([BENCHMARKS.md](../BENCHMARKS.md)) |

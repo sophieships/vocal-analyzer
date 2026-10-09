@@ -68,7 +68,7 @@ and operations have explicit generated types. Unknown worker variants or version
 | Portable archive | `format: vocal-analyzer-session`, `version: 1`, `SessionArchive` schema. Storage/import issue #575 owns migration and import implementation; unsupported versions reject before writes. Existing Studio JSON export retains the existing HTTP session representation. |
 
 Artifact references carry identity, kind, optional media type and byte length.
-Worker requests carry references instead of filesystem paths. Worker computation,
-IndexedDB/OPFS storage and archive import are implemented by their subsequent
-issues. Neither worker generation fencing nor archive validation grants permission
+Worker requests carry references instead of filesystem paths. Worker computation
+is in `web/app/worker/`, IndexedDB/OPFS storage in `web/app/storage/`, and archive
+export and import in `web/app/storage/interchange.ts`. Neither worker generation fencing nor archive validation grants permission
 to overwrite another job or recording.
