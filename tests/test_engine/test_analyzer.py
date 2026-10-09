@@ -19,6 +19,7 @@ from vocal_analyzer.engine.analyzer import (
     prepare_analysis_workspace,
 )
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
+from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
 from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
@@ -36,6 +37,8 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.models.timeline import PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.perception.pvqd_voice_quality import PVQDArtifactError
+
+HIGH_PITCH_OPENING = RECORDING_QUALITY_WARNING_OPENINGS["high_f0_burg_instability"]
 
 
 @pytest.fixture(scope="module")
@@ -396,8 +399,8 @@ def test_build_measurement_warnings_high_f0_boundary() -> None:
         sample_rate_hz=44_100,
     )
 
-    assert not any("High F0" in w for w in at_boundary)
-    assert any("High F0" in w for w in above_boundary)
+    assert not any(HIGH_PITCH_OPENING in w for w in at_boundary)
+    assert any(HIGH_PITCH_OPENING in w for w in above_boundary)
 
 
 def test_build_measurement_warnings_voice_quality_boundary() -> None:
@@ -465,7 +468,7 @@ def test_build_measurement_warnings_low_sr_suppresses_burg_high_f0_warning() -> 
     )
 
     assert any("below 16 kHz" in w for w in warnings)
-    assert not any("Burg formant accuracy" in w for w in warnings)
+    assert not any(HIGH_PITCH_OPENING in w for w in warnings)
     assert not any("source-filter coupling" in w for w in warnings)
 
 
@@ -1034,7 +1037,7 @@ def test_analyze_sound_adds_expected_measurement_warnings(
     # One warning per triggered condition (analyzer.py:222-240): F0 > 200 Hz
     # Burg caution, F0 > 175 Hz voice-quality caveat, and F0 close to F1
     # source-filter coupling.
-    assert any("High F0" in w for w in warnings)
+    assert any(HIGH_PITCH_OPENING in w for w in warnings)
     assert any("above 175 Hz" in w for w in warnings)
     assert any("source-filter coupling" in w for w in warnings)
 
@@ -1259,13 +1262,13 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     snr_warning = snr_warnings[0]
     assert "18 dB" in snr_warning or "19 dB" in snr_warning
     # The warning must rank measurement robustness, per the audit
-    # guidance: pitch most robust, resonance cautionary, voice-quality
+    # guidance: pitch most reliable, resonance cautionary, voice-quality
     # and HNR most biased.
     lowered = snr_warning.lower()
     assert "pitch" in lowered
-    assert "most robust" in lowered
+    assert "most reliable" in lowered
     assert "resonance" in lowered
-    assert "added caution" in lowered
+    assert "with caution" in lowered
     assert "voice-quality" in lowered
     assert "hnr" in lowered
     assert result.audio_info.estimated_snr_db == 18.5

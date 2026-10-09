@@ -11,6 +11,8 @@ working.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
@@ -32,6 +34,20 @@ PITCH_FLOOR_MIN: Final[float] = 40.0
 PITCH_FLOOR_MAX: Final[float] = 600.0
 PITCH_CEILING_MIN: Final[float] = 100.0
 PITCH_CEILING_MAX: Final[float] = 1200.0
+
+# Opening words of each measurement warning that changes how a user should read
+# the numbers, keyed by the metric-evidence reason code raised under the same
+# condition. The analyzer starts each of these warnings with its opening words;
+# the summaries registry uses them to tag stored warnings with the reason code,
+# and Studio shows the tagged warnings as its recording-quality note.
+RECORDING_QUALITY_WARNING_OPENINGS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "low_snr": "Recording appears noisy",
+        "sample_rate_below_16khz": "Sample rate is below 16 kHz",
+        "clipping_detected": "Recording appears clipped",
+        "high_f0_burg_instability": "High pitch makes formant tracking less accurate",
+    }
+)
 
 
 def validate_pitch_bounds(pitch_floor: float, pitch_ceiling: float) -> None:

@@ -19,7 +19,10 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
-from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.engine.constants import (
+    HIGH_F0_SUPPRESSION_HZ,
+    RECORDING_QUALITY_WARNING_OPENINGS,
+)
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
@@ -617,6 +620,19 @@ _SHOWN_SPEAKER_REASONS: Final = frozenset({"model_not_installed"})
 # made with the current methods until it is retrained. Every other reason stays
 # in ``metric_evidence`` only.
 _SHOWN_PERCEPTION_REASONS: Final = frozenset({"incompatible_model"})
+
+
+def _recording_quality_reason(warning: str) -> str | None:
+    """Return the reason code of a recording-quality warning, or ``None``.
+
+    Recording-quality warnings (noise, low sample rate, clipping, high pitch
+    for resonance) change how a user should read the numbers, so their rows
+    carry ``extras["reason"]`` and Studio shows them. Other warnings carry none.
+    """
+    for reason, opening in RECORDING_QUALITY_WARNING_OPENINGS.items():
+        if warning.startswith(opening):
+            return reason
+    return None
 
 
 # --- Builder -----------------------------------------------------------------
@@ -1229,6 +1245,7 @@ def build_metric_displays(
 
     # ── WARNINGS ───────────────────────────────────────────────────────────
     for index, warning in enumerate(result.measurement_warnings):
+        reason = _recording_quality_reason(warning)
         displays.append(
             MetricDisplay(
                 key=f"warning_{index}",
@@ -1238,6 +1255,7 @@ def build_metric_displays(
                 unit="",
                 formatted_value=warning,
                 tooltip="",
+                extras={"reason": reason} if reason is not None else {},
             )
         )
 
