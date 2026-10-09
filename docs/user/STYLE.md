@@ -96,8 +96,8 @@ content tree — the sidebar structure is driven entirely by `_nav.yml`,
 not filesystem layout. This keeps i18n ports simple: `docs/user/<lang>/`
 mirrors the English tree exactly.
 
-File names use kebab case and match the slug (`first-analysis.md`
-serves at `/docs/first-analysis`).
+File names use kebab case and match the slug (`first-result.md`
+serves at `/docs/first-result`).
 
 Edit Markdown sources under `docs/user/en/` and rebuild with `make docs`.
 `src/vocal_analyzer/web/docs/` is generated output and should not be edited directly.

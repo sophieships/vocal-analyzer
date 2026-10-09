@@ -48,4 +48,4 @@ It was written for Vocal Analyzer and is published under the project's MIT licen
 - **Length:** at least 1 second. The browser version analyzes up to 2 minutes and offers to keep the first 2 minutes of a longer file. The installed app accepts uploads up to 500 MB.
 - **Sample rate:** 16 kHz or higher; 44.1 kHz and 48 kHz, the usual settings, are fine. Below 16 kHz, Studio shows **Sample rate is below 16 kHz**, and only pitch is measured: resonance, voice quality and the sibilant numbers need the higher frequencies.
 
-Upload a file with **Upload audio file** in Studio or **Upload recordings** on Home, or record in the app: in [Practice](/docs/practice), press **Start**, read, press **Stop**, then choose **Save and analyze**. Next: [Your first result](/docs/first-analysis).
+Upload a file with **Upload audio file** in Studio or **Upload recordings** on Home, or record in the app: in [Practice](/docs/practice), press **Start**, read, press **Stop**, then choose **Save and analyze**. Next: [Your first result](/docs/first-result).

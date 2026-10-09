@@ -16,8 +16,7 @@ sections:
     pages:
       - index
       - recording
-      - first-analysis
-      - interpreting-your-first-result
+      - first-result
 
   - label: Background
     category: explanation
@@ -40,7 +39,6 @@ sections:
     category: how-to
     pages:
       - home
-      - dashboard
       - practice
       - realtime
       - exercises

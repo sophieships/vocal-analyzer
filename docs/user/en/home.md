@@ -9,7 +9,7 @@ category: how-to
 **Home** is the surface you land on when you open the app (the hash URL is
 `#home`). It is your progress overview: a running read of where your voice
 sits, how it has moved over time, and what to work on next. Unlike
-[Studio](/docs/dashboard), which reads one recording in depth, Home
+[Studio](/docs/first-result), which reads one recording in depth, Home
 summarizes everything you have recorded and practiced.
 
 Home is assembled from a set of **blocks**. Their order is a saved

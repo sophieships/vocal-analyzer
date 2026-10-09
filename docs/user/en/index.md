@@ -44,7 +44,7 @@ Your recordings are stored on the phone, not synced between devices. Use **Expor
 ## Where to go next
 
 1. [Record a good sample](/docs/recording): the setup that keeps your numbers comparable, and a passage to read.
-2. [Your first result](/docs/first-analysis): what Studio shows after an analysis, in the order you read it.
+2. [Your first result](/docs/first-result): what Studio shows after an analysis, in the order you read it.
 3. [Practice](/docs/practice): live exercises with feedback while you speak.
 
 When a number looks wrong, see [Troubleshooting](/docs/troubleshooting). For a word you don't know, see the [Glossary](/docs/glossary). Every study the guide cites is listed on [Sources](/docs/sources).

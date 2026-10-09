@@ -411,7 +411,7 @@
   "docs_links": {
     "alpha_ratio": "/docs/voice-quality#ltas-complements",
     "cpps_db": "/docs/voice-quality#cpps",
-    "duration_seconds": "/docs/dashboard#metric-patch-bays",
+    "duration_seconds": "/docs/recording#accepted-files",
     "f0": "/docs/pitch#median-f0",
     "f0_distribution": "/docs/pitch#f0-distribution",
     "f0_tilt_coherence": "/docs/coherence",
@@ -431,7 +431,7 @@
     "pitch_expressiveness": "/docs/pitch#pitch-expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "residual_h1_db": "/docs/voice-quality#the-preferred-metric-ladder",
-    "sample_rate": "/docs/dashboard#metric-patch-bays",
+    "sample_rate": "/docs/recording#accepted-files",
     "shimmer_local": "/docs/voice-quality#perturbation-measures",
     "sibilant_cog": "/docs/sibilants#center-of-gravity",
     "sibilant_kurtosis": "/docs/sibilants#kurtosis",
