@@ -414,7 +414,7 @@ def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
     with a speaker reference comes back ``model_not_installed``. Studio must
     say plainly that speaker similarity is not part of the browser version and
     must not point at an install or download step. Other unavailable reasons
-    (here the native ``model_not_downloaded``) keep rendering nothing.
+    (here the native ``model_not_downloaded``) add no speaker-similarity line.
     """
     _require_dom_runtime()
     reports = {
@@ -451,7 +451,11 @@ def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
     bays = out["browser"]["bays"].lower()
     assert "install" not in bays and "download" not in bays
 
-    assert out["native_reason"]["notMeasured"] is None
+    assert "Speaker similarity" not in (out["native_reason"]["notMeasured"] or "")
+
+    # The shipped PVQD model predates the current voice-quality methods, so the
+    # browser build lists it under Not measured with that reason.
+    assert "PVQD perception — model needs retraining" in out["browser"]["notMeasured"]
 
 
 @pytest.mark.requires_node

@@ -784,6 +784,35 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
         assert "speaker_similarity" not in {m["key"] for m in status["metrics"]}
 
 
+@pytest.mark.parametrize(
+    ("reason", "shown"),
+    [
+        ("incompatible_model", True),
+        ("low_signal_quality", False),
+        ("perception_disabled", False),
+        ("perception_artifact_missing", False),
+    ],
+)
+def test_unmeasured_pvqd_perception_row_only_when_model_needs_retraining(
+    reason: str, shown: bool
+) -> None:
+    """A model trained on older methods adds a valueless row with a reason; others add none."""
+    evidence = MetricEvidence(confidence="unavailable", reasons=(reason,))
+    displays = build_metric_displays(
+        _make_result(metric_evidence={"voice_quality_perception": evidence})
+    )
+    rows = [d for d in displays if d.key == "voice_quality_perception"]
+
+    assert bool(rows) is shown
+    if shown:
+        (row,) = rows
+        assert row.value is None
+        assert "retrain" in row.extras["unavailable_note"]
+        assert "evidence_status" not in metric_display_to_dict(row)["extras"]
+        status = build_evidence_status(displays)
+        assert "voice_quality_perception" not in {m["key"] for m in status["metrics"]}
+
+
 def test_speaker_similarity_tile_present_when_result_set() -> None:
     result = _make_result(speaker_similarity=_speaker_similarity())
     displays = build_metric_displays(result)
