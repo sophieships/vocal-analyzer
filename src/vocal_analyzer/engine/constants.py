@@ -23,7 +23,8 @@ from typing import Final
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 
 # Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
-# information (Simpson 2012 nasal/jitter limit) and the corrected pipeline is
+# information (Iseli, Shue & Alwan 2007: above 175 Hz, H1*-H2* depends on F1
+# and shows no significant sex difference) and the corrected pipeline is
 # preferred. When no corrected metric is available, raw H1-H2 is suppressed.
 HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 

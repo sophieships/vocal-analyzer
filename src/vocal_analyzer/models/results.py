@@ -1132,15 +1132,17 @@ class MetricEvidence:
 
 @dataclass(frozen=True)
 class F0TiltCoherence:
-    """F0/spectral-tilt percentile-position coherence.
+    """F0/spectral-tilt position coherence.
 
-    Compares the percentile position of median F0 within the active
-    profile's pitch band against the percentile position of spectral tilt
-    (corrected H1*-H2*, falling back to raw H1-H2) within the
-    spectral_tilt band. The score is descriptive percentile math; the
-    classification labels (matched/neutral/divergent) describe whether
-    the two cues sit at similar positions within the active bands. Both
-    apply under every built-in profile today.
+    Compares the position of median F0 within the active profile's pitch
+    bands against the position of spectral tilt (corrected H1*-H2*,
+    falling back to raw H1-H2) within the spectral_tilt bands. Each
+    position is linear, from 0 at the bottom of the masculine band to 1 at
+    the top of the feminine band, clamped to 0-1. The score is 1 minus the
+    gap between the two positions; the classification labels
+    (matched/neutral/divergent) describe whether the two cues sit at
+    similar positions within the active bands. Both apply under every
+    built-in profile today.
 
     The whole record is omitted from ``AnalysisResult`` (set to ``None``)
     when either input is missing — there is no "insufficient data" state

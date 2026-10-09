@@ -6,105 +6,92 @@ category: reference
 
 # Glossary
 
-Short, plain-language definitions for the acoustic terms Vocal
-Analyzer uses in Studio and across these docs.
+Each measurement below shows the same text as its **i** button in Studio's **All metrics**. The other terms are the words you meet on screen and in these pages.
 
-### Burg method
+## Terms
 
-An LPC variant Praat uses internally for formant estimation. The
-relevant fact here is that Burg-derived formants become less reliable
-at high F0 (see
-[Resonance](/docs/resonance#when-its-unreliable)).
+- **[All metrics](/docs/first-result#all-metrics)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families.
+- **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only (no target)**.
+- **[Compare · A / B](/docs/progress#compare-a-b)**: two takes side by side, with the difference B minus A for **Median pitch**, **Resonance · formant dispersion** and **Expressiveness**.
+- **[Evidence dots](/docs/first-result#evidence-dots)**: the coloured dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
+- **[Exercise adherence](/docs/practice#the-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
+- **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
+- **[Formant](/docs/resonance)**: a frequency your vocal tract amplifies; F1 is the lowest, and the spacing between formants is the resonance number.
+- **[Gender coding](/docs/goal#gender-coding)**: a display switch that shows or hides the masculine, androgynous and feminine bands without changing any measurement.
+- **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them, or hide them so you practise by ear.
+- **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
+- **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
+- **[Method changed](/docs/progress#compare-a-b)**: shown in a comparison when the two takes were measured with different versions of a method, so their difference is not meaningful.
+- **[Not measured](/docs/first-result#not-measured)**: the list of measurements the app can't produce for a take, each with its reason.
+- **[Perception spectrum](/docs/first-result#perception-spectrum)**: scales that place your median pitch and resonance among the masculine, androgynous and feminine reference bands.
+- **[Reading · this take](/docs/first-result#reading-this-take)**: the sentence at the top of a Studio report that says which reference band your median pitch and resonance fall in.
+- **[Recording quality](/docs/first-result#recording-quality)**: a note under Studio's key numbers that names a problem with the recording itself, such as noise or clipping.
+- **[Reference band](/docs/limits#reference-bands-not-targets)**: a masculine, androgynous or feminine range that summarises published group averages and has not been tested with listeners.
+- **[Sibilant](/docs/spectral#what-you-see)**: a hissing consonant such as /s/ or /z/; the app measures the /s/-like ones and leaves out "sh".
+- **[Spectral tilt](/docs/quality#voice-quality-h1)**: how quickly the harmonics of your voice weaken from low to high frequencies, which **Voice quality H1\*** measures.
+- **[ST](/docs/pitch#expressiveness)**: semitone, a twelfth of an octave, a step that sounds the same size at any pitch.
+- **[Take](/docs/first-result#upload-or-record)**: one recording, either a file you upload or a Practice take you save.
+- **[Take recap](/docs/practice#the-recap)**: what Practice shows after **Stop**, where you listen back and can rate the take by ear before you see its numbers.
+- **[Target band](/docs/goal)**: the range you choose as your goal, shaded in Studio, on Home's chart and on Practice's pitch gauge in free practice.
+- **[Tracking only (no target)](/docs/goal#choose-a-base-profile)**: the base profile with no target bands and no masculine, androgynous or feminine labels.
+- **[Voiced](/docs/pitch#voiced)**: sound made while your vocal folds vibrate; pitch and formants are measured only over the voiced parts.
 
-### Cepstrum / CPP / CPPS
+## Pitch
 
-The cepstrum is a transform of the spectrum that makes periodicity
-easy to measure. **CPP** (Cepstral Peak Prominence) and **CPPS**
-(smoothed variant) measure how prominent the main cepstral peak is —
-a high CPPS means a clean, periodic signal; low CPPS means a noisy
-or rough signal. See [Weight & quality](/docs/quality#cpps).
+### Median F0
+{{ tooltip_f0 }} See [Pitch](/docs/pitch#median-f0).
+### F0 / tilt coherence
+{{ tooltip_f0_tilt_coherence }} See [Pitch](/docs/pitch#f0-tilt-coherence).
+### Expressiveness
+{{ tooltip_pitch_expressiveness }} See [Pitch](/docs/pitch#expressiveness).
+### Distribution
+{{ tooltip_f0_distribution }} See [Pitch](/docs/pitch#distribution).
+### Pitch range
+{{ tooltip_pitch_range }} See [Pitch](/docs/pitch#pitch-range).
+### Dynamism (PDQ)
+{{ tooltip_pitch_dynamism_quotient }} See [Pitch](/docs/pitch#dynamism-pdq).
+### % Voiced
+{{ tooltip_percentage_voiced }} See [Pitch](/docs/pitch#voiced).
 
-### F0 (fundamental frequency)
-
-The rate at which your vocal folds vibrate during voiced speech,
-measured in Hz. Directly perceived as pitch. See
-[Pitch](/docs/pitch).
-
-### F1 / F2 / F3 / F4
-
-The first through fourth **formants** — acoustic resonances of the
-vocal tract. F1 varies with vowel height, F2 with frontness, F3 with
-rounding, F4 with overall tract length. See
-[Resonance](/docs/resonance).
-
-### Formant
-
-See F1/F2/F3/F4 above.
+## Resonance
 
 ### Formant dispersion
+{{ tooltip_formant_dispersion }} See [Resonance](/docs/resonance#formant-dispersion).
+### Vocal tract length
+{{ tooltip_vtl_cm }} See [Resonance](/docs/resonance#vocal-tract-length).
+### F1–F4 median
+**F1 median**: {{ tooltip_f1_median }} **F2 median**: {{ tooltip_f2_median }} **F3 median**: {{ tooltip_f3_median }} **F4 median**: {{ tooltip_f4_median }} See [Resonance](/docs/resonance#formant-medians).
+### Formant ceiling
+{{ tooltip_formant_ceiling_hz }} See [Resonance](/docs/resonance#formant-ceiling).
+### Per-vowel coverage
+{{ tooltip_per_vowel_coverage }} See [Resonance](/docs/resonance#per-vowel-coverage).
 
-The average spacing between successive formants, used as a whole-
-recording proxy for apparent vocal-tract size. Lower dispersion →
-longer apparent tract. See [Resonance](/docs/resonance).
+## Weight & quality
 
-### HNR (harmonics-to-noise ratio)
+### HNR · clarity
+{{ tooltip_hnr_db }} See [Weight & quality](/docs/quality#hnr-clarity).
+### CPPS
+{{ tooltip_cpps_db }} See [Weight & quality](/docs/quality#cpps).
+### Voice quality H1*
+{{ tooltip_voice_quality }} At a high median pitch the button reads instead: "{{ tooltip_voice_quality_high_f0 }}" See [Weight & quality](/docs/quality#voice-quality-h1).
+### Jitter / Shimmer
+**Jitter**: {{ tooltip_jitter_local }} **Shimmer**: {{ tooltip_shimmer_local }} See [Weight & quality](/docs/quality#jitter-shimmer).
+### PVQD perception
+{{ tooltip_voice_quality_perception }} It is switched off until the model is retrained; see [Weight & quality](/docs/quality#pvqd-perception).
 
-The ratio of periodic (harmonic) to aperiodic (noise) energy in a
-voiced signal, in dB. Higher = cleaner voice. See [Weight & quality](/docs/quality#hnr-clarity).
+## Spectral & sibilants
 
-### LPC (linear predictive coding)
-
-A parametric model of the vocal-tract filter that lets the analyzer
-extract formant peaks from speech. Praat uses Burg-method LPC.
-
-### LTAS (long-term average spectrum)
-
-The averaged frequency spectrum across the whole recording. The
-alpha ratio, Hammarberg index, and spectral slope tiles are LTAS-
-derived complements to the spectral-tilt ladder. See
-[Spectral & sibilants](/docs/spectral).
-
-### Semitone
-
-A 12th of an octave. Pitch variability is reported in semitones
-because a semitone represents the same perceptual step at any
-frequency — 5 Hz of variation at 100 Hz is perceptually much larger
-than 5 Hz at 250 Hz. See [Pitch](/docs/pitch) and Pépiot (2014).
-
-### Sibilant
-
-A high-frequency fricative sound like `/s/` or `/ʃ/`. Vocal
-Analyzer's sibilant detector is a heuristic, not phone-level
-segmentation. See [Spectral & sibilants](/docs/spectral#sibilant-cog).
-
-### Source-filter model
-
-The acoustic model where the vocal folds act as a periodic source
-and the vocal tract acts as a filter that shapes the source spectrum.
-Most of what listeners call "voice quality" lives in the source part
-of this model. See [Weight & quality](/docs/quality#voice-quality-h1).
-
-### Spectral tilt
-
-How quickly energy in the source spectrum rolls off with frequency.
-Breathier sources have a steeper tilt; pressed sources have a
-shallower tilt. Measured by the H1-H2 family of metrics.
-
-### Spectrum
-
-The frequency-domain representation of a signal: which frequencies
-are present and at what energy. The Fourier transform of the time-
-domain waveform.
-
-### Vocal tract length (VTL)
-
-The effective acoustic length of the vocal tract from glottis to
-lips. Longer tracts shift formants down; shorter tracts shift them
-up. Vocal Analyzer estimates VTL in cm from formant dispersion via
-the Reby & McComb (2003) regression.
-
-### Voiced frame / voicing
-
-An analysis frame where the vocal folds were vibrating (producing
-F0). The pitch tracker labels each frame as voiced or unvoiced based
-on periodicity and intensity.
+### Alpha ratio
+{{ tooltip_alpha_ratio }} See [Spectral & sibilants](/docs/spectral#alpha-ratio).
+### Hammarberg
+{{ tooltip_hammarberg_index }} See [Spectral & sibilants](/docs/spectral#hammarberg).
+### Spectral slope
+{{ tooltip_spectral_slope }} See [Spectral & sibilants](/docs/spectral#spectral-slope).
+### Sibilant CoG
+{{ tooltip_sibilant_cog }} See [Spectral & sibilants](/docs/spectral#sibilant-cog).
+### Sibilant spread
+{{ tooltip_sibilant_spread }} See [Spectral & sibilants](/docs/spectral#sibilant-spread).
+### Sibilant skewness
+{{ tooltip_sibilant_skewness }} See [Spectral & sibilants](/docs/spectral#sibilant-skewness).
+### Sibilant kurtosis
+{{ tooltip_sibilant_kurtosis }} See [Spectral & sibilants](/docs/spectral#sibilant-kurtosis).

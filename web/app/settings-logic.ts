@@ -14,7 +14,7 @@ export interface Domain { min: number; max: number; unit: string; step: number }
 export const DOMAINS: Record<string, Domain> = {
   pitch: { min: 60, max: 400, unit: "Hz", step: 1 },
   resonance: { min: 700, max: 1800, unit: "Hz", step: 5 },
-  // Pitch SD in semitones — ~2-4 ST is typical conversational speech, so
+  // Pitch SD in semitones. The default expressiveness target is 3-6 ST, so
   // the guard only rejects clearly-implausible entries.
   expressiveness: { min: 0.5, max: 12, unit: "ST", step: 0.1 },
 };

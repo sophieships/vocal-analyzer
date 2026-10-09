@@ -50,4 +50,7 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
   `src/vocal_analyzer/web/docs_registry.py` and the regenerated catalog, in the same commit.
 - Band values are template variables (`{{ pitch_feminine_low }}` and so on) filled from
   `models/ranges.py` by `scripts/build_docs.py`. Never type a band number.
+- The glossary's metric entries are template variables (`{{ tooltip_f0 }}` and so on) filled
+  from `summaries/tooltips.py`, the same text as the app's ⓘ. Correct a metric explanation
+  there, not in the page.
 - Edit the Markdown and run `make docs`; `src/vocal_analyzer/web/docs/` is generated.

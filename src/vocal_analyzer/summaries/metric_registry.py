@@ -31,6 +31,7 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
+from vocal_analyzer.summaries.tooltips import TOOLTIPS
 
 
 class MetricCategory(StrEnum):
@@ -378,152 +379,6 @@ def build_evidence_status_catalog() -> dict[str, object]:
     }
 
 
-# --- Tooltips -----------------------------------------------------------------
-#
-# Plain-language descriptions, intentionally short. The dashboard renders
-# these as `[role=tooltip]` hovers; the HTML report can use them as `<title>`
-# attributes. Avoid coaching language here — describe what the metric is, not
-# what to do about it.
-
-_TOOLTIPS: dict[str, str] = {
-    "f0": (
-        "Median fundamental frequency. One of the strongest acoustic "
-        "correlates of gender perception, shown here as a descriptive cue "
-        "rather than a verdict."
-    ),
-    "formant_dispersion": (
-        "Whole-recording proxy for apparent vocal-tract size and resonance. "
-        "Lower dispersion reflects a longer apparent vocal tract; higher "
-        "dispersion reflects a shorter one. Useful for trend tracking, but "
-        "less directly validated for perception than speaking F0."
-    ),
-    "pitch_expressiveness": (
-        "Standard deviation of F0 in semitones. A measure of how much pitch "
-        "varies during speech. Around 2-4 ST is typical for conversational "
-        "speech."
-    ),
-    "pitch_range": (
-        "Lowest and highest voiced F0 detected in the recording. Sensitive "
-        "to occasional creak or falsetto frames; the F0 distribution tile "
-        "gives a more stable view."
-    ),
-    "f0_distribution": (
-        "5th percentile, median, and 95th percentile voiced F0, plus the "
-        "interquartile range. More stable than raw min/max."
-    ),
-    "f0_tilt_coherence": (
-        "How closely your median F0 percentile-position within the active "
-        "profile's pitch band tracks your spectral-tilt percentile-position "
-        "within the spectral-tilt band. Descriptive correlation cue, not a "
-        "perception verdict."
-    ),
-    "pitch_dynamism_quotient": (
-        "Pitch Dynamism Quotient (SD / mean). A scale-invariant measure "
-        "of pitch variability shown as a descriptive cue."
-    ),
-    "percentage_voiced": (
-        "Fraction of the recording that contained voiced speech. Long pauses "
-        "or unvoiced sections lower this number."
-    ),
-    "vtl_cm": (
-        "Estimated vocal tract length, derived from formant dispersion via "
-        "Reby & McComb's regression method. Shown as a concrete way to "
-        "track resonance changes."
-    ),
-    "hnr_db": (
-        "Harmonics-to-noise ratio. Higher values mean a cleaner, more "
-        "periodic signal; lower values mean more noise or roughness."
-    ),
-    "cpps_db": (
-        "Cepstral peak prominence (smoothed). Measures vocal periodicity "
-        "and clarity. Higher values indicate clearer, more periodic "
-        "voicing. More robust to recording conditions than HNR."
-    ),
-    "alpha_ratio": (
-        "Alpha ratio (LTAS). Mean energy 1-5 kHz minus mean energy "
-        "50 Hz-1 kHz, in dB. Higher values indicate more high-frequency "
-        "energy — often correlated with brighter, less breathy voice."
-    ),
-    "hammarberg_index": (
-        "Hammarberg index (LTAS). Max level 0-2 kHz minus max level "
-        "2-5 kHz, in dB. Higher values indicate stronger low-band energy "
-        "relative to high-band."
-    ),
-    "spectral_slope": (
-        "Spectral slope of the long-term average spectrum, dB per octave "
-        "across 100 Hz-5 kHz. More-negative values indicate steeper "
-        "roll-off at higher frequencies."
-    ),
-    "jitter_local": (
-        "Praat local jitter. Cycle-to-cycle period perturbation reported "
-        "as a descriptive percentage; it is sensitive to pitch tracking, "
-        "noise, and recording conditions."
-    ),
-    "shimmer_local": (
-        "Praat local shimmer. Cycle-to-cycle amplitude perturbation reported "
-        "as a descriptive percentage; it is sensitive to pitch tracking, "
-        "noise, and recording conditions."
-    ),
-    "sibilant_cog": (
-        "Center of gravity for /s/-like high-frequency frication. Higher "
-        "values indicate more high-frequency concentration; read it with the "
-        "reported method because default heuristic detection and optional "
-        "timing-gated detection carry different confidence."
-    ),
-    "sibilant_spread": (
-        "Spectral spread around the sibilant center of gravity. "
-        "Higher values indicate a broader frication spectrum."
-    ),
-    "sibilant_skewness": (
-        "Spectral skewness of sibilant-like frication. Describes "
-        "asymmetry of the detected frication spectrum."
-    ),
-    "sibilant_kurtosis": (
-        "Spectral kurtosis of sibilant-like frication. Describes "
-        "how peaked or flat the detected frication spectrum is."
-    ),
-    "voice_quality": (
-        "Spectral-tilt-based voice-quality cue. Higher values often "
-        "correspond to a breathier source. Shown as a descriptive cue, "
-        "not overlaid on a reference band."
-    ),
-    "voice_quality_high_f0": (
-        "Voice quality shown as a descriptive cue. At higher F0, this "
-        "measure loses some gender-discrimination power."
-    ),
-    "voice_quality_perception": (
-        "PVQD-validated model prediction of CAPE-V voice-quality ratings. "
-        "Typical held-out error (MAE) on PVQD describes population performance, "
-        "not a per-recording interval. This is "
-        "not a perceived-gender score."
-    ),
-    "f1_median": "Median first-formant frequency across voiced frames.",
-    "f2_median": "Median second-formant frequency across voiced frames.",
-    "f3_median": "Median third-formant frequency across voiced frames.",
-    "f4_median": "Median fourth-formant frequency across voiced frames.",
-    "formant_ceiling_hz": (
-        "Upper frequency limit used for formant tracking. Adapted to the speaker when possible."
-    ),
-    "num_voiced_frames": (
-        "Number of analysis frames with detected voicing used for the "
-        "whole-recording formant medians."
-    ),
-    "duration_seconds": "Total length of the audio file in seconds.",
-    "sample_rate": "Sample rate of the audio file in Hz.",
-    "per_vowel_coverage": (
-        "Per-vowel coverage: number of detected vowel segments and vowel "
-        "classes weighted into the per-vowel formant aggregate, with the "
-        "mean stability score across segments."
-    ),
-    "speaker_similarity": (
-        "Cosine similarity between this recording's speaker embedding and "
-        "an enrolled reference you chose. Descriptive tracking cue only — "
-        "not speaker verification, not a judgement of the voice, and not a "
-        "substitute for acoustic measures."
-    ),
-}
-
-
 # --- Voice-quality helpers ---------------------------------------------------
 #
 # Voice quality is the most variable secondary metric: depending on the
@@ -674,7 +529,7 @@ def build_metric_displays(
             unit="Hz",
             formatted_value=f"{result.pitch.median:.1f} Hz",
             classification=pitch_class,
-            tooltip=_TOOLTIPS["f0"],
+            tooltip=TOOLTIPS["f0"],
             extras={
                 **_evidence_extras(result.metric_evidence.get("pitch")),
                 "target_state": profile.target_state(PITCH_METRIC, result.pitch.median),
@@ -700,7 +555,7 @@ def build_metric_displays(
                 unit="Hz",
                 formatted_value=f"{whole.formant_dispersion_hz:.1f} Hz",
                 classification=dispersion_class,
-                tooltip=_TOOLTIPS["formant_dispersion"],
+                tooltip=TOOLTIPS["formant_dispersion"],
                 extras={
                     **_evidence_extras(result.metric_evidence.get("resonance")),
                     "target_state": profile.target_state(
@@ -723,7 +578,7 @@ def build_metric_displays(
                 unit="",
                 formatted_value=f"{coherence.classification} ({coherence.score:.2f})",
                 classification=coherence.classification,
-                tooltip=_TOOLTIPS["f0_tilt_coherence"],
+                tooltip=TOOLTIPS["f0_tilt_coherence"],
                 extras=_evidence_extras(result.metric_evidence.get("f0_tilt_coherence")),
             )
         )
@@ -738,7 +593,7 @@ def build_metric_displays(
                 value=result.pitch.std_dev_semitones,
                 unit="ST",
                 formatted_value=f"{result.pitch.std_dev_semitones:.1f} ST",
-                tooltip=_TOOLTIPS["pitch_expressiveness"],
+                tooltip=TOOLTIPS["pitch_expressiveness"],
             )
         )
 
@@ -772,7 +627,7 @@ def build_metric_displays(
                     f"{result.pitch.p95_hz:.0f} Hz"
                     f"{iqr_part}"
                 ),
-                tooltip=_TOOLTIPS["f0_distribution"],
+                tooltip=TOOLTIPS["f0_distribution"],
                 extras=distribution_extras,
             )
         )
@@ -785,7 +640,7 @@ def build_metric_displays(
             value=result.pitch.range,
             unit="Hz",
             formatted_value=f"{result.pitch.min:.0f}-{result.pitch.max:.0f} Hz",
-            tooltip=_TOOLTIPS["pitch_range"],
+            tooltip=TOOLTIPS["pitch_range"],
         )
     )
 
@@ -798,7 +653,7 @@ def build_metric_displays(
                 value=result.pitch.pitch_dynamism_quotient,
                 unit="",
                 formatted_value=f"{result.pitch.pitch_dynamism_quotient:.3f}",
-                tooltip=_TOOLTIPS["pitch_dynamism_quotient"],
+                tooltip=TOOLTIPS["pitch_dynamism_quotient"],
             )
         )
 
@@ -810,7 +665,7 @@ def build_metric_displays(
             value=result.pitch.percentage_voiced,
             unit="%",
             formatted_value=f"{result.pitch.percentage_voiced * 100:.0f}%",
-            tooltip=_TOOLTIPS["percentage_voiced"],
+            tooltip=TOOLTIPS["percentage_voiced"],
         )
     )
 
@@ -823,7 +678,7 @@ def build_metric_displays(
                 value=whole.vtl_cm,
                 unit="cm",
                 formatted_value=f"{whole.vtl_cm:.2f} cm",
-                tooltip=_TOOLTIPS["vtl_cm"],
+                tooltip=TOOLTIPS["vtl_cm"],
             )
         )
 
@@ -840,7 +695,7 @@ def build_metric_displays(
                 else "unavailable"
             ),
             extras=_evidence_extras(result.metric_evidence.get("harmonicity")),
-            tooltip=_TOOLTIPS["hnr_db"],
+            tooltip=TOOLTIPS["hnr_db"],
         )
     )
 
@@ -848,9 +703,9 @@ def build_metric_displays(
     if voice_quality_value is not None:
         vq_label = _voice_quality_label(result)
         tooltip = (
-            _TOOLTIPS["voice_quality_high_f0"]
+            TOOLTIPS["voice_quality_high_f0"]
             if result.pitch.median > HIGH_F0_SUPPRESSION_HZ
-            else _TOOLTIPS["voice_quality"]
+            else TOOLTIPS["voice_quality"]
         )
         vq_extras: dict[str, object] = {"variant": vq_label}
         vq_extras.update(_evidence_extras(result.metric_evidence.get("voice_quality")))
@@ -894,7 +749,7 @@ def build_metric_displays(
                     f"{perception.severity:.1f} / 100; typical held-out error (MAE) on PVQD: "
                     f"{perception.uncertainty_mae:.1f}"
                 ),
-                tooltip=_TOOLTIPS["voice_quality_perception"],
+                tooltip=TOOLTIPS["voice_quality_perception"],
                 extras={
                     "model_name": perception.model_name,
                     "model_version": perception.model_version,
@@ -922,7 +777,7 @@ def build_metric_displays(
                 value=None,
                 unit="CAPE-V VAS",
                 formatted_value="",
-                tooltip=_TOOLTIPS["voice_quality_perception"],
+                tooltip=TOOLTIPS["voice_quality_perception"],
                 extras={
                     **_evidence_extras(perception_evidence),
                     "unavailable_note": render_reasons(perception_evidence.reasons),
@@ -939,7 +794,7 @@ def build_metric_displays(
                 value=result.voice_quality.cpps_db,
                 unit="dB",
                 formatted_value=f"{result.voice_quality.cpps_db:.1f} dB",
-                tooltip=_TOOLTIPS["cpps_db"],
+                tooltip=TOOLTIPS["cpps_db"],
             )
         )
 
@@ -956,7 +811,7 @@ def build_metric_displays(
                 value=result.voice_quality.alpha_ratio_db,
                 unit="dB",
                 formatted_value=f"{result.voice_quality.alpha_ratio_db:.1f} dB",
-                tooltip=_TOOLTIPS["alpha_ratio"],
+                tooltip=TOOLTIPS["alpha_ratio"],
             )
         )
 
@@ -969,7 +824,7 @@ def build_metric_displays(
                 value=result.voice_quality.hammarberg_index_db,
                 unit="dB",
                 formatted_value=f"{result.voice_quality.hammarberg_index_db:.1f} dB",
-                tooltip=_TOOLTIPS["hammarberg_index"],
+                tooltip=TOOLTIPS["hammarberg_index"],
             )
         )
 
@@ -986,7 +841,7 @@ def build_metric_displays(
                 value=slope,
                 unit="dB/oct",
                 formatted_value=f"{slope:.1f} dB/oct",
-                tooltip=_TOOLTIPS["spectral_slope"],
+                tooltip=TOOLTIPS["spectral_slope"],
             )
         )
 
@@ -1000,7 +855,7 @@ def build_metric_displays(
                 value=jitter,
                 unit="%",
                 formatted_value=f"{jitter:.3f}%",
-                tooltip=_TOOLTIPS["jitter_local"],
+                tooltip=TOOLTIPS["jitter_local"],
             )
         )
 
@@ -1014,7 +869,7 @@ def build_metric_displays(
                 value=shimmer,
                 unit="%",
                 formatted_value=f"{shimmer:.3f}%",
-                tooltip=_TOOLTIPS["shimmer_local"],
+                tooltip=TOOLTIPS["shimmer_local"],
             )
         )
 
@@ -1034,7 +889,7 @@ def build_metric_displays(
                 value=sibilants.center_of_gravity_hz,
                 unit="Hz",
                 formatted_value=f"{sibilants.center_of_gravity_hz:.0f} Hz",
-                tooltip=_TOOLTIPS["sibilant_cog"],
+                tooltip=TOOLTIPS["sibilant_cog"],
                 extras=extras,
             )
         )
@@ -1046,7 +901,7 @@ def build_metric_displays(
                 value=sibilants.spread_hz,
                 unit="Hz",
                 formatted_value=f"{sibilants.spread_hz:.0f} Hz",
-                tooltip=_TOOLTIPS["sibilant_spread"],
+                tooltip=TOOLTIPS["sibilant_spread"],
             )
         )
         displays.append(
@@ -1057,7 +912,7 @@ def build_metric_displays(
                 value=sibilants.skewness,
                 unit="",
                 formatted_value=f"{sibilants.skewness:.3f}",
-                tooltip=_TOOLTIPS["sibilant_skewness"],
+                tooltip=TOOLTIPS["sibilant_skewness"],
             )
         )
         displays.append(
@@ -1068,7 +923,7 @@ def build_metric_displays(
                 value=sibilants.kurtosis,
                 unit="",
                 formatted_value=f"{sibilants.kurtosis:.3f}",
-                tooltip=_TOOLTIPS["sibilant_kurtosis"],
+                tooltip=TOOLTIPS["sibilant_kurtosis"],
             )
         )
 
@@ -1091,7 +946,7 @@ def build_metric_displays(
                 value=ss.cosine_similarity,
                 unit="",
                 formatted_value=f"{ss.cosine_similarity:.3f}",
-                tooltip=_TOOLTIPS["speaker_similarity"],
+                tooltip=TOOLTIPS["speaker_similarity"],
                 extras=ss_extras,
             )
         )
@@ -1106,7 +961,7 @@ def build_metric_displays(
                 value=None,
                 unit="",
                 formatted_value="",
-                tooltip=_TOOLTIPS["speaker_similarity"],
+                tooltip=TOOLTIPS["speaker_similarity"],
                 extras={
                     **_evidence_extras(speaker_evidence),
                     "unavailable_note": render_reasons(speaker_evidence.reasons),
@@ -1124,7 +979,7 @@ def build_metric_displays(
                 value=whole.f1_median,
                 unit="Hz",
                 formatted_value=f"{whole.f1_median:.1f} Hz",
-                tooltip=_TOOLTIPS["f1_median"],
+                tooltip=TOOLTIPS["f1_median"],
             )
         )
         displays.append(
@@ -1135,7 +990,7 @@ def build_metric_displays(
                 value=whole.f2_median,
                 unit="Hz",
                 formatted_value=f"{whole.f2_median:.1f} Hz",
-                tooltip=_TOOLTIPS["f2_median"],
+                tooltip=TOOLTIPS["f2_median"],
             )
         )
         if whole.f3_median is not None:
@@ -1147,7 +1002,7 @@ def build_metric_displays(
                     value=whole.f3_median,
                     unit="Hz",
                     formatted_value=f"{whole.f3_median:.1f} Hz",
-                    tooltip=_TOOLTIPS["f3_median"],
+                    tooltip=TOOLTIPS["f3_median"],
                 )
             )
         if whole.f4_median is not None:
@@ -1159,7 +1014,7 @@ def build_metric_displays(
                     value=whole.f4_median,
                     unit="Hz",
                     formatted_value=f"{whole.f4_median:.1f} Hz",
-                    tooltip=_TOOLTIPS["f4_median"],
+                    tooltip=TOOLTIPS["f4_median"],
                 )
             )
         if whole.formant_ceiling_hz is not None:
@@ -1171,7 +1026,7 @@ def build_metric_displays(
                     value=whole.formant_ceiling_hz,
                     unit="Hz",
                     formatted_value=f"{whole.formant_ceiling_hz:.0f} Hz",
-                    tooltip=_TOOLTIPS["formant_ceiling_hz"],
+                    tooltip=TOOLTIPS["formant_ceiling_hz"],
                 )
             )
         displays.append(
@@ -1182,7 +1037,7 @@ def build_metric_displays(
                 value=float(whole.num_voiced_frames),
                 unit="",
                 formatted_value=str(whole.num_voiced_frames),
-                tooltip=_TOOLTIPS["num_voiced_frames"],
+                tooltip=TOOLTIPS["num_voiced_frames"],
             )
         )
 
@@ -1215,7 +1070,7 @@ def build_metric_displays(
                     f"{'es' if ev.vowel_class_count != 1 else ''}"
                     f"{stability_part}"
                 ),
-                tooltip=_TOOLTIPS["per_vowel_coverage"],
+                tooltip=TOOLTIPS["per_vowel_coverage"],
                 extras=pv_extras,
             )
         )
@@ -1228,7 +1083,7 @@ def build_metric_displays(
             value=result.audio_info.duration_seconds,
             unit="s",
             formatted_value=f"{result.audio_info.duration_seconds:.1f} s",
-            tooltip=_TOOLTIPS["duration_seconds"],
+            tooltip=TOOLTIPS["duration_seconds"],
         )
     )
 
@@ -1240,7 +1095,7 @@ def build_metric_displays(
             value=float(result.audio_info.sample_rate),
             unit="Hz",
             formatted_value=f"{result.audio_info.sample_rate} Hz",
-            tooltip=_TOOLTIPS["sample_rate"],
+            tooltip=TOOLTIPS["sample_rate"],
         )
     )
 
