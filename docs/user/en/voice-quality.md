@@ -157,9 +157,6 @@ older displays, but Studio does not render them.
 - **Sample rate below 16 kHz** — the voice-quality pipeline is
   skipped entirely.
 
-See [Methodology](/docs/methodology) for the full warning code
-enumeration.
-
 ## References
 
 - Iseli, M., & Alwan, A. (2004). An improved correction formula for

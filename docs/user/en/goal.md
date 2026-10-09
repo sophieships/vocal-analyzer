@@ -17,7 +17,7 @@ You set your goal in Settings, under **Targets · your goal bands**. It decides 
 - **Feminine reference** (the default), **Masculine reference** and **Androgynous reference** make that reference band your target for pitch, resonance and expressiveness. Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
 - **Tracking only (no target)** has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
 
-The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets).
+The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
 ## Adjust the bands
 

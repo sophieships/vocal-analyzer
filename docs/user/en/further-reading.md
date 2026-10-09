@@ -42,7 +42,7 @@ may change or close, the most durable advice is:
   former themselves and defer the latter to a teacher.
 - Be cautious of resources that promise a specific target pitch or
   formant "for" any given gender. The research is descriptive, not
-  prescriptive (see [Voice and gender perception](/docs/voice-and-gender-perception)).
+  prescriptive (see [What the numbers can and can't tell you](/docs/limits)).
 - Check that any exercise or technique has been recommended by a
   teacher or SLP you trust before adopting it. "Heard it on the
   internet" is not the same as "vetted".

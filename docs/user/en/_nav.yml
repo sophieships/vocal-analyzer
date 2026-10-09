@@ -26,10 +26,10 @@ sections:
       - progress
       - your-data
 
-  - label: Background
+  - label: What the numbers mean
     category: explanation
     pages:
-      - voice-and-gender-perception
+      - limits
 
   - label: Metric reference
     category: reference
@@ -52,7 +52,6 @@ sections:
   - label: Methodology
     category: explanation
     pages:
-      - methodology
       - alignment
 
   - label: Reference helpers

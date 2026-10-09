@@ -13,8 +13,8 @@ Analyzer uses in Studio and across these docs.
 
 An LPC variant Praat uses internally for formant estimation. The
 relevant fact here is that Burg-derived formants become less reliable
-at high F0 (see "high_f0_burg_instability" on the
-[Methodology](/docs/methodology) page).
+at high F0 (see
+[Formants](/docs/formants#caveats-and-measurement-warnings)).
 
 ### Cepstrum / CPP / CPPS
 

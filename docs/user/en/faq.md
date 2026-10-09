@@ -14,7 +14,7 @@ formant frequencies come from the shape and length of your vocal
 tract. You can shift one without shifting the other. In the perception
 literature, this combination places the voice in the overlap zone
 where listener agreement is lower. That is acoustically normal, not
-a bug. See [Voice and gender perception](/docs/voice-and-gender-perception).
+a bug. See [What listeners respond to](/docs/limits#what-listeners-respond-to).
 
 ### Why are my numbers different from another voice-analysis tool?
 
@@ -41,7 +41,7 @@ another tool's numbers directly.
 
 Yes for voice quality, HNR, and sibilants — noticeably. Low SNR and
 low sample rate are the biggest offenders; see
-[Record a good sample](/docs/recording) and [Methodology](/docs/methodology).
+[Record a good sample](/docs/recording) and [Recording quality](/docs/first-result#recording-quality).
 Pitch is the most robust metric under degraded conditions, which is
 why the SNR warning explicitly calls pitch out as "usually the most
 robust metric".

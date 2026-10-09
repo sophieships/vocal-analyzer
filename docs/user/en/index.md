@@ -10,7 +10,7 @@ Vocal Analyzer measures recordings of your voice. It reports your pitch, your re
 
 ## What it isn't
 
-- **Not a verdict on how you sound.** The reference bands summarise published group averages and have not been tested with listeners. The numbers measure sound, not how people hear you or how you feel about your voice. See [Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets).
+- **Not a verdict on how you sound.** The reference bands summarise published group averages and have not been tested with listeners. The numbers measure sound, not how people hear you or how you feel about your voice. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 - **Not a health check.** The app can't hear strain and can't tell whether a technique is safe for your voice. Stop if your voice hurts or stays hoarse, and see a speech-language pathologist or a doctor.
 - **Not a replacement for a voice teacher.** Practice offers exercises and cues, but a teacher can hear things a measurement can't.
 - **Not calibrated for every language.** The bands and vowel classes come from English speakers. Tonal languages don't fit the pitch bands.
