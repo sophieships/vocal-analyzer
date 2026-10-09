@@ -1,61 +1,50 @@
 ---
-title: Vocal Analyzer Docs
+title: Start here
 slug: index
 category: getting-started
 ---
 
-# Vocal Analyzer Docs
+# Start here
 
-Vocal Analyzer is an open-source tool for exploring the acoustic side of
-voice feminization, masculinization, or androgynization training. It turns a
-short recording into a set of research-grounded measurements — pitch,
-formants, voice quality, sibilants, and more — plus reference bands that
-show where the recording sits relative to published central tendencies for
-perceived-masculine and perceived-feminine voices.
+Vocal Analyzer measures recordings of your voice. It reports your pitch, your resonance (the spacing of the formants, in Hz), how much your pitch moves, and voice-quality and sibilant measurements. It can show where your pitch and resonance sit against reference bands for masculine, androgynous and feminine voices, or track them against a target you set. It is free and open source, and it keeps your recordings on your own device.
 
-These docs are for **users of the tool**: how to record well, what each
-number in Studio means, and where the limits of the analysis lie.
-If you are here to understand the internals, the developer docs under
-`docs/ARCHITECTURE.md` in the repo are a better entry point.
+## What it isn't
 
-## Where to start
+- **Not a verdict on how you sound.** The reference bands summarise published group averages and have not been tested with listeners. The numbers measure sound, not how people hear you or how you feel about your voice. See [Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets).
+- **Not a health check.** The app can't hear strain and can't tell whether a technique is safe for your voice. Stop if your voice hurts or stays hoarse, and see a speech-language pathologist or a doctor.
+- **Not a replacement for a voice teacher.** Practice offers exercises and cues, but a teacher can hear things a measurement can't.
+- **Not calibrated for every language.** The bands and vowel classes come from English speakers. Tonal languages don't fit the pitch bands.
 
-- New to the tool? Work through
-  [Getting started](/docs/what-is-vocal-analyzer),
-  [Recording tips](/docs/recording-tips), and
-  [Your first analysis](/docs/first-analysis).
-- Just ran an analysis and want to know what the numbers mean? Read
-  [Interpreting your first result](/docs/interpreting-your-first-result)
-  end to end — it walks a sample Studio report tile by tile.
-- Curious about the science? Start with
-  [Voice and gender perception](/docs/voice-and-gender-perception), then
-  branch into the per-metric reference pages.
-- Looking up one specific metric? Jump straight to its page in the
-  sidebar under **Metric reference**.
+## Browser version or installed app?
 
-## What this site covers
+Vocal Analyzer comes in two versions with the same Studio, Practice and measurements.
 
-- **Tutorial:** how to get a clean recording and read your first result.
-- **Explanation:** why voice sounds "gendered" to listeners and how that
-  maps to the measurements the tool computes.
-- **Reference:** one page per metric. Each one states what the measure is,
-  which published bands are used as overlays, and which recording
-  conditions degrade it.
-- **How-to:** a Studio walkthrough, goal profiles, and the settings you
-  can change in Settings.
-- **Methodology and caveats:** confidence levels, measurement warnings, and
-  the philosophy behind descriptive-vs-prescriptive reporting.
-- **Reference helpers:** glossary, FAQ, troubleshooting.
+| | Browser version | Installed app |
+|---|---|---|
+| Setting up | Open the web page. Your first analysis asks to download the analysis runtime once and shows its size. | Install it on a computer, run its local server, and open the page it serves. |
+| Where analysis runs | In your browser. Recordings are not uploaded. | On the computer that runs the server. A phone can use it over a private network. |
+| Where recordings are kept | In this browser, for this web address only | In a data folder on that computer |
+| Longest recording analyzed | 2 minutes | No length limit; uploads up to 500 MB |
+| Without a network | Works once the runtime is downloaded | Needs the server running, not the internet |
+| Transcript and speaker similarity | No | Optional extras |
+| Backups | **Export backup** and **Import backup** in Settings | The data folder; no backup button |
+| Command line and config file | No | Yes |
 
-## A note on framing
+Most people should start with the browser version. The installed app is for people who want transcripts, speaker similarity, longer recordings or the command line, and who can run a server.
 
-Vocal Analyzer is a descriptive tool. It shows you where your recording
-sits against published central tendencies for perceived-masculine and
-perceived-feminine voices — it does not decide whether a voice sounds any
-particular way to any particular listener. Perception is a separate
-dimension (Dacakis et al. 2017). Treat the bands and numbers as
-information, not as targets or verdicts.
+## Installing it on a phone
 
-The tool is also not a voice teacher. If you are doing active voice
-training, a teacher can hear things that no acoustic measurement will
-catch. See [Beyond the tool](/docs/further-reading) for pointers.
+The browser version can be added to your home screen and opens in its own window, without the browser's address bar.
+
+- **iPhone and iPad (Safari):** open the app's page, tap **Share**, then **Add to Home Screen**.
+- **Android (Chrome):** open the app's page, open the menu (⋮), then choose **Add to Home screen** or **Install app**.
+
+Your recordings are stored on the phone, not synced between devices. Use **Export backup** before you change phones or browsers; see [Storage and privacy](/docs/storage-privacy#storage-belongs-to-one-web-address).
+
+## Where to go next
+
+1. [Record a good sample](/docs/recording-tips): the setup that keeps your numbers comparable, and a passage to read.
+2. [Your first result](/docs/first-analysis): what Studio shows after an analysis, in the order you read it.
+3. [Practice](/docs/practice): live exercises with feedback while you speak.
+
+When a number looks wrong, see [Troubleshooting](/docs/troubleshooting). For a word you don't know, see the [Glossary](/docs/glossary). Every study the guide cites is listed on [Sources](/docs/sources).

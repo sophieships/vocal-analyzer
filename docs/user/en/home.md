@@ -100,18 +100,3 @@ Three stats — **sessions**, **day streak**, and **practiced** time — plus a
 gentle consistency row with one dot per day of the month (filled for the
 days you practiced). It is framed as encouragement, not a streak you can
 "break".
-
-## Installing Home as an app
-
-The web app is an installable **PWA**. If your browser offers to install
-it, Home becomes a standalone app window, and — thanks to an offline app
-shell — a cold launch without a network shows the app rather than a browser
-error page.
-
-- **In the browser version**, analysis also works without a network once
-  the app has downloaded its analysis software.
-- **In the installed app**, live analysis still needs the local server
-  running.
-
-See [Storage and privacy](/docs/storage-privacy) for where each version
-stores your data.

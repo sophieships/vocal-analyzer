@@ -99,7 +99,7 @@ No. It measures acoustic cues that correlate with listener judgement
 of perceived gender in English-speaking adult corpora. It does not
 infer, predict, or determine anyone's gender, identity, or
 self-perception. See
-[What is Vocal Analyzer?](/docs/what-is-vocal-analyzer).
+[Start here](/docs/#what-it-isnt).
 
 ### Can I use this for languages other than English?
 
