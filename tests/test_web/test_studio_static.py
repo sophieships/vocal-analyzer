@@ -474,3 +474,131 @@ def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, si
     )
 
     assert result["statusMessages"] == []
+
+
+# Renders each named report through studio.ts under jsdom and prints the lines
+# of the recording-quality note (null when Studio renders none) plus whether
+# the verdict block holds that note.
+_RECORDING_QUALITY_HARNESS = r"""
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+
+const dom = new JSDOM(
+  '<!doctype html><html><body>'
+    + '<div id="studio-top"></div><div id="studio-bays"></div>'
+    + '<div id="vowel-charts-grid"></div>'
+    + '</body></html>',
+  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+);
+const { window } = dom;
+Object.assign(globalThis, {window, document: window.document,
+  getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
+const appDir = require('path').resolve('web/app');
+const {genderPrefs} = require(appDir + '/gender-prefs.ts');
+Object.assign(genderPrefs, { effective: () => true, subscribe: () => () => {} });
+const {studio} = require(appDir + '/studio/studio.ts');
+
+const out = {};
+for (const [name, path] of Object.entries(JSON.parse(process.argv[2]))) {
+  studio.render(JSON.parse(fs.readFileSync(path, 'utf-8')));
+  const note = window.document.querySelector('[data-block="recording_quality"]');
+  out[name] = {
+    lines: note ? Array.from(note.querySelectorAll('li'), (li) => li.textContent) : null,
+    inVerdict: !!window.document.querySelector(
+      '[data-block="verdict"] [data-block="recording_quality"]'),
+    page: window.document.body.textContent,
+  };
+}
+console.log(JSON.stringify(out));
+"""
+
+_RECORDING_QUALITY_REASONS = (
+    "low_snr",
+    "sample_rate_below_16khz",
+    "clipping_detected",
+    "high_f0_burg_instability",
+)
+
+
+def _report_with_warnings(tmp_path: Path, name: str, warnings: list[tuple[str, str | None]]):
+    """Write the speech fixture report with its warning rows replaced by ``warnings``."""
+    report = json.loads(
+        (REPO_ROOT / "tests" / "fixtures" / "web" / "speech_report.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    metrics = [m for m in report["metrics"] if m["category"] != "warning"]
+    for index, (text, reason) in enumerate(warnings):
+        metrics.append(
+            {
+                "key": f"warning_{index}",
+                "label": "Measurement warning",
+                "category": "warning",
+                "value": None,
+                "unit": "",
+                "formatted_value": text,
+                "tooltip": "",
+                "extras": {"reason": reason} if reason else {},
+            }
+        )
+    report["metrics"] = metrics
+    path = tmp_path / f"{name}.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+    return str(path)
+
+
+def test_studio_shows_only_recording_quality_warnings(tmp_path: Path) -> None:
+    """Studio's recording-quality note lists each tagged warning and nothing else.
+
+    Each of the four recording-quality reasons gets its own line in the verdict
+    block. A report whose only warning is untagged (here, voice quality above
+    175 Hz) renders no note and keeps that warning off the page.
+    """
+    _require_dom_runtime()
+    untagged = "Voice-quality measures above 175 Hz are less reliable."
+    reports = {
+        reason: _report_with_warnings(
+            tmp_path, reason, [(f"Warning for {reason}.", reason), (untagged, None)]
+        )
+        for reason in _RECORDING_QUALITY_REASONS
+    }
+    reports["all"] = _report_with_warnings(
+        tmp_path,
+        "all",
+        [(f"Warning for {reason}.", reason) for reason in _RECORDING_QUALITY_REASONS],
+    )
+    reports["untagged_only"] = _report_with_warnings(tmp_path, "untagged", [(untagged, None)])
+    reports["none"] = _report_with_warnings(tmp_path, "none", [])
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(_RECORDING_QUALITY_HARNESS, encoding="utf-8")
+    env = dict(os.environ)
+    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
+    result = subprocess.run(
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            json.dumps(reports),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    out = json.loads(result.stdout.strip())
+
+    for reason in _RECORDING_QUALITY_REASONS:
+        assert out[reason]["lines"] == [f"Warning for {reason}."]
+        assert out[reason]["inVerdict"] is True
+        assert untagged not in out[reason]["page"]
+    assert out["all"]["lines"] == [
+        f"Warning for {reason}." for reason in _RECORDING_QUALITY_REASONS
+    ]
+    for name in ("untagged_only", "none"):
+        assert out[name]["lines"] is None
+        assert untagged not in out[name]["page"]

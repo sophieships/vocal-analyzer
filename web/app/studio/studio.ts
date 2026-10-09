@@ -219,6 +219,18 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
     if (codingOn && hasBands(ranges.formant_dispersion)) {
       spectrumRows.push(spectrumRow("Resonance · formant dispersion", L.byKey(metrics, "formant_dispersion"), ranges.formant_dispersion));
     }
+    // Recording-quality warnings sit under the key numbers they qualify.
+    var qualityNotes = L.recordingQualityNotes(metrics);
+    var qualityNote = qualityNotes.length ? el("div", {
+      class: "mt-6 max-w-md",
+      attrs: { "data-block": "recording_quality" },
+      children: [
+        el("p", { class: "kicker mb-3", text: "Recording quality" }),
+        el("ul", { class: "text-xs text-fog2", children: qualityNotes.map(function (note) {
+          return el("li", { class: "mt-1", text: note });
+        }) }),
+      ],
+    }) : null;
     var spectrumFootnote = codingOn
       ? "Reference overlay, not a verdict — acoustic cues correlate with, but don't determine, perceived gender."
       : "Reference bands hidden — your own target band still shows on the meters below.";
@@ -234,6 +246,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
             verdictHeadline(metrics, result.targets, result.band_edge_tolerances),
             verdictSubline(metrics, result.targets, result.band_edge_tolerances),
             el("div", { class: "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
+            qualityNote,
           ] }),
           el("div", { children: [
             el("div", { class: "flex items-center justify-between mb-7 gap-3", children: [

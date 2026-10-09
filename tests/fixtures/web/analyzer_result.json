@@ -178,6 +178,34 @@
       "extras": {},
       "family": "Other",
       "is_family_default": false
+    },
+    {
+      "key": "warning_0",
+      "label": "Measurement warning",
+      "category": "warning",
+      "value": null,
+      "unit": "",
+      "formatted_value": "Recording appears noisy (signal-to-noise ratio about 18 dB). Pitch is the most reliable number here. Read resonance with caution; voice-quality numbers, including HNR, are the most likely to be off.",
+      "classification": "",
+      "tooltip": "",
+      "extras": {
+        "reason": "low_snr"
+      },
+      "family": "Other",
+      "is_family_default": false
+    },
+    {
+      "key": "warning_1",
+      "label": "Measurement warning",
+      "category": "warning",
+      "value": null,
+      "unit": "",
+      "formatted_value": "Voice-quality measures above 175 Hz are less reliable for gender discrimination and should be treated descriptively.",
+      "classification": "",
+      "tooltip": "",
+      "extras": {},
+      "family": "Other",
+      "is_family_default": false
     }
   ],
   "evidence_status": {

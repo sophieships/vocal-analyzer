@@ -86,6 +86,15 @@ export function unavailableNotes(metrics: Metric[]) {
       .map(function (m) { return { label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
   }
 
+// Measurement warnings the registry tags with a reason code: noise, a sample
+// rate below 16 kHz, clipping, and high pitch for resonance. These change how
+// to read this take's numbers; every other warning stays out of Studio.
+export function recordingQualityNotes(metrics: Metric[]) {
+    return metrics
+      .filter(function (m) { return m.category === "warning" && !!(m.extras && m.extras.reason) && !!m.formatted_value; })
+      .map(function (m) { return m.formatted_value!; });
+  }
+
 export function familyOf(m: Metric) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
 export function isLead(m: Metric) {
     return m.is_family_default || FALLBACK_DEFAULT[familyOf(m)] === m.key;
