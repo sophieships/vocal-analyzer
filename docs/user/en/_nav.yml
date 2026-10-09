@@ -26,21 +26,19 @@ sections:
       - progress
       - your-data
 
-  - label: Background
+  - label: What the numbers mean
     category: explanation
     pages:
-      - voice-and-gender-perception
+      - limits
+      - pitch
+      - resonance
+      - quality
+      - spectral
 
   - label: Metric reference
     category: reference
     pages:
-      - pitch
-      - formants
-      - voice-quality
-      - hnr
-      - sibilants
       - intensity
-      - coherence
       - speaker-similarity
 
   - label: Using the app
@@ -52,7 +50,6 @@ sections:
   - label: Methodology
     category: explanation
     pages:
-      - methodology
       - alignment
 
   - label: Reference helpers

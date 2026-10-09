@@ -57,7 +57,7 @@ and the clipping-warning fraction
   is typical held-out population error, not a per-recording interval. Missing or
   insufficient acoustic features and low signal quality refuse prediction;
   accepted rows requiring imputation are experimental. See the
-  [voice-quality guide](user/en/voice-quality.md#pvqd-perception-limits).
+  [Weight & quality guide](user/en/quality.md#pvqd-perception).
 - Undefined harmonicity is unavailable (`null`), not 0 dB; PVQD receives a missing
   feature. Entirely unvoiced recordings still fail the existing analysis-level
   usable-audio gate before a complete report can be produced.

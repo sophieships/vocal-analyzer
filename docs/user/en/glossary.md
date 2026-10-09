@@ -13,8 +13,8 @@ Analyzer uses in Studio and across these docs.
 
 An LPC variant Praat uses internally for formant estimation. The
 relevant fact here is that Burg-derived formants become less reliable
-at high F0 (see "high_f0_burg_instability" on the
-[Methodology](/docs/methodology) page).
+at high F0 (see
+[Resonance](/docs/resonance#when-its-unreliable)).
 
 ### Cepstrum / CPP / CPPS
 
@@ -22,7 +22,7 @@ The cepstrum is a transform of the spectrum that makes periodicity
 easy to measure. **CPP** (Cepstral Peak Prominence) and **CPPS**
 (smoothed variant) measure how prominent the main cepstral peak is —
 a high CPPS means a clean, periodic signal; low CPPS means a noisy
-or rough signal. See [Voice quality](/docs/voice-quality).
+or rough signal. See [Weight & quality](/docs/quality#cpps).
 
 ### F0 (fundamental frequency)
 
@@ -35,7 +35,7 @@ measured in Hz. Directly perceived as pitch. See
 The first through fourth **formants** — acoustic resonances of the
 vocal tract. F1 varies with vowel height, F2 with frontness, F3 with
 rounding, F4 with overall tract length. See
-[Formants](/docs/formants).
+[Resonance](/docs/resonance).
 
 ### Formant
 
@@ -45,12 +45,12 @@ See F1/F2/F3/F4 above.
 
 The average spacing between successive formants, used as a whole-
 recording proxy for apparent vocal-tract size. Lower dispersion →
-longer apparent tract. See [Formants](/docs/formants).
+longer apparent tract. See [Resonance](/docs/resonance).
 
 ### HNR (harmonics-to-noise ratio)
 
 The ratio of periodic (harmonic) to aperiodic (noise) energy in a
-voiced signal, in dB. Higher = cleaner voice. See [HNR](/docs/hnr).
+voiced signal, in dB. Higher = cleaner voice. See [Weight & quality](/docs/quality#hnr-clarity).
 
 ### LPC (linear predictive coding)
 
@@ -62,7 +62,7 @@ extract formant peaks from speech. Praat uses Burg-method LPC.
 The averaged frequency spectrum across the whole recording. The
 alpha ratio, Hammarberg index, and spectral slope tiles are LTAS-
 derived complements to the spectral-tilt ladder. See
-[Voice quality](/docs/voice-quality).
+[Spectral & sibilants](/docs/spectral).
 
 ### Semitone
 
@@ -75,14 +75,14 @@ than 5 Hz at 250 Hz. See [Pitch](/docs/pitch) and Pépiot (2014).
 
 A high-frequency fricative sound like `/s/` or `/ʃ/`. Vocal
 Analyzer's sibilant detector is a heuristic, not phone-level
-segmentation. See [Sibilants](/docs/sibilants).
+segmentation. See [Spectral & sibilants](/docs/spectral#sibilant-cog).
 
 ### Source-filter model
 
 The acoustic model where the vocal folds act as a periodic source
 and the vocal tract acts as a filter that shapes the source spectrum.
 Most of what listeners call "voice quality" lives in the source part
-of this model. See [Voice quality](/docs/voice-quality).
+of this model. See [Weight & quality](/docs/quality#voice-quality-h1).
 
 ### Spectral tilt
 

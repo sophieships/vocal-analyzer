@@ -26,7 +26,7 @@ The line under it compares your median pitch with your target band and says how 
 ## Key numbers
 
 - **Median pitch:** the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
-- **Resonance · formant disp.:** the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **Vocal tract length (cm)** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Formants](/docs/formants#formant-dispersion).
+- **Resonance · formant disp.:** the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **Vocal tract length (cm)** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
 - **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
 
 ### Recording quality
@@ -34,7 +34,7 @@ The line under it compares your median pitch with your target band and says how 
 When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the key numbers, one line per problem:
 
 - **Recording appears noisy**: the signal-to-noise ratio is below 30 dB. Pitch is the most reliable number; read resonance with caution; the voice-quality numbers, including HNR, are the most likely to be off.
-- **Sample rate is below 16 kHz**: resonance, voice quality and the sibilant numbers were not measured.
+- **Sample rate is below 16 kHz**: resonance, **Voice quality H1\*** and the sibilant numbers were not measured.
 - **Recording appears clipped**: part of the recording hit the maximum level. Read resonance and voice quality with caution.
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
@@ -42,7 +42,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 ## Perception spectrum
 
-**Pitch (F0)** and **Resonance · formant dispersion** each show your take as a marker on a scale divided into masculine, androgynous and feminine reference bands. The bands summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a marker inside a band does not mean listeners will hear you that way ([Reference bands, not targets](/docs/voice-and-gender-perception#reference-bands-not-targets)).
+**Pitch (F0)** and **Resonance · formant dispersion** each show your take as a marker on a scale divided into masculine, androgynous and feminine reference bands. The bands summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a marker inside a band does not mean listeners will hear you that way ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)).
 
 The **Gender coding · on** switch turns the bands off for this page only; the default for every page is in Settings. With coding off, the spectrum rows are hidden and only your own target band is drawn. Under the **Tracking only** profile there are no reference bands, so the switch reads **Gender coding · off**. See [Set your goal](/docs/goal#gender-coding).
 
@@ -58,7 +58,7 @@ Below it, depending on the take and the version:
 
 ## All metrics
 
-**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Formants](/docs/formants), [Voice quality](/docs/voice-quality), [HNR](/docs/hnr), [Sibilants](/docs/sibilants)) explain each cell.
+**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
 
 ### Evidence dots
 

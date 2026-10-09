@@ -1,154 +1,63 @@
 ---
-title: Pitch (F0)
+title: Pitch
 slug: pitch
-category: reference
+category: explanation
 ---
 
-# Pitch (F0)
+# Pitch
 
-Fundamental frequency — the rate at which your vocal folds vibrate,
-measured in Hertz — is the strongest single acoustic cue to perceived
-gender in voice (Leung et al. 2018 report it accounts for ~42% of
-listener-judgement variance in their English-corpus study). Vocal
-Analyzer treats pitch as the primary cue with the strongest direct
-perceptual validation, and it is the only metric whose reference bands
-are drawn from converging calibrations across several studies
-(Gelfer & Bennett 2013; Davies et al. 2015; Holmberg et al. 2010).
+## In brief
 
-## Reference bands
+- Pitch is how fast your vocal folds vibrate, measured as fundamental frequency (F0) in Hz. The **Pitch** family reports its middle value, how much it moves and how much of the recording is voiced.
+- It moves with the pitch you speak at and with how much you vary it. Of all the measurements, it changes least with the microphone and room ([Record a good sample](/docs/recording)).
+- It is the cue with the most evidence behind it, and still accounts for less than half of how listeners judge gender; see [What listeners respond to](/docs/limits#what-listeners-respond-to).
 
-The spectrum bar at the top of the Studio report overlays the following
-bands onto your median F0 (in {{ pitch_unit }}):
+## What you see
 
-| Band        | Low                      | High                     |
-|-------------|--------------------------|--------------------------|
-| Masculine   | {{ pitch_masculine_low }}   | {{ pitch_masculine_high }}   |
-| Androgynous | {{ pitch_androgynous_low }} | {{ pitch_androgynous_high }} |
-| Feminine    | {{ pitch_feminine_low }}    | {{ pitch_feminine_high }}    |
-
-> **Caveat:** Bands are **reference overlays**, not clinical cutoffs.
-> They describe published central tendencies for English adult speech,
-> not validated predictors of individual listener judgement.
-
-## Reported values
-
-Vocal Analyzer reports several pitch statistics, each serving a
-different question:
+By default the app tracks pitch twice: first across a wide range, then within a range fitted to your own typical pitch, a method from [De Looze 2008](/docs/sources#de-looze-2008). If you set your own **Pitch range** under Settings → **Analysis defaults**, it makes one pass with exactly that range.
 
 ### Median F0
 
-The central value of voiced F0 across the whole recording. This is
-what the spectrum bar plots. Less sensitive to occasional creak or
-falsetto frames than the mean, which is why it — not the mean — is
-the headline number.
+The middle of your pitch values over the voiced parts of the recording. It is Studio's **Median pitch** key number and the marker on the pitch row of the **Perception spectrum**. The caption says how far it is from your target band, for example **in your target band** or **12 Hz below target**.
 
-### F0 distribution
+### Expressiveness
 
-The 5th percentile, median, and 95th percentile of voiced F0, plus the
-interquartile range (IQR = p75 − p25). Together these summarise how
-tightly F0 clusters around the median. A narrow IQR with close p5/p95
-values means a fairly monotone speaker; a wide IQR with distant
-percentiles means a very expressive speaker.
+How much your pitch moves around its median, as a standard deviation in semitones. Semitones are used because the same step in semitones sounds like the same change in pitch whether your voice is low or high, while the same step in Hz does not ([Pépiot 2014](/docs/sources#pepiot-2014)). The caption compares it with your expressiveness target. The default target is the same for every profile: a broad range for following your own change, not a gendered or clinical reference.
 
-### Pitch expressiveness
+### Distribution
 
-Standard deviation of F0 in semitones. Vocal Analyzer reports this in
-semitones rather than Hz because a semitone represents the same
-perceptual step whether you are speaking at 100 Hz or 250 Hz
-(Pépiot 2014). Typical conversational English speech sits around
-2–4 ST; sustained vowels are usually under 1 ST; highly animated
-speech can exceed 5–6 ST.
-
-The editable expressiveness overlay defaults to **3–6 ST**. This is a
-deliberately broad continuity target for tracking practice over time, not a
-gendered or clinical reference range: language, task, affect, and speaking
-style can all move pitch variation substantially. All reference profiles use
-the same default, and Settings can reshape it for an individual goal.
+Three values: the 5th percentile, the median and the 95th percentile of your pitch, with the spread of the middle half (**IQR**) in the caption. A narrow spread means your pitch stays close to one level.
 
 ### Pitch range
 
-Lowest and highest detected voiced F0 in the recording. Reported as
-raw `min`–`max` in Hz. Sensitive to occasional creak frames at the low
-end and to falsetto or noise artifacts at the high end — the F0
-distribution tile (above) is a more stable view.
+The lowest and highest pitch found in the recording. A single creaky or squeaky moment can set either end, so **Distribution** is the steadier view.
 
-### Pitch dynamism quotient (PDQ)
+### Dynamism (PDQ)
 
-Standard deviation divided by the mean. A scale-invariant measure of
-variability (Leyns et al. 2024). Reported as a descriptive cue without
-reference bands.
+The standard deviation of your pitch divided by its mean, both in Hz. Like **Expressiveness** it measures variation, on a scale that doesn't depend on how high your voice is.
 
-### Percentage voiced
+### % Voiced
 
-Fraction of the recording that contained voiced speech. Long pauses or
-unvoiced consonants lower this number. Very low values (under ~40%)
-usually mean the recording has long silences or a lot of unvoiced
-sound — the median F0 is still valid if it crosses the minimum-
-duration threshold for a stable estimate.
+The share of the recording in which the app found a pitch. Pauses, silence before and after you speak, and whispered or unvoiced sounds lower it.
 
-## Algorithm
+### F0 / tilt coherence
 
-Vocal Analyzer uses a **two-pass, adaptive F0 extraction** based on
-De Looze & Hirst (2008):
+This cell compares two positions: where your median pitch sits across the profile's pitch bands, and where your H1–H2 voice-quality value sits across the profile's tilt bands, each from the bottom of the masculine band to the top of the feminine band. **matched** means the two positions are close, **divergent** means they are far apart and **neutral** is in between; the number in brackets runs from 0 (furthest apart) to 1 (same position). Two values near the middle of their bands are therefore matched. Coherence is the project's own measure, and no study links it to how listeners hear a voice. It changes when you change your profile, and it is missing when there is no H1–H2 value (see [Voice quality H1*](/docs/quality#voice-quality-h1)) or the profile has no bands.
 
-1. The first pass uses a wide default range (the pitch range under
-   **Settings → Analysis defaults**). The median of that first pass
-   is used to derive speaker-adaptive bounds.
-2. The second pass runs with those tightened bounds. Adaptive bounds
-   give stabler F0 tracks and better reject creak and falsetto
-   outliers than a fixed wide range would.
+## Reference bands
 
-The `effective_floor_hz` and `effective_ceiling_hz` fields in the raw
-result record the bounds actually used for the second pass; these are
-surfaced in the Detailed Measurements card in Studio.
+The **Perception spectrum** places your median pitch against these bands, in {{ pitch_unit }}:
 
-Under the hood the extraction is Praat's autocorrelation pitch tracker
-via parselmouth. See `src/vocal_analyzer/engine/pitch.py` in the
-repository for the implementation.
+| Band | From | To |
+|---|---|---|
+| Masculine | {{ pitch_masculine_low }} | {{ pitch_masculine_high }} |
+| Androgynous | {{ pitch_androgynous_low }} | {{ pitch_androgynous_high }} |
+| Feminine | {{ pitch_feminine_low }} | {{ pitch_feminine_high }} |
 
-## Caveats and measurement warnings
+The edges are approximate. Published studies place the region where listeners stop reliably hearing a voice as male or female somewhere between about 145 and 175 Hz, and the lowest average pitch reported as heard as female ranges from 155 to 180 Hz depending on the study ([Davies 2015](/docs/sources#davies-2015); [Gelfer 2013](/docs/sources#gelfer-2013); [Wolfe 1990](/docs/sources#wolfe-1990); [Schwarz 2023](/docs/sources#schwarz-2023)). The app's androgynous band sits inside every published region but is narrower than any of them, so a median a little above it can still fall in a region where listeners disagree. The bands have not been tested with listeners; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
-- **Creak and falsetto outliers.** The `min` and `max` fields are
-  single-frame extremes. If they disagree with the distribution
-  percentiles by a lot, one or two outlier frames are dominating the
-  range. The distribution tile is a more reliable read.
-- **Percentage voiced.** A recording with very little voiced content
-  produces a less stable median. The tool does not gate on a minimum
-  voiced percentage — it only gates on absolute duration — so a
-  30-second recording with 10% voicing can still produce a median
-  value that should be treated cautiously.
-- **Source-filter coupling at high F0.** When F0 approaches the first
-  formant (F1), pitch and formant measurements become coupled and the
-  analyzer emits a warning. Pitch itself is the least affected of the
-  acoustic measurements, but the formant-side measurements that
-  depend on accurate F0 can drift.
-- **SNR.** Noisy recordings degrade voice quality and HNR first,
-  formants next, pitch last. Pitch is the most robust cue under
-  noisy conditions, and Studio's SNR warning explicitly says so.
+## When it's unreliable
 
-## References
-
-- Leung, Y., Oates, J., & Chan, S. P. (2018). Voice, articulation,
-  and prosody contribute to listener perceptions of speaker gender.
-  *Journal of Speech, Language, and Hearing Research* 61(2), 266–280.
-- Gelfer, M. P., & Bennett, Q. E. (2013). Speaking fundamental
-  frequency and vowel formant frequencies: effects on perception of
-  gender. *Journal of Voice* 27(5), 556–566.
-- Davies, S., Papp, V. G., & Antoni, C. (2015). Voice and
-  communication change for gender nonconforming individuals:
-  giving voice to the person inside. *International Journal of
-  Transgenderism* 16(3), 117–159.
-- Holmberg, E. B., Oates, J., Dacakis, G., & Grant, C. (2010).
-  Phonetograms, aerodynamic measurements, self-evaluations, and
-  auditory perceptual ratings of biologically female voices
-  converted to male. *Journal of Voice* 24(5), 511–522.
-- De Looze, C., & Hirst, D. J. (2008). Detecting changes in key and
-  range for the automatic modelling and coding of intonation.
-  *Speech Prosody 2008*.
-- Pépiot, E. (2014). Male and female speech: a study of mean F0, F0
-  range, phonation type and speech rate in Parisian French and
-  American English speakers. *Speech Prosody 2014*.
-- Leyns, C., Adriaansen, A., Daelman, J., Tomassen, P., Corthals, P.,
-  T'Sjoen, G., & D'haeseleer, E. (2024). Voice assessment pre- and
-  post-gender affirming hormone therapy: a systematic scoping review.
-  *Journal of Voice*.
+- **Creak or falsetto.** Stretches far below or above your usual pitch can fall outside the fitted range and be missed, or be counted at the wrong octave. They also inflate **Pitch range**, **Expressiveness** and **Dynamism (PDQ)**.
+- **A custom pitch range.** Setting **Pitch range** turns off the fitted second pass; pitch outside your range is not found.
+- **Little voicing.** The app analyzes any recording over one second with some voiced sound, but a median from a few seconds of voicing is less stable. Compare recordings of similar length and content; see [Track progress](/docs/progress#compare-like-with-like).

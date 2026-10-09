@@ -47,9 +47,6 @@ Studio hides the value and shows a reason. Common causes:
 - **`model_not_downloaded`** (installed app) — the WeSpeaker model file
   has not been fetched. See `docs/neural/wespeaker.md` in the repository.
 
-The full reason-code enumeration lives in
-[Methodology](/docs/methodology).
-
 ## A tile says "low confidence"
 
 The value still renders, with a reason. Treat it as informational —
@@ -127,7 +124,7 @@ variable. But systematic, large jumps usually point to one of:
   gain. See [Record a good sample](/docs/recording).
 - **Different formant mode** between sessions — whole vs per-vowel
   aggregation are not the same value. See
-  [Methodology](/docs/methodology).
+  [Resonance](/docs/resonance#whole-recording-and-per-vowel).
 - **A warning fired on one session and not the other** — check the
   warning tile row.
 

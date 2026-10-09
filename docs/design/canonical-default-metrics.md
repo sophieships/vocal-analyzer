@@ -8,7 +8,7 @@ not a one-off:
 > renders that field by default. Users may customize away from it per-surface (§3.4), but the default
 > is uniform and evidence-anchored.**
 
-**Resonance is the worked example, confirmed against our own docs (`docs/user/en/formants.md`):**
+**Resonance is the worked example, confirmed against our own docs (`docs/user/en/resonance.md`):**
 - **Formant dispersion** is the canonical resonance quantity — a *whole-recording, largely
   vowel-independent* resonance proxy (lower = longer tract, higher = shorter). Bands center on the
   2026 scientific audit (feminine onset 1175 Hz; Pisanski & Rendall 2011, Reby & McComb 2003).

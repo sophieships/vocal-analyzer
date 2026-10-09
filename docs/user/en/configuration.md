@@ -57,7 +57,7 @@ be saved as a default.
 
 - **Whole recording** — one set of F1/F2/F3 medians across every
   voiced frame. The **benchmark-continuity baseline**; see
-  [Methodology](/docs/methodology).
+  [Resonance](/docs/resonance#whole-recording-and-per-vowel).
 - **Per vowel** — per-class aggregates when enough vowel timing is
   available from heuristic detection or aligned vowel intervals.
 - **Both** (default) — compute both, render both. Recommended.
@@ -74,7 +74,7 @@ CLI run with `--sibilant-method`:
   browser version's Settings does not offer it.
 - **Off** — skip the detector entirely.
 
-See [Sibilants](/docs/sibilants) for when "Off" is the better choice
+See [Spectral & sibilants](/docs/spectral#when-its-unreliable) for when "Off" is the better choice
 (noisy recordings, music backgrounds, or lossy-compressed audio that
 lacks the high-frequency content the detector needs).
 
