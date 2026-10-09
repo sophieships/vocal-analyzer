@@ -9,9 +9,10 @@ A page whose front matter sets ``versions: installed`` describes only the instal
 and fails if a remaining page links to one; ``--output`` writes the site elsewhere, so the
 browser release does not overwrite the installed app's docs.
 
-Band constants from :mod:`vocal_analyzer.models.ranges` are injected into
-pages as template variables so reference values never drift from Python
-to Markdown. The sidebar is rendered from ``docs/user/en/_nav.yml``.
+Band constants from :mod:`vocal_analyzer.models.ranges` and the metric tooltips
+from :mod:`vocal_analyzer.summaries.tooltips` are injected into pages as template
+variables, so reference values and the glossary's metric entries never drift from
+Python to Markdown. The sidebar is rendered from ``docs/user/en/_nav.yml``.
 
 Run via ``make docs`` (which invokes ``uv run python scripts/build_docs.py``).
 """
@@ -51,6 +52,7 @@ from vocal_analyzer.models.ranges import (
     PITCH_RANGES,
     SPECTRAL_TILT_RANGES,
 )
+from vocal_analyzer.summaries.tooltips import TOOLTIPS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ROOT = REPO_ROOT / "docs" / "user" / "en"
@@ -168,6 +170,15 @@ def _band_variables() -> dict[str, str]:
     return vars_
 
 
+def _tooltip_variables() -> dict[str, str]:
+    """Expose each metric tooltip as ``{{ tooltip_<metric key> }}``.
+
+    The glossary renders the same text the app shows behind each metric's
+    info button.
+    """
+    return {f"tooltip_{key}": text for key, text in TOOLTIPS.items()}
+
+
 def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
     """Replace ``{{ name }}`` placeholders with ``variables[name]``.
 
@@ -187,13 +198,13 @@ def _substitute(text: str, variables: dict[str, str], source: Path) -> str:
     return _TEMPLATE_VAR_RE.sub(repl, text)
 
 
-def _render_page(source: Path, band_vars: dict[str, str]) -> DocPage:
+def _render_page(source: Path, variables: dict[str, str]) -> DocPage:
     raw = source.read_text(encoding="utf-8")
     metadata, body = _parse_frontmatter(raw, source)
-    # Variable substitution happens before Markdown rendering so bands can
+    # Variable substitution happens before Markdown rendering so values can
     # land inside tables and inline text alike without needing the HTML
     # renderer to know about them.
-    body = _substitute(body, band_vars, source)
+    body = _substitute(body, variables, source)
     body_html = _markdown()(body)
     versions = metadata.get("versions", "all")
     if versions not in _PAGE_VERSIONS:
@@ -279,13 +290,13 @@ def build(
     for stale in build_root.glob("*.html"):
         stale.unlink()
 
-    band_vars = _band_variables()
+    variables = {**_band_variables(), **_tooltip_variables()}
 
     # Two-pass build: render each page's body + collect titles, then emit
     # the final HTML with the sidebar so the active-page highlight is
     # accurate. A one-pass build would force the sidebar to fall back to
     # slug text for cross-referenced pages.
-    pages = [_render_page(source, band_vars) for source in _iter_sources(source_root)]
+    pages = [_render_page(source, variables) for source in _iter_sources(source_root)]
     omitted: set[str] = set()
     if version == "browser":
         omitted = {page.slug for page in pages if page.versions == "installed"}

@@ -243,7 +243,26 @@ def test_band_variable_substitution(tmp_path: Path) -> None:
     assert PITCH_RANGES.unit in rendered
 
 
-def test_unknown_template_variable_fails_the_build(tmp_path: Path) -> None:
+def test_tooltip_variable_renders_the_app_tooltip(tmp_path: Path) -> None:
+    """A glossary entry shows the same text as the app's info button."""
+    from vocal_analyzer.summaries.tooltips import TOOLTIPS
+
+    src = tmp_path / "en"
+    dst = tmp_path / "build"
+    src.mkdir(parents=True)
+    (src / "index.md").write_text(
+        "---\ntitle: Tooltip Probe\nslug: index\ncategory: reference\n---\n\n"
+        "{{ tooltip_f0 }}\n",
+        encoding="utf-8",
+    )
+
+    build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
+
+    assert TOOLTIPS["f0"] in (dst / "index.html").read_text()
+
+
+@pytest.mark.parametrize("name", ["not_a_real_var", "tooltip_not_a_metric"])
+def test_unknown_template_variable_fails_the_build(tmp_path: Path, name: str) -> None:
     src = tmp_path / "en"
     dst = tmp_path / "build"
     src.mkdir(parents=True)
@@ -253,12 +272,12 @@ def test_unknown_template_variable_fails_the_build(tmp_path: Path) -> None:
         "slug: index\n"
         "category: reference\n"
         "---\n\n"
-        "Unknown var {{ not_a_real_var }}\n",
+        f"Unknown var {{{{ {name} }}}}\n",
         encoding="utf-8",
     )
     with pytest.raises(SystemExit) as excinfo:
         build_docs.build(source_root=src, build_root=dst, nav_path=tmp_path / "missing.yml")
-    assert "not_a_real_var" in str(excinfo.value)
+    assert name in str(excinfo.value)
 
 
 def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
