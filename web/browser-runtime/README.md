@@ -33,7 +33,13 @@ script compiles from source and replaces the contents of `DIR`. Downloads and th
 distribution, including `application.zip`, are always rebuilt. Pull-request CI runs
 restore `DIR` from the GitHub Actions cache; manual runs, which the Pages release
 requires, build with `--clean` and save the cache.
-Its artifact contains the distribution, native/browser fixture output and comparison.
+Manual runs retain the complete distribution (including corresponding sources and
+licenses), native/browser fixture output and comparison for 14 days under
+`browser-runtime-SHA`. Pages and runtime acceptance tests consume that artifact.
+Pull requests retain `browser-runtime-evidence-SHA` for three days: manifests,
+checksums, build records, native output and all browser diagnostics (including failed
+comparisons, logs and screenshots). They build and test the same distribution but
+do not upload its binaries or source archives; this evidence cannot be deployed.
 
 `build-requirements.txt` pins every build tool with its distribution hashes. After
 changing a pin, regenerate the hashes and update `requirements_sha256` in
