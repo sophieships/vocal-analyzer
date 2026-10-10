@@ -3,6 +3,14 @@ name: Browser Pages release package
 on:
   workflow_dispatch:
     inputs:
+      package_purpose:
+        description: Release/rollback archive (90 days), or experimental testing package (7 days)
+        required: true
+        type: choice
+        options:
+          - release
+          - experimental
+        default: release
       runtime_run_id:
         description: Successful Browser acoustic runtime run for this exact commit
         required: true
@@ -115,8 +123,9 @@ jobs:
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@v7
         with:
-          name: browser-pages-${{ github.sha }}
+          name: browser-pages${{ inputs.package_purpose == 'experimental' && '-experimental' || '' }}-${{ github.sha }}
           path: ${{ runner.temp }}/pages-release
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 90
+          # Retention never changes package contents or live-origin runtime preservation.
+          retention-days: ${{ inputs.package_purpose == 'experimental' && 7 || 90 }}

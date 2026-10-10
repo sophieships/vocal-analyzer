@@ -76,12 +76,21 @@ copies the live release with `check.mjs --url ... --save` and assembles with
 `--previous-release`; the copy runs the full origin check and fails if a header or any
 file of the live site does not match its `/delivery.json`. The live origin is used rather than an earlier workflow artifact because
 deployment is a separate manual step, so the most recent artifact need not be the one that
-is live, and artifacts expire after 90 days. Setting both inputs or neither fails the run.
-`revoke_shell_versions` passes `--revoke` for each listed version. Its output is a 90-day GitHub Actions
-artifact for testing and deployment. That retention is temporary: archive releases
-and source materials in durable release storage before public distribution. The
-workflow has read-only permissions and produces the package; deployment follows the
-browser acceptance gate below.
+is live, and workflow artifacts expire. Setting both inputs or neither fails the run.
+`revoke_shell_versions` passes `--revoke` for each listed version.
+
+`package_purpose` defaults to `release`, preserving the complete `browser-pages-SHA`
+artifact for 90 days for deployment and rollback preparation. Select `experimental`
+only for a disposable testing package; `browser-pages-experimental-SHA` expires after
+seven days. Both choices contain the same complete runtime, licenses, corresponding
+sources and verified previous runtime/source parts. No branch or run history implies
+that a package is experimental. If an experiment becomes a release, package it again
+with `release` and archive it before distribution.
+
+Actions retention is temporary: archive releases and source materials in durable
+release storage before public distribution, and retain the previous complete
+deployment and its archive for rollback. The workflow has read-only permissions and
+produces the package; deployment follows the browser acceptance gate below.
 
 ## Asset sizes and source delivery
 
