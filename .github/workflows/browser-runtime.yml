@@ -104,8 +104,25 @@ jobs:
           browsers=()
           for browser in $PARITY_BROWSERS; do browsers+=(--browser "$browser"); done
           "$RUNNER_TEMP/native-oracle/bin/python" spikes/praat_browser/matrix.py "$RUNNER_TEMP/browser-site" "$RUNNER_TEMP/native-suite.json" "$RUNNER_TEMP/browser-evidence" "${browsers[@]}"
-      - uses: actions/upload-artifact@v7
-        if: always()
+      # PR evidence is diagnostic only; Pages requires the clean manual distribution.
+      - name: Upload pull-request runtime evidence
+        uses: actions/upload-artifact@v7
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: browser-runtime-evidence-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/wasm-build/distribution/manifest.json
+            ${{ runner.temp }}/wasm-build/distribution/SHA256SUMS
+            ${{ runner.temp }}/wasm-build/distribution/runtime.lock.json
+            ${{ runner.temp }}/wasm-build/distribution/build-record.json
+            ${{ runner.temp }}/wasm-build/build-record.json
+            ${{ runner.temp }}/native-suite.json
+            ${{ runner.temp }}/browser-evidence
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Upload manual runtime distribution and evidence
+        uses: actions/upload-artifact@v7
+        if: always() && github.event_name == 'workflow_dispatch'
         with:
           name: browser-runtime-${{ github.sha }}
           path: |
