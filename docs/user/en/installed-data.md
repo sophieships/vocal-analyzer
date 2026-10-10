@@ -24,7 +24,7 @@ When speaker similarity is installed, each session also stores a speaker embeddi
 
 ## Back up and move
 
-There is no export button or backup file in the installed app. To keep a copy, or to move to another computer, copy the data and config folders while the server is stopped. In Docker, named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
+There is no export button or backup file in the installed app. To keep a copy, or to move to another computer, copy the data and config folders while the server is stopped. Put the data folder back at the same full path, for example under the same user name: each session stores its recording's location as a full path, so at a different path the results still open but the recordings can't be played or analysed again. Docker is not affected, because the path inside the container is always `/data`. Named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
 
 ## What deletes data
 
