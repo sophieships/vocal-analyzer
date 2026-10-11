@@ -6,9 +6,9 @@ on:
     # Weekly forward-compat run (3.12/3.13), replacing the per-merge
     # push runs: a 3.12/3.13-only break is rare and non-urgent (3.11 is
     # the enforced floor on every PR), so a week's detection lag is an
-    # acceptable trade for ~300 billed min/month. Also keeps the uv/npm
-    # caches warm (GitHub evicts after 7 idle days). Tuesdays 08:41 UTC,
-    # off the hour and clear of benchmark-baselines (Mondays 08:17).
+    # acceptable trade for the runner time both legs would take after
+    # every merge. Tuesdays 08:41 UTC, off the hour and clear of
+    # benchmark-baselines (Mondays 08:17).
     - cron: "41 8 * * 2"
   workflow_dispatch:
 
