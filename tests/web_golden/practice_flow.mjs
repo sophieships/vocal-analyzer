@@ -235,6 +235,7 @@ function voiced(f0, extra = {}) {
   return {
     frame: { voiced: true, f0_hz: f0, duration_s: 1.0, rms_dbfs: -18, ...(extra.frame || {}) },
     ...(extra.resonance ? { resonance: extra.resonance } : {}),
+    ...(extra.input ? { input: extra.input } : {}),
     ...(extra.exercise ? { exercise: extra.exercise } : {}),
   };
 }
@@ -283,6 +284,10 @@ function snapshot(ctx) {
     headline: text(ui.summaryHeadline),
     recapDelta: text(ui.recapDelta),
     saveShown: shown(ui.saveBtn),
+    tryAgainShown: shown(ui.tryAgainBtn),
+    primaryAction: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn]
+      .filter((btn) => shown(btn) && btn.classList.contains("btn-amber")).map(text),
+    takeQualityNote: shown(ui.takeQualityNote) ? text(ui.takeQualityNote) : null,
     saveDisabled: ui.saveBtn.disabled,
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
@@ -652,6 +657,32 @@ const CASES = {
       headline: text(ctx.ui.summaryHeadline),
       stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
     };
+  },
+
+  async poor_take_recaps() {
+    const ctx = await boot();
+    // 5 s of voice in a 30 s take.
+    await ctx.takeToRecap({ jobId: "job-1", seconds: 30 });
+    const silent = snapshot(ctx);
+    await ctx.click(ctx.ui.discardBtn);
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200, 200], { input: { clipping_fraction: 0.06 } });
+    ctx.clock.now += 5_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-2");
+    await drain();
+    const clipped = snapshot(ctx);
+    await ctx.click(ctx.ui.discardBtn);
+    await ctx.takeToRecap({ jobId: "job-3", seconds: 5 });
+    const fine = snapshot(ctx);
+    await ctx.click(ctx.ui.discardBtn);
+    await ctx.startTake();
+    ctx.clock.now += 3_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-4");
+    await drain();
+    const empty = snapshot(ctx);
+    return { silent, clipped, fine, empty };
   },
 
   async discard_deletes_the_held_take() {
@@ -1167,10 +1198,27 @@ const CASES = {
     const emptySaveShown = shown(ctx.ui.saveBtn);
     await ctx.click(ctx.ui.discardBtn);
     const afterEmptyDiscard = label();
-    // A discarded real take still completes its rung.
+    // Discarding a real take keeps the rung, so the user can do it again.
     await ctx.takeToRecap({ jobId: "job-3", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.discardBtn);
     const afterRealDiscard = label();
+    // Try again on a mostly silent take keeps the rung and starts a new take.
+    await ctx.takeToRecap({ jobId: "job-6", seconds: 30, f0s: [200, 200, 200, 200, 200] });
+    const clientsBeforeRetry = ctx.clients.length;
+    await ctx.click(ctx.ui.tryAgainBtn);
+    await drain();
+    const afterTryAgain = {
+      label: label(), newTake: ctx.clients.length === clientsBeforeRetry + 1,
+      deleted: ctx.callsOf("deleteSession").map((call) => call[0]),
+    };
+    ctx.client.cb.onStarted({});
+    await ctx.sing([200, 200, 200, 200, 200]);
+    ctx.clock.now += 10_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-7");
+    await drain();
+    await ctx.click(ctx.ui.saveBtn);
+    const afterSaveAfterRetry = label();
     // Finish the remaining rungs.
     await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
@@ -1182,7 +1230,7 @@ const CASES = {
       running, recapLocked, labelAfterLockedClick, labelAfterRecapPick, afterSave,
       record: { stage_kind: record.stage_kind, plan_id: record.plan_id,
         exercise_id: record.exercise_id, self_rating: record.self_rating },
-      emptySaveShown, afterEmptyDiscard, afterRealDiscard,
+      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterTryAgain, afterSaveAfterRetry,
       completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
     };
   },

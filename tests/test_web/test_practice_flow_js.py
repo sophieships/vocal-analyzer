@@ -206,6 +206,28 @@ def test_stop_opens_the_recap_in_place_of_the_gauges(flow) -> None:
     assert flow["save_linked"]["rated"]["numbersBlurred"] is False
 
 
+def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
+    """A mostly silent take and a clipped take each get a one-sentence reason
+    and Try again as the primary action, with Save still offered; a good take
+    gets neither; an empty take keeps Discard as its only exit."""
+    case = flow["poor_take_recaps"]
+    silent, clipped, fine, empty = case["silent"], case["clipped"], case["fine"], case["empty"]
+    assert silent["takeQualityNote"] == "Mostly silence: only 13% of the take had voice."
+    assert clipped["takeQualityNote"] == (
+        "The microphone clipped for 6.0% of the take; move it back or lower the gain."
+    )
+    for poor in (silent, clipped):
+        assert poor["primaryAction"] == ["Try again"]
+        assert poor["saveShown"] is True
+    assert fine["takeQualityNote"] is None
+    assert fine["tryAgainShown"] is False
+    assert fine["primaryAction"] == ["Save and analyze"]
+    assert empty["takeQualityNote"] == "No voice was picked up in this take."
+    assert empty["saveShown"] is False
+    assert empty["tryAgainShown"] is False
+    assert empty["primaryAction"] == ["Discard"]
+
+
 def test_a_connection_drop_after_voice_keeps_the_take(flow) -> None:
     """The recap is computed from packets already streamed, so a mid-take
     error finishes into the recap with Save offered; with no held job the
@@ -755,8 +777,9 @@ def test_the_guided_ladder_steps_exits_and_drops_to_free_on_a_divergent_pick(flo
 def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) -> None:
     """The rail is read-only while a take runs or a recap decision pends (a
     pick mid-recap does not move the rung either); a saved take records its
-    stage and plan and advances; an empty take's Discard does not complete
-    the rung, a real take's Discard does; the last rung announces completion."""
+    stage and plan and advances; Discard never completes the rung, Try again
+    deletes the take and starts a new one on the same rung, and only Save
+    advances; the last rung announces completion."""
     case = flow["guided_ladder_take_lifecycle"]
     assert case["running"] == {"next": True, "exit": True}
     assert case["recapLocked"] == {"next": True, "exit": True, "saveHintShown": True}
@@ -768,6 +791,10 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["afterSave"] == "2/4 · Resonance Target"
     assert case["emptySaveShown"] is False
     assert case["afterEmptyDiscard"] == "2/4 · Resonance Target"
-    assert case["afterRealDiscard"] == "3/4 · Phrase — read a line"
+    assert case["afterRealDiscard"] == "2/4 · Resonance Target"
+    assert case["afterTryAgain"]["label"] == "2/4 · Resonance Target"
+    assert case["afterTryAgain"]["newTake"] is True
+    assert case["afterTryAgain"]["deleted"][-1] == "job-6"
+    assert case["afterSaveAfterRetry"] == "3/4 · Phrase — read a line"
     assert case["completeContext"].startswith("Session complete — every stage is done.")
     assert case["completeEntryTitle"] == "Bright & steady · complete ✓"
