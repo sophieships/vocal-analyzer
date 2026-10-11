@@ -168,9 +168,9 @@ order. Frontend code is strict TypeScript with explicit imports under
 `web/app/application/validators.js`, typed by `validators.d.ts`.
 
 Run `make web-typecheck web-build` after changes. Vite fingerprints application
-assets, fonts, workers and the AudioWorklet. The PWA manifest, icons, vendored
-Chart.js, the pre-paint `theme.js` and the package service worker
-(`/package-service-worker.js`) keep stable public URLs. The build also writes
+assets, fonts, workers, the AudioWorklet and the Chart.js chunk the benchmark
+page imports on demand. The PWA manifest, icons, the pre-paint `theme.js` and
+the package service worker (`/package-service-worker.js`) keep stable public URLs. The build also writes
 `shell-manifest.json`, which lists every file with its SHA-256. The generated
 `src/vocal_analyzer/web/build/` is shared by FastAPI, Python wheels, Docker,
 and root-hosted static previews.
