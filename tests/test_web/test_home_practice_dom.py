@@ -1446,7 +1446,8 @@ class _PrimaryActions(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr = dict(attrs)
-        shown = "hidden" not in attr and "display: none" not in (attr.get("style") or "")
+        style = (attr.get("style") or "").replace(" ", "")
+        shown = "hidden" not in attr and "display:none" not in style
         if tag in ("a", "button") and shown and "btn-amber" in (attr.get("class") or "").split():
             self._open.append((tag, []))
 
