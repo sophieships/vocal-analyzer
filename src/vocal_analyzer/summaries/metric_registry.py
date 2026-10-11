@@ -456,6 +456,8 @@ _REASON_DISPLAY: dict[str, str] = {
     "high_f0_suppression": "high F0 above the suppression threshold",
     "correction_failed": "H1-H2 correction fell back",
     "voice_quality_extraction_failed": "voice-quality extraction failed",
+    "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
+    "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
     "model_not_installed": "not part of the browser version yet",
     "incompatible_model": "model needs retraining for the current voice-quality methods",
 }

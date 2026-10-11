@@ -23,6 +23,7 @@ from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
 from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
+from vocal_analyzer.engine.voice_quality_correction import harmonic_skip_reason
 from vocal_analyzer.models.results import (
     AudioInfo,
     FormantResult,
@@ -606,6 +607,39 @@ def test_build_metric_evidence_all_caveats_push_resonance_to_unavailable() -> No
         "source_filter_coupling",
         "low_snr",
     }
+
+
+@pytest.mark.parametrize(
+    ("pitch_median_hz", "sample_rate_hz", "expected"),
+    [
+        (0.0, 16_000.0, "harmonics_invalid_pitch"),
+        (-120.0, 16_000.0, "harmonics_invalid_pitch"),
+        (float("nan"), 16_000.0, "harmonics_invalid_pitch"),
+        (float("inf"), 16_000.0, "harmonics_invalid_pitch"),
+        (3_999.0, 16_000.0, None),
+        (4_000.0, 16_000.0, "harmonics_above_nyquist"),
+        (5_512.0, 22_050.0, None),
+        (5_512.5, 22_050.0, "harmonics_above_nyquist"),
+    ],
+)
+def test_harmonic_skip_reason_boundaries(pitch_median_hz, sample_rate_hz, expected) -> None:
+    assert harmonic_skip_reason(pitch_median_hz, sample_rate_hz) == expected
+
+
+def test_analyze_workspace_names_above_nyquist_in_measurement_warning(
+    sine_200hz_workspace,
+) -> None:
+    workspace = replace(
+        sine_200hz_workspace,
+        pitch_result=replace(sine_200hz_workspace.pitch_result, median=9_000.0),
+    )
+
+    result = analyze_workspace(workspace)
+
+    assert (
+        "Harmonic voice-quality measures were not taken: twice the median pitch is above "
+        "the highest frequency the analysis keeps."
+    ) in result.measurement_warnings
 
 
 def test_build_metric_evidence_missing_voice_quality_is_unavailable() -> None:
@@ -2261,8 +2295,15 @@ def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("median", [0.0, 9_000.0])
-def test_complements_survive_invalid_harmonic_pitch(sine_200hz_workspace, median) -> None:
+# The workspace sound is preprocessed to 16 kHz, so 9 kHz puts H2 at 18 kHz,
+# above the 8 kHz Nyquist limit.
+@pytest.mark.parametrize(
+    ("median", "skip_reason"),
+    [(0.0, "harmonics_invalid_pitch"), (9_000.0, "harmonics_above_nyquist")],
+)
+def test_complements_survive_invalid_harmonic_pitch(
+    sine_200hz_workspace, median, skip_reason
+) -> None:
     workspace = replace(
         sine_200hz_workspace,
         pitch_result=replace(sine_200hz_workspace.pitch_result, median=median),
@@ -2270,6 +2311,12 @@ def test_complements_survive_invalid_harmonic_pitch(sine_200hz_workspace, median
     result = analyze_workspace(workspace)
     quality = result.voice_quality
     assert quality is not None
+    assert quality.correction_failed is False
+    assert result.metric_evidence["voice_quality"].reasons == (skip_reason,)
+    assert not any(
+        "Harmonic voice-quality extraction was unsuccessful" in warning
+        for warning in result.measurement_warnings
+    )
     assert quality.raw_h1_h2_db is None
     assert quality.corrected_h1_h2_db is None
     assert quality.preferred_value() is None

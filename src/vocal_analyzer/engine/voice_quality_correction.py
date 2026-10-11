@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from math import isfinite
+from typing import Literal
 
 import numpy as np
 import parselmouth
@@ -23,6 +24,8 @@ from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
 from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 logger = logging.getLogger(__name__)
+
+HarmonicSkipReason = Literal["harmonics_invalid_pitch", "harmonics_above_nyquist"]
 
 
 def _extract_raw_h1_h2(
@@ -235,6 +238,19 @@ def _assemble_corrected_result(
     )
 
 
+def harmonic_skip_reason(pitch_median_hz: float, sample_rate_hz: float) -> HarmonicSkipReason | None:
+    """Return why H1 and H2 cannot be measured at this median pitch, or None when they can.
+
+    ``sample_rate_hz`` is the rate of the sound the spectrum is taken from,
+    which after preprocessing can be lower than the file's own rate.
+    """
+    if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
+        return "harmonics_invalid_pitch"
+    if pitch_median_hz * 2.0 >= sample_rate_hz / 2.0:
+        return "harmonics_above_nyquist"
+    return None
+
+
 def extract_corrected_voice_quality(
     sound: parselmouth.Sound,
     *,
@@ -249,23 +265,18 @@ def extract_corrected_voice_quality(
     at the correction stage falls back to a raw-H1-H2-only result flagged
     ``correction_failed``.
     """
-    if not isfinite(pitch_median_hz) or pitch_median_hz <= 0:
+    skip_reason = harmonic_skip_reason(pitch_median_hz, sound.sampling_frequency)
+    if skip_reason is not None:
         logger.debug(
-            "Voice quality unavailable: invalid median pitch %.3f Hz.",
+            "Voice quality unavailable (%s): median pitch %.3f Hz at %.0f Hz sample rate.",
+            skip_reason,
             pitch_median_hz,
+            sound.sampling_frequency,
         )
         return None
 
     second_harmonic_hz = pitch_median_hz * 2.0
     nyquist_hz = sound.sampling_frequency / 2.0
-    if second_harmonic_hz >= nyquist_hz:
-        logger.debug(
-            "Voice quality unavailable: second harmonic %.1f Hz exceeds Nyquist %.1f Hz.",
-            second_harmonic_hz,
-            nyquist_hz,
-        )
-        return None
-
     try:
         (
             spectrum,
