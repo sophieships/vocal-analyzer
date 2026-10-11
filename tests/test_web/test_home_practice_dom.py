@@ -100,9 +100,14 @@ def rendered_scenarios() -> dict[str, str]:
     scenario_paths = sorted(SCENARIO_DIR.glob("*.json"))
     if not scenario_paths:
         raise AssertionError(f"no scenario fixtures found under {SCENARIO_DIR}")
+    # --no-sparkplug: under CPU contention Node 24's V8 sometimes segfaults
+    # (rc -11) in a major GC started from a Sparkplug baseline-code prologue
+    # (ClearStaleLeftTrimmedPointerVisitor, #736). Without the baseline tier
+    # that code path is never taken.
+    argv = ["node", "--no-sparkplug", str(HARNESS_ENTRYPOINT)]
     try:
         proc = subprocess.run(
-            ["node", str(HARNESS_ENTRYPOINT), *[str(p) for p in scenario_paths]],
+            [*argv, *[str(p) for p in scenario_paths]],
             capture_output=True,
             text=True,
             cwd=REPO_ROOT,
