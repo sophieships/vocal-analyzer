@@ -3,6 +3,7 @@ import { validate } from './application/contracts';
 import type { Contracts } from './application/contracts';
 import { app } from './studio/app';
 import { recordingDownloadButton } from './dom-helpers';
+import { confirmRuntimeDownload } from './runtime-consent';
 import { realtimeClient } from './realtime-client';
 import type { RealtimeController } from './realtime-client';
 import * as practiceLogic from './practice-logic';
@@ -158,7 +159,7 @@ function createDashboard() {
       return;
     }
     try {
-      const payload = await application.getExercises();
+      const payload = await application.getExercises(() => confirmRuntimeDownload('live', (notice) => { panel.prepend(notice); }, 'continue'));
       exerciseLoadFailed = false;
       exercisesById = new Map(payload.items.map((exercise) => [exercise.id, exercise]));
       while (elements.exerciseSelect.options.length > 1) {

@@ -19,6 +19,7 @@ import { recordingFile } from '../../web/app/worker/live-capture';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
+const agree = async () => true;
 const report = validate('AnalysisReport', {
   analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
   timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
@@ -357,7 +358,7 @@ test('reading targets or exercises does not make a stale preference edit current
   await tab.getPreferences();
   await other.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
   await tab.getTargets();
-  await tab.getExercises();
+  await tab.getExercises(agree);
   await assert.rejects(tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
   assert.equal((await tab.getPreferences()).display?.resonance_unit, 'vtl_cm');
   assert.equal((await tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}})).display?.resonance_unit, 'dispersion_hz');
@@ -403,7 +404,7 @@ test('session list carries the method versions Python resolved for each headline
   app.dispose(); context.store.close();
 });
 
-test('targets resolve without the analysis runtime; exercises need it only once recordings exist', async () => {
+test('targets resolve without the analysis runtime; exercises ask for it only once recordings exist', async () => {
   const {context} = await setup();
   const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
   const runtimeReports: unknown[] = [];
@@ -414,11 +415,17 @@ test('targets resolve without the analysis runtime; exercises need it only once 
   const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions};
   assert.deepEqual(await app.getTargets(), expected);
   assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
-  assert.deepEqual(await app.getExercises(), catalog.exercises);
+  const questions: string[] = [];
+  const answer = (yes: boolean) => async () => { questions.push('asked'); return yes; };
+  assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises);
+  assert.deepEqual(questions, []);
   assert.deepEqual(runtimeReports, []);
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');
-  assert.deepEqual(await app.getExercises(), personal);
+  await assert.rejects(app.getExercises(answer(false)), {code: 'CANCELLED'});
+  assert.deepEqual(runtimeReports, []);
+  assert.deepEqual(await app.getExercises(answer(true)), personal);
+  assert.deepEqual(questions, ['asked', 'asked']);
   assert.deepEqual(runtimeReports, [[{analysis: report.analysis}]]);
   app.dispose(); context.store.close();
 });
@@ -432,19 +439,19 @@ test('exercises are built once per saved-session list from the analysis sections
   const app = createBrowserApplication({...context, exercises: async reports => { requests.push(reports); await held; return personal; }});
   const first = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, first.job_id), 'done');
-  const concurrent = Promise.all([app.getExercises(), app.getExercises()]);
+  const concurrent = Promise.all([app.getExercises(agree), app.getExercises(agree)]);
   release();
   assert.deepEqual(await concurrent, [personal, personal]);
-  assert.deepEqual(await app.getExercises(), personal);
+  assert.deepEqual(await app.getExercises(agree), personal);
   assert.deepEqual(requests, [[{analysis: report.analysis}]]);
   const second = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, second.job_id), 'done');
-  await app.getExercises();
+  await app.getExercises(agree);
   await app.deleteSession(first.job_id);
-  await app.getExercises();
+  await app.getExercises(agree);
   assert.deepEqual(requests.map(reports => reports.length), [1, 2, 1]);
   app.dispose();
-  await assert.rejects(app.getExercises(), {code: 'APPLICATION_CLOSED'});
+  await assert.rejects(app.getExercises(agree), {code: 'APPLICATION_CLOSED'});
   context.store.close();
 });
 

@@ -35,6 +35,16 @@ const REPO_ROOT = resolve(HERE, "..", "..");
 const GUIDED_EXERCISES = JSON.parse(readFileSync(
   resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
 )).fetch.exercises;
+// A saved report as a backup carries it; the exercise library reads only its analysis.
+const SAVED_REPORT = {
+  analysis: {
+    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: "voice.wav" },
+    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
+    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
+  },
+  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
+  metrics: [],
+};
 const OPEN_WINDOWS = new Set();
 
 function deferred() {
@@ -69,7 +79,7 @@ class FakeClient {
 // Boot the shell, replace Practice's collaborators with recording fakes, and
 // navigate to #practice. `options.bodies` overrides boot fetch bodies;
 // `options.pendingPreferences` holds the preferences GET until
-// ctx.resolvePreferences(); `options.application(M)` returns the application
+// ctx.resolvePreferences(); `options.application(M, window)` returns the application
 // to install; `options.ops` overrides individual application operations
 // before Practice activates.
 async function boot(options = {}) {
@@ -110,7 +120,7 @@ async function boot(options = {}) {
   await drain(8);
 
   const M = window.vaTestModules;
-  if (options.application) M.installApplication(await options.application(M));
+  if (options.application) M.installApplication(await options.application(M, window));
   const calls = [];
   const clients = [];
   const record = (op, fn) => (...args) => {
@@ -823,6 +833,58 @@ const CASES = {
     await ctx.navigate("home");
     await drain();
     return { practice, homeTargets: ctx.M.homeTestHooks.state.targets, runtimeCalls };
+  },
+
+  // Saved recordings on a device without the analysis runtime, as a backup
+  // import leaves them: opening Practice asks before the exercise list
+  // downloads the runtime, "Not now" leaves free practice, and agreeing at
+  // Start builds the list.
+  async saved_recordings_ask_before_practice_downloads_the_runtime() {
+    const libraries = [];
+    const ctx = await boot({
+      application: async (M, window) => {
+        const files = new Map();
+        const store = await M.openBrowserStore({
+          indexedDB: new IDBFactory(), channel: null, locks: null,
+          blobs: {
+            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
+            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+          },
+        });
+        // The store accepts only plain objects of the page's realm, and the
+        // harness's structuredClone (Node's) returns objects of Node's realm.
+        const nodeClone = window.structuredClone;
+        window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
+        const provenance = { settings: {}, config: { goal_profile: "feminine" }, profile: { key: "feminine" }, runtime: { id: "praat", version: "1" }, models: [] };
+        await store.createJob({ id: "one", status: "queued" }, new window.Blob(["recording"], { type: "audio/wav" }), provenance);
+        const claim = await store.claimJob("one", "tab");
+        await store.completeJob("one", claim.generation, "tab", {
+          id: "one", filename: "voice.wav", label: null, timestamp: "2026-09-22T00:00:00Z", has_audio: true, result: SAVED_REPORT,
+        });
+        window.structuredClone = nodeClone;
+        M.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
+        const unused = async () => { throw new Error("no analysis in this case"); };
+        return M.createBrowserApplication({
+          store,
+          identity: { id: "absent-runtime", version: "1" },
+          runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
+          exercises: async (reports) => { libraries.push(reports.length); return GUIDED_EXERCISES; },
+        });
+      },
+    });
+    await drain();
+    const doc = ctx.window.document;
+    const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
+    const buttons = () => (notice() ? [...notice().querySelectorAll("button")].map((b) => b.textContent) : []);
+    const button = (label) => [...notice().querySelectorAll("button")].find((b) => b.textContent === label);
+    const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
+    const opened = { notice: notice() !== null, buttons: buttons(), libraries: [...libraries], exercises: exercises() };
+    await ctx.click(button("Not now"));
+    const declined = { notice: notice() !== null, libraries: [...libraries], exercises: exercises() };
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(button("Download and start"));
+    await drain();
+    return { opened, declined, agreed: { libraries, exercises: exercises(), clients: ctx.clients.length } };
   },
 
   async loader_holds_until_targets_settle() {

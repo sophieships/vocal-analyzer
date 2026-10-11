@@ -522,6 +522,22 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     assert case["runtimeCalls"] == []
 
 
+def test_saved_recordings_without_the_runtime_ask_before_practice_downloads_it(flow) -> None:
+    """With recordings on the device (a backup import) and no runtime, opening
+    Practice asks before the exercise list downloads the runtime. "Not now"
+    builds nothing and leaves free practice; agreeing at Start builds the list
+    from the saved recording and starts the take."""
+    case = flow["saved_recordings_ask_before_practice_downloads_the_runtime"]
+    assert case["opened"] == {
+        "notice": True,
+        "buttons": ["Download and practice", "Not now"],
+        "libraries": [],
+        "exercises": 0,
+    }
+    assert case["declined"] == {"notice": False, "libraries": [], "exercises": 0}
+    assert case["agreed"] == {"libraries": [1], "exercises": 4, "clients": 1}
+
+
 def test_the_loader_holds_until_targets_settle_and_revisits_skip_it(flow) -> None:
     case = flow["loader_holds_until_targets_settle"]
     holding = case["holding"]
