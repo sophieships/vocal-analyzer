@@ -966,3 +966,68 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["afterSaveAfterRetry"] == "3/4 · Phrase — read a line"
     assert case["completeContext"].startswith("Session complete — every stage is done.")
     assert case["completeEntryTitle"] == "Bright & steady · complete ✓"
+
+
+# ── hear the target ────────────────────────────────────────────────────────
+
+
+def _vowels(*, pressed: str, disabled: bool) -> list[dict]:
+    return [
+        {"label": label, "pressed": "true" if label == pressed else "false", "disabled": disabled}
+        for label in ("ah", "ee", "oo")
+    ]
+
+
+def test_hear_the_target_renders_the_picked_vowel_and_is_locked_during_a_take(flow) -> None:
+    """With the synthesizer installed and both bands set, the aside offers
+    ah/ee/oo and one player. Opening Practice renders "ah"; picking "ee"
+    renders it and releases the previous audio. From Start until the take
+    ends the picker is disabled, the player is hidden and paused, and the
+    reason reads "Stop the take first"; the recap re-enables it without a new
+    render."""
+    case = flow["hear_the_target_renders_each_vowel_and_locks_during_a_take"]
+    idle = case["idle"]
+    assert idle["shown"] is True
+    assert idle["heading"] == "Hear the target"
+    assert idle["vowels"] == _vowels(pressed="ah", disabled=False)
+    assert idle["players"] == 1
+    assert (idle["playerShown"], idle["src"], idle["note"]) == (True, "blob:sketch-1", "")
+    ee = case["ee"]
+    assert ee["vowels"] == _vowels(pressed="ee", disabled=False)
+    assert ee["src"] == "blob:sketch-2"
+    for phase in ("starting", "running", "finishing"):
+        view = case[phase]
+        assert view["vowels"] == _vowels(pressed="ee", disabled=True), phase
+        assert (view["playerShown"], view["note"]) == (False, "Stop the take first"), phase
+    assert case["starting"]["paused"] is True
+    recap = case["recap"]
+    assert recap["vowels"] == _vowels(pressed="ee", disabled=False)
+    assert (recap["playerShown"], recap["src"], recap["note"]) == (True, "blob:sketch-2", "")
+    assert case["requests"] == [[{"kind": "target", "vowel": "a"}], [{"kind": "target", "vowel": "i"}]]
+    assert case["released"] == ["blob:sketch-1"]
+
+
+def test_hear_the_target_drops_a_render_that_lands_during_a_take(flow) -> None:
+    """A render still pending when Start is pressed never reaches the player:
+    its audio is released, and the target is rendered again once the take
+    ends."""
+    case = flow["hear_the_target_drops_a_render_pending_at_start"]
+    assert case["duringTake"] == {"src": None, "released": ["blob:stale"]}
+    assert case["requestsAfterTake"] == 2
+    assert case["afterTake"] == "blob:fresh"
+
+
+def test_hear_the_target_is_absent_without_synthesis_and_waits_for_both_bands(flow) -> None:
+    """Without the synthesizer the block is absent and nothing is rendered;
+    the same happens when the server reports the renderer missing. With only
+    a pitch band, the block asks for both targets and renders nothing."""
+    case = flow["hear_the_target_without_synthesis_or_a_band"]
+    assert case["withoutSynthesis"] == {"shown": False, "requests": 0}
+    missing = case["missingBand"]
+    assert missing["shown"] is True
+    assert missing["vowels"] == _vowels(pressed="ah", disabled=True)
+    assert (missing["playerShown"], missing["note"]) == (False, "Set both targets to hear them")
+    assert missing["requests"] == 0
+    assert case["beforeRefusal"] is True
+    assert case["afterRefusal"] is False
+    assert case["refusalWarnings"] == []
