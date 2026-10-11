@@ -32,5 +32,9 @@ test('saved sessions and preferences of a version-1 store are listed after the a
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('newer-take.wav');
   await expect(rows.nth(1)).toContainText('older-take.wav');
+  await page.evaluate(() => { location.hash = '#home'; });
+  // The saved resonance unit: Home reads the newest session's formant dispersion, 1166.5 Hz, as
+  // 17500 / 1166.5 = 15.0 cm of vocal tract length.
+  await expect(page.locator('main.va-home')).toContainText(/15\.0\s*cm/);
   expect(await page.evaluate(async () => (await indexedDB.databases()).find(({ name }) => name === 'vocal-analyzer').version)).toBeGreaterThan(1);
 });
