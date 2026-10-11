@@ -5,8 +5,8 @@ import type { BlobRepository } from './blobs';
 import { openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { tombstoneKey, validateProvenance } from './types';
-import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession } from './types';
+import { summaryOf, tombstoneKey, validateProvenance } from './types';
+import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { holdLock } from '../web-locks';
 
@@ -208,7 +208,7 @@ export class BrowserStore {
   }
   async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models']): Promise<boolean> {
     session = structuredClone(validate('Session', session));
-    const saved = await transaction(this.database, ['jobs', 'sessions', 'tombstones'], 'readwrite', async tx => {
+    const saved = await transaction(this.database, ['jobs', 'sessions', 'session_summaries', 'tombstones'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
@@ -216,6 +216,7 @@ export class BrowserStore {
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
+      await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result };
       row.owner = null; row.leaseUntil = 0;
       await request(jobs.put(row, id));
@@ -249,9 +250,15 @@ export class BrowserStore {
     });
     this.changed({ kind: 'jobs', id });
   }
-  async listSessions(): Promise<Contracts['Session'][]> {
-    return (await this.all<StoredSession>('sessions')).map(row => validate('Session', row.session))
-      .sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
+  /** Newest first. Reads only `session_summaries`; the full report is read by `getSession`. */
+  async listSessionSummaries(): Promise<StoredSessionSummary[]> {
+    const rows = await this.all<StoredSessionSummary>('session_summaries');
+    validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
+    for (const row of rows) validate('AnalysisReport', { analysis: row.analysis });
+    return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
+  }
+  async listSessionIds(): Promise<string[]> {
+    return transaction(this.database, ['sessions'], 'readonly', async tx => (await request(tx.objectStore('sessions').getAllKeys())).map(String));
   }
   async getSessionRecord(id: string): Promise<StoredSession> {
     const row = await this.read<StoredSession>('sessions', id) ?? missing('Session', id);
@@ -269,11 +276,12 @@ export class BrowserStore {
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
-    await transaction(this.database, ['sessions', 'jobs', 'tombstones', 'staging', 'settings'], 'readwrite', async tx => {
+    await transaction(this.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
       const row: StoredSession | undefined = await request(sessions.get(id));
       await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, id));
       await request(sessions.delete(id));
+      await request(tx.objectStore('session_summaries').delete(id));
       const settings = tx.objectStore('settings');
       const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
       if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));

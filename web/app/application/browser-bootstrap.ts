@@ -165,7 +165,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
         return { name: reference.name, created_at: reference.created_at, embedding_model_name: reference.speaker.model_name, embedding_model_version: reference.speaker.model_version };
       },
       deleteReference: name => history.deleteReference(name),
-      similarityTrajectory: async reference => history.trajectory((await store.listSessions()).map(session => session.id), reference),
+      similarityTrajectory: async reference => history.trajectory(await store.listSessionIds(), reference),
     },
     exercises: (reports, context) => withRuntime(runtime => runtime.exercises(reports, context)),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
