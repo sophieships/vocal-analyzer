@@ -9,7 +9,8 @@ then carries that session's id (``session_id``) so the UI can link the two,
 while the record itself stays a lightweight summary.
 
 Stored as a JSON list in the platform *data* dir (alongside the job store, not
-the config), tolerant-load + lock-guarded append, mirroring cli/config.py.
+the config). Reads are tolerant; the lock-guarded writes load strictly and move
+an unparseable file aside before replacing it.
 """
 
 from __future__ import annotations
@@ -17,10 +18,12 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
@@ -231,12 +234,16 @@ def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
         return []
     try:
         data = json.loads(records_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         logger.warning("Failed to read %s (%s); ignoring.", records_path, exc)
         return []
     if not isinstance(data, list):
         logger.warning("Practice records file %s is not a list; ignoring.", records_path)
         return []
+    return _records_from_entries(data, records_path)
+
+
+def _records_from_entries(data: list[object], records_path: Path) -> list[PracticeRecord]:
     records: list[PracticeRecord] = []
     for raw in data:
         if not isinstance(raw, dict):
@@ -247,6 +254,31 @@ def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
             records.append(coerced)
     records.sort(key=lambda r: r.timestamp, reverse=True)
     return records
+
+
+def _load_entries_for_write(records_path: Path) -> list[object]:
+    """Raw entries of the file a write is about to replace.
+
+    A read error (EACCES, EIO) propagates so the caller refuses the write and
+    the file stays as it is. A file that does not decode or parse, or whose top
+    level is not a list, is renamed to ``<name>.corrupt-<UTC timestamp>`` so the
+    rewrite cannot destroy the history it holds.
+    """
+    try:
+        body = records_path.read_bytes()
+    except FileNotFoundError:
+        return []
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        data = None
+    if isinstance(data, list):
+        return data
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    aside = records_path.with_name(f"{records_path.name}.corrupt-{stamp}")
+    os.replace(records_path, aside)
+    logger.warning("Could not parse %s; moved it to %s.", records_path, aside)
+    return []
 
 
 @contextmanager
@@ -269,7 +301,8 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
     """
     records_path = path or get_practice_path()
     with _locked(records_path):
-        existing = load_practice_records(records_path)
+        entries = _load_entries_for_write(records_path)
+        existing = _records_from_entries(entries, records_path)
         kept = [r for r in existing if r.id != record_id]
         if len(kept) == len(existing):
             return False
@@ -277,17 +310,13 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
         # as malformed disappear with it. They were already invisible (and
         # logged) on every read, but say so before the first destructive
         # rewrite makes it permanent.
-        try:
-            raw = json.loads(records_path.read_text(encoding="utf-8"))
-            raw_count = len(raw) if isinstance(raw, list) else 0
-        except (OSError, json.JSONDecodeError):
-            raw_count = 0
-        if raw_count > len(existing):
+        dropped = len(entries) - len(existing)
+        if dropped:
             logger.warning(
                 "Rewriting %s drops %d malformed entr%s alongside record %s.",
                 records_path,
-                raw_count - len(existing),
-                "y" if raw_count - len(existing) == 1 else "ies",
+                dropped,
+                "y" if dropped == 1 else "ies",
                 record_id,
             )
         _persist_records(records_path, kept)
@@ -354,7 +383,7 @@ def append_practice_record(
         plan_id=plan_id,
     )
     with _locked(records_path):
-        existing = load_practice_records(records_path)
+        existing = _records_from_entries(_load_entries_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
         # Guard on truthiness (not `is not None`) so an empty id falls through to
