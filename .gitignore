@@ -33,14 +33,12 @@ Thumbs.db
 # Testing
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .coverage
 coverage.xml
 htmlcov/
 # Generated verification timing records (NDJSON and pytest sidecars).
 .timings/
-
-# uv
-.python-version
 
 # Scratch
 tmp/

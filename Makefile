@@ -210,11 +210,18 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
 
 .PHONY: test-coverage
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+
+.PHONY: audit-deps
+audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
+	@tmp=$$(mktemp) && \
+	trap 'rm -f "$$tmp"' EXIT && \
+	uv export --frozen --format requirements-txt --no-emit-project --all-extras --group docs -o "$$tmp" >/dev/null && \
+	uvx pip-audit@2.10.1 -r "$$tmp" --disable-pip --require-hashes
 
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current

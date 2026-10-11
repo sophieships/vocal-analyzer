@@ -3,10 +3,11 @@ name: CI
 on:
   pull_request:
   schedule:
-    # Weekly forward-compat run (3.12/3.13), replacing the per-merge
-    # push runs: a 3.12/3.13-only break is rare and non-urgent (3.11 is
-    # the enforced floor on every PR), so a week's detection lag is an
-    # acceptable trade for the runner time both legs would take after
+    # Weekly run of main: branch coverage on 3.11 plus the 3.12/3.13
+    # forward-compat legs, replacing the per-merge push runs. A
+    # 3.12/3.13-only break or a coverage drop is rare and non-urgent (3.11
+    # is the enforced floor on every PR), so a week's detection lag is an
+    # acceptable trade for the runner time these legs would take after
     # every merge. Tuesdays 08:41 UTC, off the hour and clear of
     # benchmark-baselines (Mondays 08:17).
     - cron: "41 8 * * 2"
@@ -49,6 +50,8 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 10
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
 
     strategy:
       fail-fast: false
@@ -56,8 +59,10 @@ jobs:
         # 3.11 is the requires-python floor; 3.12 covers the intervening
         # supported release; 3.13 guards forward compatibility. mypy/ruff
         # keep their 3.11 target settings (floor semantics) regardless of the
-        # runtime interpreter.
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.12", "3.13"]') }}
+        # runtime interpreter. UV_PYTHON (job env) overrides the tracked
+        # .python-version for every uv command; without it each `uv run` on
+        # the 3.12/3.13 legs would rebuild the venv on 3.11.
+        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.11", "3.12", "3.13"]') }}
 
     steps:
       - name: Check out repository
@@ -77,7 +82,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: uv sync --dev --group docs --python ${{ matrix.python-version }}
+        run: uv sync --dev --group docs
 
       - name: Install jsdom for analyzer DOM golden test
         run: make web-golden-install
@@ -101,6 +106,17 @@ jobs:
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
 
+      # The sha suffix makes every run save its updated incremental cache; the
+      # prefix restores the newest one for the same Python and dependency set.
+      # Pull requests restore from main's scheduled runs or their own earlier pushes.
+      - name: Restore mypy cache
+        uses: actions/cache@v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-
+
       - name: Type-check with mypy
         run: make typecheck
 
@@ -112,13 +128,13 @@ jobs:
           uv run python scripts/dump_openapi.py "$RUNNER_TEMP/openapi.json"
           diff -u docs/api/openapi.json "$RUNNER_TEMP/openapi.json"
 
-      # Coverage is only consumed on PRs, and only one matrix leg needs to
-      # upload it, so coverage is computed only on the 3.11 PR leg. Every
-      # other combination (3.12/3.13, or any push) runs the plain parallel suite.
-      # Both keep VOCAL_REQUIRE_GOLDEN=1 so a broken node/jsdom setup fails
-      # instead of silently skipping.
-      - name: Run tests with coverage (PR, 3.11)
-        if: github.event_name == 'pull_request' && matrix.python-version == '3.11'
+      # Branch coverage added 54% to the PR test step (measured in #500), so
+      # pull requests run the plain suite and the scheduled/manual 3.11 leg
+      # measures coverage, enforces fail_under and uploads the report. Both
+      # steps select the same tests and keep VOCAL_REQUIRE_GOLDEN=1 so a
+      # broken node/jsdom setup fails instead of silently skipping.
+      - name: Run tests with coverage (scheduled/manual, 3.11)
+        if: github.event_name != 'pull_request' && matrix.python-version == '3.11'
         env:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
@@ -132,7 +148,7 @@ jobs:
           -q
 
       - name: Run tests
-        if: github.event_name != 'pull_request' || matrix.python-version != '3.11'
+        if: github.event_name == 'pull_request' || matrix.python-version != '3.11'
         env:
           VOCAL_REQUIRE_GOLDEN: "1"
         run: >
@@ -148,7 +164,7 @@ jobs:
 
       # Tokenless Codecov uploads work only for public repositories.
       - name: Upload coverage to Codecov
-        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11' && !github.event.repository.private
+        if: always() && github.event_name != 'pull_request' && matrix.python-version == '3.11' && !github.event.repository.private
         uses: codecov/codecov-action@v6
         with:
           files: coverage.xml
