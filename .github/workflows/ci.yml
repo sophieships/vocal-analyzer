@@ -159,6 +159,10 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 15
+    env:
+      # Most WebKit tests skip, so pull requests leave WebKit out; the weekly and
+      # manual runs test all three engines.
+      E2E_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium firefox' || 'chromium firefox webkit' }}
     steps:
       - uses: actions/checkout@v6
       # global-setup builds the browser help pages with `make docs-browser`.
@@ -168,9 +172,9 @@ jobs:
           node-version: "24"
       - run: npm ci
       - name: Install Playwright browsers
-        run: node_modules/.bin/playwright install --with-deps chromium firefox webkit
+        run: node_modules/.bin/playwright install --with-deps $E2E_BROWSERS
       - name: Test the assembled release in browsers
-        run: make web-e2e
+        run: make web-e2e E2E_ARGS="--project=${E2E_BROWSERS// / --project=}"
 
   packaged-artifacts:
     needs: changes
