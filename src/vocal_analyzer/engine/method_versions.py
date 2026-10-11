@@ -24,4 +24,3 @@ def method_version(value: str | dict[str, str] | None, field: str) -> str:
     if isinstance(value, dict):
         return value.get(field, value.get(field.rsplit(".", 1)[-1], "1"))
     return value or "1"
-

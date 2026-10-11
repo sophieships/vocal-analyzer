@@ -1030,7 +1030,7 @@ def test_render_comparison_ignores_method_change_in_an_undisplayed_field() -> No
         render_comparison("before", left, "after", right)
     output = capture.get()
 
-    assert "Method changed" not in output
+    assert "Method" not in output
     assert "Analysis method" not in output
     assert "corrected_h1_h2_db" not in output
 
@@ -1046,7 +1046,8 @@ def test_render_comparison_marks_per_vowel_formant_method_change_on_formant_rows
 
     rows = _comparison_rows(left, right)
 
-    assert [name for name, line in rows.items() if "Method changed" in line] == [
+    # The Change column wraps the mark onto two lines at the default 80-column width.
+    assert [name for name, line in rows.items() if "Method" in line] == [
         "F1 median",
         "F2 median",
         "F3 median",
