@@ -505,8 +505,9 @@ export function metricCell(detail?: MetricDetail | null) {
         el('span', { class: 'bench-metric-fail', text: val }),
         el('span', {
           class: 'bench-metric-expected',
-          text: 'expected ' + exp2 + ' (±' + detail.allowed!.toFixed(1)
-            + '), off by ' + detail.delta!.toFixed(1),
+          text: 'expected ' + exp2
+            + (detail.allowed != null ? ' (±' + detail.allowed.toFixed(1) + ')' : '')
+            + (detail.delta != null ? ', off by ' + detail.delta.toFixed(1) : ''),
         }),
       ] });
     }

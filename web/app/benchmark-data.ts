@@ -82,8 +82,7 @@ export function benchmarkResults(value: unknown): { results: BenchmarkResult[]; 
     const metric_details = Object.fromEntries(Object.entries(object(row.metric_details ?? {})).map(([key, value]) => {
       const metric = object(value);
       const status = optional(metric.status, string);
-      if (metric.value != null && (status === 'pass' || status === 'fail')) number(metric.allowed);
-      if (metric.value != null && status === 'fail') number(metric.delta);
+      if (metric.value != null && status === 'pass') number(metric.allowed);
       return [key, { value: nullableNumber(metric.value), status, expected: nullableNumber(metric.expected), allowed: optional(metric.allowed, number), delta: optional(metric.delta, number) }];
     }));
     return { entry_id: string(row.entry_id), dataset: optional(row.dataset, string), classifications, metric_details };
