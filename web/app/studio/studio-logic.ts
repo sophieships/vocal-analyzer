@@ -1,4 +1,5 @@
 import type { Metric, Band, Targets, Ranges, Tolerances } from './types';
+import { evidence } from '../application/catalog.json';
 /*
  * Pure logic for the Studio renderer — extracted from studio.ts so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
@@ -61,14 +62,16 @@ export function shortLabelOf(m: Metric) {
     return m.short_label || FALLBACK_SHORT_LABEL[m.key] || m.label || m.key;
   }
 
-  // Evidence tier -> dot class + legend label.
-export const EVIDENCE: Record<string, {cls: string; label: string}> = {
-    "externally anchored": { cls: "ev-anchored", label: "Externally anchored" },
-    "continuity-tested": { cls: "ev-continuity", label: "Continuity-tested" },
-    "descriptive only": { cls: "ev-descriptive", label: "Descriptive" },
-    experimental: { cls: "ev-perception", label: "Experimental" },
-    "externally validated perception": { cls: "ev-perception", label: "Validated perception" },
+  // Evidence tier -> dot class. The labels come from the evidence catalog, so
+  // the dots, the legend and the catalog name each tier the same way.
+const EVIDENCE_CLASS: Record<string, string> = {
+    "externally anchored": "ev-anchored",
+    "continuity-tested": "ev-continuity",
+    "descriptive only": "ev-descriptive",
+    experimental: "ev-perception",
+    "externally validated perception": "ev-perception",
   };
+const EVIDENCE_TIERS: Record<string, {label: string}> = evidence.tiers;
 
 export function byKey(metrics: Metric[] | undefined, key: string) {
     metrics = metrics || [];
@@ -474,6 +477,20 @@ export function stripClassifications(metrics: Metric[] | undefined) {
 export function evidenceInfo(metric: Metric) {
     var status = metric.extras && metric.extras.evidence_status;
     var tier = status && status.tier;
-    return (tier && EVIDENCE[tier]) || null;
+    if (!tier || !EVIDENCE_CLASS[tier]) return null;
+    return { cls: EVIDENCE_CLASS[tier], label: EVIDENCE_TIERS[tier].label };
+  }
+
+// The legend's entries, one per dot colour; tiers that share a colour share an
+// entry, their catalog labels joined.
+export function evidenceLegend() {
+    var entries: {cls: string; label: string}[] = [];
+    Object.keys(EVIDENCE_CLASS).forEach(function (tier) {
+      var cls = EVIDENCE_CLASS[tier], label = EVIDENCE_TIERS[tier].label;
+      var entry = entries.find(function (e) { return e.cls === cls; });
+      if (entry) entry.label += " / " + label;
+      else entries.push({ cls: cls, label: label });
+    });
+    return entries;
   }
 

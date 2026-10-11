@@ -66,11 +66,11 @@ Each cell has a coloured dot that says how well the measurement itself has been 
 
 - **Externally anchored:** compared with reference measurements from outside the project (pitch, F1–F3, jitter, shimmer).
 - **Continuity-tested:** compared with the project's own saved benchmark results, so a software update can't change it without notice.
-- **Descriptive:** reported for context, with neither check.
+- **Descriptive only:** reported for context, with neither check.
 - **Experimental:** an early-stage measurement with less evidence behind it.
-- **Validated perception:** a predicted listener rating, checked against expert ratings of recorded voices.
+- **Externally validated perception:** a predicted listener rating, checked against expert ratings of recorded voices.
 
-The legend groups the last two as **Validated / experimental**, because they share a colour.
+The last two share a colour, so the legend lists them together as **Experimental / Externally validated perception**.
 
 ## Not measured
 

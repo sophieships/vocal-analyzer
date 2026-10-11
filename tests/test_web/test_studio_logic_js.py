@@ -455,6 +455,21 @@ assert.strictEqual(
   L.evidenceInfo(withTier('externally validated perception')).cls, 'ev-perception',
 );
 assert.strictEqual(L.evidenceInfo(withTier('bogus-tier')), null);
+
+// The legend names every dot with the dot's own label (one vocabulary).
+var legendLabels = [];
+L.evidenceLegend().forEach(function (entry) {
+  entry.label.split(' / ').forEach(function (label) {
+    legendLabels.push(entry.cls + ':' + label);
+  });
+});
+['externally anchored', 'continuity-tested', 'descriptive only', 'experimental',
+ 'externally validated perception'].forEach(function (tier) {
+  var info = L.evidenceInfo(withTier(tier));
+  assert.ok(
+    legendLabels.includes(info.cls + ':' + info.label), tier + ' dot label missing from legend',
+  );
+});
 assert.strictEqual(L.evidenceInfo({ key: 'f0' }), null, 'no extras => null');
 
 console.log('OK');

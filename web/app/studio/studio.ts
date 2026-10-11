@@ -396,14 +396,9 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
   }
 
   function evidenceLegend() {
-    var items = [
-      ["ev-anchored", "Externally anchored"],
-      ["ev-continuity", "Continuity-tested"],
-      ["ev-descriptive", "Descriptive"],
-      ["ev-perception", "Validated / experimental"],
-    ].map(function (pair) {
+    var items = L.evidenceLegend().map(function (entry) {
       return el("span", { class: "inline-flex items-center gap-1.5 text-[.62rem] text-fog2", children: [
-        el("span", { class: "ev " + pair[0] }), document.createTextNode(pair[1]),
+        el("span", { class: "ev " + entry.cls }), document.createTextNode(entry.label),
       ] });
     });
     return el("section", {

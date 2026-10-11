@@ -202,7 +202,7 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "This month (sessions \u00b7 streak \u00b7 practiced)",
+            "label": "This month (sessions \u00b7 days in a row \u00b7 practiced)",
             "singleton": true,
             "type": "this_month"
           },
