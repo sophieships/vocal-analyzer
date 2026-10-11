@@ -26,7 +26,7 @@ function describe(take: { startedAt: string | null; label: string | null; durati
     + (length ? ", " + length + " long," : "") + " " + ending;
 }
 
-export function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
+function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
   return {
     description: take.savable ? describe(take, "was recorded but not saved.")
       : "An unsaved recording that this version of Vocal Analyzer cannot read was found.",
