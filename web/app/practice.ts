@@ -1701,11 +1701,20 @@ function clearSessionPanel() {
   renderSessionStats(); // reset the cells to "—"
 }
 
+// Practice's question before it downloads the analysis runtime; `verb` names
+// the action on the agree button.
+function confirmPracticeDownload(verb: string) {
+  return confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, verb);
+}
+
 // The first take on a device downloads the analysis runtime, so Start asks first.
+// Agreeing also builds the exercise list a refusal on opening Practice left empty.
 function start() {
   if (state.running || state.starting || !realtimeClient) return;
-  confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, "start").then(function (agreed) {
-    if (agreed) startTake();
+  confirmPracticeDownload("start").then(function (agreed) {
+    if (!agreed) return;
+    startTake();
+    loadExercises();
   }, function (err) {
     setStatus("The analysis runtime could not be checked: " + errorMessage(err));
   });
@@ -2540,7 +2549,9 @@ function loadExercises() {
   // the surface into free-practice-only for the rest of the page's life.
   if (state.exercisesLoaded || state.exercisesLoading) return;
   state.exercisesLoading = true;
-  application.getExercises().then(function (data) {
+  // With saved recordings on a device without the runtime, the list needs
+  // the runtime download, so opening Practice asks first.
+  application.getExercises(function () { return confirmPracticeDownload("practice"); }).then(function (data) {
     state.exercisesLoaded = true;
     (data && data.items ? data.items : []).forEach(function (ex) {
       state.exercisesById[ex.id] = ex;

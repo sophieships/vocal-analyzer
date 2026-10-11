@@ -193,12 +193,13 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getTargets() {
       return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
     },
-    async getExercises() {
+    async getExercises(confirmDownload) {
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
         const sessions = await ctx.store.listSessions();
         // Without saved recordings the library is the catalog's, so the runtime is not needed.
         if (!sessions.length) return defaults.exercises;
+        if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
         // The library reads only the analysis section; the timeline makes up most of a report.
         return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})));
       }, Infinity) as Contracts['ExerciseLibrary'];

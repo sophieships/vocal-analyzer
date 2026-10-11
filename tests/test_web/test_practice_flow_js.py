@@ -544,6 +544,28 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     assert case["runtimeCalls"] == []
 
 
+def test_saved_recordings_without_the_runtime_ask_before_practice_downloads_it(flow) -> None:
+    """With recordings on the device (a backup import) and no runtime, opening
+    Practice asks before the exercise list downloads the runtime. Start asks
+    the same question, now naming the take. "Not now" builds nothing and
+    leaves free practice; agreeing at Start builds the list from the saved
+    recording and starts the take."""
+    case = flow["saved_recordings_ask_before_practice_downloads_the_runtime"]
+    assert case["opened"] == {
+        "notice": True,
+        "buttons": ["Download and practice", "Not now"],
+        "libraries": [],
+        "exercises": 0,
+    }
+    assert case["startAsked"] == {
+        "notices": 1,
+        "buttons": ["Download and start", "Not now"],
+        "clients": 0,
+    }
+    assert case["declined"] == {"notice": False, "libraries": [], "exercises": 0, "clients": 0}
+    assert case["agreed"] == {"libraries": [1], "exercises": 4, "clients": 1}
+
+
 def test_the_loader_holds_until_targets_settle_and_revisits_skip_it(flow) -> None:
     case = flow["loader_holds_until_targets_settle"]
     holding = case["holding"]
@@ -555,7 +577,9 @@ def test_the_loader_holds_until_targets_settle_and_revisits_skip_it(flow) -> Non
     assert holding["targetText"] == "—"
     revealed = case["revealed"]
     assert (revealed["loaderShown"], revealed["mainShown"], revealed["barShown"]) == (
-        False, True, True,
+        False,
+        True,
+        True,
     )
     assert revealed["targetText"] == "165\u2013255 Hz"
     assert case["revisit"] == {"loaderShown": False, "mainShown": True}
@@ -595,7 +619,9 @@ def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> No
     assert case["recap"]["headline"] == "0:30 practiced"
     assert case["recap"]["recapDelta"].startswith("No pitch band is targeted")
     assert case["record"] == {
-        "target_low": None, "target_high": None, "percent_in_target": None,
+        "target_low": None,
+        "target_high": None,
+        "percent_in_target": None,
         "median_pitch_hz": 200,
     }
 
@@ -633,11 +659,11 @@ def test_the_gauge_picker_persists_through_the_practice_layout(flow) -> None:
     assert case["resonance"]["pressed"] == "true"
     assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
     rings = [
-        [b for b in patch["layout"]["practice"] if b["type"] == "ring"]
-        for patch in case["patches"]
+        [b for b in patch["layout"]["practice"] if b["type"] == "ring"] for patch in case["patches"]
     ]
     assert [ring[0]["fields"] for ring in rings] == [
-        ["formant_dispersion"], ["f0", "formant_dispersion"],
+        ["formant_dispersion"],
+        ["f0", "formant_dispersion"],
     ]
     # The session cells score pitch whichever gauges show: live resonance is
     # not scored against the offline band.
@@ -729,7 +755,11 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
     case = flow["exercise_list_failure_retries_on_revisit"]
     assert case["afterFailure"] == [""]
     assert case["afterRetry"] == [
-        "", "sovte-warmup", "resonance-target", "phrase-read", "carryover-prompt",
+        "",
+        "sovte-warmup",
+        "resonance-target",
+        "phrase-read",
+        "carryover-prompt",
     ]
     assert case["attempts"] == 2, "a loaded list must not be fetched again"
     assert any("free practice only until it loads" in w for w in case["warnings"])
@@ -750,8 +780,10 @@ def test_the_rail_describes_the_selected_exercise(flow) -> None:
     }
     # Only drill and phrase exercises get a live contour strip.
     assert case["contourShown"] == {
-        "sovte-warmup": False, "resonance-target": True,
-        "carryover-prompt": False, "phrase-read": True,
+        "sovte-warmup": False,
+        "resonance-target": True,
+        "carryover-prompt": False,
+        "phrase-read": True,
     }
 
 

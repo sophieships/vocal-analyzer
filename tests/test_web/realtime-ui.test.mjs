@@ -319,7 +319,7 @@ async function dashboardHarness(exercise) {
     }; } },
   };
   vm.runInNewContext(await moduleCode('web/app/realtime-dashboard.ts', {
-    './application/bootstrap': 'export const application = globalThis.__application;',
+    './application/bootstrap': 'export const application = globalThis.__application; export const applicationMode = "http"; export const device = null;',
     './studio/app': 'export const app = globalThis.__app;',
     './realtime-client': 'export const realtimeClient = globalThis.__client;',
   }), sandbox);
