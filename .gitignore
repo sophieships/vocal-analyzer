@@ -39,9 +39,6 @@ htmlcov/
 # Generated verification timing records (NDJSON and pytest sidecars).
 .timings/
 
-# uv
-.python-version
-
 # Scratch
 tmp/
 
