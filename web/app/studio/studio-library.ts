@@ -1,4 +1,4 @@
-import {application} from '../application/bootstrap';
+import {application, device} from '../application/bootstrap';
 import type {SessionSummary} from '../application/generated';
 import {el} from '../dom-helpers';
 import * as F from '../recordings-format';
@@ -270,7 +270,14 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     }));
   }
 
+  // Overlapping refreshes (a save in this tab, a change in another tab, a
+  // return to Studio) can answer out of order, so only the latest call's
+  // answer is applied; an older one could drop a new session or bring back a
+  // deleted row.
+  var refreshes = 0;
+
   function refresh() {
+    var call = ++refreshes;
     return application.listSessions()
       .then(async function (data) {
         while (data.next_cursor) {
@@ -280,6 +287,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         return data;
       })
       .then(function (data) {
+        if (call !== refreshes) return;
         state.sessions = (data && data.items) || [];
         state.errored = (data.errored || []) as unknown as ErroredSession[];
         state.loaded = true;
@@ -287,6 +295,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         render();
       })
       .catch(function (err) {
+        if (call !== refreshes) return;
         // Keep whatever the rail already shows — a transient failure must not
         // blank a loaded library out from under the user. With nothing loaded
         // yet, render() shows the error + Retry instead of a false empty state.
@@ -372,6 +381,15 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       state.onRetry = callbacks && callbacks.onRetry;
       render();
       refresh();
+      // In the browser build every tab shares one store, so a session saved,
+      // imported or deleted in any tab reloads the rail.
+      if (device) {
+        device().then(function (operations) {
+          operations.watchSessions(function () { void refresh(); });
+        }, function () {
+          // Without storage the rail's own load fails and shows its error.
+        });
+      }
     },
     refresh: refresh,
     removeLocal: removeLocal,

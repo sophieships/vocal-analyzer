@@ -1,6 +1,6 @@
 // Two tabs of the application share one store and one runtime package. While one tab analyzes
 // with the runtime, the other cannot remove it (packages/README.md); the saved session is then
-// listed in both tabs.
+// listed in both tabs without a reload.
 import { expect, test } from '@playwright/test';
 import { packageUnused } from '../releases.mjs';
 import { SPEECH_WAV, analyze, libraryRows, openSettings, repeatedSpeech, runtimePackage, upload } from './studio.mjs';
@@ -21,11 +21,11 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(false);
   await runtime.getByRole('button', { name: 'Remove package' }).click();
   await expect(runtime.getByRole('status')).toHaveText(/^This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab\./);
+  // The other tab shows Studio while the analysis runs, and lists the session when it is saved.
+  await other.evaluate(() => { location.hash = '#analyze'; });
+  await expect(libraryRows(other)).toHaveCount(1);
   await expect(libraryRows(analyzing)).toHaveCount(2, { timeout: 240_000 });
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(true);
-  // Studio reads its library when the page loads.
-  await other.reload();
-  await other.evaluate(() => { location.hash = '#analyze'; });
   await expect(libraryRows(other)).toHaveCount(2);
   await expect(libraryRows(other).filter({ hasText: 'repeated-speech.wav' })).toContainText(/median \d+ Hz/);
 });
