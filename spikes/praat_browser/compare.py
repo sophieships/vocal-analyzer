@@ -1,10 +1,12 @@
 """Compare native and browser reports and write the browser release gate result.
 
-Aggregate metrics use the repository's existing tolerances. Displayed metrics,
-missingness, evidence, summaries, warnings, settings and method versions must match
-exactly, and the native oracle must run on the reference architecture declared in
-``web/browser-runtime/runtime.lock.json``. Both runs must use the same prepared
-site, and its runtime application must be built from the harness commit.
+Aggregate metrics use the repository's existing tolerances, and frame timestamps and
+track values use ``TRACK_TOLERANCES``. Displayed metrics, missingness (including the
+voicing pattern of the pitch and formant tracks), evidence, summaries, warnings,
+settings and method versions must match exactly, and the native oracle must run on
+the reference architecture declared in ``web/browser-runtime/runtime.lock.json``.
+Both runs must use the same prepared site, and its runtime application must be built
+from the harness commit.
 """
 
 import json
@@ -26,32 +28,47 @@ EXACT_FIELDS = (
 )
 
 
+# Every native/browser delta in the reference-architecture evidence was 0, so frame
+# timestamps must agree within 1e-9 s and every value column (F0 Hz; F1-F3 Hz; dB;
+# peak amplitude) within 1e-9 of its magnitude. Waveform samples have no timestamp.
+TRACK_TOLERANCES = {
+    "pitch_contour": {"timestamp_seconds": 1e-9, "values_relative": 1e-9},
+    "formant_tracks": {"timestamp_seconds": 1e-9, "values_relative": 1e-9},
+    "intensity_contour": {"timestamp_seconds": 1e-9, "values_relative": 1e-9},
+    "waveform_samples": {"timestamp_seconds": None, "values_relative": 1e-9},
+}
+
+
 def compare_tracks(a, b):
     tracks = {}
-    for key in ["pitch_contour", "formant_tracks", "intensity_contour", "waveform_samples"]:
+    for key, tolerance in TRACK_TOLERANCES.items():
         x, y = a["timeline"][key], b["timeline"][key]
-        differences, time_differences, value_differences, missingness = [], [], [], 0
+        time_differences, value_differences, missingness = [], [], 0
+        timestamps_outside, values_outside = 0, 0
         for left, right in zip(x, y, strict=True) if len(x) == len(y) else ():
-            pairs = zip(left, right, strict=True) if isinstance(left, list) else [(left, right)]
-            for column, (v1, v2) in enumerate(pairs):
+            if tolerance["timestamp_seconds"] is None:
+                values = [(left, right)]
+            else:
+                delta = abs(left[0] - right[0])
+                time_differences.append(delta)
+                timestamps_outside += delta > tolerance["timestamp_seconds"]
+                values = zip(left[1:], right[1:], strict=True)
+            for v1, v2 in values:
                 if v1 is None or v2 is None:
                     missingness += v1 != v2
-                elif isinstance(v1, (float, int)):
-                    delta = abs(v1 - v2)
-                    differences.append(delta)
-                    target = (
-                        time_differences
-                        if isinstance(left, list) and column == 0
-                        else value_differences
-                    )
-                    target.append(delta)
+                    continue
+                delta = abs(v1 - v2)
+                value_differences.append(delta)
+                values_outside += delta > tolerance["values_relative"] * max(abs(v1), abs(v2))
         tracks[key] = {
             "native_count": len(x),
             "browser_count": len(y),
-            "max_absolute_delta": max(differences, default=0),
+            "max_absolute_delta": max(time_differences + value_differences, default=0),
             "max_timestamp_delta_seconds": max(time_differences, default=0),
             "max_measurement_delta": max(value_differences, default=0),
             "missingness_mismatches": missingness,
+            "timestamps_outside_tolerance": timestamps_outside,
+            "values_outside_tolerance": values_outside,
         }
     return tracks
 
@@ -95,8 +112,13 @@ def report_failures(fixture, result):
     for track, comparison in result["tracks"].items():
         if comparison["native_count"] != comparison["browser_count"]:
             failures.append(f"{fixture}: {track} frame counts differ")
-        elif comparison["missingness_mismatches"]:
+            continue
+        if comparison["missingness_mismatches"]:
             failures.append(f"{fixture}: {track} missingness differs")
+        if comparison["timestamps_outside_tolerance"]:
+            failures.append(f"{fixture}: {track} timestamps differ")
+        if comparison["values_outside_tolerance"]:
+            failures.append(f"{fixture}: {track} values exceed tolerance")
     failures.extend(f"{fixture}: {field} failed" for field in EXACT_FIELDS if not result[field])
     return failures
 

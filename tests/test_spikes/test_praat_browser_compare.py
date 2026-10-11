@@ -171,6 +171,55 @@ def test_track_missingness_mismatch_fails() -> None:
     assert gate["failures"] == ["speech.wav: formant_tracks missingness differs"]
 
 
+@pytest.mark.parametrize(
+    ("track", "frame", "column", "value"),
+    [
+        ("pitch_contour", 0, 1, 200.001),
+        ("formant_tracks", 0, 2, 1500.01),
+        ("intensity_contour", 0, 1, 60.0001),
+        ("waveform_samples", 1, None, -0.11),
+    ],
+)
+def test_finite_track_value_past_tolerance_fails(
+    track: str, frame: int, column: int | None, value: float
+) -> None:
+    native, browser = suites()
+    timeline = browser_report(browser)["timeline"]
+    if column is None:
+        timeline[track][frame] = value
+    else:
+        timeline[track][frame][column] = value
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [f"speech.wav: {track} values exceed tolerance"]
+
+
+def test_frame_timestamp_shift_fails() -> None:
+    native, browser = suites()
+    browser_report(browser)["timeline"]["intensity_contour"][0][0] = 0.0100001
+
+    result = compare.compare(native, browser, "x86_64")
+
+    assert result["gate"]["failures"] == ["speech.wav: intensity_contour timestamps differ"]
+    tracks = result["fixtures"]["speech.wav"]["tracks"]
+    assert tracks["intensity_contour"]["max_timestamp_delta_seconds"] == pytest.approx(1e-7)
+
+
+def test_track_deltas_within_tolerance_pass_and_are_recorded() -> None:
+    native, browser = suites()
+    timeline = browser_report(browser)["timeline"]
+    timeline["formant_tracks"][0][1] = 500.0000001
+    timeline["pitch_contour"][1][0] = 0.0200000000005
+
+    result = compare.compare(native, browser, "x86_64")
+
+    assert result["gate"]["passed"] is True
+    tracks = result["fixtures"]["speech.wav"]["tracks"]
+    assert tracks["formant_tracks"]["max_measurement_delta"] == pytest.approx(1e-7)
+    assert tracks["pitch_contour"]["max_timestamp_delta_seconds"] == pytest.approx(5e-13, rel=1e-3)
+
+
 def test_track_frame_count_mismatch_fails_without_raising() -> None:
     native, browser = suites()
     browser_report(browser)["timeline"]["intensity_contour"].append([0.02, 61.0])
