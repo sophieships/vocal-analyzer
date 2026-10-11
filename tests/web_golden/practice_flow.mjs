@@ -1749,7 +1749,9 @@ const CASES = {
       bodies: { sessions: { ...sessions, targets: { pitch: sessions.targets.pitch } } },
       ops: { getCapabilities: synthesisCapabilities, synthesizeSketch: () => new Promise(() => {}) },
     });
-    const missingBand = { ...sketchView(bandless), requests: bandless.callsOf("synthesizeSketch").length };
+    const missingBand = { shown: shown(bandless.ui.sketchBlock), requests: bandless.callsOf("synthesizeSketch").length };
+    await bandless.click(bandless.ui.transportBtn);
+    const missingBandDuringTake = shown(bandless.ui.sketchBlock);
 
     // The server answers synthesis_unavailable when the renderer is missing
     // although the capability said otherwise; the block goes away.
@@ -1760,25 +1762,41 @@ const CASES = {
     const beforeRefusal = shown(refused.ui.sketchBlock);
     reply.reject(new refused.M.ApplicationError("synthesis_unavailable", "klattwerk is unavailable", 503));
     await drain();
+    const afterRefusal = shown(refused.ui.sketchBlock);
+    // /config still lists the renderer on the next visit; the refusal holds.
+    await refused.navigate("home");
+    await refused.navigate("practice");
+    await drain();
     return {
-      withoutSynthesis, missingBand, beforeRefusal,
-      afterRefusal: shown(refused.ui.sketchBlock), refusalWarnings: warnLogs(refused),
+      withoutSynthesis, missingBand, missingBandDuringTake, beforeRefusal, afterRefusal,
+      afterRevisit: { shown: shown(refused.ui.sketchBlock), requests: refused.callsOf("synthesizeSketch").length },
+      refusalWarnings: warnLogs(refused),
     };
   },
 
   async hear_the_target_reports_a_failed_render_once() {
+    const released = [];
     let renders = 0;
     const ctx = await boot({ ops: {
       getCapabilities: synthesisCapabilities,
+      // "ah" renders; every later request fails.
       synthesizeSketch: () => {
         renders += 1;
-        return Promise.reject(new Error("render failed"));
+        return renders === 1
+          ? Promise.resolve(sketchResult("blob:ah", released))
+          : Promise.reject(new Error("render failed"));
       },
     } });
     await drain();
-    const afterFailure = { renders, note: text(ctx.ui.sketchNote), playerShown: shown(ctx.ui.sketchAudio) };
+    playing(ctx.ui.sketchAudio);
+    await ctx.click(ctx.ui.sketchButtons.i);
+    await drain();
+    const afterFailure = {
+      renders, note: text(ctx.ui.sketchNote), playerShown: shown(ctx.ui.sketchAudio),
+      src: ctx.ui.sketchAudio.getAttribute("src"), paused: ctx.ui.sketchAudio.paused, released: [...released],
+    };
     // Picking a vowel asks again.
-    await ctx.click(ctx.ui.sketchButtons.a);
+    await ctx.click(ctx.ui.sketchButtons.i);
     await drain();
     return { afterFailure, rendersAfterPick: renders };
   },

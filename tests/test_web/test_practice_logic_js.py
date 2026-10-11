@@ -524,8 +524,9 @@ assert.strictEqual(q(40, 10, 0.06).kind, 'clipping', 'clipping is named before t
 assert.strictEqual(q(0, 0, 0).kind, 'fine', 'a zero-length take has no share to judge');
 
 // targetSketchRequest: the "Hear the target" request needs the synthesizer,
-// no take in progress, and both bands; the synthesizer is checked first so
-// an install without it never shows the block.
+// both bands, and no take in progress. The two reasons that hide the block
+// (no synthesizer, a missing band) come before a take in progress, so a take
+// never reveals a block that is otherwise hidden.
 const pitchBand = { low: 165, high: 255 };
 const resBand = { low: 1175, high: 1300 };
 const sketch = (over) => L.targetSketchRequest({ pitchTarget: pitchBand, resonanceTarget: resBand,
@@ -537,7 +538,7 @@ assert.deepStrictEqual(sketch({ resonanceTarget: null }),
   { request: null, reason: 'missing_band' });
 assert.deepStrictEqual(sketch({ takeActive: true }), { request: null, reason: 'take_active' });
 assert.deepStrictEqual(sketch({ takeActive: true, pitchTarget: null }),
-  { request: null, reason: 'take_active' }, 'a take in progress is named before a missing band');
+  { request: null, reason: 'missing_band' }, 'a missing band is named before a take in progress');
 assert.deepStrictEqual(
   sketch({ synthesisAvailable: false, takeActive: true, resonanceTarget: null }),
   { request: null, reason: 'unavailable' });

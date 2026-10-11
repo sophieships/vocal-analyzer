@@ -196,8 +196,8 @@ export type TargetSketchRequest =
 export function targetSketchRequest(o: { pitchTarget: Band | null; resonanceTarget: Band | null;
   vowel: TargetVowel; synthesisAvailable: boolean; takeActive: boolean }): TargetSketchRequest {
   if (!o.synthesisAvailable) return { request: null, reason: "unavailable" };
-  if (o.takeActive) return { request: null, reason: "take_active" };
   if (!o.pitchTarget || !o.resonanceTarget) return { request: null, reason: "missing_band" };
+  if (o.takeActive) return { request: null, reason: "take_active" };
   return { request: { kind: "target", vowel: o.vowel }, reason: null };
 }
 

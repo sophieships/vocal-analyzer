@@ -16,7 +16,7 @@ Choose **Free practice** or an exercise at the top of the page, press **Start**,
 
 ## Hear the target
 
-In the installed app with the optional speech synthesizer, the panel beside the gauges has **Hear the target**. Choose **ah**, **ee** or **oo** and play a short synthetic vowel at the middle of your pitch target band, with the resonance at the middle of your resonance target band. It is a sketch of your target bands, not a voice to imitate exactly. It needs both bands, so with **Tracking only (no target)** it reads **Set both targets to hear them**. It can't play during a take, so it never sounds into the microphone: from **Start** until the take has ended, it reads **Stop the take first**. The browser version doesn't have it.
+In the installed app with the optional speech synthesizer, the panel beside the gauges has **Hear the target**. Choose **ah**, **ee** or **oo** and play a short synthetic vowel at the middle of your pitch target band, with the resonance at the middle of your resonance target band. It is a sketch of your target bands, not a voice to imitate exactly. It needs both bands, so it doesn't appear with **Tracking only (no target)**. It can't play during a take, so it never sounds into the microphone: from **Start** until the take has ended, it reads **Stop the take first**. The browser version doesn't have it.
 
 ## The exercises
 

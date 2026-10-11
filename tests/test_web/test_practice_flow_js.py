@@ -1021,28 +1021,32 @@ def test_hear_the_target_drops_a_render_that_lands_during_a_take(flow) -> None:
 
 
 def test_hear_the_target_reports_a_failed_render_without_retrying_it(flow) -> None:
-    """A render that fails is reported once and not requested again on its
-    own; picking a vowel asks again."""
+    """With "ah" loaded and playing, picking "ee" stops and releases the "ah"
+    audio before the render replies, so a failed "ee" render leaves nothing
+    to play. The failure is reported once and not requested again on its own;
+    picking a vowel asks again."""
     case = flow["hear_the_target_reports_a_failed_render_once"]
     assert case["afterFailure"] == {
-        "renders": 1,
-        "note": "Couldn't render the target sound.",
+        "renders": 2,
+        "note": "Couldn't render the target sound",
         "playerShown": True,
+        "src": None,
+        "paused": True,
+        "released": ["blob:ah"],
     }
-    assert case["rendersAfterPick"] == 2
+    assert case["rendersAfterPick"] == 3
 
 
 def test_hear_the_target_is_absent_without_synthesis_and_waits_for_both_bands(flow) -> None:
-    """Without the synthesizer the block is absent and nothing is rendered;
-    the same happens when the server reports the renderer missing. With only
-    a pitch band, the block asks for both targets and renders nothing."""
+    """Without the synthesizer the block is absent and nothing is rendered.
+    With only a pitch band it is absent too, also during a take. When the
+    server reports the renderer missing, the block goes away and stays away
+    on the next visit although /config still lists the renderer."""
     case = flow["hear_the_target_without_synthesis_or_a_band"]
     assert case["withoutSynthesis"] == {"shown": False, "requests": 0}
-    missing = case["missingBand"]
-    assert missing["shown"] is True
-    assert missing["vowels"] == _vowels(pressed="ah", disabled=True)
-    assert (missing["playerShown"], missing["note"]) == (False, "Set both targets to hear them")
-    assert missing["requests"] == 0
+    assert case["missingBand"] == {"shown": False, "requests": 0}
+    assert case["missingBandDuringTake"] is False
     assert case["beforeRefusal"] is True
     assert case["afterRefusal"] is False
+    assert case["afterRevisit"] == {"shown": False, "requests": 1}
     assert case["refusalWarnings"] == []

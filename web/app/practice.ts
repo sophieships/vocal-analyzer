@@ -242,6 +242,9 @@ var targetSketch = {
   artifact: null as AudioArtifact | null,
   // The key whose render failed; it is not requested again until a vowel is picked.
   failedKey: null as string | null,
+  // The server refused to synthesize although /config listed the renderer;
+  // the block stays hidden for the life of the page.
+  refused: false,
 };
 
 // The scoring bands in effect right now: the take's frozen pair while a take
@@ -1792,9 +1795,9 @@ function renderTargetSketch() {
   if (!ui.sketchBlock) return;
   var view = L.targetSketchRequest({
     pitchTarget: state.target, resonanceTarget: state.resonanceTarget, vowel: targetSketch.vowel,
-    synthesisAvailable: targetSketch.available, takeActive: takeActive(),
+    synthesisAvailable: targetSketch.available && !targetSketch.refused, takeActive: takeActive(),
   });
-  ui.sketchBlock.style.display = view.reason === "unavailable" ? "none" : "";
+  ui.sketchBlock.style.display = view.reason === "unavailable" || view.reason === "missing_band" ? "none" : "";
   L.TARGET_VOWELS.forEach(function (choice) {
     var btn = ui.sketchButtons[choice.vowel];
     var on = choice.vowel === targetSketch.vowel;
@@ -1804,8 +1807,7 @@ function renderTargetSketch() {
   });
   ui.sketchAudio.style.display = view.request ? "" : "none";
   ui.sketchNote.textContent = view.reason === "take_active" ? "Stop the take first"
-    : view.reason === "missing_band" ? "Set both targets to hear them"
-    : targetSketch.failedKey ? "Couldn't render the target sound." : "";
+    : targetSketch.failedKey ? "Couldn't render the target sound" : "";
   if (!view.request) {
     if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
     targetSketch.generation += 1;
@@ -1821,13 +1823,15 @@ function renderTargetSketch() {
   targetSketch.pendingKey = key;
   targetSketch.failedKey = null;
   ui.sketchNote.textContent = "";
+  // The loaded audio is for another vowel or older bands; never leave it playable.
+  if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
+  releaseTargetSketch();
   application.synthesizeSketch(view.request).then(function (sketch) {
     if (generation !== targetSketch.generation) {
       sketch.audio.release();
       return;
     }
     targetSketch.pendingKey = null;
-    releaseTargetSketch();
     targetSketch.artifact = sketch.audio;
     targetSketch.loadedKey = key;
     ui.sketchAudio.setAttribute("src", sketch.audio.url);
@@ -1835,7 +1839,7 @@ function renderTargetSketch() {
     if (generation !== targetSketch.generation) return;
     targetSketch.pendingKey = null;
     if (err instanceof ApplicationError && SYNTHESIS_MISSING.indexOf(err.code) !== -1) {
-      targetSketch.available = false;
+      targetSketch.refused = true;
     } else {
       console.warn("Practice could not render the target sketch", err);
       targetSketch.failedKey = key;
