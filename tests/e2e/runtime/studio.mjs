@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from '../release-fixture.mjs';
-import { agreeToRuntimeDownload } from '../releases.mjs';
+import { agreeToRuntimeDownload, startPracticeTake } from '../releases.mjs';
 
 // CMU Arctic SLT utterance a0001, and the same recording as stereo 44.1 kHz MP3 (spikes/fixtures/README.md).
 export const SPEECH_WAV = resolve(ROOT, 'spikes/fixtures/cmu-slt-a0001.wav');
@@ -82,3 +82,36 @@ export async function expectPlayback(page) {
   await expect.poll(() => page.evaluate(() => Math.max(0, ...window.playedMedia.map(media => media.error ? 0 : media.currentTime)))).toBeGreaterThan(1);
   await expect(page.locator('#time-display')).toHaveText(/^00:0[1-9] \/ 00:03$/);
 }
+
+// Records a Practice take of three seconds from the fake microphone, saves it and waits until its
+// full analysis is ready. Needs a browser with a fake microphone.
+export async function savePracticeTake(page) {
+  await startPracticeTake(page);
+  await expect(page.getByText('Listening…')).toBeVisible();
+  // A take shorter than one second of audio is not kept; wait for three seconds of it. The hidden
+  // Studio view can show a matching duration of an analyzed recording, so only shown text counts.
+  await expect(page.getByText(/^0:0[3-9]$/).filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  const recap = page.locator('[data-block="summary"]');
+  await expect(recap.getByText('Take recap')).toBeVisible();
+  await recap.getByRole('button', { name: 'Save and analyze' }).click();
+  await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
+}
+
+// The practice log's row of the one saved free-practice take on Home, once Home lists exactly one.
+export async function practiceLogRow(page) {
+  await page.evaluate(() => { location.hash = '#home'; });
+  const recordings = page.locator('[data-block="recordings"]');
+  await expect(recordings.getByRole('button', { name: 'Delete Free practice' })).toHaveCount(1);
+  // The innermost element holding the take's name and its Delete button is its row.
+  return recordings.locator('div').filter({ hasText: 'Free practice', has: page.getByRole('button', { name: 'Delete Free practice' }) }).last();
+}
+
+// The names of the recording files in the application's directory of the origin private file
+// system (web/app/storage/README.md).
+export const recordingFiles = page => page.evaluate(async () => {
+  const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer');
+  const names = [];
+  for await (const name of directory.keys()) names.push(name);
+  return names;
+});
