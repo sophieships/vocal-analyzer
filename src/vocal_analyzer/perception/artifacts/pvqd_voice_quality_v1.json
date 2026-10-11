@@ -2,6 +2,11 @@
   "evidence_status": "externally_validated",
   "feature_schema_version": "perception-feature-vector-v1",
   "file_count": 296,
+  "method_versions": {
+    "corrected_h1_h2_db": "1",
+    "h1_a3_db": "1",
+    "residual_h1_db": "1"
+  },
   "model": {
     "alpha": 1.0,
     "coefficients": [
