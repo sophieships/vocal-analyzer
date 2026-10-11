@@ -69,6 +69,7 @@ Thumbs.db
 # Docker meta itself
 Dockerfile
 compose.yml
+compose.ci.yml
 docker-compose.yml
 .dockerignore
 

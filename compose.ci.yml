@@ -1,0 +1,9 @@
+# CI overlay for compose.yml. Both fleet runners share one Docker daemon, so the
+# container name, image tag and host port come from the per-run project instead
+# of the fixed values a local install uses.
+services:
+  vocal-analyzer:
+    container_name: !reset null
+    image: !reset null
+    ports: !override
+      - "127.0.0.1::8642"
