@@ -760,6 +760,23 @@ const CASES = {
     return { after, deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
   },
 
+  // Take recovery in another tab skips a held take whose recap holds its lock.
+  async recap_holds_a_lock_on_its_held_take() {
+    const ctx = await boot();
+    const held = new Set();
+    Object.defineProperty(ctx.window.navigator, "locks", { configurable: true, value: {
+      async request(name, _options, callback) {
+        held.add(name);
+        try { return await callback({ name }); } finally { held.delete(name); }
+      },
+    } });
+    await ctx.takeToRecap({ jobId: "job-1" });
+    const firstRecap = [...held];
+    await ctx.click(ctx.ui.discardBtn);
+    await ctx.takeToRecap({ jobId: "job-2" });
+    return { firstRecap, secondRecap: [...held] };
+  },
+
   async discard_delete_failure_is_logged() {
     const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
     await ctx.takeToRecap({ jobId: "job-1" });
