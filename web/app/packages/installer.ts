@@ -262,13 +262,24 @@ export class PackageInstaller {
       const existing = await reuse();
       if (existing) return existing;
       const name = packageCache(id);
-      await this.environment.caches.delete(name);
+      const local = new URL('manifest.json', packageBase(id, this.environment.origin)).href;
+      // Records which manifest a partial download belongs to. A query keeps the key apart from
+      // asset paths, which cannot contain '?'.
+      const partial = `${local}?installing`;
+      if (!(await this.resumable(name, local, partial, manifestBytes))) await this.environment.caches.delete(name);
       try {
-        const estimate = await this.environment.estimate();
-        if (estimate.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < totalBytes) throw new DOMException('Not enough browser storage for this package', 'QuotaExceededError');
         const cache = await this.environment.caches.open(name);
-        const local = new URL('manifest.json', packageBase(id, this.environment.origin)).href;
+        await cache.put(partial, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
+        const missing: Asset[] = [];
         for (const asset of assets) {
+          const stored = await cache.match(new URL(asset.path, local));
+          const intact = stored !== undefined && await verifyAsset(new Uint8Array(await stored.arrayBuffer()), asset).then(() => true, () => false);
+          if (intact) receivedBytes += asset.size_bytes;
+          else missing.push(asset);
+        }
+        const estimate = await this.environment.estimate();
+        if (estimate.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < sizeOf(missing)) throw new DOMException('Not enough browser storage for this package', 'QuotaExceededError');
+        for (const asset of missing) {
           options.signal?.throwIfAborted();
           publish('downloading', { asset: asset.path });
           const data = await fetchVerifiedAsset(remote, asset, { signal: options.signal,
@@ -280,6 +291,7 @@ export class PackageInstaller {
         }
         options.signal?.throwIfAborted();
         await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
+        await cache.delete(partial);
         const installed = { id, manifestUrl: local, manifest, manifestSha256: await sha256Hex(manifestBytes) };
         // Every asset was verified before it was stored.
         this.changed(id);
@@ -287,12 +299,27 @@ export class PackageInstaller {
         publish('installed');
         return installed;
       } catch (error) {
-        await this.environment.caches.delete(name);
+        // A failed download keeps the verified assets for a retry; a cancel or a full storage
+        // quota gives the space back.
+        const cancelled = options.signal?.aborted ?? false;
+        if (cancelled || (error instanceof DOMException && error.name === 'QuotaExceededError')) await this.environment.caches.delete(name);
         this.changed(id);
-        publish(options.signal?.aborted ? 'cancelled' : 'failed', { error: String(error) });
+        publish(cancelled ? 'cancelled' : 'failed', { error: String(error) });
         throw error;
       }
     });
+  }
+
+  /**
+   * Whether the package cache holds an unfinished download of these manifest bytes. A
+   * finished installation reaches here only when it is damaged or has another manifest.
+   */
+  private async resumable(name: string, local: string, partial: string, manifestBytes: Uint8Array): Promise<boolean> {
+    if (!(await this.environment.caches.has(name))) return false;
+    const cache = await this.environment.caches.open(name);
+    if (await cache.match(local)) return false;
+    const stored = await cache.match(partial);
+    return stored !== undefined && sameBytes(new Uint8Array(await stored.arrayBuffer()), manifestBytes);
   }
 
   async acquire(id: string): Promise<PackageLease> {
