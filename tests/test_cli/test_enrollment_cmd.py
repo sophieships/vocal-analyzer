@@ -74,6 +74,12 @@ def test_enroll_reference_happy_path(
     assert data["name"] == "my_target"
     assert data["embedding_model_name"] == "wespeaker_voxceleb_resnet34"
     assert data["embedding_model_version"] == "LM"
+    assert data["artifact_sha256"] == (
+        "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+    )
+    assert data["preprocessing_id"] == (
+        "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+    )
     assert len(data["embedding"]) == 256
     # source_sha256 must be the actual SHA256 of the on-disk audio bytes,
     # not a truncated or constant value — this is the provenance trail.

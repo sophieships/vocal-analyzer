@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
@@ -23,6 +24,8 @@ def _save_default(directory: Path, **overrides) -> Path:
         embedding=(0.1, 0.2, 0.3),
         embedding_model_name="wespeaker_voxceleb_resnet34",
         embedding_model_version="LM",
+        artifact_sha256="a" * 64,
+        preprocessing_id="b" * 64,
         source_path="/recordings/target.wav",
         source_sha256="abc123",
         directory=directory,
@@ -42,9 +45,46 @@ def test_save_and_load_round_trip(tmp_path: Path) -> None:
     assert loaded.embedding_model_version == "LM"
     assert loaded.source_path == "/recordings/target.wav"
     assert loaded.source_sha256 == "abc123"
+    assert loaded.artifact_sha256 == "a" * 64
+    assert loaded.preprocessing_id == "b" * 64
     assert loaded.created_at  # non-empty ISO 8601 string
     # Enrollments carry raw speaker embeddings — private like session sidecars.
     assert (tmp_path / "my_target.json").stat().st_mode & 0o077 == 0
+
+
+def test_enrollment_written_before_identity_fields_loads_as_legacy(tmp_path: Path) -> None:
+    (tmp_path / "old.json").write_text(
+        json.dumps(
+            {
+                "name": "old",
+                "embedding": [0.6, 0.8],
+                "embedding_model_name": "wespeaker_voxceleb_resnet34",
+                "embedding_model_version": "LM",
+                "source_path": "/p",
+                "source_sha256": "sha",
+                "created_at": "2026-04-18T12:00:00+00:00",
+            }
+        )
+    )
+
+    loaded = load_enrollment("old", directory=tmp_path)
+
+    assert loaded.artifact_sha256 is None
+    assert loaded.preprocessing_id is None
+
+
+def test_enrollment_rejects_half_an_identity() -> None:
+    with pytest.raises(ValueError, match="set together"):
+        Enrollment(
+            name="x",
+            embedding=(0.1, 0.2),
+            embedding_model_name="m",
+            embedding_model_version="v",
+            source_path="/p",
+            source_sha256="sha",
+            created_at="2026-04-18T12:00:00+00:00",
+            artifact_sha256="a" * 64,
+        )
 
 
 def test_save_enrollment_sanitises_name(tmp_path: Path) -> None:

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.engine.neural import manifest as manifest_module
 from vocal_analyzer.engine.neural.manifest import (
+    WESPEAKER_PREPROCESSING_ID,
     NeuralModelManifest,
     compute_sha256,
 )
@@ -74,3 +77,16 @@ def test_compute_sha256_matches_hashlib(tmp_path):
     expected = hashlib.sha256(payload).hexdigest()
 
     assert compute_sha256(path) == expected
+
+
+def test_preprocessing_id_names_the_current_fbank_source():
+    """A features.py edit without a new preprocessing identity would let
+    embeddings from two front-ends share a cohort (docs/neural/wespeaker.md)."""
+    features = Path(manifest_module.__file__).with_name("features.py")
+    recipe = (
+        "praat-resample-16000-precision50-if-higher;mono-mean-float64;"
+        f"fbank-source:{hashlib.sha256(features.read_bytes()).hexdigest()};"
+        "batch-float32;embedding-l2-float32"
+    )
+
+    assert hashlib.sha256(recipe.encode()).hexdigest() == WESPEAKER_PREPROCESSING_ID
