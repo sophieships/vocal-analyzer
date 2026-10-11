@@ -150,6 +150,7 @@ CODE_REFERENCE_NOT_FOUND = "reference_not_found"
 CODE_INVALID_NAME = "invalid_name"
 CODE_CONFIG_VALIDATION = "config_validation"
 CODE_PREFERENCES_VALIDATION = "preferences_validation"
+CODE_PREFERENCES_CONFLICT = "preferences_conflict"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
 CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"

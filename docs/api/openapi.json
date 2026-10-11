@@ -2684,7 +2684,7 @@
     },
     "/api/v1/preferences": {
       "get": {
-        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.ts store fetches this once on boot and caches it.",
+        "description": "Return the user's structured web preferences (the redesign's store).\n\nTarget-band overrides, per-surface layout descriptors, and display prefs.\nThe frontend prefs.ts store fetches this once on boot and caches it. The\n``ETag`` header identifies this version for a conditional PATCH.",
         "operationId": "get_preferences_api_v1_preferences_get",
         "responses": {
           "200": {
@@ -2699,8 +2699,26 @@
         "summary": "Get Preferences"
       },
       "patch": {
-        "description": "Apply a partial update to the preferences document.\n\nOmitted sections are left untouched; a ``target_overrides`` metric mapped\nto ``null`` clears that override. Domain validation (low < high, known\ndisplay vocab) raises 422; layout catalog-legality is validated separately\n(added with the UI catalog).",
+        "description": "Apply a partial update to the preferences document.\n\nOmitted sections are left untouched; a ``target_overrides`` metric mapped\nto ``null`` clears that override. Domain validation (low < high, known\ndisplay vocab) raises 422; layout catalog-legality is validated separately\n(added with the UI catalog). With ``If-Match``, the update applies only\nwhen the stored preferences still have that ``ETag``, and returns\n409 ``preferences_conflict`` otherwise; without it the update always merges.",
         "operationId": "update_preferences_api_v1_preferences_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

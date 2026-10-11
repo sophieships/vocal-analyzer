@@ -16,6 +16,7 @@ hand-edit can never brick the web UI.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -412,6 +413,20 @@ def load_preferences(path: Path | None = None) -> Preferences:
     return preferences_from_dict(data)
 
 
+def preferences_etag(prefs: Preferences) -> str:
+    """Return the HTTP entity tag of ``prefs``: a quoted SHA-256 of its canonical JSON.
+
+    A content hash keeps ``preferences.json`` free of a revision field, so files
+    written by older builds or edited by hand still get a tag.
+    """
+    canonical = json.dumps(prefs.to_dict(), sort_keys=True, separators=(",", ":"))
+    return '"' + hashlib.sha256(canonical.encode("utf-8")).hexdigest() + '"'
+
+
+class PreferencesConflictError(Exception):
+    """A conditional write named an entity tag that no longer matches the stored preferences."""
+
+
 def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
     """Persist preferences as pretty JSON, creating parent dirs as needed."""
     prefs_path = path or get_preferences_path()
@@ -513,12 +528,20 @@ def persist_preferences_patch(
     layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
     display: DisplayPrefs | Mapping[str, str] | None = None,
     surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
+    if_match: str | None = None,
     path: Path | None = None,
 ) -> Preferences:
-    """Lock-guarded read → merge → save of a partial preferences update."""
+    """Lock-guarded read → merge → save of a partial preferences update.
+
+    With ``if_match``, the write happens only when the stored preferences still
+    have that entity tag (``preferences_etag``); otherwise it raises
+    ``PreferencesConflictError`` and leaves the file unchanged.
+    """
     prefs_path = path or get_preferences_path()
     with locked_file(prefs_path):
         current = load_preferences(prefs_path)
+        if if_match is not None and preferences_etag(current) != if_match:
+            raise PreferencesConflictError
         updated = apply_patch(
             current,
             target_overrides=target_overrides,
@@ -534,12 +557,14 @@ __all__ = [
     "DisplayPrefs",
     "LayoutBlock",
     "Preferences",
+    "PreferencesConflictError",
     "SurfaceDisplayPrefs",
     "TargetOverride",
     "apply_patch",
     "get_preferences_path",
     "load_preferences",
     "persist_preferences_patch",
+    "preferences_etag",
     "preferences_from_dict",
     "save_preferences",
 ]

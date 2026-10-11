@@ -4699,6 +4699,73 @@ def test_get_preferences_keeps_complete_display_wire_shape(client, tmp_path, mon
     }
 
 
+def test_patch_preferences_rejects_a_stale_entity_tag(client, tmp_path, monkeypatch):
+    """Two tabs read the same preferences; the first PATCH wins and the second,
+    still holding the first read's ETag, gets 409 and writes nothing."""
+    from vocal_analyzer.web.preferences import load_preferences
+
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    tab_a = client.get("/api/v1/preferences").headers["ETag"]
+    tab_b = client.get("/api/v1/preferences").headers["ETag"]
+    assert tab_a == tab_b
+
+    first = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"resonance_unit": "vtl_cm"}},
+        headers={"If-Match": tab_a},
+    )
+    assert first.status_code == 200
+    assert first.headers["ETag"] != tab_a
+
+    stale = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"default_timeline_zoom": "full"}},
+        headers={"If-Match": tab_b},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "preferences_conflict"
+    stored = load_preferences(path).display
+    assert (stored.resonance_unit, stored.default_timeline_zoom) == ("vtl_cm", "phrase")
+
+
+def test_patch_preferences_accepts_the_entity_tag_of_its_own_write(client, tmp_path, monkeypatch):
+    """The ETag a PATCH returns matches what GET returns next, so a tab can keep
+    saving without reading in between."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.preferences.get_preferences_path",
+        lambda: tmp_path / "preferences.json",
+    )
+    initial = client.get("/api/v1/preferences").headers["ETag"]
+    first = client.patch(
+        "/api/v1/preferences",
+        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+        headers={"If-Match": initial},
+    )
+    assert client.get("/api/v1/preferences").headers["ETag"] == first.headers["ETag"]
+
+    second = client.patch(
+        "/api/v1/preferences",
+        json={"display": {"default_timeline_zoom": "full"}},
+        headers={"If-Match": first.headers["ETag"]},
+    )
+
+    assert second.status_code == 200
+    assert second.json()["target_overrides"]["pitch"] == {"low": 145.0, "high": 175.0}
+    assert second.json()["display"]["default_timeline_zoom"] == "full"
+
+
+def test_patch_preferences_without_if_match_merges_as_before(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    client.patch("/api/v1/preferences", json={"display": {"resonance_unit": "vtl_cm"}})
+
+    resp = client.patch("/api/v1/preferences", json={"display": {"default_timeline_zoom": "full"}})
+
+    assert resp.status_code == 200
+    assert resp.json()["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
+
+
 def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     """The display keystone: saved overrides reach the resolved profile
     build_metric_displays renders from — and classification stays available
