@@ -6,6 +6,7 @@ import { sessionHeadlines } from './headlines';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import { audioArtifact } from './operations';
+import { analyzableFile } from './upload-formats';
 import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import type { BrowserStore } from '../storage/store';
@@ -130,9 +131,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       progress.delete(id);
     }
   }
-  async function enqueue(file: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
+  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
     validateSettings(settings);
     const {store, identity, models, requestPersistence} = await contextForUse();
+    const file = await analyzableFile(upload);
     await checkAnalysisLength(file);
     const config = await operations.getConfig();
     const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));

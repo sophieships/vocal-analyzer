@@ -12,6 +12,7 @@ import { authErrorMessage } from './auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import { startAnalysisWithinCap } from './application/audio-length';
+import { isUploadableAudio, UPLOAD_ACCEPT } from './application/upload-formats';
 import type { Subscription } from './application/operations';
 import * as compareLogic from './studio/compare-logic';
 import { app } from './studio/app';
@@ -373,7 +374,7 @@ function heroGreeting(ctx: HomeContext) {
 function renderHero(block: D.Block, ctx: HomeContext) {
   // Visually hidden rather than `hidden`, so the input stays in the tab
   // order; the label draws the focus ring while the input has keyboard focus.
-  var picker = el("input", { class: "sr-only", attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "" } });
+  var picker = el("input", { class: "sr-only", attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "" } });
   picker.addEventListener("change", function () {
     if (picker.files && picker.files.length) ctx.upload(picker.files);
     picker.value = "";
@@ -1150,7 +1151,7 @@ function inflightRow(job: InflightJob, id: string) {
 // as the visible affordance, format caption BELOW the box so the drop
 // target itself stays scannable.
 function dropzone(ctx: HomeContext) {
-  var input = el("input", { attrs: { type: "file", accept: ".wav,.mp3,.aiff,.aif", multiple: "", hidden: "" } });
+  var input = el("input", { attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "", hidden: "" } });
   input.addEventListener("change", function () {
     if (input.files && input.files.length) ctx.upload(input.files);
     input.value = "";
@@ -1178,7 +1179,7 @@ function dropzone(ctx: HomeContext) {
     }),
     el("p", {
       class: "text-xs mt-3 leading-relaxed text-fog2",
-      text: "WAV · MP3 · AIFF. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
+      text: "WAV · MP3 · AIFF · M4A · FLAC. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
     }),
     el("p", { class: "text-xs mt-1 leading-relaxed text-fog2", text: audioPrivacy() }),
   ] });
@@ -1984,10 +1985,7 @@ function runtimeNoticeHost() {
 
 // The first analysis on a device downloads the analysis runtime, so an upload asks first.
 function uploadFiles(files: FileList | File[]) {
-  var list = Array.from(files).filter(function (file) {
-    var ext = (file.name.split(".").pop() || "").toLowerCase();
-    return ["wav", "mp3", "aiff", "aif"].indexOf(ext) !== -1;
-  });
+  var list = Array.from(files).filter(isUploadableAudio);
   if (!list.length) return;
   confirmRuntimeDownload("home", function (notice) { runtimeNoticeHost().appendChild(notice); }, "analyze").then(function (agreed) {
     if (agreed) queueUploads(list);
