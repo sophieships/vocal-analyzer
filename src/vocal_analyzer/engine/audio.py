@@ -129,17 +129,21 @@ def _check_flac_decoded_size(path: Path) -> None:
     """Reject a FLAC file whose decoded samples exceed the memory budget.
 
     FLAC compresses silence and steady tones far below the 4x file-size
-    estimate, so the sample count in its STREAMINFO block is checked too.
+    estimate, so the sample count in its STREAMINFO block is checked too. A
+    file without that count (FLAC allows 0 for "unknown") is refused, because
+    its decoded size cannot be bounded before Praat decodes it.
     """
     with path.open("rb") as handle:
         head = handle.read(42)
     # "fLaC", a 4-byte metadata block header, then STREAMINFO: sample rate
     # (20 bits), channels - 1 (3), bits per sample - 1 (5), total samples (36).
-    if len(head) < 42 or head[:4] != b"fLaC" or head[4] & 0x7F != 0:
-        return
     packed = int.from_bytes(head[18:26], "big")
     channels = ((packed >> 41) & 0x7) + 1
     total_samples = packed & 0xFFFFFFFFF
+    if len(head) < 42 or head[:4] != b"fLaC" or head[4] & 0x7F != 0 or total_samples == 0:
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': the FLAC header does not give the recording's length."
+        )
     if total_samples * channels * 8 > MEMORY_BUDGET_BYTES:
         raise _over_budget(path.stat().st_size)
 

@@ -134,6 +134,19 @@ def test_load_audio_refuses_a_flac_that_decodes_past_the_memory_budget(
         load_audio(flac)
 
 
+def test_load_audio_refuses_a_flac_whose_header_gives_no_length(tmp_path: Path) -> None:
+    flac = tmp_path / "unknown-length.flac"
+    _stereo_tone(2.0, 44_100).save(str(flac), parselmouth.SoundFileFormat.FLAC)
+    data = bytearray(flac.read_bytes())
+    # Total samples is the low 36 bits of STREAMINFO bytes 13-17; 0 means unknown.
+    data[21] &= 0xF0
+    data[22:26] = bytes(4)
+    flac.write_bytes(bytes(data))
+
+    with pytest.raises(AudioLoadError, match="does not give the recording's length"):
+        load_audio(flac)
+
+
 def test_load_audio_names_ffmpeg_when_an_m4a_cannot_be_transcoded(
     monkeypatch, tmp_path: Path
 ) -> None:
