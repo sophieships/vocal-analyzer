@@ -38,6 +38,8 @@ export interface DeviceOperations {
   runtimeDownloadSize(): Promise<number>;
   /** Calls `listener` when saved sessions change in this tab or another tab; returns an unsubscribe function. */
   watchSessions(listener: () => void): () => void;
+  /** Calls `listener` when the set of failed analyses changes in this tab or another tab; returns an unsubscribe function. */
+  watchFailedJobs(listener: () => void): () => void;
   usage(requestPersistence?: boolean): Promise<StorageUsage>;
   exportBackup(): Promise<Blob>;
   /** Adds recordings that are not on this device; recordings already here or deleted here are skipped. */
@@ -64,6 +66,10 @@ export function createDeviceOperations(options: {
   const { store } = options;
   const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
   const now = options.now ?? Date.now;
+  // Null when the jobs could not be read; the next change reads them again.
+  const failedJobIds = () => store.listJobs().then(
+    jobs => jobs.filter(job => job.status === 'error').map(job => job.id).sort().join('\n'),
+    error => { console.error('Failed analyses could not be checked.', error); return null; });
   return {
     release: options.release,
     packages: options.packages,
@@ -72,6 +78,23 @@ export function createDeviceOperations(options: {
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),
     watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),
+    watchFailedJobs(listener) {
+      // Progress updates also change jobs; reading the failed set once they settle keeps them from reloading the library.
+      let known = failedJobIds();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const unsubscribe = store.subscribe(change => {
+        if (change.kind !== 'jobs') return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          known = known.then(async before => {
+            const after = await failedJobIds();
+            if (before !== null && after !== null && before !== after) listener();
+            return after;
+          });
+        }, 250);
+      });
+      return () => { clearTimeout(timer); unsubscribe(); };
+    },
     usage: storageUsage,
     exportBackup: () => store.exportArchive(),
     importBackup: file => store.importArchive(file, { duplicates: 'skip' }),
