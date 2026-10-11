@@ -8,13 +8,13 @@ category: how-to
 
 Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or set no target and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
 
-You set your goal in Settings, under **Targets · your goal bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
+Practice asks you to choose a base profile the first time you open it. After that, you change your goal in Settings, under **Targets · your goal bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
 
 ## Choose a base profile
 
 **Base profile** has four options:
 
-- **Feminine reference** (the default), **Masculine reference** and **Androgynous reference** make that reference band your target for pitch, resonance and expressiveness. Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
+- **Feminine reference** (used until you choose), **Masculine reference** and **Androgynous reference** make that reference band your target for pitch, resonance and expressiveness. Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
 - **Tracking only (no target)** has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
 
 The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).

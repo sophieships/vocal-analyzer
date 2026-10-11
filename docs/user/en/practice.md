@@ -10,6 +10,8 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 ## Record a take
 
+The first time you open Practice, it asks you to choose your goal: one of the three reference profiles or **Tracking only (no target)**. It shows no target band until you choose, and doesn't ask again. To change your goal later, use Settings ([Set your goal](/docs/goal)).
+
 Choose **Free practice** or an exercise at the top of the page, press **Start**, speak, then press **Stop**. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
 
 ## The exercises

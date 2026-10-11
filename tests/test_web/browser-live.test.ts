@@ -206,7 +206,7 @@ class ProtocolWorker implements WorkerPort {
       generation: request.generation, type: 'result', result: wavReport(bytes), artifacts: [], heapBytes: this.heapBytes };
   }
 }
-const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,
+const appConfig = { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', goal_profile_chosen: true, show_classification: true,
   supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' };
 /** Live capture on the real scheduler, with Save queueing the take's analysis as the application does. */
 function practice() {

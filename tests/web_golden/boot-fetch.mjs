@@ -23,7 +23,7 @@ export const BOOT_ROUTES = [
 export function defaultBootBodies() {
   return {
     config: {
-      analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference",
+      analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference", goal_profile_chosen: true,
       show_classification: true, supported_backends: [], supported_models: [],
       whisper_backend: "auto", whisper_model: "tiny",
     },

@@ -393,6 +393,7 @@
       }
     },
     "goal_profile": "feminine_reference",
+    "goal_profile_chosen": false,
     "show_classification": true,
     "supported_backends": [
       "auto",

@@ -3,7 +3,7 @@
 // (release-fixture.mjs); Chromium supplies a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
+import { assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -13,6 +13,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
   const server = await site(await assembleRelease({ pyodide: true }));
   try {
     await page.goto(`${server.url}#practice`);
+    await chooseGoalIfAsked(page);
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();

@@ -474,6 +474,22 @@ test('exercises are built once per saved-session list from the analysis sections
   context.store.close();
 });
 
+test('the goal profile counts as chosen only once an update names it', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  assert.equal((await app.getConfig()).goal_profile_chosen, false);
+  await app.updateConfig({show_classification: false});
+  assert.equal((await app.getConfig()).goal_profile_chosen, false);
+  await app.updateConfig({goal_profile: 'custom_tracking_only'});
+  const config = await app.getConfig();
+  assert.equal(config.goal_profile_chosen, true);
+  assert.equal(config.goal_profile, 'custom_tracking_only');
+  const {goal_profile_chosen: _, ...legacy} = catalog.config;
+  await context.store.putSetting('app-config', legacy);
+  assert.equal((await app.getConfig()).goal_profile_chosen, true, 'a config saved before the flag existed holds a choice');
+  app.dispose(); context.store.close();
+});
+
 test('saved analysis defaults persist beside later config changes, and an invalid pair is refused', async () => {
   const {context} = await setup();
   const app = createBrowserApplication(context);

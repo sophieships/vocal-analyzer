@@ -70,6 +70,9 @@ class UserConfig:
     whisper_model: WhisperModelName = DEFAULT_MODEL
     whisper_backend: WhisperBackendName = DEFAULT_BACKEND
     goal_profile: str = DEFAULT_PROFILE_KEY
+    # False until the user picks a profile (config.toml has no goal_profile
+    # key), so Practice can ask before it shows the default profile's target.
+    goal_profile_chosen: bool = False
     # Whether reference-band classification (the "gender coding" overlay) is
     # shown. On by default, opt-out — turning it off is exactly the existing
     # CUSTOM_TRACKING_ONLY behavior (empty classify_metrics), formalized as a
@@ -207,6 +210,7 @@ def load_config(path: Path | None = None) -> UserConfig:
             DEFAULT_PROFILE_KEY,
         )
         safe_profile = DEFAULT_PROFILE_KEY
+    goal_profile_chosen = "goal_profile" in data and safe_profile == raw_profile
     safe_show_classification = raw_show_classification
     try:
         UserConfig(show_classification=raw_show_classification)
@@ -266,6 +270,7 @@ def load_config(path: Path | None = None) -> UserConfig:
         whisper_model=safe_model,
         whisper_backend=safe_backend,
         goal_profile=safe_profile,
+        goal_profile_chosen=goal_profile_chosen,
         show_classification=safe_show_classification,
         errored_job_retention_days=safe_retention,
         pitch_floor=float(safe_pitch_floor),
@@ -293,8 +298,8 @@ def save_config(config: UserConfig, path: Path | None = None) -> Path:
     body = (
         f'whisper_model = "{config.whisper_model}"\n'
         f'whisper_backend = "{config.whisper_backend}"\n'
-        f'goal_profile = "{config.goal_profile}"\n'
-        f"show_classification = {str(config.show_classification).lower()}\n"
+        + (f'goal_profile = "{config.goal_profile}"\n' if config.goal_profile_chosen else "")
+        + f"show_classification = {str(config.show_classification).lower()}\n"
         f"errored_job_retention_days = {config.errored_job_retention_days}\n"
         f"pitch_floor = {float(config.pitch_floor)!r}\n"
         f"pitch_ceiling = {float(config.pitch_ceiling)!r}\n"
@@ -338,7 +343,7 @@ def persist_config_update(
                 new_config, whisper_backend=cast("WhisperBackendName", whisper_backend)
             )
         if goal_profile is not None:
-            new_config = replace(new_config, goal_profile=goal_profile)
+            new_config = replace(new_config, goal_profile=goal_profile, goal_profile_chosen=True)
         if show_classification is not None:
             new_config = replace(new_config, show_classification=show_classification)
         if errored_job_retention_days is not None:

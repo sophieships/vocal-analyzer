@@ -859,8 +859,12 @@ const CASES = {
       },
     });
     await drain();
-    const practice = { targetText: text(ctx.ui.targetText), resTargetText: text(ctx.ui.resTargetText),
-      exercises: ctx.ui.exerciseSelect.options.length - 1 };
+    const asked = shown(ctx.ui.goalChoice);
+    const goal = (await ctx.M.application.getConfig()).goal_profile;
+    await ctx.click(ctx.ui.goalChoiceButtons.querySelector(`[data-profile="${goal}"]`));
+    await drain();
+    const practice = { asked, chosen: !shown(ctx.ui.goalChoice), targetText: text(ctx.ui.targetText),
+      resTargetText: text(ctx.ui.resTargetText), exercises: ctx.ui.exerciseSelect.options.length - 1 };
     await ctx.navigate("home");
     await drain();
     return { practice, homeTargets: ctx.M.homeTestHooks.state.targets, runtimeCalls };
@@ -892,6 +896,7 @@ const CASES = {
         await store.completeJob("one", claim.generation, "tab", {
           id: "one", filename: "voice.wav", label: null, timestamp: "2026-09-22T00:00:00Z", has_audio: true, result: SAVED_REPORT,
         });
+        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
         window.structuredClone = nodeClone;
         M.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
         const unused = async () => { throw new Error("no analysis in this case"); };
@@ -918,6 +923,77 @@ const CASES = {
     await ctx.click(button("Download and start"));
     await drain();
     return { opened, startAsked, declined, agreed: { libraries, exercises: exercises(), clients: ctx.clients.length } };
+  },
+
+  // No goal profile chosen yet: Practice asks for one in place of the
+  // cockpit, saves the pick through updateConfig, then shows the targets.
+  async first_visit_asks_for_a_goal() {
+    const profiles = [
+      ["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"],
+      ["androgynous_reference", "Androgynous reference"], ["custom_tracking_only", "Tracking only (no target)"],
+    ].map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} }));
+    const updates = deferred();
+    const ctx = await boot({
+      bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
+      ops: {
+        getProfiles: () => Promise.resolve({ profiles, default_profile: "feminine_reference" }),
+        updateConfig: (update) => updates.promise.then(() => {
+          ctx.bodies.config = { ...ctx.bodies.config, ...update, goal_profile_chosen: true };
+          return JSON.parse(JSON.stringify(ctx.bodies.config));
+        }),
+      },
+    });
+    const view = () => ({
+      asked: shown(ctx.ui.goalChoice), mainShown: shown(ctx.ui.main), barShown: shown(ctx.ui.bar),
+    });
+    const buttons = [...ctx.ui.goalChoiceButtons.querySelectorAll("button")];
+    const asking = {
+      ...view(),
+      heading: text(ctx.ui.goalChoice.querySelector("h1")),
+      buttons: buttons.map(text),
+    };
+    await ctx.click(buttons[1]);
+    const saving = { ...view(), disabled: buttons.every((b) => b.disabled) };
+    updates.resolve();
+    await drain();
+    const chosen = { ...view(), targetText: text(ctx.ui.targetText), provenance: text(ctx.ui.pitchProvenance) };
+    // The real PUT clears the 5 s /config read cache; this fake does not, so let it expire.
+    ctx.clock.now += 6000;
+    await ctx.navigate("home");
+    await ctx.navigate("practice");
+    return { asking, saving, chosen, revisit: view(), updates: ctx.callsOf("updateConfig") };
+  },
+
+  async a_failed_goal_save_asks_again() {
+    const ctx = await boot({
+      bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
+      ops: {
+        getProfiles: () => Promise.resolve({ profiles: [{ key: "feminine_reference", display_name: "Feminine reference", target_bands: {}, target_directions: {} }], default_profile: "feminine_reference" }),
+        updateConfig: () => Promise.reject(new Error("HTTP 500")),
+      },
+    });
+    const button = ctx.ui.goalChoiceButtons.querySelector("button");
+    await ctx.click(button);
+    return {
+      asked: shown(ctx.ui.goalChoice), mainShown: shown(ctx.ui.main), error: text(ctx.ui.goalChoiceError),
+      disabled: button.disabled, warned: warnLogs(ctx).some((w) => w.includes("Practice goal choice failed to save")),
+    };
+  },
+
+  async unloadable_goals_say_so() {
+    const ctx = await boot({
+      bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
+      ops: { getProfiles: () => Promise.reject(new Error("HTTP 500")) },
+    });
+    return {
+      asked: shown(ctx.ui.goalChoice), mainShown: shown(ctx.ui.main), error: text(ctx.ui.goalChoiceError),
+      warned: warnLogs(ctx).some((w) => w.includes("Practice goal profiles failed to load")),
+    };
+  },
+
+  async a_chosen_goal_is_not_asked_again() {
+    const ctx = await boot();
+    return { asked: shown(ctx.ui.goalChoice), mainShown: shown(ctx.ui.main) };
   },
 
   async loader_holds_until_targets_settle() {

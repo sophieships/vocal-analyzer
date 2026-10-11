@@ -4,7 +4,7 @@
 // against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the phone layout tests below needs a fake microphone.
@@ -12,6 +12,7 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 
 async function openPractice(page) {
   await page.goto('/#practice');
+  await chooseGoalIfAsked(page);
   await expect(page.locator('#practice-view main')).toBeVisible();
 }
 
@@ -226,6 +227,7 @@ test.describe('phone layout of every route', () => {
 
   async function openPracticeTake(page) {
     await page.goto(`${server.url}#practice`);
+    await chooseGoalIfAsked(page);
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
@@ -290,6 +292,7 @@ test.describe('phone layout of every route', () => {
       textSizes: [100, 125],
       async open(page) {
         await page.goto(`${server.url}#practice`);
+        await chooseGoalIfAsked(page);
         await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
       },
       actions: page => [
