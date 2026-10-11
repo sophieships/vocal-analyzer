@@ -44,6 +44,7 @@ from vocal_analyzer.models.timeline import (
     SegmentLayerStatus,
     WordSegment,
 )
+from vocal_analyzer.storage.enrollments import Enrollment
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
@@ -65,6 +66,8 @@ PRESENTATION = "vocal_analyzer.summaries.presentation"
 
 WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
 WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
+_WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+_WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
 
 
 class _FakeAnalysisResult:
@@ -602,6 +605,8 @@ def test_upload_persists_private_session_embedding(client):
     assert resp.status_code == 200
     assert stored.embedding == pytest.approx((0.6, 0.8))
     assert stored.model_name == "wespeaker_voxceleb_resnet34"
+    assert stored.artifact_sha256 == _WESPEAKER_ARTIFACT_SHA256
+    assert stored.preprocessing_id == _WESPEAKER_PREPROCESSING_ID
     assert captured["speaker_embedding"] is not None
     # Sensitive vectors stay out of both public payloads.
     assert "speaker_embedding" not in client.get(f"/api/v1/jobs/{job_id}").text
@@ -1515,6 +1520,8 @@ def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
         embedding=(0.1, 0.2),
         embedding_model_name="wespeaker",
         embedding_model_version="v1",
+        artifact_sha256="a" * 64,
+        preprocessing_id="b" * 64,
         source_path="/tmp/a.wav",
         source_sha256="abc",
     )
@@ -1610,31 +1617,45 @@ def test_sessions_endpoint(client):
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
 
 
-def test_similarity_trajectory_uses_earliest_compatible_private_embedding(client):
+def _sidecar(
+    vector: tuple[float, ...],
+    *,
+    artifact_sha256: str | None = _WESPEAKER_ARTIFACT_SHA256,
+    preprocessing_id: str | None = _WESPEAKER_PREPROCESSING_ID,
+) -> SessionEmbedding:
+    return SessionEmbedding(
+        vector,
+        "wespeaker_voxceleb_resnet34",
+        "LM",
+        artifact_sha256=artifact_sha256,
+        preprocessing_id=preprocessing_id,
+    )
+
+
+def _seed_trajectory(rows: tuple[tuple[str, int, SessionEmbedding | None], ...]) -> None:
     store = analysis_runtime._get_job_store()
-    timestamps = [
-        datetime(2026, 4, day, 10, tzinfo=UTC).timestamp() for day in range(1, 5)
-    ]
-    for index, timestamp in enumerate(timestamps, start=1):
+    for job_id, day, sidecar in rows:
         _seed_job(
-            f"trajectory-{index}",
+            job_id,
             status="done",
-            filename=f"take-{index}.wav",
+            filename=f"{job_id}.wav",
             result={"analysis": {}},
-            last_heartbeat=timestamp,
+            last_heartbeat=datetime(2026, 4, day, 10, tzinfo=UTC).timestamp(),
         )
-    save_session_embedding(
-        store.session_embedding_path("trajectory-1"),
-        SessionEmbedding((1.0, 0.0), "wespeaker", "v1"),
-    )
-    # trajectory-2 intentionally has no sidecar (legacy/optional-extra case).
-    save_session_embedding(
-        store.session_embedding_path("trajectory-3"),
-        SessionEmbedding((1.0, 0.0), "wespeaker", "v2"),
-    )
-    save_session_embedding(
-        store.session_embedding_path("trajectory-4"),
-        SessionEmbedding((0.8, 0.6), "wespeaker", "v1"),
+        if sidecar is not None:
+            save_session_embedding(store.session_embedding_path(job_id), sidecar)
+
+
+def test_similarity_trajectory_uses_earliest_compatible_private_embedding(client):
+    _seed_trajectory(
+        (
+            ("take-1", 1, _sidecar((1.0, 0.0))),
+            # take-2 has no sidecar (optional-extra case).
+            ("take-2", 2, None),
+            # A schema-1 sidecar with the same name and version is legacy.
+            ("take-3", 3, _sidecar((1.0, 0.0), artifact_sha256=None, preprocessing_id=None)),
+            ("take-4", 4, _sidecar((0.8, 0.6))),
+        )
     )
 
     response = client.get("/api/v1/sessions/similarity-trajectory")
@@ -1643,21 +1664,21 @@ def test_similarity_trajectory_uses_earliest_compatible_private_embedding(client
     payload = response.json()
     assert payload["reference"] == {
         "kind": "earliest_session",
-        "id": "trajectory-1",
+        "id": "take-1",
         "label": "take-1.wav",
         "created_at": "2026-04-01T10:00:00+00:00",
-        "embedding_model_name": "wespeaker",
-        "embedding_model_version": "v1",
+        "embedding_model_name": "wespeaker_voxceleb_resnet34",
+        "embedding_model_version": "LM",
     }
     assert payload["points"] == [
         {
-            "session_id": "trajectory-1",
+            "session_id": "take-1",
             "label": "take-1.wav",
             "timestamp": "2026-04-01T10:00:00+00:00",
             "similarity": 1.0,
         },
         {
-            "session_id": "trajectory-4",
+            "session_id": "take-4",
             "label": "take-4.wav",
             "timestamp": "2026-04-04T10:00:00+00:00",
             "similarity": 0.8,
@@ -1667,27 +1688,57 @@ def test_similarity_trajectory_uses_earliest_compatible_private_embedding(client
     assert '"embedding":' not in response.text
 
 
+def test_similarity_trajectory_excludes_other_artifact_and_preprocessing_cohorts(client):
+    _seed_trajectory(
+        (
+            ("other-artifact", 1, _sidecar((1.0, 0.0), artifact_sha256="c" * 64)),
+            ("other-recipe", 2, _sidecar((1.0, 0.0), preprocessing_id="d" * 64)),
+            ("current-first", 3, _sidecar((0.6, 0.8))),
+            ("current-latest", 4, _sidecar((0.0, 1.0))),
+        )
+    )
+
+    payload = client.get("/api/v1/sessions/similarity-trajectory").json()
+
+    assert payload["reference"]["id"] == "current-first"
+    assert [(point["session_id"], point["similarity"]) for point in payload["points"]] == [
+        ("current-first", 1.0),
+        ("current-latest", 0.8),
+    ]
+    assert payload["unavailable_session_count"] == 2
+
+
+def test_similarity_trajectory_with_only_legacy_sidecars_has_no_reference(client):
+    _seed_trajectory(
+        (("legacy", 1, _sidecar((1.0, 0.0), artifact_sha256=None, preprocessing_id=None)),)
+    )
+
+    payload = client.get("/api/v1/sessions/similarity-trajectory").json()
+
+    assert payload == {"reference": None, "points": [], "unavailable_session_count": 1}
+
+
+def _target_enrollment(**identity: str) -> Enrollment:
+    return Enrollment(
+        name="target",
+        embedding=(0.0, 1.0),
+        embedding_model_name="wespeaker_voxceleb_resnet34",
+        embedding_model_version="LM",
+        source_path="/a.wav",
+        source_sha256="sha",
+        created_at="2026-03-01T10:00:00+00:00",
+        **identity,
+    )
+
+
 def test_similarity_trajectory_can_use_named_speaker_reference(client, monkeypatch):
-    _seed_job(
-        "named-trajectory",
-        status="done",
-        filename="take.wav",
-        result={"analysis": {}},
-        last_heartbeat=datetime(2026, 4, 2, 10, tzinfo=UTC).timestamp(),
-    )
-    save_session_embedding(
-        analysis_runtime._get_job_store().session_embedding_path("named-trajectory"),
-        SessionEmbedding((0.8, 0.6), "wespeaker", "v1"),
-    )
+    _seed_trajectory((("named-trajectory", 2, _sidecar((0.8, 0.6))),))
     monkeypatch.setattr(
         sessions_api,
         "load_enrollment",
-        lambda _name: SimpleNamespace(
-            name="target",
-            embedding=(0.0, 1.0),
-            embedding_model_name="wespeaker",
-            embedding_model_version="v1",
-            created_at="2026-03-01T10:00:00+00:00",
+        lambda _name: _target_enrollment(
+            artifact_sha256=_WESPEAKER_ARTIFACT_SHA256,
+            preprocessing_id=_WESPEAKER_PREPROCESSING_ID,
         ),
     )
 
@@ -1700,34 +1751,14 @@ def test_similarity_trajectory_can_use_named_speaker_reference(client, monkeypat
     assert payload["points"][0]["similarity"] == 0.6
 
 
-def test_similarity_trajectory_uses_newest_compatible_model_cohort(client):
-    store = analysis_runtime._get_job_store()
-    rows = (
-        ("old-model", 1, (1.0, 0.0), "v1"),
-        ("new-model-first", 2, (1.0, 0.0), "v2"),
-        ("new-model-latest", 3, (0.8, 0.6), "v2"),
-    )
-    for job_id, day, vector, version in rows:
-        _seed_job(
-            job_id,
-            status="done",
-            filename=f"{job_id}.wav",
-            result={"analysis": {}},
-            last_heartbeat=datetime(2026, 4, day, 10, tzinfo=UTC).timestamp(),
-        )
-        save_session_embedding(
-            store.session_embedding_path(job_id),
-            SessionEmbedding(vector, "wespeaker", version),
-        )
+def test_similarity_trajectory_rejects_a_legacy_named_reference(client, monkeypatch):
+    _seed_trajectory((("named-trajectory", 2, _sidecar((0.8, 0.6))),))
+    monkeypatch.setattr(sessions_api, "load_enrollment", lambda _name: _target_enrollment())
 
-    payload = client.get("/api/v1/sessions/similarity-trajectory").json()
+    response = client.get("/api/v1/sessions/similarity-trajectory?reference=target")
 
-    assert payload["reference"]["id"] == "new-model-first"
-    assert [point["session_id"] for point in payload["points"]] == [
-        "new-model-first",
-        "new-model-latest",
-    ]
-    assert payload["unavailable_session_count"] == 1
+    assert response.status_code == 409
+    assert response.json()["code"] == "embedding_model_mismatch"
 
 
 def test_similarity_trajectory_gracefully_reports_missing_embeddings(client):

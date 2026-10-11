@@ -12,7 +12,10 @@ from vocal_analyzer.engine import neural
 from vocal_analyzer.engine.analyzer import AnalysisConfig, SpeakerEmbeddingData
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.neural.cache import resolve_model_path
-from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
+from vocal_analyzer.engine.neural.manifest import (
+    WESPEAKER_EMBEDDING_IDENTITY,
+    ModelIntegrityError,
+)
 from vocal_analyzer.engine.neural.speaker_embedding import (
     WESPEAKER_VOXCELEB_RESNET34_MANIFEST,
     AudioTooShortError,
@@ -132,6 +135,8 @@ def _load_reference(name: str) -> tuple[SpeakerReference | None, str | None]:
     except (ValueError, KeyError, TypeError, OSError):
         logger.exception("Failed to load enrollment %r", name)
         return None, "enrollment_malformed"
+    if enrollment.identity != WESPEAKER_EMBEDDING_IDENTITY:
+        return None, "embedding_model_mismatch"
     return SpeakerReference(
         enrollment.name,
         (

@@ -2904,7 +2904,7 @@
     },
     "/api/v1/sessions/similarity-trajectory": {
       "get": {
-        "description": "Compare saved-session embeddings with a self-selected reference.\n\n``reference=earliest`` uses the oldest saved session that has a compatible\nprivate embedding. Any other value selects a user-enrolled speaker\nreference by name. Only cosine scores and descriptive metadata leave the\nserver; raw embeddings remain in their private storage sidecars.",
+        "description": "Compare saved-session embeddings with a self-selected reference.\n\nOnly sidecars made by the current model artifact and preprocessing recipe\nare compared. ``reference=earliest`` uses the oldest of them. Any other\nvalue selects a user-enrolled speaker reference by name, which must carry\nthe same identity. Only cosine scores and descriptive metadata leave the\nserver; raw embeddings remain in their private storage sidecars.",
         "operationId": "get_similarity_trajectory_api_v1_sessions_similarity_trajectory_get",
         "parameters": [
           {
