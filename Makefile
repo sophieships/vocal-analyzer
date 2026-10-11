@@ -210,7 +210,7 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
+ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
 
 .PHONY: test-coverage
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary

@@ -39,7 +39,7 @@ artifact when API sources change, and runs Ruff when Python, workflow, `pyprojec
 make verify  check-hooks, Ruff, mypy, tsc, Vite build, node tests, contract check, and pytest
              in parallel without the performance tests (jsdom DOM goldens required). The local gate.
 make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
-             audit, OpenAPI check, and pytest with coverage without the performance tests.
+             audit, OpenAPI check, and pytest in parallel without the performance tests.
 GitHub CI    also runs shellcheck, Playwright e2e (make web-e2e) and a Docker packaged-docs check.
 ```
 
@@ -72,9 +72,12 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 | Benchmarks, tolerances or baselines | Targeted `tests/test_benchmarks/*` and [BENCHMARKS.md](BENCHMARKS.md); a full suite takes minutes, so run it in the background |
 | Makefile, hooks or scripts | `make help`, `bash -n .githooks/pre-commit`, `shellcheck scripts/*.sh` |
 
-`make test-coverage` and the pull-request CI leg share `fail_under` in `pyproject.toml`
-(86%, one point below the 87.26% measured on 2026-07-11). When coverage rises by a whole
-point, raise the floor in the same pull request; never lower it to admit untested code.
+Branch coverage runs on the Python 3.11 leg of the weekly and manual `ci.yml` runs of main.
+Pull requests skip it because it added 54% to their test step. Run `make test-coverage`
+locally when a change adds or removes branches; it and the scheduled leg share `fail_under`
+in `pyproject.toml` (86%, one point below the 87.26% measured on 2026-07-11). When coverage
+rises by a whole point, raise the floor in the same pull request; never lower it to admit
+untested code.
 
 ## Front-end development
 
