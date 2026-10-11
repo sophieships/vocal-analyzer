@@ -51,3 +51,17 @@ def test_browser_port_sources_run_full_suite_without_packaging() -> None:
     ):
         assert needs_full_suite([path]), path
         assert not needs_packaged_artifacts([path]), path
+
+
+def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
+    for path in (
+        "Dockerfile",
+        "compose.yml",
+        "compose.ci.yml",
+        "docker/entrypoint.sh",
+        "uv.lock",
+        "pyproject.toml",
+        ".github/workflows/ci.yml",
+    ):
+        assert needs_packaged_artifacts([path]), path
+    assert not needs_packaged_artifacts(["docs/user/en/install.md"])
