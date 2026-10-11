@@ -1,7 +1,7 @@
 import * as L from './settings-logic';
 import * as authApi from './auth-fetch';
 import { el, errorMessage, triggerDownload } from './dom-helpers';
-import { prefs, type Preferences } from './prefs';
+import { prefs, type Preferences, type PreferencesPatch } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application, device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
@@ -42,6 +42,10 @@ interface AnalysisDefaults {
   formant_mode: NonNullable<Contracts['ConfigUpdate']['formant_mode']>;
   sibilant_method: NonNullable<Contracts['ConfigUpdate']['sibilant_method']>;
 }
+interface DisplayChoices {
+  resonance_unit: 'dispersion_hz' | 'vtl_cm';
+  default_timeline_zoom: 'phrase' | 'full';
+}
 interface SettingsState {
   built: boolean;
   environment: 'http' | 'browser';
@@ -62,7 +66,10 @@ interface SettingsState {
   loadedAnalysis: AnalysisDefaults;
   configLoadFailed: boolean;
   overrides: NonNullable<Preferences['target_overrides']>;
-  display: {resonance_unit: 'dispersion_hz' | 'vtl_cm'; default_timeline_zoom: 'phrase' | 'full'};
+  display: DisplayChoices;
+  // The saved preferences the form was built from, so Save sends only what the user changed.
+  loadedOverrides: NonNullable<Preferences['target_overrides']>;
+  loadedDisplay: DisplayChoices;
   bands: Record<string, L.Band>;
   baseline: string | null;
   saving: boolean;
@@ -148,6 +155,8 @@ var state: SettingsState = {
   configLoadFailed: false,
   overrides: {},         // {metric: {low, high}} from preferences
   display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+  loadedOverrides: {},
+  loadedDisplay: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
   bands: {},             // {metric: {low, high}} the edited values
   baseline: null,        // serialized snapshot for dirty detection
   saving: false,
@@ -197,26 +206,39 @@ function profileDefaults(key: string) {
   return out;
 }
 
-// Edited bands start as the band Practice scores against, for each metric the
+// The band Practice scores against with these overrides, for each metric the
 // profile targets.
-function initBands() {
+function bandsFor(overrides: SettingsState["overrides"]) {
   var defs = profileDefaults(state.profileKey);
-  state.bands = {};
+  var bands: Record<string, L.Band> = {};
   Object.keys(defs).forEach(function (m) {
-    state.bands[m] = effectiveBand(defs[m], state.overrides[m]);
+    bands[m] = effectiveBand(defs[m], overrides[m]);
   });
+  return bands;
+}
+
+// Edited bands start as the bands the saved overrides give.
+function initBands() {
+  state.bands = bandsFor(state.overrides);
+}
+
+function displayChoices(pr: Preferences): DisplayChoices {
+  return {
+    resonance_unit: pr.display && pr.display.resonance_unit === "vtl_cm" ? "vtl_cm" : "dispersion_hz",
+    default_timeline_zoom: pr.display && pr.display.default_timeline_zoom === "full" ? "full" : "phrase",
+  };
 }
 
 // A stable serialization of everything that gets persisted, for dirty checks.
-function snapshot() {
+function snapshot(display = state.display, bands = state.bands) {
   return JSON.stringify({
     profile: state.profileKey,
     gender: state.showClassification,
     whisper_model: state.whisperModel,
     whisper_backend: state.whisperBackend,
     analysis: state.analysis,
-    display: state.display,
-    overrides: L.diffOverrides(profileDefaults(state.profileKey), state.bands),
+    display: display,
+    overrides: L.diffOverrides(profileDefaults(state.profileKey), bands),
   });
 }
 function isDirty() { return state.baseline !== null && snapshot() !== state.baseline; }
@@ -584,8 +606,7 @@ function importBackup(file: File) {
     refreshUsage();
     // An import can add preferences and settings. Reading them again applies them on every
     // surface and gives the next Save the current revision. The form is always redrawn from
-    // them: its sections are saved whole, so keeping unsaved edits would let a later Save
-    // write the old values over the imported ones.
+    // them, so a later Save cannot write an unsaved edit over an imported value.
     const hadUnsavedEdits = isDirty();
     Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(function () {
       return load();
@@ -1039,12 +1060,55 @@ function syncSeg(seg: Segment, value: string) {
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── persist ─────────────────────────────────────────────────────────────────
+// The preferences the user changed since the form loaded them, or null when there are none.
+function preferencesPatch(): PreferencesPatch | null {
+  var saved = bandsFor(state.loadedOverrides);
+  var edited: Record<string, L.Band> = {};
+  Object.keys(state.bands).forEach(function (m) {
+    if (!L.bandsEqual(state.bands[m], saved[m])) edited[m] = state.bands[m];
+  });
+  var overrides = L.diffOverrides(profileDefaults(state.profileKey), edited);
+  var display: Partial<DisplayChoices> = {};
+  if (state.display.resonance_unit !== state.loadedDisplay.resonance_unit)
+    display.resonance_unit = state.display.resonance_unit;
+  if (state.display.default_timeline_zoom !== state.loadedDisplay.default_timeline_zoom)
+    display.default_timeline_zoom = state.display.default_timeline_zoom;
+  var patch: PreferencesPatch = {};
+  if (Object.keys(overrides).length) patch.target_overrides = overrides;
+  if (Object.keys(display).length) patch.display = display;
+  return Object.keys(patch).length ? patch : null;
+}
+
+function adoptSavedPreferences(pr: Preferences) {
+  state.overrides = pr.target_overrides || {};
+  state.loadedOverrides = state.overrides;
+  state.loadedDisplay = displayChoices(pr);
+}
+
+// After a write conflict: takes the newer saved value for every band and display choice the
+// user has not edited, and keeps the user's edits.
+function mergeNewerPreferences(pr: Preferences) {
+  var saved = bandsFor(state.loadedOverrides);
+  var display = displayChoices(pr);
+  var newer = bandsFor(pr.target_overrides || {});
+  Object.keys(newer).forEach(function (m) {
+    if (!state.bands[m] || L.bandsEqual(state.bands[m], saved[m])) state.bands[m] = newer[m];
+  });
+  if (state.display.resonance_unit === state.loadedDisplay.resonance_unit)
+    state.display.resonance_unit = display.resonance_unit;
+  if (state.display.default_timeline_zoom === state.loadedDisplay.default_timeline_zoom)
+    state.display.default_timeline_zoom = display.default_timeline_zoom;
+  adoptSavedPreferences(pr);
+  state.baseline = snapshot(display, newer);
+  renderBands();
+}
+
 function save() {
   if (state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid()) return;
   state.saving = true;
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
-  var overridesPatch = L.diffOverrides(profileDefaults(state.profileKey), state.bands);
+  var prefsPatch = preferencesPatch();
   var configChanged = state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
     || state.whisperModel !== state.loadedWhisperModel
@@ -1057,9 +1121,10 @@ function save() {
   // its own saved-state bookkeeping, so a retry only re-sends what failed.
   var prefsSaved = false;
   var prefsError: unknown = null;
-  prefs.patch({ target_overrides: overridesPatch, display: state.display }).then(function (server) {
+  (prefsPatch ? prefs.patch(prefsPatch) : Promise.resolve(null)).then(function (server) {
+    if (!server) return;
     prefsSaved = true;
-    state.overrides = (server && server.target_overrides) || {};
+    adoptSavedPreferences(server);
   }, function (err) {
     // prefs.patch here is pessimistic (no optimisticNext), so a rejected
     // PATCH leaves the cache untouched. Record and move on to config.
@@ -1087,6 +1152,13 @@ function save() {
     state.loadedWhisperBackend = state.whisperBackend;
     state.loadedAnalysis = { ...state.analysis };
     state.saving = false;
+    if (prefsError instanceof ApplicationError && prefsError.code === "PREFERENCES_CONFLICT") {
+      return prefs.reload().then(function (newer) {
+        mergeNewerPreferences(newer);
+        syncControls();
+        if (isDirty()) setStatus("Preferences changed in another tab. Your edits are kept; press Save to apply them.");
+      });
+    }
     if (prefsError) {
       // Config landed; the baseline stays put so the form remains dirty and
       // a retry re-sends only the preferences half (configChanged is false
@@ -1185,13 +1257,8 @@ function load() {
       state.defaultProfile = prof.default_profile || PROFILE_FALLBACK;
     }
     if (pr) {
-      state.overrides = pr.target_overrides || {};
-      if (pr.display) {
-        state.display = {
-          resonance_unit: pr.display.resonance_unit === "vtl_cm" ? "vtl_cm" : "dispersion_hz",
-          default_timeline_zoom: pr.display.default_timeline_zoom === "full" ? "full" : "phrase",
-        };
-      }
+      adoptSavedPreferences(pr);
+      state.display = { ...state.loadedDisplay };
     }
     state.loadedProfileKey = state.profileKey;
     state.loadedShowClassification = state.showClassification;
