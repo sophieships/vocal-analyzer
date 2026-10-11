@@ -15,7 +15,7 @@ import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
-import { recordingFile } from '../../web/app/worker/live-capture';
+import { recordingFile } from '../../web/app/application/wav';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
@@ -116,7 +116,7 @@ test('a recording longer than the analysis cap is reported and refused before it
   context.runtime.analyze = async task => { analyzed.push((await audioDurationSeconds(task.file))!); return report; };
   const app = createBrowserApplication(context);
   const rate = 8000;
-  const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate);
+  const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate, 'long.wav');
   assert.equal((await app.getCapabilities()).analysisMaxSeconds, ANALYSIS_MAX_SECONDS);
 
   await assert.rejects(app.startAnalysis(long, {}), (error: ApplicationError) =>
@@ -133,10 +133,56 @@ test('a recording longer than the analysis cap is reported and refused before it
   assert.equal(await audioDurationSeconds(await context.store.sessionAudio(accepted!.job_id)), ANALYSIS_MAX_SECONDS);
 
   // A take that reaches the cap exactly is kept whole.
-  const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate);
+  const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate, 'take.wav');
   const held = await app.finalizeRecording(take, {}, 'hold');
   assert.equal((await app.getJob(held.job_id)).status, 'held');
   app.dispose(); context.store.close();
+});
+
+// Stands in for WebAudio's decoder: 'stereo' decodes to three stereo samples at the context's
+// rate, 'long' to 2 min 30 s of silence at 8 kHz, and anything else is unreadable.
+class FakeOfflineAudioContext {
+  constructor(readonly channels: number, readonly length: number, readonly sampleRate: number) {}
+  async decodeAudioData(bytes: ArrayBuffer) {
+    const text = new TextDecoder().decode(bytes);
+    const channels = text === 'stereo' ? [Float32Array.of(0.5, -0.25, 1), Float32Array.of(0.25, 0.25, 0)]
+      : text === 'long' ? [new Float32Array((ANALYSIS_MAX_SECONDS + 30) * 8000)] : null;
+    if (!channels) throw new DOMException('Unable to decode audio data', 'EncodingError');
+    return {length: channels[0].length, numberOfChannels: channels.length, sampleRate: text === 'long' ? 8000 : this.sampleRate,
+      getChannelData: (channel: number) => channels[channel]};
+  }
+}
+
+test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and analyzed', async () => {
+  const {context} = await setup();
+  const analyzed: string[] = [];
+  context.runtime.analyze = async task => { analyzed.push(task.file.name); return report; };
+  Object.defineProperty(globalThis, 'OfflineAudioContext', {configurable: true, value: FakeOfflineAudioContext});
+  try {
+    const app = createBrowserApplication(context);
+    const accepted = await app.startAnalysis(new File(['stereo'], 'Memo 1.M4A', {type: 'audio/mp4'}), {});
+    assert.equal(await terminal(app, accepted.job_id), 'done');
+    assert.deepEqual(analyzed, ['Memo 1.wav']);
+    assert.equal((await app.listSessions()).items[0].filename, 'Memo 1.wav');
+    const stored = await context.store.sessionAudio(accepted.job_id);
+    const header = new DataView(await stored.slice(0, 44).arrayBuffer());
+    assert.equal(new TextDecoder().decode(await stored.slice(0, 4).arrayBuffer()), 'RIFF');
+    assert.equal(header.getUint16(22, true), 1);
+    assert.equal(header.getUint32(24, true), 48000);
+    // The two channels averaged, then scaled by 32767 and rounded half to even.
+    assert.deepEqual([...new Int16Array(await stored.slice(44).arrayBuffer())], [12288, 0, 16384]);
+
+    await assert.rejects(app.startAnalysis(new File(['not audio'], 'memo.flac'), {}), (error: ApplicationError) =>
+      error.code === 'INVALID_AUDIO' && /could not read the \.flac file/.test(error.message));
+    assert.equal((await context.store.listJobs()).length, 1);
+
+    const cut = await startAnalysisWithinCap(app, new File(['long'], 'long.flac'), {}, () => true);
+    assert.equal(await terminal(app, cut!.job_id), 'done');
+    assert.equal(await audioDurationSeconds(await context.store.sessionAudio(cut!.job_id)), ANALYSIS_MAX_SECONDS);
+    app.dispose(); context.store.close();
+  } finally {
+    Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
+  }
 });
 
 test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {

@@ -23,6 +23,7 @@ import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
 import {ApplicationError} from '../application/contracts';
 import {startAnalysisWithinCap} from '../application/audio-length';
+import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
@@ -44,6 +45,7 @@ const uploadBtn = element<HTMLButtonElement>('upload-btn');
 const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
 element<HTMLElement>('audio-privacy').textContent = audioPrivacy();
 const fileInput = element<HTMLInputElement>('file-input');
+fileInput.accept = UPLOAD_ACCEPT;
 const loadingBar = element<HTMLElement>('loading-bar');
 const studioStatusRegion = element<HTMLElement>('studio-status');
 const studioStatus = createStudioStatus({
@@ -489,9 +491,8 @@ function reportDeclined(askAgain: () => void) {
 }
 
 async function handleFile(file: File) {
-  const ext = file.name.split('.').pop()!.toLowerCase();
-  if (!['wav', 'mp3', 'aiff', 'aif'].includes(ext)) {
-    setStatus('Unsupported format. Use WAV, MP3, or AIFF.', true);
+  if (!isUploadableAudio(file)) {
+    setStatus('Unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.', true);
     return;
   }
 

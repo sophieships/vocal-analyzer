@@ -12,7 +12,9 @@ Find the message you see, or the symptom, and what to do about it.
 
 | Message | What to do |
 |---|---|
-| **Unsupported format. Use WAV, MP3, or AIFF.** | Convert the file first. Phone voice-memo apps often save `.m4a`, which the app doesn't read. See [Accepted files](/docs/recording#accepted-files). |
+| **Unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.** | Convert the file to one of those formats first. See [Accepted files](/docs/recording#accepted-files). |
+| **This recording cannot be analyzed. This browser could not read the .m4a file.** | The browser could not decode the file. Open it in another browser, or convert it to WAV. |
+| **Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV.** (installed app) | Install [ffmpeg](https://ffmpeg.org) with your package manager (`brew install ffmpeg` on macOS), or convert the file to WAV. |
 | **This recording is … long. The browser analyzes up to 2 minutes of audio.** | The browser version offers to analyze the first 2 minutes and keep only that part. To keep a longer recording whole, split it before uploading. |
 | **This recording is too short to analyze. Record at least one second.** | Record at least one second of speech. |
 | **Upload exceeds 500 MB limit** (installed app) | Trim the recording or save it in a compressed format such as MP3. |

@@ -1,5 +1,6 @@
 import { ApplicationError } from './contracts';
 import type { Contracts } from './contracts';
+import { analyzableFile } from './upload-formats';
 
 /**
  * The longest recording the browser analyzes, in decoded seconds. Analysis memory grows with the
@@ -44,7 +45,7 @@ export async function startAnalysisWithinCap(
   } catch (error) {
     if (!(error instanceof ApplicationError) || error.code !== 'AUDIO_TOO_LONG') throw error;
     if (!ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
-    return application.startAnalysis(await firstSeconds(file, ANALYSIS_MAX_SECONDS), settings);
+    return application.startAnalysis(await firstSeconds(await analyzableFile(file), ANALYSIS_MAX_SECONDS), settings);
   }
 }
 

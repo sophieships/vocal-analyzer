@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, firstSeconds } from '../../web/app/application/audio-length';
-import { recordingFile } from '../../web/app/worker/live-capture';
+import { recordingFile } from '../../web/app/application/wav';
 
 const RATE = 8000;
 const LONGER = ANALYSIS_MAX_SECONDS + 10;
@@ -57,7 +57,7 @@ const mp3Seconds = (frames: number) => frames * 1152 / 44100;
 
 test('a WAV file is cut to whole sample frames with its other chunks kept', async () => {
   const samples = ramp(LONGER * RATE);
-  const plain = recordingFile([samples], LONGER * RATE, RATE);
+  const plain = recordingFile([samples], LONGER * RATE, RATE, 'voice.wav');
   assert.equal(await audioDurationSeconds(plain), LONGER);
   // A trailing chunk and a data size that runs past the end of the file.
   const bytes = concat(new Uint8Array(await plain.arrayBuffer()), chunk('LIST', text('INFOtest'), true));
@@ -69,7 +69,7 @@ test('a WAV file is cut to whole sample frames with its other chunks kept', asyn
   assert.equal(cut.name, plain.name);
   assert.equal(await audioDurationSeconds(cut), ANALYSIS_MAX_SECONDS);
   const kept = new Uint8Array(await cut.arrayBuffer());
-  assert.deepEqual(kept, new Uint8Array(await recordingFile([samples.slice(0, ANALYSIS_MAX_SECONDS * RATE * 2)], ANALYSIS_MAX_SECONDS * RATE, RATE).arrayBuffer()));
+  assert.deepEqual(kept, new Uint8Array(await recordingFile([samples.slice(0, ANALYSIS_MAX_SECONDS * RATE * 2)], ANALYSIS_MAX_SECONDS * RATE, RATE, 'voice.wav').arrayBuffer()));
 });
 
 test('an AIFF file is cut with its frame count and chunk sizes rewritten', async () => {

@@ -6,6 +6,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import FileResponse
 from starlette.types import Message, Receive, Scope, Send
 
+from vocal_analyzer.engine.audio import FFMPEG_EXTENSIONS, FFMPEG_MISSING_MESSAGE, ffmpeg_available
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
@@ -19,6 +20,8 @@ AUDIO_MEDIA_TYPES = {
     ".mp3": "audio/mpeg",
     ".aif": "audio/aiff",
     ".aiff": "audio/aiff",
+    ".flac": "audio/flac",
+    ".m4a": "audio/mp4",
 }
 
 
@@ -64,13 +67,18 @@ class AudioFileResponse(FileResponse):
 
 def require_audio_suffix(filename: str | Path) -> None:
     """Allow exactly the audio formats the analysis decoder supports."""
-    if Path(filename).suffix.lower() not in AUDIO_MEDIA_TYPES:
+    suffix = Path(filename).suffix.lower()
+    if suffix not in AUDIO_MEDIA_TYPES:
         raise RaisedApiError(
             ApiError(
                 code=CODE_VALIDATION_FAILED,
-                message="Unsupported audio format. Supported: .wav, .mp3, .aif, .aiff",
+                message=f"Unsupported audio format. Supported: {', '.join(AUDIO_MEDIA_TYPES)}",
                 status=422,
             )
+        )
+    if suffix in FFMPEG_EXTENSIONS and not ffmpeg_available():
+        raise RaisedApiError(
+            ApiError(code=CODE_VALIDATION_FAILED, message=FFMPEG_MISSING_MESSAGE, status=422)
         )
 
 
