@@ -39,6 +39,15 @@ formants are unavailable, F1–F3 hold these per-vowel medians and are stamped `
 which takes precedence over the ceiling-search stamp; older results stamped `"2"`
 hold the pre-#709 medians.
 
+The per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
+`vowel_class_count` and `mean_stability` are version `"3"`, as are the sibilant
+spectral moments `center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis`:
+both are computed through the voicing gate, whose tie decision changed (#595).
+Sibilant moments were version `"2"` from fixed 1–8 kHz moments on canonical 16 kHz
+resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`,
+`h1_a3_db` and `residual_h1_db` are version `"2"`: the resonator response
+correction changed and the residual H1* refit was removed.
+
 The browser runtime runs the same Python engine, so its results carry the same
 stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application
 package that produced them; native reports have no such field, so browser and

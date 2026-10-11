@@ -31,8 +31,8 @@ no credential is needed and missing-Origin connections remain permitted.
 
 `rolling_window_s` must be between 0.1 and 30 seconds; `packet_duration_s` must
 be between 0.01 and 1 second and no greater than the rolling window. The browser
-uses 2 seconds and 0.02 seconds respectively. Invalid values yield the existing
-structured `error` message with `validation_failed` before buffer allocation.
+uses 2 seconds and 0.02 seconds respectively. Invalid values return the structured
+`error` message with `validation_failed` before buffer allocation.
 
 ## Client Messages
 
@@ -62,6 +62,34 @@ and `pitch_ceiling_hz` also seed the final job's batch pitch bounds.
 Supported `enabled_metrics` values are `levels`, `pitch`, `rolling_pitch`,
 `sibilants`, `quality`, and `resonance`.
 
+#### Held takes
+
+A `start` message may carry an optional `finalize` block beside `config`:
+
+```json
+{
+  "type": "start",
+  "config": { "schema_version": "realtime-config-v1", "sample_rate_hz": 16000 },
+  "finalize": { "mode": "hold", "label": "Pitch glide" }
+}
+```
+
+With `mode: "hold"`, every way the session can end with analyzable audio (an
+explicit `stop`, the idle cap and the duration cap) writes the WAV and creates a
+job in the `held` status instead of queueing analysis. The `stopped` frame then
+carries `"held": true`. `label` names the saved session; it is trimmed and cut to
+120 characters, and an empty or non-string label is ignored. A missing block, or
+any `mode` other than `"hold"`, keeps the default: analysis is queued on stop.
+
+The client decides what happens to a held job. `POST /api/v1/jobs/{job_id}/analyze`
+queues its analysis (Save); `DELETE /api/v1/sessions/{job_id}` deletes it and its
+audio (Discard). Held jobs do not appear in the session list. A held job left
+without a decision is deleted with its audio by the first watchdog sweep after 30
+minutes. The sweep runs when a job or session API route is called, at most once
+every 30 seconds, so with no API traffic the held WAV stays on disk until the next
+request. Every held job is deleted when the server restarts
+([job lifecycle](../design/job-lifecycle.md)).
+
 ### Binary PCM
 
 After `start`, send binary frames containing interleaved little-endian
@@ -77,7 +105,8 @@ preview; the final WAV recorder preserves the configured channel count.
 
 `stop` drains queued preview work, writes the recorded PCM to a WAV file, creates
 a normal analysis job, and returns a `job_id`. Clients should then follow the
-existing job status and SSE routes used by regular uploads.
+job status and SSE routes (`GET /api/v1/jobs/{job_id}` and
+`GET /api/v1/jobs/{job_id}/events`) used by regular uploads.
 
 ### `discard`
 
@@ -107,9 +136,16 @@ existing job status and SSE routes used by regular uploads.
 }
 ```
 
-### `packet`
+### `packet_batch`
 
-Packets use `realtime-packet-v2`. The v2 envelope adds the
+The server sends preview packets in `packet_batch` frames. It polls the session
+about every 5 ms and sends every packet queued since the previous poll in one
+frame, in order; most frames hold one packet, and bursts (startup, recovery from
+backpressure, a slow reader) hold several. Clients handle the packets one at a
+time in array order. The bundled client (`web/app/application/http.ts`) passes
+each one to its packet callback.
+
+Each element of `packets` uses `realtime-packet-v2`. The v2 envelope adds the
 `pitch_ambiguous` reason code; nested exercise scores that carry that code use
 `exercise-score-v2`. Consumers that only understand the earlier closed reason
 sets should reject these explicit schema versions rather than interpreting
@@ -117,42 +153,44 @@ them as v1 payloads.
 
 ```json
 {
-  "type": "packet",
-  "packet": {
-    "schema_version": "realtime-packet-v2",
-    "packet_index": 0,
-    "timestamp_s": 0.0,
-    "input": {
-      "sample_count": 320,
-      "duration_s": 0.02,
-      "rms": 0.12,
-      "peak": 0.31,
-      "clipping_fraction": 0.0,
-      "is_silence": false
-    },
-    "frame": {
+  "type": "packet_batch",
+  "packets": [
+    {
+      "schema_version": "realtime-packet-v2",
+      "packet_index": 0,
       "timestamp_s": 0.0,
-      "duration_s": 0.02,
-      "voiced": true,
-      "confidence": "moderate",
-      "reasons": ["live_preview", "pitch_ambiguous"],
-      "f0_hz": 180.0,
-      "rms_dbfs": -18.0,
-      "peak_dbfs": -10.0,
-      "clipping_fraction": 0.0
-    },
-    "rolling": null,
-    "sibilants": null,
-    "quality": null,
-    "resonance": null,
-    "status": {
-      "analysis_latency_ms": 1.2,
-      "queue_depth": 0,
-      "dropped_packets": 0,
-      "dropped_samples": 0,
-      "reasons": []
+      "input": {
+        "sample_count": 320,
+        "duration_s": 0.02,
+        "rms": 0.12,
+        "peak": 0.31,
+        "clipping_fraction": 0.0,
+        "is_silence": false
+      },
+      "frame": {
+        "timestamp_s": 0.0,
+        "duration_s": 0.02,
+        "voiced": true,
+        "confidence": "moderate",
+        "reasons": ["live_preview", "pitch_ambiguous"],
+        "f0_hz": 180.0,
+        "rms_dbfs": -18.0,
+        "peak_dbfs": -10.0,
+        "clipping_fraction": 0.0
+      },
+      "rolling": null,
+      "sibilants": null,
+      "quality": null,
+      "resonance": null,
+      "status": {
+        "analysis_latency_ms": 1.2,
+        "queue_depth": 0,
+        "dropped_packets": 0,
+        "dropped_samples": 0,
+        "reasons": []
+      }
     }
-  }
+  ]
 }
 ```
 
@@ -183,12 +221,13 @@ include `queue_backpressure`.
 ```json
 {
   "type": "stopped",
-  "job_id": "abc123ef"
+  "job_id": "3f2b8c1d9e4a4b6f8a7c5d2e1f0a9b8c"
 }
 ```
 
 The `job_id` belongs to the same durable job model returned by
-`POST /api/v1/jobs`.
+`POST /api/v1/jobs`. A session started with `finalize: {"mode": "hold"}` adds
+`"held": true` (see [Held takes](#held-takes)).
 
 A `stopped` frame is also emitted automatically when an active session hits a
 cap with analyzable audio (see [Session Limits](#session-limits)). In that case
@@ -197,7 +236,7 @@ it carries a `reason`:
 ```json
 {
   "type": "stopped",
-  "job_id": "abc123ef",
+  "job_id": "3f2b8c1d9e4a4b6f8a7c5d2e1f0a9b8c",
   "reason": "duration_cap"
 }
 ```
@@ -262,6 +301,6 @@ instead.
 ## Final-Only Work
 
 Transcription, alignment, speaker similarity, saved reports, history, and final
-metric rendering remain final-only. They run after `stop` through the existing
+metric rendering remain final-only. They run after `stop` through the
 job worker and can be observed through the same status/event flow as uploaded
 audio.

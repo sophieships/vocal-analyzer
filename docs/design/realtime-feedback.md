@@ -16,7 +16,7 @@ with their own schema and are never stored as `AnalysisResult` payloads.
 |------|---------|----------|----------|
 | Live frame | 20 ms audio hop; UI may render at 20-50 Hz | RMS level, peak, clipping, silence, voicing, preview F0 | Direct feedback from the recent input frame or a short analysis window. F0 is a preview estimate and may lag by the estimator window. |
 | Rolling | 100-500 ms publication over a trailing window | F0 percentiles, IQR, semitone SD, percentage voiced, sibilant candidates, proxy quality and resonance cues | Trailing-window estimates with confidence labels and reason codes. They can be unavailable while warming up or when the signal is unsuitable. |
-| Final | After stop, through the existing batch job | Current pitch, formants, resonance proxy, voice quality, HNR, sibilants, transcription/alignment, speaker similarity, summaries, history | Canonical saved report produced by the batch analyzer and stored in normal history. |
+| Final | After stop, through the batch job | Pitch, formants, resonance proxy, voice quality, HNR, sibilants, transcription/alignment, speaker similarity, summaries, history | Canonical saved report produced by the batch analyzer and stored in normal history. |
 
 The 20 ms target is the packet and display cadence, not a promise that every metric is meaningful
 at 20 ms. Level and clipping update immediately; F0 needs a longer window; rolling statistics,
@@ -69,13 +69,14 @@ Neither build has a cloud service, accounts or cross-device sync in the realtime
 
 In both, the audio thread only captures, mixes down and packetizes. Backpressure is explicit:
 packets report queue depth and dropped-packet counts (`queue_backpressure`, `dropped_packets`) so
-clients can show degraded status instead of hiding lost data.
+clients can show when audio was dropped.
 
 ## Evidence Boundary
 
 Live values are descriptive feedback for practice and monitoring. They are not durable metrics,
-clinical measurements, speaker-identity decisions or validated perceptual classifications. The
-final batch analyzer keeps the project's evidence vocabulary and validation boundaries.
+clinical measurements, speaker-identity decisions or validated perceptual classifications.
+Evidence tiers and validation limits (`docs/validation.md`) apply only to the saved batch
+report.
 
 Live resonance is experimental and confidence-gated. It is not in the protocol's default metric
 set, but Practice requests it and shows it as a gauge (formant dispersion in Hz by default).

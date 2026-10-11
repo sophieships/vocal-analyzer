@@ -44,7 +44,7 @@ Rules for the user guide in `docs/user/en/*.md`. Developer material belongs in
 - Each page has one `# H1` matching its title. `##`–`####` headings get ids from their text
   (`## Median F0` → `#median-f0`); renaming a heading changes its id.
 - Link by slug: `[Pitch](/docs/pitch#median-f0)`. The docs tests fail on any `/docs/` link
-  in pages, `docs_registry.py`, the catalog or the app that doesn't land on a page and
+  in pages, `docs_registry.py`, the catalog or the app that doesn't resolve to a page and
   heading.
 - Adding or removing a page updates `_nav.yml` and, for metric pages,
   `src/vocal_analyzer/web/docs_registry.py` and the regenerated catalog, in the same commit.

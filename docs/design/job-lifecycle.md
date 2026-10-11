@@ -18,15 +18,25 @@ Workers carry their submitted attempt throughout execution. Every progress and
 terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`
 writer reservation, then uses an `UPDATE ... WHERE id = ? AND attempt = ?`.
 Missing rows or mismatching attempts are silent no-ops, with no event published
-and no blob written. The reservation serializes these writes against retries and
-deletion across threads and processes; reads take no reservation. The optional
-embedding sidecar checks the attempt with a plain read before writing, so a
-retry can fence its worker in the moment before the write lands — a stale
-sidecar beside a fenced row is ignored by every reader.
+and no blob written; a worker whose attempt no longer matches the row is called
+fenced. The reservation serializes these writes against retries and deletion
+across threads and processes; reads take no reservation. The optional embedding
+sidecar checks the attempt with a plain read before writing, so a retry can
+fence its worker between that check and the write. Every reader ignores a stale
+sidecar beside a fenced row.
 
 The watchdog changes a stale active job to error and invalidates its attempt.
 Startup reconciliation errors abandoned active jobs; subsequent submission
-advances the persisted attempt. A worker that later returns cannot overwrite a
+advances the persisted attempt. Held jobs are the exception: an error status
+would leave the WAV with no route that removes it, so the watchdog deletes a job
+that has been held for 30 minutes (`WATCHDOG_TIMEOUT_SECONDS`) together with its
+audio, and startup reconciliation deletes every held job. The watchdog sweep runs
+when a job or session API route is called, at most once every
+`WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS` (30 s), so a held job outlives the 30
+minutes until the next sweep. Both deletes apply
+only while the row is still held, so a Save that has just queued the job keeps
+its audio. The realtime side of held takes is in
+[the realtime API](../api/realtime.md#held-takes). A worker that later returns cannot overwrite a
 newer attempt's progress, result, terminal state, or embedding, even if a fresh
 store instance has opened the database. A deleted row cannot be resurrected.
 Executor submission failures mark only the newly reserved attempt as errored.

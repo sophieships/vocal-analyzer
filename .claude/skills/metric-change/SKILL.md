@@ -18,4 +18,6 @@ change needs updates in these places:
 - CLI, JSON, Markdown, HTML, and web API output expectations
 - docs registry pointers in `src/vocal_analyzer/web/docs_registry.py`
 - user docs under `docs/user/en/` and regenerated output via `make docs`
+- a method-version bump in `src/vocal_analyzer/engine/method_versions.py` when the
+  change moves stored numbers (`docs/design/measurement-methods.md` says when)
 - focused tests plus benchmark normalization/comparison behavior

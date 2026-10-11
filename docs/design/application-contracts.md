@@ -1,11 +1,13 @@
 # Application operations and boundary contracts
 
 `web/app/application/operations.ts` is the application transport boundary. Studio
-imports the live `application` binding from `bootstrap.ts`. A host installs its
-adapter with `installApplication(operations)` before screen initialization. The
-HTTP adapter uses the existing shared authentication fetch wrapper and access-key
-WebSocket subprotocol. DOM rendering, microphone capture, and scientific method
-resolution retain their existing owners.
+imports the live `application` binding from `web/app/application/bootstrap.ts`. A host
+installs its adapter with `installApplication(operations)` before screen
+initialization. The HTTP adapter sends requests through `authorizedFetch`
+(`web/app/auth-fetch.ts`) and opens the realtime WebSocket with the access-key
+subprotocol. The boundary carries data only: screen modules render the DOM, the
+realtime client captures the microphone, and Python resolves method versions
+([measurement-methods.md](measurement-methods.md)).
 
 ## Callers
 
@@ -27,15 +29,16 @@ The HTTP server exposes no active-job cancellation endpoint; capabilities report
 
 `scripts/dump_application_contracts.py` exports JSON Schema from the Python
 analysis dataclasses, timeline/alignment models, realtime models, preferences and
-request DTOs. The narrow HTTP envelopes and worker/archive envelopes are declared
-in that exporter. `AnalysisResult.voiced_times` is an in-process sidecar excluded
-by the existing serializer. Optional historical fields stay optional; explicit
+request DTOs. The HTTP envelopes and the worker and archive envelopes are declared
+in that exporter. `AnalysisResult.voiced_times` is an in-process field that the
+serializer leaves out. Optional historical fields stay optional; explicit
 `null` remains distinct from numeric zero. Scientific numbers must be finite.
 Python remains responsible for scientific interpretation and domain invariants.
 
-`generate.mjs` derives TypeScript declarations and standalone Ajv validators from
-that single schema. Validators are compiled and bundled during generation; the
-browser uses no dynamic schema compilation. Regenerate after changing a source
+`web/app/application/generate.mjs` derives TypeScript declarations and standalone
+Ajv validators from that schema (`web/app/application/schema.json`). Validators are
+compiled and bundled during generation; the browser uses no dynamic schema
+compilation. Regenerate after changing a source
 model or wire envelope:
 
 ```sh
@@ -48,8 +51,9 @@ npm run contracts:test
 uv run pytest -q tests/test_web/test_application_contracts.py tests/test_web/test_app_js.py
 ```
 
-The Python contract test checks schema freshness and exercises the TypeScript
-adapter using actual FastAPI responses from the existing mocked analysis pipeline.
+The Python contract test checks that the committed schema matches the exporter and
+runs the TypeScript adapter against real FastAPI responses produced with the test
+suite's mocked analysis pipeline.
 `make check-contracts` (`generate.mjs --check`, also run in CI) fails when the
 committed declarations or validators differ from what `schema.json` generates.
 JSON-shaped metadata bags retain `unknown` values; scientific fields, event variants
@@ -60,15 +64,16 @@ and operations have explicit generated types. Unknown worker variants or version
 | Boundary | Version and owner |
 | --- | --- |
 | HTTP | `/api/v1`, owned by FastAPI DTOs and the schema exporter. Existing completed-job payloads retain analysis-time interpretation; session reads retain current-profile interpretation. |
-| Scientific report | Existing `analysis.analysis_method_version` and the per-headline `method_versions` map resolved by the shared Python presentation pipeline; session listings carry the same map. |
-| Preferences | Existing `schema_version` from `web/preferences.py`. Partial patch and explicit null reset behavior derives from `PreferencesPatch`. Revision/conflict semantics remain owned by #469 and must extend the canonical DTO before adapter migration. |
-| Worker | Protocol `version: 1`, owned by `worker-protocol.ts` and the exporter. Every request/event includes `requestId`, `jobId`, and nonnegative `generation`; consumers call `isCurrentEvent` before applying messages. Changes require a version increment and coordinated producer/consumer rollout. |
-| Native persisted jobs | Existing JobStore schema version `2`; migrations remain owned by Python storage. |
+| Scientific report | `analysis.analysis_method_version` and the per-headline `method_versions` map resolved by the shared Python presentation pipeline; session listings carry the same map. |
+| Preferences | `schema_version` from `web/preferences.py`. Partial patches and explicit-null resets follow `PreferencesPatch`. Revision and conflict handling is open in #469; it must add its fields to the preferences DTO before the adapter changes. |
+| Worker | Protocol `version: 1`, owned by `web/app/application/worker-protocol.ts` and the exporter. Every request/event includes `requestId`, `jobId`, and nonnegative `generation`; consumers call `isCurrentEvent` before applying messages. Changes require a version increment and coordinated producer/consumer rollout. |
+| Native persisted jobs | JobStore schema version `2` (`storage/jobs.py`); Python storage owns its migrations. |
 | Browser persisted records | Storage issue #575 owns its schema, transaction and migration implementation. Persisted envelopes must validate the scientific report and artifact references before use. |
-| Portable archive | `format: vocal-analyzer-session`, `version: 1`, `SessionArchive` schema. Storage/import issue #575 owns migration and import implementation; unsupported versions reject before writes. Existing Studio JSON export retains the existing HTTP session representation. |
+| Portable archive | `format: vocal-analyzer-session`, `version: 1`, `SessionArchive` schema. Storage/import issue #575 owns migration and import implementation; unsupported versions reject before writes. Studio's JSON export uses the HTTP session representation. |
 
 Artifact references carry identity, kind, optional media type and byte length.
 Worker requests carry references instead of filesystem paths. Worker computation
 is in `web/app/worker/`, IndexedDB/OPFS storage in `web/app/storage/`, and archive
-export and import in `web/app/storage/interchange.ts`. Neither worker generation fencing nor archive validation grants permission
-to overwrite another job or recording.
+export and import in `web/app/storage/interchange.ts`. A worker event whose
+`generation` is not the job's current one is dropped, and an archive that validates
+still cannot overwrite another job or recording.

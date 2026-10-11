@@ -1,15 +1,16 @@
 # Web design system
 
-The redesigned web UI (Home / Analyze / Practice / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
+The web UI (Home / Analyze / Practice / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
-summarised in `AGENTS.md` and specced in `presentation-policy.md`.
+summarised in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
-- Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus a
-  dev-only `#benchmarks`) — toggled by `web/app/studio/app.ts` (`ROUTES`).
+- Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus
+  `#benchmarks`, which no navigation links to) — toggled by `web/app/studio/app.ts`
+  (`ROUTES`).
   `home.ts`, `practice.ts`, and `settings.ts` activate on their route via a
   `hashchange` listener; the Analyze view's content is rendered by
   `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a
@@ -104,30 +105,31 @@ compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
 CI fails when the committed `dist/app.css` is stale, so contributors can run
 `make css-check` before pushing to exercise the same drift check locally.
 
-## Visual-parity decisions (vs the prototypes)
+## Where the UI differs from the prototypes
 
-The four prototypes in `prototypes/` are the design reference, not a spec to
-copy verbatim. The 2026-06 parity pass (PRs #349/#353/#354 + the settings/theme polish PR)
-brought the shipped
-surfaces to parity and locked in these deliberate divergences:
+The HTML prototypes in `prototypes/` are the design reference, not a spec to
+copy verbatim. PRs #349, #353 and #354 (June 2026) matched the shipped surfaces to
+them, except for these deliberate differences:
 
 - **Studio master–detail library** stays (user decision): the prototype's
   single-recording console scales poorly past a handful of takes. Only the
   analysis pane inside the detail view tracks `studio-console.html`.
-- **Evidence legend above the bays** (UX review U4) — the prototype puts it at
-  the bottom; readers meet the dots on the way down, so the key stays first.
-- **ⓘ inline explainers and the spectrum honesty footnote** stay (UX review
-  U2); the prototype has neither.
-- **Karaoke transcript sync + click-to-seek** stay; the parity pass only
-  restyled the reading flow (left-aligned, 75ch measure, legend folded into
-  a ⓘ).
+- **Evidence legend above the metric-family panels** (`#studio-bays`) — the
+  prototype puts it at the bottom; readers scan the panels from the top, so the
+  key to the evidence dots comes first.
+- **ⓘ inline explainers and the footnote under the spectrum** stay; the
+  prototype has neither.
+- **Transcript word highlighting during playback, and click-to-seek** stay;
+  those PRs only restyled the transcript (left-aligned, 75ch line length,
+  legend moved into a ⓘ).
 - **Practice ring Pitch/Resonance/Both toggle** stays as per-surface
   customization; the default remains the single pitch ring.
 - **No "Welcome back, <name>"** — the app has no identity concept.
 - **No per-row play buttons on Home** — "Open in Studio" covers playback
   without loading per-row audio.
-- **Honest substitutions:** the practice target-band provenance reads "your
-  custom band" / "from your <profile> profile" (bands never derive from a
+- **Substitutions for prototype content the app cannot back:** the practice
+  target-band provenance reads "your custom band" / "from your <profile>
+  profile" (bands never derive from a
   single reading, so the prototype's "from your 2026.05.28 reading" would be
   a false claim); "clean reps" is omitted (rep detection would invent a
   metric the engine doesn't measure) in favor of time-in-target + in-band
