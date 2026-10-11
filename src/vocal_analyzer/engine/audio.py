@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import shutil
 import subprocess
@@ -194,6 +195,12 @@ def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:
     return sound
 
 
+def too_short_message(duration_s: float, minimum_s: float) -> str:
+    # Floored, so a 0.96 s recording reads 0.9s and never shows the minimum it missed.
+    shown = math.floor(duration_s * 10) / 10
+    return f"Recording is {shown:.1f}s — too short to analyze. Minimum is {minimum_s}s."
+
+
 def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
     """Validate audio and return metadata.
 
@@ -212,10 +219,7 @@ def validate_audio(sound: parselmouth.Sound, file_path: Path) -> AudioInfo:
         )
 
     if duration < MIN_DURATION_SECONDS:
-        raise AudioTooShortError(
-            f"Recording is {duration:.1f}s — too short to analyze. "
-            f"Minimum is {MIN_DURATION_SECONDS}s."
-        )
+        raise AudioTooShortError(too_short_message(duration, MIN_DURATION_SECONDS))
 
     try:
         mtime = os.path.getmtime(file_path)

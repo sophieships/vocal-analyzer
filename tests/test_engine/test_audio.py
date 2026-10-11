@@ -16,8 +16,10 @@ from vocal_analyzer.engine.audio import (
     MEMORY_BUDGET_BYTES,
     PREPROCESS_TARGET_HZ,
     AudioLoadError,
+    AudioTooShortError,
     load_audio,
     preprocess_audio,
+    validate_audio,
 )
 
 
@@ -272,3 +274,12 @@ def test_check_file_size_rejects_oversized_file(monkeypatch, tmp_path: Path) -> 
 
     with pytest.raises(AudioLoadError, match="too large"):
         _check_file_size(huge_file)
+
+
+def test_validate_audio_shows_a_just_short_recording_below_the_minimum(tmp_path: Path) -> None:
+    sound = parselmouth.Sound(np.full(15_360, 0.1), sampling_frequency=16_000)  # 0.96 s
+
+    with pytest.raises(AudioTooShortError) as excinfo:
+        validate_audio(sound, tmp_path / "clip.wav")
+
+    assert str(excinfo.value) == "Recording is 0.9s — too short to analyze. Minimum is 1.0s."
