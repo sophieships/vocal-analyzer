@@ -30,6 +30,7 @@ global.window = {
 };
 const { TimelineRenderer } = require(require("path").resolve(p));
 const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
+const { prefs } = require(process.cwd() + "/web/app/prefs.ts");
 const originalEffective = genderPrefs.effective;
 
 function noop() {}
@@ -226,6 +227,60 @@ assert.strictEqual(
   0,
   'the resonance lane shades no band'
 );
+
+// With Settings' resonance unit at cm the resonance lane is drawn in
+// vocal-tract length (#757): a flip repaints the loaded take with a cm axis,
+// a cm lane label and the contour at 17500 / 1000 Hz = 17.5 cm. The renderer's
+// preferences subscription is captured by constructing it while the store's
+// subscribe is replaced.
+let prefsCb = null;
+const originalPrefsSubscribe = prefs.subscribe;
+const originalPrefsGet = prefs.get;
+prefs.subscribe = (fn) => { prefsCb = fn; };
+const trCm = new TimelineRenderer({
+  getContext: () => recordingCtx,
+  getBoundingClientRect: () => ({ width: 400, height: 0, left: 0, top: 0 }),
+  addEventListener: noop,
+  style: {},
+});
+prefs.subscribe = originalPrefsSubscribe;
+trCm.setData(
+  {
+    duration: 12,
+    pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
+    formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
+  },
+  { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
+    formant_dispersion: dispRange }
+);
+function resonanceLane() {
+  const labels = drawn
+    .filter(([n, a]) => n === 'fillText' && a[1] === trCm.plotX0 - 4
+      && a[2] >= disp.y && a[2] <= disp.y + disp.h)
+    .map(([, a]) => Number(a[0]))
+    .sort((a, b) => a - b);
+  const title = drawn
+    .filter(([n, a]) => n === 'fillText' && a[1] === 4 && a[2] === disp.y - 12)
+    .map(([, a]) => a[0]);
+  return { labels, title };
+}
+drawn.length = 0;
+trCm.render();
+assert.deepStrictEqual(resonanceLane().title, [trCm.tracks.disp.label], 'Hz label by default');
+drawn.length = 0;
+prefs.get = () => ({ display: { resonance_unit: 'vtl_cm' } });
+prefsCb();
+const cmLane = resonanceLane();
+assert.deepStrictEqual(cmLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
+assert.deepStrictEqual(cmLane.labels, [14, 16, 18, 20, 22], 'the resonance axis reads in cm');
+// Scale: the cm reference range (13.5..21.9 cm) padded 8% each side.
+const cmLo = 13.5 - 8.4 * 0.08, cmHi = 21.9 + 8.4 * 0.08;
+const cmY = disp.y + disp.h - ((17.5 - cmLo) / (cmHi - cmLo)) * disp.h;
+assert.ok(
+  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - cmY) < 1e-9).length > 1,
+  'the resonance contour is plotted at its vocal-tract length'
+);
+prefs.get = originalPrefsGet;
 
 // A voice outside the reference bands stays on its own lanes: the resonance
 // contour below the dispersion bands and the pitch contour above the pitch

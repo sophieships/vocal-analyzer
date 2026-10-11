@@ -105,3 +105,8 @@ export function createStore(options: {
 }
 
 export const prefs = createStore();
+
+/** The user's resonance display unit; dispersion Hz until preferences load. */
+export function resonanceUnit(state: Preferences | null = prefs.get()) {
+  return (state && state.display && state.display.resonance_unit) || 'dispersion_hz';
+}

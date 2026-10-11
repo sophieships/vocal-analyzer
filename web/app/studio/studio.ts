@@ -1,7 +1,7 @@
 import * as L from './studio-logic';
 import {el} from '../dom-helpers';
 import {HEADLINE_METRICS as KEY_NUMBERS} from '../descriptors';
-import {prefs as P} from '../prefs';
+import {prefs as P, resonanceUnit} from '../prefs';
 import {genderPrefs as G} from '../gender-prefs';
 import * as SL from '../settings-logic';
 import {readViewState, writeViewState} from '../view-storage';
@@ -64,13 +64,6 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
   // ── key numbers (median F0 / formant dispersion / expressiveness) ──────────
   // The shared headline list (descriptors.ts) — same metric set and labels as
   // Home's standing-strip channels, mirroring the server's headline keys.
-
-  // The user's resonance display unit (dispersion_hz | vtl_cm). dispersion Hz
-  // stays the source of truth; vtl_cm only reshapes the readout's presentation.
-  function resonanceUnit() {
-    var prefs = P.get();
-    return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
-  }
 
   // Big mono value + small unit; Hz rounds to integers (registry decimals
   // carry no meaning at headline size). The classification caption is gone —
