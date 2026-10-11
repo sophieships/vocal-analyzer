@@ -41,8 +41,12 @@ FULL_PATHS = (
 ARTIFACT_PATHS = (
     "Dockerfile",
     ".dockerignore",
+    "compose.yml",
+    "compose.ci.yml",
     "docker/**",
     "pyproject.toml",
+    "uv.lock",
+    ".github/workflows/ci.yml",
     "scripts/build_docs.py",
     "scripts/hatch_build.py",
     "scripts/check_packaged_docs.py",
