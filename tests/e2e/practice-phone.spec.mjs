@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -29,6 +29,7 @@ const transportButtons = page => page.getByRole('button', { name: /^(Start|Stop)
 test('idle, the gauge is on the first screen beside one Start button', async ({ page }) => {
   await skipWithoutFileSystem(page, server.url);
   await page.goto(`${server.url}#practice`);
+  await chooseGoalIfAsked(page);
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
   await expect(transportButtons(page)).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
@@ -45,6 +46,7 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
 test('a running take keeps the gauge on the first screen, folds the exercise picker away and restores it on Stop', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await page.goto(`${server.url}#practice`);
+  await chooseGoalIfAsked(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
@@ -74,6 +76,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
 
 test('Tab moves through Practice in the order the controls appear on screen', async ({ page }) => {
   await page.goto(`${server.url}#practice`);
+  await chooseGoalIfAsked(page);
   const exercise = page.getByRole('combobox', { name: 'Exercise' });
   await expect(exercise).toBeVisible();
   await exercise.focus();
@@ -111,6 +114,7 @@ test('Tab moves through Practice in the order the controls appear on screen', as
 
 test('a picker keeps focus when the window turns wider than a phone and back', async ({ page }) => {
   await page.goto(`${server.url}#practice`);
+  await chooseGoalIfAsked(page);
   const guide = page.getByRole('button', { name: 'Guide', exact: true });
   await guide.focus();
   await page.setViewportSize({ width: 844, height: 390 });

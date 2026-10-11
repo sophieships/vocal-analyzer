@@ -1,13 +1,14 @@
 // A Practice take from a fake microphone, analyzed live and in full by the real acoustic runtime.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from '../browsers.mjs';
-import { agreeToRuntimeDownload } from '../releases.mjs';
+import { agreeToRuntimeDownload, chooseGoalIfAsked } from '../releases.mjs';
 import { SPEECH_WAV } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
 
 test('a Practice take is saved to the practice log and is listed after a reload', async ({ page }) => {
   await page.goto(`${process.env.E2E_ORIGIN}/#practice`);
+  await chooseGoalIfAsked(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();

@@ -42,10 +42,20 @@ export async function openInstalledApplication(page, url) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
+// A browser with no goal profile saved asks for one when Practice opens, before it shows the
+// transport and gauges. Picks Feminine reference when asked; returns once either shows.
+export async function chooseGoalIfAsked(page) {
+  const goal = page.getByRole('button', { name: 'Feminine reference', exact: true });
+  const transport = page.getByRole('button', { name: /^(Start|Stop)$/ });
+  await expect(goal.or(transport).first()).toBeVisible();
+  if (await goal.isVisible()) await goal.click();
+}
+
 // Starting a Practice take is the first action that needs the runtime: it installs the release's
 // runtime package and leases it for the take. Needs a browser with a fake microphone.
 export async function startPracticeTake(page) {
   await page.evaluate(() => { location.hash = '#practice'; });
+  await chooseGoalIfAsked(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
