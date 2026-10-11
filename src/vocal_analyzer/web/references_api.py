@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
+import tempfile
+from contextlib import suppress
 from pathlib import Path
 
 from fastapi import APIRouter, Form, UploadFile
@@ -15,9 +16,21 @@ from vocal_analyzer.cli.enrollment_cmd import (
     NeuralUnavailableError,
     enroll_from_audio,
 )
+from vocal_analyzer.engine.audio import (
+    AudioLoadError,
+    AudioTooShortError,
+    UnusableAudioError,
+)
 from vocal_analyzer.engine.install_hints import (
     SPEAKER_SIMILARITY_INSTALL_HINT,
     WESPEAKER_MODEL_HINT,
+)
+from vocal_analyzer.engine.neural.speaker_embedding import (
+    AudioTooShortError as EmbeddingAudioTooShortError,
+)
+from vocal_analyzer.engine.neural.speaker_embedding import (
+    EmbeddingUnusableError,
+    InferenceFailedError,
 )
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (
@@ -25,6 +38,7 @@ from vocal_analyzer.storage.enrollments import (
     list_enrollments,
 )
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
@@ -33,6 +47,7 @@ from vocal_analyzer.web.errors import (
     CODE_REFERENCE_EXISTS,
     CODE_REFERENCE_NOT_FOUND,
     CODE_UPLOAD_TOO_LARGE,
+    CODE_VALIDATION_FAILED,
     ApiError,
     RaisedApiError,
 )
@@ -85,12 +100,24 @@ async def create_reference(
         )
 
     filename = Path(file.filename or "reference.wav").name
-    audio_path = analysis_runtime._upload_dir / f"reference_{uuid.uuid4().hex}_{filename}"
+    require_audio_suffix(filename)
+    # A directory per upload lets the saved file keep the user's filename, so
+    # loader errors name the file the user picked.
+    upload_dir = Path(tempfile.mkdtemp(dir=analysis_runtime._upload_dir))
+    audio_path = upload_dir / filename
+    try:
+        return await _enroll_upload(file, audio_path, normalized_name)
+    finally:
+        analysis_runtime._safe_unlink(audio_path)
+        with suppress(OSError):
+            upload_dir.rmdir()
+
+
+async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> ReferenceView:
     try:
         upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to save uploaded reference audio.")
-        analysis_runtime._safe_unlink(audio_path)
         raise RaisedApiError(
             ApiError(
                 code=CODE_AUDIO_SAVE_FAILED,
@@ -102,7 +129,6 @@ async def create_reference(
         await file.close()
 
     if upload_too_large:
-        analysis_runtime._safe_unlink(audio_path)
         raise RaisedApiError(
             ApiError(
                 code=CODE_UPLOAD_TOO_LARGE,
@@ -114,9 +140,7 @@ async def create_reference(
     try:
         # WeSpeaker ONNX model load + inference is seconds of CPU; run it in a
         # worker thread so it never blocks the event loop (realtime WS/SSE).
-        enrollment = await asyncio.to_thread(
-            enroll_from_audio, audio_path, name=normalized_name
-        )
+        enrollment = await asyncio.to_thread(enroll_from_audio, audio_path, name=name)
     except NeuralUnavailableError as exc:
         raise RaisedApiError(
             ApiError(
@@ -125,6 +149,20 @@ async def create_reference(
                 status=503,
                 details={"install_hint": SPEAKER_SIMILARITY_INSTALL_HINT},
             ),
+        ) from exc
+    except (
+        AudioLoadError,
+        AudioTooShortError,
+        UnusableAudioError,
+        EmbeddingAudioTooShortError,
+        EmbeddingUnusableError,
+    ) as exc:
+        raise RaisedApiError(
+            ApiError(code=CODE_VALIDATION_FAILED, message=str(exc), status=422),
+        ) from exc
+    except InferenceFailedError as exc:
+        raise RaisedApiError(
+            ApiError(code=CODE_NEURAL_UNAVAILABLE, message=str(exc), status=503),
         ) from exc
     except ValueError as exc:
         raise RaisedApiError(
@@ -139,8 +177,6 @@ async def create_reference(
                 details={"install_hint": WESPEAKER_MODEL_HINT},
             ),
         ) from exc
-    finally:
-        analysis_runtime._safe_unlink(audio_path)
 
     return ReferenceView.from_enrollment(enrollment)
 

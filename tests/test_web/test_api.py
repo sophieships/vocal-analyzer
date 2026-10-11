@@ -1419,6 +1419,92 @@ def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
     assert "make sync" in body["details"]["install_hint"]
 
 
+@pytest.fixture
+def neural_tier_installed(tmp_path, monkeypatch):
+    """Let enroll_from_audio reach the audio loader without onnxruntime or the model."""
+    from vocal_analyzer.cli import enrollment_cmd
+
+    model_path = tmp_path / "wespeaker.onnx"
+    model_path.write_bytes(b"model")
+    monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
+    monkeypatch.setattr(enrollment_cmd, "resolve_model_path", lambda *_args: model_path)
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
+
+
+def test_create_reference_rejects_non_audio_suffix(client, neural_tier_installed):
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("notes.txt", BytesIO(b"not audio"), "text/plain")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_failed"
+    assert resp.json()["message"] == (
+        "Unsupported audio format. Supported: .wav, .mp3, .aif, .aiff, .flac, .m4a"
+    )
+    assert not any(analysis_runtime._upload_dir.iterdir())
+
+
+def test_create_reference_reports_unreadable_audio(client, neural_tier_installed):
+    # A RIFF/WAVE header that ends partway through its fmt chunk.
+    truncated_wav = b"RIFF\x24\x7d\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\x3e"
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("broken.wav", BytesIO(truncated_wav), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["code"] == "validation_failed"
+    assert body["message"].startswith("Failed to load 'broken.wav': Reached end of file")
+    assert not any(analysis_runtime._upload_dir.iterdir())
+
+
+def test_create_reference_reports_too_short_embedding_input(client, monkeypatch):
+    from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError
+
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
+
+    def fake_enroll(*_args, **_kwargs):
+        raise AudioTooShortError("Audio is too short to compute speaker embedding.")
+
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "validation_failed"
+    assert resp.json()["message"] == "Audio is too short to compute speaker embedding."
+
+
+def test_create_reference_maps_inference_failure_to_unavailable(client, monkeypatch):
+    from vocal_analyzer.engine.neural.speaker_embedding import InferenceFailedError
+
+    monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
+
+    def fake_enroll(*_args, **_kwargs):
+        raise InferenceFailedError("onnxruntime failed while running wespeaker")
+
+    monkeypatch.setattr(references_api, "enroll_from_audio", fake_enroll)
+
+    resp = client.post(
+        "/api/v1/references",
+        files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
+        data={"name": "baseline"},
+    )
+
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "neural_unavailable"
+    assert resp.json()["message"] == "onnxruntime failed while running wespeaker"
+
+
 def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
     import vocal_analyzer.storage.enrollments as enrollments_module
     from vocal_analyzer.storage.enrollments import save_enrollment
