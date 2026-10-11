@@ -442,6 +442,26 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     assert case["secondRecap"]["saveDisabled"] is False
 
 
+def test_a_save_retried_after_the_analysis_started_links_it_in_the_browser_build(flow) -> None:
+    """The first Save submits the held take, which the browser build then
+    analyzes, and its record write fails. Save again finds the take already
+    submitted and saves the record linked to that analysis, so Discard is not
+    the only way out of the recap."""
+    case = flow["save_retry_after_the_analysis_started"]
+    assert case["failed"]["saveError"] == "Couldn't save — check the server and try again."
+    assert case["failed"]["recapShown"] is True
+    held = case["heldJobId"]
+    assert case["submitted"] == 2
+    assert case["recordSessionIds"] == [held, held]
+    saved = case["saved"]
+    assert saved["recapShown"] is False
+    assert saved["saveError"] is None
+    assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
+    assert case["watched"] == [held]
+    assert case["deletes"] == []
+    assert case["jobStatus"] == "done"
+
+
 def test_save_records_the_exercise_as_it_was_when_the_take_stopped(flow) -> None:
     """The select re-enables while the recap is up; changing it before Save
     must not relabel the take. The record carries the exercise title, id and

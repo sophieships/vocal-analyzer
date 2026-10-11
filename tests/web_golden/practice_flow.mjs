@@ -685,6 +685,76 @@ const CASES = {
     };
   },
 
+  // The browser build with the real browser application and store behind
+  // Save's submit: the first Save starts the analysis and its record write
+  // fails, so the second Save's submit finds the take already submitted.
+  async save_retry_after_the_analysis_started() {
+    let heldJobId = null;
+    let submitHeldJob = null;
+    let getJob = null;
+    let writes = 0;
+    const ctx = await boot({
+      environment: "browser",
+      application: async (M, window) => {
+        const files = new Map();
+        const store = await M.openBrowserStore({
+          indexedDB: new IDBFactory(), channel: null, locks: null,
+          blobs: {
+            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
+            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+          },
+        });
+        // The store accepts only plain objects of the page's realm, and the
+        // harness's structuredClone (Node's) returns objects of Node's realm.
+        const nodeClone = window.structuredClone;
+        window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
+        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
+        const app = M.createBrowserApplication({
+          store,
+          identity: { id: "praat", version: "1" },
+          runtime: {
+            analyze: async () => window.JSON.parse(JSON.stringify(SAVED_REPORT)),
+            presentReport: async (report) => report, cancel() {}, dispose() {},
+          },
+          exercises: async () => GUIDED_EXERCISES,
+        });
+        ({ job_id: heldJobId } = await app.finalizeRecording(new window.File(["take"], "take.wav", { type: "audio/wav" }), {}, "hold"));
+        window.structuredClone = nodeClone;
+        submitHeldJob = app.submitHeldJob;
+        getJob = app.getJob;
+        return app;
+      },
+      ops: {
+        submitHeldJob: (id) => submitHeldJob(id),
+        createPracticeRecord: (body) => {
+          writes += 1;
+          if (writes === 1) return Promise.reject(new DOMException("The quota has been exceeded.", "QuotaExceededError"));
+          return Promise.resolve({ ...body, id: body.record_id });
+        },
+      },
+    });
+    // The store's IndexedDB requests settle over more turns than one drain.
+    const settled = async () => {
+      for (let i = 0; i < 40 && shown(ctx.ui.recapPanel) && ctx.ui.saveBtn.disabled; i += 1) await drain();
+    };
+    await ctx.takeToRecap({ jobId: heldJobId });
+    await ctx.click(ctx.ui.saveBtn);
+    await settled();
+    const failed = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    await settled();
+    return {
+      failed,
+      saved: snapshot(ctx),
+      heldJobId,
+      submitted: ctx.callsOf("submitHeldJob").length,
+      recordSessionIds: ctx.callsOf("createPracticeRecord").map((args) => args[0].session_id),
+      watched: ctx.watchers.map((w) => w.jobId),
+      deletes: ctx.callsOf("deleteSession"),
+      jobStatus: (await getJob(heldJobId)).status,
+    };
+  },
+
   async save_records_the_take_as_practiced() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
