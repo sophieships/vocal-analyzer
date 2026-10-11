@@ -88,7 +88,6 @@ pythonpath = ["src", "."]
 addopts = "--strict-markers"
 markers = [
     "performance: sustained timing or scaling workload excluded from ordinary verification",
-    "regression: local benchmark regression suite",
     "requires_node: frontend JS test that shells out to a `node` runtime; skips locally when node is absent, but fails when VOCAL_REQUIRE_GOLDEN=1 so CI cannot silently drop the coverage",
     "xdist_group(name): keep tests sharing an expensive module fixture on one worker under --dist loadgroup",
 ]
