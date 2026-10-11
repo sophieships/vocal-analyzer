@@ -1,7 +1,9 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
+import { summaryOf } from './types';
+import type { StoredSession } from './types';
 
-export const STORE_NAMES = ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
+export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
 export type StoreName = typeof STORE_NAMES[number];
 export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -10,7 +12,7 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 2);
+  const opening = factory.open(name, 3);
   opening.onupgradeneeded = event => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
@@ -29,6 +31,16 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
           entry.continue();
         };
       }
+    }
+    if (event.oldVersion < 3) {
+      const summaries = opening.transaction!.objectStore('session_summaries');
+      const cursor = opening.transaction!.objectStore('sessions').openCursor();
+      cursor.onsuccess = () => {
+        const entry = cursor.result;
+        if (!entry) return;
+        summaries.put(summaryOf((entry.value as StoredSession).session), entry.primaryKey);
+        entry.continue();
+      };
     }
   };
   const db = await new Promise<IDBDatabase>((resolve, reject) => {

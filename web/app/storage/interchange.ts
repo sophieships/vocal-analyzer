@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { request, transaction } from './database';
 import type { BrowserStore } from './store';
-import { tombstoneKey, validateProvenance } from './types';
+import { summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -195,7 +195,7 @@ export async function importArchive(
   let published = false;
   try {
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
-    const result = await transaction(store.database, ['sessions', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
+    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
       const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
       const reserved = new Set(jobs.map(row => row.sessionId));
@@ -219,6 +219,7 @@ export async function importArchive(
       await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
       for (const row of accepted) {
         await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+        await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
       const merged = validatePreferences(mergePreferences(before.value, manifest.preferences));
       if (JSON.stringify(merged) !== JSON.stringify(before.value)) {

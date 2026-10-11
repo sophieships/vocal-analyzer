@@ -7,6 +7,7 @@ import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { ARCHIVE_LIMITS, sha256 } from '../../web/app/storage/interchange';
+import { request, transaction } from '../../web/app/storage/database';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import catalogs from '../../web/app/application/catalog.json';
 import { createDeviceOperations } from '../../web/app/application/device';
@@ -62,7 +63,7 @@ test('save, reload, audio, immutable provenance, and deletion survive database r
   assert.deepEqual((await reopened.getSessionRecord('one')).provenance, provenance);
   await reopened.deleteSession('one');
   assert.equal(blobs.files.size, 0);
-  assert.deepEqual(await reopened.listSessions(), []);
+  assert.deepEqual(await reopened.listSessionSummaries(), []);
   await assert.rejects(reopened.getSession('one'), { code: 'NOT_FOUND' });
   await assert.rejects(reopened.createJob({ id: 'one', status: 'queued' }, new Blob(['new']), provenance), { code: 'SESSION_DELETED' });
   reopened.close();
@@ -95,7 +96,7 @@ test('two connections claim once, fence old generations, cancel, and prevent del
   const claim = await store.claimJob('two', 'a');
   await other.deleteSession('two');
   assert.equal(await store.completeJob('two', claim!.generation, 'a', session('two')), false);
-  assert.deepEqual(await store.listSessions(), []);
+  assert.deepEqual(await store.listSessionSummaries(), []);
   store.close(); other.close();
 });
 
@@ -227,7 +228,7 @@ test('corrupt, truncated, unsupported, and oversized manifests leave no visible 
   const header = new Uint8Array(await archive.slice(0, 12).arrayBuffer());
   new DataView(header.buffer).setUint32(8, ARCHIVE_LIMITS.manifestBytes + 1, false);
   await assert.rejects(target.store.importArchive(new Blob([header])), { code: 'ARCHIVE_INVALID' });
-  assert.deepEqual(await target.store.listSessions(), []);
+  assert.deepEqual(await target.store.listSessionSummaries(), []);
   assert.equal((await target.store.getPreferences()).revision, 0);
   assert.equal(target.blobs.files.size, 0);
   source.store.close(); target.store.close();
@@ -240,7 +241,7 @@ test('import quota exhaustion cleans staged audio and preserves destination pref
   await target.store.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0);
   target.blobs.quota = 0;
   await assert.rejects(target.store.importArchive(await source.store.exportArchive()), { code: 'STORAGE_QUOTA' });
-  assert.deepEqual(await target.store.listSessions(), []);
+  assert.deepEqual(await target.store.listSessionSummaries(), []);
   assert.equal((await target.store.getPreferences()).revision, 1);
   source.store.close(); target.store.close();
 });
@@ -392,7 +393,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
   ]) {
     await assert.rejects(target.store.importArchive(await rewriteArchive(archive, change)), ApplicationError);
     assert.equal(target.blobs.files.size, 0);
-    assert.deepEqual(await target.store.listSessions(), []);
+    assert.deepEqual(await target.store.listSessionSummaries(), []);
   }
   source.store.close(); target.store.close();
 });
@@ -412,10 +413,84 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
     legacy.onerror = () => reject(legacy.error);
   });
   const store = await openBrowserStore({ indexedDB, blobs, channel: null, locks: memoryLocks() });
-  assert.equal(store.database.version, 2);
+  assert.equal(store.database.version, 3);
   assert.equal((await store.getSessionRecord('one')).audioType, '');
+  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
   assert.equal(await (await store.sessionAudio('one')).text(), 'older audio');
   assert.equal((await store.getPreferences()).revision, 3);
+  store.close();
+});
+
+const headlinedSession = (id: string, timestamp: string, f0: number) => ({
+  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true,
+  result: validate('AnalysisReport', {
+    ...report,
+    method_versions: { f0: 'praat-1' },
+    metrics: [
+      { key: 'f0', label: 'Pitch', category: 'primary', value: f0 },
+      { key: 'formant_dispersion', label: 'Resonance', category: 'primary', value: 1100 },
+      { key: 'pitch_expressiveness', label: 'Expressiveness', category: 'secondary', value: null },
+      { key: 'hnr', label: 'Clarity', category: 'secondary', value: 18 },
+    ],
+  }),
+});
+const listedSummary = (id: string, timestamp: string, f0: number) => ({
+  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true, duration_seconds: 1,
+  headlines: { f0, formant_dispersion: 1100 }, method_versions: { f0: 'praat-1' },
+});
+
+test('version-two databases gain a summary for every saved session', async () => {
+  const indexedDB = new IDBFactory();
+  const legacy = indexedDB.open('vocal-analyzer', 2);
+  legacy.onupgradeneeded = () => {
+    for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
+    const sessions = legacy.transaction!.objectStore('sessions');
+    sessions.put({ session: headlinedSession('early', '2026-09-20T00:00:00Z', 180), audioId: null, audioType: null, provenance }, 'early');
+    sessions.put({ session: headlinedSession('late', '2026-09-21T00:00:00Z', 210), audioId: null, audioType: null, provenance }, 'late');
+  };
+  await new Promise<void>((resolve, reject) => {
+    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
+    legacy.onerror = () => reject(legacy.error);
+  });
+  const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
+  assert.equal(store.database.version, 3);
+  const summaries = await store.listSessionSummaries();
+  assert.deepEqual(summaries.map(row => row.summary), [
+    listedSummary('late', '2026-09-21T00:00:00Z', 210),
+    listedSummary('early', '2026-09-20T00:00:00Z', 180),
+  ]);
+  assert.equal(summaries[0].analysis.pitch.median, 200);
+  store.close();
+});
+
+test('completion and import write session summaries and deletion removes them', async () => {
+  const { store } = await setup();
+  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
+  const claim = await store.claimJob('one', 'tab-a');
+  assert.ok(claim);
+  await store.completeJob('one', claim.generation, 'tab-a', headlinedSession('one', '2026-09-22T00:00:00Z', 190));
+  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
+  const target = await setup();
+  await target.store.importArchive(await store.exportArchive());
+  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
+  await store.deleteSession('one');
+  assert.deepEqual(await store.listSessionSummaries(), []);
+  assert.deepEqual(await store.listSessionIds(), []);
+  assert.deepEqual(await target.store.listSessionIds(), ['one']);
+  store.close(); target.store.close();
+});
+
+test('listing sessions reads summaries, so a corrupt full report still lists', async () => {
+  const { store } = await setup();
+  await saved(store, 'one');
+  await transaction(store.database, ['sessions'], 'readwrite', async tx => {
+    const sessions = tx.objectStore('sessions');
+    const row = await request(sessions.get('one'));
+    row.session.result.timeline = 'corrupt';
+    await request(sessions.put(row, 'one'));
+  });
+  await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });
+  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
   store.close();
 });
 
@@ -511,7 +586,7 @@ test('settings backup import skips recordings already here instead of failing', 
   await saved(target.store, 'one');
   const device = deviceFor(target.store);
   assert.deepEqual(await device.importBackup(await source.store.exportArchive()), { imported: 1, skipped: 1 });
-  assert.deepEqual((await target.store.listSessions()).map(row => row.id).sort(), ['one', 'two']);
+  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id).sort(), ['one', 'two']);
   const restored = await setup();
   assert.deepEqual(await deviceFor(restored.store).importBackup(await device.exportBackup()), { imported: 2, skipped: 0 });
   source.store.close(); target.store.close(); restored.store.close();
@@ -552,7 +627,7 @@ test('selective export carries only the selected recordings and their speaker ve
   await source.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 0);
   const target = await setup();
   assert.deepEqual(await target.store.importArchive(await source.store.exportArchive(['two'])), { imported: 1, skipped: 0 });
-  assert.deepEqual((await target.store.listSessions()).map(row => row.id), ['two']);
+  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['two']);
   assert.deepEqual(await target.store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [2] } }]);
   assert.equal(await target.store.getSetting('speaker-references'), undefined);
   assert.deepEqual((await target.store.getPreferences()).value, { schema_version: 2 });
@@ -561,12 +636,12 @@ test('selective export carries only the selected recordings and their speaker ve
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 3);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 4);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
     upgrade.onerror = () => reject(upgrade.error);
   });
-  await assert.rejects(store.listSessions(), { code: 'STORAGE_UPGRADED', message: /Reload this page/ });
+  await assert.rejects(store.listSessionSummaries(), { code: 'STORAGE_UPGRADED', message: /Reload this page/ });
   store.close();
 });
 

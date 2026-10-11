@@ -2,7 +2,6 @@ import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
-import { sessionHeadlines } from './headlines';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import { audioArtifact } from './operations';
@@ -200,13 +199,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getExercises(confirmDownload) {
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
-        const sessions = await ctx.store.listSessions();
+        const sessions = await ctx.store.listSessionSummaries();
         const config = await operations.getConfig();
         // Without saved recordings the library is the catalog's, so the runtime is not needed.
         if (!sessions.length) return defaults.exercises[config.goal_profile];
         if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
-        // The library reads only the analysis section; the timeline makes up most of a report.
-        return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})),
+        return ctx.exercises(sessions.slice(0, 100).map(({analysis}) => ({analysis})),
           {config, preferences: (await readPreferences()).value});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);
@@ -214,15 +212,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async listSessions() {
       const ctx = await contextForUse();
       const {store} = ctx;
-      const sessions = await store.listSessions();
+      const sessions = await store.listSessionSummaries();
       const targets = await operations.getTargets();
       const jobs = await store.listJobs();
-      return {items: sessions.map(session => ({
-        id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
-        duration_seconds: session.result.analysis.audio_info.duration_seconds,
-        headlines: sessionHeadlines(session.result),
-        method_versions: session.result.method_versions,
-      })), next_cursor: null,
+      return {items: sessions.map(row => row.summary), next_cursor: null,
       errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};
     },
     async getSession(id) {

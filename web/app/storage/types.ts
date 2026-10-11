@@ -1,5 +1,7 @@
 import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts } from '../application/contracts';
+import type { SessionSummary } from '../application/generated';
+import { sessionHeadlines } from '../application/headlines';
 
 export interface AnalysisProvenance {
   settings: AnalysisSettings;
@@ -13,6 +15,26 @@ export interface StoredSession {
   audioId: string | null;
   audioType: string | null;
   provenance: AnalysisProvenance;
+}
+/**
+ * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
+ * the full row and written in the same transaction, so listing sessions never reads full reports.
+ */
+export interface StoredSessionSummary {
+  summary: SessionSummary;
+  analysis: Contracts['AnalysisReport']['analysis'];
+}
+export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
+  const { result } = session;
+  return {
+    summary: {
+      id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
+      duration_seconds: result.analysis.audio_info.duration_seconds,
+      headlines: sessionHeadlines(result),
+      method_versions: result.method_versions,
+    },
+    analysis: result.analysis,
+  };
 }
 export interface StoredJob {
   job: Contracts['Job'];
