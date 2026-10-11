@@ -1003,7 +1003,10 @@ def test_hear_the_target_renders_the_picked_vowel_and_is_locked_during_a_take(fl
     recap = case["recap"]
     assert recap["vowels"] == _vowels(pressed="ee", disabled=False)
     assert (recap["playerShown"], recap["src"], recap["note"]) == (True, "blob:sketch-2", "")
-    assert case["requests"] == [[{"kind": "target", "vowel": "a"}], [{"kind": "target", "vowel": "i"}]]
+    assert case["requests"] == [
+        [{"kind": "target", "vowel": "a"}],
+        [{"kind": "target", "vowel": "i"}],
+    ]
     assert case["released"] == ["blob:sketch-1"]
 
 
@@ -1015,6 +1018,18 @@ def test_hear_the_target_drops_a_render_that_lands_during_a_take(flow) -> None:
     assert case["duringTake"] == {"src": None, "released": ["blob:stale"]}
     assert case["requestsAfterTake"] == 2
     assert case["afterTake"] == "blob:fresh"
+
+
+def test_hear_the_target_reports_a_failed_render_without_retrying_it(flow) -> None:
+    """A render that fails is reported once and not requested again on its
+    own; picking a vowel asks again."""
+    case = flow["hear_the_target_reports_a_failed_render_once"]
+    assert case["afterFailure"] == {
+        "renders": 1,
+        "note": "Couldn't render the target sound.",
+        "playerShown": True,
+    }
+    assert case["rendersAfterPick"] == 2
 
 
 def test_hear_the_target_is_absent_without_synthesis_and_waits_for_both_bands(flow) -> None:

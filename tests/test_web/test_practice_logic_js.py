@@ -533,11 +533,13 @@ const sketch = (over) => L.targetSketchRequest({ pitchTarget: pitchBand, resonan
 assert.deepStrictEqual(sketch({}), { request: { kind: 'target', vowel: 'i' }, reason: null });
 assert.deepStrictEqual(sketch({ vowel: 'u' }).request, { kind: 'target', vowel: 'u' });
 assert.deepStrictEqual(sketch({ pitchTarget: null }), { request: null, reason: 'missing_band' });
-assert.deepStrictEqual(sketch({ resonanceTarget: null }), { request: null, reason: 'missing_band' });
+assert.deepStrictEqual(sketch({ resonanceTarget: null }),
+  { request: null, reason: 'missing_band' });
 assert.deepStrictEqual(sketch({ takeActive: true }), { request: null, reason: 'take_active' });
 assert.deepStrictEqual(sketch({ takeActive: true, pitchTarget: null }),
   { request: null, reason: 'take_active' }, 'a take in progress is named before a missing band');
-assert.deepStrictEqual(sketch({ synthesisAvailable: false, takeActive: true, resonanceTarget: null }),
+assert.deepStrictEqual(
+  sketch({ synthesisAvailable: false, takeActive: true, resonanceTarget: null }),
   { request: null, reason: 'unavailable' });
 
 console.log('OK');

@@ -1766,6 +1766,23 @@ const CASES = {
     };
   },
 
+  async hear_the_target_reports_a_failed_render_once() {
+    let renders = 0;
+    const ctx = await boot({ ops: {
+      getCapabilities: synthesisCapabilities,
+      synthesizeSketch: () => {
+        renders += 1;
+        return Promise.reject(new Error("render failed"));
+      },
+    } });
+    await drain();
+    const afterFailure = { renders, note: text(ctx.ui.sketchNote), playerShown: shown(ctx.ui.sketchAudio) };
+    // Picking a vowel asks again.
+    await ctx.click(ctx.ui.sketchButtons.a);
+    await drain();
+    return { afterFailure, rendersAfterPick: renders };
+  },
+
   async new_take_starts_every_counter_fresh() {
     const ctx = await boot();
     await ctx.takeToRecap();

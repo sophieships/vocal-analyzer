@@ -240,7 +240,8 @@ var targetSketch = {
   pendingKey: null as string | null,
   loadedKey: null as string | null,
   artifact: null as AudioArtifact | null,
-  failed: false,
+  // The key whose render failed; it is not requested again until a vowel is picked.
+  failedKey: null as string | null,
 };
 
 // The scoring bands in effect right now: the take's frozen pair while a take
@@ -1741,6 +1742,7 @@ function buildTargetSketch() {
     var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
       on: { click: function () {
         targetSketch.vowel = choice.vowel;
+        targetSketch.failedKey = null;
         renderTargetSketch();
       } } });
     ui.sketchButtons[choice.vowel] = btn;
@@ -1803,7 +1805,7 @@ function renderTargetSketch() {
   ui.sketchAudio.style.display = view.request ? "" : "none";
   ui.sketchNote.textContent = view.reason === "take_active" ? "Stop the take first"
     : view.reason === "missing_band" ? "Set both targets to hear them"
-    : targetSketch.failed ? "Couldn't render the target sound." : "";
+    : targetSketch.failedKey ? "Couldn't render the target sound." : "";
   if (!view.request) {
     if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
     targetSketch.generation += 1;
@@ -1813,10 +1815,11 @@ function renderTargetSketch() {
   }
   var bands = [state.target!, state.resonanceTarget!];
   var key = [bands[0].low, bands[0].high, bands[1].low, bands[1].high, view.request.vowel].join(",");
-  if (key === targetSketch.loadedKey || key === targetSketch.pendingKey) return;
+  if (key === targetSketch.loadedKey || key === targetSketch.pendingKey
+    || key === targetSketch.failedKey) return;
   var generation = ++targetSketch.generation;
   targetSketch.pendingKey = key;
-  targetSketch.failed = false;
+  targetSketch.failedKey = null;
   ui.sketchNote.textContent = "";
   application.synthesizeSketch(view.request).then(function (sketch) {
     if (generation !== targetSketch.generation) {
@@ -1835,7 +1838,7 @@ function renderTargetSketch() {
       targetSketch.available = false;
     } else {
       console.warn("Practice could not render the target sketch", err);
-      targetSketch.failed = true;
+      targetSketch.failedKey = key;
     }
     renderTargetSketch();
   });
