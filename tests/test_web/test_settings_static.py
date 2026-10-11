@@ -1178,7 +1178,14 @@ def test_save_after_another_tab_saved_keeps_edits_and_takes_the_newer_values(
     assert refused["bandInputs"]["Expressiveness (pitch variation) low"] == "2"
     assert refused["bandInputs"]["Expressiveness (pitch variation) high"] == "7"
 
-    assert rendered["deviceLog"]["preferencePatches"][-1] == {
+    # Each Save also resets per-surface gender coding through its own patch.
+    form_patches = [
+        patch
+        for patch in rendered["deviceLog"]["preferencePatches"]
+        if "display" in patch or "target_overrides" in patch
+    ]
+    assert len(form_patches) == 2
+    assert form_patches[-1] == {
         "target_overrides": {"pitch": {"low": 150, "high": 255}},
         "display": {"default_timeline_zoom": "full"},
     }
