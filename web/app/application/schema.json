@@ -2510,19 +2510,6 @@
       ],
       "description": "A practice-session summary submitted from the Practice surface.\n\nThe server stamps the timestamp; the client supplies the small summary it\ncomputed from the live session.",
       "properties": {
-        "dispersion_estimator": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Dispersion Estimator"
-        },
         "duration_seconds": {
           "minimum": 0,
           "title": "Duration Seconds",

@@ -1800,6 +1800,7 @@
       }
     }
   },
+  "live_resonance_estimator": "live_lpc_f1_f3_v1",
   "preferences": {
     "display": {
       "default_timeline_zoom": "phrase",
