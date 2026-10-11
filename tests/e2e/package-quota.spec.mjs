@@ -7,6 +7,7 @@
 // lasts until the browser closes. Firefox's comes from its temporary storage limit, a preference
 // that applies from launch.
 import { expect, test } from '@playwright/test';
+import { MUTED } from './browsers.mjs';
 import { assembleRelease, applicationCaches, site } from './releases.mjs';
 import { libraryRows, openSettings, runtimePackage } from './runtime/studio.mjs';
 import { importBackup, reportBackup } from './seed.mjs';
@@ -19,9 +20,13 @@ const CHROMIUM_QUOTA_BYTES = 12 * 1024 * 1024;
 const FIREFOX_LIMIT_KIB = 16 * 1024;
 
 async function launch(browserType, browserName, headless, profile, origin, { limited }) {
+  // A persistent context does not take the project's launch options, so the browser is muted here.
   // The profile keeps the preferences of its last launch, so lifting the limit sets the default, -1.
-  const firefoxUserPrefs = browserName === 'firefox' ? { 'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1 } : {};
-  const context = await browserType.launchPersistentContext(profile, { headless, firefoxUserPrefs });
+  const muted = MUTED[browserName];
+  const options = browserName === 'firefox'
+    ? { ...muted, firefoxUserPrefs: { ...muted.firefoxUserPrefs, 'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1 } }
+    : muted;
+  const context = await browserType.launchPersistentContext(profile, { ...options, headless });
   const page = context.pages()[0] ?? await context.newPage();
   if (limited && browserName === 'chromium') {
     const session = await context.newCDPSession(page);
@@ -47,6 +52,9 @@ test('an install that exceeds the storage quota fails without downloading, keeps
       if (pathname.startsWith(runtimeBase) && pathname !== release.runtimeManifestUrl) packageDownloads.push(pathname);
     });
     await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
+    // Settings redraws its package controls after the import summary appears; an Install click
+    // during that redraw lands on the replaced controls. A reload draws them once.
+    await page.reload();
     const runtime = runtimePackage(page);
     const status = runtime.getByRole('status');
     await expect(status).toHaveText('Ready to install');
