@@ -1,16 +1,19 @@
 import type { AnalysisReport } from '../application/contracts';
 import type { TimelineData, TargetBandView } from '../application/generated';
 import { genderPrefs } from '../gender-prefs';
+import { resonanceUnit } from '../prefs';
+import * as SL from '../settings-logic';
 import * as M from './timeline-math';
 import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
 export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
 type Lane = {y: number; h: number; label: string};
-type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; wave: Envelope}>>;
+type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispCm: Grid; wave: Envelope}>>;
 /**
  * Canvas timeline — the legible redesign.
  *
  * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
- * RESONANCE (F1-F3 spacing in Hz). Each lane has a real Hz axis in the
+ * RESONANCE (F1-F3 spacing in Hz, or the vocal-tract length it implies in cm
+ * when Settings' resonance unit is cm). Each lane has a real axis in the
  * left margin and a shaded band — the user's resolved target band when the
  * payload carries one, else the feminine reference band. A thin waveform sits
  * on top and word labels at the bottom; an amber playhead (triangle marker +
@@ -201,6 +204,18 @@ export function layoutAxisLabels(values: number[], scaleY: (value: number) => nu
   });
 }
 
+// The dispersion reference range as vocal-tract lengths. The range only sets
+// the resonance lane's scale, so each band converts through the shared helper.
+function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
+  if (!range) return null;
+  return Object.assign({}, range, {
+    masculine: SL.resonanceBand(range.masculine, "vtl_cm"),
+    androgynous: SL.resonanceBand(range.androgynous, "vtl_cm"),
+    feminine: SL.resonanceBand(range.feminine, "vtl_cm"),
+    unit: "cm",
+  }) as ReferenceRange;
+}
+
 export class TimelineRenderer {
   static layoutAxisLabels = layoutAxisLabels;
   static refreshPalette = refreshPalette;
@@ -303,9 +318,11 @@ export class TimelineRenderer {
     for (var mode of Object.keys(modes) as Array<keyof typeof modes>) {
       var span = modes[mode];
       if (!(span > 0)) continue;
+      var disp = M.resampleToGrid(this.dispersionSeries || [], span / buckets);
       sampled[mode] = {
         pitch: M.resampleToGrid(this.pitchSeries || [], span / buckets),
-        disp: M.resampleToGrid(this.dispersionSeries || [], span / buckets),
+        disp: disp,
+        dispCm: { step: disp.step, values: disp.values.map(function (v) { return v == null ? null : SL.vtlCm(v); }) },
         wave: M.peakEnvelope(
           this.data.waveform_samples || [],
           this.data.waveform_sample_rate || 0,
@@ -404,11 +421,13 @@ export class TimelineRenderer {
       false,
       true
     );
+    var dispRange = (this.ranges && this.ranges.formant_dispersion) || null;
+    var cm = resonanceUnit() === "vtl_cm";
     this._drawLane(
-      ctx, w, this.tracks.disp, grids && grids.disp,
-      this.ranges && this.ranges.formant_dispersion,
+      ctx, w, this.tracks.disp, grids && (cm ? grids.dispCm : grids.disp),
+      cm ? rangeInCm(dispRange) : dispRange,
       TL.disp,
-      this.extents.disp,
+      cm ? this.extents.disp.map(function (v) { return SL.vtlCm(v)!; }) : this.extents.disp,
       null,
       true,
       false
@@ -604,7 +623,8 @@ export class TimelineRenderer {
     // pitch/disp above their lane so the Hz tick labels keep the margin.
     ctx.fillText(this.tracks.waveform.label, 4, this.tracks.waveform.y + 8);
     ctx.fillText(this.tracks.pitch.label, 4, this.tracks.pitch.y - 12);
-    ctx.fillText(this.tracks.disp.label, 4, this.tracks.disp.y - 12);
+    var dispLabel = resonanceUnit() === "vtl_cm" ? "RESONANCE · vocal tract length (cm)" : this.tracks.disp.label;
+    ctx.fillText(dispLabel, 4, this.tracks.disp.y - 12);
     ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
   }
 
@@ -674,6 +694,8 @@ export class TimelineRenderer {
     // A gender-coding flip (here, Settings, or another surface) swaps the Hz
     // axis between reference-edge ticks and neutral round numbers — repaint so
     // it applies without re-analyzing (#351). render() is cheap (no re-bucket).
+    // The subscription also hears every preferences change, so a resonance-unit
+    // flip redraws the resonance lane in Hz or cm the same way.
     if (genderPrefs) {
       genderPrefs.subscribe(() => { if (this.data) this.render(); });
     }

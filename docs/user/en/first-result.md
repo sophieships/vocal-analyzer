@@ -48,7 +48,7 @@ The **Gender coding · on** switch turns the bands off for this page only; the d
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. The resonance line is always in Hz, even when you show resonance in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. When **Resonance unit** is **Vocal tract length (cm)**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 
