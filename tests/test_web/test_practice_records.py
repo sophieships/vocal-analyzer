@@ -168,22 +168,35 @@ def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
 
 def test_records_capped_at_max(tmp_path: Path, caplog) -> None:
     path = tmp_path / "practice.json"
+
     # Strictly increasing, non-wrapping timestamps so eviction order is exact:
     # i -> 00:MM:SS is unique and monotonic for i < 3600.
-    for i in range(MAX_RECORDS + 5):
+    def stamp(i: int) -> str:
+        return f"2026-06-04T00:{i // 60:02d}:{i % 60:02d}+00:00"
+
+    # Seed a full store in one write (newest first, as appends leave it); only
+    # the five appends that cross the cap need to go through the locked path.
+    seeded = [
+        PracticeRecord(id=f"r{i}", timestamp=stamp(i), duration_seconds=1, percent_in_target=1)
+        for i in reversed(range(MAX_RECORDS))
+    ]
+    path.write_text(json.dumps([record.to_dict() for record in seeded]), encoding="utf-8")
+    assert len(load_practice_records(path)) == 500
+
+    for i in range(MAX_RECORDS, MAX_RECORDS + 5):
         append_practice_record(
             duration_seconds=1,
             percent_in_target=1,
-            timestamp=f"2026-06-04T00:{i // 60:02d}:{i % 60:02d}+00:00",
+            timestamp=stamp(i),
             record_id=f"r{i}",
             path=path,
         )
     ids = [r.id for r in load_practice_records(path)]
-    assert len(ids) == MAX_RECORDS
+    assert len(ids) == 500
     # The cap drops the OLDEST (lowest timestamp), keeping the newest 500.
-    assert ids[0] == f"r{MAX_RECORDS + 4}"  # newest survivor, listed first
+    assert ids[0] == "r504"  # newest survivor, listed first
     assert ids[-1] == "r5"  # first survivor after the 5 oldest are evicted
-    assert "r0" not in ids and "r4" not in ids  # the 5 oldest are gone
+    assert not {"r0", "r1", "r2", "r3", "r4"} & set(ids)  # the 5 oldest are gone
     assert load_practice_records(path)[0].retention_dropped_count == 1
     assert caplog.text.count("drops 1 oldest records") == 5
 
