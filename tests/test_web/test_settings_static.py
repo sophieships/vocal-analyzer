@@ -295,11 +295,12 @@ function mergePreferences(stored, patch) {
   }
 }
 
+const shownChoice = (doc, a, b) => doc
+  .querySelector(`button.on[data-value="${a}"], button.on[data-value="${b}"]`)
+  .getAttribute('data-value');
 const shownDisplay = (doc) => ({
-  resonance_unit: doc.querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
-    .getAttribute('data-value'),
-  default_timeline_zoom: doc.querySelector('button.on[data-value="full"], button.on[data-value="phrase"]')
-    .getAttribute('data-value'),
+  resonance_unit: shownChoice(doc, 'vtl_cm', 'dispersion_hz'),
+  default_timeline_zoom: shownChoice(doc, 'full', 'phrase'),
 });
 const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
   .map((input) => [input.getAttribute('aria-label'), input.value]));
