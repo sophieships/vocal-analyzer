@@ -710,3 +710,63 @@ def test_legacy_record_missing_percent_loads_as_none(tmp_path: Path) -> None:
     loaded = load_practice_records(path)
     assert [r.id for r in loaded] == ["nopct", "badpct"]
     assert all(r.percent_in_target is None for r in loaded)
+
+
+def _append_take(path: Path, timestamp: str, record_id: str | None = None) -> PracticeRecord:
+    return append_practice_record(
+        duration_seconds=30.0,
+        percent_in_target=50.0,
+        timestamp=timestamp,
+        path=path,
+        record_id=record_id,
+    )
+
+
+@pytest.mark.parametrize(
+    "corrupt",
+    [
+        pytest.param(lambda body: body + b"x", id="trailing-byte"),
+        pytest.param(lambda body: b"[\xff]", id="invalid-utf8"),
+        pytest.param(lambda body: b'{"records": []}', id="not-a-list"),
+    ],
+)
+def test_append_after_corruption_moves_the_old_file_aside(tmp_path: Path, corrupt) -> None:
+    path = tmp_path / "practice.json"
+    for day in ("01", "02", "03"):
+        _append_take(path, f"2026-06-{day}T10:00:00+00:00")
+    path.write_bytes(corrupt(path.read_bytes()))
+    original = path.read_bytes()
+
+    saved = _append_take(path, "2026-06-04T10:00:00+00:00", record_id="new-take")
+
+    assert saved.id == "new-take"
+    assert [r.id for r in load_practice_records(path)] == ["new-take"]
+    asides = list(tmp_path.glob("practice.json.corrupt-*"))
+    assert len(asides) == 1
+    assert asides[0].read_bytes() == original
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
+)
+def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: Path) -> None:
+    path = tmp_path / "practice.json"
+    stored = _append_take(path, "2026-06-01T10:00:00+00:00")
+    original = path.read_bytes()
+    path.chmod(0o000)
+    try:
+        with pytest.raises(PermissionError):
+            _append_take(path, "2026-06-02T10:00:00+00:00")
+        with pytest.raises(PermissionError):
+            delete_practice_record(stored.id, path=path)
+    finally:
+        path.chmod(0o644)
+
+    assert path.read_bytes() == original
+    assert list(tmp_path.glob("practice.json.corrupt-*")) == []
+
+
+def test_invalid_utf8_file_loads_as_empty(tmp_path: Path) -> None:
+    path = tmp_path / "practice.json"
+    path.write_bytes(b"[\xff]")
+    assert load_practice_records(path) == []

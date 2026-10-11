@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import queue
 import shutil
 import sqlite3
@@ -4882,6 +4883,48 @@ def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
     resp = client.delete("/api/v1/practice-records/whatever")
     assert resp.status_code == 500
     assert resp.json()["code"] == "practice_delete_failed"
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
+)
+def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.json"
+    path.write_text("[]\n", encoding="utf-8")
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    path.chmod(0o000)
+    try:
+        resp = client.post(
+            "/api/v1/practice-records",
+            json={"duration_seconds": 60.0},
+        )
+    finally:
+        path.chmod(0o644)
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "practice_save_failed"
+    assert path.read_text(encoding="utf-8") == "[]\n"
+
+
+def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.json"
+    path.write_bytes(b"[\xff]")
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+
+    listing = client.get("/api/v1/practice-records")
+    assert listing.status_code == 200
+    assert listing.json()["items"] == []
+
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 60.0},
+    )
+    assert resp.status_code == 201
+    assert [item["id"] for item in client.get("/api/v1/practice-records").json()["items"]] == [
+        resp.json()["id"]
+    ]
+    (aside,) = tmp_path.glob("practice.json.corrupt-*")
+    assert aside.read_bytes() == b"[\xff]"
 
 
 # ── Held realtime takes: the Save / Discard decision ──────────────────
