@@ -324,7 +324,8 @@ def get_run_results(
                 baseline_rows = json.loads(
                     (baseline_dir(baseline_name, suite) / "results.json").read_text()
                 )
-            except (OSError, ValueError) as exc:
+                baseline_index = {row["entry_id"]: row for row in baseline_rows}
+            except (OSError, ValueError, KeyError, TypeError) as exc:
                 raise RaisedApiError(
                     ApiError(
                         code=CODE_BENCHMARK_RUN_CORRUPT,
@@ -333,7 +334,6 @@ def get_run_results(
                         details={"baseline_id": baseline_name},
                     )
                 ) from exc
-            baseline_index = {row["entry_id"]: row for row in baseline_rows}
 
     rows = []
     for row in results:
