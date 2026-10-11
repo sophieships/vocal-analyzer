@@ -1,0 +1,28 @@
+name: Dependency Audit
+
+# Weekly pip-audit of the locked dependency tree (every extra plus the dev and
+# docs groups; the private anchors group is left out). The audit step is
+# informational until 2026-11-11: findings mark the audit step failed in the
+# job log, but the run still succeeds. On or after that date, delete
+# `continue-on-error: true` below so findings fail the run (#332).
+
+on:
+  schedule:
+    # Wednesdays 09:23 UTC, clear of benchmark-baselines (Monday) and the
+    # weekly CI run (Tuesday).
+    - cron: "23 9 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.0.0
+      - name: Audit locked dependencies
+        continue-on-error: true
+        run: make audit-deps

@@ -58,6 +58,7 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
 | `pvqd-pilot-baseline.yml` (manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
+| `dependency-audit.yml` (weekly) | `make audit-deps` |
 
 ### If you changed X, also run Y
 
@@ -78,6 +79,11 @@ locally when a change adds or removes branches; it and the scheduled leg share `
 in `pyproject.toml` (86%, one point below the 87.26% measured on 2026-07-11). When coverage
 rises by a whole point, raise the floor in the same pull request; never lower it to admit
 untested code.
+
+`dependency-audit.yml` runs `make audit-deps` (pip-audit over the locked dependencies of
+every extra plus the dev and docs groups) every Wednesday and on manual dispatch. Until
+2026-11-11 it is informational: findings show in the job log without failing the run.
+On that date, remove `continue-on-error` from its audit step so findings fail the run.
 
 ## Front-end development
 
