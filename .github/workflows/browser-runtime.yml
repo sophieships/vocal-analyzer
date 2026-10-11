@@ -108,6 +108,7 @@ jobs:
       - name: Upload pull-request runtime evidence
         uses: actions/upload-artifact@v7
         if: always() && github.event_name == 'pull_request'
+        continue-on-error: true
         with:
           name: browser-runtime-evidence-${{ github.sha }}
           path: |
