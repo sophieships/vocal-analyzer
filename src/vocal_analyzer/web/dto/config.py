@@ -23,6 +23,7 @@ class AppConfigView(BaseDTO):
     supported_models: tuple[str, ...]
     supported_backends: tuple[str, ...]
     goal_profile: str
+    goal_profile_chosen: bool
     show_classification: bool
     # Which optional features are actually installed/available on this host,
     # computed per request via importlib.util.find_spec. Frontend consumption

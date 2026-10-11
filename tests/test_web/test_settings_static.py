@@ -287,6 +287,7 @@ async function render(scenario) {
   const { window } = dom;
   const configDoc = {
     goal_profile: 'feminine_reference',
+    goal_profile_chosen: true,
     show_classification: true,
     whisper_model: 'small',
     whisper_backend: scenario.whisper_backend,

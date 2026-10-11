@@ -71,6 +71,7 @@
             "analysis_settings": {},
             "capabilities": {},
             "goal_profile": "feminine_reference",
+            "goal_profile_chosen": true,
             "show_classification": true,
             "supported_backends": [],
             "supported_models": [],

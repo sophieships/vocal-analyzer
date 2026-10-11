@@ -209,6 +209,26 @@ def test_update_goal_profile_persists_value(tmp_path: Path) -> None:
     assert reloaded.whisper_model == "tiny"
 
 
+def test_goal_profile_counts_as_chosen_only_when_config_names_it(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    assert load_config(config_path).goal_profile_chosen is False
+
+    persist_config_update(show_classification=False, path=config_path)
+    assert load_config(config_path).goal_profile_chosen is False
+
+    update_goal_profile(DEFAULT_PROFILE_KEY, config_path)
+    reloaded = load_config(config_path)
+    assert reloaded.goal_profile_chosen is True
+    assert reloaded.goal_profile == DEFAULT_PROFILE_KEY
+
+
+def test_hand_written_goal_profile_counts_as_chosen(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('goal_profile = "masculine_reference"\n')
+
+    assert load_config(config_path).goal_profile_chosen is True
+
+
 def test_load_config_legacy_file_without_show_classification_defaults_true(
     tmp_path: Path,
 ) -> None:
@@ -241,7 +261,9 @@ def test_save_config_rejects_non_boolean_show_classification(tmp_path: Path) -> 
 
 def test_persist_config_update_toggles_show_classification(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
-    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+    save_config(
+        UserConfig(goal_profile="masculine_reference", goal_profile_chosen=True), config_path
+    )
 
     updated = persist_config_update(show_classification=False, path=config_path)
 
@@ -269,7 +291,9 @@ def test_persist_config_update_saves_analysis_modes_and_keeps_other_fields(
     tmp_path: Path,
 ) -> None:
     config_path = tmp_path / "config.toml"
-    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+    save_config(
+        UserConfig(goal_profile="masculine_reference", goal_profile_chosen=True), config_path
+    )
 
     persist_config_update(formant_mode="whole", sibilant_method="off", path=config_path)
 

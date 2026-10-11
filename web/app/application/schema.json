@@ -666,6 +666,10 @@
           "title": "Goal Profile",
           "type": "string"
         },
+        "goal_profile_chosen": {
+          "title": "Goal Profile Chosen",
+          "type": "boolean"
+        },
         "show_classification": {
           "title": "Show Classification",
           "type": "boolean"
@@ -700,6 +704,7 @@
         "supported_models",
         "supported_backends",
         "goal_profile",
+        "goal_profile_chosen",
         "show_classification",
         "capabilities"
       ],

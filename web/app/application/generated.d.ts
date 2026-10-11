@@ -194,6 +194,7 @@ export type F3Median3 = number | null;
 export type NumFrames = number;
 export type VowelFormants = VowelFormant[];
 export type GoalProfile1 = string;
+export type GoalProfileChosen = boolean;
 export type ShowClassification = boolean;
 export type SupportedBackends = string[];
 export type SupportedModels = string[];
@@ -1794,6 +1795,7 @@ export interface AppConfigView {
   analysis_settings: AnalysisSettings;
   capabilities: Capabilities;
   goal_profile: GoalProfile1;
+  goal_profile_chosen: GoalProfileChosen;
   show_classification: ShowClassification;
   supported_backends: SupportedBackends;
   supported_models: SupportedModels;

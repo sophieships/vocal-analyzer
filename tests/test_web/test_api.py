@@ -942,6 +942,25 @@ def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     assert load_config(config_path).goal_profile == "masculine_reference"
 
 
+def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, monkeypatch):
+    """Saving other settings must not record the default profile as the
+    user's choice; only a save that names a profile does."""
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr(
+        "vocal_analyzer.cli.config.get_config_path",
+        lambda: config_path,
+    )
+
+    assert client.get("/api/v1/config").json()["goal_profile_chosen"] is False
+    client.put("/api/v1/config", json={"show_classification": False})
+    assert client.get("/api/v1/config").json()["goal_profile_chosen"] is False
+
+    resp = client.put("/api/v1/config", json={"goal_profile": "feminine_reference"})
+
+    assert resp.json()["goal_profile_chosen"] is True
+    assert client.get("/api/v1/config").json()["goal_profile_chosen"] is True
+
+
 def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
     from vocal_analyzer.cli.config import load_config
 

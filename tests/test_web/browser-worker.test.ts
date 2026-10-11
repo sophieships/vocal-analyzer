@@ -33,7 +33,7 @@ function task(jobId: string): AnalysisTask {
     jobId, requestId: `request-${jobId}`, generation: 1,
     file: new File(['source'], 'voice.wav', { type: 'audio/wav' }), settings: {},
     preferences: { schema_version: 2 },
-    config: { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', show_classification: true,
+    config: { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', goal_profile_chosen: true, show_classification: true,
       supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' },
   };
 }

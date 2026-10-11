@@ -103,7 +103,9 @@ def test_config_set_rejects_unsupported_backend(
 
 def test_config_show_includes_goal_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "config.toml"
-    save_config(UserConfig(goal_profile="masculine_reference"), config_path)
+    save_config(
+        UserConfig(goal_profile="masculine_reference", goal_profile_chosen=True), config_path
+    )
     _patch_config_path(monkeypatch, config_path)
 
     result = runner.invoke(app, ["config", "show"])
