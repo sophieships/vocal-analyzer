@@ -148,6 +148,7 @@ CODE_UNKNOWN_METRIC = "unknown_metric"
 CODE_REFERENCE_EXISTS = "reference_exists"
 CODE_REFERENCE_NOT_FOUND = "reference_not_found"
 CODE_INVALID_NAME = "invalid_name"
+CODE_EMBEDDING_MODEL_MISMATCH = "embedding_model_mismatch"
 CODE_CONFIG_VALIDATION = "config_validation"
 CODE_PREFERENCES_VALIDATION = "preferences_validation"
 # Remote-exposure hardening (opt-in shared secret; see web.security).

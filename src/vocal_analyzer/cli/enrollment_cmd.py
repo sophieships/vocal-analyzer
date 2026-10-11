@@ -25,7 +25,7 @@ from vocal_analyzer.engine.install_hints import (
     WESPEAKER_MODEL_HINT,
 )
 from vocal_analyzer.engine.neural.cache import resolve_model_path
-from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
+from vocal_analyzer.engine.neural.manifest import WESPEAKER_PREPROCESSING_ID, ModelIntegrityError
 from vocal_analyzer.storage.enrollments import (
     Enrollment,
     list_enrollments,
@@ -91,6 +91,8 @@ def enroll_from_audio(
         embedding=tuple(float(v) for v in embedding),
         embedding_model_name=model_name,
         embedding_model_version=model_version,
+        artifact_sha256=manifest.sha256,
+        preprocessing_id=WESPEAKER_PREPROCESSING_ID,
         source_path=str(audio_file.resolve()),
         source_sha256=_compute_source_sha256(audio_file),
     )
