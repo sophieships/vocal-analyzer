@@ -6,10 +6,13 @@ import numpy as np
 import parselmouth
 import pytest
 
+from tests.helpers.streaming_audio import fricative_like_noise
 from vocal_analyzer.engine.pitch import VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import (
     SibilantCandidateFrame,
+    SibilantFrameSpectralView,
     _is_sibilant_word,
+    decide_sibilant_candidate_frame,
     detect_sibilant_candidate_frames,
     extract_sibilant_moments,
     extract_sibilant_moments_phone_gated,
@@ -112,6 +115,64 @@ def test_detect_candidate_frames_rejects_low_band_dominant_mix() -> None:
     samples = 0.5 * np.sin(2 * np.pi * 1_000 * t) + 0.02 * np.sin(2 * np.pi * 6_000 * t)
 
     assert detect_sibilant_candidate_frames(_sound(samples), _voiced_info()) == []
+
+
+@pytest.mark.parametrize("sigma", [0.015, 0.03, 0.06])
+def test_detect_candidate_frames_rejects_white_noise_at_16khz(sigma: float) -> None:
+    # At 16 kHz white noise puts half its power in the 4-8 kHz band, so the
+    # high-band ratio alone admits about half of its frames (#565).
+    rng = np.random.default_rng(565)
+    samples = rng.normal(0.0, sigma, size=16_000)
+
+    assert detect_sibilant_candidate_frames(_sound(samples, 16_000), _voiced_info()) == []
+
+
+def test_detect_candidate_frames_finds_band_limited_noise_at_16khz() -> None:
+    fixture = fricative_like_noise(sample_rate_hz=16_000, duration_s=0.3, amplitude=0.4)
+
+    frames = detect_sibilant_candidate_frames(
+        _sound(fixture.samples.astype(float), 16_000), _voiced_info()
+    )
+
+    # 0.3 s at 16 kHz holds (4800 - 400) // 160 + 1 = 28 frames; all are accepted.
+    assert len(frames) == 28
+
+
+def _two_level_view(high_level: float) -> SibilantFrameSpectralView:
+    # Three 1-4 kHz bins at power 1 and three 4-8 kHz bins at high_level x:
+    # the 1-8 kHz flatness is sqrt(x) / ((1 + x) / 2).
+    return SibilantFrameSpectralView(
+        start_time=0.0,
+        end_time=0.025,
+        center_time=0.0125,
+        freqs=np.array([1_000.0, 2_000.0, 3_000.0, 5_000.0, 6_000.0, 7_000.0]),
+        power=np.array([1.0, 1.0, 1.0, high_level, high_level, high_level]),
+        high_power=3 * high_level,
+        total_power=3 + 3 * high_level,
+        zero_crossing_rate=6_000.0,
+    )
+
+
+def test_decide_candidate_frame_accepts_flatness_just_below_threshold() -> None:
+    # x = 18: flatness 2 * 4.2426 / 19 = 0.4466.
+    view = _two_level_view(18.0)
+
+    candidate = decide_sibilant_candidate_frame(
+        view, peak_high_power=view.high_power, voiced_times=np.array([])
+    )
+
+    assert candidate is not None
+
+
+def test_decide_candidate_frame_rejects_flatness_just_above_threshold() -> None:
+    # x = 17: flatness 2 * 4.1231 / 18 = 0.4581.
+    view = _two_level_view(17.0)
+
+    candidate = decide_sibilant_candidate_frame(
+        view, peak_high_power=view.high_power, voiced_times=np.array([])
+    )
+
+    assert candidate is None
 
 
 def test_detect_candidate_frames_drops_frames_below_peak_db() -> None:

@@ -65,6 +65,17 @@ MOMENT_BAND_HIGH_HZ: Final[float] = 8_000.0
 # also asserts each accepted frame's measured ratio exceeds 0.5, but that
 # measures the fixture's frames, not this constant's boundary.
 MIN_HIGH_BAND_RATIO: Final[float] = 0.5
+# Maximum spectral flatness (geometric over arithmetic mean of power) in the
+# 1-8 kHz moment band. The high-band ratio alone admits broadband noise: at
+# 16 kHz white noise puts half its 0-8 kHz power in 4-8 kHz (#565). A
+# white-noise frame on this grid measures 0.56 (SD 0.036; 0.1% of frames fall
+# below 0.45), while /s/ frication, weak below 4 kHz, measures lower: 99.5% of
+# the frames in sibilant segments of the 50 clean public-seed recordings are
+# at or below 0.45, and the gate drops 2 of their 107 segments. Empirically
+# tuned; the boundary is pinned by
+# test_sibilants::test_decide_candidate_frame_accepts_flatness_just_below_threshold
+# and ::test_decide_candidate_frame_rejects_flatness_just_above_threshold.
+MAX_MOMENT_BAND_FLATNESS: Final[float] = 0.45
 # A frame is dropped if its high-band power is more than 50 dB below the
 # loudest frame's, so trailing quiet decays don't count as frication.
 # Empirically tuned; exercised (not boundary-pinned — the fixture's drop is
@@ -173,6 +184,13 @@ def _band_power(freqs: np.ndarray, power: np.ndarray, low_hz: float, high_hz: fl
     return float(np.sum(power[mask]))
 
 
+def _band_flatness(freqs: np.ndarray, power: np.ndarray) -> float:
+    band = power[(freqs >= MOMENT_BAND_LOW_HZ) & (freqs <= MOMENT_BAND_HIGH_HZ)]
+    if np.any(band <= 0):
+        return 0.0
+    return float(np.exp(np.mean(np.log(band))) / np.mean(band))
+
+
 def sibilant_spectral_moments(
     freqs: np.ndarray,
     power: np.ndarray,
@@ -268,6 +286,8 @@ def decide_sibilant_candidate_frame(
         return None
     cog, spread, skewness, kurtosis = moments
     if high_ratio < MIN_HIGH_BAND_RATIO:
+        return None
+    if _band_flatness(view.freqs, view.power) > MAX_MOMENT_BAND_FLATNESS:
         return None
     if high_db_relative < MIN_RELATIVE_HIGH_BAND_DB:
         return None

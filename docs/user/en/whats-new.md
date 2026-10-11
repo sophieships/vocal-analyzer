@@ -13,6 +13,7 @@ Changes that affect what you see or what you can compare, newest first.
 - The user guide is rewritten around the questions people ask, with every cited study checked and listed on [Sources](/docs/sources).
 - Studio shows a **Recording quality** note under the key numbers when a recording is noisy, clipped or below 16 kHz, or when a high pitch makes resonance approximate.
 - **PVQD perception** is listed under **Not measured** with its reason, instead of disappearing.
+- The sibilant detector no longer counts background hiss as /s/, so noisy recordings report fewer sibilants. **Re-analyze** an older take to compare its sibilant numbers with a new one.
 
 ## September 2026
 

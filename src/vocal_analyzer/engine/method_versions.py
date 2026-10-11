@@ -1,10 +1,10 @@
 """Measurement definitions, independent of the serialized storage schema."""
 
 ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
-    "center_of_gravity_hz": "3",
-    "spread_hz": "3",
-    "skewness": "3",
-    "kurtosis": "3",
+    "center_of_gravity_hz": "4",
+    "spread_hz": "4",
+    "skewness": "4",
+    "kurtosis": "4",
 
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
