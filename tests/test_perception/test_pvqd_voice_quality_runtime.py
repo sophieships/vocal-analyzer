@@ -279,9 +279,62 @@ def test_pvqd_partial_coverage_downgrades_evidence():
     assert metric_display_to_dict(metric)["extras"]["evidence_status"]["tier"] == "experimental"
 
 @pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
-def test_v1_artifact_refuses_changed_measurement_definition(field):
+def test_artifact_without_declared_methods_refuses_changed_measurement_definition(field):
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
     result.analysis_method_version = {field: "2"}
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
     assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
+@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
+def test_shipped_artifact_refuses_method_2_harmonic_measurement(field):
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+    artifact = load_pvqd_voice_quality_artifact()
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = {field: "2"}
+
+    assert artifact is not None
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
+def _method_2_artifact() -> PVQDVoiceQualityArtifact:
+    payload = _artifact_payload()
+    payload["method_versions"] = {
+        "corrected_h1_h2_db": "2",
+        "h1_a3_db": "2",
+        "residual_h1_db": "2",
+    }
+    return PVQDVoiceQualityArtifact.from_dict(payload)
+
+
+def test_artifact_declaring_method_2_predicts_for_method_2_result():
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = {
+        "corrected_h1_h2_db": "2",
+        "h1_a3_db": "2",
+        "residual_h1_db": "2",
+    }
+
+    prediction = predict_pvqd_voice_quality(result, _method_2_artifact())
+
+    assert prediction is not None
+    assert prediction.severity == 10.0
+    assert "voice_quality_perception" not in result.metric_evidence
+
+
+def test_artifact_declaring_method_2_refuses_method_1_result():
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = "1"
+
+    assert predict_pvqd_voice_quality(result, _method_2_artifact()) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
+def test_artifact_rejects_non_string_method_version():
+    payload = _artifact_payload()
+    payload["method_versions"] = {"h1_a3_db": 2}
+
+    with pytest.raises(ValueError, match="method_versions"):
+        PVQDVoiceQualityArtifact.from_dict(payload)
