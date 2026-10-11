@@ -49,4 +49,4 @@ Changing your goal never re-measures a recording. In the browser version, older 
 
 ## Resonance in Hz or cm
 
-**Resonance unit**, under **Display**, shows resonance as **Formant dispersion (Hz)** or **Vocal tract length (cm)**. Both are the same measurement. The unit changes Studio's resonance key number, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; charts, the **Formant dispersion** cell and the band settings stay in Hz.
+**Resonance unit**, under **Display**, shows resonance as **Formant dispersion (Hz)** or **Vocal tract length (cm)**. Both are the same measurement. The unit changes Studio's resonance key number and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
