@@ -1077,49 +1077,6 @@ async function jobFailureStatus() {
   assert.ok(doc.getElementById("studio-status").hidden, "Dismiss clears the error");
 }
 
-// A finished live take hands its final job to Studio, which follows the job's
-// event stream, loads the report and tells the live panel it is ready.
-async function realtimeFinalJob() {
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/jobs/live1"
-    ? jsonResponse({ id: "live1", status: "done", filename: "live.wav", result: RESULT })
-    : undefined));
-  const { window, doc, sources } = await boot(server);
-  window.vaTestModules.app.handleRealtimeFinalJob("live1");
-  await drain();
-  assert.strictEqual(statusText(doc), "Final analysis running...");
-  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/live1/events"]);
-  sources[0].emit("done", JSON.stringify({ job_id: "live1" }));
-  await drain();
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "live.wav");
-  assert.strictEqual(doc.getElementById("realtime-status").textContent, "Final report ready.");
-}
-
-// A live preview started over an open session drops the session's link and keeps the library
-// page, so Back cannot close the live take's final analysis.
-async function realtimeOverOpenSession() {
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/jobs/live1"
-    ? jsonResponse({ id: "live1", status: "done", filename: "live.wav", result: RESULT })
-    : undefined));
-  const { window, doc, sources } = await boot(server);
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
-  await drain();
-  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "report");
-
-  window.vaTestModules.app.beginRealtimePreview();
-  assert.strictEqual(window.location.hash, "#analyze", "the live preview drops the session link");
-  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "library",
-    "the live preview keeps the library page");
-  window.vaTestModules.app.handleRealtimeFinalJob("live1");
-  window.history.back();
-  await drain();
-  sources.at(-1).emit("done", JSON.stringify({ job_id: "live1" }));
-  await drain();
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "live.wav", "the final analysis renders");
-  assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "report");
-}
-
 // A live take's socket opens on the page's own origin.
 async function liveSocketOrigin() {
   const { window, sockets } = await boot(new FakeServer(TWO));
@@ -1154,8 +1111,6 @@ const CASES = {
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
   "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
   "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
-  "realtime-final-job": realtimeFinalJob,
-  "realtime-over-open-session": realtimeOverOpenSession,
   "live-socket-origin": liveSocketOrigin,
 };
 

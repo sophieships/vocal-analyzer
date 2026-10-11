@@ -94,6 +94,8 @@ device. Grouped by theme rather than one line per PR.
 - Add the realtime contract, engine primitives, streaming sibilant
   accumulation, browser transport, and cap-triggered finalization, with
   review-driven hardening passes.
+- Remove Studio's live microphone panel, which no control could open;
+  Practice is the live-recording surface (#651, #755).
 
 ### A/B compare & phrase consistency (#404)
 

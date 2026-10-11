@@ -1892,12 +1892,12 @@ function startTake() {
     if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
     // The server wants the full exercise definition object (RealtimeConfig
     // rejects a bare id string), so resolve the selected id through the
-    // library map — same contract realtime-dashboard.ts uses.
+    // library map.
     var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
     if (exercise) config.exercise = exercise;
     // Practice reads frame pitch, levels, resonance and the exercise score from
     // each packet (handlePacket); the rolling, sibilant and quality estimates
-    // the Studio live panel shows are not computed for a take.
+    // in the shared realtime config are not computed for a take.
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running
     // analysis; the label pre-names the eventual session after the exercise.
@@ -2004,7 +2004,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   var pitchAmbiguous = L.pitchAmbiguous(frame);
   var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
   // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict), matching realtime-dashboard.ts.
+  // (RealtimeResonanceEstimate.to_dict).
   var disp = resonance?.formant_dispersion_hz ?? null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show

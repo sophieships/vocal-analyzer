@@ -14,7 +14,6 @@ import {genderPrefs} from '../gender-prefs';
 import {theme} from '../theme';
 import {home} from '../home';
 import {BenchmarkDashboard} from '../benchmarks';
-import {realtimeDashboard as realtimeModule} from '../realtime-dashboard';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {el, errorMessage} from '../dom-helpers';
@@ -209,32 +208,6 @@ let loadedResultId: string | null = null;
 // What the detail pane shows in place of a report that needs the runtime (standInForReport).
 let reportStandIn: HTMLElement | null = null;
 let eventGeneration = 0;
-let realtimeDashboard: ReturnType<typeof realtimeModule.init> | null = null;
-
-function beginRealtimePreview() {
-  eventGeneration += 1;
-  currentJobId = null;
-  currentSessionId = null;
-  showLoading(false);
-  hideResults();
-  // The live panel replaces the open recording but is not a report: the phone layout stays on
-  // the library page, and the route drops the session so Back does not close the live take.
-  emptyState.style.display = 'none';
-  setStudioPage('library');
-  shownArg = null;
-  if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
-    window.history.replaceState(null, '', '#analyze');
-  }
-}
-
-function handleRealtimeFinalJob(jobId: string) {
-  eventGeneration += 1;
-  currentJobId = jobId;
-  currentSessionId = null;
-  setStatus('Final analysis running...');
-  showLoading(true);
-  subscribeToJob(jobId, { generation: eventGeneration });
-}
 
 let lastLoadedStatus = '';
 
@@ -581,10 +554,7 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
       setStatus('Analysis finished.');
-      const loaded = await loadResults(jobId);
-      if (realtimeDashboard && realtimeDashboard.markFinalComplete && loaded) {
-        realtimeDashboard.markFinalComplete();
-      }
+      await loadResults(jobId);
     },
     onError(info) {
       if (info.transient) {
@@ -595,10 +565,7 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
       if (studioLibrary) studioLibrary.refresh();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
-      const message = studioStatus.jobFailed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
-      if (realtimeDashboard && realtimeDashboard.markFinalError) {
-        realtimeDashboard.markFinalError(message);
-      }
+      studioStatus.jobFailed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
     },
   };
   const watcher = jobEvents.watchJob(jobId, handlers);
@@ -693,7 +660,7 @@ async function loadResults(jobId: string) {
   } catch (err) {
     setPlayIcon(false);
     setStatus('Failed to fetch analysis results: ' + errorMessage(err), true);
-    return false;
+    return;
   }
 
   if (typeof transportTitle !== 'undefined' && transportTitle) {
@@ -723,7 +690,6 @@ async function loadResults(jobId: string) {
     currentAudioArtifact = null;
     setStatus('Failed to load audio: ' + errorMessage(err), true);
   }
-  return true;
 }
 
 
@@ -971,9 +937,6 @@ if (themeToggleBtn && theme) {
   themeToggleBtn.addEventListener('click', () => theme.toggle());
 }
 
-const liveModeBtn = element<HTMLButtonElement>('live-mode-btn');
-if (liveModeBtn) liveModeBtn.addEventListener('click', () => navigate('analyze'));
-
 if (prefs && typeof prefs.load === 'function') {
   prefs.load().catch((err) => {
     console.warn('Failed to load preferences at boot', err);
@@ -1086,14 +1049,11 @@ async function openCompare(aId: string, bId: string) {
 }
 
 export const app = {
-  beginRealtimePreview,
   getRealtimeConfig,
-  handleRealtimeFinalJob,
   openSession,
   setStatus,
 };
 
-queueMicrotask(() => {realtimeDashboard = realtimeModule.init();});
 studio.setStatusHandler(setStatus);
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
