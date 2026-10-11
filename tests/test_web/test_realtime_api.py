@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -122,8 +121,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
         assert job is not None
         assert job.status == "held"
         assert job.label == "Pitch glide"
-        assert job.audio_path is not None
-        assert Path(job.audio_path).exists()
+        assert store.resolve_audio_path(job.id, job.audio_path) is not None
         assert submitted == []  # analysis waits for the Save decision
 
         sessions = client.get("/api/v1/sessions").json()
@@ -199,8 +197,7 @@ def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatc
     assert job is not None
     assert job.status == "held"
     assert job.label == "Pitch glide"
-    assert job.audio_path is not None
-    assert Path(job.audio_path).exists()
+    assert store.resolve_audio_path(job.id, job.audio_path) is not None
     assert submitted == []  # a held take is never auto-analyzed by a cap
 
 
@@ -227,8 +224,7 @@ def test_realtime_idle_cap_with_hold_finalizes_held_job(tmp_path, monkeypatch) -
     assert job is not None
     assert job.status == "held"
     assert job.label == "Pitch glide"
-    assert job.audio_path is not None
-    assert Path(job.audio_path).exists()
+    assert store.resolve_audio_path(job.id, job.audio_path) is not None
     assert submitted == []  # a held take is never auto-analyzed by a cap
 
 

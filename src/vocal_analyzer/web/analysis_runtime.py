@@ -339,13 +339,9 @@ def _load_saved_session(session_id: str) -> Job:
 
 
 def _require_job_audio(job: Job, *, message: str) -> Path:
-    """Return the job's persisted audio path, or a structured 404."""
-    audio_path = Path(job.audio_path) if job.audio_path else None
-    if (
-        audio_path is None
-        or not audio_path.resolve().is_relative_to(_get_job_store().root.resolve())
-        or not audio_path.exists()
-    ):
+    """Return the job's persisted audio file, or a structured 404."""
+    audio_path = _get_job_store().resolve_audio_path(job.id, job.audio_path)
+    if audio_path is None:
         raise RaisedApiError(
             ApiError(code=CODE_AUDIO_NOT_FOUND, message=message, status=404),
         )
@@ -722,7 +718,7 @@ def submit_analysis_job_from_audio(
     job = Job.new(
         id=job_id,
         input=settings.model_dump(mode="json", exclude_none=True),
-        audio_path=str(durable_audio),
+        audio_path=store.stored_audio_path(durable_audio),
         filename=safe_filename,
         label=label,
     )

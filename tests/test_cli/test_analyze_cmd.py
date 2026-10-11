@@ -533,10 +533,12 @@ def test_analyze_saves_session_by_default(tmp_path, monkeypatch) -> None:
     assert len(jobs) == 1
     saved = jobs[0]
     assert saved.label == "week 3"
-    assert Path(saved.audio_path).read_bytes() == b"recording"
-    assert Path(saved.audio_path) != audio
+    saved_audio = store.resolve_audio_path(saved.id, saved.audio_path)
+    assert saved_audio is not None
+    assert saved_audio.read_bytes() == b"recording"
+    assert saved_audio != audio
     audio.unlink()
-    assert Path(saved.audio_path).exists()
+    assert saved_audio.exists()
     assert saved.status == "done"
     # The persisted result round-trips to the analysis we stubbed in.
     assert saved.result is not None

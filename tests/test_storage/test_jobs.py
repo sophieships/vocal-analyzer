@@ -70,7 +70,7 @@ def test_job_store_create_update_get_and_delete(tmp_path: Path) -> None:
     assert stored is not None
     assert stored.status == "queued"
     assert stored.input == {"model": "base"}
-    assert store.audio_path(job.id) == audio
+    assert store.resolve_audio_path(job.id, stored.audio_path) == audio
 
     updated = store.update(
         job.id,
