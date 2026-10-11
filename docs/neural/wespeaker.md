@@ -141,16 +141,20 @@ planning allowance; peak memory depends on the browser and recording length.
 
 ### Cohorts and upgrades
 
-Private browser embedding records have schema version 2, model name and
-version, `artifact_sha256`, `preprocessing_id` and the normalised vector. The
-preprocessing identity hashes this UTF-8 recipe string:
+Private browser embedding records and native session sidecars
+(`speaker-embedding.json` in the job directory) have schema version 2, model
+name and version, `artifact_sha256`, `preprocessing_id` and the normalised
+vector. Native enrollments carry the same two identity fields. Both sides
+stamp the same preprocessing identity, which hashes this UTF-8 recipe string:
 
 ```text
 praat-resample-16000-precision50-if-higher;mono-mean-float64;fbank-source:e181809843a7327fec0af093dacbd5c58a62cdabe8b583a05aa22181015cca05;batch-float32;embedding-l2-float32
 ```
 
 The Fbank source hash identifies `engine/neural/features.py`. A recipe or
-artifact change requires a new identity and package version. A runtime
+artifact change requires a new identity and package version;
+`WESPEAKER_PREPROCESSING_ID` in `engine/neural/manifest.py` and
+`web/app/inference/speaker-identity.ts` change together. A runtime
 upgrade requires numerical parity evidence before it can produce records in
 the same cohort.
 
@@ -167,8 +171,18 @@ Only the current artifact and preprocessing cohort is eligible. Missing,
 legacy and incompatible session embeddings count towards
 `unavailable_session_count`; incompatible named references fail explicitly.
 Imported native records that carry only name and version stay ineligible,
-because their artifact identity cannot be proven. Recovery after an upgrade
-is deliberate re-enrollment or recomputation from retained audio. Model
+because their artifact identity cannot be proven.
+
+The native server applies the same rule to
+`/api/v1/sessions/similarity-trajectory`. Session sidecars written before
+schema version 2 and enrollments without `artifact_sha256` and
+`preprocessing_id` load as legacy records and are never compared: legacy
+sidecars count towards `unavailable_session_count`, a legacy or other-identity
+named reference returns HTTP 409 `embedding_model_mismatch`, and analysis
+against it reports `embedding_model_mismatch`. The earliest-session reference
+is the oldest sidecar in the current cohort. Nothing is recomputed
+automatically. Recovery after an upgrade is deliberate re-enrollment or
+recomputation from retained audio. Model
 removal keeps enrolled references and history for a later reinstall.
 
 ### Verification
