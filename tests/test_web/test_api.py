@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+import shutil
 import sqlite3
 import time
 from contextlib import ExitStack
@@ -2590,11 +2591,12 @@ def test_upload_sanitizes_filename(client):
     status_resp = client.get(f"/api/v1/jobs/{job_id}")
     assert status_resp.json()["filename"] == "evil.wav"
 
-    job = analysis_runtime._get_job_store().get(job_id)
+    store = analysis_runtime._get_job_store()
+    job = store.get(job_id)
     assert job is not None
-    audio_path = job.audio_path or ""
-    assert audio_path.startswith(str(analysis_runtime._get_job_store().jobs_dir))
-    assert ".." not in audio_path
+    audio_path = store.resolve_audio_path(job.id, job.audio_path)
+    assert audio_path is not None
+    assert audio_path.parent == store.jobs_dir / job_id
 
 
 def test_upload_rejects_oversized_files(client, monkeypatch):
@@ -3613,9 +3615,12 @@ def test_rerun_with_deleted_audio(client, tmp_path):
     sessions = _session_items(client)
     session_id = sessions[0]["id"]
 
-    job = analysis_runtime._get_job_store().get(session_id)
-    assert job is not None and job.audio_path is not None
-    Path(job.audio_path).unlink()
+    store = analysis_runtime._get_job_store()
+    job = store.get(session_id)
+    assert job is not None
+    audio = store.resolve_audio_path(job.id, job.audio_path)
+    assert audio is not None
+    audio.unlink()
 
     resp = client.post(
         f"/api/v1/sessions/{session_id}/jobs",
@@ -3623,6 +3628,34 @@ def test_rerun_with_deleted_audio(client, tmp_path):
     )
     assert resp.status_code == 404
     assert "audio" in resp.json()["error"].lower()
+
+
+def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(
+    client, tmp_path, monkeypatch
+):
+    """A data folder copied to another path keeps every session's recording (#774)."""
+    _upload_with_analysis(client)
+    # Rows written by older versions hold the absolute path under the old folder.
+    _seed_job("legacy-session", status="done", filename="old.wav", result={})
+    recordings = {
+        item["id"]: client.get(f"/api/v1/sessions/{item['id']}/audio").content
+        for item in _session_items(client)
+    }
+    assert len(recordings) == 2
+
+    old_root = analysis_runtime._get_job_store().root
+    new_root = tmp_path / "moved-data"
+    shutil.copytree(old_root, new_root)
+    shutil.rmtree(old_root)
+    monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(new_root))
+
+    items = _session_items(client)
+    assert {item["id"]: item["has_audio"] for item in items} == dict.fromkeys(recordings, True)
+    for session_id, content in recordings.items():
+        resp = client.get(f"/api/v1/sessions/{session_id}/audio")
+        assert resp.status_code == 200
+        assert resp.content == content
+        assert client.get(f"/api/v1/sessions/{session_id}").json()["has_audio"] is True
 
 
 # --- Goal profile -------------------------------------------------------------

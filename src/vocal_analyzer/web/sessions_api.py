@@ -8,7 +8,6 @@ import logging
 import shutil
 import sqlite3
 import uuid
-from pathlib import Path
 from typing import Annotated, Final
 
 import numpy as np
@@ -78,8 +77,9 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
     """Synchronous body of ``list_sessions`` (runs off the event loop)."""
     analysis_runtime._expire_jobs()
     limit = max(1, min(limit, 200))
+    store = analysis_runtime._get_job_store()
     try:
-        sessions, next_cursor = analysis_runtime._get_job_store().list_session_headlines(
+        sessions, next_cursor = store.list_session_headlines(
             kind="analyze",
             status="done",
             label_set=True,
@@ -124,7 +124,8 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "method_versions": presentation.headline_method_versions(
                     session.analysis_method_version
                 ),
-                "has_audio": _audio_path_exists(session.audio_path),
+                "has_audio": store.resolve_audio_path(session.id, session.audio_path)
+                is not None,
             }
         )
     # Current target bands (resolved profile) so Home's standing strip + trend
@@ -410,16 +411,6 @@ def _get_session_sync(session_id: str) -> JSONResponse:
     )
 
 
-def _audio_path_exists(audio_path: str | None) -> bool:
-    """Whether a persisted audio sidecar path is still a readable file on disk."""
-    if not audio_path:
-        return False
-    try:
-        return Path(audio_path).exists()
-    except OSError:
-        return False
-
-
 def _job_has_audio(job: Job) -> bool:
     """Whether the job's persisted audio sidecar is still on disk.
 
@@ -427,7 +418,7 @@ def _job_has_audio(job: Job) -> bool:
     unavailable") instead of a dead-looking player when a session predates
     audio persistence or its sidecar was removed.
     """
-    return _audio_path_exists(job.audio_path)
+    return analysis_runtime._get_job_store().resolve_audio_path(job.id, job.audio_path) is not None
 
 
 def _session_audio_response(session_id: str) -> Response:
@@ -480,7 +471,7 @@ async def rerun_session(
             Job.new(
                 id=job_id,
                 input=settings.model_dump(mode="json", exclude_none=True),
-                audio_path=str(rerun_audio),
+                audio_path=store.stored_audio_path(rerun_audio),
                 filename=original_filename,
             )
         )

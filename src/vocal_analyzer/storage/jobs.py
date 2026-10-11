@@ -379,6 +379,40 @@ class JobStore:
         suffix = Path(filename).suffix or ".audio"
         return self._job_dir(job_id) / f"audio{suffix}"
 
+    def stored_audio_path(self, path: Path) -> str:
+        """Return the ``audio_path`` value to persist for an audio file under the root.
+
+        The value is relative to the data folder so a copied or moved folder
+        still resolves its recordings.
+        """
+        return path.relative_to(self.root).as_posix()
+
+    def resolve_audio_path(self, job_id: str, audio_path: str | None) -> Path | None:
+        """Return the existing audio file a job's stored ``audio_path`` names, if any.
+
+        Rows written before paths were stored relative hold an absolute path
+        under whichever data folder wrote them. Such a path is re-rooted from
+        the folder segment that precedes the job id (``jobs/<id>/...`` or the
+        migrated ``sessions/<id>/...``) so it still resolves after the folder
+        moves. Only files inside this store's root are returned.
+        """
+        if not audio_path:
+            return None
+        stored = Path(audio_path)
+        # Joining an absolute path onto the root yields the absolute path itself.
+        candidates = [self.root / stored]
+        parts = stored.parts
+        if stored.is_absolute() and job_id in parts[2:]:
+            candidates.insert(0, self.root.joinpath(*parts[parts.index(job_id, 2) - 1 :]))
+        root = self.root.resolve()
+        for candidate in candidates:
+            try:
+                if candidate.resolve().is_relative_to(root) and candidate.is_file():
+                    return candidate
+            except OSError:
+                continue
+        return None
+
     def session_embedding_path(self, job_id: str) -> Path:
         """Return the private WeSpeaker sidecar path owned by a job."""
         return self._job_dir(job_id) / SESSION_EMBEDDING_FILENAME
@@ -1077,10 +1111,3 @@ class JobStore:
             self._remove_trash(path)
         with contextlib.suppress(OSError):
             queue.rmdir()
-
-    def audio_path(self, job_id: str) -> Path | None:
-        job = self.get(job_id)
-        if job is None or job.audio_path is None:
-            return None
-        path = Path(job.audio_path)
-        return path if path.exists() else None

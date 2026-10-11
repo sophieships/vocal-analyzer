@@ -137,7 +137,7 @@ async def upload_audio(
         Job.new(
             id=job_id,
             input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=str(audio_path),
+            audio_path=store.stored_audio_path(audio_path),
             filename=filename,
         )
     )

@@ -325,7 +325,7 @@ def analyze(
                 try:
                     audio_path = storage.artifact_path(session.id, filename)
                     shutil.copyfile(audio_file, audio_path)
-                    storage.update(session.id, audio_path=str(audio_path))
+                    storage.update(session.id, audio_path=storage.stored_audio_path(audio_path))
                 except OSError:
                     storage.delete(session.id)
                     raise

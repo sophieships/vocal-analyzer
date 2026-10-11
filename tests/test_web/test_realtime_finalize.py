@@ -83,9 +83,8 @@ def test_realtime_stop_finalizes_wav_and_submits_existing_job(
         "pitch_floor": 75.0,
         "pitch_ceiling": 600.0,
     }
-    assert job.audio_path is not None
-    audio_path = Path(job.audio_path)
-    assert audio_path.exists()
+    audio_path = store.resolve_audio_path(job.id, job.audio_path)
+    assert audio_path is not None
     info = validate_audio(load_audio(audio_path), audio_path)
     assert info.duration_seconds == 1.1
     assert submitted
@@ -188,8 +187,7 @@ def test_realtime_duration_cap_finalizes_recording(tmp_path: Path, monkeypatch) 
     job = store.get(stopped["job_id"])
     assert job is not None
     assert job.filename == "realtime-session.wav"
-    assert job.audio_path is not None
-    assert Path(job.audio_path).exists()
+    assert store.resolve_audio_path(job.id, job.audio_path) is not None
     assert submitted
     assert submitted[0][0] is analysis_runtime._run_analysis
 
@@ -297,8 +295,7 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
     assert stopped["reason"] == "idle_timeout"
     job = store.get(stopped["job_id"])
     assert job is not None
-    assert job.audio_path is not None
-    assert Path(job.audio_path).exists()
+    assert store.resolve_audio_path(job.id, job.audio_path) is not None
 
 
 def test_realtime_wall_timeout_finalizes_when_enough_audio(
@@ -337,8 +334,7 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
     assert stopped["reason"] == "duration_cap"
     job = store.get(stopped["job_id"])
     assert job is not None
-    assert job.audio_path is not None
-    assert Path(job.audio_path).exists()
+    assert store.resolve_audio_path(job.id, job.audio_path) is not None
 
 
 def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
@@ -553,8 +549,8 @@ def test_slow_disk_writes_do_not_truncate_the_finalized_wav(
 
     job = analysis_runtime._job_store.get(stopped["job_id"])
     assert job is not None
-    assert job.audio_path is not None
-    audio_path = Path(job.audio_path)
+    audio_path = analysis_runtime._job_store.resolve_audio_path(job.id, job.audio_path)
+    assert audio_path is not None
     info = validate_audio(load_audio(audio_path), audio_path)
     # Every frame flushed: 6 x 0.2s captured, nothing dropped by the stall.
     assert info.duration_seconds == pytest.approx(1.2, abs=0.01)

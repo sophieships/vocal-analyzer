@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import logging
 from io import BytesIO
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -298,4 +297,6 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     job_id = resp.json()["job_id"]
     job = store.get(job_id)
     assert job is not None
-    assert Path(job.audio_path).read_bytes() == payload
+    audio = store.resolve_audio_path(job.id, job.audio_path)
+    assert audio is not None
+    assert audio.read_bytes() == payload
