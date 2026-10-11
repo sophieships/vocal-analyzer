@@ -17,6 +17,7 @@ import { jobEvents } from './job-events';
 import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import type { LayoutBlock } from './application/generated';
+import { heldRecapLock, holdLock } from './web-locks';
 
 type Exercise = Contracts['ExerciseLibrary']['items'][number];
 type Recap = {
@@ -224,6 +225,8 @@ var state: PracticeState = {
 // DOM handles created in build()
 var ui = {} as PracticeUI;
 let recapAudioArtifact: AudioArtifact | null = null;
+// Resolves to the release of the Web Lock the current recap holds for its held take.
+let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 
 // The scoring bands in effect right now: the take's frozen pair while a take
 // is live or its recap pends, the live profile bands otherwise. state.take
@@ -2187,6 +2190,15 @@ function finishSession() {
   recapAudioArtifact = null;
   ui.recapAudio.removeAttribute("src");
   const recap = state.lastSummary;
+  // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
+  // take out of held, so the lock is released only when the next recap replaces this one.
+  void recapLock?.then(release => release?.());
+  recapLock = recap.heldJobId && "locks" in navigator
+    ? holdLock(navigator.locks, heldRecapLock(recap.heldJobId)).catch(error => {
+      console.warn("Another tab may offer this take for recovery while its recap is open.", error);
+      return null;
+    })
+    : null;
   if (recap.heldJobId) {
     ui.recapAudio.style.display = "";
     ui.recapAudioGone.style.display = "none";

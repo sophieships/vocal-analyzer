@@ -478,6 +478,14 @@ def test_discard_deletes_the_held_take_and_clears_the_panel(flow) -> None:
     assert after["cells"] == ["—", "—"]
 
 
+def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> None:
+    """Take recovery offers held takes whose recap lock is free, so the recap
+    holds one for its take and lets it go when the next recap replaces it."""
+    case = flow["recap_holds_a_lock_on_its_held_take"]
+    assert case["firstRecap"] == ["vocal-held-recap:job-1"]
+    assert case["secondRecap"] == ["vocal-held-recap:job-2"]
+
+
 def test_a_failed_held_take_delete_is_logged_and_does_not_block_the_next_take(flow) -> None:
     case = flow["discard_delete_failure_is_logged"]
     assert case["errors"] == ["Practice discard failed to delete the held take Error: 503"]

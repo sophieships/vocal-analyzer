@@ -382,10 +382,11 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       render();
       refresh();
       // In the browser build every tab shares one store, so a session saved,
-      // imported or deleted in any tab reloads the rail.
+      // imported or deleted, or an analysis failing, in any tab reloads the rail.
       if (device) {
         device().then(function (operations) {
           operations.watchSessions(function () { void refresh(); });
+          operations.watchFailedJobs(function () { void refresh(); });
         }, function () {
           // Without storage the rail's own load fails and shows its error.
         });

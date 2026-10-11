@@ -3,6 +3,19 @@ import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import type { TakeRecovery } from '../worker/live-capture';
+import { heldRecapLock } from '../web-locks';
+import { audioDurationSeconds } from './audio-length';
+
+/** A live take that was stopped and stored, held for the user's Save or Discard, whose recap is gone. */
+export interface HeldTake {
+  id: string;
+  startedAt: string | null;
+  label: string | null;
+  durationSeconds: number | null;
+}
+
+// Without Web Locks a held take counts as abandoned once its recap has had this long.
+const UNLOCKED_HOLD_MS = 10 * 60_000;
 
 export interface RuntimeRelease {
   runtimeId: string;
@@ -25,6 +38,8 @@ export interface DeviceOperations {
   runtimeDownloadSize(): Promise<number>;
   /** Calls `listener` when saved sessions change in this tab or another tab; returns an unsubscribe function. */
   watchSessions(listener: () => void): () => void;
+  /** Calls `listener` when the set of failed analyses changes in this tab or another tab; returns an unsubscribe function. */
+  watchFailedJobs(listener: () => void): () => void;
   usage(requestPersistence?: boolean): Promise<StorageUsage>;
   exportBackup(): Promise<Blob>;
   /** Adds recordings that are not on this device; recordings already here or deleted here are skipped. */
@@ -34,6 +49,8 @@ export interface DeviceOperations {
   removeUnindexedFiles(ids: string[]): Promise<void>;
   /** Live takes whose tab closed before they were saved. */
   takes: TakeRecovery;
+  /** Held takes that no open Practice recap holds, so nothing else offers them. */
+  heldTakes(): Promise<HeldTake[]>;
 }
 
 export function createDeviceOperations(options: {
@@ -42,8 +59,17 @@ export function createDeviceOperations(options: {
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
   takes: TakeRecovery;
+  /** The default is `navigator.locks` when the browser has it. */
+  locks?: LockManager | null;
+  now?: () => number;
 }): DeviceOperations {
   const { store } = options;
+  const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
+  const now = options.now ?? Date.now;
+  // Null when the jobs could not be read; the next change reads them again.
+  const failedJobIds = () => store.listJobs().then(
+    jobs => jobs.filter(job => job.status === 'error').map(job => job.id).sort().join('\n'),
+    error => { console.error('Failed analyses could not be checked.', error); return null; });
   return {
     release: options.release,
     packages: options.packages,
@@ -52,6 +78,23 @@ export function createDeviceOperations(options: {
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),
     watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),
+    watchFailedJobs(listener) {
+      // Progress updates also change jobs; reading the failed set once they settle keeps them from reloading the library.
+      let known = failedJobIds();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const unsubscribe = store.subscribe(change => {
+        if (change.kind !== 'jobs') return;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          known = known.then(async before => {
+            const after = await failedJobIds();
+            if (before !== null && after !== null && before !== after) listener();
+            return after;
+          });
+        }, 250);
+      });
+      return () => { clearTimeout(timer); unsubscribe(); };
+    },
     usage: storageUsage,
     exportBackup: () => store.exportArchive(),
     importBackup: file => store.importArchive(file, { duplicates: 'skip' }),
@@ -62,5 +105,16 @@ export function createDeviceOperations(options: {
     },
     removeUnindexedFiles: ids => store.removeUnindexedFiles(ids),
     takes: options.takes,
+    async heldTakes() {
+      const held = locks ? new Set(((await locks.query()).held ?? []).map(lock => lock.name)) : null;
+      const jobs = (await store.listJobs()).filter(job => job.status === 'held' && (held
+        ? !held.has(heldRecapLock(job.id))
+        : now() - Date.parse(job.created_at ?? '') > UNLOCKED_HOLD_MS));
+      return Promise.all(jobs.map(async job => ({
+        id: job.id, startedAt: job.created_at ?? null, label: job.label ?? null,
+        // A recording that cannot be read is still offered, without its length, so it can be discarded.
+        durationSeconds: await store.jobAudio(job.id).then(audioDurationSeconds).catch(() => null),
+      })));
+    },
   };
 }
