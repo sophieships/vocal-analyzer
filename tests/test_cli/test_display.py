@@ -997,3 +997,110 @@ def test_pitch_range_matches_registry_in_all_reports():
     assert value == "123-235 Hz"
     assert f"**Range:** {value}" in render_markdown(result, "summary")
     assert f"<dt>Range</dt><dd>{value}</dd>" in render_html(result, "summary")
+
+
+def _comparison_rows(left: AnalysisResult, right: AnalysisResult) -> dict[str, str]:
+    """Render a comparison and return each metric row's text keyed by its metric name."""
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+    rows: dict[str, str] = {}
+    for line in capture.get().splitlines():
+        for name in (
+            "Pitch (F0 median)",
+            "Formant Dispersion",
+            "F1 median",
+            "F2 median",
+            "F3 median",
+            "HNR",
+            "Spectral Tilt",
+            "CPPS",
+        ):
+            if name in line:
+                rows[name] = line
+    return rows
+
+
+def test_render_comparison_ignores_method_change_in_an_undisplayed_field() -> None:
+    left = _make_result()
+    right = _make_result()
+    left.analysis_method_version = {"corrected_h1_h2_db": "1"}
+    right.analysis_method_version = {"corrected_h1_h2_db": "2"}
+
+    with console.capture() as capture:
+        render_comparison("before", left, "after", right)
+    output = capture.get()
+
+    assert "Method changed" not in output
+    assert "Analysis method" not in output
+    assert "corrected_h1_h2_db" not in output
+
+
+def test_render_comparison_marks_per_vowel_formant_method_change_on_formant_rows_only() -> None:
+    left = _make_result()
+    right = _make_result()
+    left.formants.whole_recording = None
+    right.formants.whole_recording = None
+    right.analysis_method_version = {
+        f"formants.per_vowel.aggregate.f{i}_median": "4" for i in (1, 2, 3)
+    }
+
+    rows = _comparison_rows(left, right)
+
+    assert [name for name, line in rows.items() if "Method changed" in line] == [
+        "F1 median",
+        "F2 median",
+        "F3 median",
+    ]
+
+
+def test_render_history_marks_only_the_column_whose_method_changed() -> None:
+    sessions = [
+        {
+            "date": "2026-10-02",
+            "label": "newer",
+            "pitch_median": 180.0,
+            "formant_dispersion_hz": 1150.0,
+            "spectral_tilt": 4.0,
+            "hnr": 21.0,
+            "analysis_method_version": {"formants.formant_dispersion_hz": "2"},
+        },
+        {
+            "date": "2026-10-01",
+            "label": "older",
+            "pitch_median": 170.0,
+            "formant_dispersion_hz": 1130.0,
+            "spectral_tilt": 4.5,
+            "hnr": 22.0,
+            "analysis_method_version": "1",
+        },
+    ]
+
+    with console.capture() as capture:
+        render_history(sessions)
+    output = capture.get()
+    older_row = next(line for line in output.splitlines() if "older" in line)
+    newer_row = next(line for line in output.splitlines() if "newer" in line)
+
+    assert "1130 Hz*" in older_row
+    assert older_row.count("*") == 1
+    assert "*" not in newer_row
+    assert "Analysis method differs from the row above." in output
+
+
+def test_render_history_without_method_changes_prints_no_footnote() -> None:
+    session = {
+        "date": "2026-10-01",
+        "label": "same",
+        "pitch_median": 170.0,
+        "formant_dispersion_hz": 1130.0,
+        "spectral_tilt": 4.5,
+        "hnr": 22.0,
+        "analysis_method_version": {"corrected_h1_h2_db": "2"},
+    }
+
+    with console.capture() as capture:
+        render_history([session, {**session, "analysis_method_version": "1"}])
+    output = capture.get()
+
+    assert "*" not in output
+    assert "Analysis method" not in output

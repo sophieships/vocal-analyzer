@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from itertools import pairwise
 from typing import NotRequired, TypedDict
 
 from rich.console import Console
@@ -13,7 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from vocal_analyzer.cli._voice_quality_render import format_hnr, voice_quality_render_parts
-from vocal_analyzer.engine.method_versions import method_mismatches, method_version
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.engine.vowel_labels import vowel_class_label
 from vocal_analyzer.models.profiles import VoiceGoalProfile, get_profile
 from vocal_analyzer.models.ranges import (
@@ -423,17 +422,18 @@ def render_comparison(
 
     def _comparison_formants(
         result: AnalysisResult,
-    ) -> tuple[float | None, float | None, float | None]:
+    ) -> tuple[tuple[float | None, float | None, float | None], str]:
+        """Return F1-F3 and the path prefix their method versions are stamped under."""
         if result.formants.whole_recording is not None:
-            return (
-                result.formants.whole_recording.f1_median,
-                result.formants.whole_recording.f2_median,
-                result.formants.whole_recording.f3_median,
-            )
+            whole = result.formants.whole_recording
+            return (whole.f1_median, whole.f2_median, whole.f3_median), "formants."
         if result.formants.per_vowel is not None:
             aggregate = result.formants.per_vowel.aggregate
-            return aggregate.f1_median, aggregate.f2_median, aggregate.f3_median
-        return None, None, None
+            return (
+                (aggregate.f1_median, aggregate.f2_median, aggregate.f3_median),
+                "formants.per_vowel.aggregate.",
+            )
+        return (None, None, None), "formants."
 
     console.print()
     console.print(
@@ -450,21 +450,34 @@ def render_comparison(
     table.add_column("Change", width=14, justify="right")
 
     a, b = result_a, result_b
-    changed_methods = method_mismatches(a.analysis_method_version, b.analysis_method_version)
-    if changed_methods:
-        console.print(
-            "[yellow]Analysis method changed: " + ", ".join(changed_methods) + "[/yellow]"
+
+    def _method_changed(path_a: str, path_b: str | None = None) -> bool:
+        return method_version(a.analysis_method_version, path_a) != method_version(
+            b.analysis_method_version, path_b or path_a
         )
-    a_f1, a_f2, a_f3 = _comparison_formants(a)
-    b_f1, b_f2, b_f3 = _comparison_formants(b)
+
+    (a_f1, a_f2, a_f3), a_formant_prefix = _comparison_formants(a)
+    (b_f1, b_f2, b_f3), b_formant_prefix = _comparison_formants(b)
+    formant_changed = {
+        field: _method_changed(a_formant_prefix + field, b_formant_prefix + field)
+        for field in ("f1_median", "f2_median", "f3_median")
+    }
     comparisons = [
-        ("Pitch (F0 median)", a.pitch.median, b.pitch.median, "Hz", "pitch"),
+        (
+            "Pitch (F0 median)",
+            a.pitch.median,
+            b.pitch.median,
+            "Hz",
+            "pitch",
+            _method_changed("pitch.median"),
+        ),
         (
             "Pitch Expressiveness",
             a.pitch.std_dev_semitones,
             b.pitch.std_dev_semitones,
             "ST",
             None,
+            _method_changed("pitch.std_dev_semitones"),
         ),
         (
             "Formant Dispersion",
@@ -472,6 +485,7 @@ def render_comparison(
             b.formants.formant_dispersion_hz,
             "Hz",
             "resonance",
+            _method_changed("formants.formant_dispersion_hz"),
         ),
         (
             "Spectral Tilt (H1-H2)",
@@ -479,34 +493,38 @@ def render_comparison(
             b.spectral_tilt,
             "dB",
             None,
+            _method_changed("voice_quality.raw_h1_h2_db"),
         ),
-        ("Estimated VTL", a.formants.vtl_cm, b.formants.vtl_cm, "cm", None),
-        ("F1 median", a_f1, b_f1, "Hz", None),
-        ("F2 median", a_f2, b_f2, "Hz", None),
-        ("F3 median", a_f3, b_f3, "Hz", None),
-        ("HNR", a.harmonicity.mean_hnr_db, b.harmonicity.mean_hnr_db, "dB", None),
+        (
+            "Estimated VTL",
+            a.formants.vtl_cm,
+            b.formants.vtl_cm,
+            "cm",
+            None,
+            _method_changed("formants.vtl_cm"),
+        ),
+        ("F1 median", a_f1, b_f1, "Hz", None, formant_changed["f1_median"]),
+        ("F2 median", a_f2, b_f2, "Hz", None, formant_changed["f2_median"]),
+        ("F3 median", a_f3, b_f3, "Hz", None, formant_changed["f3_median"]),
+        (
+            "HNR",
+            a.harmonicity.mean_hnr_db,
+            b.harmonicity.mean_hnr_db,
+            "dB",
+            None,
+            _method_changed("harmonicity.mean_hnr_db"),
+        ),
         (
             "CPPS",
             a.voice_quality.cpps_db if a.voice_quality is not None else None,
             b.voice_quality.cpps_db if b.voice_quality is not None else None,
             "dB",
             None,
+            _method_changed("voice_quality.cpps_db"),
         ),
     ]
 
-    method_fields = {
-        "Pitch (F0 median)": "median",
-        "Pitch Expressiveness": "std_dev_semitones",
-        "Formant Dispersion": "formant_dispersion_hz",
-        "Spectral Tilt (H1-H2)": "raw_h1_h2_db",
-        "Estimated VTL": "vtl_cm",
-        "F1 median": "f1_median",
-        "F2 median": "f2_median",
-        "F3 median": "f3_median",
-        "HNR": "mean_hnr_db",
-        "CPPS": "cpps_db",
-    }
-    for name, val_a, val_b, unit, metric_key in comparisons:
+    for name, val_a, val_b, unit, metric_key, method_changed in comparisons:
         if val_a is None or val_b is None:
             display_a = "—"
             display_b = "—"
@@ -533,9 +551,7 @@ def render_comparison(
                     color = "green" if distance_b < distance_a else "red"
                     arrow = arrow.replace("[dim]", f"[{color}]").replace("[/dim]", f"[/{color}]")
 
-        if method_version(a.analysis_method_version, method_fields[name]) != method_version(
-            b.analysis_method_version, method_fields[name]
-        ):
+        if method_changed:
             arrow = "[yellow]Method changed[/yellow]"
         table.add_row(
             name,
@@ -569,14 +585,10 @@ def render_history(
     table.add_column("Tilt", width=10, justify="right")
     table.add_column("HNR", width=10, justify="right")
 
-    for older, newer in pairwise(sessions):
-        changed = method_mismatches(
-            older.get("analysis_method_version"), newer.get("analysis_method_version")
-        )
-        if changed:
-            console.print("[yellow]Analysis method changed: " + ", ".join(changed) + "[/yellow]")
     profile = goal_profile or get_profile("feminine_reference")
-    for i, session in enumerate(sessions, 1):
+    any_marked = False
+    previous_rows: list[HistoryRow | None] = [None, *sessions]
+    for i, (previous, session) in enumerate(zip(previous_rows, sessions, strict=False), 1):
         pitch_class = PITCH_RANGES.classify(session["pitch_median"])
         dispersion = session.get("formant_dispersion_hz")
         spectral_tilt = session.get("spectral_tilt")
@@ -591,20 +603,38 @@ def render_history(
         if spectral_tilt is not None:
             spectral_tilt_text = Text(f"{spectral_tilt:.1f} dB")
 
+        cells = [
+            (
+                Text(
+                    f"{session['pitch_median']:.0f} Hz",
+                    style=COLORS[pitch_class] if "pitch" in profile.classify_metrics else "",
+                ),
+                "pitch.median",
+            ),
+            (dispersion_text, "formants.formant_dispersion_hz"),
+            (spectral_tilt_text, "voice_quality.raw_h1_h2_db"),
+            (
+                Text(f"{session['hnr']:.1f} dB" if session["hnr"] is not None else "unavailable"),
+                "harmonicity.mean_hnr_db",
+            ),
+        ]
+        for text, path in cells:
+            if previous is not None and method_version(
+                previous.get("analysis_method_version"), path
+            ) != method_version(session.get("analysis_method_version"), path):
+                text.append("*", style="yellow")
+                any_marked = True
+
         table.add_row(
             str(i),
             session["date"],
             session.get("label", "—"),
-            Text(
-                f"{session['pitch_median']:.0f} Hz",
-                style=COLORS[pitch_class] if "pitch" in profile.classify_metrics else "",
-            ),
-            dispersion_text,
-            spectral_tilt_text,
-            Text(f"{session['hnr']:.1f} dB" if session["hnr"] is not None else "unavailable"),
+            *(text for text, _ in cells),
         )
 
     console.print(table)
+    if any_marked:
+        console.print("[yellow]*[/yellow] Analysis method differs from the row above.")
     console.print()
 
 
