@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -63,9 +63,8 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await page.getByRole('button', { name: 'Guide', exact: true }).click();
   await expect(trace).toBeVisible();
 
-  // A take shorter than one second of audio is not kept. The stand-in runtime streams no packets,
-  // so nothing on the page counts the seconds.
-  await page.waitForTimeout(2000);
+  // A take shorter than one second of audio is not kept.
+  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
   await stop.click();
   await expect(page.getByText('Take recap')).toBeVisible();
   await expect(transportButtons(page)).toHaveCount(1);
