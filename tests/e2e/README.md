@@ -10,17 +10,6 @@ make web-e2e                           # all three engines
 make web-e2e E2E_ARGS=--project=chromium
 ```
 
-The hosted Linux CI job supplies a PulseAudio null output so Firefox's audio
-context can run even without audio hardware. A fake microphone alone does not
-start that context. Self-hosted runners retain their existing audio setup.
-
-The crash-recovery test deliberately terminates a Chromium renderer. Hosted CI
-temporarily uses a non-pipe core pattern with a zero core-size limit around the
-browser suite, then restores the original pattern. The default pipe collector
-ignores the process limit and can keep the renderer dumping long enough to delay
-the crash event past the test deadline. The test still requires the actual crash
-and verifies recovery of the recording afterward.
-
 `global-setup.mjs` builds the application and the browser help pages (`make docs-browser`,
 which needs uv) into a temporary directory, writes a fixture runtime
 (`release-fixture.mjs`), assembles the release and serves it

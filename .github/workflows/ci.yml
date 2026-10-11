@@ -169,7 +169,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
-    # The full hosted suite takes about 10 minutes including browser setup.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
@@ -182,23 +181,8 @@ jobs:
       - run: npm ci
       - name: Install Playwright browsers
         run: node_modules/.bin/playwright install --with-deps chromium firefox webkit
-      - name: Provide hosted browsers with an audio output
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo apt-get install --no-install-recommends -y pulseaudio pulseaudio-utils
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=ci_output
-          pactl set-default-sink ci_output
       - name: Test the assembled release in browsers
-        run: |
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
-            # A piped collector ignores ulimit and delays the intentional renderer crash.
-            original_core_pattern=$(cat /proc/sys/kernel/core_pattern)
-            trap 'sudo sysctl -w "kernel.core_pattern=$original_core_pattern"' EXIT
-            sudo sysctl -w kernel.core_pattern=core
-            ulimit -c 0
-          fi
-          make web-e2e
+        run: make web-e2e
 
   packaged-artifacts:
     needs: changes
