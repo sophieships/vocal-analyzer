@@ -41,17 +41,23 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
     status.textContent = value.state === 'verifying' ? 'Verifying package' :
       `Downloaded ${formatBytes(value.receivedBytes)} of ${formatBytes(value.totalBytes)}`;
   };
+  // A status read can finish after a later one that began after an install or removal; only the
+  // latest read may write, or the controls keep showing the state from before the change (#653).
+  let latestRefresh = 0;
   const refresh = async () => {
+    const call = ++latestRefresh;
     let installed;
     try {
       installed = await installer.status(options.id);
     } catch (error) {
+      if (call !== latestRefresh) return;
       if (!(error instanceof PackageDamagedError)) throw error;
       install.hidden = true;
       remove.hidden = false;
       status.textContent = damagedPackageText();
       return;
     }
+    if (call !== latestRefresh) return;
     install.hidden = Boolean(installed) || !manifestUrl;
     remove.hidden = !installed;
     if (!installed) { status.textContent = manifestUrl ? 'Ready to install' : 'Removed'; return; }
