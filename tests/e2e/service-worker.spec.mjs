@@ -108,16 +108,17 @@ test('the first visit installs the application shell without the speaker-similar
 });
 
 test('Chart.js loads only when the benchmark route opens', async ({ page }) => {
+  const chartChunk = /\/assets\/chart-[^/]+\.js$/;
   const chartRequests = [];
-  page.on('request', request => { if (request.url().endsWith('/vendor/chart.umd.js')) chartRequests.push(request.url()); });
+  page.on('request', request => { if (chartChunk.test(new URL(request.url()).pathname)) chartRequests.push(request.url()); });
   await openInstalledApplication(page);
   for (const [route, view] of [['home', '#home-view'], ['analyze', '#analyzer-view'], ['practice', '#practice-view'], ['settings', '#settings-view']]) {
     await page.evaluate(route => { location.hash = route; }, route);
     await expect(page.locator(view)).toBeVisible();
   }
-  expect(await page.evaluate(() => typeof window.Chart)).toBe('undefined');
   expect(chartRequests).toEqual([]);
+  const loaded = page.waitForResponse(response => chartChunk.test(new URL(response.url()).pathname));
   await page.evaluate(() => { location.hash = 'benchmarks'; });
-  await page.waitForFunction(() => typeof window.Chart === 'function');
+  expect((await loaded).ok()).toBe(true);
   expect(chartRequests).toHaveLength(1);
 });
