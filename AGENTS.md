@@ -24,10 +24,17 @@ needs fixing.
 - Open PRs as drafts, push after the local gate passes, and mark a PR ready only when
   it should merge. Benchmark Smoke skips drafts, so marking a PR ready starts it. In a
   stack of PRs, only the integration PR is marked ready.
-- PR CI runs on the self-hosted runner named by the `CI_RUNNER` repository variable.
-  If that runner is offline, set the variable to `ubuntu-latest`.
 - Merge with `gh pr merge --merge`, never squash or rebase.
 - Commits are conventional (`type(scope): subject`) and atomic, one logical change each.
+
+## CI
+
+- Every workflow runs on the self-hosted fleet runner named by the `CI_RUNNER`
+  repository variable, with no hosted fallback. It is the only CI environment.
+- Agents never dispatch workflows on `main` or any other branch to confirm hosted
+  behaviour, and never add temporary diagnostic workflows.
+- Moving CI to GitHub-hosted runners is a human-only kill switch:
+  `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 
 ## Invariants
 

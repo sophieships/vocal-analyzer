@@ -16,16 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Runner selection. The CI_RUNNER repository variable names the self-hosted runner
-# label (`fleet`, on the runner host), where minutes are free. If the host is down,
-# move every job back to GitHub-hosted runners with:
-#   gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest
-# The weekly run stays on hosted runners because it includes the timing-sensitive
-# performance contracts, and packaged-artifacts stays there for an isolated Docker.
-
 jobs:
   changes:
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     outputs:
       full: ${{ steps.filter.outputs.full }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
@@ -42,7 +35,7 @@ jobs:
         run: python3 scripts/ci_changes.py >> "$GITHUB_OUTPUT"
 
   docs-and-shell:
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
@@ -54,7 +47,7 @@ jobs:
   lint-and-test:
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 10
 
     strategy:
@@ -64,12 +57,6 @@ jobs:
         # supported release; 3.13 guards forward compatibility. mypy/ruff
         # keep their 3.11 target settings (floor semantics) regardless of the
         # runtime interpreter.
-        #
-        # While the repo is private, CI minutes are budgeted: PRs run only
-        # the 3.11 floor leg (also the coverage/CSS-check leg); the weekly
-        # cron and manual dispatch run the 3.12/3.13 forward-compat legs.
-        # Restore the full matrix on PRs once the repo is public
-        # (public-repo runners are free).
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.12", "3.13"]') }}
 
     steps:
@@ -88,10 +75,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: "npm"
-          cache-dependency-path: |
-            package-lock.json
-            tests/web_golden/package-lock.json
 
       - name: Install dependencies
         run: uv sync --dev --group docs --python ${{ matrix.python-version }}
@@ -163,27 +146,23 @@ jobs:
         if: github.event_name != 'pull_request' && matrix.python-version == '3.12'
         run: make test-perf
 
+      # Tokenless Codecov uploads work only for public repositories.
       - name: Upload coverage to Codecov
-        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11' && !github.event.repository.private
         uses: codecov/codecov-action@v6
         with:
           files: coverage.xml
           fail_ci_if_error: false
 
-      - name: Upload coverage XML artifact
-        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: coverage.xml
-          retention-days: 30
-
   browser-e2e:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && vars.CI_RUNNER || 'ubuntu-latest' }}
-    # The full hosted suite takes about 10 minutes including browser setup.
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 15
+    env:
+      # Most WebKit tests skip, so pull requests leave WebKit out; the weekly and
+      # manual runs test all three engines.
+      E2E_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium firefox' || 'chromium firefox webkit' }}
     steps:
       - uses: actions/checkout@v6
       # global-setup builds the browser help pages with `make docs-browser`.
@@ -191,38 +170,27 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: "npm"
       - run: npm ci
       - name: Install Playwright browsers
-        run: node_modules/.bin/playwright install --with-deps chromium firefox webkit
-      - name: Provide hosted browsers with an audio output
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo apt-get install --no-install-recommends -y pulseaudio pulseaudio-utils
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=ci_output
-          pactl set-default-sink ci_output
+        run: node_modules/.bin/playwright install --with-deps $E2E_BROWSERS
       - name: Test the assembled release in browsers
-        run: |
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
-            # A piped collector ignores ulimit and delays the intentional renderer crash.
-            original_core_pattern=$(cat /proc/sys/kernel/core_pattern)
-            trap 'sudo sysctl -w "kernel.core_pattern=$original_core_pattern"' EXIT
-            sudo sysctl -w kernel.core_pattern=core
-            ulimit -c 0
-          fi
-          make web-e2e
+        run: make web-e2e E2E_ARGS="--project=${E2E_BROWSERS// / --project=}"
 
   packaged-artifacts:
     needs: changes
     if: needs.changes.outputs.artifacts == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 10
+    # Both runners share one Docker daemon, so the image, the container and the host
+    # port are unique to this job.
+    env:
+      IMAGE: vocal-analyzer-docs:${{ github.run_id }}-${{ github.run_attempt }}
+      CONTAINER: docs-smoke-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
-      - run: docker build -t vocal-analyzer-docs .
+      - run: docker build -t "$IMAGE" .
       - run: |
-          docker run -d --name docs-smoke -p 8642:8642 vocal-analyzer-docs
-          trap 'docker logs docs-smoke; docker rm -f docs-smoke' EXIT
-          python scripts/check_packaged_docs.py http://127.0.0.1:8642
+          trap 'docker logs "$CONTAINER"; docker rm -f "$CONTAINER"; docker rmi "$IMAGE"' EXIT
+          docker run -d --name "$CONTAINER" -p 127.0.0.1::8642 "$IMAGE"
+          python3 scripts/check_packaged_docs.py "http://$(docker port "$CONTAINER" 8642/tcp | head -n 1)"

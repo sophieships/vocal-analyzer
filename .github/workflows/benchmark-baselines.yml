@@ -46,7 +46,7 @@ concurrency:
 
 jobs:
   legs:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 5
     outputs:
       include: ${{ steps.select.outputs.include }}
@@ -91,7 +91,7 @@ jobs:
 
   baseline:
     needs: legs
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 45
 
     strategy:

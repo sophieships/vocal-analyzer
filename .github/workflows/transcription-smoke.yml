@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   transcription-smoke:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 15
 
     steps:
