@@ -1,7 +1,7 @@
 {
   "gold-standard": "gold-standard-v0.8-vowel-segment-merge",
   "public-seed": "public-seed-v21-vowel-segment-merge",
-  "pvqd-pilot": "pvqd-rated-v0.1",
+  "pvqd-pilot": "pvqd-rated-v0.2-vowel-segment-merge",
   "sustained-vowel": "sustained-vowel-v18-vowel-segment-merge",
   "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v2-vowel-segment-merge"
 }
