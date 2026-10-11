@@ -835,29 +835,28 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
 
 
 @pytest.mark.parametrize(
-    ("reason", "shown"),
+    ("reason", "note"),
     [
-        ("incompatible_model", True),
-        ("low_signal_quality", False),
-        ("perception_disabled", False),
-        ("perception_artifact_missing", False),
+        ("incompatible_model", "model needs retraining for the current voice-quality methods"),
+        ("low_signal_quality", "low signal quality"),
+        ("insufficient_features", "insufficient features"),
+        ("perception_disabled", None),
+        ("perception_artifact_missing", None),
     ],
 )
-def test_unmeasured_pvqd_perception_row_only_when_model_needs_retraining(
-    reason: str, shown: bool
-) -> None:
-    """A model trained on older methods adds a valueless row with a reason; others add none."""
+def test_unmeasured_pvqd_perception_row_shows_refusal_reason(reason: str, note: str | None) -> None:
+    """A refusal for this recording or model adds a valueless row with its reason; others none."""
     evidence = MetricEvidence(confidence="unavailable", reasons=(reason,))
     displays = build_metric_displays(
         _make_result(metric_evidence={"voice_quality_perception": evidence})
     )
     rows = [d for d in displays if d.key == "voice_quality_perception"]
 
-    assert bool(rows) is shown
-    if shown:
+    assert bool(rows) is (note is not None)
+    if note is not None:
         (row,) = rows
         assert row.value is None
-        assert "retrain" in row.extras["unavailable_note"]
+        assert row.extras["unavailable_note"] == note
         assert "evidence_status" not in metric_display_to_dict(row)["extras"]
         status = build_evidence_status(displays)
         assert "voice_quality_perception" not in {m["key"] for m in status["metrics"]}

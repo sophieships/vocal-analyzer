@@ -250,6 +250,22 @@ def test_pvqd_refuses_low_signal_quality(condition):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("low_signal_quality",)
 
 
+def test_low_snr_refusal_shows_reason_in_perception_row():
+    from dataclasses import replace
+
+    from vocal_analyzer.summaries.metric_registry import build_metric_displays
+
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
+    result.voice_quality_perception = predict_pvqd_voice_quality(
+        result, PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+    )
+
+    row = next(m for m in build_metric_displays(result) if m.key == "voice_quality_perception")
+    assert row.value is None
+    assert row.extras["unavailable_note"] == "low signal quality"
+
+
 def test_pvqd_missing_artifact_has_distinct_reason(monkeypatch):
     result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
     monkeypatch.setattr(pvqd_module, "load_pvqd_voice_quality_artifact", lambda: None)

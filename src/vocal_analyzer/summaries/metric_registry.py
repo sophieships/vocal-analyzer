@@ -473,11 +473,12 @@ def render_reasons(reasons: Sequence[str]) -> str:
 # Every other reason stays in ``metric_evidence`` only.
 _SHOWN_SPEAKER_REASONS: Final = frozenset({"model_not_installed"})
 
-# PVQD perception reasons shown in place of a value. The shipped model was
-# trained on the version-1 voice-quality methods, so it refuses every analysis
-# made with the current methods until it is retrained. Every other reason stays
-# in ``metric_evidence`` only.
-_SHOWN_PERCEPTION_REASONS: Final = frozenset({"incompatible_model"})
+# PVQD perception refusals shown in place of a value: the recording or the
+# model rules out a score for this analysis. Disabled perception and install
+# or runtime failures stay in ``metric_evidence`` only.
+_SHOWN_PERCEPTION_REASONS: Final = frozenset(
+    {"incompatible_model", "low_signal_quality", "insufficient_features"}
+)
 
 
 def _recording_quality_reason(warning: str) -> str | None:
