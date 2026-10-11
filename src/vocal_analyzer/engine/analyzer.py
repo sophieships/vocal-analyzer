@@ -212,8 +212,8 @@ def _build_measurement_warnings(
     low_sample_rate = sample_rate_hz < LOW_SAMPLE_RATE_SKIP_HZ
     if low_sample_rate:
         warnings.append(
-            f"{opening['sample_rate_below_16khz']}, so resonance and voice quality were "
-            "not measured: the recording lacks the high frequencies they need."
+            f"{opening['sample_rate_below_16khz']}, so resonance, voice quality H1* and "
+            "sibilants were not measured: the recording lacks the high frequencies they need."
         )
     # The Burg and source-filter warnings only make sense when formants were
     # actually extracted; below 16 kHz the analyzer skips that pipeline so the

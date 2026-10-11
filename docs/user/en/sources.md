@@ -6,7 +6,7 @@ category: reference
 
 # Sources
 
-Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. If you find an error, please [open an issue](https://github.com/sophieships/vocal-analyzer/issues).
+Every source on this page was checked against its full text or its abstract, and each entry ends with the finding the guide relies on. If you find an error, tell the person who shared the app with you.
 
 ## Listener perception and pitch
 

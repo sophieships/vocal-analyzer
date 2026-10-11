@@ -17,9 +17,10 @@ from typing import Final
 
 # Below this sample rate the Nyquist is 8 kHz; Burg formant tracking and the
 # H1-H2 / H1-A3 corrections are not physically meaningful, so the analyzer
-# skips the resonance and voice-quality pipelines entirely. The CLI render
-# helper imports this constant to keep its "skipped" placeholder copy in sync
-# with what the analyzer actually did.
+# skips formants, the corrected H1-H2 / H1-A3 measures and sibilants. CPPS,
+# LTAS, jitter and shimmer still run. The CLI render helper imports this
+# constant to keep its "skipped" placeholder copy in sync with what the
+# analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 
 # Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
