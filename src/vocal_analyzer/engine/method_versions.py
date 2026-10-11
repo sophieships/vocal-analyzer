@@ -24,10 +24,3 @@ def method_version(value: str | dict[str, str] | None, field: str) -> str:
     if isinstance(value, dict):
         return value.get(field, value.get(field.rsplit(".", 1)[-1], "1"))
     return value or "1"
-
-
-def method_mismatches(a: str | dict[str, str] | None, b: str | dict[str, str] | None) -> list[str]:
-    """List changed measurement keys (or * for a global string change)."""
-    keys = set(a if isinstance(a, dict) else ()) | set(b if isinstance(b, dict) else ())
-    keys.add("*")
-    return sorted(key for key in keys if method_version(a, key) != method_version(b, key))

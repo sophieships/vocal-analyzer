@@ -2711,7 +2711,10 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("methods")
     current = _row("entry-1", pitch_mean=pitch_mean)
-    current["result"]["analysis_method_version"] = {"mean": "2"}
+    current["result"]["analysis_method_version"] = {
+        "pitch.mean": "2",
+        "formants.per_vowel.aggregate.f1_median": "4",
+    }
     _write_json(baseline / "results.json", [_row("entry-1")])
     _write_json(tmp_path / "run" / "results.json", [current])
     result = compare.compare_to_baseline(tmp_path / "run", "methods")
@@ -2719,5 +2722,26 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
         warning["reason"]
         for warning in result["warnings"]
         if warning.get("comparator") == "analysis_method_version"
-    ] == ["Analysis method version mismatch: mean"]
+    ] == ["Analysis method version mismatch: pitch.mean"]
     assert any(f.get("metric") == "pitch.mean" for f in result["failures"]) is drifts
+
+
+def test_method_version_change_outside_compared_metrics_does_not_warn(tmp_path, monkeypatch):
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("methods")
+    current = _row("entry-1")
+    # Segment count has no tolerance, and the row carries no sibilant measurements.
+    current["result"]["analysis_method_version"] = {
+        "formants.per_vowel.evidence.segment_count": "3",
+        "center_of_gravity_hz": "3",
+    }
+    _write_json(baseline / "results.json", [_row("entry-1")])
+    _write_json(tmp_path / "run" / "results.json", [current])
+
+    result = compare.compare_to_baseline(tmp_path / "run", "methods")
+
+    assert [
+        warning
+        for warning in result["warnings"]
+        if warning.get("comparator") == "analysis_method_version"
+    ] == []
