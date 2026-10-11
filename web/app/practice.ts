@@ -16,6 +16,7 @@ import { studioLibrary } from './studio/studio-library';
 import { jobEvents } from './job-events';
 import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
+import { takeActivity } from './take-activity';
 import type { LayoutBlock } from './application/generated';
 import { heldRecapLock, holdLock } from './web-locks';
 
@@ -1735,6 +1736,7 @@ function syncTransport() {
   btn.classList.toggle("btn-ghost", recapPending);
   if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
   else ui.bar.removeAttribute("data-take");
+  takeActivity.set(state.running || state.starting);
   renderTargetSketch();
 }
 
