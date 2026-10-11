@@ -52,7 +52,7 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 
 | Workflow | Local equivalent |
 | --- | --- |
-| `ci.yml` | `make ci`, plus `make web-e2e` |
+| `ci.yml` | `make ci`, plus `make web-e2e`; `make test-coverage` for the scheduled/manual 3.11 leg |
 | `benchmark-smoke.yml` (pull requests, skipped on drafts) | `make bench-smoke` |
 | `transcription-smoke.yml` | `make transcription-smoke` |
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |

@@ -50,6 +50,8 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 10
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
 
     strategy:
       fail-fast: false
@@ -57,7 +59,9 @@ jobs:
         # 3.11 is the requires-python floor; 3.12 covers the intervening
         # supported release; 3.13 guards forward compatibility. mypy/ruff
         # keep their 3.11 target settings (floor semantics) regardless of the
-        # runtime interpreter.
+        # runtime interpreter. UV_PYTHON (job env) overrides the tracked
+        # .python-version for every uv command; without it each `uv run` on
+        # the 3.12/3.13 legs would rebuild the venv on 3.11.
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11"]') || fromJSON('["3.11", "3.12", "3.13"]') }}
 
     steps:
@@ -78,7 +82,7 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: uv sync --dev --group docs --python ${{ matrix.python-version }}
+        run: uv sync --dev --group docs
 
       - name: Install jsdom for analyzer DOM golden test
         run: make web-golden-install
