@@ -23,6 +23,8 @@ export interface DeviceOperations {
   watchRuntimeDownload(listener: (progress: InstallProgress) => void): () => void;
   /** Bytes the first analysis or report would download for this release's runtime; 0 once it is installed. */
   runtimeDownloadSize(): Promise<number>;
+  /** Calls `listener` when saved sessions change in this tab or another tab; returns an unsubscribe function. */
+  watchSessions(listener: () => void): () => void;
   usage(requestPersistence?: boolean): Promise<StorageUsage>;
   exportBackup(): Promise<Blob>;
   /** Adds recordings that are not on this device; recordings already here or deleted here are skipped. */
@@ -49,6 +51,7 @@ export function createDeviceOperations(options: {
     runtimeDownloadSize: () => options.packages.downloadSize(options.release.runtimeManifestUrl, {
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),
+    watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),
     usage: storageUsage,
     exportBackup: () => store.exportArchive(),
     importBackup: file => store.importArchive(file, { duplicates: 'skip' }),
