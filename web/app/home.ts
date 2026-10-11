@@ -8,7 +8,6 @@ import { pageOutline, type OutlineRow } from './page-outline';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
-import { genderPrefs } from './gender-prefs';
 import { authErrorMessage } from './auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
@@ -30,7 +29,7 @@ interface HomeState {
   inflight: Map<string, InflightJob>; practiceRecords: M.PracticeRecord[];
   sessionLoadEpoch: number; refreshEpoch: number; coldLoadEpoch: number;
   prefsError: string | null; resonanceUnit: string; paintedResonanceUnit: string | null;
-  genderCoding: boolean | null; practiceWatch: Record<string, string>;
+  practiceWatch: Record<string, string>;
   deleteError: string | null; showAllActivity: boolean; expandedClusters: Record<string, boolean>;
   progressView: {field: string | null; range30d: boolean}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
@@ -1278,25 +1277,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
         el("div", { class: "lg:pr-9", children: [
           el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
             el("p", { class: "kicker", text: "Recordings" }),
-            el("div", { class: "flex items-center gap-3 text-xs text-fog2", children: [
-              el("span", { text: (ctx.state.inflight.size + pendingAnalyzing) + " analyzing" }),
-              el("button", { class: "mini-toggle" + (ctx.state.genderCoding === false ? " off" : ""), attrs: {
-                type: "button",
-                role: "switch",
-                "aria-checked": ctx.state.genderCoding === false ? "false" : "true",
-                title: "Gender coding overlays masculine / androgynous / feminine reference ranges on your charts. "
-                  + "Click to turn it on or off for this page; the global default lives in Settings.",
-                "aria-label": "Gender coding on this page",
-              }, on: { click: toggleGenderCoding }, children: [
-                el("span", { class: "dotx" }),
-                document.createTextNode(
-                  // Read the saved setting, don't assert "on" before it loads.
-                  ctx.state.genderCoding === null
-                    ? "Gender coding"
-                    : "Gender coding · " + (ctx.state.genderCoding ? "on" : "off")
-                ),
-              ] }),
-            ] }),
+            el("span", { class: "text-xs text-fog2", text: (ctx.state.inflight.size + pendingAnalyzing) + " analyzing" }),
           ] }),
           !ctx.state.deleteError ? null : el("p", {
             class: "text-xs mb-3",
@@ -1442,9 +1423,6 @@ var state: HomeState = {
   // tick before persisted preferences settle.
   resonanceUnit: "dispersion_hz",
   paintedResonanceUnit: null,
-  // Gender-coding display setting (config.toml show_classification); null
-  // until the config loads so the pill doesn't claim a state it can't know.
-  genderCoding: null,
   // Practice-linked jobs probed via GET /jobs/{id}: sessionId →
   // "probing" | "analyzing" | "done" | "gone". Distinguishes "the full
   // analysis is still running" (render an Analyzing pill + count it) from
@@ -1489,19 +1467,6 @@ function loadPractice() {
     // Home", so a transient 5xx must not blank saved sessions out of the
     // merged list (the old !ok branch replaced them with [] unlogged).
     .catch(function (err) { console.warn("Practice records load failed; keeping the cached list.", err); });
-}
-
-// Effective gender coding for this surface via the shared resolver
-// (per-surface override → global config default). null (still unknown)
-// keeps the pill neutral rather than asserting a state it can't know.
-function loadDisplayConfig() {
-  var G = genderPrefs;
-  if (!G) return Promise.resolve();
-  return G.ready().then(function () {
-    // No render() here: the resolver's notify already fired onPrefsChange
-    // (which sets this and repaints); a second render doubled the paint.
-    state.genderCoding = G.effective("home");
-  });
 }
 
 // Live SSE follows keyed by session id, so a follow can be closed when its
@@ -1576,16 +1541,6 @@ function probePendingAnalyses() {
         // probing was invisible, so clearing it needs no repaint either.
         delete state.practiceWatch[id]; // network hiccup — retry next refresh
       });
-  });
-}
-
-// Pin/flip this page's gender coding. The resolver's optimistic prefs write
-// notifies the subscription below, which repaints (and reverts on failure).
-function toggleGenderCoding() {
-  var G = genderPrefs;
-  if (!G || state.genderCoding === null) return;
-  G.setSurface("home", state.genderCoding ? "off" : "on").catch(function (err) {
-    console.warn("Home gender-coding toggle failed; reverted.", err);
   });
 }
 
@@ -1748,7 +1703,6 @@ function dataSig() {
     state.sessions.length,
     (state.sessions[0] || {}).id,
     state.practiceRecords.length,
-    state.genderCoding,
     state.inflight.size,
     JSON.stringify(state.practiceWatch),
     JSON.stringify(state.targets),
@@ -1766,7 +1720,7 @@ function refresh() {
   var before = dataSig();
   var refreshEpoch = ++state.refreshEpoch;
   state.suppressRender = true;
-  return Promise.allSettled([loadSessions(), loadPractice(), loadDisplayConfig()]).then(function () {
+  return Promise.allSettled([loadSessions(), loadPractice()]).then(function () {
     if (refreshEpoch !== state.refreshEpoch) return;
     state.suppressRender = false;
     if (dataSig() !== before) render();
@@ -2145,9 +2099,7 @@ function activate() {
         syncHomePrefs(loaded);
       })
     : Promise.resolve();
-  var bootFetches = Promise.allSettled([
-    loadSessions(), loadPractice(), loadDisplayConfig(),
-  ]);
+  var bootFetches = Promise.allSettled([loadSessions(), loadPractice()]);
   var bootReady = Promise.race([
     bootFetches,
     new Promise(function (resolve) { setTimeout(resolve, 4000); }),
@@ -2189,20 +2141,12 @@ window.addEventListener("hashchange", function () {
 queueMicrotask(() => { if (isHomeActive()) activate(); });
 
 // Re-render when the saved layout (or other prefs) change — e.g. after the
-// user saves a Customize edit, Settings updates targets, or gender coding
-// flips (here, in Settings, or on another surface). genderPrefs.subscribe
-// piggybacks on prefs notifications and adds global-config changes.
+// user saves a Customize edit or Settings updates targets.
 function onPrefsChange() {
-  
   syncHomePrefs(P && P.get ? P.get() : null);
-  if (genderPrefs) state.genderCoding = genderPrefs.effective("home");
   if (isHomeActive()) render();
 }
-if (genderPrefs && genderPrefs.subscribe) {
-  genderPrefs.subscribe(onPrefsChange);
-} else if (P && P.subscribe) {
-  P.subscribe(onPrefsChange);
-}
+P.subscribe(onPrefsChange);
 
 // reload() is the coalesced refresh(): BOTH lists reload together (a
 // practice row's linked/analyzing state derives from sessions AND practice

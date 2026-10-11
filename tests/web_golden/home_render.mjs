@@ -165,7 +165,7 @@ async function buildJsdom(bodies, options = {}) {
       installClock(window, () => FROZEN_NOW);
       window.fetch = makeFetchStub(bodies, controls);
       // jsdom has no structuredClone; the preferences store clones the
-      // document for optimistic writes (the gender-coding toggle).
+      // document for optimistic writes.
       window.structuredClone = structuredClone;
       if ("confirm" in options) window.confirm = () => options.confirm;
 
