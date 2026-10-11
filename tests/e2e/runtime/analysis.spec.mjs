@@ -29,7 +29,8 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(rows).toHaveCount(0);
   await page.reload();
   await page.evaluate(() => { location.hash = '#analyze'; });
-  await expect(page.getByRole('complementary', { name: 'Recording library' })).toBeVisible();
+  // The library shows its empty state only once it has loaded the saved sessions.
+  await expect(page.getByRole('complementary', { name: 'Recording library' }).getByText('No recordings yet — drop an audio file to analyze one.')).toBeVisible();
   await expect(rows).toHaveCount(0);
   expect(await recordingFiles(page)).toEqual([]);
 });
