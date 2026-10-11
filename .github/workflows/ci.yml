@@ -102,6 +102,17 @@ jobs:
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
 
+      # The sha suffix makes every run save its updated incremental cache; the
+      # prefix restores the newest one for the same Python and dependency set.
+      # Pull requests restore from main's scheduled runs or their own earlier pushes.
+      - name: Restore mypy cache
+        uses: actions/cache@v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-
+
       - name: Type-check with mypy
         run: make typecheck
 
