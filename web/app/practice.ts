@@ -108,6 +108,10 @@ interface PracticeUI {
   resTargetLabel: HTMLDivElement;
   timeInTargetLabel: HTMLDivElement;
   inTargetLabel: HTMLDivElement;
+  sketchBlock: HTMLDivElement;
+  sketchButtons: Record<string, HTMLButtonElement>;
+  sketchAudio: HTMLAudioElement;
+  sketchNote: HTMLParagraphElement;
   summaryHeadline: HTMLParagraphElement;
   recapAudio: HTMLAudioElement;
   recapAudioGone: HTMLParagraphElement;
@@ -227,6 +231,17 @@ var ui = {} as PracticeUI;
 let recapAudioArtifact: AudioArtifact | null = null;
 // Resolves to the release of the Web Lock the current recap holds for its held take.
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
+// "Hear the target" player. `generation` numbers each render request so a
+// reply that lands after a take started, or after a newer request, is dropped.
+var targetSketch = {
+  available: false,
+  vowel: "a" as L.TargetVowel,
+  generation: 0,
+  pendingKey: null as string | null,
+  loadedKey: null as string | null,
+  artifact: null as AudioArtifact | null,
+  failed: false,
+};
 
 // The scoring bands in effect right now: the take's frozen pair while a take
 // is live or its recap pends, the live profile bands otherwise. state.take
@@ -1174,6 +1189,7 @@ function build() {
             text: "Live resonance is not yet comparable to the Studio target, so Practice shows it without a band or score.",
           }),
         ] }),
+        buildTargetSketch(),
         // Live session stats (prototype's THIS SESSION block): dwell time in
         // the target band and the share of pitch inside it — derived from the streaming packets.
         // The labels name the metric (renderSessionStats), so the numbers
@@ -1715,6 +1731,114 @@ function syncTransport() {
   btn.classList.toggle("btn-ghost", recapPending);
   if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
   else ui.bar.removeAttribute("data-take");
+  renderTargetSketch();
+}
+
+function buildTargetSketch() {
+  ui.sketchButtons = {};
+  var picker = el("div", { class: "seg mt-2", attrs: { role: "group", "aria-label": "Vowel" } });
+  L.TARGET_VOWELS.forEach(function (choice) {
+    var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
+      on: { click: function () {
+        targetSketch.vowel = choice.vowel;
+        renderTargetSketch();
+      } } });
+    ui.sketchButtons[choice.vowel] = btn;
+    picker.appendChild(btn);
+  });
+  ui.sketchAudio = el("audio", { class: "w-full mt-3", attrs: { controls: "", preload: "none" },
+    // The player is hidden during a take, but a media key can still start it.
+    on: { play: function () { if (takeActive()) ui.sketchAudio.pause(); } } });
+  ui.sketchNote = el("p", { class: "text-xs text-fog2 mt-2", text: "" });
+  ui.sketchBlock = el("div", { class: "rule mt-5 pt-5", style: "display:none", children: [
+    el("div", { class: "set-label", text: "Hear the target" }),
+    picker,
+    ui.sketchAudio,
+    ui.sketchNote,
+  ] });
+  return ui.sketchBlock;
+}
+
+// Error codes meaning this install cannot synthesize at all: the server
+// without the optional renderer, or the browser build.
+var SYNTHESIS_MISSING = ["synthesis_unavailable", "CAPABILITY_UNAVAILABLE"];
+
+function loadSynthesisCapability() {
+  application.getCapabilities().then(function (caps) {
+    var synthesis = caps.optional.synthesis;
+    targetSketch.available = !!(synthesis && synthesis.klattwerk);
+    renderTargetSketch();
+  }, function (err: unknown) {
+    console.warn("Practice could not read the synthesis capability", err);
+  });
+}
+
+function takeActive() {
+  return state.running || state.starting || state.finishing;
+}
+
+function releaseTargetSketch() {
+  targetSketch.artifact?.release();
+  targetSketch.artifact = null;
+  targetSketch.loadedKey = null;
+  ui.sketchAudio.removeAttribute("src");
+}
+
+// Show the block for the profile bands (the server renders those, not an
+// exercise's) and render the sketch when the bands or vowel changed.
+function renderTargetSketch() {
+  if (!ui.sketchBlock) return;
+  var view = L.targetSketchRequest({
+    pitchTarget: state.target, resonanceTarget: state.resonanceTarget, vowel: targetSketch.vowel,
+    synthesisAvailable: targetSketch.available, takeActive: takeActive(),
+  });
+  ui.sketchBlock.style.display = view.reason === "unavailable" ? "none" : "";
+  L.TARGET_VOWELS.forEach(function (choice) {
+    var btn = ui.sketchButtons[choice.vowel];
+    var on = choice.vowel === targetSketch.vowel;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.disabled = !view.request;
+  });
+  ui.sketchAudio.style.display = view.request ? "" : "none";
+  ui.sketchNote.textContent = view.reason === "take_active" ? "Stop the take first"
+    : view.reason === "missing_band" ? "Set both targets to hear them"
+    : targetSketch.failed ? "Couldn't render the target sound." : "";
+  if (!view.request) {
+    if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
+    targetSketch.generation += 1;
+    targetSketch.pendingKey = null;
+    if (view.reason === "missing_band") releaseTargetSketch();
+    return;
+  }
+  var bands = [state.target!, state.resonanceTarget!];
+  var key = [bands[0].low, bands[0].high, bands[1].low, bands[1].high, view.request.vowel].join(",");
+  if (key === targetSketch.loadedKey || key === targetSketch.pendingKey) return;
+  var generation = ++targetSketch.generation;
+  targetSketch.pendingKey = key;
+  targetSketch.failed = false;
+  ui.sketchNote.textContent = "";
+  application.synthesizeSketch(view.request).then(function (sketch) {
+    if (generation !== targetSketch.generation) {
+      sketch.audio.release();
+      return;
+    }
+    targetSketch.pendingKey = null;
+    releaseTargetSketch();
+    targetSketch.artifact = sketch.audio;
+    targetSketch.loadedKey = key;
+    ui.sketchAudio.setAttribute("src", sketch.audio.url);
+  }, function (err: unknown) {
+    if (generation !== targetSketch.generation) return;
+    targetSketch.pendingKey = null;
+    if (err instanceof ApplicationError && SYNTHESIS_MISSING.indexOf(err.code) !== -1) {
+      targetSketch.available = false;
+    } else {
+      console.warn("Practice could not render the target sketch", err);
+      targetSketch.failed = true;
+    }
+    renderTargetSketch();
+  });
 }
 
 // ── readout updates ────────────────────────────────────────────────────────
@@ -2606,6 +2730,7 @@ function loadTarget() {
     // narrating the frozen pair the samples are scored against.
     renderTargetAside();
     updateBands();
+    renderTargetSketch();
   }).catch(function (err) {
     // Every verdict on this surface — gauge pills, trace colour, the saved
     // record's % in the target band — is computed against these bands, so a failed
@@ -2716,6 +2841,7 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
+  loadSynthesisCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each
     // visit in case a band was edited in Settings.
