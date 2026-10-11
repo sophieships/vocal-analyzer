@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -58,6 +60,62 @@ def test_load_audio_does_not_wrap_unexpected_errors(monkeypatch, tmp_path: Path)
 
     with pytest.raises(MemoryError, match="out of memory"):
         load_audio(audio_file)
+
+
+def _stereo_tone(seconds: float, sample_rate: int) -> parselmouth.Sound:
+    times = np.arange(int(seconds * sample_rate)) / sample_rate
+    tone = 0.5 * np.sin(2 * np.pi * 220 * times)
+    return parselmouth.Sound(np.vstack([tone, tone]), sampling_frequency=sample_rate)
+
+
+def _pitch_hz(sound: parselmouth.Sound) -> float:
+    return parselmouth.praat.call(sound.to_pitch(), "Get mean", 0, 0, "Hertz")
+
+
+def test_load_audio_reads_flac(tmp_path: Path) -> None:
+    flac = tmp_path / "voice.flac"
+    _stereo_tone(2.0, 44_100).save(str(flac), parselmouth.SoundFileFormat.FLAC)
+
+    sound = load_audio(flac)
+
+    assert sound.n_channels == 1
+    assert sound.get_total_duration() == pytest.approx(2.0)
+    assert _pitch_hz(sound) == pytest.approx(220, abs=1)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+def test_load_audio_transcodes_m4a_with_ffmpeg(tmp_path: Path) -> None:
+    wav = tmp_path / "source.wav"
+    _stereo_tone(2.0, 48_000).save(str(wav), parselmouth.SoundFileFormat.WAV)
+    m4a = tmp_path / "Voice Memo.m4a"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(wav), str(m4a)], check=True)
+
+    sound = load_audio(m4a)
+
+    assert sound.n_channels == 1
+    assert sound.sampling_frequency == 48_000
+    assert sound.get_total_duration() == pytest.approx(2.0, abs=0.05)
+    assert _pitch_hz(sound) == pytest.approx(220, abs=1)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+def test_load_audio_reports_an_m4a_ffmpeg_cannot_read(tmp_path: Path) -> None:
+    m4a = tmp_path / "broken.m4a"
+    m4a.write_bytes(b"not audio")
+
+    with pytest.raises(AudioLoadError, match=r"Failed to load 'broken\.m4a': .+"):
+        load_audio(m4a)
+
+
+def test_load_audio_names_ffmpeg_when_an_m4a_cannot_be_transcoded(
+    monkeypatch, tmp_path: Path
+) -> None:
+    m4a = tmp_path / "memo.m4a"
+    m4a.write_bytes(b"fake")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+
+    with pytest.raises(AudioLoadError, match="needs ffmpeg"):
+        load_audio(m4a)
 
 
 def test_preprocess_audio_downsamples_high_sample_rate() -> None:

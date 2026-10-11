@@ -784,6 +784,28 @@ def test_upload_rejects_unsupported_backend(client):
     assert "banana" in resp.json()["error"] or "Unsupported" in resp.json()["error"]
 
 
+def test_upload_refuses_m4a_naming_ffmpeg_when_it_is_missing(client, monkeypatch):
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+
+    resp = _upload(client, filename="memo.m4a", content=b"audio", content_type="audio/mp4")
+
+    assert resp.status_code == 422
+    assert "needs ffmpeg" in resp.json()["error"]
+    assert client.get("/api/v1/sessions").json()["errored"] == []
+
+
+@pytest.mark.parametrize("filename", ["memo.m4a", "take.flac"])
+def test_upload_accepts_m4a_and_flac(client, monkeypatch, filename):
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = _upload(client, filename=filename, content=b"audio", content_type="audio/mp4")
+
+    assert resp.status_code == 200
+    assert [item["filename"] for item in _session_items(client)] == [filename]
+
+
 def test_evidence_status_endpoint_returns_catalog(client):
     resp = client.get("/api/v1/evidence-status")
 

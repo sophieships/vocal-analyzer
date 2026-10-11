@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,7 +17,12 @@ from vocal_analyzer.models.results import AudioInfo
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif"}
+SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".aiff", ".aif", ".flac", ".m4a"}
+# Praat reads the other supported formats itself; these are transcoded to WAV with ffmpeg.
+FFMPEG_EXTENSIONS = {".m4a"}
+FFMPEG_MISSING_MESSAGE = (
+    "Reading .m4a files needs ffmpeg. Install ffmpeg, or convert the file to WAV."
+)
 MIN_DURATION_SECONDS = 1.0
 PREPROCESS_TARGET_HZ = 16_000
 # Conservative memory budget: files whose estimated in-memory size exceeds
@@ -39,7 +47,7 @@ class UnusableAudioError(Exception):
 def load_audio(path: Path) -> parselmouth.Sound:
     """Load an audio file via parselmouth (Praat).
 
-    Supports WAV, MP3, and AIFF formats.
+    Supports WAV, MP3, AIFF and FLAC, and M4A when ffmpeg is installed.
     """
     path = Path(path)
 
@@ -55,12 +63,42 @@ def load_audio(path: Path) -> parselmouth.Sound:
     _check_file_size(path)
 
     try:
-        sound = parselmouth.Sound(str(path))
+        if path.suffix.lower() in FFMPEG_EXTENSIONS:
+            sound = _load_with_ffmpeg(path)
+        else:
+            sound = parselmouth.Sound(str(path))
         if sound.n_channels > 1:
             sound = sound.convert_to_mono()
         return sound
     except (OSError, parselmouth.PraatError) as e:
         raise AudioLoadError(f"Failed to load '{path.name}': {e}") from e
+
+
+def ffmpeg_available() -> bool:
+    return shutil.which("ffmpeg") is not None
+
+
+def _load_with_ffmpeg(path: Path) -> parselmouth.Sound:
+    if not ffmpeg_available():
+        raise AudioLoadError(FFMPEG_MISSING_MESSAGE)
+    with tempfile.TemporaryDirectory() as directory:
+        wav = Path(directory) / "decoded.wav"
+        command = [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-c:a",
+            "pcm_s16le",
+            str(wav),
+        ]
+        try:
+            subprocess.run(command, check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError as e:
+            raise AudioLoadError(f"Failed to load '{path.name}': {e.stderr.strip()}") from e
+        return parselmouth.Sound(str(wav))
 
 
 def _check_file_size(path: Path) -> None:
