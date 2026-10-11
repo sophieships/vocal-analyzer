@@ -28,7 +28,9 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
   const options = browserName === 'firefox'
     ? { ...muted, firefoxUserPrefs: { ...muted.firefoxUserPrefs, 'dom.quotaManager.temporaryStorage.fixedLimit': limited ? FIREFOX_LIMIT_KIB : -1 } }
     : muted;
-  const context = await browserType.launchPersistentContext(profile, { ...options, headless });
+  // The page scrolls smoothly unless motion is reduced, and the Settings section rises in on entry,
+  // so the Install button moves while Playwright scrolls to it and clicks.
+  const context = await browserType.launchPersistentContext(profile, { ...options, headless, reducedMotion: 'reduce' });
   const page = context.pages()[0] ?? await context.newPage();
   if (limited && browserName === 'chromium') {
     const session = await context.newCDPSession(page);
@@ -38,12 +40,13 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
 }
 
 // Clicks Install until the click starts an install, which sets the status at once. The storage
-// lines above the package controls fill in after the controls appear and move the button, so in
-// Firefox a click can land on the controls' wrapper instead.
+// lines above the package controls fill in after the controls appear and can move the button
+// between Playwright's check of the click target and the click, and a click that times out can
+// still arrive, so the button is clicked again only while the status still offers the install.
 async function install(runtime) {
   const status = runtime.getByRole('status');
   await expect(async () => {
-    await runtime.getByRole('button', { name: 'Install' }).click({ timeout: 2_000 });
+    if (await status.textContent() === 'Ready to install') await runtime.getByRole('button', { name: 'Install' }).click({ timeout: 5_000 });
     await expect(status).not.toHaveText('Ready to install', { timeout: 1_000 });
   }).toPass(SLOW);
 }
