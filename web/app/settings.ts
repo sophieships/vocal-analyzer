@@ -633,11 +633,17 @@ function deleteUnindexed() {
   });
 }
 
+// A package list read before an install or removal can finish after the render that follows the
+// change; only the latest render may draw, or Settings shows the state from before it (#653).
+let latestPackagesRender = 0;
+
 function renderPackages() {
   const operations = deviceOps;
   if (!operations) return;
   const release = operations.release;
+  const call = ++latestPackagesRender;
   operations.packages.list().then(function (installed) {
+    if (call !== latestPackagesRender) return;
     while (deviceUi.packages.firstChild) deviceUi.packages.removeChild(deviceUi.packages.firstChild);
     const changed = function () { renderPackages(); refreshUsage(); };
     const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
@@ -664,6 +670,7 @@ function renderPackages() {
       ] }));
     });
   }, function (err) {
+    if (call !== latestPackagesRender) return;
     deviceUi.packages.textContent = "Installed packages could not be listed: " + errorMessage(err);
   });
 }
