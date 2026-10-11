@@ -86,7 +86,7 @@ export function isUnmeasured(m: Metric) {
 export function unavailableNotes(metrics: Metric[]) {
     return metrics
       .filter(isUnmeasured)
-      .map(function (m) { return { label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
+      .map(function (m) { return { key: m.key, label: shortLabelOf(m), note: m.extras!.unavailable_note! }; });
   }
 
 // Measurement warnings the registry tags with a reason code: noise, a sample

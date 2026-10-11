@@ -3,7 +3,7 @@
 // (release-fixture.mjs); the browsers supply a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -33,7 +33,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await start.click();
     await expect(page.getByText('Listening…')).toBeVisible();
     // A take shorter than one second of audio is not kept.
-    await page.waitForTimeout(2000);
+    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByText('Take recap')).toBeVisible();

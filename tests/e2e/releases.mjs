@@ -52,6 +52,25 @@ export async function startPracticeTake(page) {
   await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
 }
 
+// Seconds of live-take audio the take log has written, the longest take if several are logged.
+// The log writes every 500 ms, so a take whose log holds N seconds has recorded at least N.
+// Opening an absent database would create it without its stores, so the check comes first.
+export const loggedTakeSeconds = page => page.evaluate(async () => {
+  if (!(await indexedDB.databases()).some(({ name }) => name === 'vocal-analyzer-takes')) return 0;
+  const done = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const db = await done(indexedDB.open('vocal-analyzer-takes'));
+  try {
+    if (!db.objectStoreNames.contains('takes')) return 0;
+    const rows = await done(db.transaction('takes').objectStore('takes').getAll());
+    return Math.max(0, ...rows.map(row => row.sampleCount / row.sampleRate));
+  } finally {
+    db.close();
+  }
+});
+
 // An action that needs the runtime first asks to download it, unless the runtime is installed
 // or the page already asked. Agrees when the page asks; `started` shows once the action went
 // ahead without asking.

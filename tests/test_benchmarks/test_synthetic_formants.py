@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import parselmouth
@@ -11,13 +12,16 @@ from benchmarks.models import CorpusEntry
 from benchmarks.validation import synthetic_formants
 
 
-def test_synthetic_formant_anchor_count_crosses_f0_and_profile_stressors() -> None:
+def test_synthetic_formant_anchors_fully_cross_profile_f0_and_vowel() -> None:
     anchors = synthetic_formants.FORMANT_ANCHORS
 
-    assert len(anchors) == 12
+    cells = Counter((anchor.profile, anchor.tags[1], anchor.vowel) for anchor in anchors)
+
     assert {anchor.profile for anchor in anchors} == {"male_like", "female_like"}
     assert {"low_f0", "mid_f0", "high_f0"} <= {tag for anchor in anchors for tag in anchor.tags}
-    assert {anchor.vowel for anchor in anchors} == {"a", "i"}
+    assert set(cells.values()) == {1}
+    profiles, f0_labels, vowels = (set(axis) for axis in zip(*cells, strict=True))
+    assert len(cells) == len(profiles) * len(f0_labels) * len(vowels)
     assert all(anchor.f1_hz > 0 and anchor.f2_hz > anchor.f1_hz for anchor in anchors)
 
 

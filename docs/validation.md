@@ -126,8 +126,8 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
   only in the blessed `pvqd-perception-v1` model artifact and its held-out
   validation report.
-- `public-seed` remains the whole-recording continuity baseline for history,
-  comparisons, and regression wrappers.
+- `public-seed` remains the whole-recording continuity baseline for history
+  and comparisons.
 
 ### Descriptive only
 

@@ -4,7 +4,7 @@
 // against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the phone layout tests below needs a fake microphone.
@@ -312,9 +312,8 @@ test.describe('phone layout of every route', () => {
       textSizes: [100, 125],
       async open(page) {
         await openPracticeTake(page);
-        // A take shorter than one second of audio is not kept, and the stand-in runtime streams no
-        // packets, so nothing on the page counts the seconds (see practice-phone.spec.mjs).
-        await page.waitForTimeout(2000);
+        // A take shorter than one second of audio is not kept.
+        await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
         await page.getByRole('button', { name: 'Stop', exact: true }).click();
         await expect(page.getByText('Take recap')).toBeVisible();
       },

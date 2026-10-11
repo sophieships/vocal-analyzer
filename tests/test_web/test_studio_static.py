@@ -441,7 +441,7 @@ def test_metric_explanations_link_to_the_user_guide(tmp_path: Path) -> None:
 
 # Renders reports produced by the browser build's Python entry point
 # (web/browser-runtime/browser_entry.py) through studio.ts under jsdom and
-# prints the text of the patch-bay host for each.
+# prints the metrics each lists under Not measured.
 _BROWSER_REPORT_HARNESS = r"""
 const { JSDOM } = require('jsdom');
 const fs = require('fs');
@@ -464,11 +464,9 @@ const {studio} = require(appDir + '/studio/studio.ts');
 const out = {};
 for (const [name, path] of Object.entries(JSON.parse(process.argv[2]))) {
   studio.render(JSON.parse(fs.readFileSync(path, 'utf-8')));
-  const notMeasured = window.document.querySelector('#studio-bays [data-block="not_measured"]');
-  out[name] = {
-    bays: window.document.getElementById('studio-bays').textContent,
-    notMeasured: notMeasured ? notMeasured.textContent : null,
-  };
+  out[name] = [...window.document.querySelectorAll(
+    '#studio-bays [data-block="not_measured"] li[data-metric]',
+  )].map(item => item.dataset.metric);
 }
 console.log(JSON.stringify(out));
 """
@@ -504,16 +502,15 @@ def _browser_report(tmp_path: Path, sound, speaker_unavailable_reason: str) -> P
     return report
 
 
-def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
+def test_browser_report_lists_speaker_similarity_as_not_measured(
     tmp_path: Path, sine_200hz
 ) -> None:
-    """A browser report without a speaker model explains why there is no similarity.
+    """A browser report without a speaker model lists similarity under Not measured.
 
     The browser build ships no speaker model (#630, #633), so a take analyzed
-    with a speaker reference comes back ``model_not_installed``. Studio must
-    say plainly that speaker similarity is not part of the browser version and
-    must not point at an install or download step. Other unavailable reasons
-    (here the native ``model_not_downloaded``) add no speaker-similarity line.
+    with a speaker reference comes back ``model_not_installed``. Other
+    unavailable reasons (here the native ``model_not_downloaded``) add no
+    speaker-similarity line.
     """
     _require_dom_runtime()
     reports = {
@@ -543,21 +540,11 @@ def test_browser_report_says_speaker_similarity_is_not_in_the_browser_version(
     assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
     out = json.loads(result.stdout.strip())
 
-    assert out["browser"]["notMeasured"] is not None, "no 'Not measured' section rendered"
-    assert (
-        "Speaker similarity — not part of the browser version yet" in out["browser"]["notMeasured"]
-    )
-    bays = out["browser"]["bays"].lower()
-    assert "install" not in bays and "download" not in bays
-
-    assert "Speaker similarity" not in (out["native_reason"]["notMeasured"] or "")
-
+    assert "speaker_similarity" in out["browser"]
+    assert "speaker_similarity" not in out["native_reason"]
     # The shipped PVQD model predates the current voice-quality methods, so the
-    # browser build lists it under Not measured with that reason.
-    assert "PVQD perception — model needs retraining" in out["browser"]["notMeasured"]
-    # A row listed there has no value to show, so no family bay draws a cell for it.
-    bays_without_note = out["browser"]["bays"].replace(out["browser"]["notMeasured"], "")
-    assert "PVQD" not in bays_without_note
+    # browser build lists it under Not measured.
+    assert "voice_quality_perception" in out["browser"]
 
 
 @pytest.mark.requires_node

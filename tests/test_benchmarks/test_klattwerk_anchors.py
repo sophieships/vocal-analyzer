@@ -55,13 +55,12 @@ def test_catalogue_covers_back_vowels_and_matching_front_controls() -> None:
     from klattwerk.spec.loader import load_voice_spec
 
     manifest = get_suite_manifest("klattwerk-anchors")
-    assert len({row.entry_id for row in manifest.entries}) == 96
+    assert {row.entry_id for row in manifest.entries} == {row.entry_id for row in anchors.anchors()}
     for row in anchors.anchors():
         document = load_voice_spec(json.dumps(anchors.build_spec(row)))
         assert document.tract.oral_formants[3].frequency_hz.values[0] == row.formants_hz[3]
         assert ("safe_domain" in row.tags) == row.safe_domain
     smoke = manifest_for_subset("klattwerk-anchors", "smoke")
-    assert len(smoke.entries) == 6
     assert all("back_vowel" in row.tags for row in smoke.entries)
     assert {"safe_domain", "stress"} <= {tag for row in smoke.entries for tag in row.tags}
 

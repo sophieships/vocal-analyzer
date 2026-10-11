@@ -212,8 +212,8 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
-test-coverage: web-build ## Run non-regression tests with coverage summary
-	uv run pytest -m "not regression and not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+test-coverage: web-build ## Run tests with coverage summary
+	uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current
