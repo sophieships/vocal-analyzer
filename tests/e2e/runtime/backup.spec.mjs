@@ -49,7 +49,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await expect(await reportStatus(other)).toHaveText('cmu-slt-a0001.wav - loaded from history');
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.
-    await expect(other.locator('#studio-top')).toContainText(/Resonance\s*\d+\.\d\s*cm/);
+    await expect(other.locator('#studio-top')).toContainText(/Resonance · formant disp\.\s*\d+\.\d\s*cm/);
     await expectPlayback(other);
   } finally {
     await restored.close();

@@ -88,8 +88,9 @@ export async function expectPlayback(page) {
 export async function savePracticeTake(page) {
   await startPracticeTake(page);
   await expect(page.getByText('Listening…')).toBeVisible();
-  // A take shorter than one second of audio is not kept; wait for three seconds of it.
-  await expect(page.getByText(/^0:0[3-9]$/).first()).toBeVisible();
+  // A take shorter than one second of audio is not kept; wait for three seconds of it. The hidden
+  // Studio view can show a matching duration of an analyzed recording, so only shown text counts.
+  await expect(page.getByText(/^0:0[3-9]$/).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   const recap = page.locator('[data-block="summary"]');
   await expect(recap.getByText('Take recap')).toBeVisible();
