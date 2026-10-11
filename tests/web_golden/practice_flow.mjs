@@ -991,6 +991,55 @@ const CASES = {
     };
   },
 
+  // The plan and cues follow the goal profile, so a goal chosen in-page
+  // refetches the exercise list; the list asked for before the choice,
+  // answering late, must not put the old goal's cues back.
+  async a_goal_chosen_in_page_brings_its_cues() {
+    const library = (resonanceCue, rationale) => {
+      const body = guidedBodies().exercises;
+      body.items.find((item) => item.id === "resonance-target").cue = resonanceCue;
+      body.session_plan.rationale = rationale;
+      return body;
+    };
+    const libraries = {
+      feminine_reference: library("Keep it bright.", "today leans brighter."),
+      masculine_reference: library("Let it go warm and dark.", "today leans darker."),
+    };
+    const first = deferred();
+    let goal = "feminine_reference";
+    let requests = 0;
+    const ctx = await boot({
+      bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
+      ops: {
+        getProfiles: () => Promise.resolve({
+          profiles: [["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"]]
+            .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} })),
+          default_profile: "feminine_reference",
+        }),
+        updateConfig: (update) => {
+          goal = update.goal_profile;
+          return Promise.resolve({ ...defaultBootBodies().config, goal_profile: goal, goal_profile_chosen: true });
+        },
+        getExercises: () => {
+          requests += 1;
+          const body = JSON.parse(JSON.stringify(libraries[goal]));
+          return requests === 1 ? first.promise.then(() => body) : Promise.resolve(body);
+        },
+      },
+    });
+    const view = async () => {
+      await ctx.pick("resonance-target");
+      const cue = text(ctx.ui.cueText);
+      await ctx.click(ctx.ui.sessionEntryBtn);
+      return { cue, plan: text(ctx.ui.sessionContext), options: ctx.ui.exerciseSelect.options.length - 1 };
+    };
+    await ctx.click(ctx.ui.goalChoiceButtons.querySelector('[data-profile="masculine_reference"]'));
+    const chosen = await view();
+    first.resolve();
+    await drain();
+    return { chosen, afterStaleReply: await view(), requests };
+  },
+
   async a_chosen_goal_is_not_asked_again() {
     const ctx = await boot();
     return { asked: shown(ctx.ui.goalChoice), mainShown: shown(ctx.ui.main) };

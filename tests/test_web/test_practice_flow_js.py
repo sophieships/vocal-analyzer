@@ -585,6 +585,22 @@ def test_goals_that_fail_to_load_say_so_and_keep_the_cockpit_hidden(flow) -> Non
     }
 
 
+def test_a_goal_chosen_in_page_shows_that_goals_cues_without_a_reload(flow) -> None:
+    """Choosing a goal refetches the exercise list, so the cue and the plan
+    follow the new goal at once, and the list requested before the choice
+    cannot bring the old goal's cues back when it answers late."""
+    masculine = {
+        "cue": "Let it go warm and dark.",
+        "plan": "Bright & steady \u2014 today leans darker.",
+        "options": 4,
+    }
+    assert flow["a_goal_chosen_in_page_brings_its_cues"] == {
+        "chosen": masculine,
+        "afterStaleReply": masculine,
+        "requests": 2,
+    }
+
+
 def test_a_chosen_goal_is_not_asked_for(flow) -> None:
     assert flow["a_chosen_goal_is_not_asked_again"] == {"asked": False, "mainShown": True}
 
