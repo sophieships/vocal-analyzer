@@ -71,6 +71,10 @@ from vocal_analyzer.engine.voice_quality import (
     extract_ltas_measures,
     extract_perturbation_measures,
 )
+from vocal_analyzer.engine.voice_quality_correction import (
+    HarmonicSkipReason,
+    harmonic_skip_reason,
+)
 from vocal_analyzer.models.profiles import (
     DEFAULT_PROFILE_KEY,
     get_profile,
@@ -331,12 +335,13 @@ def _build_voice_quality_evidence(
     low_snr: bool,
     clipped: bool,
     has_voice_quality: bool,
+    voice_quality_skip_reason: HarmonicSkipReason | None,
     voice_quality_correction_failed: bool,
     voice_quality_ltas_unavailable: bool,
     voice_quality_perturbation_unavailable: bool,
 ) -> MetricEvidence:
     """Voice-quality confidence: 'unavailable' below the skip threshold or when
-    extraction failed, otherwise a flat high -> low ladder where any caveat pins
+    H1-H2 was skipped or failed, otherwise a flat high -> low ladder where any caveat pins
     'low' while ``ltas_unavailable`` / ``perturbation_unavailable`` add reasons
     without degrading confidence."""
     voice_quality_reasons: list[str] = []
@@ -346,7 +351,7 @@ def _build_voice_quality_evidence(
         voice_quality_reasons.append("sample_rate_below_16khz")
     elif not has_voice_quality:
         voice_quality_confidence = "unavailable"
-        voice_quality_reasons.append("voice_quality_extraction_failed")
+        voice_quality_reasons.append(voice_quality_skip_reason or "voice_quality_extraction_failed")
     else:
         voice_quality_confidence = "high"
         if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
@@ -517,6 +522,7 @@ def _build_metric_evidence(
     has_voice_quality: bool,
     has_formant_dispersion: bool,
     voice_quality_correction_failed: bool,
+    voice_quality_skip_reason: HarmonicSkipReason | None = None,
     voice_quality_ltas_unavailable: bool = False,
     voice_quality_perturbation_unavailable: bool = False,
     sibilant_method: SibilantAnalysisMethod = "energy",
@@ -544,7 +550,10 @@ def _build_metric_evidence(
         source-filter coupling F0 > 0.8·F1, low SNR < 30 dB), so all
         three caveats stacked land on 'unavailable'.
       - voice_quality: 'unavailable' below the skip threshold or when
-        voice-quality extraction failed. When available, uses a flat
+        H1-H2 is missing. The reason is ``voice_quality_skip_reason``
+        (``harmonics_invalid_pitch`` or ``harmonics_above_nyquist``) when the
+        median pitch ruled H1-H2 out, else ``voice_quality_extraction_failed``.
+        When available, uses a flat
         high → low ladder rather than the graduated downgrade resonance
         gets: any of ``high_f0_suppression`` (F0 > 175 Hz, i.e. the
         ``HIGH_F0_SUPPRESSION_HZ`` constant from voice_quality.py),
@@ -602,6 +611,7 @@ def _build_metric_evidence(
         low_snr=low_snr,
         clipped=clipped,
         has_voice_quality=has_voice_quality,
+        voice_quality_skip_reason=voice_quality_skip_reason,
         voice_quality_correction_failed=voice_quality_correction_failed,
         voice_quality_ltas_unavailable=voice_quality_ltas_unavailable,
         voice_quality_perturbation_unavailable=voice_quality_perturbation_unavailable,
@@ -737,6 +747,7 @@ def analyze_workspace(
     pitch_result = workspace.pitch_result
     voiced_info = workspace.voiced_info
 
+    voice_quality_skip_reason: HarmonicSkipReason | None = None
     if audio_info.sample_rate < LOW_SAMPLE_RATE_SKIP_HZ:
         formant_result = FormantResult()
         voice_quality = None
@@ -756,6 +767,10 @@ def analyze_workspace(
             analysis=workspace.formant_analysis,
             aligned_vowel_segments=aligned_vowel_segments,
         )
+        # The spectrum comes from the preprocessed sound, so its rate sets Nyquist.
+        voice_quality_skip_reason = harmonic_skip_reason(
+            pitch_result.median, sound.sampling_frequency
+        )
         voice_quality = extract_corrected_voice_quality(
             sound,
             pitch_median_hz=pitch_result.median,
@@ -764,9 +779,7 @@ def analyze_workspace(
         )
     has_harmonic_quality = voice_quality is not None
     # Complement extractors validate their own inputs independently of H1-H2.
-    voice_quality = voice_quality or VoiceQualityResult(
-        correction_failed=audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ
-    )
+    voice_quality = voice_quality or VoiceQualityResult()
     cpps_db = extract_cpps(sound)
     if cpps_db is not None:
         voice_quality = replace(voice_quality, cpps_db=cpps_db)
@@ -860,6 +873,7 @@ def analyze_workspace(
         voice_quality_correction_failed=(
             voice_quality is not None and voice_quality.correction_failed
         ),
+        voice_quality_skip_reason=voice_quality_skip_reason,
         voice_quality_ltas_unavailable=(
             voice_quality is not None
             and voice_quality.alpha_ratio_db is None
@@ -881,9 +895,15 @@ def analyze_workspace(
         speaker_similarity_reason=speaker_similarity_reason,
     )
     if not has_harmonic_quality and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        measurement_warnings.append(
-            "Harmonic voice-quality extraction was unsuccessful for this recording."
-        )
+        if voice_quality_skip_reason == "harmonics_above_nyquist":
+            measurement_warnings.append(
+                "Harmonic voice-quality measures were not taken: twice the median pitch "
+                "is above the highest frequency the analysis keeps."
+            )
+        elif voice_quality_skip_reason is None:
+            measurement_warnings.append(
+                "Harmonic voice-quality extraction was unsuccessful for this recording."
+            )
     if intensity_result.mean_db is None:
         measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
 
