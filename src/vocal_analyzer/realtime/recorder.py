@@ -15,6 +15,7 @@ from vocal_analyzer.engine.audio import (
     MIN_DURATION_SECONDS,
     AudioTooShortError,
     UnusableAudioError,
+    too_short_message,
 )
 
 _FLOAT32_BYTES: Final[int] = np.dtype("<f4").itemsize
@@ -149,10 +150,7 @@ class PcmRecorder:
             raise UnusableAudioError("Recording is empty and cannot be analyzed.")
         duration = self.duration_s
         if duration < self.min_duration_s:
-            raise AudioTooShortError(
-                f"Recording is {duration:.1f}s — too short to analyze. "
-                f"Minimum is {self.min_duration_s}s."
-            )
+            raise AudioTooShortError(too_short_message(duration, self.min_duration_s))
 
     def _ensure_open(self) -> None:
         if self._discarded:

@@ -16,8 +16,10 @@ from vocal_analyzer.engine.audio import (
     MEMORY_BUDGET_BYTES,
     PREPROCESS_TARGET_HZ,
     AudioLoadError,
+    AudioTooShortError,
     load_audio,
     preprocess_audio,
+    validate_audio,
 )
 
 
@@ -147,6 +149,62 @@ def test_load_audio_refuses_a_flac_whose_header_gives_no_length(tmp_path: Path) 
         load_audio(flac)
 
 
+# MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, mono, no padding: 417-byte frames of 1152 samples,
+# so each frame decodes to 1152 * 8 = 9216 bytes of float64.
+_MP3_MONO_FRAME = bytes([0xFF, 0xFB, 0x90, 0xC0]) + bytes(413)
+_ID3V2_TAG = b"ID3" + bytes([4, 0, 0, 0, 0, 0, 20]) + bytes(20)
+_ID3V1_TAG = b"TAG" + bytes(125)
+
+
+def test_load_audio_bounds_an_mp3_by_its_decoded_length(monkeypatch, tmp_path: Path) -> None:
+    mp3 = tmp_path / "voice.mp3"
+    mp3.write_bytes(_ID3V2_TAG + _MP3_MONO_FRAME * 39 + _ID3V1_TAG)
+    # 39 frames decode to 359,424 bytes; the file is 16 kB, well inside the 4x estimate.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 359_423)
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(mp3)
+
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 359_424)
+    assert load_audio(mp3).get_total_duration() == pytest.approx(1.0, abs=0.03)
+
+
+def test_load_audio_counts_mp3_frames_after_damaged_bytes(monkeypatch, tmp_path: Path) -> None:
+    mp3 = tmp_path / "joined.mp3"
+    mp3.write_bytes(_MP3_MONO_FRAME * 20 + b"junk\xff\x00" + _MP3_MONO_FRAME * 20)
+    # 20 frames decode to 184,320 bytes and all 40 to 368,640.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 300_000)
+
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(mp3)
+
+
+def test_load_audio_refuses_an_mp3_without_frames(tmp_path: Path) -> None:
+    mp3 = tmp_path / "empty.mp3"
+    mp3.write_bytes(_ID3V2_TAG + bytes(500))
+
+    with pytest.raises(AudioLoadError, match=r"'empty\.mp3': no MP3 audio frames were found"):
+        load_audio(mp3)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+def test_load_audio_refuses_an_encoded_mp3_that_decodes_past_the_memory_budget(
+    monkeypatch, tmp_path: Path
+) -> None:
+    wav = tmp_path / "source.wav"
+    _stereo_tone(3.0, 48_000).save(str(wav), parselmouth.SoundFileFormat.WAV)
+    mp3 = tmp_path / "long.mp3"
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(wav), "-b:a", "128k", str(mp3)],
+        check=True,
+    )
+    assert load_audio(mp3).get_total_duration() == pytest.approx(3.0, abs=0.05)
+
+    # 3 s of 48 kHz stereo is 2.3 MB as float64; the 48 kB file passes the 4x estimate.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 2_000_000)
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(mp3)
+
+
 def test_load_audio_names_ffmpeg_when_an_m4a_cannot_be_transcoded(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -272,3 +330,12 @@ def test_check_file_size_rejects_oversized_file(monkeypatch, tmp_path: Path) -> 
 
     with pytest.raises(AudioLoadError, match="too large"):
         _check_file_size(huge_file)
+
+
+def test_validate_audio_shows_a_just_short_recording_below_the_minimum(tmp_path: Path) -> None:
+    sound = parselmouth.Sound(np.full(15_360, 0.1), sampling_frequency=16_000)  # 0.96 s
+
+    with pytest.raises(AudioTooShortError) as excinfo:
+        validate_audio(sound, tmp_path / "clip.wav")
+
+    assert str(excinfo.value) == "Recording is 0.9s — too short to analyze. Minimum is 1.0s."

@@ -48,6 +48,17 @@ def test_pcm_recorder_reports_empty_and_too_short_recordings(tmp_path: Path) -> 
     short.discard()
 
 
+def test_pcm_recorder_shows_a_just_short_recording_below_the_minimum(tmp_path: Path) -> None:
+    recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
+    recorder.append_samples(sine_wave(sample_rate_hz=16_000, duration_s=0.999).samples)
+
+    with pytest.raises(AudioTooShortError) as excinfo:
+        recorder.finalize_wav(tmp_path / "short.wav")
+    recorder.discard()
+
+    assert str(excinfo.value) == "Recording is 0.9s — too short to analyze. Minimum is 1.0s."
+
+
 def test_pcm_recorder_rejects_non_finite_samples(tmp_path: Path) -> None:
     recorder = PcmRecorder(sample_rate_hz=16_000, temp_dir=tmp_path)
 
