@@ -238,7 +238,9 @@ def _assemble_corrected_result(
     )
 
 
-def harmonic_skip_reason(pitch_median_hz: float, sample_rate_hz: float) -> HarmonicSkipReason | None:
+def harmonic_skip_reason(
+    pitch_median_hz: float, sample_rate_hz: float
+) -> HarmonicSkipReason | None:
     """Return why H1 and H2 cannot be measured at this median pitch, or None when they can.
 
     ``sample_rate_hz`` is the rate of the sound the spectrum is taken from,
