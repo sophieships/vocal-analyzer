@@ -47,8 +47,10 @@ results and speaker enrollments as sensitive.
   send `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` and support byte
   ranges.
 - `POST /api/v1/references` enrolls a speaker reference and stores its embedding and provenance,
-  not the audio; `DELETE /api/v1/references/{name}` removes it. When the WeSpeaker model is
-  available, completed sessions also store a private embedding sidecar.
+  not the audio; `DELETE /api/v1/references/{name}` removes it. A reference upload with an
+  unsupported suffix, or audio that cannot be decoded or is too short, returns
+  `422 validation_failed`; a failed model run returns `503 neural_unavailable`. When the WeSpeaker
+  model is available, completed sessions also store a private embedding sidecar.
   `GET /api/v1/sessions/similarity-trajectory?reference=earliest` (or an enrolled name) returns
   cosine scores against that reference within the newest usable model cohort, skipping and counting
   sessions whose sidecars are absent, malformed or from another model. Raw embeddings are never
