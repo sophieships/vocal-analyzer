@@ -14,12 +14,18 @@ test('after the runtime is installed, Practice live capture starts with the netw
   try {
     await page.goto(server.url);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-    // The first take installs the runtime package.
+    // The first take installs the runtime package. It records past one second whatever the
+    // runner's load, so it is always kept and then discarded.
     await startPracticeTake(page);
     await expect(page.getByText('Listening…')).toBeVisible();
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
+    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByText('Take recap')).toBeVisible();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
+    // The second take's length is read from the take log, so the first take's log must be gone.
+    await expect.poll(() => loggedTakeSeconds(page)).toBe(0);
     await server.close();
     // The release's runtime on the network is unreachable: neither the closed server nor the HTTP
     // cache answers. The HTTP cache holds it only if the page loaded the runtime from there.
