@@ -3,6 +3,7 @@ import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import { audioArtifact } from './operations';
 import type { ApplicationOperations, AudioArtifact } from './operations';
+import { authorizedFetch, authErrorMessage, getKey } from '../auth-fetch';
 
 interface HttpEnvironment {
   fetch: typeof fetch;
@@ -17,7 +18,15 @@ const segment = (id: string) => {
     throw new ApplicationError('CONTRACT_INVALID', 'A resource ID is required.');
   return encodeURIComponent(id);
 };
-export function createHttpApplication(env: HttpEnvironment): ApplicationOperations {
+export function createHttpApplication(transports: Partial<HttpEnvironment> = {}): ApplicationOperations {
+  const env: HttpEnvironment = {
+    fetch: transports.fetch ?? authorizedFetch((input, init) => window.fetch(input, init), window),
+    eventSource: transports.eventSource ?? (url => new EventSource(url)),
+    webSocket: transports.webSocket ?? ((url, protocols) => new WebSocket(url, protocols)),
+    origin: transports.origin ?? window.location.origin,
+    authKey: transports.authKey ?? (() => getKey(window)),
+    authError: transports.authError ?? authErrorMessage,
+  };
   const url = (path: string) => '/api/v1' + path;
   const reads = createRequestCache();
   async function request(path: string, init?: RequestInit): Promise<Response> {
