@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   build-and-probe:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 90
     env:
       CMAKE_BUILD_PARALLEL_LEVEL: '4'

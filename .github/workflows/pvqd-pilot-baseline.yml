@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   pvqd-pilot-baseline:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_RUNNER }}
     # A cold run of the 296-file rated cohort (~650 MB at roughly 6 files/min,
     # plus normalization and analysis) needs well over 30 minutes; 120 covers
     # it with margin. Warm-cache runs are far faster.
