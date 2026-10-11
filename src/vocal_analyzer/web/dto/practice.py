@@ -96,7 +96,6 @@ class PracticeRecordCreate(BaseDTO):
     exercise: str | None = None
     exercise_id: str | None = Field(default=None, max_length=64)
     exercise_adherence: float | None = Field(default=None, ge=0, le=100)
-    dispersion_estimator: str | None = Field(default=None, max_length=64)
     # The full analysis session saved from this take (a held realtime job the
     # user chose to keep). Not validated against the job store: the analysis
     # may still be queued when the record is written, and a later-deleted

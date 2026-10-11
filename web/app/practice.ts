@@ -2531,7 +2531,6 @@ function saveSummary() {
         exercise: s.exerciseTitle,
         exercise_id: s.exerciseId,
         exercise_adherence: s.exerciseAdherence,
-        dispersion_estimator: "live_lpc_f1_f3_v1",
         median_pitch_hz: s.summary.medianPitch,
         median_dispersion_hz: s.summary.medianDispersion,
         // Guided-session metadata (stage_kind/plan_id null in free practice;

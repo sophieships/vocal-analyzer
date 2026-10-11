@@ -217,6 +217,16 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   first.dispose(); second.dispose(); context.store.close();
 });
 
+test('browser practice save stamps the live resonance estimator when a dispersion median is present', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  const voiced = await app.createPracticeRecord({duration_seconds: 12, median_dispersion_hz: 1105.5});
+  assert.equal(voiced.dispersion_estimator, 'live_lpc_f1_f3_v1');
+  const silent = await app.createPracticeRecord({duration_seconds: 4, median_pitch_hz: 180});
+  assert.equal(silent.dispersion_estimator, null);
+  app.dispose(); context.store.close();
+});
+
 test('an analysis whose lease lapsed without a takeover saves its result', async () => {
   const {context, advance} = await setup();
   context.runtime.analyze = async () => { advance(10 * 60_000); return report; };

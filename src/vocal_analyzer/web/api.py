@@ -20,6 +20,7 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
+from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
@@ -376,7 +377,9 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
             exercise=record.exercise,
             exercise_id=record.exercise_id,
             exercise_adherence=record.exercise_adherence,
-            dispersion_estimator=record.dispersion_estimator,
+            dispersion_estimator=(
+                None if record.median_dispersion_hz is None else LIVE_RESONANCE_ESTIMATOR
+            ),
             median_pitch_hz=record.median_pitch_hz,
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,
