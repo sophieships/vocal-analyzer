@@ -75,10 +75,6 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: "npm"
-          cache-dependency-path: |
-            package-lock.json
-            tests/web_golden/package-lock.json
 
       - name: Install dependencies
         run: uv sync --dev --group docs --python ${{ matrix.python-version }}
@@ -177,7 +173,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
-          cache: "npm"
       - run: npm ci
       - name: Install Playwright browsers
         run: node_modules/.bin/playwright install --with-deps chromium firefox webkit

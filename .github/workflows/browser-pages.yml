@@ -54,7 +54,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: npm
       - name: Require successful runtime evidence from this commit
         run: |
           [[ "$RUNTIME_RUN_ID" =~ ^[0-9]+$ ]]
