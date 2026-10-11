@@ -332,6 +332,63 @@ function guidedBodies() {
   return { exercises: JSON.parse(JSON.stringify(GUIDED_EXERCISES)) };
 }
 
+// A fake server whose exercise list follows the saved goal: each goal's
+// library carries its own Resonance Target cue and plan rationale.
+function goalServer() {
+  const library = (resonanceCue, rationale) => {
+    const body = guidedBodies().exercises;
+    body.items.find((item) => item.id === "resonance-target").cue = resonanceCue;
+    body.session_plan.rationale = rationale;
+    return body;
+  };
+  const libraries = {
+    feminine_reference: library("Keep it bright.", "today leans brighter."),
+    masculine_reference: library("Let it go warm and dark.", "today leans darker."),
+  };
+  let goal = "feminine_reference";
+  let requests = 0;
+  const config = () => ({ ...defaultBootBodies().config, goal_profile: goal, goal_profile_chosen: true });
+  return {
+    requests: () => requests,
+    ops: {
+      getConfig: () => Promise.resolve(config()),
+      getProfiles: () => Promise.resolve({
+        profiles: [["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"]]
+          .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} })),
+        default_profile: "feminine_reference",
+      }),
+      updateConfig: (update) => {
+        goal = update.goal_profile || goal;
+        return Promise.resolve(config());
+      },
+      getExercises: () => {
+        requests += 1;
+        return Promise.resolve(JSON.parse(JSON.stringify(libraries[goal])));
+      },
+    },
+  };
+}
+
+// The Resonance Target cue and the guided plan's rationale Practice shows.
+async function goalView(ctx) {
+  await ctx.pick("resonance-target");
+  const cue = text(ctx.ui.cueText);
+  await ctx.click(ctx.ui.sessionEntryBtn);
+  return { cue, plan: text(ctx.ui.sessionContext) };
+}
+
+// Open Settings, pick `profile` as the base profile and save.
+async function saveGoalInSettings(ctx, profile) {
+  await ctx.navigate("settings");
+  const doc = ctx.window.document;
+  const select = doc.querySelector('select[aria-label="Base profile"]');
+  select.value = profile;
+  select.dispatchEvent(new ctx.window.Event("change", { bubbles: true }));
+  await drain();
+  const save = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Save changes");
+  await ctx.click(save);
+}
+
 function errorLogs(ctx) {
   return ctx.logs.filter(([level]) => level === "error").map(([, message]) => message);
 }
@@ -1038,6 +1095,42 @@ const CASES = {
     first.resolve();
     await drain();
     return { chosen, afterStaleReply: await view(), requests };
+  },
+
+  // Settings saves a goal while Practice is hidden; showing Practice again in
+  // the same page brings that goal's cues and plan.
+  async a_goal_saved_in_settings_brings_its_cues() {
+    const server = goalServer();
+    const ctx = await boot({ ops: server.ops });
+    const before = await goalView(ctx);
+    await saveGoalInSettings(ctx, "masculine_reference");
+    await ctx.navigate("practice");
+    return { before, after: await goalView(ctx), requests: server.requests() };
+  },
+
+  // Leaving Practice mid-take stops it, but the stop's round trip can still
+  // be finishing when Practice is shown again with a goal saved in Settings:
+  // the list stays until the take ends, then switches to the new goal.
+  async a_goal_saved_in_settings_waits_for_the_take() {
+    const server = goalServer();
+    const ctx = await boot({ ops: server.ops });
+    await ctx.pick("resonance-target");
+    await ctx.startTake();
+    await ctx.sing([200, 200, 200, 200]);
+    await saveGoalInSettings(ctx, "masculine_reference");
+    await ctx.navigate("practice");
+    const finishing = {
+      cue: text(ctx.ui.cueText),
+      exercise: ctx.ui.exerciseSelect.value,
+      requests: server.requests(),
+    };
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    return {
+      finishing,
+      ended: { cue: text(ctx.ui.cueText), requests: server.requests() },
+      recapExercise: ctx.state.lastSummary.exerciseTitle,
+    };
   },
 
   async a_chosen_goal_is_not_asked_again() {
