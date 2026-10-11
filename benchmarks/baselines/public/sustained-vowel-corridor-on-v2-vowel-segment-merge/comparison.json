@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-corridor-on-v2-vowel-segment-merge",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261011T075644Z-b785f766",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 10,
+  "warnings": []
+}
