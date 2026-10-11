@@ -14,6 +14,10 @@ The first time you open Practice, it asks you to choose your goal: one of the th
 
 Choose **Free practice** or an exercise at the top of the page, press **Start**, speak, then press **Stop**. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
 
+## Hear the target
+
+In the installed app with the optional speech synthesizer, the panel beside the gauges has **Hear the target**. Choose **ah**, **ee** or **oo** and play a short synthetic vowel at the middle of your pitch target band, with the resonance at the middle of your resonance target band. It is a sketch of your target bands, not a voice to imitate exactly. It needs both bands, so it doesn't appear with **Tracking only (no target)**. It can't play during a take, so it never sounds into the microphone: from **Start** until the take has ended, it reads **Stop the take first**. The browser version doesn't have it.
+
 ## The exercises
 
 | Exercise | What you do | Scored |
