@@ -1,22 +1,55 @@
-// Offers live takes whose tab closed before they were saved. Shown once per page load
-// below the top rail, in the browser build only. A take stays offered until the user saves
-// it, or downloads it and removes it, or discards it.
-import { device } from './application/bootstrap';
+// Offers live takes whose tab closed before they were saved, and held takes whose recap closed
+// before Save or Discard. Shown once per page load below the top rail, in the browser build only.
+// A take stays offered until the user saves it, or downloads it and removes it, or discards it.
+import { application, device } from './application/bootstrap';
+import type { HeldTake } from './application/device';
+import { audioArtifact, type AudioArtifact } from './application/operations';
 import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
 import { el, errorMessage, triggerDownload } from './dom-helpers';
 import { clock, dateLabel } from './recordings-format';
 
-function describe(take: InterruptedTake): string {
-  if (!take.savable) return "An unsaved recording that this version of Vocal Analyzer cannot read was found.";
+/** One offered take and what its row's buttons do. */
+export interface RecoverableTake {
+  description: string;
+  /** Null when the take cannot be analyzed; it can still be downloaded or discarded. */
+  save: (() => Promise<unknown>) | null;
+  download(): Promise<AudioArtifact & { filename: string }>;
+  discard(): Promise<void>;
+}
+
+function describe(take: { startedAt: string | null; label: string | null; durationSeconds: number | null }, ending: string): string {
   const when = dateLabel(take.startedAt);
   const time = take.startedAt ? new Date(take.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : null;
+  const length = clock(take.durationSeconds);
   return "A live take" + (take.label ? " (" + take.label + ")" : "")
     + (when ? " from " + when + (time ? ", " + time : "") : "")
-    + ", " + clock(take.durationSeconds) + " long, was recorded but not saved.";
+    + (length ? ", " + length + " long," : "") + " " + ending;
+}
+
+export function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
+  return {
+    description: take.savable ? describe(take, "was recorded but not saved.")
+      : "An unsaved recording that this version of Vocal Analyzer cannot read was found.",
+    save: take.savable ? () => takes.save(take.id) : null,
+    async download() {
+      const file = await takes.file(take.id);
+      return { ...audioArtifact(file), filename: take.savable ? "unsaved-take.wav" : file.name };
+    },
+    discard: () => takes.discard(take.id),
+  };
+}
+
+export function heldTake(take: HeldTake): RecoverableTake {
+  return {
+    description: describe(take, "was stopped but not saved."),
+    save: () => application.submitHeldJob(take.id),
+    async download() { return { ...await application.jobAudio(take.id), filename: "unsaved-take.wav" }; },
+    discard: () => application.deleteSession(take.id),
+  };
 }
 
 // `discarded` runs after the take is deleted; a saved take leaves a confirmation in its row.
-function takeRow(take: InterruptedTake, takes: TakeRecovery, discarded: () => void): HTMLElement {
+function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
   const status = el("p", { class: "text-xs text-fog2", attrs: { role: "status" } });
   const buttons: HTMLButtonElement[] = [];
   let downloaded = false;
@@ -33,19 +66,19 @@ function takeRow(take: InterruptedTake, takes: TakeRecovery, discarded: () => vo
       buttons.forEach(button => { button.disabled = false; });
     }
   }
-  const save = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Save and analyze", attrs: { type: "button" },
+  const save = take.save;
+  if (save) buttons.push(el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Save and analyze", attrs: { type: "button" },
     on: { click() { void act(async () => {
-      await takes.save(take.id);
+      await save();
       row.replaceChildren(el("p", { class: "text-sm", attrs: { role: "status" },
         text: "The take was saved. Its analysis is running, and it appears with your recordings when it finishes." }));
       return null;
-    }); } } });
+    }); } } }));
   const download = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Download", attrs: { type: "button" },
     on: { click() { void act(async () => {
-      const file = await takes.file(take.id);
-      const url = URL.createObjectURL(file);
-      triggerDownload(url, take.savable ? "unsaved-take.wav" : file.name);
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      const artifact = await take.download();
+      triggerDownload(artifact.url, artifact.filename);
+      setTimeout(() => artifact.release(), 0);
       downloaded = true;
       remove.textContent = "Remove from this browser";
       return "Downloaded. Remove it from this browser when you no longer need it here.";
@@ -53,22 +86,21 @@ function takeRow(take: InterruptedTake, takes: TakeRecovery, discarded: () => vo
   const remove = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Discard", attrs: { type: "button" },
     on: { click() {
       if (!downloaded && !window.confirm("Delete this recording permanently? It has not been saved or downloaded.")) return;
-      void act(async () => { await takes.discard(take.id); discarded(); return null; });
+      void act(async () => { await take.discard(); discarded(); return null; });
     } } });
-  if (take.savable) buttons.push(save);
   buttons.push(download, remove);
   const row = el("div", { class: "flex flex-wrap items-center gap-3 py-2", children: [
-    el("p", { class: "text-sm", text: describe(take) }), ...buttons, status,
+    el("p", { class: "text-sm", text: take.description }), ...buttons, status,
   ] });
   return row;
 }
 
-export function renderTakeRecovery(takes: TakeRecovery, list: InterruptedTake[]): HTMLElement | null {
+export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null {
   if (!list.length) return null;
   const rows = el("div");
   const region = el("section", { class: "max-w-[1180px] mx-auto px-6 py-3", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
   for (const take of list) {
-    const row = takeRow(take, takes, () => {
+    const row = takeRow(take, () => {
       row.remove();
       if (!rows.childElementCount) region.remove();
     });
@@ -79,7 +111,11 @@ export function renderTakeRecovery(takes: TakeRecovery, list: InterruptedTake[])
 
 if (device) {
   device().then(async operations => {
-    const region = renderTakeRecovery(operations.takes, await operations.takes.list());
+    const [interrupted, held] = await Promise.all([operations.takes.list(), operations.heldTakes()]);
+    const region = renderTakeRecovery([
+      ...interrupted.map(take => interruptedTake(take, operations.takes)),
+      ...held.map(heldTake),
+    ]);
     if (region) document.querySelector("body > header")!.after(region);
   }).catch(error => console.error("Unsaved recordings could not be checked.", error));
 }

@@ -3,6 +3,19 @@ import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import type { TakeRecovery } from '../worker/live-capture';
+import { heldRecapLock } from '../web-locks';
+import { audioDurationSeconds } from './audio-length';
+
+/** A live take that was stopped and stored, held for the user's Save or Discard, whose recap is gone. */
+export interface HeldTake {
+  id: string;
+  startedAt: string | null;
+  label: string | null;
+  durationSeconds: number | null;
+}
+
+// Without Web Locks a held take counts as abandoned once its recap has had this long.
+const UNLOCKED_HOLD_MS = 10 * 60_000;
 
 export interface RuntimeRelease {
   runtimeId: string;
@@ -34,6 +47,8 @@ export interface DeviceOperations {
   removeUnindexedFiles(ids: string[]): Promise<void>;
   /** Live takes whose tab closed before they were saved. */
   takes: TakeRecovery;
+  /** Held takes that no open Practice recap holds, so nothing else offers them. */
+  heldTakes(): Promise<HeldTake[]>;
 }
 
 export function createDeviceOperations(options: {
@@ -42,8 +57,13 @@ export function createDeviceOperations(options: {
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
   takes: TakeRecovery;
+  /** The default is `navigator.locks` when the browser has it. */
+  locks?: LockManager | null;
+  now?: () => number;
 }): DeviceOperations {
   const { store } = options;
+  const locks = options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks;
+  const now = options.now ?? Date.now;
   return {
     release: options.release,
     packages: options.packages,
@@ -62,5 +82,16 @@ export function createDeviceOperations(options: {
     },
     removeUnindexedFiles: ids => store.removeUnindexedFiles(ids),
     takes: options.takes,
+    async heldTakes() {
+      const held = locks ? new Set(((await locks.query()).held ?? []).map(lock => lock.name)) : null;
+      const jobs = (await store.listJobs()).filter(job => job.status === 'held' && (held
+        ? !held.has(heldRecapLock(job.id))
+        : now() - Date.parse(job.created_at ?? '') > UNLOCKED_HOLD_MS));
+      return Promise.all(jobs.map(async job => ({
+        id: job.id, startedAt: job.created_at ?? null, label: job.label ?? null,
+        // A recording that cannot be read is still offered, without its length, so it can be discarded.
+        durationSeconds: await store.jobAudio(job.id).then(audioDurationSeconds).catch(() => null),
+      })));
+    },
   };
 }

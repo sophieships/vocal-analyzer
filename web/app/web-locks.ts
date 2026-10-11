@@ -14,3 +14,9 @@ export function holdLock(locks: LockManager, name: string, options: LockOptions 
     held.catch(reject);
   });
 }
+
+/**
+ * Held by the Practice page while its recap offers Save or Discard for a held take, so take
+ * recovery in another tab leaves that take to the recap.
+ */
+export function heldRecapLock(jobId: string): string { return `vocal-held-recap:${jobId}`; }
