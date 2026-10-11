@@ -119,7 +119,7 @@ function update() {
 
 function play(side: SketchSide) {
   const artifact = artifacts[side];
-  if (!view || !artifact || selected !== side) return;
+  if (!view || !artifact || selected !== side || takeActivity.active()) return;
   if (view.audio.getAttribute('src') !== artifact.url) view.audio.src = artifact.url;
   // A rejected play (the press's user activation expired while the sketch
   // was synthesized) leaves the audio controls for the reader to press.
@@ -130,6 +130,7 @@ async function choose(side: SketchSide) {
   if (!report || loading || takeActivity.active()) return;
   const request = model().requests[side];
   if (!request) return;
+  const previous = selected;
   selected = side;
   if (artifacts[side]) {
     update();
@@ -153,7 +154,7 @@ async function choose(side: SketchSide) {
     if (code === SIDE_UNAVAILABLE) sketches[side] = null;
     else if (code && SYNTHESIS_ABSENT.has(code)) klattwerk = false;
     else onStatus('The sketch could not be made: ' + errorMessage(error), true);
-    selected = null;
+    selected = previous;
   } finally {
     if (token === generation) loading = null;
   }
