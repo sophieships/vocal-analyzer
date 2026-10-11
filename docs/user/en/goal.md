@@ -32,7 +32,7 @@ Changes to the profile and the bands apply when you press **Save changes**.
 **Gender coding** is a display choice, separate from your goal. It shows or hides the masculine, androgynous and feminine reference bands and the colours that go with them. With it off, you see your values and your own target band only. Turning it off hides labels; it doesn't change or delete any measurement.
 
 - The **Gender coding** switch in Settings, under **Display**, applies everywhere at once, without **Save changes**.
-- Home and Studio each have their own **Gender coding · on** switch, which changes that page only. Using the Settings switch again sets both pages back to follow it.
+- Studio has its own **Gender coding · on** switch, which changes Studio only. Using the Settings switch again sets Studio back to follow it.
 - Practice has no switch and never shows the reference bands.
 
 How the two settings combine:

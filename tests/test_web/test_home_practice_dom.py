@@ -788,52 +788,6 @@ def test_home_hero_offers_hear_your_progress_for_a_distant_pair(
     assert "Hear your progress" not in _render(rendered_scenarios, "home_linked.json")
 
 
-def _gender_pill(dom: str) -> str:
-    match = re.search(r"Gender coding · (on|off)", dom)
-    assert match, "gender-coding pill has no resolved state"
-    return match.group(1)
-
-
-def test_home_gender_pill_reads_this_pages_override(rendered_scenarios: dict[str, str]) -> None:
-    """A saved Home override (off) wins over the global default (on)."""
-    dom = _render(rendered_scenarios, "home_gender_coding_page_override.json")
-    assert _gender_pill(dom) == "off"
-    assert _gender_pill(_render(rendered_scenarios, "home_populated.json")) == "on"
-
-
-def test_home_gender_pill_claims_no_state_until_the_setting_is_known(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """When the gender-coding setting could not be read, the pill says
-    neither on nor off."""
-    dom = _render(rendered_scenarios, "home_gender_coding_unknown.json")
-    assert "Gender coding · on" not in dom
-    assert "Gender coding · off" not in dom
-    assert 'aria-label="Gender coding on this page"' in dom
-
-
-def test_home_revisit_reads_the_gender_coding_setting_again(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """After a failed first read, leaving Home and coming back reads the
-    setting again and the pill shows it."""
-    dom = _render(rendered_scenarios, "home_gender_coding_revisit.json")
-    assert "Gender coding · off" in dom
-
-
-def test_home_gender_pill_click_saves_an_override(rendered_scenarios: dict[str, str]) -> None:
-    """Clicking the pill saves an override for Home (the harness answers the
-    PATCH) and the pill reads the new state."""
-    assert _gender_pill(_render(rendered_scenarios, "home_gender_coding_toggle.json")) == "off"
-
-
-def test_home_gender_pill_reverts_when_the_save_fails(rendered_scenarios: dict[str, str]) -> None:
-    """A refused override save logs the failure and the pill returns to its
-    previous state."""
-    dom = _render(rendered_scenarios, "home_gender_coding_toggle_failure.json")
-    assert _gender_pill(dom) == "on"
-
-
 def test_home_revisit_with_unchanged_data_keeps_the_painted_content(
     rendered_scenarios: dict[str, str],
 ) -> None:

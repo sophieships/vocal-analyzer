@@ -77,9 +77,9 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   await G.ready();
   assert.strictEqual(G.globalDefault(), true, 'config loaded');
   assert.strictEqual(G.effective('studio'), false, 'studio pinned off beats global on');
-  assert.strictEqual(G.effective('home'), true, 'home inherits the global');
+  assert.strictEqual(G.effective('practice'), true, 'practice inherits the global');
   assert.strictEqual(G.overrideMode('studio'), 'off');
-  assert.strictEqual(G.overrideMode('home'), 'inherit');
+  assert.strictEqual(G.overrideMode('practice'), 'inherit');
 
   // ready() is cached: no duplicate /config requests.
   const configCalls = () =>
@@ -89,20 +89,20 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   assert.strictEqual(configCalls(), before, 'ready() shares one config request');
 
   // setSurface(): pins an exception (optimistic), inherit clears it.
-  await G.setSurface('home', 'off');
-  assert.strictEqual(G.effective('home'), false, 'home pinned off');
+  await G.setSurface('practice', 'off');
+  assert.strictEqual(G.effective('practice'), false, 'practice pinned off');
   const patchBodies = calls
     .filter((c) => c.operation === 'patchPreferences')
     .map((c) => c.update);
   assert.deepStrictEqual(patchBodies[patchBodies.length - 1],
-    { surface_display: { home: { gender_coding: 'off' } } });
-  await G.setSurface('home', 'inherit');
-  assert.strictEqual(G.effective('home'), true, 'cleared back to inherit');
+    { surface_display: { practice: { gender_coding: 'off' } } });
+  await G.setSurface('practice', 'inherit');
+  assert.strictEqual(G.effective('practice'), true, 'cleared back to inherit');
   // The inherit reset is per-field, never a null entry-clear (a null would
   // wipe the surface's other stored fields, e.g. Practice's feedback_mode).
   const inheritPatch = calls.filter((c) => c.operation === 'patchPreferences').pop();
   assert.deepStrictEqual(inheritPatch.update,
-    { surface_display: { home: { gender_coding: 'inherit' } } },
+    { surface_display: { practice: { gender_coding: 'inherit' } } },
     'inherit reset names only gender_coding');
 
   // setGlobal(): updates config AND resets every surface override to inherit.
@@ -115,7 +115,6 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   assert.deepStrictEqual(lastPatch.update,
     {
       surface_display: {
-        home: { gender_coding: 'inherit' },
         studio: { gender_coding: 'inherit' },
         practice: { gender_coding: 'inherit' },
       },
@@ -147,9 +146,9 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   const prefs2 = makePrefs({ operations: flakyOperations });
   const G2 = makeGender({ operations: flakyOperations, prefs: prefs2 });
   await G2.ready();
-  assert.strictEqual(G2.effective('home'), null, 'failed config -> unknown, not guessed');
+  assert.strictEqual(G2.effective('practice'), null, 'failed config -> unknown, not guessed');
   await G2.ready();
-  assert.strictEqual(G2.effective('home'), false, 'retry resolved the global');
+  assert.strictEqual(G2.effective('practice'), false, 'retry resolved the global');
 
   // reloadGlobal(): a config changed outside this page (a backup import) reaches every
   // subscriber without a page reload; ready() alone keeps the cached value.
@@ -168,7 +167,7 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
   const pingsBefore = importPings;
   await G3.reloadGlobal();
   assert.strictEqual(G3.globalDefault(), false, 'reloadGlobal() reads the imported global');
-  assert.strictEqual(G3.effective('home'), false, 'inheriting surfaces follow it');
+  assert.strictEqual(G3.effective('practice'), false, 'inheriting surfaces follow it');
   assert.ok(importPings > pingsBefore, 'subscribers are notified');
 
   console.log('OK');

@@ -2,7 +2,7 @@ import { application } from './application/bootstrap';
 import type { ApplicationOperations } from './application/operations';
 import { prefs, type PrefsStore, type PreferencesPatch } from './prefs';
 
-const SURFACES = ['home', 'studio', 'practice'];
+const SURFACES = ['studio', 'practice'];
 export type GenderMode = 'inherit' | 'on' | 'off';
 
 export function resolve(overrideMode: string | null | undefined, globalOn: boolean | null | undefined) {
