@@ -94,3 +94,43 @@ test('an older library answer arriving last does not replace a newer one', async
   await older;
   assert.deepEqual(rows(), ['kept', 'new']);
 });
+
+test('an analysis that fails in another tab joins Needs attention, and other job changes do not reload the library', async t => {
+  const { installApplication, installDevice, studioLibrary } = await page();
+  const indexedDB = new IDBFactory();
+  const channel = `studio-library-${crypto.randomUUID()}`;
+  const options = { indexedDB, blobs, locks: null };
+  const studioTab = await openBrowserStore({ ...options, channel: new BroadcastChannel(channel) });
+  const otherTab = await openBrowserStore({ ...options, channel: new BroadcastChannel(channel) });
+  const unused = async () => { throw new Error('no analysis in this test'); };
+  const application = createBrowserApplication({
+    store: studioTab, identity: { id: 'praat', version: '1' }, exercises: unused,
+    runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
+  });
+  t.after(() => { application.dispose(); studioTab.close(); otherTab.close(); });
+  let loads = 0;
+  installApplication({ ...application, listSessions() { loads += 1; return application.listSessions(); } });
+  installDevice(createDeviceOperations({
+    store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
+    watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery,
+  }));
+  const settle = () => new Promise(r => setTimeout(r, 400));
+
+  studioLibrary.init({});
+  await until(() => /No recordings yet/.test(window.document.getElementById('studio-library')!.textContent!), 'the empty library loads');
+  await settle();
+  assert.equal(loads, 1);
+
+  await otherTab.createJob({ id: 'fails-elsewhere', status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
+  const claim = await otherTab.claimJob('fails-elsewhere', 'other-tab');
+  assert.ok(claim);
+  await settle();
+  assert.equal(loads, 1);
+
+  await otherTab.failJob('fails-elsewhere', claim.generation, 'other-tab', { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' });
+  const errored = () => window.document.querySelector('[data-errored-id="fails-elsewhere"]');
+  await until(() => !!errored(), 'the failed analysis is listed');
+  assert.match(window.document.getElementById('studio-library')!.textContent!, /Needs attention/);
+  await settle();
+  assert.equal(loads, 2);
+});
