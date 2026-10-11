@@ -9,16 +9,23 @@ from urllib.parse import urljoin
 from urllib.request import urlopen
 
 
-def check(base):
-    for attempt in range(60):
+def wait_for_health(base, seconds=60):
+    deadline = time.monotonic() + seconds
+    while True:
         try:
-            with urlopen(base + "/docs/", timeout=2) as response:
-                html = response.read().decode()
-            break
-        except (URLError, ConnectionError):
-            if attempt == 59:
+            with urlopen(base + "/api/v1/health", timeout=2) as response:
+                assert response.status == 200, response.status
+                return
+        except (URLError, ConnectionError, TimeoutError):
+            if time.monotonic() >= deadline:
                 raise
             time.sleep(1)
+
+
+def check(base):
+    wait_for_health(base)
+    with urlopen(base + "/docs/", timeout=5) as response:
+        html = response.read().decode()
     with urlopen(base + "/", timeout=5) as response:
         shell = response.read().decode()
     assets = re.findall(r'(?:src|href)="([^"#]+)"', shell)
