@@ -146,20 +146,13 @@ jobs:
         if: github.event_name != 'pull_request' && matrix.python-version == '3.12'
         run: make test-perf
 
+      # Tokenless Codecov uploads work only for public repositories.
       - name: Upload coverage to Codecov
-        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
+        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11' && !github.event.repository.private
         uses: codecov/codecov-action@v6
         with:
           files: coverage.xml
           fail_ci_if_error: false
-
-      - name: Upload coverage XML artifact
-        if: always() && github.event_name == 'pull_request' && matrix.python-version == '3.11'
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: coverage.xml
-          retention-days: 30
 
   browser-e2e:
     needs: changes
