@@ -187,26 +187,28 @@ removal keeps enrolled references and history for a later reinstall.
 
 ### Verification
 
-`spikes/speaker_browser/evidence.json` records a native/browser comparison on
-the committed public CMU SLT speech fixture and its deterministic stereo
-44.1 kHz resampling. `prepare.py` compiles the production speaker worker;
-`worker.js` runs it after shared Python feature extraction. `compare.py`
-fails unless the feature maximum absolute error is at most 1e-4, the
-normalised embedding error is at most 1e-4, and embedding cosine agreement is
-at least 0.999999.
+`spikes/speaker_browser/evidence.json` (Chrome) and
+`spikes/speaker_browser/evidence-firefox.json` (Firefox) record native/browser
+comparisons on the committed public CMU SLT speech fixture and its
+deterministic stereo 44.1 kHz resampling. `prepare.py` compiles the
+production speaker worker; `worker.js` runs it after shared Python feature
+extraction. `compare.py` fails unless the feature maximum absolute error is
+at most 1e-4, the normalised embedding error is at most 1e-4, and embedding
+cosine agreement is at least 0.999999.
 
-The recorded run used Parselmouth 0.4.7 / Praat 6.1.38, Pyodide 0.29.5 and
-NumPy 2.2.5, with native ONNX Runtime 1.24.4 and browser runtime 1.24.3.
-Features matched exactly in both cases. The `neural` extra now pins native
-ONNX Runtime to 1.24.3; the evidence has not been re-recorded since. The
-network trace beside the raw browser result contains only the local probe
-assets.
+The recorded runs used native ONNX Runtime 1.24.3, Parselmouth 0.4.7 and
+NumPy 2.4.4, and a browser runtime of ONNX Runtime Web 1.24.3 with
+Parselmouth 0.4.7 / Praat 6.1.38, Pyodide 0.29.5 and NumPy 2.2.5. Features
+matched exactly on both fixtures in both browsers, and the embedding maximum
+absolute error was below 1.2e-7. The network traces beside the raw browser
+results contain only the local probe assets.
 
 | Browser/device | CPU/WASM numerical proof | Release status |
 | --- | --- | --- |
-| Chrome 153, macOS arm64 | Passed on both fixtures | Verified scientific baseline |
+| Chrome 154, macOS arm64 | Passed on both fixtures | Verified scientific baseline |
 | Safari, macOS/iOS | Pending | Unverified |
-| Firefox | Pending | Unverified |
+| Firefox 146 (Playwright build), macOS arm64 | Passed on both fixtures | Numerical parity verified |
+| Firefox, other platforms | Pending | Unverified |
 | Chromium, Android/Windows | Pending | Unverified |
 | WebGPU | Pending | Disabled |
 
