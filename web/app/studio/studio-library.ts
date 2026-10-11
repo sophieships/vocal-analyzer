@@ -270,7 +270,13 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     }));
   }
 
+  // Overlapping refreshes (a save in this tab, a return to Studio) can answer
+  // out of order, so only the latest call's answer is applied; an older one
+  // could drop a new session or bring back a deleted row.
+  var refreshes = 0;
+
   function refresh() {
+    var call = ++refreshes;
     return application.listSessions()
       .then(async function (data) {
         while (data.next_cursor) {
@@ -280,6 +286,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         return data;
       })
       .then(function (data) {
+        if (call !== refreshes) return;
         state.sessions = (data && data.items) || [];
         state.errored = (data.errored || []) as unknown as ErroredSession[];
         state.loaded = true;
@@ -287,6 +294,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         render();
       })
       .catch(function (err) {
+        if (call !== refreshes) return;
         // Keep whatever the rail already shows — a transient failure must not
         // blank a loaded library out from under the user. With nothing loaded
         // yet, render() shows the error + Retry instead of a false empty state.
