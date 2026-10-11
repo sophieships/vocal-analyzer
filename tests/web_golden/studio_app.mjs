@@ -1084,6 +1084,147 @@ async function liveSocketOrigin() {
   assert.deepStrictEqual(sockets.map((s) => s.url), ["ws://localhost/api/v1/realtime/ws"]);
 }
 
+// The report with whole-recording F1-F3 and target bands, so both sketches apply.
+const SKETCH_RESULT = {
+  ...FULL_RESULT,
+  metrics: [...FULL_RESULT.metrics, {
+    ...FULL_RESULT.metrics.find((m) => m.key === "f2_median"),
+    key: "f3_median", label: "F3 median", value: 2700, formatted_value: "2700.0 Hz",
+  }],
+  targets: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1600 } },
+};
+
+function sketchParams(kind) {
+  return {
+    f0_hz: kind === "take" ? 182.4 : 204.8,
+    formants_hz: kind === "take" ? [612, 1748, 2700, 3700, 4900] : [693.75, 2081.25, 3468.75, 4856.25, 6243.75],
+    bandwidths_hz: [79, 110, 168, 208, 266], oq: kind === "take" ? 0.62 : 0.6, tilt_db: kind === "take" ? 6 : 0,
+    ah_db: 0, duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null,
+  };
+}
+
+// A server whose config reports `klattwerk` and whose sketch route answers
+// `sketch(kind)` (a Response, or undefined for a sketch of that kind).
+function sketchServer(klattwerk, sketch = () => undefined) {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path, init) => {
+    if (method === "GET" && path === "/api/v1/sessions/s1") {
+      return jsonResponse({ ...sessionPayload("s1"), result: SKETCH_RESULT });
+    }
+    if (method === "GET" && path === "/api/v1/config") {
+      return jsonResponse({ ...defaultBootBodies().config, capabilities: { synthesis: { klattwerk } } });
+    }
+    if (method === "POST" && path === "/api/v1/synthesis/sketch") {
+      const kind = requestBody(init.body).kind;
+      return sketch(kind) || jsonResponse({ params: sketchParams(kind), wav_base64: "UklGRg==" });
+    }
+    return undefined;
+  });
+  return server;
+}
+
+function sketchObjectUrls(window) {
+  const urls = { created: [], revoked: [] };
+  window.URL.createObjectURL = () => {
+    const url = "blob:sketch-" + urls.created.length;
+    urls.created.push(url);
+    return url;
+  };
+  window.URL.revokeObjectURL = (url) => { urls.revoked.push(url); };
+  return urls;
+}
+
+function sketchRow(panel, key) {
+  return Array.from(panel.querySelector(`tr[data-row="${key}"]`).children, (cell) => cell.textContent);
+}
+
+// "Hear it" synthesizes each side on its first press, plays both through one
+// audio element, frees the sketches when the report closes, and is absent
+// where synthesis is not installed.
+async function hearIt() {
+  const absent = await boot(sketchServer(false), {}, "analyze/s1");
+  const bare = absent.doc.getElementById("studio-sketch");
+  assert.ok(absent.doc.getElementById("studio-bays").textContent, "the report rendered");
+  assert.strictEqual(bare.childElementCount, 0, "no panel without the synthesizer");
+  assert.ok(bare.classList.contains("hidden"));
+
+  const server = sketchServer(true);
+  const { window, doc } = await boot(server, {}, "analyze/s1");
+  const urls = sketchObjectUrls(window);
+  const panel = doc.getElementById("studio-sketch");
+  assert.ok(!panel.classList.contains("hidden"), "the panel shows with the synthesizer");
+  assert.strictEqual(panel.querySelector("h2").textContent, "Hear it");
+  assert.ok(panel.textContent.includes("A synthetic sketch of your measurements, not your voice."));
+  assert.ok(doc.getElementById("studio-top").compareDocumentPosition(panel) & window.Node.DOCUMENT_POSITION_FOLLOWING,
+    "the panel follows the verdict");
+  const toggles = Array.from(panel.querySelectorAll('[role="group"] button'));
+  const pressed = () => toggles.map((b) => b.getAttribute("aria-pressed"));
+  assert.deepStrictEqual(toggles.map((b) => b.textContent), ["This take", "Target"]);
+  assert.deepStrictEqual(pressed(), ["false", "false"]);
+  assert.strictEqual(panel.querySelectorAll("audio").length, 1, "one audio element plays both sides");
+  const audio = panel.querySelector("audio");
+  assert.strictEqual(audio.getAttribute("preload"), "none");
+  assert.deepStrictEqual(sketchRow(panel, "f0"), ["Pitch (F0)", "182 Hz", "165–255 Hz"]);
+  assert.deepStrictEqual(sketchRow(panel, "resonance"), ["Formant dispersion", "1078 Hz", "1175–1600 Hz"]);
+  assert.strictEqual(panel.querySelector('tr[data-row="oq"]'), null, "source controls wait for a sketch");
+  assert.strictEqual(server.count("POST", "/api/v1/synthesis/sketch"), 0, "nothing is synthesized before a press");
+
+  toggles[0].click();
+  await drain();
+  assert.deepStrictEqual(server.bodies("POST", "/api/v1/synthesis/sketch"), [{ kind: "take", session_id: "s1" }]);
+  assert.strictEqual(audio.getAttribute("src"), "blob:sketch-0");
+  assert.deepStrictEqual(pressed(), ["true", "false"]);
+  assert.deepStrictEqual(sketchRow(panel, "oq"), ["Open quotient", "0.62", "—"]);
+
+  toggles[1].click();
+  await drain();
+  assert.deepStrictEqual(server.bodies("POST", "/api/v1/synthesis/sketch"),
+    [{ kind: "take", session_id: "s1" }, { kind: "target" }]);
+  assert.strictEqual(audio.getAttribute("src"), "blob:sketch-1");
+  assert.deepStrictEqual(pressed(), ["false", "true"]);
+  assert.deepStrictEqual(sketchRow(panel, "f1"), ["F1", "612 Hz", "694 Hz"]);
+  assert.deepStrictEqual(sketchRow(panel, "tilt"), ["Spectral tilt", "6.0 dB", "0.0 dB"]);
+
+  toggles[0].click();
+  await drain();
+  toggles[1].click();
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/synthesis/sketch"), 2, "each side is synthesized once");
+  assert.strictEqual(audio.getAttribute("src"), "blob:sketch-1");
+
+  // A take in Practice disables the controls and says why.
+  window.vaTestModules.takeActivity.set(true);
+  assert.ok(toggles.every((b) => b.disabled), "a running take disables the toggles");
+  assert.ok(panel.textContent.includes("Stop the take first"));
+  window.vaTestModules.takeActivity.set(false);
+  assert.ok(toggles.every((b) => !b.disabled));
+  assert.ok(!panel.textContent.includes("Stop the take first"));
+
+  doc.getElementById("close-session-btn").click();
+  await drain();
+  assert.deepStrictEqual(urls.revoked.sort(), ["blob:sketch-0", "blob:sketch-1"], "closing frees both sketches");
+  assert.strictEqual(panel.childElementCount, 0);
+}
+
+// A side the server cannot sketch drops out; the other side still plays.
+async function hearItSideUnavailable() {
+  const server = sketchServer(true, (kind) => (kind === "take"
+    ? operationError(422, "sketch_unavailable", "Whole-recording F1-F3 are required")
+    : undefined));
+  const { window, doc } = await boot(server, {}, "analyze/s1");
+  sketchObjectUrls(window);
+  const panel = doc.getElementById("studio-sketch");
+  const [take, target] = panel.querySelectorAll('[role="group"] button');
+  take.click();
+  await drain();
+  assert.strictEqual(take.hidden, true, "the refused side is hidden");
+  assert.strictEqual(target.hidden, false);
+  assert.ok(!statusIsError(doc), "a refused side is not an error");
+  target.click();
+  await drain();
+  assert.strictEqual(panel.querySelector("audio").getAttribute("src"), "blob:sketch-0");
+}
+
 const CASES = {
   "rail-rows-read-like-home": railRowsReadLikeHome,
   "rail-collapse": railCollapse,
@@ -1112,6 +1253,8 @@ const CASES = {
   "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
   "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "live-socket-origin": liveSocketOrigin,
+  "hear-it": hearIt,
+  "hear-it-side-unavailable": hearItSideUnavailable,
 };
 
 const name = process.argv[2];
