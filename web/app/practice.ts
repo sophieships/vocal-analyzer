@@ -43,7 +43,7 @@ interface PracticeState {
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
-  heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number;
+  heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null};
@@ -114,9 +114,11 @@ interface PracticeUI {
   ratingBlock: HTMLDivElement;
   summaryStats: HTMLDivElement;
   recapDelta: HTMLParagraphElement;
+  takeQualityNote: HTMLParagraphElement;
   numbersBlock: HTMLDivElement;
   saveBtn: HTMLButtonElement;
   discardBtn: HTMLButtonElement;
+  tryAgainBtn: HTMLButtonElement;
   summaryActions: HTMLDivElement;
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
@@ -203,6 +205,8 @@ var state: PracticeState = {
   voicedS: 0,
   pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
   inTargetS: 0, // voiced time spent inside the pitch band this take
+  audioS: 0, // streamed audio this take
+  clippedS: 0, // streamed audio time whose samples clipped
   gaugeFields: ["f0"], // ring block fields from preferences.layout.practice
   gauges: [],
   plan: null,
@@ -1387,8 +1391,8 @@ function switchToFreePractice() {
   applyFeedbackMode(); // leaving a carryover rung restores the saved mode
 }
 
-// Advance the ladder after a take is saved or discarded (plan progress is
-// per-visit; nothing is persisted server-side). Moves to the next rung.
+// Advance the ladder after a take is saved (plan progress is per-visit;
+// nothing is persisted server-side). Moves to the next rung.
 function advanceStage() {
   if (!state.sessionMachine) return;
   var v = state.sessionMachine.view();
@@ -1514,6 +1518,9 @@ function scoreCell(label: string, valueNode: HTMLElement) {
 // decision this state holds — Save or Discard.
 function buildRecap() {
   ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
+  // Why a poor take was poor, shown above the blurred numbers so it reads
+  // before the decision.
+  ui.takeQualityNote = el("p", { class: "text-sm mt-2 leading-relaxed", style: "display:none;color:var(--rust)" });
   // Listen-back: the held take's own audio (GET /jobs/{id}/audio). Native
   // controls keep it accessible; the block hides when the take wasn't held
   // (a connection drop leaves no audio, so the recap degrades to numbers).
@@ -1565,7 +1572,8 @@ function buildRecap() {
   ] });
   ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: saveSummary } });
   ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
-  ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn] });
+  ui.tryAgainBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Try again", attrs: { type: "button" }, style: "display:none", on: { click: retryTake } });
+  ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn] });
   // Saving a take in a guided session also advances the ladder; say so.
   ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
   // Save failures report here, under the button the user just clicked —
@@ -1574,6 +1582,7 @@ function buildRecap() {
   return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
     el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
     ui.summaryHeadline,
+    ui.takeQualityNote,
     ui.recapPlayer,
     ui.ratingBlock,
     ui.numbersBlock,
@@ -1670,6 +1679,8 @@ function clearSessionPanel() {
   state.voicedS = 0;
   state.pitchScoredS = 0;
   state.inTargetS = 0;
+  state.audioS = 0;
+  state.clippedS = 0;
   state.selfRating = null;
   state.live = null;
   pitchDisplay.reset();
@@ -1941,6 +1952,8 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   if (voiced) {
     state.voicedS += frameS;
   }
+  state.audioS += frameS;
+  if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
   if (scoredPitchF0 != null) {
     state.pitchScoredS += frameS;
     if (
@@ -2163,14 +2176,28 @@ function finishSession() {
       : state.practiceRecordsFailed
         ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
         : "This one's your first for this exercise — future takes will compare against it.");
+  var quality = L.takeQuality({
+    durationS: durationS,
+    voicedS: state.voicedS,
+    clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
+  });
+  ui.takeQualityNote.textContent = quality.reason || "";
+  ui.takeQualityNote.style.display = quality.reason ? "" : "none";
   // A session with no voiced audio is nothing worth logging — show the recap
   // but hide Save so an empty/aborted take can't enter the practice log.
-  // Discard, then the only way on, becomes the primary action.
-  ui.saveBtn.style.display = summary.sampleCount > 0 ? "" : "none";
-  ui.discardBtn.classList.toggle("btn-amber", summary.sampleCount === 0);
-  ui.discardBtn.classList.toggle("btn-ghost", summary.sampleCount > 0);
+  // Discard, then the only way on, becomes the primary action. A poor take
+  // that had voice makes Try again the primary action and keeps Save.
+  var voicedTake = summary.sampleCount > 0;
+  var retryFirst = voicedTake && quality.kind !== "fine";
+  ui.saveBtn.style.display = voicedTake ? "" : "none";
+  ui.tryAgainBtn.style.display = retryFirst ? "" : "none";
+  ui.saveBtn.classList.toggle("btn-amber", !retryFirst);
+  ui.saveBtn.classList.toggle("btn-ghost", retryFirst);
+  ui.discardBtn.classList.toggle("btn-amber", !voicedTake);
+  ui.discardBtn.classList.toggle("btn-ghost", voicedTake);
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
+  ui.tryAgainBtn.disabled = false;
   // The "moves you to the next stage" hint only applies inside a guided ladder.
   ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
   ui.saveError.style.display = "none";
@@ -2195,19 +2222,18 @@ function deleteHeldJob(jobId: string) {
   });
 }
 
+// Discard keeps the active rung: the user discards a take to do it again.
 function discardSummary() {
   var held = state.lastSummary && state.lastSummary.heldJobId;
-  // A discarded REAL take still completes its rung — the user practiced it
-  // and chose not to keep the numbers. An EMPTY take (no voiced audio; Save
-  // is hidden, so Discard is the only exit) practiced nothing: dismissing
-  // it must not consume the rung, or an accidental Start/Stop marked a
-  // stage done that was never sung.
-  var practiced = !!(state.lastSummary && state.lastSummary.summary.sampleCount > 0);
   state.lastSummary = null;
   if (held) deleteHeldJob(held);
   clearSessionPanel(); // a discarded take's numbers must not linger as "this session"
   showGauges();
-  if (practiced) advanceStage();
+}
+
+function retryTake() {
+  discardSummary();
+  start();
 }
 
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
@@ -2369,12 +2395,12 @@ function watchSavedAnalysis(jobId: string) {
 function saveSummary() {
   if (!state.lastSummary) return;
   var s = state.lastSummary;
-  // The recap holds ONE decision: while the save is in flight, both buttons
-  // lock. Discard used to stay clickable, and a click mid-save advanced the
-  // ladder twice (discard's advance plus the save's) and deleted the held
-  // job out from under the analysis the save had just submitted.
+  // The recap holds ONE decision: while the save is in flight, every button
+  // locks. Discard used to stay clickable, and a click mid-save deleted the
+  // held job out from under the analysis the save had just submitted.
   ui.saveBtn.disabled = true; // one record per session — no double-submit
   ui.discardBtn.disabled = true;
+  ui.tryAgainBtn.disabled = true;
   ui.saveError.style.display = "none";
   // Save = run the full analysis on the held take (same pipeline as an
   // upload), then write the summary record linking to it. The submit
@@ -2454,6 +2480,7 @@ function saveSummary() {
     // A failed save re-opens the whole decision — retry the save or discard.
     ui.saveBtn.disabled = false;
     ui.discardBtn.disabled = false;
+    ui.tryAgainBtn.disabled = false;
     // An auth refusal (401/403) is fixable — point at the key field instead
     // of blaming the session content. Other 4xx will fail identically
     // forever — don't tell the user to retry a request the server refused.

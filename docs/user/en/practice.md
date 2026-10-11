@@ -38,7 +38,7 @@ The **Focus** card under the exercise gives a cue for how to do it. **Phrase —
 
 Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is **Resonance Target** when the formant dispersion of your recent recordings is below 1250 Hz, and **Pitch Glide** otherwise.
 
-Saving a take, or discarding a take that had voice in it, moves you to the next stage. The arrows go back to an earlier stage, and **exit to free practice** leaves the plan; choosing another exercise leaves it too. The plan's progress is not kept after you leave the page.
+Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The arrows go back to an earlier stage, and **exit to free practice** leaves the plan; choosing another exercise leaves it too. The plan's progress is not kept after you leave the page.
 
 ## Guide, Glance and Blind
 
@@ -73,7 +73,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 3. "How close did that sound to the voice you're building?": rate it from 1 (**not yet**) to 5 (**close**) by ear, or choose **show the numbers without rating**.
 4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise, voiced time, and how the take compares with your recent average.
 
-Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. In the browser version, a take you start while an analysis is running waits until it finishes.
+Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.
 
 The installed app keeps your newest 500 practice records; the browser version keeps them all until you delete them.
 
