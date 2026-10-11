@@ -2398,7 +2398,7 @@ def test_per_vowel_method_version_does_not_relabel_whole_recording(
     versions = result.analysis_method_version
     per_vowel_f1 = "formants.per_vowel.aggregate.f1_median"
     assert method_version(versions, per_vowel_f1) == ANALYSIS_METHOD_VERSIONS[per_vowel_f1]
-    assert method_version(versions, "formants.f1_median") == ("1" if whole else "2")
+    assert method_version(versions, "formants.f1_median") == ("1" if whole else "4")
     assert method_version(versions, "formant_dispersion_hz") == "1"
 
 

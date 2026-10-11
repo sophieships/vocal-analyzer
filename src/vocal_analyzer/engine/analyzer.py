@@ -899,7 +899,7 @@ def analyze_workspace(
             **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
         })
     if formant_result.whole_recording is None and formant_result.per_vowel is not None:
-        method_versions.update({f"formants.f{i}_median": "2" for i in (1, 2, 3)})
+        method_versions.update({f"formants.f{i}_median": "4" for i in (1, 2, 3)})
     result = AnalysisResult(
         analysis_method_version=method_versions,
         audio_info=audio_info,

@@ -441,8 +441,8 @@ def _merge_overlapping(segments: list[VowelSegment]) -> list[VowelSegment]:
             # Keep formant values from the higher-stability segment
             better = seg if seg.stability_score >= prev.stability_score else prev
             new_end = max(prev.end_time, seg.end_time)
-            overlap = max(0.0, prev.end_time - seg.start_time)
-            merged_duration = round(prev.duration + seg.duration - overlap, 4)
+            added = max(0.0, seg.end_time - max(prev.end_time, seg.start_time))
+            merged_duration = round(prev.duration + added, 4)
             merged[-1] = VowelSegment(
                 start_time=prev.start_time,
                 end_time=new_end,
@@ -505,8 +505,10 @@ def compute_weighted_formants(
     """Compute stability-weighted average formants across all segments.
 
     Segments with higher stability scores and longer durations contribute
-    more to the final values. Falls back to simple median if all weights
-    are zero. Returns (0.0, 0.0, None) when no segments are available.
+    more to the final values. A segment with a non-positive weight is left
+    out, so the result stays within the range of the segment values. Falls
+    back to simple median if no weight is positive. Returns (0.0, 0.0, None)
+    when no segments are available.
 
     Returns:
         Tuple of (f1_weighted, f2_weighted, f3_weighted_or_none).
@@ -514,13 +516,14 @@ def compute_weighted_formants(
     if not segments:
         return 0.0, 0.0, None
 
-    weights = np.array([s.stability_score * s.duration for s in segments])
-    total_weight = float(np.sum(weights))
+    weighted = [
+        (s, s.stability_score * s.duration) for s in segments if s.stability_score * s.duration > 0
+    ]
 
-    if total_weight == 0:
+    if not weighted:
         logger.warning(
-            "Per-vowel formant analysis falling back to unweighted medians: all segment "
-            "weights were zero."
+            "Per-vowel formant analysis falling back to unweighted medians: no segment "
+            "had a positive weight."
         )
         f1s = [s.f1 for s in segments]
         f2s = [s.f2 for s in segments]
@@ -531,27 +534,15 @@ def compute_weighted_formants(
             round(float(np.median(f3s)), 1) if f3s else None,
         )
 
-    f1_weighted = round(
-        float(sum(s.f1 * w for s, w in zip(segments, weights, strict=True)) / total_weight),
-        1,
-    )
-    f2_weighted = round(
-        float(sum(s.f2 * w for s, w in zip(segments, weights, strict=True)) / total_weight),
-        1,
-    )
+    total_weight = sum(w for _, w in weighted)
+    f1_weighted = round(float(sum(s.f1 * w for s, w in weighted) / total_weight), 1)
+    f2_weighted = round(float(sum(s.f2 * w for s, w in weighted) / total_weight), 1)
 
-    f3_pairs = [(s, w) for s, w in zip(segments, weights, strict=True) if s.f3 is not None]
-    if f3_pairs:
-        f3_total_w = sum(w for _, w in f3_pairs)
-        f3_weighted = (
-            round(
-                float(sum(s.f3 * w for s, w in f3_pairs) / f3_total_w),
-                1,
-            )
-            if f3_total_w > 0
-            else None
-        )
-    else:
-        f3_weighted = None
+    f3_pairs = [(s.f3, w) for s, w in weighted if s.f3 is not None]
+    f3_weighted = (
+        round(float(sum(f3 * w for f3, w in f3_pairs) / sum(w for _, w in f3_pairs)), 1)
+        if f3_pairs
+        else None
+    )
 
     return f1_weighted, f2_weighted, f3_weighted

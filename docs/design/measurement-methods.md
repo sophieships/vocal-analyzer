@@ -26,8 +26,18 @@ Stamps can depend on the analysis configuration. With the formant-ceiling search
 `formants.f1_median`–`f3_median` as `"3"`: the search gained a plausibility floor and
 an identity-continuity cost (#484), which changes the selected ceiling on some
 recordings. Corridor-off results are numerically unchanged and keep version 1. F1–F3
-skip `"2"` because it already marks per-vowel medians substituted for unavailable
-whole-recording formants, which still takes precedence.
+skip `"2"` because it marked per-vowel medians substituted for unavailable
+whole-recording formants before #709.
+
+Per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3_median` are version
+`"4"` (#709). Merging a vowel segment nested inside another one subtracted more than
+the nested segment's length from the merged duration, which could go negative, and
+the stability-times-duration weighted mean then left the range of the segment values.
+Merged durations are now the length of the union of the merged intervals, and the
+weighted mean leaves out segments with a non-positive weight. When whole-recording
+formants are unavailable, F1–F3 hold these per-vowel medians and are stamped `"4"`,
+which takes precedence over the ceiling-search stamp; older results stamped `"2"`
+hold the pre-#709 medians.
 
 The browser runtime runs the same Python engine, so its results carry the same
 stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application

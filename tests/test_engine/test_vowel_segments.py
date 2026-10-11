@@ -120,6 +120,78 @@ def test_merge_adjacent_segments_does_not_count_gap_in_duration():
     assert merged[0].duration == 0.195
 
 
+def test_merge_nested_segments_keeps_the_outer_duration():
+    outer = VowelSegment(
+        0.0, 4.0, 4.0, f1=800.0, f2=1400.0, f3=3000.0, stability_score=0.6, vowel_class="open"
+    )
+    inner = VowelSegment(
+        1.0, 1.5, 0.5, f1=810.0, f2=1410.0, f3=3000.0, stability_score=0.5, vowel_class="open"
+    )
+
+    merged = _merge_overlapping([outer, inner])
+
+    assert len(merged) == 1
+    assert merged[0].start_time == 0.0
+    assert merged[0].end_time == 4.0
+    assert merged[0].duration == 4.0
+
+
+def test_merge_partially_overlapping_segment_adds_only_its_new_span():
+    segments = [_seg(0.0, 1.0), _seg(0.2, 0.4), _seg(0.5, 1.5)]
+
+    merged = _merge_overlapping(segments)
+
+    assert len(merged) == 1
+    assert merged[0].duration == 1.5
+
+
+def test_aggregate_of_nested_segments_stays_within_segment_values():
+    segments = [
+        VowelSegment(
+            0.0, 4.0, 4.0, f1=800.0, f2=1400.0, f3=3000.0, stability_score=0.6, vowel_class="open"
+        ),
+        *(
+            VowelSegment(
+                start,
+                start + 0.5,
+                0.5,
+                f1=900.0,
+                f2=1300.0,
+                f3=2600.0,
+                stability_score=0.9,
+                vowel_class="open",
+            )
+            for start in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)
+        ),
+    ]
+
+    f1, f2, f3 = compute_weighted_formants(_merge_overlapping(segments))
+
+    assert 800.0 <= f1 <= 900.0
+    assert 1300.0 <= f2 <= 1400.0
+    assert f3 is not None and 2600.0 <= f3 <= 3000.0
+
+
+def test_weighted_formants_ignore_segments_with_non_positive_duration():
+    segments = [
+        VowelSegment(
+            0.0, 0.1, 0.1, f1=400.0, f2=1600.0, f3=2800.0, stability_score=1.0, vowel_class="open"
+        ),
+        VowelSegment(
+            0.2,
+            0.3,
+            -0.09,
+            f1=600.0,
+            f2=1800.0,
+            f3=3000.0,
+            stability_score=1.0,
+            vowel_class="open",
+        ),
+    ]
+
+    assert compute_weighted_formants(segments) == (400.0, 1600.0, 2800.0)
+
+
 # --- Weighted formants tests ---
 
 

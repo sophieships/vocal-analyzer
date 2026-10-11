@@ -1,0 +1,37 @@
+{
+  "baseline_name": "public-seed-v21-vowel-segment-merge",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261011T075505Z-340b0631",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 4
+  },
+  "total_files": 73,
+  "warnings": [
+    {
+      "group": "ravdess-actor01-statement1",
+      "kind": "relation",
+      "message": "high-intensity angry delivery should increase pitch variability",
+      "severity": "warn"
+    },
+    {
+      "group": "emov-bea-emotion",
+      "kind": "relation",
+      "message": "amused delivery should usually raise pitch variability above neutral",
+      "severity": "warn"
+    },
+    {
+      "group": "emov-bea-emotion",
+      "kind": "relation",
+      "message": "anger should usually raise pitch variability above neutral",
+      "severity": "warn"
+    },
+    {
+      "group": "emov-josh-repeatability",
+      "kind": "relation",
+      "message": "amused delivery should usually raise pitch variability above neutral",
+      "severity": "warn"
+    }
+  ]
+}

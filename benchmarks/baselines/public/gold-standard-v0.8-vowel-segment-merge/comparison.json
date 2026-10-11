@@ -1,0 +1,33 @@
+{
+  "baseline_name": "gold-standard-v0.8-vowel-segment-merge",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261011T075653Z-b785f766",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 2
+  },
+  "total_files": 49,
+  "warnings": [
+    {
+      "actual": 0.363,
+      "allowed": 0.5,
+      "comparator": "voice_quality_offline",
+      "delta": 0.6865588499999999,
+      "entry_id": "synthetic-vq-breathy-a",
+      "expected": 1.04955885,
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent"
+    },
+    {
+      "actual": 0.968,
+      "allowed": 0.603687175,
+      "comparator": "voice_quality_offline",
+      "delta": 1.4467487,
+      "entry_id": "synthetic-vq-rough-a",
+      "expected": 2.4147487,
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent"
+    }
+  ]
+}

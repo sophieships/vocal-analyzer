@@ -10,9 +10,9 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "h1_a3_db": "2",
     "residual_h1_db": "2",
 
-    "formants.per_vowel.aggregate.f1_median": "3",
-    "formants.per_vowel.aggregate.f2_median": "3",
-    "formants.per_vowel.aggregate.f3_median": "3",
+    "formants.per_vowel.aggregate.f1_median": "4",
+    "formants.per_vowel.aggregate.f2_median": "4",
+    "formants.per_vowel.aggregate.f3_median": "4",
     "formants.per_vowel.evidence.segment_count": "3",
     "formants.per_vowel.evidence.vowel_class_count": "3",
     "formants.per_vowel.evidence.mean_stability": "3",
