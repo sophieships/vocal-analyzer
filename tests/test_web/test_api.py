@@ -4758,7 +4758,6 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
             "exercise": "pitch-slides",
             "exercise_id": "pitch-glide",
             "exercise_adherence": 75,
-            "dispersion_estimator": "live_lpc_f1_f3_v1",
             "median_pitch_hz": 158.0,
             "target_low": 145.0,
             "target_high": 175.0,
@@ -4781,9 +4780,27 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     assert item["exercise"] == "pitch-slides"
     assert item["exercise_id"] == "pitch-glide"
     assert item["exercise_adherence"] == 75
-    assert item["dispersion_estimator"] == "live_lpc_f1_f3_v1"
+    assert item["dispersion_estimator"] is None
     assert item["target_low"] == 145.0 and item["target_high"] == 175.0
     assert item["median_dispersion_hz"] is None
+
+
+def test_practice_record_server_stamps_the_live_resonance_estimator(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    resp = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 12.0, "median_dispersion_hz": 1105.5},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["dispersion_estimator"] == "live_lpc_f1_f3_v1"
+    item = client.get("/api/v1/practice-records").json()["items"][0]
+    assert item["dispersion_estimator"] == "live_lpc_f1_f3_v1"
+    assert item["median_dispersion_hz"] == 1105.5
 
 
 def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, monkeypatch):
