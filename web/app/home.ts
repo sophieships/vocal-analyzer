@@ -33,6 +33,7 @@ interface HomeState {
   deleteError: string | null; showAllActivity: boolean; expandedClusters: Record<string, boolean>;
   progressView: {field: string | null; range30d: boolean}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
+  layoutSaveError: string | null;
 }
 interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: boolean}
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
@@ -1440,6 +1441,8 @@ var state: HomeState = {
   progressView: { field: null, range30d: false },
   // Customize edit mode (PR 9)
   editing: false, draftLayout: [], catalog: null,
+  // Last failed layout save, shown in the edit toolbar until the next attempt.
+  layoutSaveError: null,
 };
 
 function syncHomePrefs(prefsState: Preferences | null) {
@@ -1581,12 +1584,12 @@ function updateRecordingsStatus(count: number) {
     HL.recordingsStatus(count, new Date());
 }
 
-// A toolbar (sibling of <main>, so renderLayout's clear doesn't wipe it) that
-// hosts the Customize affordance.
+// The edit-mode toolbar (sibling of <main>, so renderLayout's clear doesn't
+// wipe it). The rail's Customize/Done button enters and saves an edit.
 function ensureToolbar() {
   var bar = view.querySelector<HTMLElement>("#home-toolbar");
   if (!bar) {
-    bar = el("div", { class: "hidden", attrs: { id: "home-toolbar" } });
+    bar = el("div", { attrs: { id: "home-toolbar" } });
     view.insertBefore(bar, getMain());
   }
   return bar;
@@ -1742,27 +1745,28 @@ function blockLabel(type: string) {
 function renderToolbar(bar: HTMLElement) {
   while (bar.firstChild) bar.removeChild(bar.firstChild);
   syncHeaderCustomize();
-  if (!state.editing) {
-    bar.appendChild(el("button", { class: "mini-toggle", text: "Customize",
-      attrs: { type: "button", title: "Rearrange, hide, add or swap panels" }, on: { click: enterEdit } }));
-    return;
+  bar.className = state.editing ? "max-w-[1180px] mx-auto px-6 pt-4 flex flex-wrap items-center gap-2" : "hidden";
+  if (!state.editing) return;
+  if (state.layoutSaveError) {
+    bar.appendChild(el("p", { class: "text-xs mr-auto", style: "color:var(--rust)",
+      attrs: { role: "alert" }, text: state.layoutSaveError }));
+  } else {
+    bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto",
+      text: state.draftLayout.length === 0
+        ? "Home needs at least one panel — add one or Reset for the defaults."
+        : state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
   }
-  var empty = state.draftLayout.length === 0;
-  bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto", attrs: { id: "editHint" },
-    text: empty
-      ? "Home needs at least one panel — add one or Reset for the defaults."
-      : state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
   bar.appendChild(el("button", { class: "mini-toggle", text: "Reset", attrs: { type: "button" }, on: { click: resetDraft } }));
   bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
-  var done = el("button", { class: "btn-amber rounded-lg px-3 h-9 text-xs", text: "Done", attrs: { type: "button" }, on: { click: saveLayout } });
-  done.disabled = empty; // an empty save would silently restore defaults (reconcile fallback)
-  bar.appendChild(done);
 }
 
 function syncHeaderCustomize() {
-  var btn = document.getElementById("header-customize-btn");
+  var btn = document.querySelector<HTMLButtonElement>("#header-customize-btn");
   var label = document.getElementById("header-customize-label");
   if (!btn || !label) return;
+  // An empty save would silently restore the defaults (reconcile fallback).
+  // Set before the route check so leaving Home mid-edit re-enables it.
+  btn.disabled = state.editing && state.draftLayout.length === 0;
   if (!isHomeActive()) return;
   label.textContent = state.editing ? "Done" : "Customize";
 }
@@ -1783,6 +1787,7 @@ function enterEdit() {
   ensureCatalog().then(function () {
     if (!isHomeActive() || state.editing) return; // navigated away while loading
     state.editing = true;
+    state.layoutSaveError = null;
     state.draftLayout = currentLayout(); // reconcile already returns clones
     if (typeof document !== "undefined") document.body.classList.add("editing");
     render();
@@ -1792,6 +1797,7 @@ function enterEdit() {
 function cancelEdit() {
   state.editing = false;
   state.draftLayout = [];
+  state.layoutSaveError = null;
   if (typeof document !== "undefined") document.body.classList.remove("editing");
   render();
 }
@@ -1811,7 +1817,6 @@ function resetDraft() {
 }
 
 function saveLayout() {
-  
   if (!P || !P.patch) { cancelEdit(); return; }
   // An empty layout would be a legal PATCH but reconcile() treats "no saved
   // blocks" as "use the default", so saving nothing silently restores the
@@ -1825,17 +1830,15 @@ function saveLayout() {
   P.patch({ layout: { home: layout } }).then(function () {
     state.editing = false;
     state.draftLayout = [];
+    state.layoutSaveError = null;
     // A freshly saved chart field should win over the transient toggle view.
     state.progressView.field = null;
     if (typeof document !== "undefined") document.body.classList.remove("editing");
     render();
   }).catch(function (err) {
     console.warn("Customize: layout save failed", err);
-    var hint = view.querySelector("#editHint");
-    if (hint) {
-      hint.textContent = "Couldn't save layout — "
-        + ((err && err.body && (err.body.message || err.body.error)) || "try again") + ".";
-    }
+    state.layoutSaveError = "Couldn't save the layout: " + errorMessage(err);
+    paint();
   });
 }
 
