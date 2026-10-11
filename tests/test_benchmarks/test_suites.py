@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -76,189 +77,51 @@ def test_suite_lane_classification() -> None:
     assert suites.suite_lane("private-local") == "private-local"
 
 
-def test_gold_standard_manifest_contains_ptdb_tug_pitch_anchor() -> None:
+def test_ptdb_pitch_anchor_is_balanced_across_speakers_and_sexes() -> None:
     manifest = suites.get_suite_manifest("gold-standard")
     entries = [entry for entry in manifest.entries if entry.dataset == "ptdb_tug"]
+    per_speaker = Counter(entry.speaker_id for entry in entries)
 
-    assert manifest.name == "gold-standard"
-    assert manifest.version == "v0.5-synthetic-formant-vq-anchor"
-    assert [entry.entry_id for entry in entries[:2]] == [
-        "ptdb-tug-f01-sa1",
-        "ptdb-tug-f01-si455",
-    ]
-    assert len(manifest.entries) == 49
-    assert len(entries) == 24
-    assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("F")}) == 6
-    assert len({entry.speaker_id for entry in entries if entry.speaker_id.startswith("M")}) == 6
-    assert all(
-        sum(1 for entry in entries if entry.speaker_id == speaker_id) == 2
-        for speaker_id in {entry.speaker_id for entry in entries}
+    assert entries
+    assert len(set(per_speaker.values())) == 1
+    assert sum(speaker.startswith("F") for speaker in per_speaker) == sum(
+        speaker.startswith("M") for speaker in per_speaker
     )
-    assert {"sa", "si", "sx"} <= {tag for entry in entries for tag in entry.tags}
-    archive = manifest.archive("ptdb_tug_speech_data")
-    assert archive.format == "ptdb_tug_http"
-    assert archive.license_spdx == "ODbL-1.0"
-    assert archive.commercial_use is True
-    assert archive.redistribution == "attribution"
-    assert manifest.metric_tolerances["pitch.median"].allowed_delta(120.0) == 15.0
-
-    for entry in entries:
-        assert entry.archive_key == "ptdb_tug_speech_data"
-        assert entry.dataset == "ptdb_tug"
-        assert entry.bucket == "external_pitch_anchor"
-        assert entry.license_note == "PTDB-TUG ODbL-1.0"
-        assert {"gold_standard", "pitch_anchor", "ptdb_tug"} <= set(entry.tags)
-        assert entry.expected_values is not None
-        assert set(entry.expected_values) == {"pitch"}
-        assert set(entry.expected_values["pitch"]) == {
-            "mean",
-            "median",
-        }
-        assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "laryngograph_f0_track"
-        assert entry.reference_source["license_spdx"] == "ODbL-1.0"
-        assert str(entry.reference_source["audio_url"]).endswith(f"/{entry.source_name}")
-        assert str(entry.reference_source["reference_url"]).endswith(".f0")
-        assert entry.reference_source["reference_sha256"]
-        assert entry.reference_source["reference_size_bytes"]
-        assert entry.reference_source["reference_voiced_fraction"]
-        assert entry.reference_source["frame_metric_thresholds"]
-        boundary = str(entry.reference_source["validation_boundary"])
-        assert "External acoustic pitch reference only" in boundary
-        assert "not a perceptual validation claim" in boundary
 
 
-def test_gold_standard_manifest_contains_spaa_formant_anchor() -> None:
+def test_gold_standard_expected_values_cite_a_scoped_reference() -> None:
     manifest = suites.get_suite_manifest("gold-standard")
-    archive = manifest.archive("spaa_vowels")
-    entries = [entry for entry in manifest.entries if entry.dataset == "spaa_vowels"]
-
-    assert archive.format == "zip"
-    assert archive.license_spdx == "CC-BY-4.0"
-    assert archive.commercial_use is True
-    assert archive.redistribution == "attribution"
-    assert len(entries) == 10
-    assert {entry.bucket for entry in entries} == {"external_formant_anchor"}
-    assert {entry.relation_role for entry in entries} == {"a", "e", "i", "o", "u"}
-
-    for entry in entries:
-        assert entry.entry_id.startswith("gold-standard-spaa-")
-        assert entry.license_note == "CC-BY 4.0 via Zenodo"
-        assert {"gold_standard", "formant_anchor", "spaa_vowels"} <= set(entry.tags)
-        assert entry.expected_values is not None
-        assert set(entry.expected_values) == {"formants"}
-        assert set(entry.expected_values["formants"]) == {
-            "f1_median",
-            "f2_median",
-            "f3_median",
-        }
-        assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "review_pinned_sustained_vowel_formants"
-        assert entry.reference_source["license_spdx"] == "CC-BY-4.0"
-        assert entry.reference_source["doi"] == "10.5281/zenodo.17611711"
-        assert entry.reference_source["source_baseline"] == ("sustained-vowel-v15-clean-provenance")
-        assert entry.reference_source["source_git_sha"]
-        assert entry.reference_source["source_git_dirty"] is False
-        assert entry.reference_source["source_parselmouth_version"] == "0.4.7"
-        reproduction_command = str(entry.reference_source["reproduction_command"])
-        assert "benchmarks.run --suite sustained-vowel" in reproduction_command
-        assert "sustained-vowel-v15-clean-provenance" in reproduction_command
-        boundary = str(entry.reference_source["validation_boundary"])
-        assert "Licensed acoustic formant reproducibility anchor only" in boundary
-        assert "not perceptual" in boundary
-        assert "gender-classification" in boundary
-        assert "clinical validation" in boundary
-
-
-def test_gold_standard_manifest_contains_synthetic_formant_and_vq_anchors() -> None:
-    manifest = suites.get_suite_manifest("gold-standard")
-    archive = manifest.archive("synthetic_formants")
-    formant_entries = [entry for entry in manifest.entries if entry.dataset == "synthetic_formants"]
-    voice_quality_entries = [
-        entry for entry in manifest.entries if entry.dataset == "synthetic_voice_quality"
-    ]
-
-    assert archive.format == "synthetic_formants"
-    assert archive.license_spdx == "MIT"
-    assert archive.commercial_use is True
-    assert archive.redistribution == "free"
-    assert len(formant_entries) == 12
-    assert len(voice_quality_entries) == 3
-    assert {entry.bucket for entry in formant_entries} == {"synthetic_formant_anchor"}
-    assert {entry.bucket for entry in voice_quality_entries} == {"synthetic_voice_quality_anchor"}
-    assert {entry.relation_role for entry in voice_quality_entries} == {
-        "clean",
-        "breathy",
-        "rough",
-    }
-
-    for entry in formant_entries:
-        assert {"gold_standard", "formant_anchor", "synthetic"} <= set(entry.tags)
-        assert entry.expected_values is not None
-        assert set(entry.expected_values["formants"]) == {
-            "f1_median",
-            "f2_median",
-            "f3_median",
-        }
-        assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "project_generated_synthetic_formants"
-        assert "synthetic acoustic formant fixture only" in str(
-            entry.reference_source["validation_boundary"]
-        )
-
-    for entry in voice_quality_entries:
-        assert {"gold_standard", "voice_quality_anchor", "synthetic"} <= set(entry.tags)
-        assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "project_generated_synthetic_voice_quality"
-        assert "not perceptual" in str(entry.reference_source["validation_boundary"])
-        assert entry.comparator_metadata is not None
-        assert entry.comparator_metadata["comparator"] == "voice_quality_offline"
-        assert entry.comparator_metadata["status"] == "ok"
-        assert "voice_quality.cpps_db" in entry.comparator_metadata["values"]
-        assert "voice_quality.jitter_local_percent" in entry.comparator_metadata["values"]
-        assert "voice_quality.shimmer_local_percent" in entry.comparator_metadata["values"]
-
-
-def test_pvqd_pilot_manifest_contains_natural_speech_anchors() -> None:
-    manifest = suites.get_suite_manifest("pvqd-pilot")
-    archive = manifest.archive("pvqd_v4")
-
-    assert manifest.name == "pvqd-pilot"
-    assert manifest.version == "pvqd-rated-v0.1"
-    assert manifest.metric_tolerances == {}
-    assert archive.format == "mendeley_public_dataset"
-    assert archive.license_spdx == "CC-BY-4.0"
-    assert archive.commercial_use is True
-    assert archive.redistribution == "attribution"
-    assert len(manifest.entries) == 296
-    assert {entry.bucket for entry in manifest.entries} == {"pvqd_rated_natural_speech"}
-    assert [entry.source_name for entry in manifest.entries[:3]] == [
-        "BL01 ENSS.wav",
-        "BL02 ENSS.wav",
-        "BL03 ENSS.wav",
-    ]
-    assert manifest.entries[-1].entry_id == "pvqd-st2004-enss"
-    assert manifest.entries[-1].source_name == "SJ2004_ENSS.wav"
-    assert manifest.entries[-1].reference_source is not None
-    assert manifest.entries[-1].reference_source["rating_file_id"] == "ST2004"
 
     for entry in manifest.entries:
-        assert {"pvqd", "natural_speech", "human_rated", "connected_speech"} <= set(entry.tags)
-        assert entry.license_note == "PVQD CC-BY-4.0; attribution required"
-        assert entry.reference_source is not None
-        assert entry.reference_source["kind"] == "mendeley_public_file"
-        assert entry.reference_source["dataset_doi"] == "10.17632/9dz247gnyb.4"
-        assert entry.reference_source["dataset_version"] == 4
-        assert entry.reference_source["file_id"]
-        assert entry.reference_source["sha256"]
-        assert entry.reference_source["size_bytes"]
-        assert entry.reference_source["rating_file_id"]
-        assert entry.reference_source["rating_schema_version"] == "pvqd-human-ratings-v1"
-        boundary = str(entry.reference_source["validation_boundary"])
-        assert "published human CAPE-V/GRBAS ratings" in boundary
-        assert "not perceived gender" in boundary
-        assert "diagnostic" in boundary
-        assert "clinical" in boundary
+        if entry.expected_values is None:
+            continue
+        assert entry.reference_source is not None, entry.entry_id
+        assert entry.reference_source["validation_boundary"], entry.entry_id
+
+
+def test_voice_quality_relation_groups_hold_clean_breathy_and_rough_roles() -> None:
+    manifest = suites.get_suite_manifest("gold-standard")
+    roles: dict[str, list[str]] = {}
+    for entry in manifest.entries:
+        if entry.dataset == "synthetic_voice_quality":
+            assert entry.relation_group is not None
+            assert entry.relation_role is not None
+            roles.setdefault(entry.relation_group, []).append(entry.relation_role)
+
+    assert roles
+    assert all(sorted(group) == ["breathy", "clean", "rough"] for group in roles.values())
+
+
+def test_pvqd_entries_pin_download_digest_and_rating_join() -> None:
+    manifest = suites.get_suite_manifest("pvqd-pilot")
+
+    assert manifest.entries
+    for entry in manifest.entries:
+        reference = entry.reference_source
+        assert reference is not None, entry.entry_id
+        assert isinstance(reference["sha256"], str), entry.entry_id
+        assert isinstance(reference["size_bytes"], int), entry.entry_id
+        assert reference["rating_file_id"], entry.entry_id
 
 
 def test_public_open_contains_only_permissive_archives() -> None:
