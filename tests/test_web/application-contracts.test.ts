@@ -288,3 +288,29 @@ test('HTTP synthesis returns parameters and a WAV audio artifact', async () => {
   } finally { sketch.audio.release(); }
   await assert.rejects(fetch(sketch.audio.url));
 });
+
+test('default transports send the stored access key on writes and explain a refusal', async (t) => {
+  const calls: { input: RequestInfo | URL; init?: RequestInit }[] = [];
+  Object.assign(globalThis, {
+    window: {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({ input, init });
+        return new Response('not json', { status: 401, statusText: 'Unauthorized' });
+      },
+      localStorage: { getItem: (key: string) => (key === 'va.remoteAuthKey' ? 'secret' : null) },
+      location: { origin: 'http://localhost:8642' },
+    },
+  });
+  t.after(() => { delete (globalThis as Record<string, unknown>).window; });
+  const app = createHttpApplication();
+  await assert.rejects(
+    app.deleteSession('take 1'),
+    (error) =>
+      error instanceof ApplicationError &&
+      error.status === 401 &&
+      error.message ===
+        'This server needs your access key on writes — set it in Settings → Remote access, then try again.',
+  );
+  assert.equal(calls[0].input, '/api/v1/sessions/take%201');
+  assert.deepEqual(calls[0].init, { method: 'DELETE', headers: { 'X-Vocal-Auth': 'secret' } });
+});

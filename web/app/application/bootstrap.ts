@@ -1,7 +1,6 @@
 import { createHttpApplication } from './http';
 import { createBrowserApplication, type BrowserApplication } from './browser';
 import { openBrowserContext } from './browser-bootstrap';
-import { authorizedFetch, authErrorMessage, getKey } from '../auth-fetch';
 import type { ApplicationOperations } from './operations';
 import type { DeviceOperations } from './device';
 
@@ -18,11 +17,4 @@ export let device: (() => Promise<DeviceOperations>) | null = browserContext ? (
 export function installDevice(operations: DeviceOperations | Promise<DeviceOperations> | null): void { device = operations ? async () => operations : null; }
 export let application: ApplicationOperations = browserApplication
   ? browserApplication
-  : createHttpApplication({
-    fetch: authorizedFetch((input, init) => window.fetch(input, init), window),
-    eventSource: url => new EventSource(url),
-    webSocket: (url, protocols) => new WebSocket(url, protocols),
-    origin: window.location.origin,
-    authKey: () => getKey(window),
-    authError: authErrorMessage,
-  });
+  : createHttpApplication();
