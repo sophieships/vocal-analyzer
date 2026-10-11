@@ -133,14 +133,24 @@ async def upload_audio(
     require_audio_suffix(filename)
     store = analysis_runtime._get_job_store()
     audio_path = store.artifact_path(job_id, filename)
-    store.create(
-        Job.new(
-            id=job_id,
-            input=settings.model_dump(mode="json", exclude_none=True),
-            audio_path=store.stored_audio_path(audio_path),
-            filename=filename,
+    try:
+        store.create(
+            Job.new(
+                id=job_id,
+                input=settings.model_dump(mode="json", exclude_none=True),
+                audio_path=store.stored_audio_path(audio_path),
+                filename=filename,
+            )
         )
-    )
+    except Exception as exc:
+        logger.exception("Failed to persist upload job %s.", job_id)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_AUDIO_SAVE_FAILED,
+                message="Failed to create analysis job.",
+                status=500,
+            ),
+        ) from exc
 
     try:
         upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
