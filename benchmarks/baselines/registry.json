@@ -1,6 +1,6 @@
 {
   "gold-standard": "gold-standard-v0.7-voicing-boundary",
-  "public-seed": "public-seed-v20-voicing-boundary",
+  "public-seed": "public-seed-v21-vowel-segment-merge",
   "pvqd-pilot": "pvqd-rated-v0.1",
   "sustained-vowel": "sustained-vowel-v17-voicing-boundary",
   "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v1"
