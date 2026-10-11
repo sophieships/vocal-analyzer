@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "fix/565-sibilant-flatness",
+    "dirty": false,
+    "sha": "c177a912a4ef0532b1a8416cec73cd44f79adea3",
+    "short_sha": "c177a912"
+  },
+  "subset": "all",
+  "suite": "public-seed",
+  "timestamp": "2026-10-11T23:05:33.046268+00:00"
+}
