@@ -837,8 +837,8 @@ const CASES = {
 
   // Saved recordings on a device without the analysis runtime, as a backup
   // import leaves them: opening Practice asks before the exercise list
-  // downloads the runtime, "Not now" leaves free practice, and agreeing at
-  // Start builds the list.
+  // downloads the runtime, Start asks the same question for the take, "Not
+  // now" leaves free practice, and agreeing at Start builds the list.
   async saved_recordings_ask_before_practice_downloads_the_runtime() {
     const libraries = [];
     const ctx = await boot({
@@ -879,12 +879,14 @@ const CASES = {
     const button = (label) => [...notice().querySelectorAll("button")].find((b) => b.textContent === label);
     const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
     const opened = { notice: notice() !== null, buttons: buttons(), libraries: [...libraries], exercises: exercises() };
+    await ctx.click(ctx.ui.transportBtn);
+    const startAsked = { notices: doc.querySelectorAll('[aria-label="Analysis runtime download"]').length, buttons: buttons(), clients: ctx.clients.length };
     await ctx.click(button("Not now"));
-    const declined = { notice: notice() !== null, libraries: [...libraries], exercises: exercises() };
+    const declined = { notice: notice() !== null, libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
     await ctx.click(ctx.ui.transportBtn);
     await ctx.click(button("Download and start"));
     await drain();
-    return { opened, declined, agreed: { libraries, exercises: exercises(), clients: ctx.clients.length } };
+    return { opened, startAsked, declined, agreed: { libraries, exercises: exercises(), clients: ctx.clients.length } };
   },
 
   async loader_holds_until_targets_settle() {

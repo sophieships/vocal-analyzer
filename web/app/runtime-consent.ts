@@ -9,7 +9,8 @@ let agreed = false;
 let size: Promise<number> | null = null;
 // The questions on screen, one per surface (Home, Practice, Studio): each shows
 // its own notice, a surface that asks again gets its pending answer with the
-// notice placed again, and an answer to any of them answers them all.
+// notice placed again and its agree button naming the latest action, and an
+// answer to any of them answers them all.
 const waiting = new Map<string, { notice: HTMLElement; answered: Promise<boolean>; resolve: (yes: boolean) => void }>();
 
 /**
@@ -29,11 +30,13 @@ export async function confirmRuntimeDownload(surface: string, place: (notice: HT
   if (!question) {
     let resolve!: (yes: boolean) => void;
     const answered = new Promise<boolean>(settle => { resolve = settle; });
-    question = { notice: disclosure(bytes, verb, answer), answered, resolve };
+    question = { notice: disclosure(bytes, answer), answered, resolve };
     waiting.set(surface, question);
   }
+  const agree = question.notice.querySelector('button')!;
+  agree.textContent = `Download and ${verb}`;
   place(question.notice);
-  question.notice.querySelector('button')?.focus();
+  agree.focus();
   return question.answered;
 }
 
@@ -44,7 +47,7 @@ function answer(yes: boolean): void {
   for (const { notice, resolve } of answered) { notice.remove(); resolve(yes); }
 }
 
-function disclosure(size: number, verb: string, answer: (yes: boolean) => void): HTMLElement {
+function disclosure(size: number, answer: (yes: boolean) => void): HTMLElement {
   return el('section', {
     class: 'text-sm leading-relaxed',
     attrs: { role: 'region', 'aria-label': 'Analysis runtime download' },
@@ -60,7 +63,7 @@ function disclosure(size: number, verb: string, answer: (yes: boolean) => void):
         + 'in Hz; higher values sound brighter) and expressiveness (how much your pitch moves, in semitones).' }),
       el('div', { class: 'flex items-center gap-3 mt-3', children: [
         el('button', { class: 'btn-amber rounded-lg px-4 h-9 text-sm', attrs: { type: 'button' },
-          text: `Download and ${verb}`, on: { click: () => answer(true) } }),
+          on: { click: () => answer(true) } }),
         el('button', { class: 'btn-ghost rounded-lg px-4 h-9 text-sm', attrs: { type: 'button' },
           text: 'Not now', on: { click: () => answer(false) } }),
       ] }),
