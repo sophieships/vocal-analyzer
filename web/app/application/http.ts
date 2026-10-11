@@ -67,9 +67,11 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     path: string,
     name: K,
     init?: RequestInit,
+    onResponse?: (response: Response) => void,
   ): Promise<Contracts[K]> {
     const load = async (): Promise<unknown> => {
       const response = await request(path, init);
+      onResponse?.(response);
       let payload: unknown;
       try { payload = await response.json(); }
       catch { throw new ApplicationError('CONTRACT_INVALID', 'Response was not valid JSON.'); }
@@ -80,11 +82,17 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       : await load();
     return payload as Contracts[K];
   }
-  const body = (data: unknown, method: string): RequestInit => ({
+  const body = (data: unknown, method: string, headers: Record<string, string> = {}): RequestInit => ({
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(data),
   });
+  // The ETag of the last preferences this page read or wrote. A patch sends it as If-Match, so
+  // the server refuses the patch when another tab or the CLI changed the preferences since.
+  let preferencesTag: string | null = null;
+  const rememberPreferencesTag = (response: Response) => {
+    preferencesTag = response.headers.get('ETag');
+  };
   function form(settings: AnalysisSettings, file?: File): FormData {
     const data = new FormData();
     for (const [key, value] of Object.entries(validateSettings(settings)))
@@ -161,9 +169,23 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       optional: (await json('/config', 'AppConfig')).capabilities,
     }),
     getProfiles: () => json('/profiles', 'Profiles'),
-    getPreferences: () => json('/preferences', 'Preferences'),
-    patchPreferences: (patch) =>
-      json('/preferences', 'Preferences', body(validate('PreferencesPatch', patch), 'PATCH')),
+    getPreferences: () => json('/preferences', 'Preferences', undefined, rememberPreferencesTag),
+    async patchPreferences(patch) {
+      const precondition: Record<string, string> = preferencesTag ? { 'If-Match': preferencesTag } : {};
+      try {
+        return await json(
+          '/preferences',
+          'Preferences',
+          body(validate('PreferencesPatch', patch), 'PATCH', precondition),
+          rememberPreferencesTag,
+        );
+      } catch (error) {
+        // The same code the browser store raises, so callers handle one conflict.
+        if (error instanceof ApplicationError && error.code === 'preferences_conflict')
+          throw new ApplicationError('PREFERENCES_CONFLICT', error.message, error.status, error.details);
+        throw error;
+      }
+    },
     listSessions: (cursor) =>
       json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
     getSession: (id) => json('/sessions/' + segment(id), 'Session'),

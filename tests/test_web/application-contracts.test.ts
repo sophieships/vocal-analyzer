@@ -314,3 +314,44 @@ test('default transports send the stored access key on writes and explain a refu
   assert.equal(calls[0].input, '/api/v1/sessions/take%201');
   assert.deepEqual(calls[0].init, { method: 'DELETE', headers: { 'X-Vocal-Auth': 'secret' } });
 });
+
+test('HTTP preference patches carry the last ETag and a stale tab gets a conflict', async () => {
+  // One server with If-Match semantics, read and written by two tabs.
+  let stored: Record<string, unknown> = { schema_version: 2 };
+  let version = 1;
+  const preconditions: (string | null)[] = [];
+  const server: typeof fetch = async (_input, init) => {
+    if (init?.method === 'PATCH') {
+      const ifMatch = new Headers(init.headers).get('If-Match');
+      preconditions.push(ifMatch);
+      if (ifMatch !== null && ifMatch !== `"v${version}"`)
+        return Response.json(
+          { code: 'preferences_conflict', message: 'Preferences changed since this page read them.' },
+          { status: 409 },
+        );
+      const patch = JSON.parse(init.body as string);
+      stored = { ...stored, display: { ...(stored.display as object), ...patch.display } };
+      version += 1;
+    }
+    return Response.json(stored, { headers: { ETag: `"v${version}"` } });
+  };
+  const first = createHttpApplication(environment(server));
+  const second = createHttpApplication(environment(server));
+  await first.getPreferences();
+  await second.getPreferences();
+
+  await first.patchPreferences({ display: { resonance_unit: 'vtl_cm' } });
+  await assert.rejects(
+    second.patchPreferences({ display: { default_timeline_zoom: 'full' } }),
+    (error) =>
+      error instanceof ApplicationError &&
+      error.code === 'PREFERENCES_CONFLICT' &&
+      error.status === 409,
+  );
+  assert.deepEqual(stored.display, { resonance_unit: 'vtl_cm' });
+
+  await second.getPreferences();
+  await second.patchPreferences({ display: { default_timeline_zoom: 'full' } });
+  assert.deepEqual(stored.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
+  assert.deepEqual(preconditions, ['"v1"', '"v1"', '"v2"']);
+});
