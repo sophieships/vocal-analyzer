@@ -323,7 +323,14 @@ def build_schema() -> dict:
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
-            message("exercises", {"reports": array(report_ref)}),
+            message(
+                "exercises",
+                {
+                    "reports": array(report_ref),
+                    "config": {"$ref": "#/$defs/AppConfig"},
+                    "preferences": {"$ref": "#/$defs/Preferences"},
+                },
+            ),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]

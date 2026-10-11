@@ -6303,6 +6303,9 @@
         {
           "additionalProperties": false,
           "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
             "generation": {
               "minimum": 0,
               "type": "integer"
@@ -6310,6 +6313,9 @@
             "jobId": {
               "minLength": 1,
               "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
             },
             "reports": {
               "items": {
@@ -6334,7 +6340,9 @@
             "jobId",
             "generation",
             "type",
-            "reports"
+            "reports",
+            "config",
+            "preferences"
           ],
           "type": "object"
         },

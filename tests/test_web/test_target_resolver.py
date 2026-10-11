@@ -78,10 +78,17 @@ def test_browser_target_resolver_matches_python(tmp_path, monkeypatch):
     assert f"# pass {len(cases) + 1}" in completed.stdout, completed.stdout
 
 
-def test_catalog_exercises_are_the_runtime_library_without_recordings():
+def _exercises_request(reports, goal_profile="feminine_reference"):
+    config = {"goal_profile": goal_profile}
+    return json.dumps({"reports": reports, "config": config, "preferences": {}})
+
+
+@pytest.mark.parametrize("goal_profile", sorted(BUILTIN_PROFILES))
+def test_catalog_exercises_are_the_runtime_library_without_recordings(goal_profile):
     catalog = json.loads((REPO_ROOT / "web" / "app" / "application" / "catalog.json").read_text())
-    runtime_library = json.loads(_browser_entry().exercises_json(json.dumps({"reports": []})))
-    assert runtime_library == catalog["exercises"]
+    entry = _browser_entry()
+    runtime_library = json.loads(entry.exercises_json(_exercises_request([], goal_profile)))
+    assert runtime_library == catalog["exercises"][goal_profile]
 
 
 def test_exercises_from_analysis_sections_match_full_reports(
@@ -107,7 +114,7 @@ def test_exercises_from_analysis_sections_match_full_reports(
             entry.analyze_json(json.dumps(request), lambda _: None, lambda: False)
         )
         reports.append(response["report"])
-    full = json.loads(entry.exercises_json(json.dumps({"reports": reports})))
+    full = json.loads(entry.exercises_json(_exercises_request(reports)))
     projected = [{"analysis": report["analysis"]} for report in reports]
-    assert json.loads(entry.exercises_json(json.dumps({"reports": projected}))) == full
-    assert full != json.loads(entry.exercises_json(json.dumps({"reports": []})))
+    assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
+    assert full != json.loads(entry.exercises_json(_exercises_request([])))

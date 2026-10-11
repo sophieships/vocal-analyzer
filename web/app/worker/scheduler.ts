@@ -34,7 +34,7 @@ export interface AnalysisTask {
   modelProvenance?: AnalysisProvenance['models'];
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
-type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & { reports: AnalysisReport[] };
+type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -82,11 +82,11 @@ export class BrowserAnalysisRuntime {
     });
   }
 
-  exercises(reports: AnalysisReport[]): Promise<Contracts['ExerciseLibrary']> {
+  exercises(reports: AnalysisReport[], context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<Contracts['ExerciseLibrary']> {
     if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      this.queue.push({ task: { reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
+      this.queue.push({ task: { ...context, reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
       void this.pump();
     });
   }
@@ -266,7 +266,7 @@ export class BrowserAnalysisRuntime {
         ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
       } : 'report' in pending.task
           ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
-          : { ...identity, type: 'exercises', reports: pending.task.reports };
+          : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,
         manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
     } catch (error) {

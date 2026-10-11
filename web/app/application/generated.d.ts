@@ -1233,8 +1233,10 @@ export type WorkerRequest =
       version: 1;
     }
   | {
+      config: AppConfigView;
       generation: number;
       jobId: string;
+      preferences: Preferences;
       reports: AnalysisReport[];
       requestId: string;
       type: "exercises";

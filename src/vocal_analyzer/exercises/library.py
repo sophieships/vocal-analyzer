@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, VoiceGoalProfile
 from vocal_analyzer.models.results import AnalysisResult
 
 logger = logging.getLogger(__name__)
@@ -21,13 +22,9 @@ SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
 # justify training success, so the cross-estimator exercise is unscored.
 RESONANCE_TARGET_TOLERANCE_HZ: Final[float] = 600.0
 
-# Neutral reference midpoint (formant-dispersion Hz) used ONLY to pick which
-# drill a guided plan leans toward — never rendered, never scored, never a
-# pass/fail threshold. A recent resonance median below it nudges the plan toward
-# a brightness drill; above it the plan leans on the pitch glide. Deliberately
-# not a gender threshold: it selects a *suggestion*, and the user can always
-# switch to free practice or edit the plan.
-BRIGHT_LEAN_REFERENCE_HZ: Final[float] = 1250.0
+# Which way the user's goal asks a lever to move: toward a higher band, toward
+# a lower band, or nowhere (tracking only, or already inside a centred band).
+Direction: TypeAlias = Literal["raise", "lower", "neutral"]
 
 # Suggested minutes-in-seconds per stage. Distinct from an exercise's per-rep
 # ``duration_s``: this is how long the ladder suggests spending on the stage.
@@ -37,10 +34,83 @@ _PHRASE_STAGE_S: Final[float] = 120.0
 _CARRYOVER_STAGE_S: Final[float] = 120.0
 
 
+_PITCH_GLIDE_CUES: Final[dict[Direction, str]] = {
+    "raise": "Let the note float up and over — bright and light, like calling to a "
+    "friend across a small room. If it feels effortful, shrink the glide.",
+    "lower": "Let the note settle down and under — warm and unhurried, like a relaxed "
+    "'hmm' while you think something over. If it feels effortful, shrink the glide.",
+    "neutral": "Slide smoothly across your easy range — no destination, just an even "
+    "glide. If it feels effortful, shrink the glide.",
+}
+_RESONANCE_TARGET_CUES: Final[dict[Direction, str]] = {
+    "raise": "Keep the sound bright and forward — imagine the tone landing behind "
+    "your top teeth, in a smaller, sunnier space.",
+    "lower": "Let the sound open up and settle back — imagine the tone filling a "
+    "bigger, warmer room, with space behind your tongue.",
+    "neutral": "Play with the space — try a brighter vowel, then a darker one, and "
+    "listen to how the colour shifts.",
+}
+_PHRASE_READ_CUES: Final[dict[Direction, str]] = {
+    "raise": "Read it the way you'd tell a friend some good news — natural rhythm, "
+    "the brightness riding along underneath the words.",
+    "lower": "Read it the way you'd tell a friend some good news — natural rhythm, "
+    "the warmth and depth riding along underneath the words.",
+    "neutral": "Read it the way you'd tell a friend some good news — natural rhythm, "
+    "your easy voice riding along underneath the words.",
+}
+
+
+def _lever_direction(
+    goal: VoiceGoalProfile, metric: str, anchor_hz: float, *, has_history: bool
+) -> Direction:
+    """Return which way ``goal`` asks the ``metric`` lever to move from ``anchor_hz``.
+
+    A centred goal (androgynous) has no fixed direction, so it follows the user's
+    recorded anchor; with no history the anchor is a default, not the user, so the
+    direction stays neutral.
+    """
+    target = goal.target_directions.get(metric)
+    if target == "up":
+        return "raise"
+    if target == "down":
+        return "lower"
+    if target == "center" and has_history:
+        state = goal.target_state(metric, anchor_hz)
+        if state == "below":
+            return "raise"
+        if state == "above":
+            return "lower"
+    return "neutral"
+
+
+def _band_gap(goal: VoiceGoalProfile, metric: str, anchor_hz: float) -> float:
+    """Distance from ``anchor_hz`` to the goal band, as a fraction of the nearer edge."""
+    band = goal.target_bands.get(metric)
+    if band is None:
+        return 0.0
+    if anchor_hz < band.low:
+        return (band.low - anchor_hz) / band.low
+    if anchor_hz > band.high:
+        return (anchor_hz - band.high) / band.high
+    return 0.0
+
+
 def build_exercise_library(
     profile: ExerciseTargetProfile,
+    goal: VoiceGoalProfile,
 ) -> tuple[ExerciseDefinition, ...]:
-    """Return adaptive exercises materialized from a user's own history profile."""
+    """Return adaptive exercises materialized from a user's own history profile.
+
+    Targets come from the user's history; the cue wording (and the glide's
+    direction) follows which way ``goal`` asks each lever to move.
+    """
+    has_history = profile.history_count > 0
+    pitch_direction = _lever_direction(
+        goal, PITCH_METRIC, profile.pitch_anchor_hz, has_history=has_history
+    )
+    resonance_direction = _lever_direction(
+        goal, RESONANCE_METRIC, profile.resonance_anchor_hz, has_history=has_history
+    )
     anchor = profile.pitch_anchor_hz
     low = profile.pitch_low_hz
     high = profile.pitch_high_hz
@@ -79,10 +149,13 @@ def build_exercise_library(
             metric="pitch_hz",
             duration_s=8.0,
             tolerance=18.0,
-            targets=(ExerciseTargetPoint(0.0, low), ExerciseTargetPoint(8.0, high)),
+            targets=(
+                (ExerciseTargetPoint(0.0, high), ExerciseTargetPoint(8.0, low))
+                if pitch_direction == "lower"
+                else (ExerciseTargetPoint(0.0, low), ExerciseTargetPoint(8.0, high))
+            ),
             summary="Glide across your recent comfortable pitch span.",
-            cue="Let the note float up and over — bright and light, like calling to a "
-            "friend across a small room. If it feels effortful, shrink the glide.",
+            cue=_PITCH_GLIDE_CUES[pitch_direction],
         ),
         ExerciseDefinition(
             id="pitch-stair",
@@ -144,8 +217,7 @@ def build_exercise_library(
             ),
             summary="Explore live F1-F3 spacing without a score; "
             "offline baselines are not calibrated.",
-            cue="Keep the sound bright and forward — imagine the tone landing behind "
-            "your top teeth, in a smaller, sunnier space.",
+            cue=_RESONANCE_TARGET_CUES[resonance_direction],
         ),
         ExerciseDefinition(
             id="phrase-read",
@@ -161,9 +233,8 @@ def build_exercise_library(
                 ExerciseTargetPoint(6.0, anchor),
                 ExerciseTargetPoint(9.0, high),
             ),
-            summary="Read a short line aloud, keeping the same brightness you built.",
-            cue="Read it the way you'd tell a friend some good news — natural rhythm, "
-            "the brightness riding along underneath the words.",
+            summary="Read a short line aloud, carrying what you built in the drill.",
+            cue=_PHRASE_READ_CUES[resonance_direction],
         ),
         ExerciseDefinition(
             id="carryover-prompt",
@@ -228,18 +299,29 @@ class SessionPlan:
 def build_session_plan(
     profile: ExerciseTargetProfile,
     exercises: tuple[ExerciseDefinition, ...],
+    goal: VoiceGoalProfile,
 ) -> SessionPlan:
-    """Derive today's guided ladder from the user's history profile.
+    """Derive today's guided ladder from the user's history and goal profile.
 
-    Deterministic: the lean (which drill to feature) is a pure function of the
-    profile's resonance anchor, so identical history yields an identical plan.
-    The lean only *selects a suggestion* — it is never a score or a verdict.
+    Deterministic: the featured drill is the lever whose recent anchor sits
+    furthest outside the goal's band, so identical history and goal yield an
+    identical plan. With no history the drill is the scored pitch glide, since
+    the anchors are defaults rather than the user's voice. The choice only
+    *selects a suggestion* — it is never a score or a verdict.
     """
     by_id = {exercise.id: exercise for exercise in exercises}
-    # A recent resonance median below the neutral reference leans the plan
-    # toward a brightness drill; otherwise it leans on the pitch glide.
-    leans_bright = profile.resonance_anchor_hz < BRIGHT_LEAN_REFERENCE_HZ
-    drill_id = "resonance-target" if leans_bright else "pitch-glide"
+    has_history = profile.history_count > 0
+    resonance_gap = _band_gap(goal, RESONANCE_METRIC, profile.resonance_anchor_hz)
+    pitch_gap = _band_gap(goal, PITCH_METRIC, profile.pitch_anchor_hz)
+    if has_history and resonance_gap > pitch_gap:
+        lever, anchor_hz, drill_id = (
+            RESONANCE_METRIC,
+            profile.resonance_anchor_hz,
+            "resonance-target",
+        )
+    else:
+        lever, anchor_hz, drill_id = PITCH_METRIC, profile.pitch_anchor_hz, "pitch-glide"
+    direction = _lever_direction(goal, lever, anchor_hz, has_history=has_history)
 
     stage_specs = (
         ("sovte-warmup", _WARMUP_STAGE_S),
@@ -268,33 +350,61 @@ def build_session_plan(
             )
         )
 
-    if leans_bright:
-        title = "Bright & steady"
-        rationale = (
-            "Built from your recent practice — resonance has been running on the "
-            "darker side, so today leans brighter."
-            if profile.history_count
-            else "A brightness-leaning starter ladder — it will adapt as you log practice."
-        )
-    else:
-        title = "Balanced & steady"
-        rationale = (
-            "Built from your recent practice — pitch and resonance are tracking "
-            "together, so today keeps the two balanced."
-            if profile.history_count
-            else "A balanced starter ladder — it will adapt as you log practice."
-        )
-    plan_id = "guided-bright" if leans_bright else "guided-balanced"
+    plan_id, title, rationale = _plan_story(lever, direction, goal, has_history=has_history)
     return SessionPlan(plan_id=plan_id, title=title, rationale=rationale, stages=tuple(stages))
 
 
-def present_exercise_library(results: Iterable[AnalysisResult]) -> dict[str, object]:
-    """Materialize the public exercise library from explicit saved analysis history."""
+def _plan_story(
+    lever: str, direction: Direction, goal: VoiceGoalProfile, *, has_history: bool
+) -> tuple[str, str, str]:
+    """Return the plan id, title and rationale for the featured lever and direction."""
+    if direction == "neutral":
+        return (
+            "guided-balanced",
+            "Balanced & steady",
+            "Built from your recent practice — a balanced ladder with no direction "
+            "to push, so pitch and resonance can move freely."
+            if has_history
+            else "A balanced starter ladder — it will adapt as you log practice.",
+        )
+    band = goal.display_name.lower()
+    if lever == RESONANCE_METRIC:
+        plan_id, title, aim = (
+            ("guided-bright", "Bright & steady", "today leans brighter")
+            if direction == "raise"
+            else ("guided-warm", "Warm & steady", "today leans warmer and darker")
+        )
+        return (
+            plan_id,
+            title,
+            f"Built from your recent practice — resonance is furthest from your {band} "
+            f"band, so {aim}.",
+        )
+    plan_id, title, aim = (
+        ("guided-lift", "Lift & steady", "lifting pitch")
+        if direction == "raise"
+        else ("guided-settle", "Settle & steady", "settling pitch lower")
+    )
+    return (
+        plan_id,
+        title,
+        f"Built from your recent practice — pitch is furthest from your {band} band, "
+        f"so today works on {aim}."
+        if has_history
+        else f"A starter ladder that works on {aim} toward your {band} band — it will "
+        "adapt as you log practice.",
+    )
+
+
+def present_exercise_library(
+    results: Iterable[AnalysisResult], goal: VoiceGoalProfile
+) -> dict[str, object]:
+    """Materialize the public exercise library from saved history and the goal profile."""
     profile = derive_exercise_target_profile(results)
-    exercises = build_exercise_library(profile)
+    exercises = build_exercise_library(profile, goal)
     return {
         "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,
         "profile": profile.to_dict(),
         "items": [exercise.to_dict() for exercise in exercises],
-        "session_plan": build_session_plan(profile, exercises).to_dict(),
+        "session_plan": build_session_plan(profile, exercises, goal).to_dict(),
     }

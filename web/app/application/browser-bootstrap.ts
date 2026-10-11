@@ -167,7 +167,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       deleteReference: name => history.deleteReference(name),
       similarityTrajectory: async reference => history.trajectory((await store.listSessions()).map(session => session.id), reference),
     },
-    exercises: reports => withRuntime(runtime => runtime.exercises(reports)),
+    exercises: (reports, context) => withRuntime(runtime => runtime.exercises(reports, context)),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
     device: createDeviceOperations({store, packages, release, takes: createTakeRecovery(takes, finalize), watchRuntimeDownload: listener => {

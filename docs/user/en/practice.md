@@ -28,7 +28,7 @@ Choose **Free practice** or an exercise at the top of the page, press **Start**,
 
 The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. Until you have analyzed recordings, the exercises start from fixed values. Each exercise's target line lasts 8–10 seconds and repeats while you keep going.
 
-The **Focus** card under the exercise gives a cue for how to do it. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
+The **Focus** card under the exercise gives a cue for how to do it. For **Pitch Glide**, **Resonance Target** and **Phrase — read a line**, the cue follows your base profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile it points toward the band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch Glide** runs from high to low. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
 
 **Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. Moments without voice, and moments where the pitch is uncertain, are not counted. For the scored drills and **Phrase — read a line**, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
 
@@ -36,7 +36,7 @@ The **Focus** card under the exercise gives a cue for how to do it. **Phrase —
 
 ## Today's session
 
-Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is **Resonance Target** when the formant dispersion of your recent recordings is below 1250 Hz, and **Pitch Glide** otherwise.
+Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
 
 Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The arrows go back to an earlier stage, and **exit to free practice** leaves the plan; choosing another exercise leaves it too. The plan's progress is not kept after you leave the page.
 

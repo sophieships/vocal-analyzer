@@ -66,18 +66,21 @@ test('serializes analyses and transfers disposable bytes while preserving source
   runtime.dispose();
 });
 
-test('the exercises request sends only saved reports and accepts only an exercises result', async () => {
+test('the exercises request sends saved reports with the goal context and accepts only an exercises result', async () => {
   const { runtime, workers } = setup();
-  const library = catalog.exercises;
-  const built = runtime.exercises([report as never]);
+  const library = catalog.exercises.masculine_reference;
+  const { config, preferences } = task('library');
+  const context = { config: { ...config, goal_profile: 'masculine_reference' }, preferences };
+  const built = runtime.exercises([report as never], context);
   await flush();
   const { request } = workers[0].messages[0];
   assert.equal(request.type, 'exercises');
   assert.deepEqual(request.reports, [report]);
-  assert.ok(!('config' in request) && !('preferences' in request));
+  assert.equal(request.config.goal_profile, 'masculine_reference');
+  assert.deepEqual(request.preferences, preferences);
   workers[0].event({ type: 'exercises-result', result: library, heapBytes });
   assert.deepEqual(await built, library);
-  const mismatched = runtime.exercises([report as never]);
+  const mismatched = runtime.exercises([report as never], context);
   await flush();
   workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
   await assert.rejects(mismatched, { code: 'CONTRACT_INVALID' });
