@@ -1,0 +1,23 @@
+{
+  "_comment": "A Customize layout save the server refuses shows the server's reason on the page and keeps the edit open.",
+  "view": "home",
+  "steps": [
+    {
+      "routes": [
+        {
+          "method": "PATCH",
+          "url": "/api/v1/preferences$",
+          "status": 422,
+          "body": { "code": "invalid_layout", "message": "Layout names an unknown block." }
+        }
+      ]
+    },
+    { "click": "#header-customize-btn" },
+    { "waitMs": 50 },
+    { "click": "#header-customize-btn" },
+    { "waitMs": 50 }
+  ],
+  "expectConsole": [
+    "Customize: layout save failed"
+  ]
+}
