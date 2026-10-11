@@ -1309,6 +1309,7 @@ function chooseGoal(profileKey: string) {
     state.goalProfile = cfg.goal_profile;
     state.goalProfileChosen = cfg.goal_profile_chosen;
     updateProvenance();
+    loadExercises(true);
     // The targets come from the profile just saved; reveal once they load.
     return loadTarget().then(function () {
       if (isActive()) showLoader(false);
@@ -2602,16 +2603,25 @@ function loadTarget() {
   });
 }
 
-function loadExercises() {
-  // One success fills the select for good; a failure clears the in-flight
+// Numbers each exercise-list request so a reload drops the reply of the one it replaced.
+var exercisesRequest = 0;
+
+// `reload` refetches a list already loaded or in flight: the plan and cues
+// follow the goal profile, so a goal chosen in-page needs the new list.
+function loadExercises(reload?: boolean) {
+  // A success fills the select until a reload replaces it; a failure clears the in-flight
   // guard so the next visit retries — a single bad response must not lock
   // the surface into free-practice-only for the rest of the page's life.
-  if (state.exercisesLoaded || state.exercisesLoading) return;
+  if (!reload && (state.exercisesLoaded || state.exercisesLoading)) return;
   state.exercisesLoading = true;
+  var request = ++exercisesRequest;
   // With saved recordings on a device without the runtime, the list needs
   // the runtime download, so opening Practice asks first.
   application.getExercises(function () { return confirmPracticeDownload("practice"); }).then(function (data) {
+    if (request !== exercisesRequest) return;
     state.exercisesLoaded = true;
+    state.exercisesById = {};
+    while (ui.exerciseSelect.options.length > 1) ui.exerciseSelect.remove(1);
     (data && data.items ? data.items : []).forEach(function (ex) {
       state.exercisesById[ex.id] = ex;
       ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
@@ -2629,6 +2639,8 @@ function loadExercises() {
       console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
     }
   }).catch(function (err) {
+    if (request !== exercisesRequest) return;
+    state.exercisesLoaded = false;
     state.exercisesLoading = false;
     console.warn("Practice exercise list failed; free practice only until it loads.", err);
   });
