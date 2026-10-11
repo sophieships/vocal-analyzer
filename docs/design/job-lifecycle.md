@@ -30,7 +30,10 @@ Startup reconciliation errors abandoned active jobs; subsequent submission
 advances the persisted attempt. Held jobs are the exception: an error status
 would leave the WAV with no route that removes it, so the watchdog deletes a job
 that has been held for 30 minutes (`WATCHDOG_TIMEOUT_SECONDS`) together with its
-audio, and startup reconciliation deletes every held job. Both deletes apply
+audio, and startup reconciliation deletes every held job. The watchdog sweep runs
+when a job or session API route is called, at most once every
+`WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS` (30 s), so a held job outlives the 30
+minutes until the next sweep. Both deletes apply
 only while the row is still held, so a Save that has just queued the job keeps
 its audio. The realtime side of held takes is in
 [the realtime API](../api/realtime.md#held-takes). A worker that later returns cannot overwrite a

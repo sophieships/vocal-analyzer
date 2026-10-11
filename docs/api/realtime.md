@@ -84,8 +84,11 @@ any `mode` other than `"hold"`, keeps the default: analysis is queued on stop.
 The client decides what happens to a held job. `POST /api/v1/jobs/{job_id}/analyze`
 queues its analysis (Save); `DELETE /api/v1/sessions/{job_id}` deletes it and its
 audio (Discard). Held jobs do not appear in the session list. A held job left
-without a decision for 30 minutes is deleted with its audio, and every held job is
-deleted when the server restarts ([job lifecycle](../design/job-lifecycle.md)).
+without a decision is deleted with its audio by the first watchdog sweep after 30
+minutes. The sweep runs when a job or session API route is called, at most once
+every 30 seconds, so with no API traffic the held WAV stays on disk until the next
+request. Every held job is deleted when the server restarts
+([job lifecycle](../design/job-lifecycle.md)).
 
 ### Binary PCM
 
@@ -102,7 +105,8 @@ preview; the final WAV recorder preserves the configured channel count.
 
 `stop` drains queued preview work, writes the recorded PCM to a WAV file, creates
 a normal analysis job, and returns a `job_id`. Clients should then follow the
-existing job status and SSE routes used by regular uploads.
+job status and SSE routes (`GET /api/v1/jobs/{job_id}` and
+`GET /api/v1/jobs/{job_id}/events`) used by regular uploads.
 
 ### `discard`
 
