@@ -89,10 +89,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   });
   // The ETag of the last preferences this page read or wrote. A patch sends it as If-Match, so
   // the server refuses the patch when another tab or the CLI changed the preferences since.
+  // `preferencesWrites` counts successful patches: a read issued before the latest one may
+  // answer after it with the older tag, so its tag is not kept.
   let preferencesTag: string | null = null;
-  const rememberPreferencesTag = (response: Response) => {
-    preferencesTag = response.headers.get('ETag');
-  };
+  let preferencesWrites = 0;
   function form(settings: AnalysisSettings, file?: File): FormData {
     const data = new FormData();
     for (const [key, value] of Object.entries(validateSettings(settings)))
@@ -169,7 +169,12 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       optional: (await json('/config', 'AppConfig')).capabilities,
     }),
     getProfiles: () => json('/profiles', 'Profiles'),
-    getPreferences: () => json('/preferences', 'Preferences', undefined, rememberPreferencesTag),
+    getPreferences() {
+      const writesAtRequest = preferencesWrites;
+      return json('/preferences', 'Preferences', undefined, (response) => {
+        if (preferencesWrites === writesAtRequest) preferencesTag = response.headers.get('ETag');
+      });
+    },
     async patchPreferences(patch) {
       const precondition: Record<string, string> = preferencesTag ? { 'If-Match': preferencesTag } : {};
       try {
@@ -177,7 +182,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           '/preferences',
           'Preferences',
           body(validate('PreferencesPatch', patch), 'PATCH', precondition),
-          rememberPreferencesTag,
+          (response) => {
+            preferencesWrites += 1;
+            preferencesTag = response.headers.get('ETag');
+          },
         );
       } catch (error) {
         // The same code the browser store raises, so callers handle one conflict.

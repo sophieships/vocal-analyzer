@@ -355,3 +355,29 @@ test('HTTP preference patches carry the last ETag and a stale tab gets a conflic
   assert.deepEqual(stored.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
   assert.deepEqual(preconditions, ['"v1"', '"v1"', '"v2"']);
 });
+
+test('a preferences read that answers after a patch does not replace the patch ETag', async () => {
+  const preconditions: (string | null)[] = [];
+  let releaseRead: () => void = () => {};
+  const readHeld = new Promise<void>((resolve) => { releaseRead = resolve; });
+  let reads = 0;
+  const server: typeof fetch = async (_input, init) => {
+    if (init?.method === 'PATCH') {
+      preconditions.push(new Headers(init.headers).get('If-Match'));
+      return Response.json({ schema_version: 2 }, { headers: { ETag: `"v${preconditions.length + 1}"` } });
+    }
+    reads += 1;
+    if (reads === 2) await readHeld;
+    return Response.json({ schema_version: 2 }, { headers: { ETag: '"v1"' } });
+  };
+  const tab = createHttpApplication(environment(server));
+  await tab.getPreferences();
+
+  const slowRead = tab.getPreferences();
+  await tab.patchPreferences({ display: { resonance_unit: 'vtl_cm' } });
+  releaseRead();
+  await slowRead;
+  await tab.patchPreferences({ display: { default_timeline_zoom: 'full' } });
+
+  assert.deepEqual(preconditions, ['"v1"', '"v2"']);
+});
