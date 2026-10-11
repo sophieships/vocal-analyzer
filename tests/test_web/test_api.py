@@ -4896,7 +4896,7 @@ def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypat
     try:
         resp = client.post(
             "/api/v1/practice-records",
-            json={"duration_seconds": 60.0, "percent_in_target": 50.0},
+            json={"duration_seconds": 60.0},
         )
     finally:
         path.chmod(0o644)
@@ -4917,7 +4917,7 @@ def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_pat
 
     resp = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 60.0, "percent_in_target": 50.0},
+        json={"duration_seconds": 60.0},
     )
     assert resp.status_code == 201
     assert [item["id"] for item in client.get("/api/v1/practice-records").json()["items"]] == [
