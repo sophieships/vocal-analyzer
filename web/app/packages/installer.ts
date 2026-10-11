@@ -1,7 +1,7 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
 import { holdLock } from '../web-locks';
 import {
-  fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, sha256Hex, verifyAsset,
+  fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, parseRuntimeManifest, sha256Hex, verifyAsset,
   type Asset, type PackageManifest,
 } from './manifest';
 
@@ -108,6 +108,22 @@ export class PackageInstaller {
 
   private lockName(id: string): string { return `vocal-package:${id}`; }
 
+  /** Where a finished installation stores its manifest. The manifest is written last. */
+  private manifestUrl(id: string): string { return new URL('manifest.json', packageBase(id, this.environment.origin)).href; }
+
+  /**
+   * Where an unfinished download stores the manifest it is downloading. A query keeps the key
+   * apart from asset paths, which cannot contain '?'.
+   */
+  private partialManifestUrl(id: string): string { return `${this.manifestUrl(id)}?installing`; }
+
+  /** The identities of every package cache, finished or not. */
+  private async storedIds(): Promise<string[]> {
+    return (await this.environment.caches.keys())
+      .filter(name => name.startsWith(PACKAGE_CACHE_PREFIX))
+      .map(name => decodeURIComponent(name.slice(PACKAGE_CACHE_PREFIX.length)));
+  }
+
   private forget(id: string): void {
     this.changes += 1;
     this.verified.delete(id);
@@ -151,7 +167,7 @@ export class PackageInstaller {
     const name = packageCache(id);
     if (!(await this.environment.caches.has(name))) return null;
     const cache = await this.environment.caches.open(name);
-    const manifestUrl = new URL('manifest.json', packageBase(id, this.environment.origin)).href;
+    const manifestUrl = this.manifestUrl(id);
     const response = await cache.match(manifestUrl);
     if (!response) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -173,10 +189,9 @@ export class PackageInstaller {
   /** Every package with a finished installation, or the damage that makes it unusable. */
   async list(): Promise<(InstalledPackage | PackageDamagedError)[]> {
     const results: (InstalledPackage | PackageDamagedError)[] = [];
-    for (const name of await this.environment.caches.keys()) {
-      if (!name.startsWith(PACKAGE_CACHE_PREFIX)) continue;
+    for (const id of await this.storedIds()) {
       try {
-        const installed = await this.status(decodeURIComponent(name.slice(PACKAGE_CACHE_PREFIX.length)));
+        const installed = await this.status(id);
         if (installed) results.push(installed);
       } catch (error) {
         if (!(error instanceof PackageDamagedError)) throw error;
@@ -215,12 +230,15 @@ export class PackageInstaller {
 
   /**
    * The bytes that `install` with the same arguments would download: 0 when the package is
-   * installed, otherwise the size of its assets, read from its manifest. Downloads only the manifest.
+   * installed, otherwise the size of the assets that an unfinished download of the same manifest
+   * has not stored. Downloads only the manifest.
    */
   async downloadSize(manifestUrl: string, options: Pick<InstallOptions, 'packageId' | 'expectedManifestSha256' | 'signal'> = {}): Promise<number> {
     if (await this.installedMatch(options)) return 0;
-    const { manifest } = await this.fetchManifest(new URL(manifestUrl, this.environment.origin).href, options);
-    return sizeOf(packageAssets(manifest));
+    const { manifestBytes, manifest } = await this.fetchManifest(new URL(manifestUrl, this.environment.origin).href, options);
+    const id = packageId(manifest);
+    const partial = await this.resumable(id, manifestBytes);
+    return sizeOf(partial ? await this.missingAssets(id, partial, packageAssets(manifest)) : packageAssets(manifest));
   }
 
   async install(manifestUrl: string, options: InstallOptions = {}): Promise<InstalledPackage> {
@@ -262,13 +280,17 @@ export class PackageInstaller {
       const existing = await reuse();
       if (existing) return existing;
       const name = packageCache(id);
-      await this.environment.caches.delete(name);
+      const local = this.manifestUrl(id);
+      const partial = this.partialManifestUrl(id);
+      if (!(await this.resumable(id, manifestBytes))) await this.environment.caches.delete(name);
       try {
-        const estimate = await this.environment.estimate();
-        if (estimate.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < totalBytes) throw new DOMException('Not enough browser storage for this package', 'QuotaExceededError');
         const cache = await this.environment.caches.open(name);
-        const local = new URL('manifest.json', packageBase(id, this.environment.origin)).href;
-        for (const asset of assets) {
+        await cache.put(partial, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
+        const missing = await this.missingAssets(id, cache, assets);
+        receivedBytes = totalBytes - sizeOf(missing);
+        const estimate = await this.environment.estimate();
+        if (estimate.quota !== undefined && estimate.usage !== undefined && estimate.quota - estimate.usage < sizeOf(missing)) throw new DOMException('Not enough browser storage for this package', 'QuotaExceededError');
+        for (const asset of missing) {
           options.signal?.throwIfAborted();
           publish('downloading', { asset: asset.path });
           const data = await fetchVerifiedAsset(remote, asset, { signal: options.signal,
@@ -280,6 +302,7 @@ export class PackageInstaller {
         }
         options.signal?.throwIfAborted();
         await cache.put(local, new Response(manifestBytes, { headers: { 'Content-Type': 'application/json' } }));
+        await cache.delete(partial);
         const installed = { id, manifestUrl: local, manifest, manifestSha256: await sha256Hex(manifestBytes) };
         // Every asset was verified before it was stored.
         this.changed(id);
@@ -287,12 +310,59 @@ export class PackageInstaller {
         publish('installed');
         return installed;
       } catch (error) {
-        await this.environment.caches.delete(name);
+        // A failed download keeps the verified assets for a retry; a cancel or a full storage
+        // quota gives the space back.
+        const cancelled = options.signal?.aborted ?? false;
+        if (cancelled || (error instanceof DOMException && error.name === 'QuotaExceededError')) await this.environment.caches.delete(name);
         this.changed(id);
-        publish(options.signal?.aborted ? 'cancelled' : 'failed', { error: String(error) });
+        publish(cancelled ? 'cancelled' : 'failed', { error: String(error) });
         throw error;
       }
     });
+  }
+
+  /**
+   * The package cache when it holds an unfinished download of these manifest bytes, otherwise
+   * null. A finished installation reaches `install`'s download only when it is damaged or has
+   * another manifest, so it is never resumed.
+   */
+  private async resumable(id: string, manifestBytes: Uint8Array): Promise<Cache | null> {
+    const name = packageCache(id);
+    if (!(await this.environment.caches.has(name))) return null;
+    const cache = await this.environment.caches.open(name);
+    if (await cache.match(this.manifestUrl(id))) return null;
+    const stored = await cache.match(this.partialManifestUrl(id));
+    return stored !== undefined && sameBytes(new Uint8Array(await stored.arrayBuffer()), manifestBytes) ? cache : null;
+  }
+
+  /** The assets that `cache` holds no verified copy of. */
+  private async missingAssets(id: string, cache: Cache, assets: Asset[]): Promise<Asset[]> {
+    const missing: Asset[] = [];
+    for (const asset of assets) {
+      const stored = await cache.match(new URL(asset.path, this.manifestUrl(id)));
+      const intact = stored !== undefined && await verifyAsset(new Uint8Array(await stored.arrayBuffer()), asset).then(() => true, () => false);
+      if (!intact) missing.push(asset);
+    }
+    return missing;
+  }
+
+  /** Acoustic runtimes whose download failed or is still running. */
+  private async unfinishedRuntimes(): Promise<string[]> {
+    const ids: string[] = [];
+    for (const id of await this.storedIds()) {
+      const cache = await this.environment.caches.open(packageCache(id));
+      if (await cache.match(this.manifestUrl(id))) continue;
+      const stored = await cache.match(this.partialManifestUrl(id));
+      if (!stored) continue;
+      try {
+        parseRuntimeManifest(JSON.parse(await stored.text()));
+      } catch {
+        // Not a runtime: a model package's download, or a manifest copy that storage damaged.
+        continue;
+      }
+      ids.push(id);
+    }
+    return ids;
   }
 
   async acquire(id: string): Promise<PackageLease> {
@@ -320,16 +390,23 @@ export class PackageInstaller {
   }
 
   /**
-   * Removes every installed acoustic runtime except `keep`. A runtime that a lease or an
-   * installation holds is kept for a later call. Returns the removed identities.
+   * Removes every acoustic runtime except `keep`: finished installations, and downloads that
+   * failed and would otherwise stay in storage once a release names another runtime. A runtime
+   * that a lease or a running installation holds is kept for a later call. Returns the removed
+   * identities.
    */
   async removeUnusedRuntimes(keep: string): Promise<string[]> {
-    const removed: string[] = [];
+    const unused: string[] = [];
     for (const entry of await this.list()) {
-      if (entry.id === keep || entry instanceof PackageDamagedError || !('runtime_id' in entry.manifest)) continue;
+      if (!(entry instanceof PackageDamagedError) && 'runtime_id' in entry.manifest) unused.push(entry.id);
+    }
+    unused.push(...await this.unfinishedRuntimes());
+    const removed: string[] = [];
+    for (const id of unused) {
+      if (id === keep) continue;
       try {
-        await this.remove(entry.id);
-        removed.push(entry.id);
+        await this.remove(id);
+        removed.push(id);
       } catch (error) {
         if (!(error instanceof PackageInUseError)) throw error;
       }

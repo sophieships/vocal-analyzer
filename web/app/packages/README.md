@@ -2,8 +2,9 @@
 
 `PackageInstaller` verifies each declared asset before writing the final manifest
 marker. Downloads use one asset buffer at a time; progress reports downloaded
-bytes. Cancellation, quota failures and invalid hashes discard the incomplete
-version. `status` checks cached content again: it returns null for a package that is
+bytes. Cancellation and quota failures discard the incomplete version. Any other
+failure keeps the assets already verified, and the next `install` of the same manifest
+downloads only the rest; `downloadSize` reports that remainder. `status` checks cached content again: it returns null for a package that is
 absent or never finished installing, and throws `PackageDamagedError` for a finished
 installation that no longer verifies; `install` repairs both. A page hashes a package's
 assets once for each stored manifest; later `status` and `acquire` calls compare the stored
@@ -21,7 +22,7 @@ practice projection, a live capture, a speaker inference) and release it when th
 operation ends; a worker keeps the runtime it has already loaded. Shared Web Locks
 allow reads across tabs and prevent removal while an operation uses the version.
 When the application first uses its release's runtime, `removeUnusedRuntimes` removes
-every other installed runtime that no lease holds. Install a newer package alongside the previous
+every other runtime that no lease or running download holds, including failed downloads. Install a newer package alongside the previous
 one, then choose its manifest at the next worker/job boundary. Release the old
 lease after termination. Reload closes workers and cancels their unfinished work;
 previously saved sessions survive.

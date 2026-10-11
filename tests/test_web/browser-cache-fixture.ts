@@ -11,6 +11,7 @@ export function memoryCacheStorage(): CacheStorage {
       return {
         put: async (input: RequestInfo | URL, response: Response) => { entries.set(key(input), response.clone()); },
         match: async (input: RequestInfo | URL) => entries.get(key(input))?.clone(),
+        delete: async (input: RequestInfo | URL) => entries.delete(key(input)),
       };
     },
   } as unknown as CacheStorage;
