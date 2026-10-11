@@ -33,6 +33,12 @@
   --f1: #5aa0e6; /* formant track colours (timeline / vowel space) */
   --f2: #f2b33d;
   --f3: #e8675f;
+  /* Gender-classification text (benchmark tables). On --ink / --raise:
+     masculine 5.7:1 / 5.3:1, androgynous 10.9:1 / 10.2:1, feminine
+     5.7:1 / 5.3:1. */
+  --class-masculine: #4a90d9;
+  --class-androgynous: #e6c04a;
+  --class-feminine: #e0609a;
   --glow: rgba(242, 179, 61, 0.1);
   --grain: 0.045;
   --vignette: rgba(0, 0, 0, 0.35);
@@ -60,6 +66,11 @@
   --f1: #3c73bd;
   --f2: #b07614;
   --f3: #c5524a;
+  /* Same hues, darkened for paper. On --ink / --raise: masculine
+     4.7:1 / 5.0:1, androgynous 5.1:1 / 5.5:1, feminine 5.3:1 / 5.6:1. */
+  --class-masculine: #2f6db3;
+  --class-androgynous: #7f6200;
+  --class-feminine: #b0336d;
   --glow: rgba(224, 165, 46, 0.12);
   --grain: 0.05;
   --vignette: rgba(120, 110, 90, 0.05);

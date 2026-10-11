@@ -34,6 +34,9 @@ summarised in `AGENTS.md` and specced in `presentation-policy.md`.
 - **Signal:** `--amber-fill` / `--amber-ink` / `--amber-deep` (primary action),
   `--mint*` (on-target), `--rust` (off / error), `--azure`.
 - **Formant tracks:** `--f1` / `--f2` / `--f3` (timeline + vowel space).
+- **Gender classification:** `--class-masculine` / `--class-androgynous` /
+  `--class-feminine` (classification text; AA on `--ink` and `--raise` in both
+  themes).
 - **Atmosphere:** `--glow`, `--grain`, `--vignette`.
 
 Use tokens via `var(--…)` (or the Tailwind utilities that map to them); don't
