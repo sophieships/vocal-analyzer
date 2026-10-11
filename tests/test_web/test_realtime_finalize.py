@@ -263,7 +263,8 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
-    """An idle timeout keeps the recording when it is long enough to analyze."""
+    """An idle timeout keeps the recording when it is long enough to analyze,
+    and a start message that arrives after the idle interval still starts."""
     store = JobStore(tmp_path / "jobs")
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
     monkeypatch.setattr(
@@ -279,6 +280,7 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
         TestClient(create_app()) as client,
         client.websocket_connect("/api/v1/realtime/ws") as websocket,
     ):
+        time.sleep(0.2)
         websocket.send_json(
             {
                 "type": "start",
@@ -288,8 +290,10 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
                 ).to_dict(),
             }
         )
-        assert websocket.receive_json()["type"] == "started"
+        # Queue the audio behind the start message so the short idle interval
+        # cannot elapse between `started` and the first frame.
         websocket.send_bytes(fixture.samples.astype("<f4").tobytes())
+        assert websocket.receive_json()["type"] == "started"
         stopped = _receive_until(websocket, "stopped")
 
     assert stopped["reason"] == "idle_timeout"
