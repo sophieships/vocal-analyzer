@@ -26,6 +26,9 @@ vowel regions, charts, settings and method provenance.
   written from it;
 - generated 80–350 Hz vowels, stereo 44.1 kHz and 48 kHz audio, noise,
   alternating voicing and clipping;
+- the speech recording repeated with 0.5 s silent gaps to 60 s and to 120 s, the
+  browser's analysis cap (`ANALYSIS_MAX_SECONDS` in
+  `web/app/application/audio-length.ts`);
 - a 0.25 s recording and silence, which the entry point must reject with
   `INVALID_AUDIO`;
 - speech with fixed pitch range, fixed formant ceiling, whole-recording and
@@ -37,6 +40,29 @@ analysis of the speech recording must reproduce its timeline in the same
 interpreter. Six binding probes (`web/browser-runtime/operations.py`) cover array
 ownership, stereo/resampling, direct and command dispatch,
 CPPS/spectrum/perturbation, WAV/AIFF/FLAC roundtrips, and exception recovery.
+
+## Track tolerances
+
+`compare.py` compares every frame of the four timeline tracks. A track fails when its
+frame counts differ, when a value is missing (`null`) in one run and present in the
+other, or when a frame exceeds `TRACK_TOLERANCES`:
+
+| Track | Columns | Timestamp | Each value |
+|---|---|---|---|
+| `pitch_contour` | time, F0 Hz | within 1e-9 s | within 1e-9 relative |
+| `formant_tracks` | time, F1, F2, F3 Hz | within 1e-9 s | within 1e-9 relative |
+| `intensity_contour` | time, dB | within 1e-9 s | within 1e-9 relative |
+| `waveform_samples` | peak amplitude | none | within 1e-9 relative |
+
+A relative tolerance allows a difference of 1e-9 times the larger of the two values.
+Voicing is the pattern of `null` F0 frames and `null` formant frames, so it must match
+exactly. The basis is the Chromium artifact of workflow run 38124711724 (commit
+`f76628fe`, x86_64 native oracle): on all 20 completed fixtures every track's largest
+timestamp and value difference was 0. 1e-9 admits last-bit floating-point differences
+and nothing larger. The arm64
+discrepancy described below (#595, #616) is not part of this basis: the gate fails any
+run whose native oracle is not the declared x86_64 reference, whatever its track
+differences.
 
 ## Recorded evidence
 
@@ -97,11 +123,12 @@ differences revealed macOS logical/resolved path aliases escaping compiler path
 normalization; the recipe now maps both aliases. Byte identity must be checked on
 corrected builds before claiming reproducible binary outputs.
 
-Physical-device coverage, longer recordings, interruption,
+Physical-device coverage, interruption,
 cancellation, storage, offline installation and optional inference extend this
 proof as their owning product issues land. The comparator rejects mismatched
-versions, aggregate regressions, structural/missingness differences, and changed
-displayed metrics, evidence, warnings, summaries, settings or method versions. It
+versions, aggregate regressions, structural/missingness differences, frame timestamps
+and track values outside the track tolerances, and changed displayed metrics,
+evidence, warnings, summaries, settings or method versions. It
 also rejects a native oracle that does not run on the reference architecture declared
 in `web/browser-runtime/runtime.lock.json`, so a comparison run on an arm64 Mac
 records its deltas but fails, and it rejects a runtime whose `application.zip` was
@@ -110,5 +137,6 @@ to tracked files. Its output's `gate` object records the result, the failures, t
 commit, the runtime (`runtime_id`, the SHA-256 of the runtime's `manifest.json` that
 names it in a Pages release, and the `application.zip` hash), the oracle's
 architecture and versions, and the browser's name, version and host architecture.
-`matrix.json` records each engine's gate and whether all passed. Raw-track deltas remain
-visible evidence for the scientific release gate.
+`matrix.json` records each engine's gate and whether all passed. Each fixture's
+`tracks` entry records the largest timestamp and value differences and the number of
+frames outside tolerance.

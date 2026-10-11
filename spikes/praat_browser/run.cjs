@@ -10,7 +10,7 @@ if (!rootArgument || !outputArgument || !browserArgument) {
 const root = path.resolve(rootArgument);
 const output = path.resolve(outputArgument);
 const engineName = ['chromium', 'firefox', 'webkit'].includes(browserArgument) ? browserArgument : 'chromium';
-const timeout = Number(process.env.PRAAT_PROBE_TIMEOUT_MS || 180000);
+const timeout = Number(process.env.PRAAT_PROBE_TIMEOUT_MS || 900000);
 if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new Error('PRAAT_PROBE_TIMEOUT_MS must be a positive integer');
 // The harness plays no audio; the browsers are muted so no run can use the speakers.
 // Playwright's WebKit has no mute option.
