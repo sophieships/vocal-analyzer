@@ -1,10 +1,16 @@
-"""Tests for engine.quality (SNR estimator)."""
+"""Tests for engine.quality (SNR and clipping estimators)."""
 
 from __future__ import annotations
 
+import wave
+from pathlib import Path
+
 import numpy as np
 import parselmouth
+import pytest
 
+from vocal_analyzer.engine.analyzer import analyze_file
+from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.quality import (
     CLIPPING_WARNING_FRACTION,
     SNR_WARNING_THRESHOLD_DB,
@@ -31,6 +37,65 @@ def test_estimate_clipping_fraction_ignores_isolated_full_scale_crests() -> None
     fraction = estimate_clipping_fraction(_make_sound(samples))
 
     assert fraction == 0.0
+
+
+_PCM_RATE_HZ = 16_000
+
+
+def _write_pcm16(path: Path, samples: np.ndarray) -> Path:
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(_PCM_RATE_HZ)
+        handle.writeframes(samples.astype("<i2").tobytes())
+    return path
+
+
+def _sine_200hz(seconds: float = 2.0) -> np.ndarray:
+    # 200 Hz at 16 kHz is 80 samples per cycle, so sample k of each cycle sits at k * 4.5 degrees.
+    t = np.arange(int(_PCM_RATE_HZ * seconds)) / _PCM_RATE_HZ
+    return np.sin(2 * np.pi * 200 * t)
+
+
+def _positive_clipped_pcm16() -> np.ndarray:
+    """0.9 sin + 0.4 clips at +32767 wherever sin >= 2/3: cycle samples 10-30 (45-135 degrees),
+    21 of every 80. Samples 60 and 61 (the trough near -0.5) are then forced to -32768."""
+    pcm = np.clip(np.round((0.9 * _sine_200hz() + 0.4) * 32767), -32768, 32767).astype(np.int16)
+    pcm[60:62] = -32768
+    return pcm
+
+
+def test_estimate_clipping_fraction_counts_positive_rail_when_negative_rail_is_full_scale(
+    tmp_path: Path,
+) -> None:
+    pcm = _positive_clipped_pcm16()
+
+    fraction = estimate_clipping_fraction(load_audio(_write_pcm16(tmp_path / "clip.wav", pcm)))
+
+    # 8,400 samples on +32767 plus 2 on -32768, out of 32,000.
+    assert fraction == pytest.approx(8402 / 32000, abs=1e-6)
+
+
+def test_estimate_clipping_fraction_counts_both_rails_of_symmetric_clipping(
+    tmp_path: Path,
+) -> None:
+    # 1.5 sin clips wherever |sin| >= 2/3: cycle samples 10-30 on +32767 and 50-70 on -32768.
+    pcm = np.clip(np.round(1.5 * _sine_200hz() * 32768), -32768, 32767).astype(np.int16)
+
+    fraction = estimate_clipping_fraction(load_audio(_write_pcm16(tmp_path / "clip.wav", pcm)))
+
+    # 8,400 samples on each rail, out of 32,000.
+    assert fraction == pytest.approx(16800 / 32000, abs=1e-6)
+
+
+def test_analyze_file_warns_when_16_bit_recording_clips_on_positive_rail(
+    tmp_path: Path,
+) -> None:
+    result = analyze_file(_write_pcm16(tmp_path / "clip.wav", _positive_clipped_pcm16()))
+
+    assert any(
+        warning.startswith("Recording appears clipped") for warning in result.measurement_warnings
+    )
 
 
 def _voiced_times_for_range(start_s: float, end_s: float, step_s: float = 0.01) -> np.ndarray:
