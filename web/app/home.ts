@@ -1363,7 +1363,7 @@ function renderMonthStats(block: D.Block, ctx: HomeContext) {
       el("p", { class: "kicker mb-4", text: "This month" }),
       el("div", { class: "grid grid-cols-3 gap-3 text-center max-w-[22rem]", children: [
         monthStatCell(String(stats.sessions), "sessions"),
-        monthStatCell(String(stats.streakDays), "day streak", stats.streakDays > 0),
+        monthStatCell(String(stats.streakDays), "days in a row", stats.streakDays > 0),
         monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
       ] }),
       practicedDotsRow(stats),

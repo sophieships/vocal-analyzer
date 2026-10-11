@@ -72,7 +72,7 @@ _HOME_BLOCKS = (
     # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
     BlockType("upload", "Upload dropzone"),
     BlockType("suggested_focus", "Suggested focus"),
-    BlockType("this_month", "This month (sessions · streak · practiced)"),
+    BlockType("this_month", "This month (sessions · days in a row · practiced)"),
     BlockType(
         "metric_channel",
         "Extra metric channel",

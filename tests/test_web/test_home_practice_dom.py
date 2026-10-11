@@ -477,7 +477,7 @@ def test_home_this_month_shows_practiced_days_row(
     # No punitive/broken-streak framing in the consistency row.
     assert "broken" not in dom.lower(), "consistency row must not use broken-streak framing"
     # The existing stat cells stay.
-    for label in ("sessions", "day streak", "practiced"):
+    for label in ("sessions", "days in a row", "practiced"):
         assert f">{label}<" in dom, f"missing this_month stat cell: {label}"
 
 
