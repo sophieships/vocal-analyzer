@@ -369,7 +369,7 @@ async function browserApplication(factory: IDBFactory, locks: LockManager) {
   } });
   return createBrowserApplication({ store, identity: { id: 'test-runtime', version: '1' },
     runtime: { async analyze(task) { return wavReport(await task.file.arrayBuffer()); }, async presentReport(value) { return value; }, cancel() {}, dispose() {} },
-    exercises: async () => validate('ExerciseLibrary', catalog.exercises) });
+    exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference) });
 }
 const voice = (i: number) => new Float32Array(1600).map((_, j) => Math.sin((i * 1600 + j) / 7) * 0.8);
 

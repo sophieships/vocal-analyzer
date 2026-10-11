@@ -37,8 +37,11 @@ def test_measure_exercise_scoring_latency_reports_exercise_packets() -> None:
     # the library itself so the id stays correct if the ordering shifts again.
     from vocal_analyzer.exercises.library import build_exercise_library
     from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+    from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 
-    expected_id = build_exercise_library(derive_exercise_target_profile([]))[0].id
+    expected_id = build_exercise_library(
+        derive_exercise_target_profile([]), FEMININE_REFERENCE
+    )[0].id
     assert result["exercise_id"] == expected_id
     assert result["packet_count"] == 6
     assert result["p95_ms"] >= 0

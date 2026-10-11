@@ -109,4 +109,5 @@ def analyze_json(encoded, progress, cancelled):
 def exercises_json(encoded):
     request = json.loads(encoded)
     results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
-    return json.dumps(present_exercise_library(results), allow_nan=False)
+    profile = _profile(request["config"]["goal_profile"], request["preferences"])
+    return json.dumps(present_exercise_library(results, profile), allow_nan=False)

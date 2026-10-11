@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from vocal_analyzer.exercises.library import (
-    BRIGHT_LEAN_REFERENCE_HZ,
     build_exercise_library,
     build_session_plan,
+    present_exercise_library,
 )
 from vocal_analyzer.exercises.models import (
     EXERCISE_SCORE_SCHEMA_VERSION,
@@ -25,6 +25,14 @@ from vocal_analyzer.exercises.targets import (
     ExerciseTargetProfile,
     derive_exercise_target_profile,
 )
+from vocal_analyzer.models.profiles import (
+    ANDROGYNOUS_REFERENCE,
+    BUILTIN_PROFILES,
+    CUSTOM_TRACKING_ONLY,
+    FEMININE_REFERENCE,
+    MASCULINE_REFERENCE,
+    VoiceGoalProfile,
+)
 
 
 def _profile() -> ExerciseTargetProfile:
@@ -38,12 +46,12 @@ def _profile() -> ExerciseTargetProfile:
 
 
 def _by_id(exercise_id: str) -> ExerciseDefinition:
-    library = {exercise.id: exercise for exercise in build_exercise_library(_profile())}
-    return library[exercise_id]
+    library = build_exercise_library(_profile(), FEMININE_REFERENCE)
+    return {exercise.id: exercise for exercise in library}[exercise_id]
 
 
 def test_built_in_library_contains_adaptive_exercises_and_ladder_kinds() -> None:
-    library = build_exercise_library(_profile())
+    library = build_exercise_library(_profile(), FEMININE_REFERENCE)
     kinds = {exercise.kind for exercise in library}
 
     # The original adaptive drills survive unchanged...
@@ -87,28 +95,84 @@ def test_exercise_from_dict_defaults_stage_kind_for_legacy_payloads() -> None:
     assert restored.cue == ""
 
 
-def test_session_plan_leans_bright_when_resonance_runs_dark() -> None:
-    dark = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        resonance_anchor_hz=BRIGHT_LEAN_REFERENCE_HZ - 100.0,
-        history_count=4,
-    )
-    bright = ExerciseTargetProfile(
-        pitch_anchor_hz=180.0,
-        pitch_low_hz=150.0,
-        pitch_high_hz=220.0,
-        resonance_anchor_hz=BRIGHT_LEAN_REFERENCE_HZ + 100.0,
-        history_count=4,
-    )
-    dark_plan = build_session_plan(dark, build_exercise_library(dark))
-    bright_plan = build_session_plan(bright, build_exercise_library(bright))
+_RAISE_WORDS = ("bright", "lift", "float up")
+_LOWER_WORDS = ("warm", "dark", "settl", "lower")
 
-    assert dark_plan.plan_id == "guided-bright"
-    assert dark_plan.stages[1].exercise_id == "resonance-target"
-    assert bright_plan.plan_id == "guided-balanced"
-    assert bright_plan.stages[1].exercise_id == "pitch-glide"
+
+def _history(pitch_hz: float, resonance_hz: float) -> ExerciseTargetProfile:
+    return ExerciseTargetProfile(
+        pitch_anchor_hz=pitch_hz,
+        pitch_low_hz=pitch_hz - 20.0,
+        pitch_high_hz=pitch_hz + 20.0,
+        resonance_anchor_hz=resonance_hz,
+        history_count=4,
+    )
+
+
+def _plan_text(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> tuple[str, str, str]:
+    """Return the featured drill id, the plan's story and the cues the ladder shows."""
+    library = build_exercise_library(profile, goal)
+    plan = build_session_plan(profile, library, goal)
+    cues = {exercise.id: exercise.cue for exercise in library}
+    shown = " ".join(cues[stage.exercise_id] for stage in plan.stages)
+    return plan.stages[1].exercise_id, f"{plan.title} {plan.rationale}".lower(), shown.lower()
+
+
+def _mentions(text: str, words: tuple[str, ...]) -> bool:
+    return any(word in text for word in words)
+
+
+def test_feminine_plan_features_the_furthest_lever_and_only_raises() -> None:
+    # Resonance sits further below the feminine band than pitch does.
+    drill, story, cues = _plan_text(_history(160.0, 1100.0), FEMININE_REFERENCE)
+
+    assert drill == "resonance-target"
+    assert _mentions(story, _RAISE_WORDS) and _mentions(cues, _RAISE_WORDS)
+    assert not _mentions(story + cues, _LOWER_WORDS)
+
+
+def test_masculine_plan_features_the_furthest_lever_and_only_lowers() -> None:
+    # Pitch sits further above the masculine band than resonance does.
+    profile = _history(190.0, 1110.0)
+    drill, story, cues = _plan_text(profile, MASCULINE_REFERENCE)
+    glide = {e.id: e for e in build_exercise_library(profile, MASCULINE_REFERENCE)}["pitch-glide"]
+
+    assert drill == "pitch-glide"
+    assert glide.targets[0].value > glide.targets[-1].value
+    assert _mentions(story, _LOWER_WORDS) and _mentions(cues, _LOWER_WORDS)
+    assert not _mentions(story + cues, _RAISE_WORDS)
+
+
+@pytest.mark.parametrize(
+    "pitch_hz,expected,contradicts",
+    [(200.0, _LOWER_WORDS, _RAISE_WORDS), (130.0, _RAISE_WORDS, _LOWER_WORDS)],
+)
+def test_androgynous_plan_moves_toward_the_band_from_either_side(
+    pitch_hz: float, expected: tuple[str, ...], contradicts: tuple[str, ...]
+) -> None:
+    drill, story, cues = _plan_text(_history(pitch_hz, 1130.0), ANDROGYNOUS_REFERENCE)
+
+    assert drill == "pitch-glide"
+    assert _mentions(story, expected) and _mentions(cues, expected)
+    assert not _mentions(story + cues, contradicts)
+
+
+def test_tracking_only_plan_names_no_direction() -> None:
+    drill, story, cues = _plan_text(_history(120.0, 1000.0), CUSTOM_TRACKING_ONLY)
+
+    assert drill == "pitch-glide"
+    assert not _mentions(story + cues, _RAISE_WORDS + _LOWER_WORDS)
+    assert "band" not in story
+
+
+@pytest.mark.parametrize("goal", BUILTIN_PROFILES.values(), ids=BUILTIN_PROFILES.keys())
+def test_plan_without_history_features_a_scored_pitch_drill(goal: VoiceGoalProfile) -> None:
+    payload = present_exercise_library([], goal)
+    items = {item["id"]: item for item in payload["items"]}
+    drill = payload["session_plan"]["stages"][1]["exercise_id"]
+
+    assert items[drill]["metric"] == "pitch_hz"
+    assert items[drill]["scoring_enabled"] is True
 
 
 def test_score_exercise_frame_interpolates_targets_and_scores_adherence() -> None:

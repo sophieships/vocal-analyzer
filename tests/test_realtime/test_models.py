@@ -7,6 +7,7 @@ import pytest
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.scoring import score_exercise_frame
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.realtime.models import (
     REALTIME_CONFIG_SCHEMA,
     REALTIME_PACKET_SCHEMA,
@@ -30,7 +31,7 @@ def _exercise():
         resonance_anchor_hz=1120.0,
         history_count=2,
     )
-    library = {exercise.id: exercise for exercise in build_exercise_library(profile)}
+    library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}
     return library["constant-pitch"]
 
 
@@ -42,7 +43,7 @@ def _resonance_exercise():
         resonance_anchor_hz=1120.0,
         history_count=2,
     )
-    library = {exercise.id: exercise for exercise in build_exercise_library(profile)}
+    library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}
     return library["resonance-target"]
 
 

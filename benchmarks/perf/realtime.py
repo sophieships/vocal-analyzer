@@ -7,6 +7,7 @@ import numpy as np
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, get_profile
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 
@@ -106,7 +107,7 @@ def measure_exercise_scoring_latency(
         resonance_anchor_hz=1100.0,
         history_count=3,
     )
-    exercise = build_exercise_library(profile)[0]
+    exercise = build_exercise_library(profile, get_profile(DEFAULT_PROFILE_KEY))[0]
     result = measure_realtime_stream(
         runs=runs,
         sample_rate_hz=sample_rate_hz,

@@ -60,7 +60,8 @@ async function handle(data: unknown): Promise<void> {
     if (request.type === 'present' || request.type === 'exercises') {
       try {
         const input = request.type === 'present'
-          ? { report: request.report, config: request.config, preferences: request.preferences } : { reports: request.reports };
+          ? { report: request.report, config: request.config, preferences: request.preferences }
+          : { reports: request.reports, config: request.config, preferences: request.preferences };
         const operation = request.type === 'present' ? 'present_json' : 'exercises_json';
         py.globals.set('_browser_input', JSON.stringify(input));
         const encoded = await py.runPythonAsync(`from browser_entry import ${operation}\n${operation}(_browser_input)`);

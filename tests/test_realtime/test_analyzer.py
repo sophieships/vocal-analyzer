@@ -15,6 +15,7 @@ from tests.helpers.streaming_audio import (
 )
 from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.pitch import PitchEstimate
@@ -28,7 +29,8 @@ def _exercise():
             pitch_high_hz=220.0,
             resonance_anchor_hz=1120.0,
             history_count=2,
-        )
+        ),
+        FEMININE_REFERENCE,
     )
     return {exercise.id: exercise for exercise in library}["constant-pitch"]
 

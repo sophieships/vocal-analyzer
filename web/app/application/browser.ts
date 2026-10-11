@@ -25,7 +25,7 @@ export interface BrowserContext {
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   /** Builds the exercise library from saved reports with the analysis runtime, which downloads it when it is not on this device. */
-  exercises: (reports: AnalysisReport[]) => Promise<Contracts['ExerciseLibrary']>;
+  exercises: (reports: AnalysisReport[], context: Pick<AnalysisTask, 'config' | 'preferences'>) => Promise<Contracts['ExerciseLibrary']>;
   references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
   dispose?(): void;
 }
@@ -38,7 +38,8 @@ const defaults = {
   catalog: validate('Catalog', catalogData.catalog),
   profiles: validate('Profiles', catalogData.profiles),
   preferences: validate('Preferences', catalogData.preferences),
-  exercises: validate('ExerciseLibrary', catalogData.exercises),
+  // Keyed by goal profile: with no saved sessions the library differs only by the goal's direction.
+  exercises: Object.fromEntries(Object.entries(catalogData.exercises).map(([key, library]) => [key, validate('ExerciseLibrary', library)])),
 };
 const unavailable = (feature: string): never => { throw new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`); };
 const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
@@ -55,7 +56,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   const active = new Map<string, AbortController>();
   const listeners = new Map<string, Set<(event: JobEvent) => void>>();
   const progress = new Map<string, Contracts['JobProgress']>();
-  // Holds the exercise library until the saved sessions change, in this tab or another one.
+  // Holds the exercise library until the saved sessions, goal or targets change, in this tab or another one.
   const exercises = createRequestCache();
   const emit = (id: string, event: JobEvent) => { for (const callback of listeners.get(id) ?? []) callback(event); };
   async function contextForUse() {
@@ -75,7 +76,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   ready.then(async ({store}) => {
     if (closed) return;
     unsubscribe = store.subscribe(change => {
-      if (change.kind === 'sessions') exercises.clear();
+      if (change.kind === 'sessions' || change.kind === 'preferences' || (change.kind === 'settings' && change.id === 'app-config')) exercises.clear();
       if (change.kind === 'jobs') {
         for (const id of change.id ? [change.id] : listeners.keys()) void publish(id);
       }
@@ -197,11 +198,13 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
         const sessions = await ctx.store.listSessions();
+        const config = await operations.getConfig();
         // Without saved recordings the library is the catalog's, so the runtime is not needed.
-        if (!sessions.length) return defaults.exercises;
+        if (!sessions.length) return defaults.exercises[config.goal_profile];
         if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
         // The library reads only the analysis section; the timeline makes up most of a report.
-        return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})));
+        return ctx.exercises(sessions.slice(0, 100).map(session => ({analysis: session.result.analysis})),
+          {config, preferences: (await readPreferences()).value});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);
     },

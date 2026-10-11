@@ -8,7 +8,8 @@ from pathlib import Path
 
 from vocal_analyzer.cli.config import UserConfig
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
-from vocal_analyzer.exercises.targets import derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
 from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.web.api import _config_view_response, get_profiles
@@ -18,6 +19,15 @@ from vocal_analyzer.web.preferences import Preferences
 from vocal_analyzer.web.ui_catalog import build_ui_catalog
 
 
+def _exercises(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> ExerciseLibraryView:
+    exercises = build_exercise_library(profile, goal)
+    return ExerciseLibraryView.from_domain(
+        profile=profile,
+        exercises=exercises,
+        session_plan=build_session_plan(profile, exercises, goal),
+    )
+
+
 def browser_catalog() -> dict:
     config = _config_view_response(UserConfig()).model_dump(mode="json")
     config["capabilities"] = {
@@ -25,7 +35,6 @@ def browser_catalog() -> dict:
         for family, members in config["capabilities"].items()
     }
     profile = derive_exercise_target_profile([])
-    exercises = build_exercise_library(profile)
     return {
         "schema_version": 1,
         "config": config,
@@ -35,11 +44,10 @@ def browser_catalog() -> dict:
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
-        "exercises": ExerciseLibraryView.from_domain(
-            profile=profile,
-            exercises=exercises,
-            session_plan=build_session_plan(profile, exercises),
-        ).model_dump(mode="json"),
+        "exercises": {
+            key: _exercises(profile, goal).model_dump(mode="json")
+            for key, goal in BUILTIN_PROFILES.items()
+        },
     }
 
 

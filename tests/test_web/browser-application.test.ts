@@ -38,7 +38,7 @@ async function setup(locks: LockManager | null = memoryLocks()) {
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
-  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises)};
+  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
   return {context, options, files, advance: (delta: number) => { now += delta; }};
 }
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
@@ -406,7 +406,7 @@ test('session list carries the method versions Python resolved for each headline
 
 test('targets resolve without the analysis runtime; exercises ask for it only once recordings exist', async () => {
   const {context} = await setup();
-  const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
+  const personal = validate('ExerciseLibrary', {...catalog.exercises.feminine_reference, items: catalog.exercises.feminine_reference.items.slice(0, 1)});
   const runtimeReports: unknown[] = [];
   const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports); return personal; }});
   await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
@@ -417,7 +417,7 @@ test('targets resolve without the analysis runtime; exercises ask for it only on
   assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
   const questions: string[] = [];
   const answer = (yes: boolean) => async () => { questions.push('asked'); return yes; };
-  assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises);
+  assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises.feminine_reference);
   assert.deepEqual(questions, []);
   assert.deepEqual(runtimeReports, []);
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
@@ -430,9 +430,28 @@ test('targets resolve without the analysis runtime; exercises ask for it only on
   app.dispose(); context.store.close();
 });
 
+test('the exercise library follows the goal profile with and without saved recordings', async () => {
+  const {context} = await setup();
+  const goals: string[] = [];
+  const app = createBrowserApplication({...context, exercises: async (_reports, {config}) => {
+    goals.push(config.goal_profile);
+    return catalog.exercises.feminine_reference;
+  }});
+  await app.getExercises(agree);
+  await app.updateConfig({goal_profile: 'masculine_reference'});
+  assert.deepEqual(await app.getExercises(agree), catalog.exercises.masculine_reference);
+  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
+  assert.equal(await terminal(app, accepted.job_id), 'done');
+  await app.getExercises(agree);
+  await app.updateConfig({goal_profile: 'androgynous_reference'});
+  await app.getExercises(agree);
+  assert.deepEqual(goals, ['masculine_reference', 'androgynous_reference']);
+  app.dispose(); context.store.close();
+});
+
 test('exercises are built once per saved-session list from the analysis sections only', async () => {
   const {context} = await setup();
-  const personal = validate('ExerciseLibrary', {...catalog.exercises, items: catalog.exercises.items.slice(0, 1)});
+  const personal = validate('ExerciseLibrary', {...catalog.exercises.feminine_reference, items: catalog.exercises.feminine_reference.items.slice(0, 1)});
   const requests: AnalysisReport[][] = [];
   let release = () => {};
   const held = new Promise<void>(resolve => { release = resolve; });

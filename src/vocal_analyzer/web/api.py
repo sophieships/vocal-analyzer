@@ -24,7 +24,7 @@ from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
 )
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, results_view
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
@@ -160,7 +160,9 @@ def _get_exercises_sync() -> ExerciseLibraryView:
                 exc_info=True,
             )
             continue
-    return ExerciseLibraryView.model_validate(present_exercise_library(results))
+    return ExerciseLibraryView.model_validate(
+        present_exercise_library(results, results_view._current_effective_profile())
+    )
 
 
 def _config_view_response(config: UserConfig) -> AppConfigView:

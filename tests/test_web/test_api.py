@@ -845,6 +845,21 @@ def test_exercises_endpoint_returns_default_adaptive_library(client):
     assert all(stage["exercise_id"] in item_ids for stage in plan["stages"])
 
 
+def test_exercises_endpoint_follows_the_saved_goal_profile(client):
+    feminine = client.get("/api/v1/exercises").json()
+    saved = client.put("/api/v1/config", json={"goal_profile": "masculine_reference"})
+    assert saved.status_code == 200
+    masculine = client.get("/api/v1/exercises").json()
+
+    def glide(payload):
+        return next(item for item in payload["items"] if item["id"] == "pitch-glide")
+
+    assert masculine["session_plan"]["rationale"] != feminine["session_plan"]["rationale"]
+    assert "masculine" in masculine["session_plan"]["rationale"]
+    assert glide(masculine)["cue"] != glide(feminine)["cue"]
+    assert glide(masculine)["targets"][0]["value"] > glide(masculine)["targets"][-1]["value"]
+
+
 def test_exercises_endpoint_derives_targets_from_completed_analysis_history(client, caplog):
     _seed_job(
         "done-analysis",

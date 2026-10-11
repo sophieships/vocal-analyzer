@@ -539,7 +539,7 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     pitch, resonance = bands["pitch"], bands["resonance"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
     assert case["practice"]["resTargetText"] == f"{resonance['low']}\u2013{resonance['high']} Hz"
-    assert case["practice"]["exercises"] == len(catalog["exercises"]["items"])
+    assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])
     assert case["homeTargets"] == bands
     assert case["runtimeCalls"] == []
 
