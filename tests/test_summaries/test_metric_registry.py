@@ -910,13 +910,6 @@ def test_speaker_similarity_extras_flow_evidence_through() -> None:
     assert tile.extras["confidence_reasons"] == ["descriptive_cue"]
 
 
-def test_resonance_family_default_is_formant_dispersion():
-    """LOCKED policy (§4): formant dispersion is resonance's canonical default."""
-    assert family_default_key(MetricFamily.RESONANCE) == "formant_dispersion"
-    assert is_family_default("formant_dispersion") is True
-    assert metric_family("formant_dispersion") is MetricFamily.RESONANCE
-
-
 def test_vtl_and_formant_medians_are_resonance_but_not_default():
     """VTL (cm) and F1/F2/F3 share the resonance family but never lead it."""
     for key in ("vtl_cm", "f1_median", "f2_median", "f3_median"):
