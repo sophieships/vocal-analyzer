@@ -308,8 +308,10 @@ licences are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contribu
   sample rate, high-F0 formant risk). `make bench-robustness` compares the robustness subset with
   the suite-wide `public-seed` baseline from `benchmarks/baselines/registry.json`, which includes
   all 23 stressor controls and their warning-reason contracts, so no stressor row reports a
-  missing baseline. The comparison's remaining `relation` warnings (RAVDESS and EmoV-DB emotional
-  deliveries that do not raise pitch variability above neutral) are expected signal.
+  missing baseline. The subset run reports no warnings; the baseline entries it does not run
+  appear as `missing_in_current_run` info rows. The full `public-seed` comparison keeps four
+  `relation` warnings (RAVDESS and EmoV-DB emotional deliveries that do not raise pitch
+  variability above neutral); they are expected signal.
 - Relation checks on expressiveness use semitone variability when present, with a Hz-SD fallback
   for older rows.
 - `private-local` depends on your local manifest and recordings.
