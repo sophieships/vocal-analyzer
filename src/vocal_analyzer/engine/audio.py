@@ -154,34 +154,49 @@ def _check_flac_decoded_size(path: Path) -> None:
         raise _over_budget(path.stat().st_size)
 
 
-def _check_mp3_decoded_size(path: Path) -> None:
-    """Reject an MP3 file whose decoded samples exceed the memory budget.
+def _scan_mp3(path: Path) -> tuple[int, str] | None:
+    """Return the sample count and info text of `path` opened as a Praat LongSound.
 
-    Praat scans an MP3's frames to count its samples before it allocates and decodes
-    them. Opening the file as a LongSound runs that same scan without decoding, so
-    the budget is checked against the count `parselmouth.Sound` allocates for,
-    whatever frames the file holds (free-format bitrates, tags, damage). The scan runs
-    in a child process because it crashes the process on some malformed files; a
-    file whose scan fails or crashes is refused.
+    Returns None when Praat finds no audio frames or its scan crashes.
     """
+    if sys.platform == "emscripten":
+        # The browser runtime cannot start a process, so the scan runs in this one.
+        return mp3_probe.scan(str(path))
     probe = subprocess.run(
         [sys.executable, "-m", "vocal_analyzer.engine.mp3_probe", str(path)],
         capture_output=True,
         text=True,
     )
     if probe.returncode == mp3_probe.NO_FRAMES_EXIT or probe.returncode < 0:
+        return None
+    probe.check_returncode()
+    samples, info = probe.stdout.split("\n", 1)
+    return int(samples), info
+
+
+def _check_mp3_decoded_size(path: Path) -> None:
+    """Reject an MP3 file whose decoded samples exceed the memory budget.
+
+    Praat scans an MP3's frames to count its samples before it allocates and decodes
+    them. Opening the file as a LongSound runs that same scan without decoding, so
+    the budget is checked against the count `parselmouth.Sound` allocates for,
+    whatever frames the file holds (free-format bitrates, tags, damage). Outside the
+    browser the scan runs in a child process because it crashes the process on some
+    malformed files; a file whose scan fails or crashes is refused.
+    """
+    scanned = _scan_mp3(path)
+    if scanned is None:
         raise AudioLoadError(
             f"Failed to load '{path.name}': Praat could not read any MP3 audio frames."
         )
-    probe.check_returncode()
-    samples, info = probe.stdout.split("\n", 1)
+    samples, info = scanned
     # Praat has no query for a LongSound's channel count; its info text gives it.
     channels = re.search(r"^Number of channels: (\d+)$", info, re.MULTILINE)
     if channels is None:
         raise AudioLoadError(
             f"Failed to load '{path.name}': Praat did not report the number of channels."
         )
-    if int(samples) * int(channels[1]) * 8 > MEMORY_BUDGET_BYTES:
+    if samples * int(channels[1]) * 8 > MEMORY_BUDGET_BYTES:
         raise _over_budget(path.stat().st_size)
 
 

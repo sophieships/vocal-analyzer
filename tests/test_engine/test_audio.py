@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -230,6 +231,24 @@ def test_load_audio_caps_an_mp3_at_the_samples_praat_decodes(
 
     monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", decoded_bytes)
     assert load_audio(mp3).get_number_of_samples() == decoded.get_number_of_samples()
+
+
+def test_load_audio_caps_an_mp3_in_the_browser_runtime(monkeypatch, tmp_path: Path) -> None:
+    def no_processes(*_args, **_kwargs):
+        raise OSError("processes are not supported")
+
+    # Pyodide reports this platform and cannot start a process.
+    monkeypatch.setattr(sys, "platform", "emscripten")
+    monkeypatch.setattr(subprocess, "run", no_processes)
+    mp3 = tmp_path / "crafted.mp3"
+    mp3.write_bytes(_MP3_MONO_FRAME * 2 + _MP3_FREE_FRAME * 1000)
+    # Praat decodes 1,152,527 mono samples, 9,220,216 bytes of float64.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 9_220_215)
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(mp3)
+
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 9_220_216)
+    assert load_audio(mp3).get_number_of_samples() == 1_152_527
 
 
 @pytest.mark.parametrize(
