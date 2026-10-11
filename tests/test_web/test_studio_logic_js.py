@@ -570,8 +570,8 @@ assert.deepStrictEqual(full.requests, {
   take: { kind: 'take', session_id: 's1' }, target: { kind: 'target' },
 });
 assert.deepStrictEqual(rows(full), [
-  ['f0', 'Pitch (F0)', '182 Hz', '165–255 Hz'],
-  ['resonance', 'Formant dispersion', '1078 Hz', '1175–1600 Hz'],
+  ['f0', 'Pitch (F0)', '182 Hz', '165\u2013255 Hz'],
+  ['resonance', 'Formant dispersion', '1078 Hz', '1175\u20131600 Hz'],
   ['f1', 'F1', '612 Hz', '—'],
   ['f2', 'F2', '1748 Hz', '—'],
   ['f3', 'F3', '2700 Hz', '—'],
@@ -580,7 +580,7 @@ assert.deepStrictEqual(rows(full), [
 // Vocal tract length: 17500 / 1078 = 16.23 cm; the band's ends swap,
 // 17500 / 1600 = 10.94 and 17500 / 1175 = 14.89.
 assert.deepStrictEqual(rows(model({ resonanceUnit: 'vtl_cm' }))[1],
-  ['resonance', 'Vocal tract length', '16.2 cm', '10.9–14.9 cm']);
+  ['resonance', 'Vocal tract length', '16.2 cm', '10.9\u201314.9 cm']);
 
 // No synthesizer: the panel is absent.
 var none = model({ klattwerk: false });
@@ -613,7 +613,9 @@ assert.deepStrictEqual(model({ sketches: { take: null } }).sides, ['target']);
 // Returned parameters fill the target formants and add tilt and open quotient.
 var sketched = model({ sketches: {
   take: { f0_hz: 182.4, formants_hz: [612, 1748, 2700, 3700, 4900], tilt_db: 6, oq: 0.62 },
-  target: { f0_hz: 204.8, formants_hz: [693.75, 2081.25, 3468.75, 4856.25, 6243.75], tilt_db: 0, oq: 0.6 },
+  target: {
+    f0_hz: 204.8, formants_hz: [693.75, 2081.25, 3468.75, 4856.25, 6243.75], tilt_db: 0, oq: 0.6,
+  },
 } });
 assert.deepStrictEqual(rows(sketched).slice(2), [
   ['f1', 'F1', '612 Hz', '694 Hz'],
@@ -622,7 +624,9 @@ assert.deepStrictEqual(rows(sketched).slice(2), [
   ['tilt', 'Spectral tilt', '6.0 dB', '0.0 dB'],
   ['oq', 'Open quotient', '0.62', '0.60'],
 ]);
-var takeOnly = model({ sketches: { take: { formants_hz: [612, 1748, 2700], tilt_db: 6, oq: 0.62 } } });
+var takeOnly = model({
+  sketches: { take: { formants_hz: [612, 1748, 2700], tilt_db: 6, oq: 0.62 } },
+});
 assert.deepStrictEqual(rows(takeOnly).slice(5), [
   ['tilt', 'Spectral tilt', '6.0 dB', '—'],
   ['oq', 'Open quotient', '0.62', '—'],
