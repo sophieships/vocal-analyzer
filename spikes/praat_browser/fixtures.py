@@ -8,6 +8,7 @@ import numpy as np
 import parselmouth
 
 from tests.helpers.streaming_audio import (
+    AudioFixture,
     alternating_voiced_unvoiced,
     clipped_sine,
     deterministic_noise,
@@ -16,6 +17,18 @@ from tests.helpers.streaming_audio import (
 )
 
 WAVE_FORMAT_IEEE_FLOAT = 3
+# ANALYSIS_MAX_SECONDS in web/app/application/audio-length.ts.
+ANALYSIS_MAX_SECONDS = 120
+SPEECH_GAP_SECONDS = 0.5
+
+
+def repeated_speech(speech: parselmouth.Sound, *, duration_s: float) -> AudioFixture:
+    """Return the speech recording repeated with silent gaps, cut to ``duration_s``."""
+    rate = int(speech.sampling_frequency)
+    gap = np.zeros(round(SPEECH_GAP_SECONDS * rate))
+    period = np.concatenate([speech.values[0], gap])
+    length = round(duration_s * rate)
+    return AudioFixture(np.resize(period, length), rate)
 
 
 def write_float32_wav(path: Path, sound: parselmouth.Sound) -> None:
@@ -76,6 +89,8 @@ def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
         "clipped.wav": clipped_sine(duration_s=1.2),
         "short.wav": vowel_like_harmonic(duration_s=0.25),
         "silence.wav": silence(),
+        "speech-60s.wav": repeated_speech(speech, duration_s=60),
+        "speech-120s.wav": repeated_speech(speech, duration_s=ANALYSIS_MAX_SECONDS),
     }
     for name, fixture in audio.items():
         samples = fixture.samples
