@@ -256,6 +256,8 @@ test('a retry after a failed download fetches only the assets that were not stor
   await assert.rejects(installer.install(remote), /Network connection lost/);
   assert.equal(await installer.status('voice-model@1'), null);
   assert.deepEqual(served.fetched, ['a1.bin', 'a2.bin', 'a3.bin']);
+  // a1 and a2 hold 8 bytes each and are stored, so 16 of the 32 bytes remain to download.
+  assert.equal(await installer.downloadSize(remote), 16);
 
   served.fails.clear();
   served.fetched.length = 0;
@@ -375,6 +377,31 @@ test('old runtimes are removed once unused; the current runtime and models stay'
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(await installer.removeUnusedRuntimes('runtime-current'), ['runtime-held']);
   assert.deepEqual((await installer.list()).map(entry => entry.id).sort(), ['runtime-current', 'voice-model@1']);
+});
+
+test('removing unused runtimes also removes a failed download of another runtime, and leaves models', async t => {
+  const failed = runtimeManifest('runtime-failed', 'failed');
+  const current = runtimeManifest('runtime-current', 'current');
+  serveRuntimes(t, failed, current);
+  const serve = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith('/runtime-failed-failed/application.zip')) throw new TypeError('Network connection lost');
+    return serve(input, init);
+  };
+  const env = environment();
+  const installer = new PackageInstaller(env);
+  await assert.rejects(installer.install(failed.url), /Network connection lost/);
+  assert.equal(await env.caches.has(packageCache('runtime-failed')), true);
+  await installer.install(current.url);
+  const model = fourAssetModel();
+  const served = serveModel(t, model.model, model.files);
+  served.fails.add('a3.bin');
+  await assert.rejects(installer.install(remote), /Network connection lost/);
+
+  assert.deepEqual(await installer.removeUnusedRuntimes('runtime-current'), ['runtime-failed']);
+  assert.equal(await env.caches.has(packageCache('runtime-failed')), false);
+  assert.equal(await env.caches.has(packageCache('runtime-current')), true);
+  assert.equal(await env.caches.has(packageCache('voice-model@1')), true);
 });
 
 test('manifest validation rejects unsafe paths and allocation sizes', () => {
