@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -149,40 +150,123 @@ def test_load_audio_refuses_a_flac_whose_header_gives_no_length(tmp_path: Path) 
         load_audio(flac)
 
 
-# MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, mono, no padding: 417-byte frames of 1152 samples,
-# so each frame decodes to 1152 * 8 = 9216 bytes of float64.
+# MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, mono, no padding: 417-byte frames of 1152 samples.
+# Praat drops 625 samples of decoder delay and decodes the last frame only when bytes
+# follow it, so n frames and a trailing tag decode to n * 1152 - 625 samples.
 _MP3_MONO_FRAME = bytes([0xFF, 0xFB, 0x90, 0xC0]) + bytes(413)
-_ID3V2_TAG = b"ID3" + bytes([4, 0, 0, 0, 0, 0, 20]) + bytes(20)
 _ID3V1_TAG = b"TAG" + bytes(125)
+# The same frame with bitrate index 0 (free format): 32 bytes, no length in the header.
+_MP3_FREE_FRAME = bytes([0xFF, 0xFB, 0x00, 0xC0]) + bytes(28)
+# MPEG-2.5 Layer III, 64 kbit/s, 11,025 Hz, mono: 417 bytes, 576 samples.
+_MP3_MPEG25_FRAME = bytes([0xFF, 0xE3, 0x80, 0xC0]) + bytes(413)
+# MPEG-1 Layer I, 384 kbit/s, 44.1 kHz, mono: 416 bytes, 384 samples.
+_MP3_LAYER1_FRAME = bytes([0xFF, 0xFF, 0xC0, 0xC0]) + bytes(412)
+# MPEG-1 Layer II, 160 kbit/s, 44.1 kHz, mono: 522 bytes, 1152 samples.
+_MP3_LAYER2_FRAME = bytes([0xFF, 0xFD, 0x90, 0xC0]) + bytes(518)
+
+
+def _id3v2_header(declared_size: int, flags: int = 0) -> bytes:
+    size = bytes((declared_size >> shift) & 0x7F for shift in (21, 14, 7, 0))
+    return b"ID3" + bytes([4, 0, flags]) + size
+
+
+_ID3V2_TAG = _id3v2_header(20) + bytes(20)
+
+
+def _vbr_header_frame(tag: bytes) -> bytes:
+    # A Xing or Info tag after the 17-byte mono side information, claiming a million frames.
+    frame = bytearray(_MP3_MONO_FRAME)
+    frame[21:33] = tag + (1).to_bytes(4, "big") + (1_000_000).to_bytes(4, "big")
+    return bytes(frame)
 
 
 def test_load_audio_bounds_an_mp3_by_its_decoded_length(monkeypatch, tmp_path: Path) -> None:
     mp3 = tmp_path / "voice.mp3"
     mp3.write_bytes(_ID3V2_TAG + _MP3_MONO_FRAME * 39 + _ID3V1_TAG)
-    # 39 frames decode to 359,424 bytes; the file is 16 kB, well inside the 4x estimate.
-    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 359_423)
+    # 39 frames decode to 39 * 1152 - 625 = 44,303 samples, 354,424 bytes of float64;
+    # the file is 16 kB, well inside the 4x estimate.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 354_423)
     with pytest.raises(AudioLoadError, match="File is too large"):
         load_audio(mp3)
 
-    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 359_424)
-    assert load_audio(mp3).get_total_duration() == pytest.approx(1.0, abs=0.03)
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 354_424)
+    assert load_audio(mp3).get_number_of_samples() == 44_303
 
 
-def test_load_audio_counts_mp3_frames_after_damaged_bytes(monkeypatch, tmp_path: Path) -> None:
-    mp3 = tmp_path / "joined.mp3"
-    mp3.write_bytes(_MP3_MONO_FRAME * 20 + b"junk\xff\x00" + _MP3_MONO_FRAME * 20)
-    # 20 frames decode to 184,320 bytes and all 40 to 368,640.
-    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 300_000)
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(_MP3_MONO_FRAME * 2 + _MP3_FREE_FRAME * 1000, id="free-format-after-sync"),
+        pytest.param(_MP3_FREE_FRAME * 500 + _MP3_MONO_FRAME * 2, id="free-format-before-sync"),
+        pytest.param(_id3v2_header(0) + bytes(50) + _MP3_MONO_FRAME * 40, id="id3-size-too-small"),
+        pytest.param(_id3v2_header(30 * 417) + _MP3_MONO_FRAME * 40, id="id3-size-too-large"),
+        pytest.param(
+            _id3v2_header(20, 0x10) + bytes(20) + _MP3_MONO_FRAME * 40, id="id3-footer-flag"
+        ),
+        pytest.param(
+            _ID3V2_TAG + _id3v2_header(30) + bytes(30) + _MP3_MONO_FRAME * 40, id="id3-twice"
+        ),
+        pytest.param(
+            _MP3_MONO_FRAME * 20 + b"junk\xff\x00" + _MP3_MONO_FRAME * 20, id="junk-between-frames"
+        ),
+        pytest.param(_MP3_MONO_FRAME * 40 + _MP3_MONO_FRAME[:200], id="last-frame-past-eof"),
+        pytest.param(_MP3_MPEG25_FRAME * 80, id="mpeg-2.5"),
+        pytest.param(_MP3_LAYER1_FRAME * 120, id="layer-1"),
+        pytest.param(_MP3_LAYER2_FRAME * 40, id="layer-2"),
+        pytest.param(_vbr_header_frame(b"Xing") + _MP3_MONO_FRAME * 40, id="xing-header"),
+        pytest.param(_vbr_header_frame(b"Info") + _MP3_MONO_FRAME * 40, id="info-header"),
+    ],
+)
+def test_load_audio_caps_an_mp3_at_the_samples_praat_decodes(
+    monkeypatch, tmp_path: Path, content: bytes
+) -> None:
+    mp3 = tmp_path / "crafted.mp3"
+    mp3.write_bytes(content)
+    decoded = parselmouth.Sound(str(mp3))
+    decoded_bytes = decoded.get_number_of_samples() * decoded.n_channels * 8
 
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", decoded_bytes - 1)
     with pytest.raises(AudioLoadError, match="File is too large"):
         load_audio(mp3)
 
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", decoded_bytes)
+    assert load_audio(mp3).get_number_of_samples() == decoded.get_number_of_samples()
 
-def test_load_audio_refuses_an_mp3_without_frames(tmp_path: Path) -> None:
-    mp3 = tmp_path / "empty.mp3"
-    mp3.write_bytes(_ID3V2_TAG + bytes(500))
 
-    with pytest.raises(AudioLoadError, match=r"'empty\.mp3': no MP3 audio frames were found"):
+def test_load_audio_caps_an_mp3_in_the_browser_runtime(monkeypatch, tmp_path: Path) -> None:
+    def no_processes(*_args, **_kwargs):
+        raise OSError("processes are not supported")
+
+    # Pyodide reports this platform and cannot start a process.
+    monkeypatch.setattr(sys, "platform", "emscripten")
+    monkeypatch.setattr(subprocess, "run", no_processes)
+    mp3 = tmp_path / "crafted.mp3"
+    mp3.write_bytes(_MP3_MONO_FRAME * 2 + _MP3_FREE_FRAME * 1000)
+    # Praat decodes 1,152,527 mono samples, 9,220,216 bytes of float64.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 9_220_215)
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(mp3)
+
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 9_220_216)
+    assert load_audio(mp3).get_number_of_samples() == 1_152_527
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        # Praat raises on macOS and divides by zero (SIGFPE) on x86 Linux.
+        pytest.param(_ID3V2_TAG + bytes(500), id="no-frames"),
+        # Praat segfaults (#837).
+        pytest.param(_ID3V2_TAG + _MP3_MONO_FRAME * 2, id="id3-then-two-frames"),
+    ],
+)
+def test_load_audio_refuses_an_mp3_praat_cannot_scan(tmp_path: Path, content: bytes) -> None:
+    mp3 = tmp_path / "broken.mp3"
+    mp3.write_bytes(content)
+
+    with pytest.raises(
+        AudioLoadError, match=r"'broken\.mp3': Praat could not read any MP3 audio frames"
+    ):
         load_audio(mp3)
 
 
