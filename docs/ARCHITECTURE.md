@@ -245,8 +245,8 @@ definitions separately from the blob schema
 ([measurement-methods.md](design/measurement-methods.md)); history, comparison and
 benchmarks refuse unqualified deltas across a method change. Each job submission reserves
 an attempt number that workers must match when they write progress, results, terminal
-state or embeddings. Writes take SQLite's `BEGIN IMMEDIATE` reservation and land through
-`atomic_write_text`. See [the job lifecycle](design/job-lifecycle.md).
+state or embeddings. Writes take SQLite's `BEGIN IMMEDIATE` reservation and go to disk
+through `atomic_write_text`. See [the job lifecycle](design/job-lifecycle.md).
 
 **Error envelope.** Errors under `/api/` go through `web/errors.py:api_error_response`
 (shape in [api/README.md](api/README.md#errors)); `code` comes from the `CODE_*` constants

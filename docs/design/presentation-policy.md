@@ -22,9 +22,9 @@ global display setting. CLI output honors that setting throughout.
 
 At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
 is `in` while reference classification remains `masculine` (when coding is on).
-This intentionally resolves the contradictory #517 example in favor of its
-explicit requirement that target overrides never change reference classification.
-This design was agreed before implementation during the architecture-review run.
+#517's example contradicted its own requirement that target overrides never change
+reference classification; this design follows the requirement, and was agreed in
+#517 before it was implemented.
 
 ## Canonical default metric per family
 

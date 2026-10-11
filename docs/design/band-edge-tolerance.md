@@ -1,6 +1,6 @@
 # Band-edge tolerance
 
-A headline value that sits close to a band edge can land on either side of it when the
+A headline value that sits close to a band edge can fall on either side of it when the
 same recording is saved in another format. Issue #674 records one case: a recording
 scored 1167 Hz formant dispersion as WAV and 1188 Hz as MP3, and Studio's advice changed
 because the feminine band starts at 1175 Hz. This page measures how far each headline
@@ -166,7 +166,7 @@ leave 39.78 Hz (`resample-22k`), and would hide what a user who uploads an MP3 s
 
 So dispersion gets no published tolerance until the ceiling search selects the same
 ceiling across codecs ([#726](https://github.com/sophieships/vocal-analyzer/issues/726)),
-and its advice keeps the in, above and below wording. When #726 lands, re-run
+and its advice keeps the in, above and below wording. When #726 is fixed, re-run
 `make bench-repeatability`, update this page and publish the new figure. The decision is
 decision 7 on #657.
 
