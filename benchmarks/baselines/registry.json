@@ -1,5 +1,5 @@
 {
-  "gold-standard": "gold-standard-v0.7-voicing-boundary",
+  "gold-standard": "gold-standard-v0.8-vowel-segment-merge",
   "public-seed": "public-seed-v21-vowel-segment-merge",
   "pvqd-pilot": "pvqd-rated-v0.1",
   "sustained-vowel": "sustained-vowel-v18-vowel-segment-merge",
