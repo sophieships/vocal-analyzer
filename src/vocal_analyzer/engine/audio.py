@@ -8,14 +8,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
-import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine import mp3_probe
 from vocal_analyzer.models.results import AudioInfo
 
 logger = logging.getLogger(__name__)
@@ -159,27 +160,28 @@ def _check_mp3_decoded_size(path: Path) -> None:
     Praat scans an MP3's frames to count its samples before it allocates and decodes
     them. Opening the file as a LongSound runs that same scan without decoding, so
     the budget is checked against the count `parselmouth.Sound` allocates for,
-    whatever frames the file holds (free-format bitrates, tags, damage). A file in
-    which Praat finds no samples is refused.
+    whatever frames the file holds (free-format bitrates, tags, damage). The scan runs
+    in a child process because it crashes the process on some malformed files; a
+    file whose scan fails or crashes is refused.
     """
-    try:
-        with warnings.catch_warnings():
-            # Praat warns on every MP3 LongSound that its times can be off by tens of
-            # milliseconds; only the sample count is read here.
-            warnings.simplefilter("ignore", parselmouth.PraatWarning)
-            long_sound = parselmouth.praat.call("Open long sound file", str(path))
-    except parselmouth.PraatError as e:
+    probe = subprocess.run(
+        [sys.executable, "-m", "vocal_analyzer.engine.mp3_probe", str(path)],
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode == mp3_probe.NO_FRAMES_EXIT or probe.returncode < 0:
         raise AudioLoadError(
-            f"Failed to load '{path.name}': no MP3 audio frames were found."
-        ) from e
-    samples = parselmouth.praat.call(long_sound, "Get number of samples")
+            f"Failed to load '{path.name}': Praat could not read any MP3 audio frames."
+        )
+    probe.check_returncode()
+    samples, info = probe.stdout.split("\n", 1)
     # Praat has no query for a LongSound's channel count; its info text gives it.
-    channels = re.search(r"^Number of channels: (\d+)$", str(long_sound), re.MULTILINE)
+    channels = re.search(r"^Number of channels: (\d+)$", info, re.MULTILINE)
     if channels is None:
         raise AudioLoadError(
             f"Failed to load '{path.name}': Praat did not report the number of channels."
         )
-    if samples * int(channels[1]) * 8 > MEMORY_BUDGET_BYTES:
+    if int(samples) * int(channels[1]) * 8 > MEMORY_BUDGET_BYTES:
         raise _over_budget(path.stat().st_size)
 
 

@@ -232,11 +232,22 @@ def test_load_audio_caps_an_mp3_at_the_samples_praat_decodes(
     assert load_audio(mp3).get_number_of_samples() == decoded.get_number_of_samples()
 
 
-def test_load_audio_refuses_an_mp3_without_frames(tmp_path: Path) -> None:
-    mp3 = tmp_path / "empty.mp3"
-    mp3.write_bytes(_ID3V2_TAG + bytes(500))
+@pytest.mark.parametrize(
+    "content",
+    [
+        # Praat raises on macOS and divides by zero (SIGFPE) on x86 Linux.
+        pytest.param(_ID3V2_TAG + bytes(500), id="no-frames"),
+        # Praat segfaults (#837).
+        pytest.param(_ID3V2_TAG + _MP3_MONO_FRAME * 2, id="id3-then-two-frames"),
+    ],
+)
+def test_load_audio_refuses_an_mp3_praat_cannot_scan(tmp_path: Path, content: bytes) -> None:
+    mp3 = tmp_path / "broken.mp3"
+    mp3.write_bytes(content)
 
-    with pytest.raises(AudioLoadError, match=r"'empty\.mp3': no MP3 audio frames were found"):
+    with pytest.raises(
+        AudioLoadError, match=r"'broken\.mp3': Praat could not read any MP3 audio frames"
+    ):
         load_audio(mp3)
 
 
