@@ -18,6 +18,8 @@ const ASSET_BYTES = 8 * 1024 * 1024;
 // origin 10 MiB. Both hold the application and a saved recording but not the package.
 const CHROMIUM_QUOTA_BYTES = 12 * 1024 * 1024;
 const FIREFOX_LIMIT_KIB = 16 * 1024;
+// A cold Firefox start and the 24 MiB install outlast the default 5 s on a loaded machine.
+const SLOW = { timeout: 20_000 };
 
 async function launch(browserType, browserName, headless, profile, origin, { limited }) {
   // A persistent context does not take the project's launch options, so the browser is muted here.
@@ -33,6 +35,17 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
     await session.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: CHROMIUM_QUOTA_BYTES });
   }
   return { context, page };
+}
+
+// Clicks Install until the click starts an install, which sets the status at once. The storage
+// lines above the package controls fill in after the controls appear and move the button, so in
+// Firefox a click can land on the controls' wrapper instead.
+async function install(runtime) {
+  const status = runtime.getByRole('status');
+  await expect(async () => {
+    await runtime.getByRole('button', { name: 'Install' }).click({ timeout: 2_000 });
+    await expect(status).not.toHaveText('Ready to install', { timeout: 1_000 });
+  }).toPass(SLOW);
 }
 
 test('an install that exceeds the storage quota fails without downloading, keeps the saved recording, and succeeds once the quota allows it', async ({ playwright, browserName, headless }) => {
@@ -57,16 +70,16 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await page.reload();
     const runtime = runtimePackage(page);
     const status = runtime.getByRole('status');
-    await expect(status).toHaveText('Ready to install');
-    await runtime.getByRole('button', { name: 'Install' }).click();
-    await expect(status).toHaveText('Not enough browser storage for this package');
+    await expect(status).toHaveText('Ready to install', SLOW);
+    await install(runtime);
+    await expect(status).toHaveText('Not enough browser storage for this package', SLOW);
     await expect(runtime.getByRole('button', { name: 'Retry' })).toBeVisible();
     expect(packageDownloads).toEqual([]);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
 
     await page.reload();
     await openSettings(page);
-    await expect(status).toHaveText('Ready to install');
+    await expect(status).toHaveText('Ready to install', SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
     await page.evaluate(() => { location.hash = '#analyze'; });
     await expect(libraryRows(page)).toHaveCount(1);
@@ -76,9 +89,9 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     ({ context, page } = await launch(browserType, browserName, headless, profile, origin, { limited: false }));
     await page.goto(`${server.url}#settings`);
     const lifted = runtimePackage(page);
-    await expect(lifted.getByRole('status')).toHaveText('Ready to install');
-    await lifted.getByRole('button', { name: 'Install' }).click();
-    await expect(lifted.getByRole('status')).toHaveText(/^Installed · /);
+    await expect(lifted.getByRole('status')).toHaveText('Ready to install', SLOW);
+    await install(lifted);
+    await expect(lifted.getByRole('status')).toHaveText(/^Installed · /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
     await page.evaluate(() => { location.hash = '#analyze'; });
     await expect(libraryRows(page)).toHaveCount(1);
