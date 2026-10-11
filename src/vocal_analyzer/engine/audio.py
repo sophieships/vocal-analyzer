@@ -30,6 +30,9 @@ PREPROCESS_TARGET_HZ = 16_000
 # downsampling typically reduce the working set substantially, so most
 # practical recordings that pass this check fit comfortably during analysis.
 MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
+# A crafted file can keep ffmpeg decoding for a long time; a 500 MB upload
+# transcodes in well under this.
+FFMPEG_TIMEOUT_SECONDS = 300
 
 
 class AudioLoadError(Exception):
@@ -63,6 +66,8 @@ def load_audio(path: Path) -> parselmouth.Sound:
     _check_file_size(path)
 
     try:
+        if path.suffix.lower() == ".flac":
+            _check_flac_decoded_size(path)
         if path.suffix.lower() in FFMPEG_EXTENSIONS:
             sound = _load_with_ffmpeg(path)
         else:
@@ -81,6 +86,10 @@ def ffmpeg_available() -> bool:
 def _load_with_ffmpeg(path: Path) -> parselmouth.Sound:
     if not ffmpeg_available():
         raise AudioLoadError(FFMPEG_MISSING_MESSAGE)
+    # The 16-bit output expands 4x when Praat loads it as float64, so the
+    # output is capped at a quarter of the memory budget; ffmpeg stops
+    # writing at the cap, and output that reached it is refused.
+    wav_limit = MEMORY_BUDGET_BYTES // 4
     with tempfile.TemporaryDirectory() as directory:
         wav = Path(directory) / "decoded.wav"
         command = [
@@ -92,13 +101,47 @@ def _load_with_ffmpeg(path: Path) -> parselmouth.Sound:
             str(path),
             "-c:a",
             "pcm_s16le",
+            "-fs",
+            str(wav_limit),
             str(wav),
         ]
         try:
-            subprocess.run(command, check=True, capture_output=True, text=True)
+            subprocess.run(
+                command,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=FFMPEG_TIMEOUT_SECONDS,
+            )
         except subprocess.CalledProcessError as e:
             raise AudioLoadError(f"Failed to load '{path.name}': {e.stderr.strip()}") from e
+        except subprocess.TimeoutExpired as e:
+            raise AudioLoadError(
+                f"Failed to load '{path.name}': decoding took longer than "
+                f"{FFMPEG_TIMEOUT_SECONDS} seconds."
+            ) from e
+        if wav.stat().st_size >= wav_limit:
+            raise _over_budget(path.stat().st_size)
         return parselmouth.Sound(str(wav))
+
+
+def _check_flac_decoded_size(path: Path) -> None:
+    """Reject a FLAC file whose decoded samples exceed the memory budget.
+
+    FLAC compresses silence and steady tones far below the 4x file-size
+    estimate, so the sample count in its STREAMINFO block is checked too.
+    """
+    with path.open("rb") as handle:
+        head = handle.read(42)
+    # "fLaC", a 4-byte metadata block header, then STREAMINFO: sample rate
+    # (20 bits), channels - 1 (3), bits per sample - 1 (5), total samples (36).
+    if len(head) < 42 or head[:4] != b"fLaC" or head[4] & 0x7F != 0:
+        return
+    packed = int.from_bytes(head[18:26], "big")
+    channels = ((packed >> 41) & 0x7) + 1
+    total_samples = packed & 0xFFFFFFFFF
+    if total_samples * channels * 8 > MEMORY_BUDGET_BYTES:
+        raise _over_budget(path.stat().st_size)
 
 
 def _check_file_size(path: Path) -> None:
@@ -119,14 +162,16 @@ def _check_file_size(path: Path) -> None:
         return
     # WAV int16 → float64 is 4x per sample. Compressed formats (MP3) can
     # expand far more, but 4x avoids false-rejecting small-on-disk files.
-    estimated = file_bytes * 4
-    if estimated > MEMORY_BUDGET_BYTES:
-        size_mb = file_bytes / (1024**2)
-        raise AudioLoadError(
-            f"File is too large ({size_mb:.0f} MB). Estimated in-memory size "
-            f"exceeds the {MEMORY_BUDGET_BYTES // (1024**3)} GB budget. "
-            "Consider trimming or splitting the recording before analysis."
-        )
+    if file_bytes * 4 > MEMORY_BUDGET_BYTES:
+        raise _over_budget(file_bytes)
+
+
+def _over_budget(file_bytes: int) -> AudioLoadError:
+    return AudioLoadError(
+        f"File is too large ({file_bytes / (1024**2):.0f} MB). Estimated in-memory size "
+        f"exceeds the {MEMORY_BUDGET_BYTES // (1024**3)} GB budget. "
+        "Consider trimming or splitting the recording before analysis."
+    )
 
 
 def preprocess_audio(sound: parselmouth.Sound) -> parselmouth.Sound:

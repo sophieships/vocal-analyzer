@@ -11,6 +11,7 @@ import numpy as np
 import parselmouth
 import pytest
 
+from vocal_analyzer.engine import audio
 from vocal_analyzer.engine.audio import (
     MEMORY_BUDGET_BYTES,
     PREPROCESS_TARGET_HZ,
@@ -105,6 +106,32 @@ def test_load_audio_reports_an_m4a_ffmpeg_cannot_read(tmp_path: Path) -> None:
 
     with pytest.raises(AudioLoadError, match=r"Failed to load 'broken\.m4a': .+"):
         load_audio(m4a)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+def test_load_audio_refuses_an_m4a_that_decodes_past_the_memory_budget(
+    monkeypatch, tmp_path: Path
+) -> None:
+    wav = tmp_path / "source.wav"
+    _stereo_tone(3.0, 48_000).save(str(wav), parselmouth.SoundFileFormat.WAV)
+    m4a = tmp_path / "long.m4a"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(wav), str(m4a)], check=True)
+    # 3 s of 48 kHz stereo is 1.1 MB as float64: within budget on disk, over it decoded.
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 1_000_000)
+
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(m4a)
+
+
+def test_load_audio_refuses_a_flac_that_decodes_past_the_memory_budget(
+    monkeypatch, tmp_path: Path
+) -> None:
+    flac = tmp_path / "long.flac"
+    _stereo_tone(3.0, 48_000).save(str(flac), parselmouth.SoundFileFormat.FLAC)
+    monkeypatch.setattr(audio, "MEMORY_BUDGET_BYTES", 2_000_000)
+
+    with pytest.raises(AudioLoadError, match="File is too large"):
+        load_audio(flac)
 
 
 def test_load_audio_names_ffmpeg_when_an_m4a_cannot_be_transcoded(
