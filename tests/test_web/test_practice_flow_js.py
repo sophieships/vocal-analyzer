@@ -601,6 +601,35 @@ def test_a_goal_chosen_in_page_shows_that_goals_cues_without_a_reload(flow) -> N
     }
 
 
+def test_a_goal_saved_in_settings_shows_that_goals_cues_on_return_to_practice(flow) -> None:
+    """Saving a different base profile in Settings and returning to Practice in
+    the same page refetches the exercise list, so the cue and the plan follow
+    the saved goal without a reload."""
+    assert flow["a_goal_saved_in_settings_brings_its_cues"] == {
+        "before": {
+            "cue": "Keep it bright.",
+            "plan": "Bright & steady \u2014 today leans brighter.",
+        },
+        "after": {
+            "cue": "Let it go warm and dark.",
+            "plan": "Bright & steady \u2014 today leans darker.",
+        },
+        "requests": 2,
+    }
+
+
+def test_a_goal_saved_in_settings_waits_for_the_take_to_end(flow) -> None:
+    """A take still finishing when Practice is shown again keeps the old
+    goal's list and the picked exercise; once the take ends the list for the
+    saved goal replaces it, the picked exercise shows its new cue, and the
+    recap still names the exercise the take practiced."""
+    assert flow["a_goal_saved_in_settings_waits_for_the_take"] == {
+        "finishing": {"cue": "Keep it bright.", "exercise": "resonance-target", "requests": 1},
+        "ended": {"cue": "Let it go warm and dark.", "requests": 2},
+        "recapExercise": "Resonance Target",
+    }
+
+
 def test_a_chosen_goal_is_not_asked_for(flow) -> None:
     assert flow["a_chosen_goal_is_not_asked_again"] == {"asked": False, "mainShown": True}
 

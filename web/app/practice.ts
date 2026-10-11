@@ -40,7 +40,7 @@ interface PracticeState {
   client: RealtimeController | null;
   target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean; targetLoaded: boolean;
   take: {exercise: Exercise | null; target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean} | null;
-  resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean;
+  resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
   heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
@@ -198,6 +198,7 @@ var state: PracticeState = {
   exercisesById: {},
   exercisesLoaded: false,
   exercisesLoading: false,
+  exercisesStale: false,
   pitchSamples: [],
   dispersionSamples: [],
   trace: [],
@@ -1267,9 +1268,11 @@ function updateProvenance() {
 
 function loadProfileName() {
   return application.getConfig().then(function (cfg) {
+    var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     state.goalProfileChosen = cfg.goal_profile_chosen;
     updateProvenance();
+    if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     if (!cfg.goal_profile_chosen) return loadGoalChoices();
   }).catch(function (err) {
@@ -1946,6 +1949,10 @@ function resetTransport(msg: string) {
   // renderLive's guard then holds by invariant, not timing.
   state.live = null;
   ui.liveDot.classList.add("idle");
+  if (state.exercisesStale) {
+    state.exercisesStale = false;
+    loadExercises(true);
+  }
   // A straggling client callback landing here while a recap pends keeps
   // Start locked: syncTransport reads state.lastSummary.
   syncTransport();
@@ -2607,7 +2614,7 @@ function loadTarget() {
 var exercisesRequest = 0;
 
 // `reload` refetches a list already loaded or in flight: the plan and cues
-// follow the goal profile, so a goal chosen in-page needs the new list.
+// follow the goal profile, so a goal chosen in-page or in Settings needs the new list.
 function loadExercises(reload?: boolean) {
   // A success fills the select until a reload replaces it; a failure clears the in-flight
   // guard so the next visit retries — a single bad response must not lock
@@ -2626,6 +2633,10 @@ function loadExercises(reload?: boolean) {
       state.exercisesById[ex.id] = ex;
       ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
     });
+    // A reload keeps the picked exercise when the new list has it, and shows its new cue.
+    if (!state.exercisesById[state.exercise]) state.exercise = "";
+    ui.exerciseSelect.value = state.exercise;
+    updateExerciseInfo();
     // Build the guided ladder from the server plan (tolerant: a missing or
     // empty plan leaves the rail collapsed and free practice as-is). A plan
     // that was PRESENT but normalized away is a server regression — say so,
@@ -2644,6 +2655,17 @@ function loadExercises(reload?: boolean) {
     state.exercisesLoading = false;
     console.warn("Practice exercise list failed; free practice only until it loads.", err);
   });
+}
+
+// A goal changed in Settings needs the new list, but swapping it under a take
+// in progress would move the active stage away from the exercise being
+// practiced, so the reload waits for resetTransport.
+function reloadExercisesAfterTake() {
+  if (state.running || state.starting || state.finishing) {
+    state.exercisesStale = true;
+    return;
+  }
+  loadExercises(true);
 }
 
 // Load recent practice records so the recap can show a "vs your recent
