@@ -160,7 +160,7 @@ async function boot(options = {}) {
     clients.push(client);
     return client;
   };
-  // Studio's live config enables every metric its live panel shows.
+  // The shared realtime config enables every realtime metric.
   M.app.getRealtimeConfig = async () => ({
     schema_version: "realtime-config-v1",
     enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],

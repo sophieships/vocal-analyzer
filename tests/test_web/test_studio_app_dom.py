@@ -54,8 +54,6 @@ CASES = [
     "runtime-download-asks-first",
     "report-asks-before-runtime-download",
     "compare-asks-before-runtime-download",
-    "realtime-final-job",
-    "realtime-over-open-session",
     "live-socket-origin",
 ]
 

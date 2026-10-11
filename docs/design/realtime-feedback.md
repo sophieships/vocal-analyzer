@@ -78,6 +78,6 @@ clinical measurements, speaker-identity decisions or validated perceptual classi
 final batch analyzer keeps the project's evidence vocabulary and validation boundaries.
 
 Live resonance is experimental and confidence-gated. It is not in the protocol's default metric
-set, but Practice and Studio request it, and Practice shows it as a gauge (formant dispersion in Hz
-by default). Whole-recording formant dispersion remains the continuity baseline for history,
-benchmark comparisons and saved reports.
+set, but Practice requests it and shows it as a gauge (formant dispersion in Hz by default).
+Whole-recording formant dispersion remains the continuity baseline for history, benchmark
+comparisons and saved reports.
