@@ -1,6 +1,7 @@
 """The browser recorder saves a take in the same WAV format as the native recorder.
 
-The browser capture (web/app/worker/live-capture.ts) and the native realtime
+The browser capture (web/app/worker/live-capture.ts, writing through
+web/app/application/wav.ts) and the native realtime
 recorder (realtime/recorder.py) both receive float32 PCM. A saved take must be
 the same file on both platforms, so the same audio gives the same analysis.
 """
@@ -18,7 +19,7 @@ from tests.helpers.streaming_audio import vowel_like_harmonic
 from vocal_analyzer.engine.analyzer import analyze_file, analyze_sound
 from vocal_analyzer.realtime.recorder import PcmRecorder
 
-LIVE_CAPTURE_TS = Path("web/app/worker/live-capture.ts").resolve()
+WAV_TS = Path("web/app/application/wav.ts").resolve()
 SAMPLE_RATE_HZ = 16_000
 
 HARNESS = r"""
@@ -30,7 +31,7 @@ const samples = new Float32Array(input.buffer, input.byteOffset, input.byteLengt
 const chunks = [];
 for (let start = 0; start < samples.length; start += Number(chunkSize))
   chunks.push(pcm16(samples.slice(start, start + Number(chunkSize))).buffer);
-const file = recordingFile(chunks, samples.length, SAMPLE_RATE);
+const file = recordingFile(chunks, samples.length, SAMPLE_RATE, "take.wav");
 writeFileSync(outputPath, Buffer.from(await file.arrayBuffer()));
 """
 
@@ -47,7 +48,7 @@ def _browser_wav(tmp_path: Path, samples: np.ndarray, *, chunk_size: int = 1_000
             "--import",
             "tsx",
             str(harness),
-            LIVE_CAPTURE_TS.as_uri(),
+            WAV_TS.as_uri(),
             str(source),
             str(output),
             str(chunk_size),

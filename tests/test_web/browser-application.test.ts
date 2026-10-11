@@ -15,7 +15,7 @@ import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
-import { recordingFile } from '../../web/app/worker/live-capture';
+import { recordingFile } from '../../web/app/application/wav';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
@@ -116,7 +116,7 @@ test('a recording longer than the analysis cap is reported and refused before it
   context.runtime.analyze = async task => { analyzed.push((await audioDurationSeconds(task.file))!); return report; };
   const app = createBrowserApplication(context);
   const rate = 8000;
-  const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate);
+  const long = recordingFile([new Int16Array((ANALYSIS_MAX_SECONDS + 30) * rate).buffer], (ANALYSIS_MAX_SECONDS + 30) * rate, rate, 'long.wav');
   assert.equal((await app.getCapabilities()).analysisMaxSeconds, ANALYSIS_MAX_SECONDS);
 
   await assert.rejects(app.startAnalysis(long, {}), (error: ApplicationError) =>
@@ -133,7 +133,7 @@ test('a recording longer than the analysis cap is reported and refused before it
   assert.equal(await audioDurationSeconds(await context.store.sessionAudio(accepted!.job_id)), ANALYSIS_MAX_SECONDS);
 
   // A take that reaches the cap exactly is kept whole.
-  const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate);
+  const take = recordingFile([new Int16Array(ANALYSIS_MAX_SECONDS * rate).buffer], ANALYSIS_MAX_SECONDS * rate, rate, 'take.wav');
   const held = await app.finalizeRecording(take, {}, 'hold');
   assert.equal((await app.getJob(held.job_id)).status, 'held');
   app.dispose(); context.store.close();
