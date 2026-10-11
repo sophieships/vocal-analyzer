@@ -1193,12 +1193,14 @@ async function hearIt() {
   assert.strictEqual(audio.getAttribute("src"), "blob:sketch-1");
 
   // A take in Practice disables the controls and says why.
+  const reason = Array.from(panel.querySelectorAll("p")).find((p) => p.textContent === "Stop the take first");
+  assert.strictEqual(reason.hidden, true, "no reason shows without a take");
   window.vaTestModules.takeActivity.set(true);
   assert.ok(toggles.every((b) => b.disabled), "a running take disables the toggles");
-  assert.ok(panel.textContent.includes("Stop the take first"));
+  assert.strictEqual(reason.hidden, false, "and says why");
   window.vaTestModules.takeActivity.set(false);
   assert.ok(toggles.every((b) => !b.disabled));
-  assert.ok(!panel.textContent.includes("Stop the take first"));
+  assert.strictEqual(reason.hidden, true);
 
   doc.getElementById("close-session-btn").click();
   await drain();
