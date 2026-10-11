@@ -5682,8 +5682,10 @@ def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatc
     if entry == "rerun":
         assert client.post(f"/api/v1/sessions/{job_id}/jobs").status_code == 500
     elif entry == "upload":
-        with pytest.raises(sqlite3.IntegrityError):
-            _upload(client)
+        resp = _upload(client)
+        assert resp.status_code == 500
+        assert resp.json()["code"] == "audio_save_failed"
+        assert resp.json()["message"] == "Failed to create analysis job."
     else:
         source = tmp_path / "source.wav"
         source.write_bytes(b"new audio")
