@@ -53,7 +53,7 @@ from benchmarks.suites import (
     suite_metric_tolerances,
 )
 from benchmarks.tolerances import METRIC_TOLERANCES
-from vocal_analyzer.engine.method_versions import method_mismatches
+from vocal_analyzer.engine.method_versions import method_version
 
 logger = logging.getLogger(__name__)
 BASELINE_REVIEW_ARTIFACTS: tuple[str, ...] = (
@@ -873,7 +873,13 @@ def compare_to_baseline(
 
         current_method = row.get("result", {}).get("analysis_method_version", "1")
         baseline_method = baseline_row.get("result", {}).get("analysis_method_version", "1")
-        changed_methods = method_mismatches(current_method, baseline_method)
+        changed_methods = [
+            metric_path
+            for metric_path in tolerances
+            if _has_metric(baseline_row, metric_path)
+            and method_version(current_method, metric_path)
+            != method_version(baseline_method, metric_path)
+        ]
         if changed_methods:
             warnings.append(
                 comparator_skipped_finding(
