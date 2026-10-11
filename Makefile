@@ -92,6 +92,15 @@ NODE_DEPS := node_modules/.package-lock.json
 $(NODE_DEPS): package-lock.json
 	npm ci
 
+# jsdom for the DOM tests, in tests/web_golden. web-test imports it directly; the
+# pytest DOM tests skip without it unless VOCAL_REQUIRE_GOLDEN=1. Every target that
+# runs those tests installs it (again whenever the lockfile changes), and the pytest
+# targets set the variable, so a local gate runs them as CI does.
+GOLDEN_DEPS := tests/web_golden/node_modules/.package-lock.json
+
+$(GOLDEN_DEPS): tests/web_golden/package-lock.json
+	npm ci --prefix tests/web_golden
+
 .PHONY: web-install
 web-install: ## Install front-end build dependencies
 	npm ci
@@ -105,7 +114,7 @@ web-typecheck: $(NODE_DEPS) ## Strict-check migrated TypeScript modules
 	npm run typecheck
 
 .PHONY: web-test
-web-test: $(NODE_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
+web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web/*.test.ts and *.test.mjs)
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
@@ -168,14 +177,6 @@ css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use
 		echo "Run 'make web-install' first if you intend to change the UI."; \
 	fi
 
-# The jsdom DOM tests skip when their node_modules are missing, unless
-# VOCAL_REQUIRE_GOLDEN=1. The test targets install them (again whenever the
-# lockfile changes) and set the variable, so a local gate runs them as CI does.
-GOLDEN_DEPS := tests/web_golden/node_modules/.package-lock.json
-
-$(GOLDEN_DEPS): tests/web_golden/package-lock.json
-	npm ci --prefix tests/web_golden
-
 .PHONY: test
 test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
 	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -q -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup
@@ -212,8 +213,8 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test-coverage ## Run local equivalent of GitHub Actions CI
 
 .PHONY: test-coverage
-test-coverage: web-build ## Run tests with coverage summary
-	uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
+test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
+	VOCAL_REQUIRE_GOLDEN=1 uv run pytest -m "not performance" -n $(PYTEST_WORKERS) --dist loadgroup --cov --cov-report=xml:coverage.xml --cov-report=term-missing -q
 
 .PHONY: check-openapi
 check-openapi: ## Verify the committed OpenAPI artifact is current
