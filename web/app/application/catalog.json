@@ -864,7 +864,7 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 600.0
+          "tolerance": 120.0
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -1143,7 +1143,7 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 600.0
+          "tolerance": 120.0
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -1422,7 +1422,7 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 600.0
+          "tolerance": 120.0
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
@@ -1701,7 +1701,7 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 600.0
+          "tolerance": 120.0
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the warmth and depth riding along underneath the words.",

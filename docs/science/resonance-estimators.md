@@ -14,36 +14,38 @@ whole-recording slope to 950 Hz while the contour stays 1200 Hz.
 
 Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from NumPy LPC,
 30 ms frames, 20 ms hop, 5500 Hz ceiling, and median F1–F3. It must not inherit
-offline population bands. Practice records store this ID as
-`dispersion_estimator` next to each live median; a record without it has an
+offline population bands. When a practice record is saved with a live median,
+the server (and the browser release's application layer) stamps this ID as its
+`dispersion_estimator`; clients cannot set it. A record without it has an
 unknown estimator.
 
-## Reproducible synthetic calibration
+## Live tolerance from frame-to-frame spread
 
-`tests/test_realtime/test_resonance.py::test_offline_live_calibration_bound`
-runs both estimators on ten deterministic one-second, 16 kHz harmonic vowels
-from `tests.helpers.streaming_audio.vowel_like_harmonic`, with its default
-180 Hz bandwidth and 0.5 amplitude. Offline uses adaptive pitch and selected
-Burg ceiling; live uses the shipped frame and hop settings. Rows give
-live-minus-offline dispersion, in Hz:
+The resonance exercise compares each live packet with a target on the live
+estimator's own scale, so its tolerance comes from how far one packet's
+dispersion moves from the take's median. `LIVE_RESONANCE_TOLERANCE_HZ` in
+`exercises/library.py` is the 90th percentile of |packet dispersion − take
+median| over 20 ms packets from the shipped `StreamingAnalyzer` path, rounded
+up to the next 10 Hz:
 
-| F0 Hz | Formants 400,2000,2800,3300 | Formants 350,900,2200,3200 |
-|---:|---:|---:|
-| 80 | 543.7 | 176.1 |
-| 95 | 463.0 | 17.2 |
-| 130 | 467.9 | 457.0 |
-| 180 | 470.2 | 453.1 |
-| 210 | 488.3 | 457.1 |
+| Fixtures | Takes | 90th-percentile deviation |
+|---|---:|---:|
+| Synthetic harmonic vowels (`vowel_like_harmonic`, F0 80–210 Hz, two formant sets, 16 kHz, 1 s) | 10 | 103.8 Hz |
+| klattwerk sketches (F0 110/165/220 Hz, dispersion 950/1050/1150 Hz, /a i u/, 44.1 kHz, 1.5 s) | 27 | 117.2 Hz |
 
-The measured range is +17.2 to +543.7 Hz; median +460.1 Hz, so any tolerance
-below 543.7 Hz between the two estimators fails on these fixtures. The diagnostic
-envelope (`RESONANCE_TARGET_TOLERANCE_HZ` in `exercises/library.py`) rounds the
-maximum up to 600 Hz, but **does not award adherence**: the built-in resonance exercise has
-`scoring_enabled=false`, and returns `uncalibrated_estimator` with no observed
-scoring value. A broad envelope would make success misleading. Users may
-still observe the live contour. Enabling scoring requires same-estimator
-personal calibration and validation on recorded speech; these synthetic
-fixtures establish a regression bound, not a population calibration.
+The tolerance is 120 Hz.
+`tests/test_realtime/test_resonance.py::test_live_tolerance_covers_frame_spread_on_synthetic_vowels`
+and `::test_live_tolerance_covers_frame_spread_on_klattwerk_vowels` repeat the
+measurement and fail if either percentile exceeds the tolerance. Most takes
+hold within a few hertz of their median; the tail comes from takes where the
+LPC pick switches between two formant identifications, where single packets
+sit up to 813 Hz (synthetic) and 606 Hz (klattwerk) from the median. The
+fixtures are synthetic, so recorded speech may spread further.
+
+The built-in resonance exercise still has `scoring_enabled=false` and returns
+`uncalibrated_estimator`: its target anchor comes from offline whole-recording
+dispersion, which differed from the live estimate by up to 543.7 Hz on the
+same synthetic vowels when #553 measured it.
 
 ## Voicing and sample-rate bounds
 
