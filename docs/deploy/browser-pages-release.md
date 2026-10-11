@@ -83,9 +83,10 @@ is live, and workflow artifacts expire. Setting both inputs or neither fails the
 artifact for 90 days for deployment and rollback preparation. Select `experimental`
 only for a disposable testing package; `browser-pages-experimental-SHA` expires after
 seven days. Both choices contain the same complete runtime, licenses, corresponding
-sources and verified previous runtime/source parts. No branch or run history implies
-that a package is experimental. If an experiment becomes a release, package it again
-with `release` and archive it before distribution.
+sources and verified previous runtime/source parts. A run on any branch other than
+`main` always produces an experimental package, whatever `package_purpose` says. If an
+experiment becomes a release, merge it, package it again from `main` with `release` and
+archive it before distribution.
 
 Actions retention is temporary: archive releases and source materials in durable
 release storage before public distribution, and retain the previous complete
