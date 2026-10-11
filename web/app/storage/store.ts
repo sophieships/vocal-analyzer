@@ -123,7 +123,7 @@ export class BrowserStore {
     await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
-      if (!['held', 'error'].includes(row.job.status)) throw new ApplicationError('JOB_STATE', 'Only held or failed recordings can be queued.');
+      if (!['held', 'error'].includes(row.job.status)) throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, { status: row.job.status });
       if (await request(tx.objectStore('tombstones').get(row.sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
       row.generation += 1; row.owner = null; row.leaseUntil = 0;
       const { error: _error, ...job } = row.job;
@@ -141,7 +141,7 @@ export class BrowserStore {
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob = await request(jobs.get(id)) ?? missing('Job', id);
-      if (row.job.status !== 'held') throw new ApplicationError('JOB_STATE', 'Only held recordings can be submitted.');
+      if (row.job.status !== 'held') throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, { status: row.job.status });
       row.job.status = 'queued';
       await request(jobs.put(row, id));
     });

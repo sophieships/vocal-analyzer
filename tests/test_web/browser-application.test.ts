@@ -94,6 +94,22 @@ test('failed and cancelled analyses retain source audio and retry the same recor
   app.dispose(); context.store.close();
 });
 
+test('submitting a recording that was already submitted is refused with its status, as the server refuses it', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  const {job_id: done} = await app.finalizeRecording(new File(['source'], 'done.wav'), {}, 'hold');
+  await app.submitHeldJob(done);
+  assert.equal(await terminal(app, done), 'done');
+  await assert.rejects(app.submitHeldJob(done), {code: 'JOB_STATE', status: 409, details: {status: 'done'}});
+  const {job_id: queued} = await app.finalizeRecording(new File(['source'], 'queued.wav'), {}, 'hold');
+  // Another tab queued it and has not started it yet.
+  await context.store.submitHeldJob(queued);
+  await assert.rejects(app.submitHeldJob(queued), {code: 'JOB_STATE', status: 409, details: {status: 'queued'}});
+  await assert.rejects(context.store.submitHeldJob(queued), {code: 'JOB_STATE', status: 409, details: {status: 'queued'}});
+  await assert.rejects(app.submitHeldJob('missing'), {code: 'NOT_FOUND', status: 404});
+  app.dispose(); context.store.close();
+});
+
 test('saving a recording asks for persistent storage, and a refused request keeps the recording', async () => {
   const {context} = await setup();
   let savedWhenRequested!: (ids: string[]) => void;
