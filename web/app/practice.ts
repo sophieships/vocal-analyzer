@@ -48,7 +48,7 @@ interface PracticeState {
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
-  goalProfile?: string; lastSummary?: Recap | null;
+  goalProfile?: string; goalProfileChosen?: boolean; lastSummary?: Recap | null;
 }
 interface PracticeUI {
   transportBtn: HTMLButtonElement;
@@ -123,6 +123,9 @@ interface PracticeUI {
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
   loader: HTMLDivElement;
+  goalChoice: HTMLElement;
+  goalChoiceButtons: HTMLDivElement;
+  goalChoiceError: HTMLParagraphElement;
   recapPanel: HTMLDivElement;
   main: HTMLElement;
   gaugeButtons: Record<string, HTMLButtonElement>;
@@ -1221,6 +1224,15 @@ function build() {
   ] }));
   ui.main = main;
   view.appendChild(main);
+
+  ui.goalChoice = el("section", { class: "max-w-[1180px] mx-auto px-6 pt-8 pb-8", style: "display:none",
+    attrs: { "aria-labelledby": "practice-goal-heading" }, children: [
+      el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Choose your goal",
+        attrs: { id: "practice-goal-heading" } }),
+      ui.goalChoiceButtons = el("div", { class: "flex flex-wrap gap-3 mt-5" }),
+      ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
+    ] });
+  view.appendChild(ui.goalChoice);
   rebuildGauges();
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
@@ -1255,10 +1267,57 @@ function updateProvenance() {
 
 function loadProfileName() {
   return application.getConfig().then(function (cfg) {
-    state.goalProfile = cfg && cfg.goal_profile;
+    state.goalProfile = cfg.goal_profile;
+    state.goalProfileChosen = cfg.goal_profile_chosen;
     updateProvenance();
+    if (state.ready && isActive()) showLoader(false);
+    if (!cfg.goal_profile_chosen) return loadGoalChoices();
   }).catch(function (err) {
     console.warn("Practice profile name load failed; provenance stays generic.", err);
+  });
+}
+
+// ── first-run goal choice ──────────────────────────────────────────────────
+
+// Until a goal profile is chosen, Practice asks for one in place of the
+// cockpit, so it never shows a target band for a profile nobody picked.
+function loadGoalChoices() {
+  return application.getProfiles().then(function (data) {
+    var buttons = ui.goalChoiceButtons;
+    while (buttons.firstChild) buttons.removeChild(buttons.firstChild);
+    data.profiles.forEach(function (profile) {
+      buttons.appendChild(el("button", {
+        class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: profile.display_name,
+        attrs: { type: "button", "data-profile": profile.key },
+        on: { click: function () { chooseGoal(profile.key); } },
+      }));
+    });
+  }).catch(function (err) {
+    console.warn("Practice goal profiles failed to load", err);
+    ui.goalChoiceError.textContent = "Couldn't load the goals — reload the page to try again.";
+  });
+}
+
+function setGoalChoiceDisabled(disabled: boolean) {
+  ui.goalChoiceButtons.querySelectorAll("button").forEach(function (button) { button.disabled = disabled; });
+}
+
+function chooseGoal(profileKey: string) {
+  setGoalChoiceDisabled(true);
+  ui.goalChoiceError.textContent = "";
+  application.updateConfig({ goal_profile: profileKey }).then(function (cfg) {
+    state.goalProfile = cfg.goal_profile;
+    state.goalProfileChosen = cfg.goal_profile_chosen;
+    updateProvenance();
+    // The targets come from the profile just saved; reveal once they load.
+    return loadTarget().then(function () {
+      if (isActive()) showLoader(false);
+    });
+  }, function (err: unknown) {
+    console.warn("Practice goal choice failed to save", err);
+    ui.goalChoiceError.textContent = authErrorMessage(err instanceof ApplicationError ? err.status : undefined)
+      || "Couldn't save your goal — try again.";
+    setGoalChoiceDisabled(false);
   });
 }
 
@@ -2600,11 +2659,13 @@ function showLoader(on: boolean) {
     ui.loader.classList.add("max-w-[1180px]", "mx-auto", "px-6");
     view.appendChild(ui.loader);
   }
+  var asking = !on && state.goalProfileChosen === false;
   // Reveal with "flex", not "": the outline's column layout relies on
   // display:flex from its style string, and .style.display = "" wipes it.
   if (ui.loader) ui.loader.style.display = on ? "flex" : "none";
-  if (ui.bar) ui.bar.style.display = on ? "none" : "";
-  if (ui.main) ui.main.style.display = on ? "none" : "";
+  if (ui.goalChoice) ui.goalChoice.style.display = asking ? "" : "none";
+  if (ui.bar) ui.bar.style.display = on || asking ? "none" : "";
+  if (ui.main) ui.main.style.display = on || asking ? "none" : "";
 }
 
 function activate() {

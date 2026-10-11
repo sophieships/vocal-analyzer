@@ -530,13 +530,76 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
 # ── target bands ───────────────────────────────────────────────────────────
 
 
+def test_a_first_visit_asks_for_a_goal_before_showing_any_target(flow) -> None:
+    """With no goal profile chosen, Practice shows the question and every
+    profile in place of the cockpit; the pick is saved through updateConfig,
+    the cockpit then shows that profile's targets, and a revisit does not
+    ask again."""
+    case = flow["first_visit_asks_for_a_goal"]
+    assert case["asking"] == {
+        "asked": True,
+        "mainShown": False,
+        "barShown": False,
+        "heading": "Choose your goal",
+        "buttons": [
+            "Feminine reference",
+            "Masculine reference",
+            "Androgynous reference",
+            "Tracking only (no target)",
+        ],
+    }
+    assert case["saving"] == {
+        "asked": True,
+        "mainShown": False,
+        "barShown": False,
+        "disabled": True,
+    }
+    assert case["updates"] == [[{"goal_profile": "masculine_reference"}]]
+    assert case["chosen"] == {
+        "asked": False,
+        "mainShown": True,
+        "barShown": True,
+        "targetText": "165\u2013255 Hz",
+        "provenance": "from your masculine reference profile",
+    }
+    assert case["revisit"] == {"asked": False, "mainShown": True, "barShown": True}
+
+
+def test_a_failed_goal_save_keeps_asking_and_says_so(flow) -> None:
+    case = flow["a_failed_goal_save_asks_again"]
+    assert case == {
+        "asked": True,
+        "mainShown": False,
+        "error": "Couldn't save your goal \u2014 try again.",
+        "disabled": False,
+        "warned": True,
+    }
+
+
+def test_goals_that_fail_to_load_say_so_and_keep_the_cockpit_hidden(flow) -> None:
+    assert flow["unloadable_goals_say_so"] == {
+        "asked": True,
+        "mainShown": False,
+        "error": "Couldn't load the goals \u2014 reload the page to try again.",
+        "warned": True,
+    }
+
+
+def test_a_chosen_goal_is_not_asked_for(flow) -> None:
+    assert flow["a_chosen_goal_is_not_asked_again"] == {"asked": False, "mainShown": True}
+
+
 def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
+    """The browser build starts with no goal chosen, so Practice asks first;
+    picking the catalog's profile saves it in the browser store and paints
+    its targets."""
     case = flow["targets_paint_without_the_runtime"]
     catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
     goal = catalog["config"]["goal_profile"]
     bands = next(p for p in catalog["profiles"]["profiles"] if p["key"] == goal)["target_bands"]
 
     pitch, resonance = bands["pitch"], bands["resonance"]
+    assert (case["practice"]["asked"], case["practice"]["chosen"]) == (True, True)
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
     assert case["practice"]["resTargetText"] == f"{resonance['low']}\u2013{resonance['high']} Hz"
     assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])

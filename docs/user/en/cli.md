@@ -44,7 +44,7 @@ When gender coding is off (`show_classification = false`), the command line leav
 |---|---|---|
 | `whisper_model` | `small` | `config set whisper-model` or Settings → **Transcription** |
 | `whisper_backend` | `auto` | `config set whisper-backend` or Settings → **Transcription** |
-| `goal_profile` | `feminine_reference` | `config set goal-profile` or Settings |
+| `goal_profile` | `feminine_reference`; Practice asks for a choice while the key is missing | `config set goal-profile`, Settings or Practice's first visit |
 | `show_classification` | `true` | `config set show-classification` or Settings → **Gender coding** |
 | `errored_job_retention_days` | `14` | `config set errored-job-retention-days` |
 | `pitch_floor`, `pitch_ceiling` | `75`, `600` | Settings → **Analysis defaults** |
