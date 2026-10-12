@@ -51,12 +51,14 @@ const FAKE_PYODIDE = `export async function loadPyodide() {
 const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
 
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
+// `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
+// WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see FAKE_PYODIDE) and live capture runs.
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false } = {}) {
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false } = {}) {
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const contents = {
-    'pyodide/pyodide.asm.wasm': Buffer.alloc(10, fill), 'wheel.whl': Buffer.alloc(10, fill), 'application.zip': Buffer.alloc(10, fill),
+    'pyodide/pyodide.asm.wasm': Buffer.alloc(assetBytes, fill), 'wheel.whl': Buffer.alloc(assetBytes, fill), 'application.zip': Buffer.alloc(assetBytes, fill),
     'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
     ...pyodide && {
       'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': FAKE_PYODIDE,

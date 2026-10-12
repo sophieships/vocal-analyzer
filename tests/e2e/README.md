@@ -32,6 +32,14 @@ removes it once it is downloaded and removed. It runs only in Chromium, which ha
 file is requested, that Start shows the download with the size from the runtime manifest while
 only the manifest has been requested, and that the runtime downloads once the user agrees.
 
+`package-quota.spec.mjs` installs a 24 MiB fixture runtime from Settings in a profile whose
+storage quota cannot hold it, after importing a saved recording. The install must fail with
+"Not enough browser storage for this package" before any package file is requested, leave no
+package cache, and keep the recording; started again on the same profile without the limit, the
+browser installs the package. Chromium's quota is set through the DevTools protocol
+(`Storage.overrideQuotaForOrigin`), Firefox's through the
+`dom.quotaManager.temporaryStorage.fixedLimit` preference. WebKit is skipped for the reason below.
+
 `service-worker-lifecycle.spec.mjs` assembles further releases from the same build
 (`E2E_APP_DIR`, `E2E_DOCS_DIR`) and serves them one after another on one port, as a Pages
 deployment replaces a site. Starting a Practice take installs the release's fixture runtime
