@@ -34,6 +34,15 @@ export async function bundleModule(entry, globalName) {
           contents: 'export default "/__fixture-worker.js";', loader: "js",
         }));
       },
+    }, {
+      // jsdom has no canvas, so the benchmark charts get a Chart.js that draws nothing.
+      name: "chart-stub",
+      setup(builder) {
+        builder.onResolve({filter: /^chart\.js\/auto$/}, args => ({path: args.path, namespace: "chart-stub"}));
+        builder.onLoad({filter: /.*/, namespace: "chart-stub"}, () => ({
+          contents: "export default class ChartStub { update() {} destroy() {} }", loader: "js",
+        }));
+      },
     }],
   });
   return Buffer.from(result.outputFiles[0].contents);

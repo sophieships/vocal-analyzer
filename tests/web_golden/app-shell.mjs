@@ -58,14 +58,10 @@ export function installClock(window, now) {
 }
 
 // Stubs every harness needs before the app runs: Node's fetch classes, a
-// Chart.js constructor that draws nothing, a canvas context whose methods do
-// nothing (jsdom returns null), and requestAnimationFrame run as a microtask
-// so paints happen in a fixed order.
+// canvas context whose methods do nothing (jsdom returns null), and
+// requestAnimationFrame run as a microtask so paints happen in a fixed order.
 function installShellStubs(window) {
   installFetchClasses(window);
-  window.Chart = class ChartStub { update() {} destroy() {} resize() {} };
-  window.Chart.register = () => {};
-  window.Chart.defaults = { font: {}, color: "" };
   window.HTMLCanvasElement.prototype.getContext = function () {
     return new Proxy({}, {
       get(_target, name) {
