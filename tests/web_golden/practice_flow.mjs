@@ -693,7 +693,7 @@ const CASES = {
       ops: {
         createPracticeRecord: (body) => {
           attempt += 1;
-          if (attempt === 1) return Promise.reject(new TypeError("Failed to fetch"));
+          if (attempt === 1) return Promise.reject(new ctx.M.ApplicationError("NETWORK_ERROR", "Failed to fetch"));
           if (attempt === 2) {
             return Promise.reject(new ctx.M.ApplicationError("HTTP", "bad", 422));
           }
@@ -717,6 +717,19 @@ const CASES = {
       secondTakeId: lastRecord(ctx).record_id,
       errors: errorLogs(ctx),
     };
+  },
+
+  async save_after_another_tab_upgraded_the_store() {
+    const ctx = await boot({
+      ops: {
+        createPracticeRecord: () => Promise.reject(new ctx.M.ApplicationError(
+          "STORAGE_UPGRADED", "Vocal Analyzer was updated in another tab. Reload this page to continue.",
+        )),
+      },
+    });
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.saveBtn);
+    return snapshot(ctx);
   },
 
   // The browser build with the real browser application and store behind
@@ -762,7 +775,12 @@ const CASES = {
         submitHeldJob: (id) => submitHeldJob(id),
         createPracticeRecord: (body) => {
           writes += 1;
-          if (writes === 1) return Promise.reject(new DOMException("The quota has been exceeded.", "QuotaExceededError"));
+          if (writes === 1) {
+            return Promise.reject(new ctx.M.ApplicationError(
+              "STORAGE_QUOTA",
+              "Storage is full. Export recordings, then delete recordings or downloaded models to free space.",
+            ));
+          }
           return Promise.resolve({ ...body, id: body.record_id });
         },
       },

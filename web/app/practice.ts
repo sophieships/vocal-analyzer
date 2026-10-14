@@ -2704,11 +2704,16 @@ function saveSummary() {
     // An auth refusal (401/403) is fixable — point at the key field instead
     // of blaming the session content. Other 4xx will fail identically
     // forever — don't tell the user to retry a request the server refused.
-    var authMsg = authErrorMessage(err instanceof ApplicationError ? err.status : undefined);
-    ui.saveError.textContent = authMsg
-      || (err instanceof ApplicationError && err.status != null && err.status >= 400 && err.status < 500
-        ? "The server refused this session (HTTP " + err.status + ") — it can't be saved as-is."
-        : "Couldn't save — check the server and try again.");
+    // An error that never reached a server (the browser build's own store)
+    // carries its own advice, such as reloading or freeing space.
+    var status = err instanceof ApplicationError ? err.status : undefined;
+    var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
+    ui.saveError.textContent = authErrorMessage(status)
+      || (status != null && status >= 400 && status < 500
+        ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
+        : serverFailure
+          ? "Couldn't save — check the server and try again."
+          : "Couldn't save — " + errorMessage(err));
     ui.saveError.style.display = "";
   });
 }

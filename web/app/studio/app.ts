@@ -345,7 +345,7 @@ async function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
     await application.deleteSession(sessionId);
   } catch (err) {
     console.warn('Session delete failed:', err);
-    setStatus('Failed to delete session: network error.', true);
+    setStatus('Failed to delete session: ' + errorMessage(err), true);
     return;
   }
 
