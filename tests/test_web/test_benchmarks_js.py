@@ -285,6 +285,47 @@ def test_metric_cell_builds_td_nodes_for_each_status() -> None:
 
 
 @pytest.mark.requires_node
+def test_failed_metric_without_tolerance_renders_from_api_payload() -> None:
+    """A failed metric can arrive with allowed null (no tolerance for the metric)
+    and with delta null (no baseline value); the payload still parses and the
+    cell omits the parts it cannot state."""
+    script = textwrap.dedent(
+        f"""
+        function makeNode(tag) {{
+          return {{
+            tag, className: '', textContent: '', children: [],
+            setAttribute() {{}},
+            appendChild(c) {{ this.children.push(c); return c; }},
+          }};
+        }}
+        global.document = {{ createElement(t) {{ return makeNode(t); }} }};
+        {MODULE_SETUP}
+        vm.runInThisContext((await bundleModule('web/app/benchmark-data.ts', 'Data')).toString());
+        const parsed = Data.benchmarkResults({{has_baseline: true, results: [{{
+          entry_id: 'cmu-bdl-a0001', classifications: {{}},
+          metric_details: {{
+            no_tolerance: {{
+              value: 200, status: 'fail', expected: 150, allowed: null, delta: 50,
+            }},
+            no_baseline_value: {{
+              value: 200, status: 'fail', expected: null, allowed: null, delta: null,
+            }},
+          }},
+        }}]}});
+        const details = parsed.results[0].metric_details;
+        const expectedText = key => Benchmarks.metricCell(details[key]).children[1].textContent;
+        console.log(JSON.stringify({{
+          noTolerance: expectedText('no_tolerance'),
+          noBaselineValue: expectedText('no_baseline_value'),
+        }}));
+        """
+    )
+    out = _run_node(script)
+    assert out["noTolerance"] == "expected 150.0, off by 50.0"
+    assert out["noBaselineValue"] == "expected ?"
+
+
+@pytest.mark.requires_node
 def test_benchmark_capability_state_and_typed_payloads() -> None:
     script = textwrap.dedent(
         f"""

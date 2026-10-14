@@ -625,3 +625,43 @@ def test_saved_anchor_run_uses_static_comparison_criteria(
     assert [finding["metric"] for finding in data["comparison"]["failures"]] == [
         "formants.f1_median"
     ]
+
+
+@pytest.mark.parametrize(
+    ("artifact", "missing_key"),
+    [
+        ("run", "entry_id"),
+        ("run", "classifications"),
+        ("baseline", "entry_id"),
+        ("baseline", "classifications"),
+    ],
+)
+def test_rows_missing_required_keys_return_corrupt_envelope(
+    benchmark_tree: Path,
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    artifact: str,
+    missing_key: str,
+) -> None:
+    baseline_id = "public-seed-v1"
+    root = benchmark_tree / "baselines"
+    baseline = root / baseline_id
+    baseline.mkdir(parents=True)
+    row = SAMPLE_RESULTS[0]
+    broken = {key: value for key, value in row.items() if key != missing_key}
+    baseline_rows = [broken if artifact == "baseline" else row]
+    run_rows = [broken if artifact == "run" else row]
+    (baseline / "results.json").write_text(json.dumps(baseline_rows))
+    (benchmark_tree / "runs" / RUN_ID / "results.json").write_text(json.dumps(run_rows))
+    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(
+        "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
+        lambda *args, **kwargs: baseline_id,
+    )
+
+    response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
+
+    assert response.status_code == 500
+    body = response.json()
+    assert body["code"] == "benchmark_run_corrupt"
+    assert body["details"] == {"baseline_id": "public-seed-v1"}

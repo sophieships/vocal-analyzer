@@ -75,6 +75,7 @@ _FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
 )
 _CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
 _FINAL_FILENAME: Final[str] = "realtime-session.wav"
+REALTIME_START_TIMEOUT_S: Final[float] = DEFAULT_IDLE_TIMEOUT_S
 REALTIME_IDLE_TIMEOUT_S: Final[float] = DEFAULT_IDLE_TIMEOUT_S
 REALTIME_WALL_TIMEOUT_S: Final[float] = DEFAULT_MAX_SESSION_DURATION_S
 
@@ -207,6 +208,9 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                 message = await _receive_realtime_message(
                     websocket,
                     sender_task=sender_task,
+                    idle_timeout_s=(
+                        REALTIME_START_TIMEOUT_S if connection is None else REALTIME_IDLE_TIMEOUT_S
+                    ),
                     wall_deadline_s=wall_deadline_s,
                 )
             except _RealtimeReceiveTimeoutError as exc:
@@ -682,12 +686,13 @@ async def _receive_realtime_message(
     websocket: WebSocket,
     *,
     sender_task: asyncio.Task[None] | None = None,
+    idle_timeout_s: float,
     wall_deadline_s: float,
 ) -> MutableMapping[str, Any]:
     remaining_wall_s = wall_deadline_s - time.monotonic()
     if remaining_wall_s <= 0:
         raise _RealtimeReceiveTimeoutError("Realtime session duration exceeded.", kind="duration")
-    timeout_s = min(REALTIME_IDLE_TIMEOUT_S, remaining_wall_s)
+    timeout_s = min(idle_timeout_s, remaining_wall_s)
     if sender_task is None:
         try:
             return await asyncio.wait_for(websocket.receive(), timeout=timeout_s)
