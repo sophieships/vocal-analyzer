@@ -140,7 +140,8 @@ floor 60 Hz, time step 0.002 s, maximum frequency 5000 Hz and pre-emphasis from
 50 Hz; then `Get CPPS` with tilt subtracted before smoothing, time-averaging
 window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
 330 Hz, tolerance 0.05, parabolic interpolation, trend-line quefrency range
-0.001 s to 0 (Nyquist), exponential-decay trend line and robust fit. A change to
+passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
+the full quefrency range), exponential-decay trend line and robust fit. A change to
 the Praat version or any of these settings is a method change (see below).
 
 ### Descriptive only
@@ -232,7 +233,9 @@ can show numbers that differ from Linux, Docker and the browser by up to:
 | `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
 | `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
 
-All of these are within the benchmark tolerances in `benchmarks/tolerances.py`.
+The median, CPPS and H1-A3 differences are within their tolerances in
+`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
+points have no tolerance there.
 
 ## Validation reports
 
