@@ -104,9 +104,10 @@ reloads, recording each request in the browser and in the preview server (`onReq
 `startPreview`). Every request must be a GET to the release's origin without a body or a query
 other than the service worker's version, answered with a file of the release or a redirect within
 it. The release's Content-Security-Policy refuses other origins before the browser reports a
-request, so the page, each worker and the service worker log their `securitypolicyviolation`
-events and the test requires none. Playwright reaches the service worker only in Chromium; in
-Firefox the server's record covers its requests to the release origin.
+request, so the server adds a `report-uri` to each policy (`cspReportUri` of `startPreview`) and
+the browser posts every refusal by the page, a worker or the service worker to it, which the
+audit rejects as a POST. Playwright reports service worker requests only in Chromium; in Firefox
+the server's record covers them.
 
 `practice-reminder.spec.mjs` sets the page's time zone to America/New_York, downloads a weekly
 practice reminder from Settings and checks the event's time zone, start time and weekly rule.

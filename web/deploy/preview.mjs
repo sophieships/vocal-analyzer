@@ -74,8 +74,9 @@ function decodedPath(path) {
 }
 
 // `onRequest`, when given, is called with the method, path, query, status, and file or
-// redirect location of each request served.
-export async function startPreview({ dir, host = '127.0.0.1', port = 0, onRequest }) {
+// redirect location of each request served. `cspReportUri`, when given, is added to every
+// Content-Security-Policy as its `report-uri`, so the browser posts each violation there.
+export async function startPreview({ dir, host = '127.0.0.1', port = 0, onRequest, cspReportUri }) {
   const root = resolve(dir);
   const rules = parseHeaderRules(await readFile(resolve(root, '_headers'), 'utf8'));
   async function exists(path) {
@@ -132,6 +133,8 @@ export async function startPreview({ dir, host = '127.0.0.1', port = 0, onReques
     if (result.location) headers.set('Location', result.location + url.search);
     if (result.path) headers.set('Content-Type', TYPES[extname(result.path)] ?? 'application/octet-stream');
     applyHeaderRules(rules, url, headers);
+    const policy = headers.get('Content-Security-Policy');
+    if (cspReportUri && policy) headers.set('Content-Security-Policy', `${policy}; report-uri ${cspReportUri}`);
     if (result.status === 404) {
       headers.delete('Cache-Control');
       headers.append('Cache-Control', 'no-store');

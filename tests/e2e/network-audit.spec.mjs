@@ -3,7 +3,8 @@
 // twice: by the browser (page, workers and, in Chromium, the service worker) and by the server
 // that serves the release. Each must be a GET to the release's own origin without a body or a
 // query other than the service worker's version, and the server must answer each with a file of
-// the release or a redirect within it. The page must report no Content-Security-Policy violation.
+// the release or a redirect within it, so a refused cross-origin attempt, reported to the server,
+// fails the audit too.
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { fakeMicrophone } from './browsers.mjs';
@@ -16,27 +17,16 @@ test('upload, a Practice take, backup export and reload request only static file
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   const served = [];
   const assembled = await assembleRelease({ pyodide: true });
-  const server = await site(assembled, { onRequest: request => served.push(request) });
+  // The release's Content-Security-Policy refuses a request to another origin before the browser
+  // reports it. With a report URI added to every policy, the page, its workers and the service
+  // worker post each refusal to the server, where the audit sees it as a POST.
+  const server = await site(assembled, { onRequest: request => served.push(request), cspReportUri: '/csp-report' });
   const requested = [];
   context.on('request', request => requested.push({
     url: request.url(), method: request.method(), body: request.postDataBuffer()?.length ?? 0,
   }));
   const sockets = [];
   page.on('websocket', socket => sockets.push(socket.url()));
-  // The release's Content-Security-Policy refuses a request to another origin before the browser
-  // reports it, so a refused attempt shows only as a violation event in the page or worker that
-  // made it. Each global logs its violations; a worker's listener starts once Playwright reports
-  // the worker; one that has ended by then rejects the evaluation and can make no more requests.
-  // Playwright reaches the service worker only in Chromium.
-  const violations = [];
-  const report = () => self.addEventListener('securitypolicyviolation', event => {
-    console.log(`csp-violation ${event.effectiveDirective} ${event.blockedURI}`);
-  });
-  const collect = message => { if (message.text().startsWith('csp-violation')) violations.push(message.text()); };
-  await page.addInitScript(report);
-  page.on('console', collect);
-  page.on('worker', worker => worker.evaluate(report).catch(() => {}));
-  context.on('serviceworker', worker => { worker.on('console', collect); worker.evaluate(report).catch(() => {}); });
   try {
     await page.goto(`${server.url}/#analyze`);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -84,7 +74,6 @@ test('upload, a Practice take, backup export and reload request only static file
   });
   expect(offending).toEqual([]);
   expect(sockets).toEqual([]);
-  expect(violations).toEqual([]);
   // The audit saw the page load and the runtime download.
   expect(served.some(({ path }) => path === '/')).toBe(true);
   expect(served.some(({ path }) => path.endsWith('/manifest.json'))).toBe(true);
