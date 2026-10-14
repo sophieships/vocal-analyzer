@@ -55,6 +55,9 @@ CASES = [
     "report-asks-before-runtime-download",
     "compare-asks-before-runtime-download",
     "live-socket-origin",
+    # "Hear it" sketches
+    "hear-it",
+    "hear-it-side-unavailable",
 ]
 
 

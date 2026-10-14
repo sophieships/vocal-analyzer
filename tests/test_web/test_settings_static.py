@@ -279,6 +279,32 @@ async function driveReferences(window, log) {
   return out;
 }
 
+// Applies a preferences patch the way the server does: display merges per field, and target
+// overrides per metric with null clearing one; other sections are replaced.
+function mergePreferences(stored, patch) {
+  const { display, target_overrides: overrides, ...rest } = patch;
+  Object.assign(stored, rest);
+  if (display) stored.display = { ...stored.display, ...display };
+  if (overrides) {
+    const next = { ...stored.target_overrides };
+    for (const [metric, band] of Object.entries(overrides)) {
+      if (band === null) delete next[metric];
+      else next[metric] = band;
+    }
+    stored.target_overrides = next;
+  }
+}
+
+const shownChoice = (doc, a, b) => doc
+  .querySelector(`button.on[data-value="${a}"], button.on[data-value="${b}"]`)
+  .getAttribute('data-value');
+const shownDisplay = (doc) => ({
+  resonance_unit: shownChoice(doc, 'vtl_cm', 'dispersion_hz'),
+  default_timeline_zoom: shownChoice(doc, 'full', 'phrase'),
+});
+const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
+  .map((input) => [input.getAttribute('aria-label'), input.value]));
+
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
@@ -347,7 +373,14 @@ async function render(scenario) {
       if (scenario.fail_prefs_patch && 'target_overrides' in body) {
         throw new Error('prefs patch rejected');
       }
-      return Object.assign(localPrefs, body);
+      // Another tab saved after this page read the preferences, so this write is refused.
+      if (scenario.newer_preferences && deviceLog.preferencePatches.length === 1) {
+        mergePreferences(localPrefs, scenario.newer_preferences);
+        throw new window.fixture.ApplicationError(
+          'PREFERENCES_CONFLICT', 'Preferences changed in another tab.', 409);
+      }
+      mergePreferences(localPrefs, body);
+      return JSON.parse(JSON.stringify(localPrefs));
     },
     authStatus: async () => ({required: false}),
     listReferences: async () => {
@@ -414,9 +447,27 @@ async function render(scenario) {
       .find(b => b.textContent === 'Reset to defaults').click();
     for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
   }
+  if (scenario.edit_preferences) {
+    doc.querySelector('button[data-value="full"]').click();
+    const pitchLow = doc.querySelector('input[aria-label="Speaking pitch (median F0) low"]');
+    pitchLow.value = '150';
+    pitchLow.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await settle(4);
+  }
   if (scenario.save || scenario.reset) {
     saveBtn.click();
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
+  }
+  let afterFirstSave = null;
+  if (scenario.save_again) {
+    afterFirstSave = {
+      status: statusEl.textContent,
+      saveDisabled: saveBtn.disabled,
+      display: shownDisplay(doc),
+      bandInputs: bandInputs(doc),
+    };
+    saveBtn.click();
+    await settle(16);
   }
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
@@ -443,13 +494,14 @@ async function render(scenario) {
     genderChecked: genderSwitch.getAttribute('aria-checked'),
     notifications,
     surfaceDisplay: localPrefs.surface_display,
+    storedPreferences: localPrefs,
+    afterFirstSave,
     value: select.value,
     status: statusEl ? statusEl.textContent : null,
     saveDisabled: saveBtn.disabled,
     bandLabels: Array.from(window.document.querySelectorAll('.set-label'))
       .map((node) => node.textContent),
-    bandInputs: Object.fromEntries(Array.from(window.document.querySelectorAll('input.num'))
-      .map((input) => [input.getAttribute('aria-label'), input.value])),
+    bandInputs: bandInputs(window.document),
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
     })),
@@ -467,6 +519,8 @@ async function render(scenario) {
     export {PackageInUseError}
       from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
+    export {ApplicationError}
+      from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};
   `}, 'fixture')).toString();
   const out = {};
   for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
@@ -604,8 +658,22 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
         "whisper_backend": "auto",
         "select_backend": "faster-whisper",
+        "edit_preferences": True,
         "fail_prefs_patch": True,
         "save": True,
+    },
+    # The user changes the timeline zoom and the pitch band, and another tab saves a VTL unit
+    # and an expressiveness band before this tab's Save, which the store refuses; then Save again.
+    "preferences_conflict": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_preferences": True,
+        "newer_preferences": {
+            "display": {"resonance_unit": "vtl_cm"},
+            "target_overrides": {"expressiveness": {"low": 2, "high": 7}},
+        },
+        "save": True,
+        "save_again": True,
     },
     # Analysis defaults saved by an earlier Save or by the CLI.
     "analysis_saved": {
@@ -1093,6 +1161,42 @@ def test_save_writes_config_even_when_the_prefs_patch_fails(
         "but not your targets/display — try Save again."
     )
     assert rendered["saveDisabled"] is False, "the unsaved preferences half stays retryable"
+
+
+def test_save_after_another_tab_saved_keeps_edits_and_takes_the_newer_values(
+    backend_selector: dict[str, dict],
+) -> None:
+    """The refused Save shows why, keeps the user's zoom and pitch edits, and shows the other
+    tab's unit and expressiveness band; the next Save sends only the user's edits."""
+    rendered = backend_selector["preferences_conflict"]
+    refused = rendered["afterFirstSave"]
+    assert refused["status"] == (
+        "Preferences changed in another tab. Your edits are kept; press Save to apply them."
+    )
+    assert refused["saveDisabled"] is False
+    assert refused["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
+    assert refused["bandInputs"]["Speaking pitch (median F0) low"] == "150"
+    assert refused["bandInputs"]["Expressiveness (pitch variation) low"] == "2"
+    assert refused["bandInputs"]["Expressiveness (pitch variation) high"] == "7"
+
+    # Each Save also resets per-surface gender coding through its own patch.
+    form_patches = [
+        patch
+        for patch in rendered["deviceLog"]["preferencePatches"]
+        if "display" in patch or "target_overrides" in patch
+    ]
+    assert len(form_patches) == 2
+    assert form_patches[-1] == {
+        "target_overrides": {"pitch": {"low": 150, "high": 255}},
+        "display": {"default_timeline_zoom": "full"},
+    }
+    stored = rendered["storedPreferences"]
+    assert stored["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
+    assert stored["target_overrides"] == {
+        "pitch": {"low": 150, "high": 255},
+        "expressiveness": {"low": 2, "high": 7},
+    }
+    assert rendered["status"] == "No unsaved changes."
 
 
 def test_failed_settings_load_shows_the_reload_prompt(backend_selector: dict[str, dict]) -> None:

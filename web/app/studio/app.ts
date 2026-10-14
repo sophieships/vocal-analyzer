@@ -2,6 +2,7 @@ import {SyncTranscript} from './transcript';
 import {AudioController} from './audio';
 import {TimelineRenderer} from './timeline';
 import {studio} from './studio';
+import {sketchPanel} from './sketch-panel';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import type {CompareSide} from './types';
@@ -253,6 +254,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     transportMeta.textContent = buildTransportMeta(data);
   }
   await renderResultPayload(result);
+  void sketchPanel.show(result, jobId);
   loadedResultId = jobId;
   if (reanalyzeBtn) {
     reanalyzeBtn.disabled = false;
@@ -674,6 +676,7 @@ async function loadResults(jobId: string) {
     transportMeta.textContent = buildTransportMeta(data);
   }
   await renderResultPayload(data.result);
+  void sketchPanel.show(data.result, jobId);
   loadedResultId = jobId;
   if (reanalyzeBtn) reanalyzeBtn.disabled = false;
 
@@ -727,6 +730,7 @@ playBtn.addEventListener('click', async () => {
   if (!transportAudioAvailable) return;
   try {
     const playing = await audio.toggle();
+    if (playing) sketchPanel.pause();
     setPlayIcon(playing);
   } catch (err) {
     setPlayIcon(false);
@@ -1056,6 +1060,13 @@ export const app = {
 };
 
 studio.setStatusHandler(setStatus);
+sketchPanel.setHandlers({
+  onPlay() {
+    audio.pause();
+    setPlayIcon(false);
+  },
+  onStatus: setStatus,
+});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
 });
@@ -1068,6 +1079,8 @@ function isAnalyzerActive() {
 document.addEventListener('keydown', (e) => {
   if (e.target instanceof Element && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
   if (!isAnalyzerActive()) return;
+  // The sketch panel's buttons and audio controls take their own keys.
+  if (e.target instanceof Element && e.target.closest('#studio-sketch')) return;
 
   if (e.code === 'Space') {
     e.preventDefault();
@@ -1136,6 +1149,7 @@ function hideResults() {
     reanalyzeBtn.style.display = '';
   }
   if (studio) studio.clear();
+  sketchPanel.clear();
   if (phraseChips) phraseChips.clear();
   transcript.clear();
 }
