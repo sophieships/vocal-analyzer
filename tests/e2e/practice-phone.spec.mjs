@@ -74,7 +74,9 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
 });
 
-test('Tab moves through Practice in the order the controls appear on screen', async ({ page }) => {
+test('Tab moves through Practice in the order the controls appear on screen', async ({ browserName, page }) => {
+  // WebKit on macOS follows Safari: Tab skips buttons and Option-Tab reaches them.
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
   await page.goto(`${server.url}#practice`);
   await chooseGoalIfAsked(page);
   const exercise = page.getByRole('combobox', { name: 'Exercise' });
@@ -91,7 +93,7 @@ test('Tab moves through Practice in the order the controls appear on screen', as
     });
     if (!inView) break;
     reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tab);
   }
   expect(reached).toEqual(expect.arrayContaining(['About the Live pitch gauge', 'Pitch', 'Blind']));
   // Measured with the page at the top, where the sticky bar is where it scrolls from. Each control
