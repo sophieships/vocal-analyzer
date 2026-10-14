@@ -658,6 +658,15 @@ export type WorkerEvent =
     }
   | {
       generation: number;
+      heapBytes: number;
+      jobId: string;
+      requestId: string;
+      result: SketchView;
+      type: "synthesis-result";
+      version: 1;
+    }
+  | {
+      generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
@@ -1240,6 +1249,17 @@ export type WorkerRequest =
       reports: AnalysisReport[];
       requestId: string;
       type: "exercises";
+      version: 1;
+    }
+  | {
+      config: AppConfigView;
+      generation: number;
+      jobId: string;
+      preferences: Preferences;
+      report?: AnalysisReport;
+      requestId: string;
+      sketch: SketchRequest;
+      type: "synthesize";
       version: 1;
     }
   | {

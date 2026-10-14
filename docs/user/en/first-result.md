@@ -48,7 +48,7 @@ The **Gender coding · on** switch turns the bands off for this page only; the d
 
 ## Hear it
 
-In the installed app with the synthesizer, **Hear it** plays a short synthetic vowel made from numbers. The panel says: "A synthetic sketch of your measurements, not your voice."
+In the browser version, and in the installed app with the synthesizer, **Hear it** plays a short synthetic vowel made from numbers. The panel says: "A synthetic sketch of your measurements, not your voice."
 
 - **This take** plays a sketch of this take's median pitch and whole-recording F1–F3.
 - **Target** plays a sketch from the middle of your pitch and resonance target bands.

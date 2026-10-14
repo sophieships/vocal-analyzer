@@ -6,7 +6,7 @@ import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
-import { confirmRuntimeDownload } from './runtime-consent';
+import { confirmRuntimeDownload, runtimeConsented } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
@@ -236,6 +236,8 @@ let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 // reply that lands after a take started, or after a newer request, is dropped.
 var targetSketch = {
   available: false,
+  // The analysis runtime that renders in the browser build is installed or its download agreed.
+  runtimeReady: false,
   vowel: "a" as L.TargetVowel,
   generation: 0,
   pendingKey: null as string | null,
@@ -1748,7 +1750,15 @@ function buildTargetSketch() {
       on: { click: function () {
         targetSketch.vowel = choice.vowel;
         targetSketch.failedKey = null;
-        renderTargetSketch();
+        if (sketchMayRender()) { renderTargetSketch(); return; }
+        // The browser build renders with the analysis runtime, so the first press asks before
+        // downloading it; once agreed, or when it is installed, every later render goes ahead.
+        confirmPracticeDownload("hear the target").then(function (yes) {
+          targetSketch.runtimeReady = yes;
+          renderTargetSketch();
+        }, function (err: unknown) {
+          console.warn("Practice could not check the analysis runtime", err);
+        });
       } } });
     ui.sketchButtons[choice.vowel] = btn;
     picker.appendChild(btn);
@@ -1767,7 +1777,7 @@ function buildTargetSketch() {
 }
 
 // Error codes meaning this install cannot synthesize at all: the server
-// without the optional renderer, or the browser build.
+// without the optional renderer, or a browser runtime without its render wheel.
 var SYNTHESIS_MISSING = ["synthesis_unavailable", "CAPABILITY_UNAVAILABLE"];
 
 function loadSynthesisCapability() {
@@ -1782,6 +1792,10 @@ function loadSynthesisCapability() {
 
 function takeActive() {
   return state.running || state.starting || state.finishing;
+}
+
+function sketchMayRender() {
+  return targetSketch.runtimeReady || runtimeConsented();
 }
 
 function releaseTargetSketch() {
@@ -1815,6 +1829,11 @@ function renderTargetSketch() {
     targetSketch.generation += 1;
     targetSketch.pendingKey = null;
     if (view.reason === "missing_band") releaseTargetSketch();
+    return;
+  }
+  // Until the user agrees to the runtime download, the browser build renders nothing.
+  if (!sketchMayRender()) {
+    ui.sketchAudio.style.display = "none";
     return;
   }
   var bands = [state.target!, state.resonanceTarget!];

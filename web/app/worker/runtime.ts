@@ -23,6 +23,9 @@ let runtime: Promise<Pyodide> | undefined;
 
 let runtimeIdentity: string | undefined;
 let applicationSha256: string | undefined;
+/** Where the loaded runtime's klattwerk wheel is, when its manifest has one. */
+let synthesisWheel: { manifestUrl: string; asset: Asset } | undefined;
+let synthesis: Promise<void> | undefined;
 
 export function getRuntime(manifestUrl: string, expectedApplicationSha256?: string, progress?: (message: string) => void): Promise<Pyodide> {
   const identity = `${manifestUrl}#${expectedApplicationSha256 ?? ''}`;
@@ -42,6 +45,26 @@ export function getRuntime(manifestUrl: string, expectedApplicationSha256?: stri
 export function loadedApplicationSha256(): string {
   if (!applicationSha256) throw new ApplicationError('PACKAGE_FAILURE', 'The acoustic runtime is not loaded.');
   return applicationSha256;
+}
+
+/**
+ * Installs klattwerk's render wheel into the loaded runtime on the first synthesis request: the
+ * wheel is read from the installed runtime package, checked against its manifest SHA-256 and
+ * unpacked next to `application.zip`. A failed attempt is retried by the next request.
+ */
+export function installSynthesis(py: Pyodide): Promise<void> {
+  synthesis ??= (async () => {
+    if (!synthesisWheel) throw new ApplicationError('CAPABILITY_UNAVAILABLE', 'Synthesis is unavailable in this browser.');
+    let bytes: Uint8Array;
+    try {
+      bytes = await fetchVerifiedAsset(synthesisWheel.manifestUrl, synthesisWheel.asset);
+    } catch (error) {
+      throw new ApplicationError('PACKAGE_FAILURE', error instanceof Error ? error.message : String(error));
+    }
+    py.unpackArchive(bytes, 'zip', { extractDir: '/home/pyodide' });
+  })();
+  synthesis.catch(() => { synthesis = undefined; });
+  return synthesis;
 }
 
 async function loadRuntime(manifestUrl: string, expectedHash?: string, progress?: (message: string) => void): Promise<Pyodide> {
@@ -110,6 +133,7 @@ json.dumps([platform.python_version(), numpy.__version__, parselmouth.__version_
       throw new ApplicationError('PACKAGE_FAILURE', 'Loaded acoustic runtime versions do not match the manifest.');
     }
     applicationSha256 = manifest.application.sha256;
+    synthesisWheel = manifest.synthesis && { manifestUrl, asset: manifest.synthesis };
     return py;
   } finally {
     globalThis.fetch = originalFetch;

@@ -14,6 +14,14 @@ let size: Promise<number> | null = null;
 const waiting = new Map<string, { notice: HTMLElement; answered: Promise<boolean>; resolve: (yes: boolean) => void }>();
 
 /**
+ * True when an action may use the analysis runtime without asking: the native build, or the user
+ * agreed to the download on this page. Requests nothing.
+ */
+export function runtimeConsented(): boolean {
+  return !device || agreed;
+}
+
+/**
  * Resolves true when an action that needs the analysis runtime may go ahead: at once in the
  * native build, when the runtime is installed, or after the user agreed on this page. Otherwise
  * `place` puts a disclosure of the download on the page and the promise resolves with the

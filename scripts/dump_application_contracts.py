@@ -331,6 +331,17 @@ def build_schema() -> dict:
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
+            # `report` is the saved session's report for a take sketch.
+            message(
+                "synthesize",
+                {
+                    "sketch": {"$ref": "#/$defs/SketchRequest"},
+                    "report": report_ref,
+                    "config": {"$ref": "#/$defs/AppConfig"},
+                    "preferences": {"$ref": "#/$defs/Preferences"},
+                },
+                ("report",),
+            ),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]
@@ -343,6 +354,7 @@ def build_schema() -> dict:
             message("progress", {"progress": {"$ref": "#/$defs/JobProgress"}}),
             message("result", {"result": report_ref, "artifacts": array(artifact), "heapBytes": heap_bytes}),
             message("exercises-result", {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes}),
+            message("synthesis-result", {"result": {"$ref": "#/$defs/SketchView"}, "heapBytes": heap_bytes}),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),
         ]

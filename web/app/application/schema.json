@@ -6067,6 +6067,46 @@
               "minimum": 0,
               "type": "integer"
             },
+            "heapBytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/SketchView"
+            },
+            "type": {
+              "const": "synthesis-result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result",
+            "heapBytes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "jobId": {
               "minLength": 1,
               "type": "string"
@@ -6333,6 +6373,52 @@
             "generation",
             "type",
             "reports",
+            "config",
+            "preferences"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "config": {
+              "$ref": "#/$defs/AppConfig"
+            },
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "preferences": {
+              "$ref": "#/$defs/Preferences"
+            },
+            "report": {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "sketch": {
+              "$ref": "#/$defs/SketchRequest"
+            },
+            "type": {
+              "const": "synthesize"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "sketch",
             "config",
             "preferences"
           ],

@@ -19,7 +19,7 @@ const SENTENCE = 'A synthetic sketch of your measurements, not your voice.';
 const TAKE_BUSY = 'Stop the take first';
 // The server could not sketch this side from the take or the targets.
 const SIDE_UNAVAILABLE = 'sketch_unavailable';
-// Synthesis is not installed here: the browser build, or a server without klattwerk.
+// Synthesis is not installed here: a server without klattwerk, or a browser runtime without its render wheel.
 const SYNTHESIS_ABSENT = new Set(['CAPABILITY_UNAVAILABLE', 'synthesis_unavailable']);
 
 interface View {
