@@ -2,9 +2,8 @@ name: PVQD Pilot Baseline
 
 # Weekly, plus manual dispatch when PVQD membership or the perception model
 # changes. The job runs on the self-hosted runner named by the CI_RUNNER
-# repository variable, so its minutes are not billed; it falls back to
-# ubuntu-latest only when that variable is unset. A cold run of the 296-file
-# rated cohort can use most of the 120-minute timeout.
+# repository variable, so its minutes are not billed. A cold run of the
+# 296-file rated cohort can use most of the 120-minute timeout.
 on:
   schedule:
     # Sundays 06:37 UTC (offset off the hour to dodge cron contention).
