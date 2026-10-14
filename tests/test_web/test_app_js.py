@@ -711,7 +711,9 @@ def test_a_failed_session_delete_shows_the_store_error() -> None:
     """In the browser build a delete fails in the local store, not on a network;
     the status line carries the store's advice to reload."""
     source = javascript_source(APP_JS_PATH)
-    delete_source = _extract_function_source(source, "async function deleteSession(sessionId, opts)")
+    delete_source = _extract_function_source(
+        source, "async function deleteSession(sessionId, opts)"
+    )
     script = textwrap.dedent(
         f"""
         const window = {{confirm: () => true}};
