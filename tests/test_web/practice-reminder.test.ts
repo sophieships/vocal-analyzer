@@ -121,7 +121,24 @@ test('a time skipped when the clocks go forward still starts that day', () => {
   assert.ok(ics.includes('\r\nDTSTART;TZID=America/New_York:20260308T023000\r\n'));
 });
 
-test('daylight saving that does not follow a fixed nth-weekday rule is listed year by year', () => {
+test('a zone whose clocks change by an hour at 02:45 resolves repeated and skipped times', () => {
+  // Chatham leaves +13:45 at 03:45 on 5 April 2026 (14:00 UTC on the 4th) for +12:45. At 14:10 UTC
+  // the first 03:15 (13:30 UTC) has passed, so the reminder starts on the 6th.
+  const repeated = practiceReminderIcs({
+    frequency: 'daily', time: '03:15', weekday: 0, timeZone: 'Pacific/Chatham',
+    now: new Date('2026-04-04T14:10:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(repeated.includes('\r\nDTSTART;TZID=Pacific/Chatham:20260406T031500\r\n'));
+  // On 27 September 2026 Chatham skips 02:45-03:45. At 13:50 UTC on the 26th (02:35 local), the
+  // skipped 03:15 reads with +12:45 as 14:30 UTC, still ahead, so the reminder starts that day.
+  const skipped = practiceReminderIcs({
+    frequency: 'daily', time: '03:15', weekday: 0, timeZone: 'Pacific/Chatham',
+    now: new Date('2026-09-26T13:50:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(skipped.includes('\r\nDTSTART;TZID=Pacific/Chatham:20260927T031500\r\n'));
+});
+
+test('daylight saving that does not follow a fixed nth-weekday rule is listed year by year for 28 years', () => {
   // Israel moves its clocks forward on the Friday before the last Sunday of March: the last
   // Friday in 2026 and 2027, the fourth Friday (24 March) in 2028.
   const ics = practiceReminderIcs({
@@ -130,6 +147,8 @@ test('daylight saving that does not follow a fixed nth-weekday rule is listed ye
   });
   const vtimezone = ics.slice(ics.indexOf('BEGIN:VTIMEZONE'), ics.indexOf('END:VTIMEZONE'));
   assert.ok(!vtimezone.includes('RRULE'));
+  // The listed changes run to the end of 2053, so the reminder stops repeating there.
+  assert.ok(ics.includes('\r\nRRULE:FREQ=DAILY;UNTIL=20531231T235959Z\r\n'));
   assert.ok(vtimezone.startsWith(crlf([
     'BEGIN:VTIMEZONE',
     'TZID:Asia/Jerusalem',

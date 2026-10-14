@@ -62,12 +62,14 @@ function offsetMinutes(timeZone: string, ms: number) {
  */
 function instantOf(timeZone: string, c: Civil) {
   const local = Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute);
-  const before = offsetMinutes(timeZone, local - DAY / 2);
-  const after = offsetMinutes(timeZone, local + DAY / 2);
-  const valid = [before, after]
+  // Every offset in effect within two days either side; UTC offsets span -12:00 to +14:00.
+  const offsets = new Set<number>();
+  for (let hours = -48; hours <= 48; hours += 3) offsets.add(offsetMinutes(timeZone, local + hours * 3_600_000));
+  const valid = [...offsets]
     .map(offset => local - offset * MINUTE)
     .filter(ms => Math.round((local - ms) / MINUTE) === offsetMinutes(timeZone, ms));
-  return valid.length ? Math.min(...valid) : local - before * MINUTE;
+  // A skipped time reads with the offset from before the clocks went forward, the smaller one.
+  return valid.length ? Math.min(...valid) : local - Math.min(...offsets) * MINUTE;
 }
 
 function formatOffset(minutes: number) {
@@ -144,36 +146,37 @@ function observance(change: OffsetChange, rrule?: string) {
     ...(rrule ? [rrule] : []), `END:${change.kind}`];
 }
 
-const RULE_CHECK_YEARS = 3;
-const LISTED_YEARS = 10;
+// Weekdays fall on the same dates every 28 years, so a rule that holds that long holds for
+// as long as the zone keeps its current law.
+const COVERED_YEARS = 28;
 
 /**
  * VTIMEZONE lines for `timeZone` from the browser's time-zone data. Daylight saving that
- * follows the same nth-weekday rules for the next RULE_CHECK_YEARS years becomes yearly
- * rules; other changes are listed one by one for LISTED_YEARS years; a zone without changes
- * gets one fixed STANDARD block.
+ * follows the same nth-weekday rules for COVERED_YEARS years becomes yearly rules; other
+ * changes are listed one by one for COVERED_YEARS years, and `until` then ends the event's
+ * recurrence where that list ends. A zone without changes gets one fixed STANDARD block.
  */
-function timeZoneLines(timeZone: string, year: number): string[] {
+function timeZoneLines(timeZone: string, year: number): { lines: string[]; until: string | null } {
   const lines = ["BEGIN:VTIMEZONE", `TZID:${timeZone}`];
-  const first = offsetChanges(timeZone, year);
-  const rules = first.map(yearlyRule);
-  const repeats = first.length === 2 && Array.from({ length: RULE_CHECK_YEARS }, (_, i) => i + 1).every(ahead => {
-    const later = offsetChanges(timeZone, year + ahead).map(yearlyRule);
+  const years = Array.from({ length: COVERED_YEARS }, (_, i) => offsetChanges(timeZone, year + i));
+  const rules = years[0].map(yearlyRule);
+  const repeats = rules.length === 2 && years.every(changes => {
+    const later = changes.map(yearlyRule);
     return later.length === 2 && later.every((rule, i) => rule.key === rules[i].key);
   });
   if (repeats) {
-    first.forEach((change, i) => lines.push(...observance(change, rules[i].rrule)));
+    years[0].forEach((change, i) => lines.push(...observance(change, rules[i].rrule)));
     lines.push("END:VTIMEZONE");
-    return lines;
+    return { lines, until: null };
   }
-  const listed = Array.from({ length: LISTED_YEARS }, (_, i) => offsetChanges(timeZone, year + i)).flat();
+  const listed = years.flat();
   const initial = offsetMinutes(timeZone, Date.UTC(year, 0, 1));
   const fixed: OffsetChange = { kind: "STANDARD", wall: { year: 1970, month: 1, day: 1, hour: 0, minute: 0 },
     from: initial, to: initial };
   lines.push(...observance(fixed));
   listed.forEach(change => lines.push(...observance(change)));
   lines.push("END:VTIMEZONE");
-  return lines;
+  return { lines, until: listed.length ? `${year + COVERED_YEARS - 1}1231T235959Z` : null };
 }
 
 function escapeText(text: string) {
@@ -205,15 +208,15 @@ export function foldLine(line: string): string {
 export function practiceReminderIcs(options: ReminderOptions): string {
   const { hour, minute } = parseTime(options.time);
   const first = firstOccurrence(options, hour, minute);
-  const rule = options.frequency === "daily"
-    ? "RRULE:FREQ=DAILY"
-    : `RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAYS[options.weekday]}`;
+  const zone = timeZoneLines(options.timeZone, first.year);
+  const rule = (options.frequency === "daily" ? "RRULE:FREQ=DAILY" : `RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAYS[options.weekday]}`)
+    + (zone.until ? `;UNTIL=${zone.until}` : "");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//vocal-analyzer//Practice reminder//EN",
     "CALSCALE:GREGORIAN",
-    ...timeZoneLines(options.timeZone, first.year),
+    ...zone.lines,
     "BEGIN:VEVENT",
     `UID:${options.uid}`,
     `DTSTAMP:${formatCivil(civilFromUtcFields(options.now.getTime()))}Z`,
