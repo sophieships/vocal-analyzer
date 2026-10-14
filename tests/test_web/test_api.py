@@ -4557,6 +4557,38 @@ def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
     assert load_preferences(path).target_overrides["pitch"].low == 145.0
 
 
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
+)
+def test_patch_preferences_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    path.write_text('{"target_overrides": {}}\n', encoding="utf-8")
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+    path.chmod(0o000)
+    try:
+        resp = client.patch(
+            "/api/v1/preferences",
+            json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
+        )
+    finally:
+        path.chmod(0o644)
+
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "preferences_save_failed"
+    assert path.read_text(encoding="utf-8") == '{"target_overrides": {}}\n'
+
+
+def test_get_preferences_with_invalid_utf8_returns_defaults(client, tmp_path, monkeypatch):
+    path = tmp_path / "preferences.json"
+    path.write_bytes(b'{"target_overrides": "\xff"}')
+    monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
+
+    resp = client.get("/api/v1/preferences")
+
+    assert resp.status_code == 200
+    assert resp.json()["target_overrides"] == {}
+
+
 def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)

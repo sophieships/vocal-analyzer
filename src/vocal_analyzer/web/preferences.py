@@ -28,7 +28,12 @@ from typing import Any, Literal, get_args
 
 from platformdirs import user_config_dir
 
-from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+from vocal_analyzer.storage.atomic import (
+    atomic_write_text,
+    locked_file,
+    move_aside_unparseable,
+    read_json_for_rewrite,
+)
 from vocal_analyzer.storage.paths import config_dir_override
 
 logger = logging.getLogger(__name__)
@@ -404,7 +409,7 @@ def load_preferences(path: Path | None = None) -> Preferences:
     try:
         with prefs_path.open("r", encoding="utf-8") as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         logger.warning("Failed to read preferences file %s (%s); using defaults.", prefs_path, exc)
         return Preferences()
     if not isinstance(data, dict):
@@ -535,11 +540,15 @@ def persist_preferences_patch(
 
     With ``if_match``, the write happens only when the stored preferences still
     have that entity tag (``preferences_etag``); otherwise it raises
-    ``PreferencesConflictError`` and leaves the file unchanged.
+    ``PreferencesConflictError`` and leaves the file unchanged. The read is
+    strict: a read error propagates and leaves the file unchanged. An
+    unparseable file stays in place through a rejected patch and is moved aside
+    just before the defaults plus the patch replace it.
     """
     prefs_path = path or get_preferences_path()
     with locked_file(prefs_path):
-        current = load_preferences(prefs_path)
+        stored, unparseable = read_json_for_rewrite(prefs_path, dict)
+        current = Preferences() if stored is None else preferences_from_dict(stored)
         if if_match is not None and preferences_etag(current) != if_match:
             raise PreferencesConflictError
         updated = apply_patch(
@@ -549,6 +558,8 @@ def persist_preferences_patch(
             display=display,
             surface_display=surface_display,
         )
+        if unparseable:
+            move_aside_unparseable(prefs_path)
         save_preferences(updated, prefs_path)
         return updated
 
