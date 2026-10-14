@@ -723,6 +723,21 @@ async function railReloadsOnReturn() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions"), lists, "opening a session keeps the loaded list");
 }
 
+// A reload that finds the same sessions keeps the rows, so the row the reader focused
+// keeps focus.
+async function railKeepsFocusOnSameList() {
+  const server = new FakeServer(TWO);
+  const { window, doc } = await boot(server);
+  libRow(doc, "s1").querySelector(".lib-row-main").focus();
+
+  const lists = server.count("GET", "/api/v1/sessions");
+  await setHash(window, "settings");
+  await setHash(window, "analyze");
+  assert.ok(server.count("GET", "/api/v1/sessions") > lists, "returning to Studio reloads the library");
+  assert.strictEqual(doc.activeElement?.closest(".lib-row")?.getAttribute("data-session-id"), "s1",
+    "the focused row keeps focus");
+}
+
 // Back from #analyze/<id> to #analyze closes the report, as the Close button does. An upload
 // while a report is open closes it and follows the new job.
 async function backClosesReport() {
@@ -1244,6 +1259,7 @@ const CASES = {
   "compare-route-away": compareRouteAway,
   "load-generations": loadGenerations,
   "routes-and-customize": routesAndCustomize,
+  "rail-keeps-focus-on-same-list": railKeepsFocusOnSameList,
   "back-closes-report": backClosesReport,
   "deep-link-boot": deepLinkBoot,
   "report-hierarchy": reportHierarchy,
