@@ -96,7 +96,7 @@ Tell the person who shared the app with you, and include:
 | **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
 | **Recording appears clipped** | `clipping_detected` |
 | **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
-| **PVQD perception — model needs retraining for the current voice-quality methods** | `incompatible_model` |
+| **PVQD perception — model trained on other measurement methods** | `incompatible_model` |
 | **PVQD perception — low signal quality** | `low_signal_quality` |
 | **PVQD perception — insufficient features** | `insufficient_features` |
 | **Speaker similarity — not part of the browser version yet** | `model_not_installed` |

@@ -86,7 +86,7 @@ The last two share a colour, so the legend lists them together as **Experimental
 **Not measured** lists measurements the app can't produce for this take, each with its reason:
 
 - **Speaker similarity — not part of the browser version yet**, in the browser version.
-- **PVQD perception — model needs retraining for the current voice-quality methods**. The voice-quality rating model was trained on an earlier version of the measurements, so it is switched off until it is retrained.
+- **PVQD perception — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** in the player bar to get a rating.
 
 ## Next
 

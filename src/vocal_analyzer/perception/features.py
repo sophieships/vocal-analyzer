@@ -11,7 +11,7 @@ import numpy.typing as npt
 
 from vocal_analyzer.models.results import AnalysisResult
 
-FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v1"
+FEATURE_SCHEMA_VERSION: Final = "perception-feature-vector-v2"
 
 FEATURE_NAMES: Final[tuple[str, ...]] = (
     "pitch_mean_hz",
@@ -32,7 +32,6 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "voice_raw_h1_h2_db",
     "voice_corrected_h1_h2_db",
     "voice_h1_a3_db",
-    "voice_residual_h1_db",
     "voice_cpps_db",
     "voice_jitter_local_percent",
     "voice_shimmer_local_percent",
@@ -53,6 +52,26 @@ FEATURE_NAMES: Final[tuple[str, ...]] = (
     "per_vowel_class_count",
     "per_vowel_mean_stability",
     "ltas_alpha_minus_hammarberg_db",
+)
+
+# Measurements behind FEATURE_NAMES whose method version an analysis records
+# (``engine/method_versions.py``). A model trained on these features declares
+# the versions it saw, and runtime prediction refuses results measured differently.
+# Dispersion and VTL versions also record whether the formant ceiling search ran,
+# which shifts every formant and harmonic feature. The whole-recording F1-F3
+# medians are left out: their version changes to 4 when only per-vowel formants
+# exist, and then those features are missing and imputed.
+FEATURE_METHOD_FIELDS: Final[tuple[str, ...]] = (
+    "corrected_h1_h2_db",
+    "h1_a3_db",
+    "formants.formant_dispersion_hz",
+    "formants.vtl_cm",
+    "formants.per_vowel.aggregate.f1_median",
+    "formants.per_vowel.aggregate.f2_median",
+    "formants.per_vowel.aggregate.f3_median",
+    "formants.per_vowel.evidence.segment_count",
+    "formants.per_vowel.evidence.vowel_class_count",
+    "formants.per_vowel.evidence.mean_stability",
 )
 
 
@@ -163,7 +182,6 @@ def export_feature_vector(result: AnalysisResult) -> FeatureVector:
         raw_h1_h2,
         voice_quality.corrected_h1_h2_db if voice_quality is not None else None,
         voice_quality.h1_a3_db if voice_quality is not None else None,
-        voice_quality.residual_h1_db if voice_quality is not None else None,
         voice_quality.cpps_db if voice_quality is not None else None,
         voice_quality.jitter_local_percent if voice_quality is not None else None,
         voice_quality.shimmer_local_percent if voice_quality is not None else None,

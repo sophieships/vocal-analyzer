@@ -77,7 +77,7 @@ Each measurement below shows the same text as its **i** button in Studio's **All
 ### Jitter / Shimmer
 **Jitter**: {{ tooltip_jitter_local }} **Shimmer**: {{ tooltip_shimmer_local }} See [Weight & quality](/docs/quality#jitter-shimmer).
 ### PVQD perception
-{{ tooltip_voice_quality_perception }} It is switched off until the model is retrained; see [Weight & quality](/docs/quality#pvqd-perception).
+{{ tooltip_voice_quality_perception }} See [Weight & quality](/docs/quality#pvqd-perception).
 
 ## Spectral & sibilants
 

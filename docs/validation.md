@@ -62,7 +62,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v1` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v2` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
   validation and runtime uncertainty. The evidence tier means external
@@ -124,7 +124,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v1` model artifact and its held-out
+  only in the blessed `pvqd-perception-v2` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
@@ -279,10 +279,20 @@ with clean provenance and a fresh-run compare gate.
 - Residual H1* is retired for new analyses (#527): a within-recording fit removes
   every level shift, and no validated population coefficients exist. Historical
   values stay readable.
-- The committed PVQD v1 model was trained on the earlier correction and residual
-  semantics. Its artifact declares method 1 for those fields in `method_versions`,
-  so it refuses method-2 inputs with `incompatible_model` until a retrained model
-  passes corpus evaluation (#560).
+- The PVQD perception model was retrained on method-2 features as
+  `pvqd-perception-v2` (#560). The feature vector (`perception-feature-vector-v2`)
+  drops residual H1*, which is no longer measured. Training features come from
+  the `pvqd-pilot` suite with the formant ceiling search on, as analyses run by
+  default; v1 was trained with it off. The artifact's `method_versions` lists
+  the method version of the 10 measurements behind the features, including
+  formant dispersion and VTL, whose versions record whether the ceiling search
+  ran. The runtime refuses results measured with other versions
+  (`incompatible_model`), so analyses run with the ceiling search off get no
+  rating. On the same grouped held-out split as v1 (296 files, 60 test files,
+  seed 0), macro MAE fell from 11.515 to 11.181 and macro R² rose from 0.483
+  to 0.521. Per-target MAE: severity 13.634 to 13.673, roughness 9.157 to
+  8.711, breathiness 12.074 to 11.941, strain 11.194 to 10.401. The 30 dB SNR
+  refusal threshold is unchanged.
 - The formant-ceiling search fix (#484) changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in

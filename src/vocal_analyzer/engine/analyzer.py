@@ -911,8 +911,15 @@ def analyze_workspace(
 
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
     # The ceiling search's plausibility floor and identity cost (#484) change
-    # corridor-on formants only; corridor-off results keep method 1.
-    if config.optimize_formant_ceiling:
+    # formants measured at a searched ceiling only; a fixed max_formant or the
+    # pitch heuristic keeps method 1. Below the formant sample-rate floor there
+    # is no formant analysis, so the stamp follows the config.
+    ceiling_search_ran = (
+        workspace.formant_analysis.ceiling_search_ran
+        if workspace.formant_analysis is not None
+        else config.optimize_formant_ceiling
+    )
+    if ceiling_search_ran:
         method_versions.update({
             "formants.formant_dispersion_hz": "2",
             "formants.vtl_cm": "2",

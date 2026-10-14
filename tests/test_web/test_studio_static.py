@@ -583,9 +583,6 @@ def test_browser_report_lists_speaker_similarity_as_not_measured(
 
     assert "speaker_similarity" in out["browser"]
     assert "speaker_similarity" not in out["native_reason"]
-    # The shipped PVQD model predates the current voice-quality methods, so the
-    # browser build lists it under Not measured.
-    assert "voice_quality_perception" in out["browser"]
 
 
 @pytest.mark.requires_node

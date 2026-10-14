@@ -61,8 +61,8 @@ result = run_analysis_pipeline(sound, config=AnalysisConfig(),
     profile=get_profile('feminine_reference'), show_classification=True,
     analysis_settings={}, capabilities=PipelineCapabilities()).report
 assert result['analysis']['pitch']['median'] > 190
-assert result['analysis'].get('voice_quality_perception') is None
-assert result['metric_evidence']['voice_quality_perception']['confidence'] == 'unavailable'
+assert result['analysis']['voice_quality_perception']['model_name'] == 'pvqd-voice-quality'
+assert 'voice_quality_perception' not in result['metric_evidence']
 """
     env = dict(
         os.environ,

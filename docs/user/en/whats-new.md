@@ -29,7 +29,7 @@ Changes that affect what you see or what you can compare, newest first.
 - On phones, Studio's library and report are separate pages, and Practice shows the gauge first with one Start/Stop button.
 - Practice no longer draws a target band on live resonance, because the live estimate reads higher than the saved analysis.
 - Practice's **Save and analyze** shows whether the saved take's analysis is still running.
-- **PVQD perception** is no longer computed for new recordings until its model is retrained for the current voice-quality measurements.
+- **PVQD perception** is computed again for new recordings, by a model retrained on the current voice-quality measurements.
 
 ## July 2026
 

@@ -159,6 +159,11 @@ device. Grouped by theme rather than one line per PR.
 - Refactor the web layer (raise-style structured errors, split `api.py` into
   cohesive modules, typed response models) and decompose the
   `voice_quality.py` / metric-evidence monolith.
+- Retrain the PVQD perception model on the current voice-quality and formant
+  methods with the formant ceiling search on (`pvqd-perception-v2`, #560):
+  held-out macro MAE 11.181 against v1's 11.515 on the same split. The
+  artifact declares the method versions it was trained on, and analyses
+  measured with other versions are refused.
 
 ### Scope
 

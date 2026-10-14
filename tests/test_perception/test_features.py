@@ -51,7 +51,6 @@ def test_feature_vector_matches_committed_golden_fixture() -> None:
                 4.8,
                 3.9,
                 2.7,
-                -0.5,
                 12.3,
                 0.42,
                 3.1,

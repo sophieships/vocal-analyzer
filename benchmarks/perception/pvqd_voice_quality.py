@@ -14,8 +14,10 @@ import numpy.typing as npt
 from benchmarks.models import BenchmarkResultRow
 from benchmarks.validation import pvqd
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
+from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import (
+    FEATURE_METHOD_FIELDS,
     FEATURE_NAMES,
     FEATURE_SCHEMA_VERSION,
     export_feature_vector,
@@ -40,7 +42,7 @@ PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_breathiness",
     "cape_v_strain",
 )
-PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v1"
+PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v2"
 PVQD_PERCEPTION_MIN_FILE_COUNT = 296
 # Production bless gates for the PVQD CAPE-V voice-quality ridge baseline.
 # CAPE-V targets are on a 0-100 visual-analog scale, so these are absolute
@@ -48,19 +50,20 @@ PVQD_PERCEPTION_MIN_FILE_COUNT = 296
 #
 # They are deliberately loose acceptance ceilings, NOT the model's achieved
 # quality: a usefulness floor that rejects an obviously broken re-bless while
-# leaving headroom for cross-cohort variance. The blessed v1 model sits far
-# inside them (macro held-out MAE ~11.5; worst per-target ~13.6), and those
+# leaving headroom for cross-cohort variance. The blessed v2 model sits far
+# inside them (macro held-out MAE ~11.2; worst per-target ~13.7), and those
 # tighter achieved values are pinned as a regression floor against the
-# committed report in test_pvqd_voice_quality_model.py — so quality drift is
-# caught by the regression pins, while these gates only reject gross failures.
+# committed report in tests/test_benchmarks/test_pvqd_perception_quality.py,
+# so quality drift is caught by the regression pins, while these gates only
+# reject gross failures.
 # A predict-the-mean baseline on this 0-100 scale lands well above 25, so a
 # model passing the macro gate is meaningfully better than no model.
 PVQD_PERCEPTION_MAX_MACRO_MAE = 25.0
 PVQD_PERCEPTION_MAX_TARGET_MAE = 35.0
 DEFAULT_RUNTIME_ARTIFACT_PATH = Path(
-    "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v1.json"
+    "src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json"
 )
-DEFAULT_REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v1_report.json")
+DEFAULT_REPORT_PATH = Path("benchmarks/perception/pvqd_voice_quality_v2_report.json")
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,7 @@ class PVQDFeatureTargetTable:
     features: npt.NDArray[np.float64]
     targets: npt.NDArray[np.float64]
     correction_failed: tuple[bool, ...]
+    method_versions: dict[str, str]
 
     def __post_init__(self) -> None:
         if self.features.shape != (len(self.file_ids), len(self.feature_names)):
@@ -102,6 +106,7 @@ class PVQDVoiceQualityModelReport:
     held_out: RegressionScore
     file_count: int
     target_names: tuple[str, ...]
+    method_versions: dict[str, str]
     correction_failed_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
     model_version: str = PVQD_VOICE_QUALITY_MODEL_VERSION
@@ -135,6 +140,7 @@ class PVQDVoiceQualityModelReport:
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
             "target_names": list(self.target_names),
+            "method_versions": dict(self.method_versions),
             "correction_failure": self.correction_failure_summary(),
             "model": self.model.to_dict(),
             "cross_validation": self.cross_validation.to_dict(),
@@ -153,6 +159,7 @@ class PVQDVoiceQualityModelReport:
             "evidence_status": self.evidence_status,
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
+            "method_versions": dict(self.method_versions),
             "uncertainty_mae": self.held_out.macro_mae,
             "target_mae": {
                 metric.target_name: metric.mae for metric in self.held_out.target_metrics
@@ -171,6 +178,7 @@ def build_feature_target_table(
     target_values: list[tuple[float, float, float, float]] = []
     file_ids: list[str] = []
     correction_failed: list[bool] = []
+    method_version_sets: set[tuple[tuple[str, str], ...]] = set()
     missing_targets: list[str] = []
     for row in rows:
         file_id = _pvqd_file_id_from_row(row)
@@ -192,6 +200,12 @@ def build_feature_target_table(
         correction_failed.append(
             analysis.voice_quality is not None and analysis.voice_quality.correction_failed
         )
+        method_version_sets.add(
+            tuple(
+                (field, method_version(analysis.analysis_method_version, field))
+                for field in FEATURE_METHOD_FIELDS
+            )
+        )
     if missing_targets:
         raise ValueError(
             "Missing PVQD CAPE-V targets for benchmark row(s): "
@@ -199,6 +213,11 @@ def build_feature_target_table(
         )
     if not file_ids:
         raise ValueError("No PVQD benchmark rows were aligned to rating targets")
+    if len(method_version_sets) != 1:
+        raise ValueError(
+            "PVQD benchmark rows mix measurement method versions; re-run the suite "
+            "on one pipeline commit before training"
+        )
     return PVQDFeatureTargetTable(
         file_ids=tuple(file_ids),
         feature_names=FEATURE_NAMES,
@@ -206,6 +225,7 @@ def build_feature_target_table(
         features=np.vstack(features).astype(np.float64),
         targets=np.asarray(target_values, dtype=np.float64),
         correction_failed=tuple(correction_failed),
+        method_versions=dict(method_version_sets.pop()),
     )
 
 
@@ -266,6 +286,7 @@ def train_pvqd_voice_quality_model(
         held_out=held_out,
         file_count=len(table.file_ids),
         target_names=table.target_names,
+        method_versions=table.method_versions,
         correction_failed_file_ids=correction_failed_file_ids,
     )
 

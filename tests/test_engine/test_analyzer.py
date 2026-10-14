@@ -3,7 +3,6 @@
 import json
 from dataclasses import replace
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import parselmouth
@@ -20,6 +19,7 @@ from vocal_analyzer.engine.analyzer import (
 )
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
 from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
+from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
 from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
 from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
@@ -1028,7 +1028,7 @@ def test_analyze_sound_adds_expected_measurement_warnings(
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: PreparedFormantAnalysis(
             formant=object(),
             formant_ceiling_hz=5500.0,
         ),
@@ -1105,7 +1105,7 @@ def test_analyze_sound_omits_measurement_warnings_when_thresholds_not_met(
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: PreparedFormantAnalysis(
             formant=object(),
             formant_ceiling_hz=5500.0,
         ),
@@ -1175,7 +1175,7 @@ def test_analyze_sound_warns_on_voice_quality_and_intensity_failure(
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: PreparedFormantAnalysis(
             formant=object(),
             formant_ceiling_hz=5500.0,
         ),
@@ -1253,7 +1253,7 @@ def test_analyze_sound_emits_snr_warning_below_threshold(
     monkeypatch.setattr(
         analyzer_module,
         "prepare_formant_analysis",
-        lambda *_args, **_kwargs: SimpleNamespace(
+        lambda *_args, **_kwargs: PreparedFormantAnalysis(
             formant=object(),
             formant_ceiling_hz=5500.0,
         ),
@@ -2466,14 +2466,21 @@ def test_per_vowel_method_version_does_not_relabel_whole_recording(
     assert method_version(versions, "formant_dispersion_hz") == "1"
 
 
-@pytest.mark.parametrize("corridor", [True, False])
-def test_ceiling_search_stamps_the_corrected_formant_method(sine_200hz, corridor):
+@pytest.mark.parametrize(
+    ("config", "searched"),
+    [
+        (AnalysisConfig(optimize_formant_ceiling=True), True),
+        (AnalysisConfig(optimize_formant_ceiling=False), False),
+        # A fixed ceiling skips the search even with the search switched on.
+        (AnalysisConfig(optimize_formant_ceiling=True, max_formant=5500.0), False),
+    ],
+)
+def test_ceiling_search_stamps_the_corrected_formant_method(sine_200hz, config, searched):
     from vocal_analyzer.engine.method_versions import method_version
 
-    config = AnalysisConfig(optimize_formant_ceiling=corridor)
     result = analyze_sound(sine_200hz, config=config, file_path="test.wav")
     versions = result.analysis_method_version
-    assert method_version(versions, "formants.formant_dispersion_hz") == ("2" if corridor else "1")
-    assert method_version(versions, "formants.vtl_cm") == ("2" if corridor else "1")
+    assert method_version(versions, "formants.formant_dispersion_hz") == ("2" if searched else "1")
+    assert method_version(versions, "formants.vtl_cm") == ("2" if searched else "1")
     for i in (1, 2, 3):
-        assert method_version(versions, f"formants.f{i}_median") == ("3" if corridor else "1")
+        assert method_version(versions, f"formants.f{i}_median") == ("3" if searched else "1")

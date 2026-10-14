@@ -137,6 +137,9 @@ class PreparedFormantAnalysis:
 
     formant: parselmouth.Formant
     formant_ceiling_hz: float
+    # True only when the corridor ceiling search chose the ceiling; a fixed
+    # ``max_formant`` or the pitch heuristic leaves it False.
+    ceiling_search_ran: bool = False
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
@@ -608,6 +611,7 @@ def prepare_formant_analysis(
             return PreparedFormantAnalysis(
                 formant=corridor_selection.formant,
                 formant_ceiling_hz=corridor_selection.formant_ceiling_hz,
+                ceiling_search_ran=True,
             )
         logger.info("Falling back to heuristic formant ceiling after corridor failure.")
     elif optimize_ceiling:
