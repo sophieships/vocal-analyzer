@@ -33,11 +33,18 @@ function pad(value: number, width = 2) {
   return String(value).padStart(width, "0");
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 function zonedCivil(timeZone: string, ms: number): Civil {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit",
-  }).formatToParts(new Date(ms));
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit",
+    });
+    formatters.set(timeZone, formatter);
+  }
+  const parts = formatter.formatToParts(new Date(ms));
   const part = (type: string) => Number(parts.find(p => p.type === type)!.value);
   return { year: part("year"), month: part("month"), day: part("day"), hour: part("hour"), minute: part("minute") };
 }
@@ -47,6 +54,20 @@ function offsetMinutes(timeZone: string, ms: number) {
   const c = zonedCivil(timeZone, ms);
   const local = Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute);
   return Math.round((local - Math.floor(ms / MINUTE) * MINUTE) / MINUTE);
+}
+
+/**
+ * The instant a local wall-clock time denotes (RFC 5545 §3.3.5): the earlier one when the
+ * time occurs twice, and the offset from before the change when the time is skipped.
+ */
+function instantOf(timeZone: string, c: Civil) {
+  const local = Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute);
+  const before = offsetMinutes(timeZone, local - DAY / 2);
+  const after = offsetMinutes(timeZone, local + DAY / 2);
+  const valid = [before, after]
+    .map(offset => local - offset * MINUTE)
+    .filter(ms => Math.round((local - ms) / MINUTE) === offsetMinutes(timeZone, ms));
+  return valid.length ? Math.min(...valid) : local - before * MINUTE;
 }
 
 function formatOffset(minutes: number) {
@@ -70,31 +91,25 @@ function parseTime(time: string) {
   return { hour: Number(match[1]), minute: Number(match[2]) };
 }
 
-/** The first date, on or after now in `timeZone`, the reminder falls on at the chosen time. */
+/** The first time the reminder falls on, at or after now. */
 function firstOccurrence(options: ReminderOptions, hour: number, minute: number): Civil {
   const today = zonedCivil(options.timeZone, options.now.getTime());
   const todayMs = Date.UTC(today.year, today.month - 1, today.day);
-  const passed = today.hour * 60 + today.minute >= hour * 60 + minute;
-  let ahead: number;
-  if (options.frequency === "daily") {
-    ahead = passed ? 1 : 0;
-  } else {
-    ahead = (options.weekday - new Date(todayMs).getUTCDay() + 7) % 7;
-    if (ahead === 0 && passed) ahead = 7;
+  const step = options.frequency === "daily" ? 1 : 7;
+  let ahead = options.frequency === "daily" ? 0 : (options.weekday - new Date(todayMs).getUTCDay() + 7) % 7;
+  for (;;) {
+    const candidate = { ...civilFromUtcFields(todayMs + ahead * DAY), hour, minute };
+    if (instantOf(options.timeZone, candidate) >= options.now.getTime()) return candidate;
+    ahead += step;
   }
-  const date = civilFromUtcFields(todayMs + ahead * DAY);
-  return { ...date, hour, minute };
 }
 
-/**
- * VTIMEZONE lines for `timeZone`, derived from the offset changes in `year`.
- * Two changes a year (ordinary daylight saving) become yearly rules such as
- * "last Sunday of March"; a zone without changes gets one fixed STANDARD block.
- */
-function timeZoneLines(timeZone: string, year: number): string[] {
+interface OffsetChange { kind: "DAYLIGHT" | "STANDARD"; wall: Civil; from: number; to: number }
+
+function offsetChanges(timeZone: string, year: number): OffsetChange[] {
   const start = Date.UTC(year, 0, 1);
   const end = Date.UTC(year + 1, 0, 1);
-  const changes: { at: number; from: number; to: number }[] = [];
+  const changes: OffsetChange[] = [];
   let previous = offsetMinutes(timeZone, start);
   for (let ms = start + DAY; ms <= end; ms += DAY) {
     const current = offsetMinutes(timeZone, ms);
@@ -105,29 +120,58 @@ function timeZoneLines(timeZone: string, year: number): string[] {
       const mid = lo + Math.floor((hi - lo) / 2 / MINUTE) * MINUTE;
       if (offsetMinutes(timeZone, mid) === previous) lo = mid; else hi = mid;
     }
-    changes.push({ at: hi, from: previous, to: current });
+    if (hi >= end) break;
+    changes.push({ kind: current > previous ? "DAYLIGHT" : "STANDARD",
+      wall: civilFromUtcFields(hi + previous * MINUTE), from: previous, to: current });
     previous = current;
   }
+  return changes;
+}
 
+/** The change as a yearly rule, such as "last Sunday of March at 01:00". */
+function yearlyRule(change: OffsetChange) {
+  const { year, month, day, hour, minute } = change.wall;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const nth = day + 7 > daysInMonth ? -1 : Math.ceil(day / 7);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return { rrule: `RRULE:FREQ=YEARLY;BYMONTH=${month};BYDAY=${nth}${ICS_DAYS[weekday]}`,
+    key: `${change.kind} ${change.from} ${change.to} ${month} ${nth}${weekday} ${hour}:${minute}` };
+}
+
+function observance(change: OffsetChange, rrule?: string) {
+  return [`BEGIN:${change.kind}`, `DTSTART:${formatCivil(change.wall)}`,
+    `TZOFFSETFROM:${formatOffset(change.from)}`, `TZOFFSETTO:${formatOffset(change.to)}`,
+    ...(rrule ? [rrule] : []), `END:${change.kind}`];
+}
+
+const RULE_CHECK_YEARS = 3;
+const LISTED_YEARS = 10;
+
+/**
+ * VTIMEZONE lines for `timeZone` from the browser's time-zone data. Daylight saving that
+ * follows the same nth-weekday rules for the next RULE_CHECK_YEARS years becomes yearly
+ * rules; other changes are listed one by one for LISTED_YEARS years; a zone without changes
+ * gets one fixed STANDARD block.
+ */
+function timeZoneLines(timeZone: string, year: number): string[] {
   const lines = ["BEGIN:VTIMEZONE", `TZID:${timeZone}`];
-  if (changes.length === 0) {
-    const offset = formatOffset(previous);
-    return [...lines, "BEGIN:STANDARD", "DTSTART:19700101T000000", `TZOFFSETFROM:${offset}`,
-      `TZOFFSETTO:${offset}`, "END:STANDARD", "END:VTIMEZONE"];
+  const first = offsetChanges(timeZone, year);
+  const rules = first.map(yearlyRule);
+  const repeats = first.length === 2 && Array.from({ length: RULE_CHECK_YEARS }, (_, i) => i + 1).every(ahead => {
+    const later = offsetChanges(timeZone, year + ahead).map(yearlyRule);
+    return later.length === 2 && later.every((rule, i) => rule.key === rules[i].key);
+  });
+  if (repeats) {
+    first.forEach((change, i) => lines.push(...observance(change, rules[i].rrule)));
+    lines.push("END:VTIMEZONE");
+    return lines;
   }
-  for (const change of changes) {
-    const kind = change.to > change.from ? "DAYLIGHT" : "STANDARD";
-    const wall = civilFromUtcFields(change.at + change.from * MINUTE);
-    lines.push(`BEGIN:${kind}`, `DTSTART:${formatCivil(wall)}`,
-      `TZOFFSETFROM:${formatOffset(change.from)}`, `TZOFFSETTO:${formatOffset(change.to)}`);
-    if (changes.length === 2) {
-      const daysInMonth = new Date(Date.UTC(wall.year, wall.month, 0)).getUTCDate();
-      const nth = wall.day + 7 > daysInMonth ? -1 : Math.ceil(wall.day / 7);
-      const weekday = new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay();
-      lines.push(`RRULE:FREQ=YEARLY;BYMONTH=${wall.month};BYDAY=${nth}${ICS_DAYS[weekday]}`);
-    }
-    lines.push(`END:${kind}`);
-  }
+  const listed = Array.from({ length: LISTED_YEARS }, (_, i) => offsetChanges(timeZone, year + i)).flat();
+  const initial = offsetMinutes(timeZone, Date.UTC(year, 0, 1));
+  const fixed: OffsetChange = { kind: "STANDARD", wall: { year: 1970, month: 1, day: 1, hour: 0, minute: 0 },
+    from: initial, to: initial };
+  lines.push(...observance(fixed));
+  listed.forEach(change => lines.push(...observance(change)));
   lines.push("END:VTIMEZONE");
   return lines;
 }
@@ -169,7 +213,6 @@ export function practiceReminderIcs(options: ReminderOptions): string {
     "VERSION:2.0",
     "PRODID:-//vocal-analyzer//Practice reminder//EN",
     "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
     ...timeZoneLines(options.timeZone, first.year),
     "BEGIN:VEVENT",
     `UID:${options.uid}`,

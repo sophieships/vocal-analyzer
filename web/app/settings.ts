@@ -499,16 +499,17 @@ function buildReminderSection(main: HTMLElement) {
       url: window.location.origin + window.location.pathname + "#practice",
     });
     downloadBlob(new Blob([ics], { type: "text/calendar" }), "practice-reminder.ics");
-    status.textContent = "Open the downloaded file to add the event to your calendar.";
+    status.textContent = "Open the downloaded file to add the event to your calendar, or import it there. "
+      + "In Google Calendar on a computer, use Settings, then Import & export.";
   }
 
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("p", { class: "kicker mb-2", text: "Practice reminder" }),
+    el("h2", { class: "kicker mb-2", text: "Practice reminder" }),
     settingRow("Add a practice reminder",
       "If a nudge would help, download a calendar event that invites you to practise at a time you choose. "
       + "Your calendar app keeps the reminder, so you can move or delete it there; this app stores nothing about it.",
-      el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem", children: [
-        el("div", { class: "flex flex-wrap gap-2", children: [frequency, weekday, time] }),
+      el("div", { class: "flex flex-col items-end gap-2 min-w-0", style: "max-width:min(22rem,100%)", children: [
+        el("div", { class: "flex flex-wrap justify-end gap-2", children: [frequency, weekday, time] }),
         el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm", text: "Add a practice reminder",
           attrs: { type: "button" }, on: { click: download } }),
         status,

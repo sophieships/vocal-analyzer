@@ -16,7 +16,6 @@ test('a weekly London reminder repeats on the chosen weekday in a full VTIMEZONE
     'VERSION:2.0',
     'PRODID:-//vocal-analyzer//Practice reminder//EN',
     'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
     'BEGIN:VTIMEZONE',
     'TZID:Europe/London',
     'BEGIN:DAYLIGHT',
@@ -102,6 +101,63 @@ test('southern-hemisphere daylight saving ends in April and starts in October', 
     'END:DAYLIGHT',
   ])));
   assert.ok(ics.includes('\r\nDTSTART;TZID=Australia/Sydney:20260601T200000\r\n'));
+});
+
+test('a time that occurs twice when the clocks go back counts from its first occurrence', () => {
+  // 06:10 UTC on 1 November 2026 is 01:10 EST, after New York's first 01:30 (05:30 UTC).
+  const ics = practiceReminderIcs({
+    frequency: 'daily', time: '01:30', weekday: 0, timeZone: 'America/New_York',
+    now: new Date('2026-11-01T06:10:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(ics.includes('\r\nDTSTART;TZID=America/New_York:20261102T013000\r\n'));
+});
+
+test('a time skipped when the clocks go forward still starts that day', () => {
+  // 07:10 UTC on 8 March 2026 is 03:10 EDT; 02:30 does not exist and reads as 02:30 EST, 07:30 UTC.
+  const ics = practiceReminderIcs({
+    frequency: 'daily', time: '02:30', weekday: 0, timeZone: 'America/New_York',
+    now: new Date('2026-03-08T07:10:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(ics.includes('\r\nDTSTART;TZID=America/New_York:20260308T023000\r\n'));
+});
+
+test('daylight saving that does not follow a fixed nth-weekday rule is listed year by year', () => {
+  // Israel moves its clocks forward on the Friday before the last Sunday of March: the last
+  // Friday in 2026 and 2027, the fourth Friday (24 March) in 2028.
+  const ics = practiceReminderIcs({
+    frequency: 'daily', time: '20:00', weekday: 0, timeZone: 'Asia/Jerusalem',
+    now: new Date('2026-06-01T00:00:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  const vtimezone = ics.slice(ics.indexOf('BEGIN:VTIMEZONE'), ics.indexOf('END:VTIMEZONE'));
+  assert.ok(!vtimezone.includes('RRULE'));
+  assert.ok(vtimezone.startsWith(crlf([
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Jerusalem',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0200',
+    'TZOFFSETTO:+0200',
+    'END:STANDARD',
+    'BEGIN:DAYLIGHT',
+    'DTSTART:20260327T020000',
+    'TZOFFSETFROM:+0200',
+    'TZOFFSETTO:+0300',
+    'END:DAYLIGHT',
+  ])));
+  assert.ok(vtimezone.includes(crlf([
+    'BEGIN:DAYLIGHT',
+    'DTSTART:20280324T020000',
+    'TZOFFSETFROM:+0200',
+    'TZOFFSETTO:+0300',
+    'END:DAYLIGHT',
+  ])));
+  assert.ok(vtimezone.includes(crlf([
+    'BEGIN:STANDARD',
+    'DTSTART:20271031T020000',
+    'TZOFFSETFROM:+0300',
+    'TZOFFSETTO:+0200',
+    'END:STANDARD',
+  ])));
 });
 
 test('lines fold at 75 octets without splitting a multi-byte character', () => {
