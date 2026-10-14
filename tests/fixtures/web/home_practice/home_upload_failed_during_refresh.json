@@ -1,0 +1,76 @@
+{
+  "_comment": "bad.wav's analysis fails while a Home reload is in flight (its session-list request is held). When the reload finishes with unchanged lists, Home still repaints the failed row and counts one analyzing.",
+  "view": "home",
+  "steps": [
+    {
+      "routes": [
+        {
+          "method": "POST",
+          "url": "/api/v1/jobs$",
+          "body": {
+            "job_id": "job-bad"
+          }
+        }
+      ]
+    },
+    {
+      "upload": [
+        "bad.wav"
+      ]
+    },
+    {
+      "routes": [
+        {
+          "method": "POST",
+          "url": "/api/v1/jobs$",
+          "body": {
+            "job_id": "job-ok"
+          }
+        }
+      ]
+    },
+    {
+      "upload": [
+        "good.wav"
+      ]
+    },
+    {
+      "routes": [
+        {
+          "url": "/api/v1/sessions\\?",
+          "hold": "refresh",
+          "body": {
+            "items": [],
+            "next_cursor": null,
+            "target_directions": {},
+            "targets": {
+              "pitch": {
+                "low": 165,
+                "high": 255
+              },
+              "resonance": {
+                "low": 1175,
+                "high": 1300
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "reload",
+      "await": false
+    },
+    {
+      "sse": "/api/v1/jobs/job-bad/events",
+      "event": "error",
+      "data": {
+        "code": "analysis_failed",
+        "message": "Could not decode audio."
+      }
+    },
+    {
+      "release": "refresh"
+    }
+  ]
+}
