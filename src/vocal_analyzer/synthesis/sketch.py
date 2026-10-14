@@ -69,7 +69,9 @@ def _bandwidths(formants: tuple[float, ...]) -> tuple[float, ...]:
     )
 
 
-def sketch_from_result(result: AnalysisResult, *, duration_s: float = DEFAULT_DURATION_S) -> SketchParams:
+def sketch_from_result(
+    result: AnalysisResult, *, duration_s: float = DEFAULT_DURATION_S
+) -> SketchParams:
     """Use whole-recording medians and sketch source controls from acoustic cues."""
     whole = result.formants.whole_recording
     if result.pitch.median <= 0 or whole is None:
