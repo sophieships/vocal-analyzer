@@ -17,10 +17,12 @@ logger = logging.getLogger(__name__)
 EXERCISE_LIBRARY_SCHEMA_VERSION: Final[str] = "exercise-library-v1"
 SESSION_PLAN_SCHEMA_VERSION: Final[str] = "session-plan-v1"
 
-# Synthetic cross-estimator calibration: max |live - offline| = 543.7 Hz.
-# Round up to 600 Hz for diagnostics only. Such a broad envelope cannot
-# justify training success, so the cross-estimator exercise is unscored.
-RESONANCE_TARGET_TOLERANCE_HZ: Final[float] = 600.0
+# Frame-to-frame spread of the live estimator (live_lpc_f1_f3_v1): the 90th
+# percentile of |packet dispersion - take median| over 20 ms packets, measured by
+# tests/test_realtime/test_resonance.py. Ten synthetic harmonic vowels: 103.8 Hz;
+# 27 klattwerk vowels (F0 110-220 Hz, dispersion 950-1150 Hz, /a i u/): 117.2 Hz.
+# Rounded up to the next 10 Hz.
+LIVE_RESONANCE_TOLERANCE_HZ: Final[float] = 120.0
 
 # Which way the user's goal asks a lever to move: toward a higher band, toward
 # a lower band, or nowhere (tracking only, or already inside a centred band).
@@ -209,7 +211,7 @@ def build_exercise_library(
             kind="resonance_target",
             metric="formant_dispersion_hz",
             duration_s=10.0,
-            tolerance=RESONANCE_TARGET_TOLERANCE_HZ,
+            tolerance=LIVE_RESONANCE_TOLERANCE_HZ,
             scoring_enabled=False,
             targets=(
                 ExerciseTargetPoint(0.0, resonance),

@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
@@ -20,6 +21,7 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
+from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
@@ -41,6 +43,7 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_DELETE_FAILED,
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
+    CODE_PREFERENCES_CONFLICT,
     CODE_PREFERENCES_VALIDATION,
     CODE_VALIDATION_FAILED,
     ApiError,
@@ -54,9 +57,11 @@ from vocal_analyzer.web.practice_records import (
 from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
     LayoutBlock,
+    PreferencesConflictError,
     TargetOverride,
     load_preferences,
     persist_preferences_patch,
+    preferences_etag,
 )
 from vocal_analyzer.web.ui_catalog import build_ui_catalog, validate_layout
 
@@ -232,22 +237,29 @@ async def get_preferences() -> JSONResponse:
     """Return the user's structured web preferences (the redesign's store).
 
     Target-band overrides, per-surface layout descriptors, and display prefs.
-    The frontend prefs.ts store fetches this once on boot and caches it.
+    The frontend prefs.ts store fetches this once on boot and caches it. The
+    ``ETag`` header identifies this version for a conditional PATCH.
     """
     # Do not add a plain response model: TargetOverride.to_dict omits unset
     # values and LayoutBlock.to_dict omits empty fields. exclude_none is too
     # broad to preserve that field-specific wire contract.
-    return JSONResponse(load_preferences().to_dict())
+    prefs = load_preferences()
+    return JSONResponse(prefs.to_dict(), headers={"ETag": preferences_etag(prefs)})
 
 
 @router.patch("/preferences")
-async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
+async def update_preferences(
+    patch: PreferencesPatch,
+    if_match: Annotated[str | None, Header()] = None,
+) -> JSONResponse:
     """Apply a partial update to the preferences document.
 
     Omitted sections are left untouched; a ``target_overrides`` metric mapped
     to ``null`` clears that override. Domain validation (low < high, known
     display vocab) raises 422; layout catalog-legality is validated separately
-    (added with the UI catalog).
+    (added with the UI catalog). With ``If-Match``, the update applies only
+    when the stored preferences still have that ``ETag``, and returns
+    409 ``preferences_conflict`` otherwise; without it the update always merges.
     """
     try:
         target_overrides: dict[str, TargetOverride | None] | None = None
@@ -332,7 +344,16 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
             layout=layout,
             display=display,
             surface_display=surface_display,
+            if_match=if_match,
         )
+    except PreferencesConflictError as exc:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_PREFERENCES_CONFLICT,
+                message="Preferences changed since this page read them. Reload them before saving.",
+                status=409,
+            ),
+        ) from exc
     except ValueError as exc:
         raise RaisedApiError(
             ApiError(
@@ -341,7 +362,7 @@ async def update_preferences(patch: PreferencesPatch) -> JSONResponse:
                 status=422,
             ),
         ) from exc
-    return JSONResponse(updated.to_dict())
+    return JSONResponse(updated.to_dict(), headers={"ETag": preferences_etag(updated)})
 
 
 @router.get("/practice-records", response_model=PracticeRecordList)
@@ -376,7 +397,9 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
             exercise=record.exercise,
             exercise_id=record.exercise_id,
             exercise_adherence=record.exercise_adherence,
-            dispersion_estimator=record.dispersion_estimator,
+            dispersion_estimator=(
+                None if record.median_dispersion_hz is None else LIVE_RESONANCE_ESTIMATOR
+            ),
             median_pitch_hz=record.median_pitch_hz,
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,

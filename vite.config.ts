@@ -16,7 +16,7 @@ rmSync(publicDir, { recursive: true, force: true });
 mkdirSync(publicDir, { recursive: true });
 for (const name of [
   "manifest.json", "favicon.svg", "favicon.ico", "apple-touch-icon.png",
-  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "vendor", "licenses",
+  "icon-192.png", "icon-512.png", "icon-maskable-512.png", "licenses",
 ]) {
   cpSync(resolve(source, name), resolve(publicDir, name), { recursive: true });
 }
@@ -148,6 +148,14 @@ export default defineConfig({
     outDir: "../build",
     emptyOutDir: true,
     assetsInlineLimit: 0,
+    rollupOptions: {
+      output: {
+        // The benchmark page loads Chart.js on demand; a fixed name lets the browser tests
+        // find that request.
+        chunkFileNames: (chunk) => chunk.moduleIds.some((id) => id.includes("/node_modules/chart.js/"))
+          ? "assets/chart-[hash].js" : "assets/[name]-[hash].js",
+      },
+    },
   },
   server: {
     proxy: { "/api": { target: apiTarget, ws: true }, "/docs": apiTarget },

@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import '../web_golden/worker-url.mjs';
-import { PackageInstaller, type PackageEnvironment } from '../../web/app/packages/installer';
+import { PackageInstaller, type InstalledPackage, type PackageEnvironment } from '../../web/app/packages/installer';
 import type { ModelManifest } from '../../web/app/packages/manifest';
 import { memoryCacheStorage } from './browser-cache-fixture';
 import { memoryLocks } from './web-locks-fixture';
@@ -93,4 +93,32 @@ test('a package without an install source offers removal only', async t => {
   assert.equal(await installer.status(id), null);
   assert.deepEqual(visible(), []);
   assert.equal(controls.querySelector('p[role=status]')!.textContent, 'Removed');
+});
+
+test('a status read that began before a removal and finishes after it does not bring back the installed state', async t => {
+  const document = page(t);
+  // The first read began while the package was still stored and is still verifying it; every
+  // later read sees the package gone.
+  let finishFirstRead!: (installed: InstalledPackage) => void;
+  const firstRead = new Promise<InstalledPackage>(resolve => { finishFirstRead = resolve; });
+  let reads = 0;
+  const installer = {
+    status: async () => (++reads === 1 ? firstRead : null),
+    remove: async () => {},
+  } as unknown as PackageInstaller;
+  const { createPackageControls } = await import('../../web/app/packages/controls');
+  const controls = createPackageControls({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer });
+  document.body.append(controls);
+  const status = controls.querySelector('p[role=status]')!;
+  const button = (name: string) => [...controls.querySelectorAll('button')].find(item => item.textContent === name)!;
+
+  button('Remove package').click();
+  await until(() => status.textContent === 'Ready to install', 'the removed state');
+  finishFirstRead({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', manifest, manifestSha256: 'a'.repeat(64) });
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  assert.equal(reads, 2);
+  assert.equal(status.textContent, 'Ready to install');
+  assert.equal(button('Remove package').hidden, true);
+  assert.equal(button('Install').hidden, false);
 });

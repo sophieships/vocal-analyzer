@@ -299,7 +299,6 @@ export type PracticeRecordCreate1 =
       target_high?: null;
       target_low?: null;
     };
-export type DispersionEstimator1 = string | null;
 export type DurationSeconds2 = number;
 export type Exercise1 = string | null;
 export type ExerciseAdherence1 = number | null;
@@ -315,7 +314,7 @@ export type SessionId1 = string | null;
 export type StageKind3 = string | null;
 export type TargetHigh1 = number | null;
 export type TargetLow1 = number | null;
-export type DispersionEstimator2 = string | null;
+export type DispersionEstimator1 = string | null;
 export type DurationSeconds3 = number;
 export type Exercise2 = string | null;
 export type ExerciseAdherence2 = number | null;
@@ -1968,7 +1967,6 @@ export interface PracticeRecordView {
   timestamp: Timestamp1;
 }
 export interface PracticeRecordCreate2 {
-  dispersion_estimator?: DispersionEstimator1;
   duration_seconds: DurationSeconds2;
   exercise?: Exercise1;
   exercise_adherence?: ExerciseAdherence1;
@@ -1989,7 +1987,7 @@ export interface PracticeRecordList {
   items: Items1;
 }
 export interface PracticeRecordView1 {
-  dispersion_estimator: DispersionEstimator2;
+  dispersion_estimator: DispersionEstimator1;
   duration_seconds: DurationSeconds3;
   exercise: Exercise2;
   exercise_adherence: ExerciseAdherence2;

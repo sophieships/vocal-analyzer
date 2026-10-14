@@ -65,6 +65,28 @@ def _legacy_tombstone_job_id(name: str) -> str | None:
     except (ValueError, UnicodeDecodeError):
         return None
 
+
+def read_legacy_history(path: Path) -> list[dict]:
+    """Read the pre-jobs-store ``history.json`` session list (empty if absent)."""
+    if not path.exists() or not path.read_text().strip():
+        return []
+    payload = json.loads(path.read_text())
+    if not isinstance(payload, list):
+        raise ValueError(f"{path} must contain a JSON list")
+    return [dict(row) for row in payload if isinstance(row, dict)]
+
+
+def _dir_entries(directory: Path) -> tuple[Path, ...]:
+    """List a directory the sweep may find absent; unreadable ones are skipped."""
+    try:
+        return tuple(directory.iterdir())
+    except FileNotFoundError:
+        return ()
+    except OSError:
+        logger.warning("Could not inspect %s.", directory, exc_info=True)
+        return ()
+
+
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
 # SESSION_HEADLINE_KEYS (summaries.evidence_tiers) names the metrics in a listing
@@ -991,11 +1013,12 @@ class JobStore:
     def sweep_orphan_job_dirs(self) -> None:
         """Reclaim job artifacts that positively cannot belong to a live job.
 
-        Three kinds of entry are reclaimed, each on its own evidence:
+        Four kinds of entry are reclaimed, each on its own evidence:
 
-        - ``<id>.deleting-<nonce>`` trash (the exact suffix shape, and only
-          when no row exists under the full name): a delete moved it aside
-          and crashed before finishing its ``rmtree``.
+        - ``<id>.deleting-<nonce>`` trash under ``jobs/`` or ``sessions/``
+          (the exact suffix shape, and only when no row exists under the full
+          name): a delete moved it aside and crashed before finishing its
+          ``rmtree``.
         - a rowless directory carrying the ``.delete-intent`` marker that
           ``delete()``/``delete_if_status()`` touch before their row commit:
           the crash window between commit and rename. The marker is the
@@ -1009,6 +1032,10 @@ class JobStore:
           predate row-first deletion (restore-aware; see
           :meth:`_reclaim_legacy_tombstones`) — deferred entirely while the
           index has no rows, since its restore decisions need those rows.
+        - ``deleted-jobs/<id>`` receipts once nothing is left that
+          ``migrate --rebuild-index`` could re-index under that id: no
+          ``jobs/<id>`` directory and no ``history.json`` row. Receipts are
+          kept while ``history.json`` cannot be read.
 
         The scan runs inside one IMMEDIATE transaction so it cannot
         interleave with an in-flight write transaction; removals happen after
@@ -1016,6 +1043,7 @@ class JobStore:
         recreation is handed its directory back.
         """
         legacy_queue = self.jobs_dir / _LEGACY_TOMBSTONE_DIRNAME
+        history_ids = self._legacy_history_ids()
         with self._transaction() as conn:
             try:
                 entries = tuple(self.jobs_dir.iterdir())
@@ -1024,7 +1052,7 @@ class JobStore:
                 return
             trash = [
                 path
-                for path in entries
+                for path in (*entries, *_dir_entries(self.root / "sessions"))
                 if path.is_dir()
                 and _TRASH_SUFFIX_RE.search(path.name)
                 and conn.execute(
@@ -1045,6 +1073,15 @@ class JobStore:
                 is None
             ]
             index_rows = int(conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0])
+            if history_ids is not None:
+                # Inside the transaction, so a create() or delete() of the
+                # same id cannot land between the directory check and the
+                # unlink.
+                for receipt in _dir_entries(self.root / "deleted-jobs"):
+                    if receipt.name in history_ids or (self.jobs_dir / receipt.name).exists():
+                        continue
+                    with contextlib.suppress(OSError):
+                        receipt.unlink()
         for path in trash:
             self._remove_trash(path)
         if legacy_queue.is_dir():
@@ -1067,6 +1104,18 @@ class JobStore:
                 self._reclaim_legacy_tombstones(legacy_queue)
         for path in orphans:
             self._remove_job_dir(path)
+
+    def _legacy_history_ids(self) -> set[str] | None:
+        """Session ids ``migrate --rebuild-index`` would re-index from ``history.json``."""
+        path = self.root / "history.json"
+        try:
+            rows = read_legacy_history(path)
+        except (OSError, ValueError):
+            logger.warning(
+                "Keeping deletion receipts: could not read %s.", path, exc_info=True
+            )
+            return None
+        return {row["id"] for row in rows if isinstance(row.get("id"), str)}
 
     def _reclaim_legacy_tombstones(self, queue: Path) -> None:
         """One-time migration for the retired ``.delete-tombstones`` queue.

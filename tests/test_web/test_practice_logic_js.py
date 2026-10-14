@@ -523,6 +523,26 @@ assert.deepStrictEqual(q(30, 25, 0.06), { kind: 'clipping',
 assert.strictEqual(q(40, 10, 0.06).kind, 'clipping', 'clipping is named before too little voice');
 assert.strictEqual(q(0, 0, 0).kind, 'fine', 'a zero-length take has no share to judge');
 
+// targetSketchRequest: the "Hear the target" request needs the synthesizer,
+// both bands, and no take in progress. The two reasons that hide the block
+// (no synthesizer, a missing band) come before a take in progress, so a take
+// never reveals a block that is otherwise hidden.
+const pitchBand = { low: 165, high: 255 };
+const resBand = { low: 1175, high: 1300 };
+const sketch = (over) => L.targetSketchRequest({ pitchTarget: pitchBand, resonanceTarget: resBand,
+  vowel: 'i', synthesisAvailable: true, takeActive: false, ...over });
+assert.deepStrictEqual(sketch({}), { request: { kind: 'target', vowel: 'i' }, reason: null });
+assert.deepStrictEqual(sketch({ vowel: 'u' }).request, { kind: 'target', vowel: 'u' });
+assert.deepStrictEqual(sketch({ pitchTarget: null }), { request: null, reason: 'missing_band' });
+assert.deepStrictEqual(sketch({ resonanceTarget: null }),
+  { request: null, reason: 'missing_band' });
+assert.deepStrictEqual(sketch({ takeActive: true }), { request: null, reason: 'take_active' });
+assert.deepStrictEqual(sketch({ takeActive: true, pitchTarget: null }),
+  { request: null, reason: 'missing_band' }, 'a missing band is named before a take in progress');
+assert.deepStrictEqual(
+  sketch({ synthesisAvailable: false, takeActive: true, resonanceTarget: null }),
+  { request: null, reason: 'unavailable' });
+
 console.log('OK');
 """
 

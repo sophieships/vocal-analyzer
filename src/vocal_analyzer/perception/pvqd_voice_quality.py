@@ -45,6 +45,14 @@ CRITICAL_FEATURE_NAMES = (
     "voice_shimmer_local_percent",
 )
 
+# Artifacts written before ``method_versions`` existed were trained on method 1
+# of the harmonic measurements.
+_UNDECLARED_METHOD_VERSIONS = {
+    "corrected_h1_h2_db": "1",
+    "h1_a3_db": "1",
+    "residual_h1_db": "1",
+}
+
 PVQD_VALIDATION_BOUNDARY = (
     "PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical "
     "diagnosis, or treatment outcome validation."
@@ -70,6 +78,7 @@ class PVQDVoiceQualityArtifact:
     uncertainty_mae: float
     target_mae: dict[str, float]
     file_count: int
+    method_versions: dict[str, str]
     schema_version: str = PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION
     feature_schema_version: str = FEATURE_SCHEMA_VERSION
     evidence_status: str = "externally_validated"
@@ -109,6 +118,11 @@ class PVQDVoiceQualityArtifact:
         raw_target_mae = data.get("target_mae")
         if not isinstance(raw_target_mae, dict):
             raise ValueError("PVQD voice-quality artifact requires target_mae")
+        raw_method_versions = data.get("method_versions", _UNDECLARED_METHOD_VERSIONS)
+        if not isinstance(raw_method_versions, dict) or not all(
+            isinstance(version, str) for version in raw_method_versions.values()
+        ):
+            raise ValueError("method_versions must map measurement names to version strings")
         return cls(
             model_name=str(data.get("model_name", "")),
             model_version=str(data.get("model_version", "")),
@@ -119,6 +133,7 @@ class PVQDVoiceQualityArtifact:
                 for target_name, mae in raw_target_mae.items()
             },
             file_count=_required_int(data, "file_count"),
+            method_versions={str(field): version for field, version in raw_method_versions.items()},
             schema_version=str(
                 data.get(
                     "schema_version",
@@ -190,8 +205,8 @@ def predict_pvqd_voice_quality(
         _refuse(result, "perception_schema_mismatch")
         return None
     if any(
-        method_version(result.analysis_method_version, field) != "1"
-        for field in ("corrected_h1_h2_db", "h1_a3_db", "residual_h1_db")
+        method_version(result.analysis_method_version, field) != version
+        for field, version in resolved_artifact.method_versions.items()
     ):
         _refuse(result, "incompatible_model")
         return None

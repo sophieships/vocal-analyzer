@@ -22,6 +22,8 @@ def test_session_embedding_round_trip_is_job_local(tmp_path: Path) -> None:
         embedding=(0.6, 0.8),
         model_name="wespeaker_voxceleb_resnet34",
         model_version="LM",
+        artifact_sha256="a" * 64,
+        preprocessing_id="b" * 64,
     )
 
     save_session_embedding(path, embedding)
@@ -29,7 +31,28 @@ def test_session_embedding_round_trip_is_job_local(tmp_path: Path) -> None:
     assert path.name == SESSION_EMBEDDING_FILENAME
     assert path.parent == tmp_path / "jobs" / "session-1"
     assert load_session_embedding(path) == embedding
+    assert json.loads(path.read_text())["schema_version"] == 2
     assert path.stat().st_mode & 0o077 == 0
+
+
+def test_schema_1_sidecar_loads_as_legacy(tmp_path: Path) -> None:
+    path = tmp_path / SESSION_EMBEDDING_FILENAME
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "embedding": [0.6, 0.8],
+                "model_name": "wespeaker_voxceleb_resnet34",
+                "model_version": "LM",
+            }
+        )
+    )
+
+    loaded = load_session_embedding(path)
+
+    assert loaded.legacy
+    assert loaded.artifact_sha256 is None
+    assert loaded.preprocessing_id is None
 
 
 def test_session_embedding_does_not_resurrect_a_deleted_job(tmp_path: Path) -> None:
@@ -86,8 +109,10 @@ def test_session_embedding_load_survives_an_unhardenable_sidecar(
 @pytest.mark.parametrize(
     "payload, message",
     [
-        ({"schema_version": 2, "embedding": [1], "model_name": "m", "model_version": "v"},
+        ({"schema_version": 3, "embedding": [1], "model_name": "m", "model_version": "v"},
          "schema_version"),
+        ({"schema_version": 2, "embedding": [1], "model_name": "m", "model_version": "v"},
+         "identity"),
         ({"schema_version": 1, "embedding": [], "model_name": "m", "model_version": "v"},
          "non-empty list"),
         ({"schema_version": 1, "embedding": [float("nan")],

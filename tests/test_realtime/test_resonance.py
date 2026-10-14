@@ -1,9 +1,14 @@
 """Tests for experimental realtime resonance estimates."""
 
+import io
+import wave
+from itertools import product
+
 import numpy as np
 import pytest
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
+from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
 from vocal_analyzer.realtime import resonance as resonance_module
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -21,6 +26,12 @@ def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
         duration_s=duration_s,
         formants_hz=(550.0, 1700.0, 2700.0),
     )
+    return _streamed_estimates(vowel.samples, sample_rate_hz)
+
+
+def _streamed_estimates(samples: np.ndarray, sample_rate_hz: int):
+    """Feed samples through the analyzer in ~20 ms wire packets; keep each
+    packet's resonance estimate that carries a dispersion."""
     analyzer = StreamingAnalyzer(
         RealtimeConfig(
             sample_rate_hz=sample_rate_hz,
@@ -29,9 +40,9 @@ def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
     )
     hop = round(sample_rate_hz * 0.02)
     estimates = []
-    for start in range(0, len(vowel.samples), hop):
+    for start in range(0, len(samples), hop):
         for packet in analyzer.accept_samples(
-            vowel.samples[start : start + hop],
+            samples[start : start + hop],
             sample_rate_hz=sample_rate_hz,
             timestamp_s=start / sample_rate_hz,
         ):
@@ -192,22 +203,44 @@ def test_shipped_short_frames_produce_low_pitch_resonance(f0):
     assert accumulator.metrics().formant_dispersion_hz is not None
 
 
-def test_offline_live_calibration_bound():
-    import parselmouth
+def _deviations_from_take_median(samples: np.ndarray, sample_rate_hz: int) -> np.ndarray:
+    dispersions = np.array(
+        [
+            estimate.formant_dispersion_hz
+            for estimate in _streamed_estimates(samples, sample_rate_hz)
+        ]
+    )
+    return np.abs(dispersions - np.median(dispersions))
 
-    from vocal_analyzer.engine.formants import extract_formants
-    from vocal_analyzer.engine.pitch import extract_pitch
-    from vocal_analyzer.exercises.library import RESONANCE_TARGET_TOLERANCE_HZ
 
-    offsets = []
-    for f0 in (80, 95, 130, 180, 210):
-        for formants in ((400, 2000, 2800, 3300), (350, 900, 2200, 3200)):
-            fixture = vowel_like_harmonic(f0_hz=f0, duration_s=1, formants_hz=formants)
-            sound = parselmouth.Sound(fixture.samples, 16000)
-            pitch, voiced = extract_pitch(sound)
-            offline = extract_formants(sound, voiced, pitch_median_hz=pitch.median, mode="whole")
-            live = estimate_live_resonance(fixture.samples, sample_rate_hz=16000)
-            assert offline.formant_dispersion_hz is not None
-            assert live.formant_dispersion_hz is not None
-            offsets.append(live.formant_dispersion_hz - offline.formant_dispersion_hz)
-    assert max(abs(value) for value in offsets) < RESONANCE_TARGET_TOLERANCE_HZ
+def test_live_tolerance_covers_frame_spread_on_synthetic_vowels():
+    deviations = np.concatenate(
+        [
+            _deviations_from_take_median(
+                vowel_like_harmonic(f0_hz=f0, duration_s=1, formants_hz=formants).samples,
+                16_000,
+            )
+            for f0 in (80, 95, 130, 180, 210)
+            for formants in ((400, 2000, 2800, 3300), (350, 900, 2200, 3200))
+        ]
+    )
+    assert np.percentile(deviations, 90) <= LIVE_RESONANCE_TOLERANCE_HZ
+
+
+def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
+    pytest.importorskip("klattwerk")
+    from vocal_analyzer.synthesis import render_sketch, sketch_from_targets
+
+    deviations = []
+    for f0, dispersion, vowel in product((110, 165, 220), (950, 1050, 1150), "aiu"):
+        params = sketch_from_targets(
+            {"low": f0, "high": f0},
+            {"low": dispersion, "high": dispersion},
+            vowel=vowel,
+            duration_s=1.5,
+        )
+        with wave.open(io.BytesIO(render_sketch(params))) as rendered:
+            sample_rate_hz = rendered.getframerate()
+            pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
+        deviations.append(_deviations_from_take_median(pcm / 32768.0, sample_rate_hz))
+    assert np.percentile(np.concatenate(deviations), 90) <= LIVE_RESONANCE_TOLERANCE_HZ

@@ -10,6 +10,7 @@ from vocal_analyzer.cli.config import UserConfig
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
+from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.web.api import _config_view_response, get_profiles
@@ -42,6 +43,7 @@ def browser_catalog() -> dict:
         "profiles": asyncio.run(get_profiles()).model_dump(mode="json"),
         "preferences": Preferences().to_dict(),
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
+        "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
         "exercises": {

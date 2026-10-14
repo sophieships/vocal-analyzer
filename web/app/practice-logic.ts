@@ -183,6 +183,24 @@ export function pitchRange(band?: Band | null) {
   return { min: Math.max(0, Math.min(80, band.low - padding)), max: Math.max(280, band.high + padding) };
 }
 
+// "Hear the target": the sketch endpoint renders the profile's band midpoints
+// as one of three vowels. It needs both bands, the optional synthesizer, and
+// no take in progress (the reference must not sound into the take's mic).
+export type TargetVowel = "a" | "i" | "u";
+export var TARGET_VOWELS: { vowel: TargetVowel; label: string }[] = [
+  { vowel: "a", label: "ah" }, { vowel: "i", label: "ee" }, { vowel: "u", label: "oo" },
+];
+export type TargetSketchRequest =
+  | { request: { kind: "target"; vowel: TargetVowel }; reason: null }
+  | { request: null; reason: "unavailable" | "take_active" | "missing_band" };
+export function targetSketchRequest(o: { pitchTarget: Band | null; resonanceTarget: Band | null;
+  vowel: TargetVowel; synthesisAvailable: boolean; takeActive: boolean }): TargetSketchRequest {
+  if (!o.synthesisAvailable) return { request: null, reason: "unavailable" };
+  if (!o.pitchTarget || !o.resonanceTarget) return { request: null, reason: "missing_band" };
+  if (o.takeActive) return { request: null, reason: "take_active" };
+  return { request: { kind: "target", vowel: o.vowel }, reason: null };
+}
+
 export function exerciseBand(exercise?: Exercise | null) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) return null;
   var values = exercise.targets.map(function (point) { return point.value; });

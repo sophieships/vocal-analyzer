@@ -19,6 +19,7 @@ from vocal_analyzer.storage.jobs import (
     Job,
     JobStore,
     UnsupportedSchemaVersionError,
+    read_legacy_history,
 )
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
@@ -48,15 +49,6 @@ class MigrationSummary:
     web_results_upgraded: int = 0
     jobs_indexed: int = 0
     errors: tuple[str, ...] = ()
-
-
-def _read_history(path: Path) -> list[dict]:
-    if not path.exists() or not path.read_text().strip():
-        return []
-    payload = json.loads(path.read_text())
-    if not isinstance(payload, list):
-        raise ValueError(f"{path} must contain a JSON list")
-    return [dict(row) for row in payload if isinstance(row, dict)]
 
 
 def _unlink_job_db_files(root: Path) -> None:
@@ -148,7 +140,7 @@ def migrate_storage(
     web_results_upgraded = 0
     errors: list[str] = []
     try:
-        history_rows = _read_history(history_path)
+        history_rows = read_legacy_history(history_path)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         return MigrationSummary(errors=(f"{history_path}: {exc}",))
 

@@ -40,7 +40,6 @@ def test_run_detail_shows_the_subset_or_all() -> None:
           <section id="bench-run-detail" hidden><div id="bench-run-meta"></div></section>
         </body>`, { url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true });
         const { window } = dom;
-        window.Chart = class { update() {} destroy() {} };
         window.HTMLCanvasElement.prototype.getContext = () =>
           new Proxy({}, { get: () => () => undefined });
         const script = window.document.createElement('script');
@@ -124,7 +123,6 @@ def test_every_runtime_classification_class_is_styled() -> None:
           url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true,
         }});
         const {{ window }} = dom;
-        window.Chart = class {{ update() {{}} destroy() {{}} }};
         window.HTMLCanvasElement.prototype.getContext = () =>
           new Proxy({{}}, {{ get: () => () => undefined }});
         const script = window.document.createElement('script');

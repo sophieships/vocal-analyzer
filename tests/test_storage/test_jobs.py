@@ -792,6 +792,72 @@ def test_sweep_quietly_removes_an_empty_legacy_queue(tmp_path: Path) -> None:
     assert not (tmp_path / "jobs" / ".delete-tombstones").exists()
 
 
+def test_sweep_reclaims_stale_legacy_session_trash(tmp_path: Path) -> None:
+    """A migrated session's sessions/<id> directory is moved aside on delete;
+    trash left by a crash before its rmtree is reclaimed like jobs/ trash."""
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="kept1", input={}))
+    kept_audio = tmp_path / "sessions" / "kept1" / "audio.wav"
+    kept_audio.parent.mkdir(parents=True)
+    kept_audio.write_bytes(b"RIFF")
+    trash = tmp_path / "sessions" / "gone1.deleting-0123abcd"
+    trash.mkdir()
+    (trash / "audio.wav").write_bytes(b"RIFF")
+
+    store.sweep_orphan_job_dirs()
+
+    assert not trash.exists()
+    assert kept_audio.read_bytes() == b"RIFF"
+
+
+def test_sweep_collects_receipts_of_rejected_uploads(tmp_path: Path) -> None:
+    """A rejected upload is created and deleted at once; its receipt guards
+    nothing once the job directory is gone, so the sweep removes it."""
+    store = JobStore(tmp_path)
+    for job_id in ("rejected1", "rejected2"):
+        store.create(Job.new(id=job_id, input={}))
+        assert store.delete(job_id) is True
+
+    store.sweep_orphan_job_dirs()
+
+    assert list((tmp_path / "deleted-jobs").iterdir()) == []
+
+
+def test_sweep_keeps_receipts_that_stop_a_rebuild_resurrecting_deleted_jobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A receipt stays while migrate --rebuild-index could still re-index the
+    id: from a job.json left on disk, or from a history.json row."""
+    from vocal_analyzer.cli.migrate_cmd import migrate_storage
+
+    history_path = tmp_path / "history.json"
+    history_path.write_text(json.dumps([{"id": "legacy1", "timestamp": "2026-01-01"}]))
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="legacy1", input={}))
+    assert store.delete("legacy1") is True
+    store.create(Job.new(id="stranded1", input={}))
+    # A delete whose intent marker and rename both failed: the row and its
+    # receipt committed, the unmarked job directory stayed behind.
+    monkeypatch.setattr(store, "_mark_delete_intent", lambda _job_dir: None)
+    monkeypatch.setattr(store, "_remove_job_dir", lambda _job_dir: None)
+    assert store.delete("stranded1") is True
+
+    store.sweep_orphan_job_dirs()
+    del store
+    summary = migrate_storage(
+        history_path=history_path,
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert summary.errors == ()
+    assert summary.jobs_indexed == 0
+    rebuilt = JobStore(tmp_path)
+    assert rebuilt.get("legacy1") is None
+    assert rebuilt.get("stranded1") is None
+
+
 def test_session_headlines_preserve_method_version(tmp_path):
     store = JobStore(tmp_path)
     job = store.create(Job.new(id="methods", input={}, label="Methods"))

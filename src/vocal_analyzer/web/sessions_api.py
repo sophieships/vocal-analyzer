@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
+from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
 from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
@@ -40,6 +41,7 @@ from vocal_analyzer.web.dto.similarity_trajectory import (
 )
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
+    CODE_EMBEDDING_MODEL_MISMATCH,
     CODE_INVALID_NAME,
     CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
@@ -195,9 +197,10 @@ async def get_similarity_trajectory(
 ) -> SimilarityTrajectoryView:
     """Compare saved-session embeddings with a self-selected reference.
 
-    ``reference=earliest`` uses the oldest saved session that has a compatible
-    private embedding. Any other value selects a user-enrolled speaker
-    reference by name. Only cosine scores and descriptive metadata leave the
+    Only sidecars made by the current model artifact and preprocessing recipe
+    are compared. ``reference=earliest`` uses the oldest of them. Any other
+    value selects a user-enrolled speaker reference by name, which must carry
+    the same identity. Only cosine scores and descriptive metadata leave the
     server; raw embeddings remain in their private storage sidecars.
     """
     return await asyncio.to_thread(_similarity_trajectory_sync, reference)
@@ -236,7 +239,11 @@ def _load_trajectory_sessions() -> list[SessionHeadline]:
 def _read_session_embeddings(
     sessions: list[SessionHeadline],
 ) -> tuple[list[tuple[SessionHeadline, SessionEmbedding]], int]:
-    """Read valid private sidecars, counting absent or malformed entries."""
+    """Read current-identity private sidecars, counting every other session.
+
+    Absent, malformed, legacy (schema 1) and other-identity sidecars all count
+    as unavailable.
+    """
     store = analysis_runtime._get_job_store()
     available: list[tuple[SessionHeadline, SessionEmbedding]] = []
     unavailable = 0
@@ -253,6 +260,9 @@ def _read_session_embeddings(
                 session.id,
                 exc_info=True,
             )
+            continue
+        if embedding.identity != WESPEAKER_EMBEDDING_IDENTITY:
+            unavailable += 1
             continue
         available.append((session, embedding))
     return available, unavailable
@@ -286,6 +296,17 @@ def _named_trajectory_reference(
                 status=500,
             ),
         ) from exc
+    if enrollment.identity != WESPEAKER_EMBEDDING_IDENTITY:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_EMBEDDING_MODEL_MISMATCH,
+                message=(
+                    "This reference was enrolled with a different speaker model. "
+                    "Enroll it again to compare sessions with it."
+                ),
+                status=409,
+            ),
+        )
     return (
         np.asarray(enrollment.embedding, dtype=np.float64),
         SimilarityTrajectoryReferenceView(
@@ -302,34 +323,24 @@ def _named_trajectory_reference(
 def _earliest_current_model_reference(
     available: list[tuple[SessionHeadline, SessionEmbedding]],
 ) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView] | None:
-    """Choose the earliest usable vector in the newest usable model cohort.
+    """Anchor on the earliest session of the current-identity cohort.
 
-    A pinned model upgrade must not let one obsolete historical sidecar hide a
-    long, mutually compatible run of newer sessions. The newest sidecar
-    defines the active model cohort; the cohort's earliest session is the
-    self-reference anchor. Every entry in ``available`` is usable by
-    construction: SessionEmbedding validates finite, non-zero-norm vectors,
-    and malformed sidecars were already counted unavailable at read time.
+    ``available`` holds only current-identity sidecars, oldest first.
     """
     if not available:
         return None
-    active_model_embedding = available[-1][1]
-    active_model = (active_model_embedding.model_name, active_model_embedding.model_version)
-    for session, embedding in available:
-        if (embedding.model_name, embedding.model_version) != active_model:
-            continue
-        return (
-            np.asarray(embedding.embedding, dtype=np.float64),
-            SimilarityTrajectoryReferenceView(
-                kind="earliest_session",
-                id=session.id,
-                label=session.label or session.filename or "Earliest session",
-                created_at=session.created_at,
-                embedding_model_name=embedding.model_name,
-                embedding_model_version=embedding.model_version,
-            ),
-        )
-    return None
+    session, embedding = available[0]
+    return (
+        np.asarray(embedding.embedding, dtype=np.float64),
+        SimilarityTrajectoryReferenceView(
+            kind="earliest_session",
+            id=session.id,
+            label=session.label or session.filename or "Earliest session",
+            created_at=session.created_at,
+            embedding_model_name=embedding.model_name,
+            embedding_model_version=embedding.model_version,
+        ),
+    )
 
 
 def _similarity_trajectory_sync(reference: str) -> SimilarityTrajectoryView:
@@ -345,18 +356,12 @@ def _similarity_trajectory_sync(reference: str) -> SimilarityTrajectoryView:
         return SimilarityTrajectoryView(
             reference=None,
             points=(),
-            unavailable_session_count=unavailable + len(available),
+            unavailable_session_count=unavailable,
         )
     reference_vector, reference_view = selected
 
     points: list[SimilarityTrajectoryPointView] = []
     for session, embedding in available:
-        if (
-            embedding.model_name != reference_view.embedding_model_name
-            or embedding.model_version != reference_view.embedding_model_version
-        ):
-            unavailable += 1
-            continue
         try:
             score = cosine_similarity(
                 reference_vector,

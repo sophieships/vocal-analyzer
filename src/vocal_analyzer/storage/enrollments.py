@@ -15,6 +15,11 @@ No default references ship with the project, per issue #104. A
 reference is always user-recorded, so the analyzer surfaces cosine
 similarity as a *descriptive tracking cue* — not a judgement of the
 voice against any population baseline.
+
+Enrollments record the model artifact sha256 and preprocessing identity.
+Files written before those fields existed load as legacy records whose
+identity never matches a current one, so comparing against them fails with
+``embedding_model_mismatch`` until the reference is enrolled again.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Final
 
+from vocal_analyzer.engine.neural.manifest import SpeakerEmbeddingIdentity
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
@@ -51,6 +57,8 @@ class Enrollment:
     source_path: str
     source_sha256: str
     created_at: str
+    artifact_sha256: str | None = None
+    preprocessing_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -69,9 +77,22 @@ class Enrollment:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value:
                 raise ValueError(f"enrollment.{field_name} must be a non-empty string")
+        if (self.artifact_sha256 is None) != (self.preprocessing_id is None):
+            raise ValueError("enrollment identity fields must be set together")
+        if self.artifact_sha256 == "" or self.preprocessing_id == "":
+            raise ValueError("enrollment identity fields must be non-empty")
+
+    @property
+    def identity(self) -> SpeakerEmbeddingIdentity:
+        return SpeakerEmbeddingIdentity(
+            self.embedding_model_name,
+            self.embedding_model_version,
+            self.artifact_sha256,
+            self.preprocessing_id,
+        )
 
     def to_dict(self) -> dict:
-        return {
+        data: dict[str, object] = {
             "name": self.name,
             "embedding": list(self.embedding),
             "embedding_model_name": self.embedding_model_name,
@@ -80,6 +101,10 @@ class Enrollment:
             "source_sha256": self.source_sha256,
             "created_at": self.created_at,
         }
+        if self.artifact_sha256 is not None:
+            data["artifact_sha256"] = self.artifact_sha256
+            data["preprocessing_id"] = self.preprocessing_id
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> Enrollment:
@@ -97,7 +122,14 @@ class Enrollment:
             source_path=str(data["source_path"]),
             source_sha256=str(data["source_sha256"]),
             created_at=str(data["created_at"]),
+            artifact_sha256=_optional_str(data, "artifact_sha256"),
+            preprocessing_id=_optional_str(data, "preprocessing_id"),
         )
+
+
+def _optional_str(data: dict, key: str) -> str | None:
+    value = data.get(key)
+    return None if value is None else str(value)
 
 
 def enrollment_dir() -> Path:
@@ -116,6 +148,8 @@ def save_enrollment(
     embedding: tuple[float, ...],
     embedding_model_name: str,
     embedding_model_version: str,
+    artifact_sha256: str,
+    preprocessing_id: str,
     source_path: str,
     source_sha256: str,
     directory: Path | None = None,
@@ -136,6 +170,8 @@ def save_enrollment(
         source_path=source_path,
         source_sha256=source_sha256,
         created_at=created_at or datetime.now(UTC).isoformat(),
+        artifact_sha256=artifact_sha256,
+        preprocessing_id=preprocessing_id,
     )
     path = _enrollment_path(enrollment.name, directory=directory)
     # atomic_write_text does tmp + fsync + os.replace with tmp cleanup on

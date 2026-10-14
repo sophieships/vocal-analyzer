@@ -240,8 +240,9 @@ with clean provenance and a fresh-run compare gate.
   every level shift, and no validated population coefficients exist. Historical
   values stay readable.
 - The committed PVQD v1 model was trained on the earlier correction and residual
-  semantics, so it refuses method-2 inputs with `incompatible_model` until a
-  retrained model passes corpus evaluation (#560).
+  semantics. Its artifact declares method 1 for those fields in `method_versions`,
+  so it refuses method-2 inputs with `incompatible_model` until a retrained model
+  passes corpus evaluation (#560).
 - The formant-ceiling search fix (#484) changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in

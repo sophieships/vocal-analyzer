@@ -199,12 +199,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getExercises(confirmDownload) {
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
-        const sessions = await ctx.store.listSessionSummaries();
+        const analyses = (await ctx.store.listSessionSummaries()).flatMap(({analysis}) => analysis ? [{analysis}] : []);
         const config = await operations.getConfig();
         // Without saved recordings the library is the catalog's, so the runtime is not needed.
-        if (!sessions.length) return defaults.exercises[config.goal_profile];
+        if (!analyses.length) return defaults.exercises[config.goal_profile];
         if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
-        return ctx.exercises(sessions.slice(0, 100).map(({analysis}) => ({analysis})),
+        return ctx.exercises(analyses.slice(0, 100),
           {config, preferences: (await readPreferences()).value});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);
@@ -249,7 +249,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       if (record.target_low != null && record.target_high! <= record.target_low) throw new ApplicationError('PRACTICE_INVALID', 'target_high must be greater than target_low.');
       const value = validate('PracticeRecord', {
         duration_seconds: record.duration_seconds, id: record.record_id ?? crypto.randomUUID(), timestamp: new Date().toISOString(), retention_dropped_count: 0,
-        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','dispersion_estimator','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id'].map(key => [key, record[key as keyof typeof record] ?? null])),
+        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id'].map(key => [key, record[key as keyof typeof record] ?? null])),
+        dispersion_estimator: record.median_dispersion_hz == null ? null : catalogData.live_resonance_estimator,
       });
       return (await contextForUse()).store.createPracticeRecord(value);
     },

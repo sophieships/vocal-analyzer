@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 import math
-import mmap
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine import mp3_probe
 from vocal_analyzer.models.results import AudioInfo
 
 logger = logging.getLogger(__name__)
@@ -35,6 +37,10 @@ MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
 # A crafted file can keep ffmpeg decoding for a long time; a 500 MB upload
 # transcodes in well under this.
 FFMPEG_TIMEOUT_SECONDS = 300
+# The MP3 frame scan finished in under 1 s, child start-up included, on a 518 MB file
+# (the largest the file-size check admits is 512 MiB); a crafted file that keeps it
+# running longer is refused.
+MP3_PROBE_TIMEOUT_SECONDS = 30
 
 
 class AudioLoadError(Exception):
@@ -152,89 +158,63 @@ def _check_flac_decoded_size(path: Path) -> None:
         raise _over_budget(path.stat().st_size)
 
 
-# MPEG audio frame header tables, as in web/app/application/audio-length.ts:
-# kbit/s by [MPEG-1?][layer][bitrate index], and Hz by [version bits][rate index].
-_MP3_BITRATES_KBPS = {
-    True: {
-        1: (0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448),
-        2: (0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384),
-        3: (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320),
-    },
-    False: {
-        1: (0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256),
-        2: (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
-        3: (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
-    },
-}
-_MP3_SAMPLE_RATES = {3: (44100, 48000, 32000), 2: (22050, 24000, 16000), 0: (11025, 12000, 8000)}
+def _scan_mp3(path: Path) -> tuple[int, str] | None:
+    """Return the sample count and info text of `path` opened as a Praat LongSound.
 
-
-def _mp3_frame(header: bytes) -> tuple[int, int] | None:
-    """Return (frame length in bytes, decoded samples across channels) for one header.
-
-    Free-format bitrates, which carry no frame length, are not read.
+    Returns None when Praat finds no audio frames or its scan crashes. A scan that
+    fails otherwise or runs past `MP3_PROBE_TIMEOUT_SECONDS` is refused.
     """
-    if len(header) < 4 or header[0] != 0xFF or header[1] & 0xE0 != 0xE0:
-        return None
-    version = (header[1] >> 3) & 3
-    layer = 4 - ((header[1] >> 1) & 3)
-    bitrate_index = header[2] >> 4
-    rate_index = (header[2] >> 2) & 3
-    padding = (header[2] >> 1) & 1
-    if version == 1 or layer == 4 or bitrate_index in (0, 15) or rate_index == 3:
-        return None
-    mpeg1 = version == 3
-    bitrate = _MP3_BITRATES_KBPS[mpeg1][layer][bitrate_index] * 1000
-    sample_rate = _MP3_SAMPLE_RATES[version][rate_index]
-    channels = 1 if header[3] >> 6 == 3 else 2
-    if layer == 1:
-        return (12 * bitrate // sample_rate + padding) * 4, 384 * channels
-    samples = 576 if layer == 3 and not mpeg1 else 1152
-    return samples // 8 * bitrate // sample_rate + padding, samples * channels
+    if sys.platform == "emscripten":
+        # The browser runtime cannot start a process, so the scan runs in this one.
+        return mp3_probe.scan(str(path))
+    try:
+        probe = subprocess.run(
+            [sys.executable, "-m", "vocal_analyzer.engine.mp3_probe", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=MP3_PROBE_TIMEOUT_SECONDS,
+        )
+    except subprocess.CalledProcessError as e:
+        if e.returncode == mp3_probe.NO_FRAMES_EXIT or e.returncode < 0:
+            return None
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': the MP3 scan exited with status {e.returncode}."
+        ) from e
+    except subprocess.TimeoutExpired as e:
+        # subprocess.run kills the child before raising.
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': scanning the MP3 took longer than "
+            f"{MP3_PROBE_TIMEOUT_SECONDS} seconds."
+        ) from e
+    samples, info = probe.stdout.split("\n", 1)
+    return int(samples), info
 
 
 def _check_mp3_decoded_size(path: Path) -> None:
     """Reject an MP3 file whose decoded samples exceed the memory budget.
 
-    Frame headers are walked from the first header that another header follows,
-    so a stray sync word in tag data is not taken for audio. After bytes that are
-    not a frame (a tag between joined files, or damage), the walk resyncs the same
-    way, because Praat's decoder also resyncs and decodes the frames that follow.
-    The walk stops once the budget is exceeded, so its cost stays bounded. A file
-    with no frames is refused, because its decoded size cannot be bounded.
+    Praat scans an MP3's frames to count its samples before it allocates and decodes
+    them. Opening the file as a LongSound runs that same scan without decoding, so
+    the budget is checked against the count `parselmouth.Sound` allocates for,
+    whatever frames the file holds (free-format bitrates, tags, damage). Outside the
+    browser the scan runs in a child process because it crashes the process on some
+    malformed files; a file whose scan fails or crashes is refused.
     """
-    file_bytes = path.stat().st_size
-    found = False
-    if file_bytes >= 4:
-        with (
-            path.open("rb") as handle,
-            mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as data,
-        ):
-            offset = 0
-            if data[:3] == b"ID3" and file_bytes >= 10:
-                size = (data[6] & 0x7F) << 21 | (data[7] & 0x7F) << 14
-                size |= (data[8] & 0x7F) << 7 | data[9] & 0x7F
-                offset = 10 + size + (10 if data[5] & 0x10 else 0)
-            decoded_bytes = 0
-            synced = False
-            while offset >= 0 and offset + 4 <= file_bytes:
-                frame = _mp3_frame(data[offset : offset + 4])
-                end = offset + frame[0] if frame is not None else 0
-                if (
-                    frame is not None
-                    and end <= file_bytes
-                    and (synced or _mp3_frame(data[end : end + 4]) is not None)
-                ):
-                    found = synced = True
-                    decoded_bytes += frame[1] * 8
-                    if decoded_bytes > MEMORY_BUDGET_BYTES:
-                        raise _over_budget(file_bytes)
-                    offset = end
-                else:
-                    synced = False
-                    offset = data.find(b"\xff", offset + 1)
-    if not found:
-        raise AudioLoadError(f"Failed to load '{path.name}': no MP3 audio frames were found.")
+    scanned = _scan_mp3(path)
+    if scanned is None:
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': Praat could not read any MP3 audio frames."
+        )
+    samples, info = scanned
+    # Praat has no query for a LongSound's channel count; its info text gives it.
+    channels = re.search(r"^Number of channels: (\d+)$", info, re.MULTILINE)
+    if channels is None:
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': Praat did not report the number of channels."
+        )
+    if samples * int(channels[1]) * 8 > MEMORY_BUDGET_BYTES:
+        raise _over_budget(path.stat().st_size)
 
 
 def _check_file_size(path: Path) -> None:

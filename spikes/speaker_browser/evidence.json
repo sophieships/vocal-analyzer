@@ -2,7 +2,7 @@
   "schema_version": 1,
   "status": "passed",
   "model_sha256": "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068",
-  "runtime_manifest_sha256": "bb0a2f47f868a4d48b5fe29bfebc50c8cf7d36fe3a0eb379e061b8abfc5c2763",
+  "runtime_manifest_sha256": "dd63346d070885554ea188fc3ad5e94f530a04e4a6b053c29da0cfbb5b29ac4a",
   "runtime": {
     "pyodide": "0.29.5",
     "python": "3.13.2",
@@ -20,20 +20,24 @@
     "embedding_min_cosine": 0.999999
   },
   "native": {
-    "onnxruntime": "1.24.4",
+    "onnxruntime": "1.24.3",
     "parselmouth": "0.4.7",
-    "numpy": "2.2.5"
+    "numpy": "2.4.4"
   },
   "browser": {
-    "version": "153.0.8010.53",
+    "engine": "chromium",
+    "version": "154.0.8037.98",
     "platform": "darwin",
-    "architecture": "arm64"
+    "architecture": "arm64",
+    "product": "chromium",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+    "physicalMobileDevice": false
   },
   "browser_runtime": {
     "onnxruntime": "1.24.3",
     "provider": "wasm",
     "threads": 1,
-    "elapsed_ms": 3027.600000023842
+    "elapsed_ms": 3042.5
   },
   "fixtures": {
     "cmu-slt-a0001.wav": {
@@ -48,7 +52,7 @@
       "features_max_abs_error": 0.0,
       "embedding_max_abs_error": 9.685754776000977e-08,
       "embedding_cosine": 0.9999999999998455,
-      "inference_ms": 592.2000000476837,
+      "inference_ms": 606.8999999761581,
       "passed": true
     },
     "cmu-slt-a0001-stereo44100.wav": {
@@ -63,7 +67,7 @@
       "features_max_abs_error": 0.0,
       "embedding_max_abs_error": 1.1548399925231934e-07,
       "embedding_cosine": 0.9999999999998406,
-      "inference_ms": 582.8000000119209,
+      "inference_ms": 606.8999999761581,
       "passed": true
     }
   }

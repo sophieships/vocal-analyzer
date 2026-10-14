@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 _SHA256_HEX_LENGTH: Final[int] = 64
 _READ_CHUNK_BYTES: Final[int] = 1024 * 1024
@@ -86,6 +86,36 @@ WESPEAKER_VOXCELEB_RESNET34_MANIFEST: Final[NeuralModelManifest] = NeuralModelMa
 )
 
 
+# sha256 of the UTF-8 preprocessing recipe in docs/neural/wespeaker.md
+# ("Cohorts and upgrades"), which names engine/neural/features.py by its own
+# sha256. The browser stamps the same value (web/app/inference/speaker-identity.ts),
+# so editing features.py or the recipe needs a new identity on both sides.
+WESPEAKER_PREPROCESSING_ID: Final[str] = (
+    "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+)
+
+
+class SpeakerEmbeddingIdentity(NamedTuple):
+    """Everything that must match for two speaker embeddings to be compared.
+
+    Records written before the artifact and preprocessing fields existed carry
+    ``None`` there, so they never equal a current identity.
+    """
+
+    model_name: str
+    model_version: str
+    artifact_sha256: str | None
+    preprocessing_id: str | None
+
+
+WESPEAKER_EMBEDDING_IDENTITY: Final[SpeakerEmbeddingIdentity] = SpeakerEmbeddingIdentity(
+    model_name=WESPEAKER_VOXCELEB_RESNET34_MANIFEST.name,
+    model_version=WESPEAKER_VOXCELEB_RESNET34_MANIFEST.version,
+    artifact_sha256=WESPEAKER_VOXCELEB_RESNET34_MANIFEST.sha256,
+    preprocessing_id=WESPEAKER_PREPROCESSING_ID,
+)
+
+
 def compute_sha256(path: Path) -> str:
     """Return the lowercase hex sha256 of ``path``."""
     digest = hashlib.sha256()
@@ -113,9 +143,12 @@ def verify_sha256(path: Path, manifest: NeuralModelManifest) -> None:
 
 
 __all__ = [
+    "WESPEAKER_EMBEDDING_IDENTITY",
+    "WESPEAKER_PREPROCESSING_ID",
     "WESPEAKER_VOXCELEB_RESNET34_MANIFEST",
     "ModelIntegrityError",
     "NeuralModelManifest",
+    "SpeakerEmbeddingIdentity",
     "compute_sha256",
     "verify_sha256",
 ]

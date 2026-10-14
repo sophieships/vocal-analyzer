@@ -5,7 +5,7 @@ import type { BlobRepository } from './blobs';
 import { openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { summaryOf, tombstoneKey, validateProvenance } from './types';
+import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { holdLock } from '../web-locks';
@@ -250,12 +250,38 @@ export class BrowserStore {
     });
     this.changed({ kind: 'jobs', id });
   }
-  /** Newest first. Reads only `session_summaries`; the full report is read by `getSession`. */
+  /** Newest first. Reads session keys and `session_summaries`, and a full row only to rebuild a missing or stale summary. */
   async listSessionSummaries(): Promise<StoredSessionSummary[]> {
-    const rows = await this.all<StoredSessionSummary>('session_summaries');
+    const rows = await this.sessionSummaries('readonly') ?? (await this.sessionSummaries('readwrite'))!;
     validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
-    for (const row of rows) validate('AnalysisReport', { analysis: row.analysis });
+    for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
     return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
+  }
+  /**
+   * One summary per saved session. A session whose summary is missing or was computed for other
+   * headline keys gets a rebuilt one in readwrite mode; in readonly mode such a session returns null.
+   */
+  private async sessionSummaries(mode: IDBTransactionMode): Promise<StoredSessionSummary[] | null> {
+    return transaction(this.database, ['sessions', 'session_summaries'], mode, async tx => {
+      const sessions = tx.objectStore('sessions');
+      const summaries = tx.objectStore('session_summaries');
+      const [ids, keys, stored] = await Promise.all([
+        request(sessions.getAllKeys()), request(summaries.getAllKeys()), request(summaries.getAll()),
+      ]);
+      const byId = new Map(keys.map((key, index) => [String(key), stored[index] as StoredSessionSummary]));
+      const rows: StoredSessionSummary[] = [];
+      for (const id of ids.map(String)) {
+        let row = byId.get(id);
+        if (!row || !isCurrentSummary(row)) {
+          if (mode === 'readonly') return null;
+          const session: unknown = await request(sessions.get(id));
+          row = readableSummaryOf(session) ?? unreadableSummaryOf(id, session);
+          await request(summaries.put(row, id));
+        }
+        rows.push(row);
+      }
+      return rows;
+    });
   }
   async listSessionIds(): Promise<string[]> {
     return transaction(this.database, ['sessions'], 'readonly', async tx => (await request(tx.objectStore('sessions').getAllKeys())).map(String));

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -22,34 +24,38 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EN_ROOT = REPO_ROOT / "docs" / "user" / "en"
 CATALOG_PATH = REPO_ROOT / "web" / "app" / "application" / "catalog.json"
 
+# One worker builds the module-scoped corpus once instead of once per worker.
+pytestmark = pytest.mark.xdist_group(name="docs_corpus")
 
-@pytest.fixture
-def built_site(tmp_path: Path) -> dict[str, str]:
-    """Build the real docs corpus into a temp dir and return the manifest.
+
+@pytest.fixture(scope="module")
+def built_site(tmp_path_factory: pytest.TempPathFactory) -> Mapping[str, str]:
+    """Build the real docs corpus once per module and return the pages by slug.
 
     Using the real sources (rather than a stub tree) surfaces regressions
     that only show up against the live content — missing frontmatter keys,
-    unreferenced template vars, duplicate slugs, etc.
+    unreferenced template vars, duplicate slugs, etc. The mapping is read-only
+    because every test in the module shares it.
     """
-    out = tmp_path / "build" / "en"
+    out = tmp_path_factory.mktemp("docs") / "build" / "en"
     manifest = build_docs.build(
         source_root=EN_ROOT,
         build_root=out,
         layout_path=build_docs.LAYOUT_PATH,
         nav_path=build_docs.NAV_PATH,
     )
-    return {slug: (out / f"{slug}.html").read_text() for slug in manifest}
+    return MappingProxyType({slug: (out / f"{slug}.html").read_text() for slug in manifest})
 
 
-@pytest.fixture
-def browser_site(tmp_path: Path) -> dict[str, str]:
-    """The real docs corpus as the browser release builds it."""
-    out = tmp_path / "browser" / "en"
+@pytest.fixture(scope="module")
+def browser_site(tmp_path_factory: pytest.TempPathFactory) -> Mapping[str, str]:
+    """The real docs corpus as the browser release builds it, once per module."""
+    out = tmp_path_factory.mktemp("docs-browser") / "browser" / "en"
     manifest = build_docs.build(source_root=EN_ROOT, build_root=out, version="browser")
-    return {slug: (out / f"{slug}.html").read_text() for slug in manifest}
+    return MappingProxyType({slug: (out / f"{slug}.html").read_text() for slug in manifest})
 
 
-def test_sidebar_reflects_nav_order(built_site: dict[str, str]) -> None:
+def test_sidebar_reflects_nav_order(built_site: Mapping[str, str]) -> None:
     """Sidebar links appear in the order declared in ``_nav.yml``."""
     import yaml
 
@@ -75,7 +81,7 @@ _DOCS_URL = re.compile(r"(?<![\w.-])/docs/([a-z0-9-]*)(?:#([\w-]+))?(?![\w./#-])
 _ELEMENT_ID = re.compile(r'\bid="([^"]+)"')
 
 
-def _site_ids(built: dict[str, str]) -> dict[str, set[str]]:
+def _site_ids(built: Mapping[str, str]) -> dict[str, set[str]]:
     return {slug: set(_ELEMENT_ID.findall(html)) for slug, html in built.items()}
 
 
@@ -103,7 +109,7 @@ def _broken_links(links: list[tuple[str, str]], site: dict[str, set[str]]) -> li
 
 
 def test_every_docs_link_lands_on_a_page_and_heading(
-    built_site: dict[str, str], browser_site: dict[str, str]
+    built_site: Mapping[str, str], browser_site: Mapping[str, str]
 ) -> None:
     """Every docs URL the pages, the app, the server and the CLI write opens a built page and,
     when it has a fragment, scrolls to an element on that page.
@@ -280,7 +286,7 @@ def test_unknown_template_variable_fails_the_build(tmp_path: Path, name: str) ->
     assert name in str(excinfo.value)
 
 
-def test_every_built_page_has_single_h1(built_site: dict[str, str]) -> None:
+def test_every_built_page_has_single_h1(built_site: Mapping[str, str]) -> None:
     """Style guide rule: exactly one ``<h1>`` per page.
 
     The header chrome uses the same ``<h1>`` tag for the site title, so

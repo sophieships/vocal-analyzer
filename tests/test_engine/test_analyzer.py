@@ -1805,6 +1805,12 @@ def _fake_enrollment(
     name: str = "my_target",
     model_name: str = "wespeaker_voxceleb_resnet34",
     model_version: str = "LM",
+    artifact_sha256: str | None = (
+        "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+    ),
+    preprocessing_id: str | None = (
+        "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+    ),
 ):
     from vocal_analyzer.storage.enrollments import Enrollment
 
@@ -1816,6 +1822,8 @@ def _fake_enrollment(
         source_path="/tmp/x.wav",
         source_sha256="sha",
         created_at="2026-04-18T00:00:00+00:00",
+        artifact_sha256=artifact_sha256,
+        preprocessing_id=preprocessing_id,
     )
 
 
@@ -2104,14 +2112,23 @@ def test_evidence_reason_model_not_downloaded(
     assert _reason_for(result) == "model_not_downloaded"
 
 
+@pytest.mark.parametrize(
+    "enrollment",
+    [
+        pytest.param(_fake_enrollment(model_name="other", model_version="v1"), id="other-model"),
+        pytest.param(
+            _fake_enrollment(artifact_sha256=None, preprocessing_id=None), id="legacy"
+        ),
+        pytest.param(_fake_enrollment(artifact_sha256="c" * 64), id="other-artifact"),
+        pytest.param(_fake_enrollment(preprocessing_id="d" * 64), id="other-preprocessing"),
+    ],
+)
 def test_evidence_reason_embedding_model_mismatch(
     sine_200hz_workspace,
     monkeypatch: pytest.MonkeyPatch,
+    enrollment,
 ) -> None:
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment=_fake_enrollment(model_name="other", model_version="v1"),
-    )
+    _wire_similarity_stubs(monkeypatch, enrollment=enrollment)
     config = AnalysisConfig(
         speaker_similarity_method="cosine",
         speaker_reference_name="my_target",

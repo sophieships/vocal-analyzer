@@ -73,6 +73,24 @@ engine bounds or with the ceiling not above the floor returns `422 config_valida
 the engine default, not the saved one. Results record the `analysis_settings` they ran with; older
 results may lack them.
 
+## Preferences
+
+`GET /api/v1/preferences` returns the structured web preferences from `preferences.json`
+(`schema_version` 2: `target_overrides`, `layout`, `display`, `surface_display`) and an `ETag`
+header, a quoted SHA-256 of the document's canonical JSON. The file has no revision field, so files
+written by older builds or edited by hand get a tag too.
+
+`PATCH /api/v1/preferences` merges a partial update: `display` and each `surface_display` surface
+merge per field, `target_overrides` per metric (`null` clears one), and a `layout` surface replaces
+that surface's blocks. The response carries the new `ETag`. With an `If-Match` header the update
+applies only when the stored preferences still have that exact tag; otherwise it returns
+`409 preferences_conflict` and writes nothing. Without `If-Match` the update merges unconditionally,
+which keeps older clients and scripts working.
+
+The bundled dashboard sends the `ETag` of the last preferences it read or wrote as `If-Match`. On a
+conflict it reads the preferences again; Settings keeps the user's unsaved edits, takes the newer
+saved values for everything else, and saves only the fields the user changed.
+
 ## Realtime
 
 Live preview is a separate protocol: `realtime-*` preview packets are neither `AnalysisResult`

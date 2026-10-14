@@ -233,6 +233,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         const studio = window.VocalAnalyzerStudio;
         const phraseChips = {{render() {{}}, clear() {{}}}};
+        const sketchPanel = {{show() {{}}}};
         const genderPrefs = {{async ready() {{}}}};
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
@@ -415,6 +416,7 @@ def _run_load_audio_scenario(
         function setStatus() {{}}
         function updateTimeDisplay() {{}}
         async function renderResultPayload() {{}}
+        const sketchPanel = {{show() {{}}}};
         async function fetch() {{
           const payload = {{ result: {{}}, filename: 'x' }};
           if ({has_audio_js} !== null) payload.has_audio = {has_audio_js};
