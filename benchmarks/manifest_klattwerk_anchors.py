@@ -18,7 +18,7 @@ ARCHIVES = {
         license_spdx="MIT",
         commercial_use=True,
         redistribution="free",
-        note="Project-generated klattwerk 0.2.0 cascade vowels; private source access required.",
+        note="Project-generated klattwerk 0.2.1 cascade vowels; private source access required.",
     ),
 }
 
@@ -27,7 +27,7 @@ def build_manifest() -> SuiteManifest:
     """Retain all catalogue back vowels and matched /i/ controls at every F0/tract."""
     return SuiteManifest(
         name="klattwerk-anchors",
-        version="v1-klattwerk-0.2.0",
+        version="v1-klattwerk-0.2.1",
         archives=ARCHIVES,
         entries=tuple(
             CorpusEntry(

@@ -25,7 +25,7 @@ def test_missing_instrument_refuses_suite(monkeypatch: pytest.MonkeyPatch) -> No
 @pytest.mark.parametrize(
     ("version", "direct_url", "message"),
     [
-        ("0.1.0", None, "klattwerk 0.2.0 required"),
+        ("0.1.0", None, "klattwerk 0.2.1 required"),
         (anchors.VERSION, None, "klattwerk Git revision"),
         (anchors.VERSION, "{}", "klattwerk Git revision"),
         (anchors.VERSION, '{"vcs_info":{"commit_id":"other"}}', "klattwerk Git revision"),
