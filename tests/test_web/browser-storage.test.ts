@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
@@ -488,6 +488,62 @@ test('a version-two row that cannot be summarised does not block the upgrade and
   assert.equal(summaries[0].analysis!.pitch.median, 200);
   assert.equal(summaries[1].analysis, null);
   await assert.rejects(store.getSession('broken'), { code: 'CONTRACT_INVALID' });
+  store.close();
+});
+
+for (const version of [1, 2]) {
+  test(`a null session row in a version-${version} database does not block startup and stays listed for deletion`, async () => {
+    const indexedDB = new IDBFactory();
+    const legacy = indexedDB.open('vocal-analyzer', version);
+    legacy.onupgradeneeded = () => {
+      for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
+      const sessions = legacy.transaction!.objectStore('sessions');
+      sessions.put({ session: headlinedSession('good', '2026-09-21T00:00:00Z', 210), audioId: null, audioType: null, provenance }, 'good');
+      sessions.put(null, 'empty');
+    };
+    await new Promise<void>((resolve, reject) => {
+      legacy.onsuccess = () => { legacy.result.close(); resolve(); };
+      legacy.onerror = () => reject(legacy.error);
+    });
+    const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
+    assert.equal(store.database.version, 3);
+    assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
+      listedSummary('good', '2026-09-21T00:00:00Z', 210),
+      { id: 'empty', filename: null, label: null, timestamp: '' },
+    ]);
+    await store.deleteSession('empty');
+    assert.deepEqual(await store.listSessionIds(), ['good']);
+    store.close();
+  });
+}
+
+test('a summary repair that fails for lack of space still lists every session and is retried on the next list', async t => {
+  const { store } = await setup();
+  for (const [id, f0] of [['older', 180], ['newer', 190]] as const) {
+    await store.createJob({ id, status: 'queued' }, new Blob(['recording']), provenance);
+    const claim = await store.claimJob(id, 'tab-a');
+    assert.ok(claim);
+    await store.completeJob(id, claim.generation, 'tab-a', headlinedSession(id, '2026-09-22T00:00:00Z', f0));
+  }
+  await transaction(store.database, ['session_summaries'], 'readwrite', async tx => {
+    const summaries = tx.objectStore('session_summaries');
+    const older = await request(summaries.get('older'));
+    await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
+  });
+  const put = t.mock.method(IDBObjectStore.prototype, 'put', function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
+    if (this.name === 'session_summaries') throw new DOMException('Full', 'QuotaExceededError');
+    return put.mock.original.apply(this, args);
+  });
+  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
+    listedSummary('newer', '2026-09-22T00:00:00Z', 190),
+    listedSummary('older', '2026-09-22T00:00:00Z', 180),
+  ]);
+  const kept = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
+  assert.deepEqual(kept.headlineKeys, ['f0']);
+  put.mock.restore();
+  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['newer', 'older']);
+  const repaired = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
+  assert.deepEqual(repaired.summary, listedSummary('older', '2026-09-22T00:00:00Z', 180));
   store.close();
 });
 
