@@ -118,9 +118,9 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   analyzer-captured CPPS continuity row. Reports include analyzer-minus-
   comparator agreement with bias, MAE, RMSE, max absolute error, pass/fail
   counts, unchecked counts, and missing rates. The default benchmark harness
-  still has no MATLAB/openSMILE runtime dependency, CPPS is not externally
-  anchored yet, and these rows do not constitute natural-speech or perceptual
-  validation.
+  still has no MATLAB/openSMILE runtime dependency, CPPS has no external
+  anchor (see the CPPS reference paragraph below), and these rows do not
+  constitute natural-speech or perceptual validation.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
@@ -128,6 +128,21 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.
+
+CPPS reference: the reference implementation for `cpps_db` is Praat's own
+`Get CPPS`, from Praat 6.1.38 as bundled in `praat-parselmouth` 0.4.7 (locked in
+`uv.lock` and in the browser runtime lock). Clinical measures such as the AVQI
+use Praat's CPPS. VoiceSauce, ADSV and other tools smooth and fit the trend line
+differently, so a comparison against them would measure differences between CPPS
+definitions, and the project does not add one. The settings, defined in
+`extract_cpps` (`engine/voice_quality.py`), are: `To PowerCepstrogram` with pitch
+floor 60 Hz, time step 0.002 s, maximum frequency 5000 Hz and pre-emphasis from
+50 Hz; then `Get CPPS` with tilt subtracted before smoothing, time-averaging
+window 0.01 s, quefrency-averaging window 0.001 s, peak search between 60 Hz and
+330 Hz, tolerance 0.05, parabolic interpolation, trend-line quefrency range
+passed as 0.001 s to 0 (Praat 6.1.38 treats a maximum at or below the minimum as
+the full quefrency range), exponential-decay trend line and robust fit. A change to
+the Praat version or any of these settings is a method change (see below).
 
 ### Descriptive only
 
@@ -196,6 +211,31 @@ metadata for public, sustained-vowel, and gold-standard lanes. Dirty metadata
 is allowed only through the explicit `--allow-dirty-private-local` escape hatch
 for the local-only `private-local` lane; private manifests, audio, and
 baselines remain outside commits.
+
+## Platform differences
+
+Native arm64 macOS and x86_64 (Linux, Docker, Rosetta) builds of the same
+versions (Python 3.13.11, NumPy 2.2.5, Parselmouth 0.4.7) agree on which values
+are missing for all 17 browser-parity fixtures, but give slightly different
+values on 9 of them (measured in #616). The likely cause is fused multiply-add
+contraction in Praat's LPC and cepstrum code in the arm64 wheel, the same
+per-platform divergence tracked in #421. The project accepts these differences
+rather than building its own Parselmouth wheel, so the native Mac CLI and server
+can show numbers that differ from Linux, Docker and the browser by up to:
+
+| Output | Largest arm64 vs x86_64 difference |
+|---|---|
+| Serialized formant tracks | 15.6 Hz (CMU speech); 12.9 Hz with a fixed ceiling; 1.4 Hz at 48 kHz without preprocessing; 0.7 Hz on the noisy vowel |
+| `voice_quality.cpps_db` | 0.01 dB (speech; 250 Hz stereo vowel) |
+| `formants.f2_median` | 0.2 Hz (48 kHz without preprocessing) |
+| `formants.f3_median`, `formants.per_vowel.aggregate.f3_median` | 0.1 Hz (speech, per-vowel mode) |
+| `formants.f4_median` | 0.1 Hz (noisy vowel) |
+| `voice_quality.h1_a3_db` | 0.01 dB (48 kHz without preprocessing) |
+| `intensity_contour` | 0.1 dB at one point (speech with fixed pitch) |
+
+The median, CPPS and H1-A3 differences are within their tolerances in
+`benchmarks/tolerances.py`; serialized tracks and individual `intensity_contour`
+points have no tolerance there.
 
 ## Validation reports
 
