@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -268,6 +269,51 @@ def test_load_audio_refuses_an_mp3_praat_cannot_scan(tmp_path: Path, content: by
         AudioLoadError, match=r"'broken\.mp3': Praat could not read any MP3 audio frames"
     ):
         load_audio(mp3)
+
+
+def _stub_mp3_probe(monkeypatch, tmp_path: Path, body: str) -> Path:
+    """Run `body` as the MP3 probe child; the child writes its process id to the returned file."""
+    pid_file = tmp_path / "probe.pid"
+    stub = tmp_path / "probe.sh"
+    stub.write_text(f"#!/bin/sh\necho $$ > '{pid_file}'\n{body}\n")
+    stub.chmod(0o755)
+    monkeypatch.setattr(sys, "executable", str(stub))
+    return pid_file
+
+
+def _process_is_running(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_load_audio_refuses_an_mp3_whose_probe_fails(monkeypatch, tmp_path: Path) -> None:
+    pid_file = _stub_mp3_probe(monkeypatch, tmp_path, "exit 1")
+    mp3 = tmp_path / "voice.mp3"
+    mp3.write_bytes(_MP3_MONO_FRAME * 40)
+
+    with pytest.raises(
+        AudioLoadError, match=r"^Failed to load 'voice\.mp3': the MP3 scan exited with status 1\.$"
+    ):
+        load_audio(mp3)
+    assert not _process_is_running(int(pid_file.read_text()))
+
+
+def test_load_audio_refuses_an_mp3_whose_probe_runs_too_long(monkeypatch, tmp_path: Path) -> None:
+    # exec keeps the stub's process id, so the recorded id is the sleeping child.
+    pid_file = _stub_mp3_probe(monkeypatch, tmp_path, "exec sleep 60")
+    monkeypatch.setattr(audio, "MP3_PROBE_TIMEOUT_SECONDS", 0.5)
+    mp3 = tmp_path / "voice.mp3"
+    mp3.write_bytes(_MP3_MONO_FRAME * 40)
+
+    with pytest.raises(
+        AudioLoadError,
+        match=r"^Failed to load 'voice\.mp3': scanning the MP3 took longer than 0\.5 seconds\.$",
+    ):
+        load_audio(mp3)
+    assert not _process_is_running(int(pid_file.read_text()))
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")

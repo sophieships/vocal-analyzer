@@ -37,6 +37,10 @@ MEMORY_BUDGET_BYTES = 2 * 1024**3  # 2 GB
 # A crafted file can keep ffmpeg decoding for a long time; a 500 MB upload
 # transcodes in well under this.
 FFMPEG_TIMEOUT_SECONDS = 300
+# The MP3 frame scan finished in under 1 s, child start-up included, on a 518 MB file
+# (the largest the file-size check admits is 512 MiB); a crafted file that keeps it
+# running longer is refused.
+MP3_PROBE_TIMEOUT_SECONDS = 30
 
 
 class AudioLoadError(Exception):
@@ -157,19 +161,32 @@ def _check_flac_decoded_size(path: Path) -> None:
 def _scan_mp3(path: Path) -> tuple[int, str] | None:
     """Return the sample count and info text of `path` opened as a Praat LongSound.
 
-    Returns None when Praat finds no audio frames or its scan crashes.
+    Returns None when Praat finds no audio frames or its scan crashes. A scan that
+    fails otherwise or runs past `MP3_PROBE_TIMEOUT_SECONDS` is refused.
     """
     if sys.platform == "emscripten":
         # The browser runtime cannot start a process, so the scan runs in this one.
         return mp3_probe.scan(str(path))
-    probe = subprocess.run(
-        [sys.executable, "-m", "vocal_analyzer.engine.mp3_probe", str(path)],
-        capture_output=True,
-        text=True,
-    )
-    if probe.returncode == mp3_probe.NO_FRAMES_EXIT or probe.returncode < 0:
-        return None
-    probe.check_returncode()
+    try:
+        probe = subprocess.run(
+            [sys.executable, "-m", "vocal_analyzer.engine.mp3_probe", str(path)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=MP3_PROBE_TIMEOUT_SECONDS,
+        )
+    except subprocess.CalledProcessError as e:
+        if e.returncode == mp3_probe.NO_FRAMES_EXIT or e.returncode < 0:
+            return None
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': the MP3 scan exited with status {e.returncode}."
+        ) from e
+    except subprocess.TimeoutExpired as e:
+        # subprocess.run kills the child before raising.
+        raise AudioLoadError(
+            f"Failed to load '{path.name}': scanning the MP3 took longer than "
+            f"{MP3_PROBE_TIMEOUT_SECONDS} seconds."
+        ) from e
     samples, info = probe.stdout.split("\n", 1)
     return int(samples), info
 
