@@ -2298,11 +2298,15 @@
       /* From ~150% text on a 375px phone the links and the actions no
          longer fit one row (~472px at 200%), so the actions wrap onto a
          second row inside the same 4rem rail, which grows with the text.
-         The row gap clears the active link's indicator, 6px below the link
-         and 2px tall. */
+         The indicator moves up to 4px below the link so that the 6px row
+         gap clears it and both rows (23 + 6 + 34px) still fit the 64px rail
+         at 100% text on a 320px phone. */
       flex-wrap: wrap;
       align-content: center;
-      row-gap: 10px;
+      row-gap: 6px;
+    }
+    .nav-link.active::after {
+      bottom: -4px;
     }
     .va-rail-inner > a:first-child {
       display: none;
