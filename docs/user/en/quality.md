@@ -32,7 +32,7 @@ Jitter is how much the length of each vibration differs from the next; shimmer i
 
 ### PVQD perception
 
-This would predict how expert listeners rate the overall quality of a voice on a 0–100 scale, from a model trained on a published set of rated recordings. It is listed under **Not measured** as **PVQD perception — model needs retraining for the current voice-quality methods**: the model was trained on an earlier version of the measurements above, so the app doesn't apply it to current analyses. When a retrained model ships, its predictions will cover voice-quality ratings within that set's recording method only, not gender, and not diagnosis.
+This predicts how expert listeners rate the overall quality of a voice on a 0–100 scale, from a model trained on a published set of rated recordings (PVQD). Its predictions cover voice-quality ratings within that set's recording method only, not gender, and not diagnosis. It is listed under **Not measured** when the recording is too noisy, clipped, shorter than a second or mostly unvoiced (**low signal quality**), when too many of the measurements it uses are missing (**insufficient features**), or when the take was analyzed with measurement methods the model was not trained on (**model trained on other measurement methods**).
 
 ## When it's unreliable
 
