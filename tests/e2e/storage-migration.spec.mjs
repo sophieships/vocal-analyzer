@@ -50,6 +50,10 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   // A backup accepts a session only with an audio media type, which the upgrade gives every
   // version-1 row; importing it elsewhere restores both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
+  // Settings shows the storage use, and with it the persistence controls above the backup
+  // buttons, once it has read the store. A click before then can land after the buttons
+  // moved down.
+  await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   const backup = test.info().outputPath('version-1.vab');
