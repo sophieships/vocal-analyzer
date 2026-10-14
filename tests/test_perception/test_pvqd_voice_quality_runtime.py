@@ -363,6 +363,37 @@ def test_shipped_artifact_refuses_other_measurement_method(field):
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
+SPEECH_WAV = Path(__file__).resolve().parents[2] / "spikes" / "fixtures" / "cmu-slt-a0001.wav"
+
+
+@pytest.mark.parametrize(
+    ("max_formant", "rated"),
+    [(None, True), (5500.0, False)],
+)
+def test_shipped_artifact_rates_only_searched_ceiling_analyses(max_formant, rated):
+    from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_sound
+    from vocal_analyzer.engine.audio import load_audio
+
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+    artifact = load_pvqd_voice_quality_artifact()
+    result = analyze_sound(
+        load_audio(SPEECH_WAV),
+        config=AnalysisConfig(max_formant=max_formant),
+        file_path=str(SPEECH_WAV),
+    )
+
+    prediction = predict_pvqd_voice_quality(result, artifact)
+
+    if rated:
+        assert prediction is not None
+        assert prediction.model_version == "pvqd-perception-v2"
+    else:
+        assert prediction is None
+        assert result.metric_evidence["voice_quality_perception"].reasons == (
+            "incompatible_model",
+        )
+
+
 def test_artifact_declaring_method_2_refuses_method_1_result():
     result = _result()
     result.analysis_method_version = "1"
