@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { foldLine, practiceReminderIcs } from '../../web/app/practice-reminder';
+
+const crlf = (lines: string[]) => lines.join('\r\n') + '\r\n';
+
+test('a weekly London reminder repeats on the chosen weekday in a full VTIMEZONE', () => {
+  // Wednesday 2026-10-14 10:00 BST; Thursday 18:30 is the next occurrence.
+  const ics = practiceReminderIcs({
+    frequency: 'weekly', time: '18:30', weekday: 4, timeZone: 'Europe/London',
+    now: new Date('2026-10-14T09:00:00Z'), uid: 'abc123@vocal-analyzer',
+    url: 'https://example.test/vocal/#practice',
+  });
+  assert.equal(ics, crlf([
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//vocal-analyzer//Practice reminder//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VTIMEZONE',
+    'TZID:Europe/London',
+    'BEGIN:DAYLIGHT',
+    'DTSTART:20260329T010000',
+    'TZOFFSETFROM:+0000',
+    'TZOFFSETTO:+0100',
+    'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+    'END:DAYLIGHT',
+    'BEGIN:STANDARD',
+    'DTSTART:20261025T020000',
+    'TZOFFSETFROM:+0100',
+    'TZOFFSETTO:+0000',
+    'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+    'BEGIN:VEVENT',
+    'UID:abc123@vocal-analyzer',
+    'DTSTAMP:20261014T090000Z',
+    'DTSTART;TZID=Europe/London:20261015T183000',
+    'DURATION:PT15M',
+    'RRULE:FREQ=WEEKLY;BYDAY=TH',
+    'SUMMARY:A few minutes of voice practice',
+    'DESCRIPTION:An invitation to practise\\, if today suits you. Open Practice w',
+    ' hen you are ready\\; skipping a day is fine\\, and nothing is counted.',
+    'URL:https://example.test/vocal/#practice',
+    'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    'DESCRIPTION:A few minutes of voice practice',
+    'TRIGGER:PT0M',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]));
+});
+
+test('a daily reminder whose time has passed today starts tomorrow, in a zone without daylight saving', () => {
+  // 2026-10-14 23:30 UTC is 08:30 on Thursday 15 October in Tokyo; 07:05 has passed.
+  const ics = practiceReminderIcs({
+    frequency: 'daily', time: '07:05', weekday: 0, timeZone: 'Asia/Tokyo',
+    now: new Date('2026-10-14T23:30:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(ics.includes(crlf([
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Tokyo',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0900',
+    'TZOFFSETTO:+0900',
+    'END:STANDARD',
+    'END:VTIMEZONE',
+  ])));
+  assert.ok(ics.includes('\r\nDTSTART;TZID=Asia/Tokyo:20261016T070500\r\nDURATION:PT15M\r\nRRULE:FREQ=DAILY\r\n'));
+});
+
+test('a weekly reminder later today starts today', () => {
+  const ics = practiceReminderIcs({
+    frequency: 'weekly', time: '09:00', weekday: 3, timeZone: 'Asia/Tokyo',
+    now: new Date('2026-10-13T23:30:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(ics.includes('\r\nDTSTART;TZID=Asia/Tokyo:20261014T090000\r\n'));
+  assert.ok(ics.includes('\r\nRRULE:FREQ=WEEKLY;BYDAY=WE\r\n'));
+});
+
+test('southern-hemisphere daylight saving ends in April and starts in October', () => {
+  const ics = practiceReminderIcs({
+    frequency: 'daily', time: '20:00', weekday: 0, timeZone: 'Australia/Sydney',
+    now: new Date('2026-06-01T00:00:00Z'), uid: 'u@vocal-analyzer', url: 'http://127.0.0.1:8000/#practice',
+  });
+  assert.ok(ics.includes(crlf([
+    'TZID:Australia/Sydney',
+    'BEGIN:STANDARD',
+    'DTSTART:20260405T030000',
+    'TZOFFSETFROM:+1100',
+    'TZOFFSETTO:+1000',
+    'RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU',
+    'END:STANDARD',
+    'BEGIN:DAYLIGHT',
+    'DTSTART:20261004T020000',
+    'TZOFFSETFROM:+1000',
+    'TZOFFSETTO:+1100',
+    'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=1SU',
+    'END:DAYLIGHT',
+  ])));
+  assert.ok(ics.includes('\r\nDTSTART;TZID=Australia/Sydney:20260601T200000\r\n'));
+});
+
+test('lines fold at 75 octets without splitting a multi-byte character', () => {
+  const ascii75 = 'X'.repeat(75);
+  assert.equal(foldLine(ascii75), ascii75);
+  assert.equal(foldLine(ascii75 + 'Y'), ascii75 + '\r\n Y');
+  // "SUMMARY:" is 8 octets and each é is 2, so 33 of them fill 74 octets; a 34th would make 76.
+  assert.equal(foldLine('SUMMARY:' + 'é'.repeat(40)), 'SUMMARY:' + 'é'.repeat(33) + '\r\n ' + 'é'.repeat(7));
+});
+
+test('a malformed time is refused', () => {
+  assert.throws(() => practiceReminderIcs({
+    frequency: 'daily', time: '24:00', weekday: 0, timeZone: 'UTC',
+    now: new Date('2026-10-14T00:00:00Z'), uid: 'u', url: 'u',
+  }), RangeError);
+});
