@@ -1,0 +1,423 @@
+# Validation Report
+
+- Suite: pvqd-pilot
+- Run directory: `/private/tmp/claude-501/-Users-sophie-repos/6d6e3e8b-9ba8-4440-9406-64d98ba13e50/scratchpad/879/artifacts/runs/20261014T104250Z-64c7c0c1`
+- Timestamp: 2026-10-14T10:42:50.664682+00:00
+- Git SHA: 64c7c0c1ffcb71c03a5c39298f2644602fca2723
+- License lane: gold-standard
+- Comparison status: compared
+- Validation boundary: Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.
+
+## Counts
+
+- Result rows: 296
+- Run failures: 0
+- Comparison failures: 0
+- Comparison warnings: 0
+- Comparison info: 0
+
+## Validation Scope
+
+- Externally Anchored: Selected acoustic pitch, formant, and synthetic voice-quality checks compare analyzer output with explicit acoustic references or generated fixtures.
+- Continuity Tested: Blessed benchmark suites check that descriptive acoustic outputs and recording-condition warnings remain stable within documented tolerances.
+- Descriptive Only: Metrics describe acoustic properties in the analyzed recording; they are not validated perceptual, demographic, clinical, or outcome predictors.
+- Experimental: Speaker similarity is a user-enrolled acoustic cue and is not speaker verification.
+
+## Non-Claims
+
+- No perceptual-correlation or listener-outcome prediction claim.
+- No gender-classification claim.
+- No transfeminine outcome-validation claim.
+- No pathology, clinical diagnosis, screening, or treatment guidance claim.
+- No speaker-verification or identity-validation claim.
+- No accent, dialect, language, device, or population robustness claim beyond the tested rows.
+
+## Corpus Provenance
+
+- `pvqd_v4`: CC-BY-4.0; redistribution=attribution; url=https://data.mendeley.com/public-api/datasets/9dz247gnyb
+
+## Expected-Value Deviations
+
+- None
+
+## Expected-Value Aggregate Statistics
+
+- Rows with expected values: 0
+- Metrics: 0
+- Note: Aggregate agreement statistics summarize expected-value benchmark rows only; they are not population accuracy, perception, or clinical validation.
+
+## Baseline Drift
+
+- None
+
+## Evidence Tiers
+
+- `audio_info.duration_seconds`: descriptive only
+- `audio_info.estimated_snr_db`: descriptive only
+- `audio_info.num_channels`: descriptive only
+- `audio_info.sample_rate`: descriptive only
+- `f0_tilt_coherence.coherence`: descriptive only
+- `f0_tilt_coherence.score`: descriptive only
+- `formants.f1_median`: externally anchored
+- `formants.f2_median`: externally anchored
+- `formants.f3_median`: externally anchored
+- `formants.f4_median`: continuity-tested
+- `formants.formant_ceiling_hz`: continuity-tested
+- `formants.formant_dispersion_hz`: continuity-tested
+- `formants.num_voiced_frames`: descriptive only
+- `formants.per_vowel.aggregate.f1_median`: continuity-tested
+- `formants.per_vowel.aggregate.f2_median`: continuity-tested
+- `formants.per_vowel.aggregate.f3_median`: continuity-tested
+- `formants.per_vowel.coverage`: descriptive only
+- `formants.per_vowel.evidence.mean_stability`: descriptive only
+- `formants.per_vowel.evidence.segment_count`: descriptive only
+- `formants.per_vowel.evidence.vowel_class_count`: descriptive only
+- `formants.per_vowel.formant_ceiling_hz`: descriptive only
+- `formants.vtl_cm`: continuity-tested
+- `formants.whole_recording.f1_median`: externally anchored
+- `formants.whole_recording.f2_median`: externally anchored
+- `formants.whole_recording.f3_median`: externally anchored
+- `formants.whole_recording.f4_median`: continuity-tested
+- `formants.whole_recording.formant_ceiling_hz`: continuity-tested
+- `formants.whole_recording.formant_dispersion_hz`: continuity-tested
+- `formants.whole_recording.num_voiced_frames`: descriptive only
+- `formants.whole_recording.vtl_cm`: continuity-tested
+- `harmonicity.mean_hnr_db`: continuity-tested
+- `intensity.mean_db`: continuity-tested
+- `pitch.effective_ceiling_hz`: descriptive only
+- `pitch.effective_floor_hz`: descriptive only
+- `pitch.iqr_hz`: descriptive only
+- `pitch.max`: externally anchored
+- `pitch.mean`: externally anchored
+- `pitch.median`: externally anchored
+- `pitch.min`: externally anchored
+- `pitch.p25_hz`: descriptive only
+- `pitch.p5_hz`: descriptive only
+- `pitch.p75_hz`: descriptive only
+- `pitch.p95_hz`: descriptive only
+- `pitch.percentage_voiced`: continuity-tested
+- `pitch.pitch_dynamism_quotient`: descriptive only
+- `pitch.range`: continuity-tested
+- `pitch.std_dev`: continuity-tested
+- `pitch.std_dev_semitones`: continuity-tested
+- `sibilants.center_of_gravity_hz`: continuity-tested
+- `sibilants.kurtosis`: continuity-tested
+- `sibilants.segment_count`: descriptive only
+- `sibilants.skewness`: continuity-tested
+- `sibilants.spread_hz`: continuity-tested
+- `sibilants.total_duration_s`: descriptive only
+- `speaker_similarity.score`: experimental
+- `spectral_tilt`: descriptive only
+- `voice_quality.alpha_ratio_db`: descriptive only
+- `voice_quality.corrected_h1_h2_db`: continuity-tested
+- `voice_quality.cpps_db`: continuity-tested
+- `voice_quality.h1_a3_db`: continuity-tested
+- `voice_quality.hammarberg_index_db`: descriptive only
+- `voice_quality.jitter_local_percent`: externally anchored
+- `voice_quality.raw_h1_h2_db`: continuity-tested
+- `voice_quality.residual_h1_db`: experimental
+- `voice_quality.shimmer_local_percent`: externally anchored
+- `voice_quality.spectral_slope_db_per_oct`: descriptive only
+- `voice_quality_perception.breathiness`: externally validated perception
+- `voice_quality_perception.roughness`: externally validated perception
+- `voice_quality_perception.severity`: externally validated perception
+- `voice_quality_perception.strain`: externally validated perception
+
+## Entry Boundaries
+
+- `pvqd-bl01-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl02-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl03-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl04-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl05-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl06-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl07-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl08-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl09-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl10-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl11-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl12-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl13-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl14-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl16-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl17-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl18-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl19-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl20-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-bl21-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la10001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la1001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la1002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la1003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la1005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la1009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la2001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la2004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la2007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la5003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la7012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la8001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la8002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la90026-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9010-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9013-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9014-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9015-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9016-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9017-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9018-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9019-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9020-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9021-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9022-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9023-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9024-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9025-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9026-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-la9027-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1010-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1013-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1014-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1015-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1016-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1017-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1018-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1019-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1020-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1022-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1023-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1024-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1025-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1026-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1027-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1028-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1029-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-nyu1030-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt010-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt013-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt014-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt015-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt016-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt017-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt018-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt019-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt020-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt022-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt023-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt024-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt025-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt026-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt027-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt028-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt029-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt030-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt031-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt032-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt033-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt034-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt036-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt037-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt038-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt039-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt040-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt041-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt042-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt043-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt044-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt045-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt046-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt047-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt048-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt049-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt050-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt051-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt052-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt053-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt054-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt055-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt056-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt057-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt058-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt060-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt061-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt062-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt063-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt064-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt065-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt066-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt067-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt068-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt069-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt070-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt071-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt072-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt073-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt074-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt075-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt076-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt077-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt078-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt079-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt080-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt081-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt082-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt083-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt084-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt085-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt086-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt087-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt088-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt089-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt090-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt091-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt092-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt093-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt094-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt095-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt096-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt097-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt098-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt099-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt100-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt101-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt102-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt103-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt104-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt106-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt107-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt108-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt109-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt110-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt111-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt112-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt113-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt114-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt115-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt116-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt117-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt118-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt119-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt120-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt121-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt122-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt123-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt124-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt125-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt126-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt127-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt128-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt129-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt130-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt131-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt132-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt133-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt134-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt135-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt136-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-pt137-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj1002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj1003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj1004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2010-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2013-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2014-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2015-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2016-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj2017-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj30008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj4009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5009-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5010-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5011-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5012-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5014-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5015-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5016-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5017-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5018-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5019-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5020-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj5021-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6002-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6003-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6005-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6006-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6007-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj6008-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-sj7001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-st1001-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
+- `pvqd-st2004-enss`: Licensed PVQD WAV paired with published human CAPE-V/GRBAS ratings for voice-quality validation workflows; not perceived gender, diagnostic, pathology, clinical, or outcome validation.
