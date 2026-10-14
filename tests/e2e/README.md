@@ -91,6 +91,20 @@ so the page that opens has the docs layout.
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
 which jsdom does not compute.
 
+`microphone-denied.spec.mjs` starts a Practice take in a browser that refuses the microphone
+(Chromium's `--use-fake-ui-for-media-stream=deny`, Firefox's `permissions.default.microphone`
+preference) and checks that Practice says so, records nothing and leaves Start available.
+`microphone-revoked.spec.mjs` ends the capture tracks of a running take with the `ended` event a
+browser fires when the site loses the permission, since Playwright cannot revoke a permission
+from a running capture, and checks that the take recorded so far is kept and the microphone is
+released.
+
+`network-audit.spec.mjs` uploads a recording, records a Practice take, exports a backup and
+reloads, recording each request in the browser and in the preview server (`onRequest` of
+`startPreview`). Every request must be a GET without a body to the release's origin, answered
+with a file of the release or a redirect within it. Playwright reports service worker requests
+only in Chromium; the server's record covers Firefox's.
+
 `practice-reminder.spec.mjs` sets the page's time zone to America/New_York, downloads a weekly
 practice reminder from Settings and checks the event's time zone, start time and weekly rule.
 
