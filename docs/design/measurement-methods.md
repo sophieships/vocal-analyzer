@@ -40,11 +40,13 @@ which takes precedence over the ceiling-search stamp; older results stamped `"2"
 hold the pre-#709 medians.
 
 The per-vowel evidence fields `formants.per_vowel.evidence.segment_count`,
-`vowel_class_count` and `mean_stability` are version `"3"`, as are the sibilant
-spectral moments `center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis`:
-both are computed through the voicing gate, whose tie decision changed (#595).
-Sibilant moments were version `"2"` from fixed 1–8 kHz moments on canonical 16 kHz
-resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`,
+`vowel_class_count` and `mean_stability` are version `"3"`: they are computed through
+the voicing gate, whose tie decision changed (#595). The sibilant spectral moments
+`center_of_gravity_hz`, `spread_hz`, `skewness` and `kurtosis` are version `"4"`: a
+candidate frame must also have a 1–8 kHz spectral flatness of at most 0.45, so
+broadband noise no longer counts as frication (#565). They were version `"3"` after
+the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz moments on
+canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`,
 `h1_a3_db` and `residual_h1_db` are version `"2"`: the resonator response
 correction changed and the residual H1* refit was removed.
 
