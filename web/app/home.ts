@@ -1131,6 +1131,13 @@ function inflightRow(job: InflightJob, id: string) {
       ],
     });
   }
+  // A failed upload stays until the user dismisses it; nothing else clears it.
+  var dismiss = job.status !== "error" ? null : el("button", {
+    class: "row-del shrink-0",
+    text: "×",
+    attrs: { type: "button", title: "Dismiss " + job.filename, "aria-label": "Dismiss " + job.filename },
+    on: { click: function () { state.inflight.delete(id); render(); } },
+  });
   return el("div", {
     class: "row-rec flex items-center gap-4 py-4",
     attrs: id == null ? {} : { "data-inflight": String(id) },
@@ -1143,8 +1150,16 @@ function inflightRow(job: InflightJob, id: string) {
           detail,
         ],
       }),
+      dismiss,
     ],
   });
+}
+
+// Uploads still uploading or analyzing; failed ones are rows, not work.
+function runningUploads(inflight: Map<string, InflightJob>) {
+  var running = 0;
+  inflight.forEach(function (job) { if (job.status !== "error") running += 1; });
+  return running;
 }
 
 // Shared dropzone (prototype parity): circled upload icon, "browse files"
@@ -1233,10 +1248,9 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
   items.sort(function (a, b) { return b.at - a.at; });
   var total = items.length;
   // Announce the refreshed list to the persistent polite live region: the
-  // rows on screen counting the in-flight uploads (inflight.size) plus every
-  // merged activity row (total), not just the capped slice — the honest count
-  // of what the surface is showing, uploads included.
-  updateRecordingsStatus(ctx.state.inflight.size + total);
+  // running uploads plus every merged activity row (total), not just the
+  // capped slice. Failed uploads are not recordings and are not counted.
+  updateRecordingsStatus(runningUploads(ctx.state.inflight) + total);
   var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
   (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
     if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
@@ -1279,7 +1293,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
         el("div", { class: "lg:pr-9", children: [
           el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
             el("p", { class: "kicker", text: "Recordings" }),
-            el("span", { class: "text-xs text-fog2", text: (ctx.state.inflight.size + pendingAnalyzing) + " analyzing" }),
+            el("span", { class: "text-xs text-fog2", text: (runningUploads(ctx.state.inflight) + pendingAnalyzing) + " analyzing" }),
           ] }),
           !ctx.state.deleteError ? null : el("p", {
             class: "text-xs mb-3",

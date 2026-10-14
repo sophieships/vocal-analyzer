@@ -921,6 +921,33 @@ def test_home_upload_progress_updates_its_row_without_a_full_repaint(
     assert "width: 22%;" in row
 
 
+def test_home_counts_a_failed_upload_as_a_row_not_as_analyzing(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """One upload's analysis failed and one is running: the header says one
+    is analyzing, the live region counts only the running upload, and the
+    failed row stays with its error and a dismiss control."""
+    dom = _render(rendered_scenarios, "home_upload_failed_beside_running.json")
+    assert "1 analyzing" in dom
+    assert re.search(r'id="recordings-status"[^>]*>1 recording, updated', dom)
+    start = dom.index('data-inflight="job-bad"')
+    row = dom[start : dom.index('data-inflight="', start + 1)]
+    assert "Could not decode audio." in row
+    assert 'aria-label="Dismiss bad.wav"' in row
+    assert 'data-inflight="job-ok"' in dom
+    assert dom.count('aria-label="Dismiss ') == 1
+
+
+def test_home_dismissing_a_failed_upload_removes_its_row(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    dom = _render(rendered_scenarios, "home_upload_failed_dismissed.json")
+    assert 'data-inflight="job-bad"' not in dom
+    assert "bad.wav" not in dom
+    assert 'data-inflight="job-ok"' in dom
+    assert "1 analyzing" in dom
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
