@@ -4,7 +4,7 @@ A synthetic sketch of your measurements, not your voice.
 
 The sketch renders parametric sonorant audio from measured or target controls.
 It cannot invert a natural recording or preserve speaker identity. Following
-[klattwerk's pinned limitations](https://github.com/sophieships/klattwerk/blob/54e6298570fd6d1f878854c7406e31a814365a66/docs/LIMITATIONS.md#scientific-limitations),
+[klattwerk's pinned limitations](https://github.com/sophieships/klattwerk/blob/ae2f6eef59d342b58e63125f85d638211b5e48c0/docs/LIMITATIONS.md#scientific-limitations),
 F5 is not identifiable from the output, and F2 can be
 ambiguous at high F0 because sparse harmonics undersample the resonances.
 Residual spectral tilt depends jointly on the tract, OQ, F0 and estimator.
