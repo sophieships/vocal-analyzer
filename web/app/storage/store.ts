@@ -489,9 +489,9 @@ export class BrowserStore {
     const files = await this.blobs.keys();
     const { ids, unindexed } = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
       const sessions: Array<StoredSession | null> = await request(tx.objectStore('sessions').getAll());
-      const jobs: Array<StoredJob | null> = await request(tx.objectStore('jobs').getAll());
+      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
-      const referenced = new Set([...sessions.map(row => row?.audioId), ...jobs.map(row => row?.audioId), ...models.map(row => row.blobId)]);
+      const referenced = new Set([...sessions.map(row => row?.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
       const staging = tx.objectStore('staging');
       const keys = new Set((await request(staging.getAllKeys())).map(String));
       const result: string[] = [];
