@@ -148,8 +148,8 @@ build records the `VITE_APPLICATION_MODE` it used. The service worker opens the 
 application only for `/` and `/index.html`, and help pages under `/docs/`; source,
 notice, license and unknown paths go to the network. Notices and license files are
 served as `text/plain`. The source page fills in its own origin in the download commands. Uploaded audio is read through
-local file APIs. A request audit still checks that no private content leaves through
-same-origin requests.
+local file APIs. `tests/e2e/network-audit.spec.mjs` checks that upload, a Practice take,
+backup export and reload make only same-origin GET requests for release files.
 
 Entry pages, release inventories, and the root package service worker revalidate over HTTP. Fingerprinted
 Vite assets, the runtime directory, and source parts have one-year immutable caching.
@@ -214,13 +214,18 @@ cases before promoting it:
   worker/package URLs, metric missingness, artifact rendering, and runtime identity.
 - Microphone allow/deny/revoke: record and run live practice, stop cleanly, save a
   session, and confirm that a denial has an actionable UI state. The final hostname
-  needs its own microphone grant.
+  needs its own microphone grant. `make web-e2e` covers denial
+  (`microphone-denied.spec.mjs`) and a revocation during a take
+  (`microphone-revoked.spec.mjs`) in Chromium and Firefox.
 - Install, disconnect, reload: open the installed app and saved sessions offline,
   rerun a report, and verify optional packages expose accurate installed/unavailable
   states. Exercise interrupted downloads, retry, cancellation, and an update.
 - Record all requests during upload, recording, analysis, model inference, export,
   reload, and offline recovery. Reject any transmitted audio, transcript, embedding,
   report, unexpected API call, or unapproved origin. Retain a sanitized request log.
+  `make web-e2e` runs this audit for upload, recording, export and reload against a
+  fixture runtime (`network-audit.spec.mjs`); analysis, model inference and offline
+  recovery need the real runtime and a manual capture.
 - Export data, clear the isolated test origin, import the backup, and verify history,
   audio, preferences, references, and comparison behavior.
 

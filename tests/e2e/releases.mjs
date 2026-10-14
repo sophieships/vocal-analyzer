@@ -25,14 +25,14 @@ export async function readRelease(dir) {
 }
 
 // Serves one release, then replaces every file with the next one at the same origin, as a
-// Pages deployment does.
-export async function site(first) {
-  let preview = await startPreview({ dir: first.dir });
+// Pages deployment does. `onRequest` and `cspReportUri` are passed to startPreview.
+export async function site(first, { onRequest, cspReportUri } = {}) {
+  let preview = await startPreview({ dir: first.dir, onRequest, cspReportUri });
   const { port } = new URL(preview.url);
   let open = true;
   return {
     url: preview.url,
-    deploy: async next => { await preview.close(); preview = await startPreview({ dir: next.dir, port: Number(port) }); },
+    deploy: async next => { await preview.close(); preview = await startPreview({ dir: next.dir, port: Number(port), onRequest, cspReportUri }); },
     close: async () => { if (open) await preview.close(); open = false; },
   };
 }
