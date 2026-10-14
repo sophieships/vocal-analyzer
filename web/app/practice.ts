@@ -2876,6 +2876,8 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
+  // The runtime may have been installed in Settings since the last visit; check again.
+  targetSketch.waitingKey = null;
   loadSynthesisCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each

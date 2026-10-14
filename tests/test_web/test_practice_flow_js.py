@@ -1028,7 +1028,8 @@ def test_hear_the_target_asks_before_the_browser_runtime_downloads(flow) -> None
     nothing and shows no question; a vowel press asks, and agreeing renders
     that vowel. With the runtime installed, opening Practice renders "ah"
     without asking; after Settings removed it, the next vowel press asks
-    again instead of downloading."""
+    again instead of downloading. Returning to Practice after installing the
+    runtime in Settings renders without a vowel press."""
     case = flow["hear_the_target_asks_before_the_browser_runtime_downloads"]
     opened = case["freshOpened"]
     assert (opened["playerShown"], opened["src"], opened["notice"], opened["requests"]) == (
@@ -1055,6 +1056,15 @@ def test_hear_the_target_asks_before_the_browser_runtime_downloads(flow) -> None
     )
     removed = case["afterRemoval"]
     assert (removed["notice"], removed["requests"]) == (True, 1)
+    before = case["beforeInstall"]
+    assert (before["playerShown"], before["requests"]) == (False, 0)
+    returned = case["installedFromSettings"]
+    assert (returned["playerShown"], returned["src"], returned["notice"], returned["requests"]) == (
+        True,
+        "blob:sketch-1",
+        False,
+        1,
+    )
 
 
 def test_hear_the_target_drops_a_render_that_lands_during_a_take(flow) -> None:

@@ -1765,7 +1765,17 @@ const CASES = {
     installed.now = false; // Settings removed the runtime.
     await kept.ctx.click(kept.ctx.ui.sketchButtons.u);
     const afterRemoval = kept.view();
-    return { freshOpened, freshAsked, freshAgreed, installedOpened, afterRemoval };
+
+    // Opened without the runtime, installed from Settings, then back to Practice.
+    const later = { now: false };
+    const returning = await run(later);
+    const beforeInstall = returning.view();
+    later.now = true;
+    await returning.ctx.navigate("home");
+    await returning.ctx.navigate("practice");
+    await drain();
+    const installedFromSettings = returning.view();
+    return { freshOpened, freshAsked, freshAgreed, installedOpened, afterRemoval, beforeInstall, installedFromSettings };
   },
 
   async hear_the_target_drops_a_render_pending_at_start() {
