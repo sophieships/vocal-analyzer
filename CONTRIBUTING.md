@@ -56,7 +56,7 @@ script, an ad-hoc server, a subagent) needs `VOCAL_ANALYZER_DATA_DIR` and
 | `benchmark-smoke.yml` (pull requests, skipped on drafts) | `make bench-smoke` |
 | `transcription-smoke.yml` | `make transcription-smoke` |
 | `benchmark-baselines.yml` (weekly) | `make bench-gold`, `make bench-robustness`, `make bench-compare SUITE=sustained-vowel`, `make bench-corridor` |
-| `pvqd-pilot-baseline.yml` (manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
+| `pvqd-pilot-baseline.yml` (weekly, manual) | `uv run python -m benchmarks.run --suite pvqd-pilot --json` |
 | `browser-runtime.yml`, `browser-pages.yml` | [docs/deploy/browser-pages-release.md](docs/deploy/browser-pages-release.md) |
 | `dependency-audit.yml` (weekly) | `make audit-deps` |
 
