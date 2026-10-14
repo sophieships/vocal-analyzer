@@ -355,7 +355,8 @@ class TiltSummary:
     """One (source tilt, pre-emphasis) cell over the in-domain renders.
 
     ``passing`` counts renders with F1-F3 all inside their bounds, ``f1_over``
-    renders whose F1 error exceeds its bound, and ``f2_f3_lost`` renders whose
+    renders whose measured F1 error exceeds its bound (a missing F1 fails
+    ``passing`` without counting here), and ``f2_f3_lost`` renders whose
     F2 or F3 is missing or outside its bound.
     """
 
@@ -377,18 +378,20 @@ def summarize_tilt(rows: Sequence[Mapping[str, Any]]) -> list[TiltSummary]:
         for index, value in enumerate(TILT_PRE_EMPHASIS_HZ):
             checks = []
             f1_errors = []
+            f1_over = 0
             for row in at_tilt:
                 errors = row["pre_emphasis"][index]["errors_hz"]
                 checks.append(_within(errors, row["bounds_hz"]))
                 if errors[0] is not None:
                     f1_errors.append(errors[0])
+                    f1_over += abs(errors[0]) > row["bounds_hz"][0]
             summaries.append(
                 TiltSummary(
                     tilt_db=tilt_db,
                     pre_emphasis_hz=value,
                     renders=len(at_tilt),
                     passing=sum(all(check) for check in checks),
-                    f1_over=sum(not check[0] for check in checks),
+                    f1_over=f1_over,
                     f2_f3_lost=sum(not all(check[1:]) for check in checks),
                     median_f1_error_hz=(
                         round(statistics.median(f1_errors), 2) if f1_errors else None
@@ -621,7 +624,9 @@ def burg_pre_emphasis(pre_emphasis_hz: float) -> Iterator[None]:
     original = parselmouth.Sound.to_formant_burg
 
     def to_formant_burg(self: parselmouth.Sound, *args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("pre_emphasis_from", pre_emphasis_hz)
+        # pre_emphasis_from is the fifth positional parameter.
+        if len(args) < 5:
+            kwargs.setdefault("pre_emphasis_from", pre_emphasis_hz)
         return original(self, *args, **kwargs)
 
     parselmouth.Sound.to_formant_burg = to_formant_burg
@@ -634,20 +639,22 @@ def burg_pre_emphasis(pre_emphasis_hz: float) -> Iterator[None]:
 def pre_emphasis_trial(pre_emphasis_hz: float, suite: str, corridor: str) -> Path:
     """Run one registry leg at ``pre_emphasis_hz`` and write its shift against the baseline.
 
-    Writes ``pre-emphasis-trial.json`` (the override and baseline name) and
-    ``baseline-delta.md`` into the run directory and returns it.
+    The override goes into the run's ``metadata.json`` as ``analysis_override``,
+    which blessing refuses. Writes ``baseline-delta.md`` into the run directory
+    and returns it.
     """
     baseline = latest_blessed_baseline(suite, corridor=corridor)
     if baseline is None:
         raise SystemExit(f"No blessed baseline for {suite} corridor={corridor}.")
     with burg_pre_emphasis(pre_emphasis_hz):
-        run_dir = run_suite(suite, subset="all", corridor=corridor)
+        run_dir = run_suite(
+            suite,
+            subset="all",
+            corridor=corridor,
+            analysis_override={"pre_emphasis_from_hz": pre_emphasis_hz},
+        )
     baseline_rows = json.loads((baseline_root(suite) / baseline / "results.json").read_text())
     run_rows = json.loads((run_dir / "results.json").read_text())
-    write_json(
-        run_dir / "pre-emphasis-trial.json",
-        {"pre_emphasis_from_hz": pre_emphasis_hz, "baseline": baseline, "corridor": corridor},
-    )
     (run_dir / "baseline-delta.md").write_text(
         render_delta(
             baseline_rows,

@@ -83,6 +83,9 @@ class RunMetadata(TypedDict):
     git: GitMetadata
     environment: EnvironmentMetadata
     artifact_dir: str
+    # Set only by diagnostic runs that change an analysis setting in-process
+    # (benchmarks.f1_bias_survey --pre-emphasis-trial); such a run cannot be blessed.
+    analysis_override: NotRequired[dict[str, float]]
 
 
 class ComparisonPlaceholder(TypedDict):

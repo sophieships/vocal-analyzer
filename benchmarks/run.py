@@ -317,8 +317,13 @@ def run_suite(
     *,
     subset: str = "all",
     corridor: str = "off",
+    analysis_override: dict[str, float] | None = None,
 ) -> Path:
-    """Run one named benchmark suite and write structured artifacts."""
+    """Run one named benchmark suite and write structured artifacts.
+
+    ``analysis_override`` records an in-process setting change made by the
+    caller in the run metadata, which keeps the run from being blessed.
+    """
     ensure_layout()
     corridor_mode = as_corridor(corridor)
     config = analysis_config_for_corridor(corridor_mode)
@@ -349,6 +354,8 @@ def run_suite(
         "environment": environment_metadata(),
         "artifact_dir": str(run_dir),
     }
+    if analysis_override is not None:
+        metadata["analysis_override"] = analysis_override
     summary = summarize_results(rows, failures)
 
     try:

@@ -164,7 +164,7 @@ def test_tilt_summary_counts_in_domain_renders_per_tilt_and_pre_emphasis() -> No
             "220/1050/a",
             0.0,
             True,
-            {50.0: [40.0, 21.0, -19.0], 400.0: [-10.0, 13.0, -17.0], 800.0: [-30.0, -1.0, None]},
+            {50.0: [40.0, 21.0, -19.0], 400.0: [None, 13.0, -17.0], 800.0: [-30.0, -1.0, None]},
         ),
         # Outside the safe domain: never counted.
         _tilt_row(
@@ -187,7 +187,7 @@ def test_tilt_summary_counts_in_domain_renders_per_tilt_and_pre_emphasis() -> No
 
     assert survey.summarize_tilt(rows) == [
         survey.TiltSummary(0.0, 50.0, 2, 1, 1, 0, 67.5),
-        survey.TiltSummary(0.0, 400.0, 2, 2, 0, 0, 18.0),
+        survey.TiltSummary(0.0, 400.0, 2, 1, 0, 0, 46.0),
         survey.TiltSummary(0.0, 800.0, 2, 1, 0, 1, -9.0),
         survey.TiltSummary(24.0, 50.0, 1, 0, 1, 0, 130.0),
         survey.TiltSummary(24.0, 400.0, 1, 0, 1, 1, 85.0),
@@ -229,6 +229,10 @@ def test_burg_pre_emphasis_sets_the_default_only_inside_the_context() -> None:
     assert inside == praat_800
     assert explicit == praat_50
     assert after == praat_50
+
+    with survey.burg_pre_emphasis(800.0):
+        positional = f1_at(sound.to_formant_burg(None, 5.0, 5500.0, 0.025, 50.0))
+    assert positional == praat_50
 
 
 def test_tilt_sweep_at_zero_tilt_matches_the_production_survey() -> None:
