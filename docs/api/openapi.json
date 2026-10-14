@@ -2699,7 +2699,7 @@
         "summary": "Get Preferences"
       },
       "patch": {
-        "description": "Apply a partial update to the preferences document.\n\nOmitted sections are left untouched; a ``target_overrides`` metric mapped\nto ``null`` clears that override. Domain validation (low < high, known\ndisplay vocab) raises 422; layout catalog-legality is validated separately\n(added with the UI catalog). With ``If-Match``, the update applies only\nwhen the stored preferences still have that ``ETag``, and returns\n409 ``preferences_conflict`` otherwise; without it the update always merges.",
+        "description": "Apply a partial update to the preferences document.\n\nOmitted sections are left untouched; a ``target_overrides`` metric mapped\nto ``null`` clears that override. Domain validation (low < high, known\ndisplay vocab) raises 422; layout catalog-legality is validated separately\n(added with the UI catalog). With ``If-Match``, the update applies only\nwhen the stored preferences still have that ``ETag``, and returns\n409 ``preferences_conflict`` otherwise; without it the update always merges.\nA stored file that cannot be read returns 500 ``preferences_save_failed``\nand stays unchanged.",
         "operationId": "update_preferences_api_v1_preferences_patch",
         "parameters": [
           {
