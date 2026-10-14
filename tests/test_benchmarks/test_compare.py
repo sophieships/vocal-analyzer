@@ -1742,6 +1742,25 @@ def test_bless_run_rejects_malformed_dirty_flag(
         compare.bless_run(run_dir, "test-baseline")
 
 
+def test_bless_run_rejects_a_run_with_an_analysis_override(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    metadata = _run_metadata()
+    metadata["analysis_override"] = {"pre_emphasis_from_hz": 400.0}
+    _write_json(run_dir / "metadata.json", metadata)
+    _write_json(run_dir / "results.json", [_row("entry-1")])
+    (run_dir / "summary.md").write_text("# summary\n")
+
+    with pytest.raises(ValueError, match="changed analysis settings in-process"):
+        compare.bless_run(run_dir, "test-baseline")
+    assert not (tmp_path / "baselines" / "test-baseline").exists()
+
+
 def test_bless_run_rejects_dirty_public_baseline_even_with_private_escape_hatch(
     tmp_path: Path,
     monkeypatch,

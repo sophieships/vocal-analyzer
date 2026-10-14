@@ -204,7 +204,12 @@ def validate_blessing_metadata(
     suite_name: str,
     allow_dirty_private_local: bool,
 ) -> None:
-    """Require clean git provenance before blessing committed baselines."""
+    """Require clean git provenance and production settings before blessing baselines."""
+    if metadata.get("analysis_override") is not None:
+        raise BaselineProvenanceError(
+            "Cannot bless baseline: the run changed analysis settings in-process "
+            f"({metadata['analysis_override']}). Bless only production runs."
+        )
     git = metadata.get("git")
     if not isinstance(git, Mapping):
         raise BaselineProvenanceError(
