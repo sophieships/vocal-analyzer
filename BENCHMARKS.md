@@ -213,8 +213,9 @@ that run full suites and may download corpora. Hosted CI does not set it. PR CI 
 `public-seed` smoke subset against its registry baseline. The weekly
 `.github/workflows/benchmark-baselines.yml` runs `gold-standard`, `sustained-vowel` (corridor off
 and on) and the `public-seed` robustness subset. The network-dependent PVQD fresh-run comparison
-runs only on manual dispatch of the `PVQD Pilot Baseline` workflow. Local runs remain the primary
-gate.
+runs weekly and on manual dispatch of the `PVQD Pilot Baseline` workflow; it skips `pitch.mean`
+for `pvqd-pt085-enss`, which differs between macOS and Linux (`BASELINE_METRIC_EXEMPTIONS` in
+`benchmarks/tolerances.py`). Local runs remain the primary gate.
 
 ## Artifacts and baseline policy
 

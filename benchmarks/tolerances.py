@@ -62,3 +62,18 @@ METRIC_TOLERANCES: dict[str, MetricTolerance] = {
     "sibilants.skewness": MetricTolerance(absolute=0.5),
     "sibilants.kurtosis": MetricTolerance(absolute=1.0),
 }
+
+
+# Baseline metrics skipped for one entry, keyed by entry_id. Other metrics of
+# the entry, and this metric on every other entry, are still compared.
+#
+# pvqd-pt085-enss pitch.mean (https://github.com/sophieships/vocal-analyzer/issues/421):
+# one borderline first-pass frame is voiced on macOS and unvoiced on Linux, so
+# the adaptive pitch floor rounds to 72.1 vs 72.0 Hz. The floor sets the
+# second pass's frame grid, and on this recording's two pitch clusters
+# (~101 Hz and ~590 Hz) the 17 frames that switch cluster move the mean
+# 13.2 Hz (258.1 vs 271.3). The median moves 0.6 Hz, and with production
+# preprocessing both platforms give 261.6 Hz.
+BASELINE_METRIC_EXEMPTIONS: dict[str, frozenset[str]] = {
+    "pvqd-pt085-enss": frozenset({"pitch.mean"}),
+}

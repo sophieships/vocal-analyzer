@@ -581,6 +581,41 @@ def test_dashboard_uses_pinned_comparator(
     assert "Required unavailable run metrics fail" in data["missing_value_policy"]
 
 
+def test_dashboard_marks_exempt_metric_unchecked(
+    benchmark_tree: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    baseline_id = "pvqd-v1"
+    root = benchmark_tree / "baselines"
+    baseline = root / baseline_id
+    baseline.mkdir(parents=True)
+    baseline_row = {
+        **SAMPLE_RESULTS[0],
+        "entry_id": "pvqd-pt085-enss",
+        "result": {"pitch": {"mean": 258.1, "median": 105.0}},
+    }
+    (baseline / "results.json").write_text(json.dumps([baseline_row]))
+    run = benchmark_tree / "runs" / RUN_ID
+    (run / "results.json").write_text(
+        json.dumps([{**baseline_row, "result": {"pitch": {"mean": 271.3, "median": 105.0}}}])
+    )
+    (run / "metadata.json").write_text(json.dumps({"suite": "pvqd-pilot"}))
+    monkeypatch.setattr("benchmarks.suites.PUBLIC_BASELINES_DIR", root)
+    monkeypatch.setattr(
+        "vocal_analyzer.web.benchmark_api.latest_blessed_baseline",
+        lambda *args, **kwargs: baseline_id,
+    )
+
+    response = client.get(f"/api/v1/benchmarks/runs/{RUN_ID}/results")
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    details = data["results"][0]["metric_details"]
+    assert details["pitch.mean"]["status"] == "unknown"
+    assert details["pitch.mean"]["allowed"] is None
+    assert details["pitch.median"]["status"] == "pass"
+    assert data["comparison"]["failures"] == []
+
+
 def test_saved_anchor_run_uses_static_comparison_criteria(
     benchmark_tree: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1315,6 +1315,60 @@ def test_manifest_metric_tolerance_overrides_global(
     assert result["passed"] is True
 
 
+@pytest.mark.parametrize(
+    ("pt085_mean", "pt085_median", "bl01_mean", "expected_failures"),
+    [
+        pytest.param(271.3, 105.0, 120.0, [], id="only-pt085-mean-moves"),
+        pytest.param(
+            271.3,
+            115.0,
+            120.0,
+            [("pvqd-pt085-enss", "pitch.median")],
+            id="pt085-median-still-checked",
+        ),
+        pytest.param(
+            258.1,
+            105.0,
+            135.0,
+            [("pvqd-bl01-enss", "pitch.mean")],
+            id="other-entry-mean-still-checked",
+        ),
+    ],
+)
+def test_pvqd_pt085_pitch_mean_is_exempt_from_baseline_delta(
+    tmp_path: Path,
+    monkeypatch,
+    pt085_mean: float,
+    pt085_median: float,
+    bl01_mean: float,
+    expected_failures: list[tuple[str, str]],
+) -> None:
+    monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
+    baseline = compare.baseline_dir("pvqd-v1", "pvqd-pilot")
+    baseline.mkdir(parents=True)
+    _write_json(
+        baseline / "results.json",
+        [
+            compare._normalized_result_payload(
+                _row("pvqd-pt085-enss", pitch_mean=258.1, pitch_median=105.0)
+            ),
+            compare._normalized_result_payload(_row("pvqd-bl01-enss", pitch_mean=120.0)),
+        ],
+    )
+    _write_json(
+        tmp_path / "run" / "results.json",
+        [
+            _row("pvqd-pt085-enss", pitch_mean=pt085_mean, pitch_median=pt085_median),
+            _row("pvqd-bl01-enss", pitch_mean=bl01_mean),
+        ],
+    )
+
+    result = compare.compare_to_baseline(tmp_path / "run", "pvqd-v1", suite_name="pvqd-pilot")
+
+    assert [(f["entry_id"], f["metric"]) for f in result["failures"]] == expected_failures
+    assert result["passed"] is (expected_failures == [])
+
+
 def test_relation_checks_emits_expected_failures_and_warnings() -> None:
     rows = [
         _row(
