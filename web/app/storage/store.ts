@@ -5,7 +5,7 @@ import type { BlobRepository } from './blobs';
 import { openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import { INTERRUPTED, isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { holdLock } from '../web-locks';
@@ -525,7 +525,7 @@ export class BrowserStore {
       for (const row of rows) {
         if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now() && !held.has(this.jobLock(row.job.id))) {
           row.generation += 1; row.owner = null; row.leaseUntil = 0;
-          row.job = { ...row.job, status: 'error', error: { code: 'INTERRUPTED', message: 'Analysis was interrupted. The recording is saved and can be analyzed again.' } };
+          row.job = { ...row.job, status: 'error', error: INTERRUPTED };
           await request(jobs.put(row, row.job.id));
         }
       }

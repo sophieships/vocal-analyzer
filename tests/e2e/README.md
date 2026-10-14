@@ -96,6 +96,11 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
+`backup-failed-upload.spec.mjs` uploads a recording that fails to analyze, because the fixture
+runtime has no Pyodide, exports a backup, deletes the application's IndexedDB database and
+recording files, imports the backup, and checks that the recording file and its "Needs attention"
+row with Retry come back.
+
 `browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
 fake capture device. `releases.mjs` assembles further releases, serves them one after another
 at one origin, and reads the installed shell and runtime packages. `seed.mjs` writes browser

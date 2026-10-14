@@ -77,6 +77,8 @@ export interface StoredJob {
   leaseUntil: number;
   sessionId: string;
 }
+/** The error of a job whose analysis stopped before it finished, through a closed tab or a restore from backup. */
+export const INTERRUPTED = { code: 'INTERRUPTED', message: 'Analysis was interrupted. The recording is saved and can be analyzed again.' };
 export interface PreferencesSnapshot {
   revision: number;
   value: Contracts['Preferences'];
