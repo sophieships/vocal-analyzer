@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Final, Protocol, cast, runtime_checkable
 
@@ -130,7 +131,18 @@ class RidgeModel:
             raise ValueError("features column count must match feature_names")
         x_imputed = _impute_nan_features(x, self.imputation_values)
         _reject_non_finite_features(x_imputed, self.feature_names)
-        return x_imputed @ self.coefficients.T + self.intercepts
+        # Correctly rounded sums, so native and browser (Pyodide) runs give
+        # bit-identical ratings; a BLAS matmul's summation order differs by platform.
+        return np.array(
+            [
+                [
+                    math.fsum((*(row * weights), intercept))
+                    for weights, intercept in zip(self.coefficients, self.intercepts, strict=True)
+                ]
+                for row in x_imputed
+            ],
+            dtype=np.float64,
+        ).reshape(x_imputed.shape[0], len(self.target_names))
 
     def to_dict(self) -> dict[str, object]:
         """Serialize model state into a JSON-compatible mapping."""

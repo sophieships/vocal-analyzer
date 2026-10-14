@@ -160,3 +160,19 @@ def test_ridge_model_predict_rejects_inf_in_one_row_of_a_batch() -> None:
 
     with pytest.raises(ValueError, match=r"non-finite.*x0"):
         model.predict(batch)
+
+
+def test_ridge_model_predict_sums_without_rounding_loss() -> None:
+    # 1e16 + 1 rounds back to 1e16 in float64, so left-to-right summation gives 0
+    # where the exact sum is 1; native and browser builds must agree on the exact sum.
+    model = RidgeModel(
+        feature_names=("a", "b", "c"),
+        target_names=("y", "z"),
+        coefficients=np.asarray([[1.0, 1.0, 1.0], [2.0, 0.0, 2.0]]),
+        intercepts=np.asarray([0.5, 3.0]),
+        imputation_values=np.asarray([0.0, 0.0, 0.0]),
+    )
+
+    prediction = model.predict(np.asarray([[1e16, 1.0, -1e16], [1.0, 2.0, 3.0]]))
+
+    assert prediction.tolist() == [[1.5, 3.0], [6.5, 11.0]]
