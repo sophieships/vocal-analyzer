@@ -3,7 +3,7 @@ import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import type { BrowserStore } from './store';
 import { summaryOf, tombstoneKey, validateProvenance } from './types';
-import type { PreferencesSnapshot, StoredSession } from './types';
+import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
 export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 128 * 1024 ** 2 };
@@ -59,7 +59,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     }
     // A finished job's recording belongs to its session row; every other job is a recording that
     // exists only in the jobs store.
-    const jobs: ArchivedJob[] = (await request(tx.objectStore('jobs').getAll()) as StoredJob[])
+    const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
       .filter(row => row.job.status !== 'done')
       // A stored job can hold properties set to undefined (an error without details), which JSON omits.
       .map(({ job, audioId, audioType, provenance, sessionId }) => ({ job: JSON.parse(JSON.stringify(job)), audioId, audioType, provenance, sessionId }));
