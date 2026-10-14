@@ -20,8 +20,8 @@ keeps microphone and stop/discard lifecycle control while the HTTP adapter owns
 WebSocket messages and authentication.
 
 A representative flow is Studio file upload → settings → job creation
-→ validated progress → completed report → playback. Opening a saved recording,
-exporting its JSON/audio and rerunning its analysis use the same operations.
+→ validated progress → completed report → playback. Opening a saved recording
+and rerunning its analysis use the same operations.
 The HTTP server exposes no active-job cancellation endpoint; capabilities report
 `cancel: false`, and `cancelJob` rejects with `CAPABILITY_UNSUPPORTED`.
 
@@ -69,7 +69,7 @@ and operations have explicit generated types. Unknown worker variants or version
 | Worker | Protocol `version: 1`, owned by `web/app/application/worker-protocol.ts` and the exporter. Every request/event includes `requestId`, `jobId`, and nonnegative `generation`; consumers call `isCurrentEvent` before applying messages. Changes require a version increment and coordinated producer/consumer rollout. |
 | Native persisted jobs | JobStore schema version `2` (`storage/jobs.py`); Python storage owns its migrations. |
 | Browser persisted records | Storage issue #575 owns its schema, transaction and migration implementation. Persisted envelopes must validate the scientific report and artifact references before use. |
-| Portable archive | `format: vocal-analyzer-session`, `version: 1`, `SessionArchive` schema. Storage/import issue #575 owns migration and import implementation; unsupported versions reject before writes. Studio's JSON export uses the HTTP session representation. |
+| Portable archive | `format: vocal-analyzer-session`, `version: 1`, `SessionArchive` schema. Storage/import issue #575 owns migration and import implementation; unsupported versions reject before writes. |
 
 Artifact references carry identity, kind, optional media type and byte length.
 Worker requests carry references instead of filesystem paths. Worker computation
