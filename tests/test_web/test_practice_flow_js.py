@@ -442,13 +442,26 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     assert case["secondRecap"]["saveDisabled"] is False
 
 
+def test_a_save_refused_by_the_upgraded_browser_store_says_to_reload(flow) -> None:
+    """The browser build has no server; a store error shows its own advice."""
+    case = flow["save_after_another_tab_upgraded_the_store"]
+    assert case["saveError"] == (
+        "Couldn't save — Vocal Analyzer was updated in another tab. Reload this page to continue."
+    )
+    assert case["recapShown"] is True
+    assert case["saveDisabled"] is False
+
+
 def test_a_save_retried_after_the_analysis_started_links_it_in_the_browser_build(flow) -> None:
     """The first Save submits the held take, which the browser build then
     analyzes, and its record write fails. Save again finds the take already
     submitted and saves the record linked to that analysis, so Discard is not
     the only way out of the recap."""
     case = flow["save_retry_after_the_analysis_started"]
-    assert case["failed"]["saveError"] == "Couldn't save — check the server and try again."
+    assert case["failed"]["saveError"] == (
+        "Couldn't save — Storage is full. Export recordings, then delete recordings"
+        " or downloaded models to free space."
+    )
     assert case["failed"]["recapShown"] is True
     held = case["heldJobId"]
     assert case["submitted"] == 2

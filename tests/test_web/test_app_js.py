@@ -704,3 +704,43 @@ global.fetch = async () => ({ok: true, json: async () => ({analysis_settings: {.
 @pytest.mark.requires_node
 def test_replacing_recording_releases_previous_audio_artifact() -> None:
     assert _run_load_audio_scenario(session=True, repeat=True)["releaseCount"] == 1
+
+
+@pytest.mark.requires_node
+def test_a_failed_session_delete_shows_the_store_error() -> None:
+    """In the browser build a delete fails in the local store, not on a network;
+    the status line carries the store's advice to reload."""
+    source = javascript_source(APP_JS_PATH)
+    delete_source = _extract_function_source(
+        source, "async function deleteSession(sessionId, opts)"
+    )
+    script = textwrap.dedent(
+        f"""
+        const window = {{confirm: () => true}};
+        const console = {{warn() {{}}}};
+        const statuses = [];
+        function setStatus(message, isError) {{ statuses.push([message, isError]); }}
+        const {{errorMessage}} = require('./web/app/dom-helpers.ts');
+        const application = {{
+          deleteSession: () => Promise.reject(new Error(
+            'Vocal Analyzer was updated in another tab. Reload this page to continue.'
+          )),
+        }};
+        const studioLibrary = {{removeLocal() {{ statuses.push(['removed']); }}, refresh() {{}}}};
+        let currentSessionId = null;
+        const compare = null;
+        {delete_source}
+        deleteSession('session-1').then(() => process.stdout.write(JSON.stringify(statuses)));
+        """
+    )
+    completed = subprocess.run(
+        ["node", "--import", "tsx", "-e", script],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    assert json.loads(completed.stdout) == [
+        [
+            "Failed to delete session: Vocal Analyzer was updated in another tab. "
+            "Reload this page to continue.",
+            True,
+        ]
+    ]
