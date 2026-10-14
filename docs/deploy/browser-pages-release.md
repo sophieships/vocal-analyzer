@@ -80,7 +80,9 @@ is live, and workflow artifacts expire. Setting both inputs or neither fails the
 `revoke_shell_versions` passes `--revoke` for each listed version.
 
 `package_purpose` defaults to `release`, preserving the complete `browser-pages-SHA`
-artifact for 90 days for deployment and rollback preparation. Select `experimental`
+artifact for 14 days, long enough to run the acceptance gate, deploy it and copy it to
+durable release storage. Rollback uses the previous Pages deployment and that archive,
+not the workflow artifact. Select `experimental`
 only for a disposable testing package; `browser-pages-experimental-SHA` expires after
 seven days. Both choices contain the same complete runtime, licenses, corresponding
 sources and verified previous runtime/source parts. A run on any branch other than
