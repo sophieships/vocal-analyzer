@@ -34,11 +34,20 @@ _COARSE_CANDIDATE_COUNT = len(range(0, len(CORRIDOR_CEILINGS_HZ), CORRIDOR_COARS
 
 
 def _plausible_score(roughness: float) -> _TrackScore:
-    """A track score with the given roughness and adult-typical F1-F3 medians."""
-    return _TrackScore(roughness=roughness, medians=(500.0, 1500.0, 2500.0))
+    """A track score with the given roughness, adult-typical F1-F3 medians and narrow bandwidths."""
+    return _TrackScore(
+        roughness=roughness, medians=(500.0, 1500.0, 2500.0), bandwidths=(100.0, 100.0, 100.0)
+    )
 
 
-class _ConstantFormant:
+class _NarrowBandFormant:
+    """Fake Burg formant base reporting a narrow 100 Hz bandwidth for every formant."""
+
+    def get_bandwidth_at_time(self, _formant_index: int, _time: float) -> float:
+        return 100.0
+
+
+class _ConstantFormant(_NarrowBandFormant):
     """Fake Burg formant object returning fixed per-index values."""
 
     def __init__(self, values: dict[int, float]) -> None:
@@ -288,7 +297,7 @@ def test_extract_formants_populates_per_vowel_evidence(
 
 
 def test_extract_formants_uses_aligned_vowels_when_available():
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             values = {1: 500.0, 2: 1600.0, 3: 2800.0, 4: 3600.0}
             return values[formant_index]
@@ -335,7 +344,7 @@ def test_extract_formants_uses_aligned_vowels_when_available():
 def test_extract_formants_mode_both_reuses_one_burg_analysis(monkeypatch: pytest.MonkeyPatch):
     call_count = 0
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             values = {1: 500.0, 2: 1600.0, 3: 2800.0, 4: 3600.0}
             return values[formant_index]
@@ -461,7 +470,7 @@ def test_whole_recording_formants_survive_implausible_dispersion(monkeypatch) ->
     implausible VTL) must yield a valid analysis with the pair omitted, not a
     ValueError from WholeRecordingFormantAnalysis."""
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_number: int, _t: float) -> float:
             # Nearly flat across formant indices: slope ≈ 33 Hz → VTL ≈ 530 cm.
             return 500.0 + 33.0 * formant_number
@@ -508,11 +517,11 @@ def test_score_formant_track_penalizes_nan_values():
     """Formant tracks with NaN values should score worse than clean tracks."""
     import math
 
-    class _CleanFormant:
+    class _CleanFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
 
-    class _NanFormant:
+    class _NanFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return float("nan")
 
@@ -535,12 +544,12 @@ def test_corridor_whole_recording_stays_primary_source(sine_200hz: parselmouth.S
 def test_corridor_score_prefers_smoother_tracks():
     """A formant track with jumps should score worse than a smooth one."""
 
-    class _SmoothFormant:
+    class _SmoothFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             base = {1: 500.0, 2: 1600.0, 3: 2800.0}[formant_index]
             return base + _time * 10  # slow drift
 
-    class _JumpyFormant:
+    class _JumpyFormant(_NarrowBandFormant):
         def __init__(self):
             self._call = 0
 
@@ -571,7 +580,7 @@ def test_score_formant_track_normalizes_out_the_per_formant_magnitude_bias():
     correctly prefers the relatively smoother ``HIGH`` track.
     """
 
-    class _TrackFormant:
+    class _TrackFormant(_NarrowBandFormant):
         """Fake ``parselmouth.Formant`` replaying per-index value arrays by frame."""
 
         def __init__(self, tracks: dict[int, list[float]]):
@@ -627,7 +636,7 @@ def test_score_formant_track_prefers_honest_nan_over_spurious_spike():
     ``is_formant_within_ceiling`` during scoring.
     """
 
-    class _FrameFormant:
+    class _FrameFormant(_NarrowBandFormant):
         """Fake ``parselmouth.Formant`` replaying per-index value arrays by frame."""
 
         def __init__(self, tracks: dict[int, list[float]]):
@@ -658,7 +667,7 @@ def test_score_formant_track_degenerate_median_contributes_zero_roughness():
     the normalized costs of sibling candidates, so it is dropped entirely.
     """
 
-    class _DegenerateF3:
+    class _DegenerateF3(_NarrowBandFormant):
         def __init__(self):
             self._time_index: dict[float, int] = {}
 
@@ -706,7 +715,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_value_error
     # A ``ValueError`` raised while scoring a candidate is an expected,
     # per-candidate failure: that ceiling is skipped (warning logged) and the
     # search keeps trying the remaining candidates rather than aborting.
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -742,7 +751,7 @@ def test_select_formant_analysis_corridor_propagates_unexpected_scoring_error(
     # A ``RuntimeError`` (or any non-``ValueError``/non-``PraatError``) from
     # scoring is unexpected and must propagate rather than be swallowed as a
     # benign "candidate skipped".
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -771,7 +780,7 @@ def test_select_formant_analysis_corridor_skips_candidate_on_scoring_praat_error
     # just during Burg analysis) is still a per-candidate problem: the candidate
     # is skipped and a later valid candidate can still win, rather than the
     # whole corridor search aborting.
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -813,7 +822,7 @@ def test_select_formant_analysis_corridor_recovers_after_value_error(
     # candidate still wins — proving the loop recovers rather than merely not
     # aborting. Guards against a regression that drops the winning candidate
     # after any per-candidate scoring failure.
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -860,7 +869,7 @@ def test_select_formant_ceiling_corridor_raises_when_all_candidates_fail():
 def test_corridor_threads_max_number_of_formants():
     calls: list[int] = []
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -888,7 +897,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
 ):
     call_count = 0
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def __init__(self, ceiling: float):
             self.ceiling = ceiling
 
@@ -925,7 +934,7 @@ def test_prepare_formant_analysis_reuses_winning_corridor_formant(
 def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
     caplog: pytest.LogCaptureFixture,
 ):
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
@@ -948,7 +957,7 @@ def test_prepare_formant_analysis_skips_corridor_when_voiced_times_missing(
 def test_prepare_formant_analysis_skips_corridor_for_single_voiced_time(
     caplog: pytest.LogCaptureFixture,
 ):
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
@@ -976,7 +985,7 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
     """When all corridor candidates fail, prepare_formant_analysis falls back to heuristic."""
     burg_calls: list[float] = []
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return {1: 500.0, 2: 1500.0, 3: 2500.0, 4: 3500.0}[formant_index]
 
@@ -1007,7 +1016,7 @@ def test_prepare_formant_analysis_falls_back_to_heuristic_after_corridor_failure
 def test_score_formant_track_returns_zero_for_empty_voiced_times():
     """Scoring with no voiced times returns zero cost."""
 
-    class _FakeFormant:
+    class _FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, formant_index: int, _time: float) -> float:
             return 500.0
 
@@ -1018,7 +1027,7 @@ def test_score_formant_track_with_partial_nan_values():
     """Partial NaN values accumulate penalty alongside valid-frame roughness cost."""
     from vocal_analyzer.engine.formant_analysis import FORMANT_TRACK_NAN_PENALTY
 
-    class _PartialNanFormant:
+    class _PartialNanFormant(_NarrowBandFormant):
         def __init__(self):
             self._calls: dict[int, int] = {}
 
@@ -1069,7 +1078,7 @@ class _UnimodalCeilingSound:
         self.requested_ceilings.append(ceiling)
         amplitude = abs(ceiling - self.target_ceiling)
 
-        class _Formant:
+        class _Formant(_NarrowBandFormant):
             def __init__(self) -> None:
                 self._call = 0
 
@@ -1185,7 +1194,7 @@ class _TabledScoreSound:
         self.requested_ceilings.append(ceiling)
         amplitude = self.table[ceiling]
 
-        class _Formant:
+        class _Formant(_NarrowBandFormant):
             def __init__(self) -> None:
                 self._call = 0
 
@@ -1236,7 +1245,7 @@ def test_coarse_to_fine_survives_refine_neighbor_failure():
                 raise parselmouth.PraatError("refine neighbour blew up")
             amplitude = abs(ceiling - interior_winner)
 
-            class _Formant:
+            class _Formant(_NarrowBandFormant):
                 def __init__(self) -> None:
                     self._call = 0
 
@@ -1276,7 +1285,7 @@ def test_coarse_to_fine_rescues_odd_ceilings_when_all_coarse_fail():
             if ceiling in coarse_ceilings:
                 raise parselmouth.PraatError("coarse candidate blew up")
 
-            class _Formant:
+            class _Formant(_NarrowBandFormant):
                 def get_value_at_time(self, formant_index: int, _time: float) -> float:
                     return {1: 500.0, 2: 1500.0, 3: 2500.0}[formant_index]
 
@@ -1322,12 +1331,19 @@ class _CeilingSound:
 def _search_scored_table(
     monkeypatch: pytest.MonkeyPatch,
     table: dict[int, tuple[float, tuple[float, float, float]]],
+    bandwidths: dict[int, tuple[float, float, float]] | None = None,
 ):
-    """Run the corridor search with each ceiling's (roughness, medians) from *table*."""
+    """Run the corridor search with each ceiling's (roughness, medians) from *table*.
+
+    F1-F3 bandwidths come from *bandwidths* and are a narrow 100 Hz for any
+    ceiling it leaves out.
+    """
 
     def fake_score(formant: _CeilingFormant, _voiced_times) -> _TrackScore:
-        roughness, medians = table[int(formant.ceiling)]
-        return _TrackScore(roughness=roughness, medians=medians)
+        ceiling = int(formant.ceiling)
+        roughness, medians = table[ceiling]
+        widths = (bandwidths or {}).get(ceiling, (100.0, 100.0, 100.0))
+        return _TrackScore(roughness=roughness, medians=medians, bandwidths=widths)
 
     monkeypatch.setattr("vocal_analyzer.engine.formant_analysis._score_formant_track", fake_score)
     sound = _CeilingSound()
@@ -1441,7 +1457,7 @@ def test_corridor_prefers_honest_nan_sibling_over_421_out_of_band_track():
         def to_formant_burg(self, **kwargs):
             ceiling = kwargs["maximum_formant"]
 
-            class _Formant:
+            class _Formant(_NarrowBandFormant):
                 def __init__(self) -> None:
                     self._time_index: dict[float, int] = {}
 
@@ -1550,6 +1566,83 @@ def test_steady_vowel_keeps_the_smoothest_ceiling(monkeypatch: pytest.MonkeyPatc
     assert selection.formant_ceiling_hz == 4750.0
 
 
+# 110/1150/i klattwerk sketch from #749 (targets F1-F3 427/2713/3331 Hz):
+# per-ceiling roughness, F1-F3 medians and F1-F3 median bandwidths, rounded.
+# Below 5250 Hz a broad surplus pole sits in the F2 slot; 5250 and 5500 Hz
+# fail the F3-F2 spacing floor.
+_LOW_F0_FRONT_TABLE = {
+    4500: (0.003, (463.0, 1797.0, 2705.0)),
+    4750: (0.004, (466.0, 1939.0, 2718.0)),
+    5000: (0.006, (470.0, 2131.0, 2730.0)),
+    5250: (0.011, (475.0, 2468.0, 2718.0)),
+    5500: (0.011, (480.0, 2690.0, 2971.0)),
+    5750: (0.006, (483.0, 2682.0, 3304.0)),
+    6000: (0.006, (485.0, 2679.0, 3288.0)),
+    6250: (0.008, (486.0, 2675.0, 3268.0)),
+    6500: (0.007, (487.0, 2672.0, 3253.0)),
+}
+_LOW_F0_FRONT_BANDWIDTHS = {
+    4500: (63.0, 945.0, 106.0),
+    4750: (71.0, 984.0, 106.0),
+    5000: (83.0, 1108.0, 131.0),
+    5250: (107.0, 1453.0, 187.0),
+    5500: (132.0, 184.0, 1947.0),
+    5750: (150.0, 161.0, 278.0),
+    6000: (159.0, 152.0, 278.0),
+    6250: (161.0, 144.0, 270.0),
+    6500: (162.0, 131.0, 235.0),
+}
+
+
+def test_corridor_rejects_a_smoother_track_with_a_surplus_pole(monkeypatch: pytest.MonkeyPatch):
+    """#749: a ceiling too low for five resonances loses despite smoother tracks.
+
+    4500 Hz is the smoothest plausible ceiling, but its F2 slot holds a 945 Hz
+    wide surplus pole and F2 reads 1797 Hz against a 2713 Hz target. 5750 and
+    6000 Hz tie on roughness with narrow bandwidths, and the tie goes to the
+    lower ceiling.
+    """
+    selection, _ = _search_scored_table(
+        monkeypatch, _LOW_F0_FRONT_TABLE, _LOW_F0_FRONT_BANDWIDTHS
+    )
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5750.0
+    assert selection.bandwidth == 0.0
+
+
+def test_uniformly_wide_bandwidths_leave_the_choice_to_roughness(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """A recording whose F1-F3 are broad at every ceiling still gets its smoothest ceiling."""
+    roughness = [9.0, 8.0, 7.0, 6.0, 2.0, 3.0, 5.0, 6.0, 7.0]
+    table = {
+        ceiling: (cost, (500.0, 1500.0, 2500.0))
+        for ceiling, cost in zip(CORRIDOR_CEILINGS_HZ, roughness, strict=True)
+    }
+    wide = {ceiling: (900.0, 900.0, 900.0) for ceiling in CORRIDOR_CEILINGS_HZ}
+
+    selection, _ = _search_scored_table(monkeypatch, table, wide)
+
+    assert selection is not None
+    assert selection.formant_ceiling_hz == 5500.0
+
+
+def test_score_formant_track_takes_bandwidth_median_over_defined_frames():
+    """A frame where the formant is undefined does not contribute its bandwidth."""
+
+    class _Formant:
+        def get_value_at_time(self, formant_index: int, time: float) -> float:
+            return float("nan") if time == 0.2 else 500.0 * formant_index
+
+        def get_bandwidth_at_time(self, formant_index: int, time: float) -> float:
+            return {0.1: 80.0, 0.2: 5000.0, 0.3: 120.0}[time] * formant_index
+
+    track = _score_formant_track(_Formant(), np.array([0.1, 0.2, 0.3]))
+
+    assert track.bandwidths == (100.0, 200.0, 300.0)
+
+
 def test_floor_and_identity_keep_the_burg_evaluation_budget(monkeypatch: pytest.MonkeyPatch):
     """The coarse pass plus at most two refine neighbours, each at most once."""
     selection, sound = _search_scored_table(monkeypatch, _SPAA_MALE_U_TABLE)
@@ -1565,7 +1658,7 @@ def test_per_vowel_ceiling_roundtrip_guards_segment_readings(caplog):
     from vocal_analyzer.models.results import FormantResult
     from vocal_analyzer.models.transcription import TranscriptSegment
 
-    class FakeFormant:
+    class FakeFormant(_NarrowBandFormant):
         def get_value_at_time(self, index, time):
             return {1: 500.0, 2: 1500.0, 3: 7000.0}[index]
 
