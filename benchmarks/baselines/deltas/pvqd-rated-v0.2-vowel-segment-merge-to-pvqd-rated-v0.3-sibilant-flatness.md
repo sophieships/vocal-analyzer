@@ -18,9 +18,10 @@ entries carry the method-version warning.
 
 - Sibilant moments change on 68 of the 283 measured entries. No entry gains or loses a
   measurement; the 13 entries without a sibilant result are the same in both bundles.
-- `sibilants.segment_count` changes on 26 entries (23 lose segments, 3 gain one where the
-  gate splits a segment); 1503 segments become 1491. `total_duration_s` changes on 67.
-- Every other stored field is identical on all 296 entries: pitch, whole-recording and
+- `sibilants.segment_count` changes on 26 entries: 23 lose segments and 3 gain them
+  (`pvqd-pt012-enss` 9 to 15, `pvqd-pt047-enss` 17 to 18, `pvqd-pt085-enss` 3 to 8, where
+  the gate splits segments); 1503 segments become 1491. `total_duration_s` changes on 67.
+- Apart from `recording_date`, every other stored field is identical on all 296 entries: pitch, whole-recording and
   per-vowel formants, HNR, intensity, CPPS, jitter, shimmer, H1-H2 and H1*-A3*. No
   classification flips. #871 (formant ceiling ranking), merged between the two blesses,
   moves nothing in this suite.

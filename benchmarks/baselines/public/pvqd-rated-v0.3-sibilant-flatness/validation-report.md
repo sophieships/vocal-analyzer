@@ -1,7 +1,7 @@
 # Validation Report
 
 - Suite: pvqd-pilot
-- Run directory: `/private/tmp/claude-501/-Users-sophie-repos/6d6e3e8b-9ba8-4440-9406-64d98ba13e50/scratchpad/879/artifacts/runs/20261014T104250Z-64c7c0c1`
+- Run directory: `benchmarks/.artifacts/runs/20261014T104250Z-64c7c0c1`
 - Timestamp: 2026-10-14T10:42:50.664682+00:00
 - Git SHA: 64c7c0c1ffcb71c03a5c39298f2644602fca2723
 - License lane: gold-standard
