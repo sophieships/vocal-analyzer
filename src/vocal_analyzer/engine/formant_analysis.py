@@ -76,7 +76,7 @@ FORMANT_IDENTITY_TOLERANCE_RATIO = 1.25
 # weight above ~6.3 flips that choice. 12 leaves a margin of about 1.9.
 # Provisional: the #487 campaign confirms it against the KlattGrid anchors.
 FORMANT_IDENTITY_WEIGHT = 12.0
-# Bandwidth cost. Burg fits ``max_number_of_formants`` poles below the
+# Bandwidth cost. Burg fits ``max_number_of_formants`` pole pairs below the
 # ceiling. When the ceiling is too low to hold that many resonances, the
 # surplus pole lands between two real formants as a broad, weak peak and takes
 # an F1-F3 slot, pushing the real formant up a slot (#749). The candidate's
