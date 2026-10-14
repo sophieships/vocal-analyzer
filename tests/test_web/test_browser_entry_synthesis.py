@@ -88,9 +88,7 @@ def test_take_without_a_usable_analysis_is_sketch_unavailable(report) -> None:
 
 def test_missing_klattwerk_is_capability_unavailable(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "klattwerk", None)
-    payload = synthesize(
-        {"sketch": {"kind": "target"}, "config": CONFIG, "preferences": OVERRIDES}
-    )
+    payload = synthesize({"sketch": {"kind": "target"}, "config": CONFIG, "preferences": OVERRIDES})
 
     assert payload["error"]["code"] == "CAPABILITY_UNAVAILABLE"
     assert "klattwerk is unavailable" in payload["error"]["message"]
