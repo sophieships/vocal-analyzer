@@ -288,11 +288,19 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       })
       .then(function (data) {
         if (call !== refreshes) return;
-        state.sessions = (data && data.items) || [];
-        state.errored = (data.errored || []) as unknown as ErroredSession[];
+        var sessions = (data && data.items) || [];
+        var errored = (data.errored || []) as unknown as ErroredSession[];
+        // Rebuilding the rail resets its scroll position and drops focus from a row, so a
+        // reload that finds the same sessions (a return to Studio, a change elsewhere in the
+        // store) leaves the rows in place.
+        var unchanged = state.loaded && !state.failed
+          && JSON.stringify(sessions) === JSON.stringify(state.sessions)
+          && JSON.stringify(errored) === JSON.stringify(state.errored);
+        state.sessions = sessions;
+        state.errored = errored;
         state.loaded = true;
         state.failed = false;
-        render();
+        if (!unchanged) render();
       })
       .catch(function (err) {
         if (call !== refreshes) return;

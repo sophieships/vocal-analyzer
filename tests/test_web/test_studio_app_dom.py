@@ -29,6 +29,7 @@ CASES = [
     "rail-first-load-failure",
     "rail-compare-gating",
     "rail-reloads-on-return",
+    "rail-keeps-focus-on-same-list",
     # Selection and delete
     "select-and-close",
     "delete-open-session",
