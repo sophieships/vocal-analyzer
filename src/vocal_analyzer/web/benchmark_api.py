@@ -24,7 +24,7 @@ from benchmarks.metric_lookup import MISSING_VALUE_POLICY, numeric_metric
 from benchmarks.paths import RUNS_DIR
 from benchmarks.perf.paths import PERF_RUNS_DIR
 from benchmarks.suites import latest_blessed_baseline, suite_metric_tolerances
-from benchmarks.tolerances import METRIC_TOLERANCES
+from benchmarks.tolerances import BASELINE_METRIC_EXEMPTIONS, METRIC_TOLERANCES
 from vocal_analyzer.web.errors import (
     CODE_BENCHMARK_HISTORY_UNREADABLE,
     CODE_BENCHMARK_RUN_CORRUPT,
@@ -354,7 +354,12 @@ def get_run_results(
                 for finding in (comparison["failures"] if comparison else [])
                 if finding.get("entry_id") == eid and finding.get("metric") == key
             ]
-            checked = expected is not None and key in tolerances and comparison is not None
+            checked = (
+                expected is not None
+                and key in tolerances
+                and comparison is not None
+                and key not in BASELINE_METRIC_EXEMPTIONS.get(eid, frozenset())
+            )
             status = "fail" if metric_findings else "pass" if checked else "unknown"
             metric_details[key] = {
                 "value": actual,
