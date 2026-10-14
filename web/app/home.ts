@@ -1136,7 +1136,7 @@ function inflightRow(job: InflightJob, id: string) {
     class: "row-del shrink-0",
     text: "×",
     attrs: { type: "button", title: "Dismiss " + job.filename, "aria-label": "Dismiss " + job.filename },
-    on: { click: function () { state.inflight.delete(id); render(); } },
+    on: { click: function () { state.inflight.delete(id); paint(); } },
   });
   return el("div", {
     class: "row-rec flex items-center gap-4 py-4",
@@ -1721,7 +1721,7 @@ function dataSig() {
     state.sessions.length,
     (state.sessions[0] || {}).id,
     state.practiceRecords.length,
-    state.inflight.size,
+    Array.from(state.inflight, function (entry) { return entry[0] + ":" + entry[1].status; }).join(","),
     JSON.stringify(state.practiceWatch),
     JSON.stringify(state.targets),
     JSON.stringify(state.similarityTrajectory),
@@ -2040,7 +2040,8 @@ function queueUploads(list: File[]) {
 // Follow an upload's analysis through the shared watcher (job-events.ts):
 // parse-guarded progress frames + capped native reconnects live there.
 function subscribeJob(jobId: string, filename: string) {
-  application.watchJob(jobId, event => {
+  // Closed on done or error, so no later event can re-add a dismissed row.
+  const subscription = application.watchJob(jobId, event => {
     if (event.type === "progress") {
       const data = event.progress;
       let entry = state.inflight.get(jobId);
@@ -2053,10 +2054,12 @@ function subscribeJob(jobId: string, filename: string) {
       // several times/sec per upload — the M8 SSE-progress hot path.
       if (!patchInflightRow(jobId)) render();
     } else if (event.type === "done") {
+      subscription.close();
       state.inflight.delete(jobId);
       // Live-refresh: the finished job now appears as a Ready recording.
       loadSessions();
     } else if (event.type === "error") {
+      subscription.close();
       let entry = state.inflight.get(jobId) || { filename: filename, status: "error" };
       entry.status = "error";
       entry.message = event.error.code === "CONNECTION_LOST"

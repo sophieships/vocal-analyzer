@@ -948,6 +948,25 @@ def test_home_dismissing_a_failed_upload_removes_its_row(
     assert "1 analyzing" in dom
 
 
+def test_home_shows_an_upload_that_failed_during_a_reload(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The analysis fails while a reload holds back repaints and the reload
+    finds the same lists; the failed row and the count still reach the screen."""
+    dom = _render(rendered_scenarios, "home_upload_failed_during_refresh.json")
+    assert "1 analyzing" in dom
+    assert "Could not decode audio." in dom
+    assert 'aria-label="Dismiss bad.wav"' in dom
+
+
+def test_home_dismisses_a_failed_upload_while_a_reload_is_in_flight(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    dom = _render(rendered_scenarios, "home_upload_dismissed_during_refresh.json")
+    assert "bad.wav" not in dom
+    assert 'data-inflight="job-ok"' in dom
+
+
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
