@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
+from vocal_analyzer.synthesis.sketch import DEFAULT_DURATION_S
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -29,7 +30,7 @@ class SketchRequest(BaseDTO):
     kind: Literal["take", "target"]
     session_id: str | None = None
     vowel: Literal["a", "i", "u"] | None = None
-    duration_s: float = Field(1.5, ge=0.5, le=4.0)
+    duration_s: float = Field(DEFAULT_DURATION_S, ge=0.5, le=4.0)
 
     @model_validator(mode="after")
     def _check_kind(self) -> SketchRequest:
