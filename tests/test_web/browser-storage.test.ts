@@ -615,6 +615,35 @@ test('a summary repair that fails for lack of space still lists every session an
   store.close();
 });
 
+test('a null job row does not block startup, recovery, the job list, new recordings, deletion or import', async () => {
+  const { store, options, advance } = await setup();
+  await saved(store, 'one');
+  await store.createJob({ id: 'held', status: 'held' }, new Blob(['held recording']), jobProvenance);
+  await store.createJob({ id: 'busy', status: 'queued' }, new Blob(['busy recording']), jobProvenance);
+  await (await store.claimJob('busy', 'closed-tab', 100))!.release();
+  await transaction(store.database, ['jobs'], 'readwrite', async tx => request(tx.objectStore('jobs').put(null, 'empty')));
+  store.close();
+  advance(10_000);
+  const reopened = await openBrowserStore(options);
+  assert.deepEqual((await reopened.listJobs()).map(job => [job.id, job.status, job.error?.code]), [
+    ['busy', 'error', 'INTERRUPTED'],
+    ['held', 'held', undefined],
+    ['one', 'done', undefined],
+  ]);
+  await reopened.createJob({ id: 'two', status: 'held' }, new Blob(['second recording']), jobProvenance);
+  await reopened.deleteSession('one');
+  assert.deepEqual((await reopened.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
+  assert.equal(await (await reopened.jobAudio('held')).text(), 'held recording');
+  const source = await setup();
+  await saved(source.store, 'three');
+  assert.deepEqual(await reopened.importArchive(await source.store.exportArchive()), { imported: 1, skipped: 0 });
+  assert.deepEqual(await reopened.listSessionIds(), ['three']);
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(await reopened.exportArchive()), { imported: 4, skipped: 0 });
+  assert.deepEqual((await target.store.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
+  reopened.close(); source.store.close(); target.store.close();
+});
+
 test('summaries computed for other headline keys are rebuilt when listed', async () => {
   const { store } = await setup();
   for (const [id, f0] of [['older', 180], ['unversioned', 190]] as const) {

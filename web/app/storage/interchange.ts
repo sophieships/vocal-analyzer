@@ -1,6 +1,6 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
-import { request, transaction } from './database';
+import { jobRows, request, transaction } from './database';
 import type { BrowserStore } from './store';
 import { summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
@@ -59,7 +59,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     }
     // A finished job's recording belongs to its session row; every other job is a recording that
     // exists only in the jobs store.
-    const jobs: ArchivedJob[] = (await request(tx.objectStore('jobs').getAll()) as StoredJob[])
+    const jobs: ArchivedJob[] = (await jobRows(tx.objectStore('jobs')))
       .filter(row => row.job.status !== 'done')
       // A stored job can hold properties set to undefined (an error without details), which JSON omits.
       .map(({ job, audioId, audioType, provenance, sessionId }) => ({ job: JSON.parse(JSON.stringify(job)), audioId, audioType, provenance, sessionId }));
@@ -229,7 +229,7 @@ export async function importArchive(
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
     const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
-      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+      const jobs = await jobRows(tx.objectStore('jobs'));
       const reserved = new Set(jobs.map(row => row.sessionId));
       const jobIds = new Set(jobs.map(row => row.job.id));
       let skipped = 0;

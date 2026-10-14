@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
 import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
-import { openDatabase, request, transaction } from './database';
+import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
 import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
@@ -102,7 +102,7 @@ export class BrowserStore {
     try {
       await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
         if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
-        const existing: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+        const existing = await jobRows(tx.objectStore('jobs'));
         if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
           throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
         }
@@ -117,7 +117,7 @@ export class BrowserStore {
     return validate('Job', row?.job ?? missing('Job', id));
   }
   async listJobs(): Promise<Contracts['Job'][]> {
-    return (await this.all<StoredJob>('jobs')).map(row => validate('Job', row.job));
+    return transaction(this.database, ['jobs'], 'readonly', async tx => (await jobRows(tx.objectStore('jobs'))).map(row => validate('Job', row.job)));
   }
   async retryJob(id: string): Promise<void> {
     await transaction(this.database, ['jobs', 'tombstones'], 'readwrite', async tx => {
@@ -326,7 +326,7 @@ export class BrowserStore {
       const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
       if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));
       const jobs = tx.objectStore('jobs');
-      const related: StoredJob[] = (await request(jobs.getAll())).filter((job: StoredJob) => job.sessionId === id);
+      const related = (await jobRows(jobs)).filter(job => job.sessionId === id);
       for (const job of related) await request(jobs.delete(job.job.id));
       const ids = new Set([row?.audioId, ...related.map(job => job.audioId)].filter((value): value is string => !!value));
       for (const blobId of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, blobId));
@@ -489,7 +489,7 @@ export class BrowserStore {
     const files = await this.blobs.keys();
     const { ids, unindexed } = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
       const sessions: Array<StoredSession | null> = await request(tx.objectStore('sessions').getAll());
-      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+      const jobs = await jobRows(tx.objectStore('jobs'));
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
       const referenced = new Set([...sessions.map(row => row?.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
       const staging = tx.objectStore('staging');
@@ -521,7 +521,7 @@ export class BrowserStore {
     const held = await this.heldJobLocks();
     await transaction(this.database, ['jobs'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
-      const rows: StoredJob[] = await request(jobs.getAll());
+      const rows = await jobRows(jobs);
       for (const row of rows) {
         if (['analyzing', 'transcribing'].includes(row.job.status) && row.leaseUntil <= this.now() && !held.has(this.jobLock(row.job.id))) {
           row.generation += 1; row.owner = null; row.leaseUntil = 0;

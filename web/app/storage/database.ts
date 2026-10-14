@@ -1,6 +1,7 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
 import { readableSummaryOf } from './types';
+import type { StoredJob } from './types';
 
 export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
 export type StoreName = typeof STORE_NAMES[number];
@@ -9,6 +10,10 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+/** Every row of the jobs store except `null` rows, which a damaged database can hold and which carry no job. */
+export async function jobRows(jobs: IDBObjectStore): Promise<StoredJob[]> {
+  return (await request<Array<StoredJob | null>>(jobs.getAll())).filter((row): row is StoredJob => row !== null);
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
   const opening = factory.open(name, 3);
