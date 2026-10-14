@@ -17,3 +17,15 @@ export function fakeMicrophone(audioFile) {
     } else await use({});
   }, { scope: 'worker' }];
 }
+
+// Muted launch options (a worker fixture for `test.use`) in which the browser refuses every
+// microphone request, as it does after the user denies the permission prompt.
+export function deniedMicrophone() {
+  return [async ({ browserName }, use) => {
+    if (browserName === 'chromium') {
+      await use({ args: [...MUTED.chromium.args, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream=deny'] });
+    } else if (browserName === 'firefox') {
+      await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'media.navigator.streams.fake': true, 'permissions.default.microphone': 2 } });
+    } else await use({});
+  }, { scope: 'worker' }];
+}
