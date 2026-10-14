@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { request, transaction } from './database';
 import type { BrowserStore } from './store';
-import { INTERRUPTED, summaryOf, tombstoneKey, validateProvenance } from './types';
+import { summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -22,6 +22,7 @@ interface Manifest {
 }
 const EMBEDDINGS_KEY = 'speaker-embeddings';
 const REFERENCES_KEY = 'speaker-references';
+const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
 export async function sha256(blob: Blob): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -146,8 +147,11 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   for (const row of manifest.jobs) {
     if (!row || typeof row !== 'object') invalid('Backup recording metadata is invalid.');
     validate('Job', row.job); validateProvenance(row.provenance);
+    // A retry analyzes with the job's saved config and preferences (application/browser.ts).
+    validate('AppConfig', row.provenance.config); validate('Preferences', row.provenance.profile.preferences);
+    // The application keys a job's session by the job's own identity; deletion and retry rely on it.
     if (row.job.status === 'done' || jobIds.has(row.job.id) || row.job.id.length > 160 || !row.job.id
-      || typeof row.sessionId !== 'string' || !row.sessionId || row.sessionId.length > 160 || sessionIds.has(row.sessionId)) {
+      || row.sessionId !== row.job.id || sessionIds.has(row.sessionId)) {
       invalid('Backup has duplicate or invalid recording identities.');
     }
     jobIds.add(row.job.id); sessionIds.add(row.sessionId);
@@ -254,10 +258,11 @@ export async function importArchive(
         await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
         await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
-      // No analysis runs for a restored job, so one that was queued or running comes back as
-      // interrupted, ready to retry. Held takes stay held, for take recovery to offer.
+      // No analysis runs for a restored job. One that was queued, running or held comes back as an
+      // error, which Studio lists under Needs attention with Retry; take recovery looks for held
+      // jobs only at startup, so a held one would stay hidden until a reload.
       for (const row of acceptedJobs) {
-        const job = ['queued', 'analyzing', 'transcribing'].includes(row.job.status) ? { ...row.job, status: 'error' as const, error: INTERRUPTED } : row.job;
+        const job = row.job.status === 'error' ? row.job : { ...row.job, status: 'error' as const, error: NOT_ANALYZED };
         await request(tx.objectStore('jobs').add({ ...row, job, audioId: staged.get(row.audioId)!, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
       }
       const merged = validatePreferences(mergePreferences(before.value, manifest.preferences));
