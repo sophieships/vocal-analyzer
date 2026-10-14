@@ -196,7 +196,8 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
 
 // Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
 // running and at its recap, and Settings, at 375 and 390 px in both themes, with every route but
-// the Studio library also at 125% text size. In each state:
+// the Studio library also at 125% text size, and Home, Practice running and Settings at 200% (the
+// other routes overflow at 200%: #888). In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
 //   the element under its own centre rather than a sticky bar;
@@ -239,7 +240,7 @@ test.describe('phone layout of every route', () => {
   const routes = [
     {
       name: 'Home',
-      textSizes: [100, 125],
+      textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#home`);
         await expect(page.locator('#home-view svg[aria-label$="trend"]')).toBeVisible();
@@ -303,7 +304,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Practice running',
-      textSizes: [100, 125],
+      textSizes: [100, 125, 200],
       open: openPracticeTake,
       actions: page => [
         button(page, 'Stop'),
@@ -328,7 +329,7 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Settings',
-      textSizes: [100, 125],
+      textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#settings`);
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
