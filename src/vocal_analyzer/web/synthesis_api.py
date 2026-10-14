@@ -5,8 +5,7 @@ import base64
 
 from fastapi import APIRouter
 
-from vocal_analyzer.synthesis import SketchUnavailable, SynthesisUnavailable
-from vocal_analyzer.synthesis import service
+from vocal_analyzer.synthesis import SketchUnavailable, SynthesisUnavailable, service
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.synthesis import SketchParamsView, SketchRequest, SketchView
 from vocal_analyzer.web.errors import (
