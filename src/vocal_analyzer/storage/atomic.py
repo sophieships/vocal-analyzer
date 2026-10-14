@@ -12,8 +12,9 @@ previously duplicated (or missing) across the codebase:
   read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
   a Windows (``msvcrt``) implementation so concurrent writers are serialised on
   every platform rather than silently last-write-wins off POSIX.
-- :func:`load_json_for_rewrite` — the strict read inside that cycle, so a
-  rewrite never replaces a file it could not read or parse.
+- :func:`read_json_for_rewrite` and :func:`move_aside_unparseable` — the strict
+  read inside that cycle, so a rewrite never replaces a file it could not read
+  or parse.
 """
 
 from __future__ import annotations
@@ -28,8 +29,11 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
+from typing import Any, TypeVar
 
 logger = logging.getLogger(__name__)
+
+_JsonT = TypeVar("_JsonT", list[Any], dict[str, Any])
 
 # One process-local lock guards every ``locked_file`` hold in this interpreter;
 # the OS-level file lock guards against other processes. The file lock alone is
@@ -167,27 +171,33 @@ def locked_file(path: Path) -> Iterator[None]:
             yield
 
 
-def load_json_for_rewrite(path: Path, top_level: type[list] | type[dict]) -> list | dict | None:
+def read_json_for_rewrite(path: Path, top_level: type[_JsonT]) -> tuple[_JsonT | None, bool]:
     """Parsed JSON of the file a locked write is about to replace.
 
-    Returns ``None`` when the file does not exist. A read error (EACCES, EIO)
-    propagates so the caller refuses the write and the file stays as it is. A
-    file that does not decode or parse, or whose top level is not ``top_level``,
-    is renamed to ``<name>.corrupt-<UTC timestamp>`` and ``None`` is returned,
-    so the rewrite cannot destroy what the file holds.
+    Returns ``(data, unparseable)``. ``data`` is ``None`` when the file does
+    not exist or is unparseable: it does not decode as UTF-8, does not parse,
+    or its top level is not ``top_level``. A read error (EACCES, EIO)
+    propagates so the caller refuses the write and the file stays as it is.
+    Before replacing an unparseable file, the caller moves it aside with
+    :func:`move_aside_unparseable` so the rewrite cannot destroy what it holds.
     """
     try:
         body = path.read_bytes()
     except FileNotFoundError:
-        return None
+        return None, False
     try:
         data = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        data = None
+        return None, True
     if isinstance(data, top_level):
-        return data
+        return data, False
+    return None, True
+
+
+def move_aside_unparseable(path: Path) -> Path:
+    """Rename ``path`` to ``<name>.corrupt-<UTC timestamp>`` and return the new path."""
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     aside = path.with_name(f"{path.name}.corrupt-{stamp}")
     os.replace(path, aside)
     logger.warning("Could not parse %s; moved it to %s.", path, aside)
-    return None
+    return aside

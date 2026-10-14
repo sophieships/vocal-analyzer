@@ -25,7 +25,12 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock
 
-from vocal_analyzer.storage.atomic import atomic_write_text, load_json_for_rewrite, locked_file
+from vocal_analyzer.storage.atomic import (
+    atomic_write_text,
+    locked_file,
+    move_aside_unparseable,
+    read_json_for_rewrite,
+)
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 logger = logging.getLogger(__name__)
@@ -255,8 +260,13 @@ def _records_from_entries(data: list[object], records_path: Path) -> list[Practi
 
 
 def _load_entries_for_write(records_path: Path) -> list[object]:
-    """Raw entries of the file a write is about to replace (see ``load_json_for_rewrite``)."""
-    entries = load_json_for_rewrite(records_path, list)
+    """Raw entries of the file a write is about to replace (see ``read_json_for_rewrite``).
+
+    An unparseable file is moved aside at once and reads as empty.
+    """
+    entries, unparseable = read_json_for_rewrite(records_path, list)
+    if unparseable:
+        move_aside_unparseable(records_path)
     return [] if entries is None else entries
 
 
