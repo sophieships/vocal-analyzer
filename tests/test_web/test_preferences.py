@@ -209,7 +209,8 @@ def test_patch_after_a_corrupt_file_moves_it_aside_and_keeps_its_bytes(tmp_path:
 
 def test_patch_on_a_valid_file_moves_nothing_aside(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
-    save_preferences(Preferences(target_overrides={"pitch": TargetOverride(low=145.0, high=175.0)}), path)
+    stored = Preferences(target_overrides={"pitch": TargetOverride(low=145.0, high=175.0)})
+    save_preferences(stored, path)
 
     updated = persist_preferences_patch(
         target_overrides={"resonance": TargetOverride(low=1100.0, high=1300.0)}, path=path
