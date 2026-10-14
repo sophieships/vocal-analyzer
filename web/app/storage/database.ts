@@ -1,7 +1,6 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
-import { summaryOf } from './types';
-import type { StoredSession } from './types';
+import { readableSummaryOf } from './types';
 
 export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
 export type StoreName = typeof STORE_NAMES[number];
@@ -38,7 +37,9 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
       cursor.onsuccess = () => {
         const entry = cursor.result;
         if (!entry) return;
-        summaries.put(summaryOf((entry.value as StoredSession).session), entry.primaryKey);
+        // A row that cannot be summarised gets its summary when the session list is next read.
+        const summary = readableSummaryOf(entry.value);
+        if (summary) summaries.put(summary, entry.primaryKey);
         entry.continue();
       };
     }

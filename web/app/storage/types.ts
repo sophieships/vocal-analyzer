@@ -1,5 +1,6 @@
-import { ApplicationError, validateSettings } from '../application/contracts';
+import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts } from '../application/contracts';
+import { session_headline_keys } from '../application/catalog.json';
 import type { SessionSummary } from '../application/generated';
 import { sessionHeadlines } from '../application/headlines';
 
@@ -19,10 +20,14 @@ export interface StoredSession {
 /**
  * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
  * the full row and written in the same transaction, so listing sessions never reads full reports.
+ * `headlineKeys` records the catalog's `session_headline_keys` the headlines were computed for; listing
+ * rebuilds a summary whose keys differ. `analysis` is null for a session whose saved row could not be
+ * summarised: it is listed by its identity and has no analysis for the exercise library.
  */
 export interface StoredSessionSummary {
   summary: SessionSummary;
-  analysis: Contracts['AnalysisReport']['analysis'];
+  analysis: Contracts['AnalysisReport']['analysis'] | null;
+  headlineKeys: string[];
 }
 export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
   const { result } = session;
@@ -34,7 +39,33 @@ export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
       method_versions: result.method_versions,
     },
     analysis: result.analysis,
+    headlineKeys: [...session_headline_keys],
   };
+}
+/** The summary of a stored session row, or null when the row is too malformed to summarise. */
+export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
+  try {
+    const stored = summaryOf((row as StoredSession).session);
+    validate('SessionList', { items: [stored.summary], next_cursor: null });
+    validate('AnalysisReport', { analysis: stored.analysis });
+    return stored;
+  } catch {
+    return null;
+  }
+}
+/** The list entry for a session row that `readableSummaryOf` rejects: its key plus whichever list fields are intact. */
+export function unreadableSummaryOf(id: string, row: unknown): StoredSessionSummary {
+  const session = ((row as { session?: unknown } | undefined)?.session ?? {}) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  return {
+    summary: { id, filename: text(session.filename), label: text(session.label), timestamp: text(session.timestamp) ?? '' },
+    analysis: null,
+    headlineKeys: [...session_headline_keys],
+  };
+}
+export function isCurrentSummary(stored: StoredSessionSummary): boolean {
+  return Array.isArray(stored.headlineKeys) && stored.headlineKeys.length === session_headline_keys.length
+    && stored.headlineKeys.every((key, index) => key === session_headline_keys[index]);
 }
 export interface StoredJob {
   job: Contracts['Job'];

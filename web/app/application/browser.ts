@@ -199,12 +199,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getExercises(confirmDownload) {
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
-        const sessions = await ctx.store.listSessionSummaries();
+        const analyses = (await ctx.store.listSessionSummaries()).flatMap(({analysis}) => analysis ? [{analysis}] : []);
         const config = await operations.getConfig();
         // Without saved recordings the library is the catalog's, so the runtime is not needed.
-        if (!sessions.length) return defaults.exercises[config.goal_profile];
+        if (!analyses.length) return defaults.exercises[config.goal_profile];
         if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
-        return ctx.exercises(sessions.slice(0, 100).map(({analysis}) => ({analysis})),
+        return ctx.exercises(analyses.slice(0, 100),
           {config, preferences: (await readPreferences()).value});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);
