@@ -1,9 +1,9 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
-import { request, transaction } from './database';
+import { jobRows, request, transaction } from './database';
 import type { BrowserStore } from './store';
 import { summaryOf, tombstoneKey, validateProvenance } from './types';
-import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
+import type { PreferencesSnapshot, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
 export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 128 * 1024 ** 2 };
@@ -229,7 +229,7 @@ export async function importArchive(
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
     const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
-      const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
+      const jobs = await jobRows(tx.objectStore('jobs'));
       const reserved = new Set(jobs.map(row => row.sessionId));
       const jobIds = new Set(jobs.map(row => row.job.id));
       let skipped = 0;
