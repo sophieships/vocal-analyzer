@@ -6,7 +6,7 @@ import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
-import { confirmRuntimeDownload, runtimeConsented } from './runtime-consent';
+import { confirmRuntimeDownload, runtimeConsented, runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
@@ -236,8 +236,6 @@ let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 // reply that lands after a take started, or after a newer request, is dropped.
 var targetSketch = {
   available: false,
-  // The analysis runtime that renders in the browser build is installed or its download agreed.
-  runtimeReady: false,
   vowel: "a" as L.TargetVowel,
   generation: 0,
   pendingKey: null as string | null,
@@ -245,6 +243,9 @@ var targetSketch = {
   artifact: null as AudioArtifact | null,
   // The key whose render failed; it is not requested again until a vowel is picked.
   failedKey: null as string | null,
+  // The key not rendered because the browser build's runtime is neither installed nor agreed
+  // to; a vowel press asks before downloading it.
+  waitingKey: null as string | null,
   // The server refused to synthesize although /config listed the renderer;
   // the block stays hidden for the life of the page.
   refused: false,
@@ -1750,13 +1751,11 @@ function buildTargetSketch() {
       on: { click: function () {
         targetSketch.vowel = choice.vowel;
         targetSketch.failedKey = null;
-        if (sketchMayRender()) { renderTargetSketch(); return; }
-        // The browser build renders with the analysis runtime, so the first press asks before
-        // downloading it; once agreed, or when it is installed, every later render goes ahead.
-        confirmPracticeDownload("hear the target").then(function (yes) {
-          targetSketch.runtimeReady = yes;
-          renderTargetSketch();
-        }, function (err: unknown) {
+        targetSketch.waitingKey = null;
+        if (runtimeConsented()) { renderTargetSketch(); return; }
+        // The browser build renders with the analysis runtime, so a press asks before
+        // downloading it; it does not ask when the runtime is installed.
+        confirmPracticeDownload("hear the target").then(renderTargetSketch, function (err: unknown) {
           console.warn("Practice could not check the analysis runtime", err);
         });
       } } });
@@ -1794,10 +1793,6 @@ function takeActive() {
   return state.running || state.starting || state.finishing;
 }
 
-function sketchMayRender() {
-  return targetSketch.runtimeReady || runtimeConsented();
-}
-
 function releaseTargetSketch() {
   targetSketch.artifact?.release();
   targetSketch.artifact = null;
@@ -1831,13 +1826,13 @@ function renderTargetSketch() {
     if (view.reason === "missing_band") releaseTargetSketch();
     return;
   }
-  // Until the user agrees to the runtime download, the browser build renders nothing.
-  if (!sketchMayRender()) {
+  var bands = [state.target!, state.resonanceTarget!];
+  var key = [bands[0].low, bands[0].high, bands[1].low, bands[1].high, view.request.vowel].join(",");
+  // The browser build renders nothing until the runtime is installed or its download agreed.
+  if (key === targetSketch.waitingKey && !runtimeConsented()) {
     ui.sketchAudio.style.display = "none";
     return;
   }
-  var bands = [state.target!, state.resonanceTarget!];
-  var key = [bands[0].low, bands[0].high, bands[1].low, bands[1].high, view.request.vowel].join(",");
   if (key === targetSketch.loadedKey || key === targetSketch.pendingKey
     || key === targetSketch.failedKey) return;
   var generation = ++targetSketch.generation;
@@ -1847,12 +1842,20 @@ function renderTargetSketch() {
   // The loaded audio is for another vowel or older bands; never leave it playable.
   if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
   releaseTargetSketch();
-  application.synthesizeSketch(view.request).then(function (sketch) {
+  var request = view.request;
+  runtimeUsableWithoutAsking().then(function (usable) {
+    return usable ? application.synthesizeSketch(request) : null;
+  }).then(function (sketch) {
     if (generation !== targetSketch.generation) {
-      sketch.audio.release();
+      sketch?.audio.release();
       return;
     }
     targetSketch.pendingKey = null;
+    if (!sketch) {
+      targetSketch.waitingKey = key;
+      renderTargetSketch();
+      return;
+    }
     targetSketch.artifact = sketch.audio;
     targetSketch.loadedKey = key;
     ui.sketchAudio.setAttribute("src", sketch.audio.url);

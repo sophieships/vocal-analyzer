@@ -218,6 +218,11 @@ export class PackageInstaller {
     return cached && (!options.expectedManifestSha256 || cached.manifestSha256 === options.expectedManifestSha256) ? cached : null;
   }
 
+  /** True when `install` with these options would return without downloading. Reads only local storage. */
+  async installed(options: Pick<InstallOptions, 'packageId' | 'expectedManifestSha256'>): Promise<boolean> {
+    return (await this.installedMatch(options)) !== null;
+  }
+
   private async fetchManifest(remote: string, options: InstallOptions): Promise<{ manifestBytes: Uint8Array<ArrayBuffer>; manifest: PackageManifest }> {
     const response = await fetch(remote, { signal: options.signal, cache: 'no-store' });
     if (!response.ok) throw new Error(`Package manifest download failed (${response.status})`);
