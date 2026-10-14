@@ -6,7 +6,7 @@ import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
-import { confirmRuntimeDownload } from './runtime-consent';
+import { confirmRuntimeDownload, runtimeConsented, runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
@@ -243,6 +243,9 @@ var targetSketch = {
   artifact: null as AudioArtifact | null,
   // The key whose render failed; it is not requested again until a vowel is picked.
   failedKey: null as string | null,
+  // The key not rendered because the browser build's runtime is neither installed nor agreed
+  // to; a vowel press asks before downloading it.
+  waitingKey: null as string | null,
   // The server refused to synthesize although /config listed the renderer;
   // the block stays hidden for the life of the page.
   refused: false,
@@ -1748,7 +1751,13 @@ function buildTargetSketch() {
       on: { click: function () {
         targetSketch.vowel = choice.vowel;
         targetSketch.failedKey = null;
-        renderTargetSketch();
+        targetSketch.waitingKey = null;
+        if (runtimeConsented()) { renderTargetSketch(); return; }
+        // The browser build renders with the analysis runtime, so a press asks before
+        // downloading it; it does not ask when the runtime is installed.
+        confirmPracticeDownload("hear the target").then(renderTargetSketch, function (err: unknown) {
+          console.warn("Practice could not check the analysis runtime", err);
+        });
       } } });
     ui.sketchButtons[choice.vowel] = btn;
     picker.appendChild(btn);
@@ -1767,7 +1776,7 @@ function buildTargetSketch() {
 }
 
 // Error codes meaning this install cannot synthesize at all: the server
-// without the optional renderer, or the browser build.
+// without the optional renderer, or a browser runtime without its render wheel.
 var SYNTHESIS_MISSING = ["synthesis_unavailable", "CAPABILITY_UNAVAILABLE"];
 
 function loadSynthesisCapability() {
@@ -1819,6 +1828,11 @@ function renderTargetSketch() {
   }
   var bands = [state.target!, state.resonanceTarget!];
   var key = [bands[0].low, bands[0].high, bands[1].low, bands[1].high, view.request.vowel].join(",");
+  // The browser build renders nothing until the runtime is installed or its download agreed.
+  if (key === targetSketch.waitingKey && !runtimeConsented()) {
+    ui.sketchAudio.style.display = "none";
+    return;
+  }
   if (key === targetSketch.loadedKey || key === targetSketch.pendingKey
     || key === targetSketch.failedKey) return;
   var generation = ++targetSketch.generation;
@@ -1828,12 +1842,20 @@ function renderTargetSketch() {
   // The loaded audio is for another vowel or older bands; never leave it playable.
   if (!ui.sketchAudio.paused) ui.sketchAudio.pause();
   releaseTargetSketch();
-  application.synthesizeSketch(view.request).then(function (sketch) {
+  var request = view.request;
+  runtimeUsableWithoutAsking().then(function (usable) {
+    return usable ? application.synthesizeSketch(request) : null;
+  }).then(function (sketch) {
     if (generation !== targetSketch.generation) {
-      sketch.audio.release();
+      sketch?.audio.release();
       return;
     }
     targetSketch.pendingKey = null;
+    if (!sketch) {
+      targetSketch.waitingKey = key;
+      renderTargetSketch();
+      return;
+    }
     targetSketch.artifact = sketch.audio;
     targetSketch.loadedKey = key;
     ui.sketchAudio.setAttribute("src", sketch.audio.url);
@@ -2854,6 +2876,8 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
+  // The runtime may have been installed in Settings since the last visit; check again.
+  targetSketch.waitingKey = null;
   loadSynthesisCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each

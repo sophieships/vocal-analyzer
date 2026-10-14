@@ -17,6 +17,11 @@ export function audioArtifact(blob: Blob): AudioArtifact {
   let released = false;
   return {url, release() { if (!released) {released = true; URL.revokeObjectURL(url);} }};
 }
+/** The params of a rendered sketch and its WAV, decoded from the view's base64 for playback. */
+export function sketchResult(sketch: Contracts['SketchView']): { params: Contracts['SketchView']['params']; audio: AudioArtifact } {
+  const bytes = Uint8Array.from(atob(sketch.wav_base64), (char) => char.charCodeAt(0));
+  return { params: sketch.params, audio: audioArtifact(new Blob([bytes], { type: 'audio/wav' })) };
+}
 export type LiveEvent =
   | { type: 'started'; config: Contracts['RealtimeConfig'] }
   | { type: 'packet'; packet: Contracts['RealtimePacket'] }

@@ -1,6 +1,8 @@
 """Browser adapter for the shared acoustic pipeline; all inputs are explicit JSON."""
 
+import base64
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +24,9 @@ from vocal_analyzer.pipeline import (
     run_analysis_pipeline,
 )
 from vocal_analyzer.summaries.presentation import present_report
+from vocal_analyzer.synthesis import SketchUnavailable, SynthesisUnavailable
+from vocal_analyzer.synthesis.service import synthesize_sketch
+from vocal_analyzer.synthesis.sketch import DEFAULT_DURATION_S
 
 
 def _profile(key, preferences):
@@ -111,3 +116,29 @@ def exercises_json(encoded):
     results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
     profile = _profile(request["config"]["goal_profile"], request["preferences"])
     return json.dumps(present_exercise_library(results, profile), allow_nan=False)
+
+
+def synthesize_json(encoded):
+    """Render a sketch; the worker installs klattwerk before the first call."""
+    request = json.loads(encoded)
+    sketch = request["sketch"]
+    try:
+        params, wav = synthesize_sketch(
+            sketch["kind"],
+            report=request.get("report"),
+            profile=_profile(request["config"]["goal_profile"], request["preferences"]),
+            vowel=sketch.get("vowel"),
+            duration_s=sketch.get("duration_s", DEFAULT_DURATION_S),
+        )
+    except SketchUnavailable as error:
+        return json.dumps({"error": {"code": "sketch_unavailable", "message": str(error)}})
+    except SynthesisUnavailable as error:
+        return json.dumps({"error": {"code": "CAPABILITY_UNAVAILABLE", "message": str(error)}})
+    view = asdict(params) | {
+        "formants_hz": list(params.formants_hz),
+        "bandwidths_hz": list(params.bandwidths_hz),
+        "provenance": list(params.provenance),
+    }
+    return json.dumps(
+        {"params": view, "wav_base64": base64.b64encode(wav).decode()}, allow_nan=False
+    )

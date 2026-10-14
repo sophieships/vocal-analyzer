@@ -1732,6 +1732,52 @@ const CASES = {
     };
   },
 
+  // The browser build: the sketch renders on opening Practice only when the runtime is
+  // installed; otherwise, or after the runtime was removed, a vowel press asks first.
+  async hear_the_target_asks_before_the_browser_runtime_downloads() {
+    const run = async (installed) => {
+      let renders = 0;
+      const device = { runtimeInstalled: async () => installed.now, runtimeDownloadSize: async () => (installed.now ? 0 : 22_400_000) };
+      const ctx = await boot({
+        application: async (M) => { M.installDevice(device); return M.application; },
+        ops: {
+          getCapabilities: synthesisCapabilities,
+          synthesizeSketch: () => { renders += 1; return Promise.resolve(sketchResult(`blob:sketch-${renders}`, [])); },
+        },
+      });
+      await drain();
+      const notice = () => ctx.window.document.querySelector('[aria-label="Analysis runtime download"]');
+      const view = () => ({ ...sketchView(ctx), notice: notice() !== null, requests: ctx.callsOf("synthesizeSketch").length });
+      return { ctx, notice, view };
+    };
+
+    const fresh = await run({ now: false });
+    const freshOpened = fresh.view();
+    await fresh.ctx.click(fresh.ctx.ui.sketchButtons.i);
+    const freshAsked = fresh.view();
+    await fresh.ctx.click([...fresh.notice().querySelectorAll("button")].find((b) => b.textContent === "Download and hear the target"));
+    await drain();
+    const freshAgreed = fresh.view();
+
+    const installed = { now: true };
+    const kept = await run(installed);
+    const installedOpened = kept.view();
+    installed.now = false; // Settings removed the runtime.
+    await kept.ctx.click(kept.ctx.ui.sketchButtons.u);
+    const afterRemoval = kept.view();
+
+    // Opened without the runtime, installed from Settings, then back to Practice.
+    const later = { now: false };
+    const returning = await run(later);
+    const beforeInstall = returning.view();
+    later.now = true;
+    await returning.ctx.navigate("home");
+    await returning.ctx.navigate("practice");
+    await drain();
+    const installedFromSettings = returning.view();
+    return { freshOpened, freshAsked, freshAgreed, installedOpened, afterRemoval, beforeInstall, installedFromSettings };
+  },
+
   async hear_the_target_drops_a_render_pending_at_start() {
     const pending = [];
     const released = [];

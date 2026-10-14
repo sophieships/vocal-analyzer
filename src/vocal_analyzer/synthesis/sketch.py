@@ -9,7 +9,7 @@ from math import log, sqrt
 from vocal_analyzer.engine.formants import _compute_formant_dispersion_hz
 from vocal_analyzer.models.results import AnalysisResult
 
-# Hillenbrand et al. (1995), Table V, as used by klattwerk 54e62985.
+# Hillenbrand et al. (1995), Table V, as used by klattwerk v0.2.1 (ae2f6eef).
 HILLENBRAND = {
     "masc": {
         "a": (768.0, 1333.0, 2522.0), "i": (342.0, 2322.0, 3000.0),
@@ -20,6 +20,9 @@ HILLENBRAND = {
         "u": (459.0, 1105.0, 2735.0),
     },
 }
+
+# Sketch length when a request names none.
+DEFAULT_DURATION_S = 1.5
 
 
 @dataclass(frozen=True)
@@ -66,7 +69,9 @@ def _bandwidths(formants: tuple[float, ...]) -> tuple[float, ...]:
     )
 
 
-def sketch_from_result(result: AnalysisResult, *, duration_s: float = 1.5) -> SketchParams:
+def sketch_from_result(
+    result: AnalysisResult, *, duration_s: float = DEFAULT_DURATION_S
+) -> SketchParams:
     """Use whole-recording medians and sketch source controls from acoustic cues."""
     whole = result.formants.whole_recording
     if result.pitch.median <= 0 or whole is None:

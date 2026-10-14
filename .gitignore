@@ -8,6 +8,8 @@ __pycache__/
 dist/
 build/
 *.whl
+# Pinned by SHA-256 in web/browser-runtime/runtime.lock.json.
+!web/browser-runtime/vendor/*.whl
 
 # Virtual environments
 .venv/

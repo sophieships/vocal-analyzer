@@ -1,7 +1,7 @@
 import { createRequestCache } from './request-cache';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
-import { audioArtifact } from './operations';
+import { sketchResult } from './operations';
 import type { ApplicationOperations, AudioArtifact } from './operations';
 import { authorizedFetch, authErrorMessage, getKey } from '../auth-fetch';
 
@@ -107,9 +107,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
   }
   return {
     async synthesizeSketch(request) {
-      const sketch = await json('/synthesis/sketch', 'SketchView', body(validate('SketchRequest', request), 'POST'));
-      const bytes = Uint8Array.from(atob(sketch.wav_base64), (char) => char.charCodeAt(0));
-      return { params: sketch.params, audio: audioArtifact(new Blob([bytes], { type: 'audio/wav' })) };
+      return sketchResult(await json('/synthesis/sketch', 'SketchView', body(validate('SketchRequest', request), 'POST')));
     },
     getTargets: () => json('/targets', 'Targets'),
     getExercises: () => json('/exercises', 'ExerciseLibrary'),

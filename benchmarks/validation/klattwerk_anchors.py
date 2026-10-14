@@ -13,8 +13,8 @@ from benchmarks.models import ArchiveSpec, CorpusEntry
 from benchmarks.reporting import write_json
 from benchmarks.validation.synthetic_formants import _hash_file, provenance_path
 
-VERSION = "0.2.0"
-REVISION = "54e6298570fd6d1f878854c7406e31a814365a66"
+VERSION = "0.2.1"
+REVISION = "ae2f6eef59d342b58e63125f85d638211b5e48c0"
 SOURCE_URL = f"https://github.com/sophieships/klattwerk/tree/{REVISION}"
 
 

@@ -12,6 +12,8 @@ export interface RuntimeManifest {
   pyodide: { index_url: string; files: Asset[] };
   parselmouth: Asset;
   application: Asset & { source_revision: string; worker_protocol_version: 1 };
+  /** klattwerk's render wheel; the worker unpacks it on the first synthesis request. */
+  synthesis?: Asset;
   source: Asset;
   build_record: Asset;
   required_capabilities?: string[];
@@ -105,6 +107,7 @@ export function parseRuntimeManifest(value: unknown): RuntimeManifest {
   runtime.files.forEach(item => asset(item));
   asset(data.parselmouth);
   asset(data.application);
+  if (data.synthesis !== undefined) asset(data.synthesis);
   const application = object(data.application);
   text(application.source_revision);
   if (application.worker_protocol_version !== 1) throw new Error('Unsupported application worker protocol');
@@ -169,7 +172,9 @@ export function packageId(manifest: PackageManifest): string {
 }
 
 export function packageAssets(manifest: PackageManifest): Asset[] {
-  return 'runtime_id' in manifest ? [...manifest.pyodide.files, manifest.parselmouth, manifest.application] : manifest.assets;
+  return 'runtime_id' in manifest
+    ? [...manifest.pyodide.files, manifest.parselmouth, manifest.application, ...(manifest.synthesis ? [manifest.synthesis] : [])]
+    : manifest.assets;
 }
 
 export async function sha256Hex(data: Uint8Array): Promise<string> {

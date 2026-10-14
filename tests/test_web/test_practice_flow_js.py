@@ -1023,6 +1023,50 @@ def test_hear_the_target_renders_the_picked_vowel_and_is_locked_during_a_take(fl
     assert case["released"] == ["blob:sketch-1"]
 
 
+def test_hear_the_target_asks_before_the_browser_runtime_downloads(flow) -> None:
+    """In the browser build, opening Practice without the runtime renders
+    nothing and shows no question; a vowel press asks, and agreeing renders
+    that vowel. With the runtime installed, opening Practice renders "ah"
+    without asking; after Settings removed it, the next vowel press asks
+    again instead of downloading. Returning to Practice after installing the
+    runtime in Settings renders without a vowel press."""
+    case = flow["hear_the_target_asks_before_the_browser_runtime_downloads"]
+    opened = case["freshOpened"]
+    assert (opened["playerShown"], opened["src"], opened["notice"], opened["requests"]) == (
+        False,
+        None,
+        False,
+        0,
+    )
+    asked = case["freshAsked"]
+    assert (asked["notice"], asked["requests"]) == (True, 0)
+    agreed = case["freshAgreed"]
+    assert agreed["vowels"] == _vowels(pressed="ee", disabled=False)
+    assert (agreed["playerShown"], agreed["src"], agreed["notice"], agreed["requests"]) == (
+        True,
+        "blob:sketch-1",
+        False,
+        1,
+    )
+    installed = case["installedOpened"]
+    assert (installed["src"], installed["notice"], installed["requests"]) == (
+        "blob:sketch-1",
+        False,
+        1,
+    )
+    removed = case["afterRemoval"]
+    assert (removed["notice"], removed["requests"]) == (True, 1)
+    before = case["beforeInstall"]
+    assert (before["playerShown"], before["requests"]) == (False, 0)
+    returned = case["installedFromSettings"]
+    assert (returned["playerShown"], returned["src"], returned["notice"], returned["requests"]) == (
+        True,
+        "blob:sketch-1",
+        False,
+        1,
+    )
+
+
 def test_hear_the_target_drops_a_render_that_lands_during_a_take(flow) -> None:
     """A render still pending when Start is pressed never reaches the player:
     its audio is released, and the target is rendered again once the take
