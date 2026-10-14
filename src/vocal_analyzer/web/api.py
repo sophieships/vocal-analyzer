@@ -44,6 +44,7 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_CONFLICT,
+    CODE_PREFERENCES_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
     CODE_VALIDATION_FAILED,
     ApiError,
@@ -260,6 +261,8 @@ async def update_preferences(
     (added with the UI catalog). With ``If-Match``, the update applies only
     when the stored preferences still have that ``ETag``, and returns
     409 ``preferences_conflict`` otherwise; without it the update always merges.
+    A stored file that cannot be read returns 500 ``preferences_save_failed``
+    and stays unchanged.
     """
     try:
         target_overrides: dict[str, TargetOverride | None] | None = None
@@ -360,6 +363,15 @@ async def update_preferences(
                 code=CODE_PREFERENCES_VALIDATION,
                 message=str(exc),
                 status=422,
+            ),
+        ) from exc
+    except OSError as exc:
+        logger.error("Failed to persist preferences: %s", exc)
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_PREFERENCES_SAVE_FAILED,
+                message="Could not save the preferences.",
+                status=500,
             ),
         ) from exc
     return JSONResponse(updated.to_dict(), headers={"ETag": preferences_etag(updated)})

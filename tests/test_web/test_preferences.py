@@ -185,6 +185,40 @@ def test_load_malformed_json_returns_defaults(tmp_path: Path) -> None:
     assert load_preferences(path) == Preferences()
 
 
+def test_load_invalid_utf8_returns_defaults(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    path.write_bytes(b'{"display": "\xff"}')
+    assert load_preferences(path) == Preferences()
+
+
+def test_patch_after_a_corrupt_file_moves_it_aside_and_keeps_its_bytes(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    original = b'{"target_overrides": {"pitch": {"low": 145, "high": 175}}}x'
+    path.write_bytes(original)
+
+    updated = persist_preferences_patch(
+        target_overrides={"resonance": TargetOverride(low=1100.0, high=1300.0)}, path=path
+    )
+
+    assert set(updated.target_overrides) == {"resonance"}
+    (aside,) = tmp_path.glob("preferences.json.corrupt-*")
+    assert aside.read_bytes() == original
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert stored["target_overrides"] == {"resonance": {"low": 1100.0, "high": 1300.0}}
+
+
+def test_patch_on_a_valid_file_moves_nothing_aside(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    save_preferences(Preferences(target_overrides={"pitch": TargetOverride(low=145.0, high=175.0)}), path)
+
+    updated = persist_preferences_patch(
+        target_overrides={"resonance": TargetOverride(low=1100.0, high=1300.0)}, path=path
+    )
+
+    assert set(updated.target_overrides) == {"pitch", "resonance"}
+    assert list(tmp_path.glob("*.corrupt-*")) == []
+
+
 def test_load_non_object_returns_defaults(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     path.write_text("[1, 2, 3]", encoding="utf-8")

@@ -1,6 +1,6 @@
 """Crash-safe, cross-platform helpers for persisting small user-data files.
 
-The two public helpers here are the single home for two patterns that were
+The public helpers here are the single home for patterns that were
 previously duplicated (or missing) across the codebase:
 
 - :func:`atomic_write_text` — write a whole file so a crash or full disk
@@ -12,17 +12,24 @@ previously duplicated (or missing) across the codebase:
   read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
   a Windows (``msvcrt``) implementation so concurrent writers are serialised on
   every platform rather than silently last-write-wins off POSIX.
+- :func:`load_json_for_rewrite` — the strict read inside that cycle, so a
+  rewrite never replaces a file it could not read or parse.
 """
 
 from __future__ import annotations
 
 import contextlib
+import json
+import logging
 import os
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
+
+logger = logging.getLogger(__name__)
 
 # One process-local lock guards every ``locked_file`` hold in this interpreter;
 # the OS-level file lock guards against other processes. The file lock alone is
@@ -158,3 +165,29 @@ def locked_file(path: Path) -> Iterator[None]:
             # No OS-level file lock available; the process-local lock still
             # serialises threads in this interpreter.
             yield
+
+
+def load_json_for_rewrite(path: Path, top_level: type[list] | type[dict]) -> list | dict | None:
+    """Parsed JSON of the file a locked write is about to replace.
+
+    Returns ``None`` when the file does not exist. A read error (EACCES, EIO)
+    propagates so the caller refuses the write and the file stays as it is. A
+    file that does not decode or parse, or whose top level is not ``top_level``,
+    is renamed to ``<name>.corrupt-<UTC timestamp>`` and ``None`` is returned,
+    so the rewrite cannot destroy what the file holds.
+    """
+    try:
+        body = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        data = None
+    if isinstance(data, top_level):
+        return data
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    aside = path.with_name(f"{path.name}.corrupt-{stamp}")
+    os.replace(path, aside)
+    logger.warning("Could not parse %s; moved it to %s.", path, aside)
+    return None
