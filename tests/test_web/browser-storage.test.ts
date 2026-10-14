@@ -36,6 +36,8 @@ const report = validate('AnalysisReport', {
   timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
   metrics: [],
 });
+// A job's provenance carries the config and preferences a retry analyzes with.
+const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
 const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
 async function setup() {
   const blobs = new MemoryBlobs();
@@ -215,6 +217,67 @@ test('archive transfer preserves recording/report/provenance/references/preferen
   source.store.close(); target.store.close();
 });
 
+test('a full backup restores recordings that have no saved session: failed, cancelled, queued and held', async () => {
+  const source = await setup();
+  await saved(source.store);
+  await source.store.createJob({ id: 'failed', status: 'queued', filename: 'failed.wav' }, new Blob(['failed audio'], { type: 'audio/wav' }), jobProvenance);
+  const claim = await source.store.claimJob('failed', 'tab-a');
+  assert.ok(claim);
+  // The browser application records an error without details as `details: undefined`.
+  await source.store.failJob('failed', claim.generation, 'tab-a', { code: 'DECODE', message: 'The file could not be decoded.', details: undefined });
+  await source.store.createJob({ id: 'cancelled', status: 'queued' }, new Blob(['cancelled audio'], { type: 'audio/webm' }), jobProvenance);
+  await source.store.cancelJob('cancelled');
+  await source.store.createJob({ id: 'queued', status: 'queued' }, new Blob(['queued audio'], { type: 'audio/wav' }), jobProvenance);
+  await source.store.createJob({ id: 'held', status: 'held', label: 'Practice take' }, new Blob(['held audio'], { type: 'audio/wav' }), jobProvenance);
+  const archive = await source.store.exportArchive();
+
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(archive), { imported: 5, skipped: 0 });
+  // Every restored job is an error that Studio lists with Retry; one that was not analyzed says so.
+  assert.deepEqual((await target.store.listJobs()).map(job => [job.id, job.status, job.error?.code ?? null]).sort(), [
+    ['cancelled', 'error', 'CANCELLED'],
+    ['failed', 'error', 'DECODE'],
+    ['held', 'error', 'NOT_ANALYZED'],
+    ['queued', 'error', 'NOT_ANALYZED'],
+  ]);
+  assert.equal(await (await target.store.jobAudio('failed')).text(), 'failed audio');
+  assert.equal((await target.store.jobAudio('cancelled')).type, 'audio/webm');
+  assert.equal(await (await target.store.jobAudio('held')).text(), 'held audio');
+  assert.deepEqual((await target.store.getJobRecord('failed')).provenance, jobProvenance);
+  // The restored failed recording can be analyzed again.
+  await target.store.retryJob('failed');
+  const retried = await target.store.claimJob('failed', 'tab-b');
+  assert.ok(retried);
+  assert.equal(await retried.audio.text(), 'failed audio');
+  await retried.release();
+  // One file per recording: the saved session's and the four jobs'.
+  await target.store.recover();
+  assert.equal(target.blobs.files.size, 5);
+
+  await assert.rejects(target.store.importArchive(archive), { code: 'ARCHIVE_DUPLICATE' });
+  assert.deepEqual(await target.store.importArchive(archive, { duplicates: 'skip' }), { imported: 0, skipped: 5 });
+  source.store.close(); target.store.close();
+});
+
+test('a deleted failed recording is not restored by import, and a selective export leaves out recordings without a session', async () => {
+  const source = await setup();
+  await saved(source.store);
+  await source.store.createJob({ id: 'failed', status: 'queued' }, new Blob(['failed audio'], { type: 'audio/wav' }), jobProvenance);
+  await source.store.cancelJob('failed');
+  const archive = await source.store.exportArchive();
+  const selective = await setup();
+  assert.deepEqual(await selective.store.importArchive(await source.store.exportArchive(['one'])), { imported: 1, skipped: 0 });
+  assert.deepEqual(await selective.store.listJobs(), []);
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(archive), { imported: 2, skipped: 0 });
+  await target.store.deleteSession('failed');
+  await target.store.deleteSession('one');
+  await assert.rejects(target.store.importArchive(archive), { code: 'SESSION_DELETED' });
+  assert.deepEqual(await target.store.importArchive(archive, { duplicates: 'skip' }), { imported: 0, skipped: 2 });
+  assert.deepEqual(await target.store.listJobs(), []);
+  source.store.close(); selective.store.close(); target.store.close();
+});
+
 test('corrupt, truncated, unsupported, and oversized manifests leave no visible imported data', async () => {
   const source = await setup();
   await saved(source.store);
@@ -390,6 +453,11 @@ test('unsupported manifest versions and invalid practice metadata fail before st
     (manifest: any) => { manifest.preferences.display = { resonance_unit: 'invalid' }; },
     (manifest: any) => { manifest.settings.push({ key: 'practice-record:invalid', value: { id: 'other' } }); },
     (manifest: any) => { manifest.sessions[0].audioId = 'missing'; },
+    (manifest: any) => { manifest.jobs = [{ job: { id: 'job', status: 'error' }, audioId: 'missing', audioType: 'audio/wav', provenance: jobProvenance, sessionId: 'job' }]; },
+    (manifest: any) => { manifest.jobs = [{ job: { id: 'job', status: 'done' }, audioId: manifest.artifacts[0].id, audioType: 'audio/wav', provenance: jobProvenance, sessionId: 'job' }]; },
+    (manifest: any) => { manifest.jobs = [{ job: { id: 'one', status: 'error' }, audioId: manifest.artifacts[0].id, audioType: 'audio/wav', provenance: jobProvenance, sessionId: 'one' }]; },
+    (manifest: any) => { manifest.jobs = [{ job: { id: 'job', status: 'error' }, audioId: manifest.artifacts[0].id, audioType: 'audio/wav', provenance: jobProvenance, sessionId: 'other' }]; },
+    (manifest: any) => { manifest.jobs = [{ job: { id: 'job', status: 'error' }, audioId: manifest.artifacts[0].id, audioType: 'audio/wav', provenance, sessionId: 'job' }]; },
   ]) {
     await assert.rejects(target.store.importArchive(await rewriteArchive(archive, change)), ApplicationError);
     assert.equal(target.blobs.files.size, 0);
