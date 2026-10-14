@@ -250,19 +250,14 @@ export class BrowserStore {
     });
     this.changed({ kind: 'jobs', id });
   }
-  /** Newest first. Reads session keys and `session_summaries`, and a full row only to rebuild a missing or stale summary. */
-  async listSessionSummaries(): Promise<StoredSessionSummary[]> {
-    const rows = await this.sessionSummaries('readonly') ?? (await this.sessionSummaries('readwrite'))!;
-    validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
-    for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
-    return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
-  }
   /**
-   * One summary per saved session. A session whose summary is missing or was computed for other
-   * headline keys gets a rebuilt one in readwrite mode; in readonly mode such a session returns null.
+   * Newest first. Reads session keys and `session_summaries`, and a full row only for a session whose
+   * summary is missing or was computed for other headline keys. Such a session is listed with a rebuilt
+   * summary, which is then stored in a separate transaction; if that write fails (for example the
+   * storage quota is full) the list is still returned and the next list tries the repair again.
    */
-  private async sessionSummaries(mode: IDBTransactionMode): Promise<StoredSessionSummary[] | null> {
-    return transaction(this.database, ['sessions', 'session_summaries'], mode, async tx => {
+  async listSessionSummaries(): Promise<StoredSessionSummary[]> {
+    const { rows, stale } = await transaction(this.database, ['sessions', 'session_summaries'], 'readonly', async tx => {
       const sessions = tx.objectStore('sessions');
       const summaries = tx.objectStore('session_summaries');
       const [ids, keys, stored] = await Promise.all([
@@ -270,17 +265,36 @@ export class BrowserStore {
       ]);
       const byId = new Map(keys.map((key, index) => [String(key), stored[index] as StoredSessionSummary]));
       const rows: StoredSessionSummary[] = [];
+      const stale: string[] = [];
       for (const id of ids.map(String)) {
         let row = byId.get(id);
         if (!row || !isCurrentSummary(row)) {
-          if (mode === 'readonly') return null;
-          const session: unknown = await request(sessions.get(id));
-          row = readableSummaryOf(session) ?? unreadableSummaryOf(id, session);
-          await request(summaries.put(row, id));
+          row = this.summaryFor(id, await request(sessions.get(id)));
+          stale.push(id);
         }
         rows.push(row);
       }
-      return rows;
+      return { rows, stale };
+    });
+    validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
+    for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
+    if (stale.length) await this.repairSummaries(stale).catch(() => undefined);
+    return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
+  }
+  private summaryFor(id: string, session: unknown): StoredSessionSummary {
+    return readableSummaryOf(session) ?? unreadableSummaryOf(id, session);
+  }
+  /** Rebuilds each summary from the session row as it is now, so a session saved since the list read keeps its own summary. */
+  private async repairSummaries(ids: string[]): Promise<void> {
+    await transaction(this.database, ['sessions', 'session_summaries'], 'readwrite', async tx => {
+      const sessions = tx.objectStore('sessions');
+      const summaries = tx.objectStore('session_summaries');
+      for (const id of ids) {
+        const current: StoredSessionSummary | undefined = await request(summaries.get(id));
+        if (current && isCurrentSummary(current)) continue;
+        const session: unknown = await request(sessions.get(id));
+        if (session !== undefined) await request(summaries.put(this.summaryFor(id, session), id));
+      }
     });
   }
   async listSessionIds(): Promise<string[]> {
@@ -474,10 +488,10 @@ export class BrowserStore {
   async collectGarbage(): Promise<void> {
     const files = await this.blobs.keys();
     const { ids, unindexed } = await transaction(this.database, ['staging', 'sessions', 'jobs', 'models'], 'readwrite', async tx => {
-      const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
+      const sessions: Array<StoredSession | null> = await request(tx.objectStore('sessions').getAll());
       const jobs: StoredJob[] = await request(tx.objectStore('jobs').getAll());
       const models: ModelArtifact[] = await request(tx.objectStore('models').getAll());
-      const referenced = new Set([...sessions.map(row => row.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
+      const referenced = new Set([...sessions.map(row => row?.audioId), ...jobs.map(row => row.audioId), ...models.map(row => row.blobId)]);
       const staging = tx.objectStore('staging');
       const keys = new Set((await request(staging.getAllKeys())).map(String));
       const result: string[] = [];

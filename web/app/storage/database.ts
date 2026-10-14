@@ -23,7 +23,7 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
           const entry = cursor.result;
           if (!entry) return;
           const row = entry.value;
-          if (!Object.hasOwn(row, 'audioType')) {
+          if (typeof row === 'object' && row !== null && !Object.hasOwn(row, 'audioType')) {
             row.audioType = row.audioId === null ? null : '';
             entry.update(row);
           }
