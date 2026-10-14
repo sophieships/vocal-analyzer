@@ -91,6 +91,9 @@ so the page that opens has the docs layout.
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
 which jsdom does not compute.
 
+`practice-reminder.spec.mjs` sets the page's time zone to America/New_York, downloads a weekly
+practice reminder from Settings and checks the event's time zone, start time and weekly rule.
+
 `pyodide-policy-probe.js` is copied into the release's Pyodide worker directory. It
 reports whether the Content-Security-Policy there allows the steps the Pyodide loader
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
