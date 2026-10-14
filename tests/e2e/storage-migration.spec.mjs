@@ -51,11 +51,13 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   // version-1 row; importing it elsewhere restores both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
   // Settings shows the storage use, and with it the persistence controls above the backup
-  // buttons, once it has read the store. A click before then can land after the buttons
-  // moved down.
+  // buttons, once it has read the store.
   await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export backup' }).click();
+  // The page scrolls smoothly (`scroll-behavior: smooth`), so a click would race the animated
+  // scroll that brings the button into view: in Firefox the button can move between mouse down and
+  // mouse up, and no click reaches it. The keyboard activates the focused button wherever it is.
+  await page.getByRole('button', { name: 'Export backup' }).press('Enter');
   const backup = test.info().outputPath('version-1.vab');
   await (await downloaded).saveAs(backup);
 
