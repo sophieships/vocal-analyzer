@@ -7,6 +7,20 @@ import { assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site, startPract
 
 test.use({ launchOptions: fakeMicrophone() });
 
+// Seconds of audio in each recording file of the application store, from each WAV header's byte
+// rate and the bytes after the 44-byte header.
+const recordingSeconds = page => page.evaluate(async () => {
+  const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer');
+  const seconds = [];
+  for await (const handle of directory.values()) {
+    if (handle.kind !== 'file') continue;
+    const file = await handle.getFile();
+    const header = new DataView(await file.slice(0, 44).arrayBuffer());
+    seconds.push((file.size - 44) / header.getUint32(28, true));
+  }
+  return seconds;
+});
+
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
@@ -35,6 +49,10 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   await expect(page.getByText('Take recap')).toBeVisible();
   await expect(page.getByText('Microphone access ended. The take up to that point was kept — save or discard it.')).toBeVisible();
   expect(await page.evaluate(() => window.capturedStreams.flatMap(stream => stream.getTracks().map(track => track.readyState)))).toEqual(['ended']);
+  // The take log held at least two seconds before the tracks ended, and the saved file keeps them.
+  const saved = await recordingSeconds(page);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
   await chooseGoalIfAsked(page);
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();

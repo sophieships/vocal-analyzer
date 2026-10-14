@@ -73,8 +73,8 @@ function decodedPath(path) {
   }
 }
 
-// `onRequest`, when given, is called with the method, path, status, and file or redirect
-// location of each request served.
+// `onRequest`, when given, is called with the method, path, query, status, and file or
+// redirect location of each request served.
 export async function startPreview({ dir, host = '127.0.0.1', port = 0, onRequest }) {
   const root = resolve(dir);
   const rules = parseHeaderRules(await readFile(resolve(root, '_headers'), 'utf8'));
@@ -122,12 +122,12 @@ export async function startPreview({ dir, host = '127.0.0.1', port = 0, onReques
   const server = createServer(async (request, response) => {
     const url = new URL(`http://${request.headers.host}${request.url}`);
     if (!['GET', 'HEAD'].includes(request.method)) {
-      onRequest?.({ method: request.method, path: url.pathname, status: 405 });
+      onRequest?.({ method: request.method, path: url.pathname, query: url.search, status: 405 });
       response.writeHead(405).end();
       return;
     }
     const result = await route(decodedPath(url.pathname));
-    onRequest?.({ method: request.method, path: url.pathname, status: result.status, file: result.path, location: result.location });
+    onRequest?.({ method: request.method, path: url.pathname, query: url.search, status: result.status, file: result.path, location: result.location });
     const headers = new Headers();
     if (result.location) headers.set('Location', result.location + url.search);
     if (result.path) headers.set('Content-Type', TYPES[extname(result.path)] ?? 'application/octet-stream');

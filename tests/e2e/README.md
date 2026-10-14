@@ -96,14 +96,17 @@ which jsdom does not compute.
 preference) and checks that Practice says so, records nothing and leaves Start available.
 `microphone-revoked.spec.mjs` ends the capture tracks of a running take with the `ended` event a
 browser fires when the site loses the permission, since Playwright cannot revoke a permission
-from a running capture, and checks that the take recorded so far is kept and the microphone is
-released.
+from a running capture, and checks that the take recorded so far is kept with its audio and the
+microphone is released.
 
 `network-audit.spec.mjs` uploads a recording, records a Practice take, exports a backup and
 reloads, recording each request in the browser and in the preview server (`onRequest` of
-`startPreview`). Every request must be a GET without a body to the release's origin, answered
-with a file of the release or a redirect within it. Playwright reports service worker requests
-only in Chromium; the server's record covers Firefox's.
+`startPreview`). Every request must be a GET to the release's origin without a body or a query
+other than the service worker's version, answered with a file of the release or a redirect within
+it. The release's Content-Security-Policy refuses other origins before the browser reports a
+request, so the page, each worker and the service worker log their `securitypolicyviolation`
+events and the test requires none. Playwright reaches the service worker only in Chromium; in
+Firefox the server's record covers its requests to the release origin.
 
 `practice-reminder.spec.mjs` sets the page's time zone to America/New_York, downloads a weekly
 practice reminder from Settings and checks the event's time zone, start time and weekly rule.
