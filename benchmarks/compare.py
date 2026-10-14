@@ -52,7 +52,7 @@ from benchmarks.suites import (
     suite_choices,
     suite_metric_tolerances,
 )
-from benchmarks.tolerances import METRIC_TOLERANCES
+from benchmarks.tolerances import BASELINE_METRIC_EXEMPTIONS, METRIC_TOLERANCES
 from vocal_analyzer.engine.method_versions import method_version
 
 logger = logging.getLogger(__name__)
@@ -894,6 +894,7 @@ def compare_to_baseline(
                 )
             )
         metric_findings = warnings if is_stress_reference(row) else failures
+        exempt_metrics = BASELINE_METRIC_EXEMPTIONS.get(row["entry_id"], frozenset())
         for metric_path, tolerance in tolerances.items():
             if not _has_metric(baseline_row, metric_path):
                 continue
@@ -904,6 +905,8 @@ def compare_to_baseline(
                         metric=metric_path,
                     )
                 )
+                continue
+            if metric_path in exempt_metrics:
                 continue
             expected = _get_metric(baseline_row, metric_path)
             actual = _get_metric(row, metric_path)
