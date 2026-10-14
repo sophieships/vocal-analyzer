@@ -1062,6 +1062,9 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%239AA1B1' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.7rem center;
+    /* A select is as wide as its longest option; at large text sizes that
+       is wider than a phone. */
+    max-width: 100%;
   }
   .set-row {
     display: flex;
@@ -1133,14 +1136,22 @@
   }
   /* segmented toggle (display prefs). `.led .seg` above is a different,
      scoped element — these bare `.seg` rules style the control container. */
+  /* At large text sizes a segmented control is wider than a phone, so its
+     buttons wrap onto further rows and a long label wraps inside its button.
+     Each button draws its divider as a 1px shadow on its left and top
+     edges; the container's `overflow: hidden` clips the ones on its outer
+     edge, so one row looks the same as with `border-left` dividers. */
   .seg {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     border: 1px solid var(--line-2);
     border-radius: 0.6rem;
     overflow: hidden;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
   }
   .seg button {
+    flex: 1 1 auto;
     padding: 0.45rem 0.9rem;
     font-size: 0.82rem;
     font-weight: 600;
@@ -1148,9 +1159,7 @@
     background: transparent;
     cursor: pointer;
     border: 0;
-  }
-  .seg button + button {
-    border-left: 1px solid var(--line-2);
+    box-shadow: -1px -1px 0 var(--line-2);
   }
   .seg button.on {
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
@@ -2286,6 +2295,12 @@
       gap: 12px;
       padding-left: 8px;
       padding-right: 8px;
+      /* From ~150% text on a 375px phone the links and the actions no
+         longer fit one row (~472px at 200%), so the actions wrap onto a
+         second row inside the same 4rem rail, which grows with the text. */
+      flex-wrap: wrap;
+      align-content: center;
+      row-gap: 4px;
     }
     .va-rail-inner > a:first-child {
       display: none;

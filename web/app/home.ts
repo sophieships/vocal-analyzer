@@ -562,7 +562,7 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
     })
   );
   var toggles = el("div", {
-    class: "flex items-center gap-1 text-xs",
+    class: "flex items-center flex-wrap gap-1 text-xs",
     attrs: { role: "group", "aria-label": "Trend chart metric and range" },
     children: toggleChildren,
   });
@@ -806,7 +806,7 @@ function recordingRow(session: Session) {
       el("div", {
         class: "min-w-32 flex-1",
         children: [
-          el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
+          el("div", { class: "flex flex-wrap items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
           // Wraps like clusterRow's meta line. The `min-w-32 flex-1` box
           // shrinks, but these spans stop at their min-content width, so
           // once those widths sum past the box an unwrapped line overflows
@@ -817,7 +817,7 @@ function recordingRow(session: Session) {
       pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
         el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
       ] }),
-      el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
+      el("div", { class: "shrink-0 max-w-full flex flex-wrap items-center gap-1.5", children: [
         open,
         deleteRowButton(displayName, function () { deleteSessionRow(session.id, displayName); }),
       ] }),

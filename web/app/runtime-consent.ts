@@ -78,7 +78,7 @@ function disclosure(size: number, answer: (yes: boolean) => void): HTMLElement {
       el('p', { class: 'mt-2', text: audioPrivacy() }),
       el('p', { class: 'mt-2 text-fog2', text: 'It measures pitch (how high your voice is, in Hz), resonance (formant dispersion '
         + 'in Hz; higher values sound brighter) and expressiveness (how much your pitch moves, in semitones).' }),
-      el('div', { class: 'flex items-center gap-3 mt-3', children: [
+      el('div', { class: 'flex items-center flex-wrap gap-3 mt-3', children: [
         el('button', { class: 'btn-amber rounded-lg px-4 h-9 text-sm', attrs: { type: 'button' },
           on: { click: () => answer(true) } }),
         el('button', { class: 'btn-ghost rounded-lg px-4 h-9 text-sm', attrs: { type: 'button' },
