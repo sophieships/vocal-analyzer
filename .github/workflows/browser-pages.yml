@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       package_purpose:
-        description: Release/rollback archive (90 days, main only), or experimental testing package (7 days)
+        description: Release package to deploy (14 days, main only), or experimental testing package (7 days)
         required: true
         type: choice
         options:
@@ -129,4 +129,6 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           # Retention never changes package contents or live-origin runtime preservation.
-          retention-days: ${{ env.PACKAGE_PURPOSE == 'experimental' && 7 || 90 }}
+          # Assembly reads the previous release from the live origin, never from an earlier
+          # artifact, so a release package only has to last until it is deployed and archived.
+          retention-days: ${{ env.PACKAGE_PURPOSE == 'experimental' && 7 || 14 }}
