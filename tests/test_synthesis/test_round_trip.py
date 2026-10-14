@@ -12,11 +12,6 @@ _IDENTIFICATION_LIMIT = pytest.mark.xfail(
     reason="klattwerk LIMITATIONS.md, Scientific limitations: sparse harmonics at high F0; "
            "low F1/F0 outside the anchor safe domain",
 )
-_CORRIDOR_LIMIT = pytest.mark.xfail(
-    strict=True,
-    raises=pytest.fail.Exception,
-    reason="analyzer: corridor ceiling misidentifies F2/F3 at low F0 (#749)",
-)
 _F1_BIAS = pytest.mark.xfail(
     strict=True,
     raises=pytest.fail.Exception,
@@ -26,9 +21,6 @@ _KNOWN = {
     (220, 950, "i"): _IDENTIFICATION_LIMIT,
     (220, 950, "u"): _IDENTIFICATION_LIMIT,
     (220, 1050, "i"): _IDENTIFICATION_LIMIT,
-    (110, 1050, "u"): _CORRIDOR_LIMIT,
-    (110, 1150, "i"): _CORRIDOR_LIMIT,
-    (110, 1150, "u"): _CORRIDOR_LIMIT,
     (165, 1150, "i"): _F1_BIAS,
     (165, 1150, "u"): _F1_BIAS,
     (220, 1050, "a"): _F1_BIAS,
