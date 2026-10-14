@@ -250,7 +250,7 @@ export class BrowserStore {
     });
     this.changed({ kind: 'jobs', id });
   }
-  /** Newest first. Reads only `session_summaries`; the full report is read by `getSession`. */
+  /** Newest first. Reads session keys and `session_summaries`, and a full row only to rebuild a missing or stale summary. */
   async listSessionSummaries(): Promise<StoredSessionSummary[]> {
     const rows = await this.sessionSummaries('readonly') ?? (await this.sessionSummaries('readwrite'))!;
     validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
