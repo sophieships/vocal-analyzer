@@ -22,8 +22,15 @@ from vocal_analyzer.perception.features import FEATURE_NAMES
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
 
 
-def _analysis_payload(file_id: str, *, correction_failed: bool = False) -> dict[str, object]:
+def _analysis_payload(
+    file_id: str,
+    *,
+    correction_failed: bool = False,
+    analysis_method_version: dict[str, str] | None = None,
+) -> dict[str, object]:
     payload = deepcopy(json.loads(FIXTURE.read_text()))
+    if analysis_method_version is not None:
+        payload["analysis_method_version"] = analysis_method_version
     offset = int("".join(character for character in file_id if character.isdigit()))
     pitch = cast(dict[str, object], payload["pitch"])
     pitch["mean"] = 170.0 + offset
@@ -41,6 +48,7 @@ def _row(
     *,
     wav_file_id: str | None = None,
     correction_failed: bool = False,
+    analysis_method_version: dict[str, str] | None = None,
 ) -> BenchmarkResultRow:
     source_file_id = wav_file_id or file_id
     return cast(
@@ -72,7 +80,11 @@ def _row(
                     "rating_file_id": file_id,
                 },
             },
-            "result": _analysis_payload(file_id, correction_failed=correction_failed),
+            "result": _analysis_payload(
+                file_id,
+                correction_failed=correction_failed,
+                analysis_method_version=analysis_method_version,
+            ),
             "classifications": {},
             "summary": "summary",
             "insight_count": 1,
@@ -201,7 +213,7 @@ def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:
     assert "not perceived gender" in report.validation_boundary
     assert payload["schema_version"] == PVQD_PERCEPTION_MODEL_SCHEMA_VERSION
     assert payload["model_name"] == "pvqd-voice-quality"
-    assert payload["model_version"] == "pvqd-perception-v1"
+    assert payload["model_version"] == "pvqd-perception-v2"
     assert payload["target_names"] == list(PVQD_VOICE_QUALITY_TARGET_NAMES)
     assert payload["cross_validation"]["n_splits"] == 3
     assert payload["held_out"]["n_samples"] >= 1
@@ -249,3 +261,59 @@ def test_pvqd_voice_quality_gate_raises_for_unblessable_fixture() -> None:
 
     with pytest.raises(ValueError, match="PVQD perception model gates failed"):
         assert_perception_gates_pass(report)
+
+
+# What a production analysis (formant ceiling search on) records.
+CURRENT_PIPELINE_METHODS = {
+    "formants.formant_dispersion_hz": "2",
+    "formants.vtl_cm": "2",
+    "formants.f1_median": "3",
+    "formants.f2_median": "3",
+    "formants.f3_median": "3",
+    "center_of_gravity_hz": "4",
+    "corrected_h1_h2_db": "2",
+    "h1_a3_db": "2",
+    "residual_h1_db": "2",
+    "formants.per_vowel.aggregate.f1_median": "4",
+    "formants.per_vowel.aggregate.f2_median": "4",
+    "formants.per_vowel.aggregate.f3_median": "4",
+    "formants.per_vowel.evidence.segment_count": "3",
+    "formants.per_vowel.evidence.vowel_class_count": "3",
+    "formants.per_vowel.evidence.mean_stability": "3",
+}
+
+
+def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
+    file_ids = tuple(f"BL{index:02d}" for index in range(1, 7))
+    rows = tuple(
+        _row(file_id, analysis_method_version=CURRENT_PIPELINE_METHODS) for file_id in file_ids
+    )
+    targets = tuple(_target(file_id, float(index * 5)) for index, file_id in enumerate(file_ids))
+
+    report = train_pvqd_voice_quality_model(
+        rows, targets, n_splits=3, bootstrap_iterations=5, random_seed=7
+    )
+
+    assert report.to_artifact_dict()["method_versions"] == {
+        "corrected_h1_h2_db": "2",
+        "h1_a3_db": "2",
+        "formants.formant_dispersion_hz": "2",
+        "formants.vtl_cm": "2",
+        "formants.per_vowel.aggregate.f1_median": "4",
+        "formants.per_vowel.aggregate.f2_median": "4",
+        "formants.per_vowel.aggregate.f3_median": "4",
+        "formants.per_vowel.evidence.segment_count": "3",
+        "formants.per_vowel.evidence.vowel_class_count": "3",
+        "formants.per_vowel.evidence.mean_stability": "3",
+    }
+
+
+def test_training_refuses_rows_measured_with_different_methods() -> None:
+    rows = (
+        _row("BL01", analysis_method_version=CURRENT_PIPELINE_METHODS),
+        _row("BL02", analysis_method_version={**CURRENT_PIPELINE_METHODS, "h1_a3_db": "1"}),
+    )
+    targets = (_target("BL01", 10.0), _target("BL02", 20.0))
+
+    with pytest.raises(ValueError, match="mix measurement method versions"):
+        build_feature_target_table(rows, targets)

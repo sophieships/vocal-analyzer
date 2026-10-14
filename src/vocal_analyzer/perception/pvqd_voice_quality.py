@@ -28,9 +28,9 @@ from vocal_analyzer.perception.models import RidgeModel
 logger = logging.getLogger(__name__)
 
 PVQD_VOICE_QUALITY_MODEL_NAME = "pvqd-voice-quality"
-PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v1"
+PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v2"
 PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION = "pvqd-voice-quality-artifact-v1"
-PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v1.json"
+PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v2.json"
 PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_severity",
     "cape_v_roughness",
@@ -44,14 +44,6 @@ CRITICAL_FEATURE_NAMES = (
     "voice_jitter_local_percent",
     "voice_shimmer_local_percent",
 )
-
-# Artifacts written before ``method_versions`` existed were trained on method 1
-# of the harmonic measurements.
-_UNDECLARED_METHOD_VERSIONS = {
-    "corrected_h1_h2_db": "1",
-    "h1_a3_db": "1",
-    "residual_h1_db": "1",
-}
 
 PVQD_VALIDATION_BOUNDARY = (
     "PVQD CAPE-V voice-quality ratings only; not perceived gender, clinical "
@@ -118,7 +110,7 @@ class PVQDVoiceQualityArtifact:
         raw_target_mae = data.get("target_mae")
         if not isinstance(raw_target_mae, dict):
             raise ValueError("PVQD voice-quality artifact requires target_mae")
-        raw_method_versions = data.get("method_versions", _UNDECLARED_METHOD_VERSIONS)
+        raw_method_versions = data.get("method_versions")
         if not isinstance(raw_method_versions, dict) or not all(
             isinstance(version, str) for version in raw_method_versions.values()
         ):
@@ -228,6 +220,8 @@ def predict_pvqd_voice_quality(
     ):
         _refuse(result, "low_signal_quality")
         return None
+    # Externally validated only when every feature was measured; a prediction
+    # that imputed any feature from the PVQD training means is experimental.
     prediction = resolved_artifact.model.predict(vector.as_array())[0]
     severity, roughness, breathiness, strain = np.clip(prediction, 0.0, 100.0)
     return VoiceQualityPerceptionResult(

@@ -837,7 +837,7 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
 @pytest.mark.parametrize(
     ("reason", "note"),
     [
-        ("incompatible_model", "model needs retraining for the current voice-quality methods"),
+        ("incompatible_model", "model trained on other measurement methods"),
         ("low_signal_quality", "low signal quality"),
         ("insufficient_features", "insufficient features"),
         ("perception_disabled", None),

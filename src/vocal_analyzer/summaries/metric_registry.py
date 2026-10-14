@@ -459,7 +459,7 @@ _REASON_DISPLAY: dict[str, str] = {
     "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
     "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
     "model_not_installed": "not part of the browser version yet",
-    "incompatible_model": "model needs retraining for the current voice-quality methods",
+    "incompatible_model": "model trained on other measurement methods",
 }
 
 

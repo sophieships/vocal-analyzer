@@ -24,6 +24,31 @@ from vocal_analyzer.perception.pvqd_voice_quality import (
 )
 
 FIXTURE = Path("tests/fixtures/perception_analysis_result.json")
+METHOD_2_HARMONICS = {"corrected_h1_h2_db": "2", "h1_a3_db": "2"}
+# What a production analysis (formant ceiling search on) records.
+CURRENT_PIPELINE_METHODS = {
+    "formants.formant_dispersion_hz": "2",
+    "formants.vtl_cm": "2",
+    "formants.f1_median": "3",
+    "formants.f2_median": "3",
+    "formants.f3_median": "3",
+    "corrected_h1_h2_db": "2",
+    "h1_a3_db": "2",
+    "residual_h1_db": "2",
+    "formants.per_vowel.aggregate.f1_median": "4",
+    "formants.per_vowel.aggregate.f2_median": "4",
+    "formants.per_vowel.aggregate.f3_median": "4",
+    "formants.per_vowel.evidence.segment_count": "3",
+    "formants.per_vowel.evidence.vowel_class_count": "3",
+    "formants.per_vowel.evidence.mean_stability": "3",
+}
+
+
+def _result() -> AnalysisResult:
+    """The perception fixture, measured with method 2 of the harmonic corrections."""
+    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result.analysis_method_version = dict(METHOD_2_HARMONICS)
+    return result
 
 
 class _FakeResource:
@@ -64,6 +89,7 @@ def _artifact_payload() -> dict[str, object]:
         "evidence_status": "externally_validated",
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
+        "method_versions": dict(METHOD_2_HARMONICS),
         "uncertainty_mae": 6.5,
         "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
@@ -85,7 +111,7 @@ def test_pvqd_voice_quality_artifact_loads_from_path(tmp_path: Path) -> None:
 
 def test_predict_pvqd_voice_quality_uses_blessed_model_metadata() -> None:
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
 
     prediction = predict_pvqd_voice_quality(result, artifact)
 
@@ -97,6 +123,7 @@ def test_predict_pvqd_voice_quality_uses_blessed_model_metadata() -> None:
     assert prediction.uncertainty_mae == 6.5
     assert prediction.model_name == PVQD_VOICE_QUALITY_MODEL_NAME
     assert prediction.model_version == PVQD_VOICE_QUALITY_MODEL_VERSION
+    assert prediction.evidence_status == "externally_validated"
 
 
 def _patch_default_artifact_resource(
@@ -188,7 +215,7 @@ def test_predict_pvqd_voice_quality_refuses_feature_schema_mismatch() -> None:
     drifted_names[0] = "renamed_feature"
     model_payload["feature_names"] = drifted_names
     artifact = PVQDVoiceQualityArtifact.from_dict(payload)
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
 
     assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == (
@@ -202,7 +229,7 @@ def test_predict_pvqd_voice_quality_clips_to_cape_v_scale() -> None:
     assert isinstance(model_payload, dict)
     model_payload["intercepts"] = [-10.0, 20.0, 110.0, 40.0]
     artifact = PVQDVoiceQualityArtifact.from_dict(payload)
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
 
     prediction = predict_pvqd_voice_quality(result, artifact)
 
@@ -216,7 +243,7 @@ def test_pvqd_refuses_unusable_features(monkeypatch, missing):
     from vocal_analyzer.perception.features import FeatureVector
 
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     values = tuple(
         float("nan") if missing == "all" or name in pvqd_module.CRITICAL_FEATURE_NAMES else 1.0
         for name in FEATURE_NAMES
@@ -235,7 +262,7 @@ def test_pvqd_refuses_low_signal_quality(condition):
     from vocal_analyzer.models.results import MetricEvidence
 
     artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     if condition == "snr":
         result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
     elif condition == "duration":
@@ -255,7 +282,7 @@ def test_low_snr_refusal_shows_reason_in_perception_row():
 
     from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     result.audio_info = replace(result.audio_info, estimated_snr_db=10.0)
     result.voice_quality_perception = predict_pvqd_voice_quality(
         result, PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
@@ -267,7 +294,7 @@ def test_low_snr_refusal_shows_reason_in_perception_row():
 
 
 def test_pvqd_missing_artifact_has_distinct_reason(monkeypatch):
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     monkeypatch.setattr(pvqd_module, "load_pvqd_voice_quality_artifact", lambda: None)
     assert predict_pvqd_voice_quality(result) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == (
@@ -283,7 +310,7 @@ def test_pvqd_partial_coverage_downgrades_evidence():
         metric_display_to_dict,
     )
 
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     result.voice_quality = replace(result.voice_quality, alpha_ratio_db=None)
     result.voice_quality_perception = predict_pvqd_voice_quality(
         result, PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
@@ -294,57 +321,54 @@ def test_pvqd_partial_coverage_downgrades_evidence():
     metric = next(m for m in build_metric_displays(result) if m.key == "voice_quality_perception")
     assert metric_display_to_dict(metric)["extras"]["evidence_status"]["tier"] == "experimental"
 
-@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
-def test_artifact_without_declared_methods_refuses_changed_measurement_definition(field):
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
-    result.analysis_method_version = {field: "2"}
-    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
-    assert predict_pvqd_voice_quality(result, artifact) is None
-    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+def test_artifact_without_declared_methods_does_not_load():
+    payload = _artifact_payload()
+    del payload["method_versions"]
+
+    with pytest.raises(ValueError, match="method_versions"):
+        PVQDVoiceQualityArtifact.from_dict(payload)
 
 
-@pytest.mark.parametrize("field", ["corrected_h1_h2_db", "h1_a3_db", "residual_h1_db"])
-def test_shipped_artifact_refuses_method_2_harmonic_measurement(field):
+def test_shipped_artifact_predicts_for_current_pipeline_result():
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
-    result.analysis_method_version = {field: "2"}
+    result = _result()
+    result.analysis_method_version = dict(CURRENT_PIPELINE_METHODS)
+
+    prediction = predict_pvqd_voice_quality(result, artifact)
+
+    assert prediction is not None
+    assert prediction.model_version == "pvqd-perception-v2"
+    assert "voice_quality_perception" not in result.metric_evidence
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "corrected_h1_h2_db",
+        "h1_a3_db",
+        "formants.per_vowel.aggregate.f1_median",
+        # Version 1 here means the formant ceiling search was off.
+        "formants.formant_dispersion_hz",
+    ],
+)
+def test_shipped_artifact_refuses_other_measurement_method(field):
+    _load_default_pvqd_voice_quality_artifact.cache_clear()
+    artifact = load_pvqd_voice_quality_artifact()
+    result = _result()
+    result.analysis_method_version = {**CURRENT_PIPELINE_METHODS, field: "1"}
 
     assert artifact is not None
     assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
-def _method_2_artifact() -> PVQDVoiceQualityArtifact:
-    payload = _artifact_payload()
-    payload["method_versions"] = {
-        "corrected_h1_h2_db": "2",
-        "h1_a3_db": "2",
-        "residual_h1_db": "2",
-    }
-    return PVQDVoiceQualityArtifact.from_dict(payload)
-
-
-def test_artifact_declaring_method_2_predicts_for_method_2_result():
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
-    result.analysis_method_version = {
-        "corrected_h1_h2_db": "2",
-        "h1_a3_db": "2",
-        "residual_h1_db": "2",
-    }
-
-    prediction = predict_pvqd_voice_quality(result, _method_2_artifact())
-
-    assert prediction is not None
-    assert prediction.severity == 10.0
-    assert "voice_quality_perception" not in result.metric_evidence
-
-
 def test_artifact_declaring_method_2_refuses_method_1_result():
-    result = AnalysisResult.from_dict(json.loads(FIXTURE.read_text()))
+    result = _result()
     result.analysis_method_version = "1"
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
-    assert predict_pvqd_voice_quality(result, _method_2_artifact()) is None
+    assert predict_pvqd_voice_quality(result, artifact) is None
     assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
 
 
