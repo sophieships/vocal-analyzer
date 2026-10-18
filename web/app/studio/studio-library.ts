@@ -74,7 +74,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
           text: name,
           attrs: { title: session.filename || "" },
         }),
-        el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: meta.join(" · ") }),
+        el("span", { class: "mono text-xs text-fog2 block mt-0.5", text: meta.join(" · ") }),
       ],
     });
     // Delete lives beside the select target, not inside it (buttons cannot

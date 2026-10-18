@@ -528,6 +528,45 @@
     width: 110px;
     flex-shrink: 0;
   }
+  /* The close, play and speed buttons and their gaps take about 9.5rem of
+     the player bar. Below 14rem across (a 375px phone from ~140% text) that
+     leaves no room for the clock and the scrubber, so they take a row of
+     their own under the buttons, and the clock is as wide as its text. The
+     two-row bar is too tall to dock under the rail and the status region:
+     together they would cover the middle of a phone screen, so it scrolls
+     with the report. */
+  @container studio-main (max-width: 14rem) {
+    .player-bar {
+      position: static;
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+    .player-bar .studio-scrub {
+      order: 1;
+      flex-basis: 100%;
+    }
+    .player-bar .time-display {
+      width: auto;
+    }
+    /* A row label alone is about 10rem across, so the sketch table's three
+       columns do not fit: each row label takes a line of its own above its
+       take and target values. */
+    .sketch-table,
+    .sketch-table thead,
+    .sketch-table tbody {
+      display: block;
+    }
+    .sketch-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sketch-table th[scope="row"] {
+      grid-column: 1 / -1;
+    }
+    .sketch-table thead td:empty {
+      display: none;
+    }
+  }
 
   /* — transport scrubber (Studio) — */
   .scrub {
@@ -604,6 +643,22 @@
     font-size: 0.72rem;
     color: var(--chalk);
     white-space: nowrap;
+  }
+  /* The band names under the spectrum, at its two ends and its middle.
+     Under 14rem across (a 375px phone from ~140% text) the three do not fit
+     one row, so the middle one takes a centred row of its own below the
+     two ends. */
+  .spec-labels {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  @container studio-main (max-width: 14rem) {
+    .spec-labels > :nth-child(2) {
+      order: 1;
+      flex-basis: 100%;
+      text-align: center;
+    }
   }
 
   /* — metric "patch bay": bordered grid of readouts (scorelines, not cards) — */
@@ -1687,18 +1742,29 @@
     opacity: 1;
   }
   .dashboard-main {
+    container: studio-main / inline-size;
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
   .main-content {
     display: grid;
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the column is as wide as the page, not as its widest
+       chart or bay, which at large text sizes is wider than a phone. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
     width: 100%;
     max-width: 1280px;
     margin: 0 auto;
     padding: 1.5rem;
+  }
+  /* When the player bar wraps (see .player-bar above), the metric bays and
+     vowel charts keep only the page's own gutter, as the report's blocks
+     above them do. */
+  @container studio-main (max-width: 14rem) {
+    .main-content {
+      padding-inline: 0;
+    }
   }
   /* The detail pane's empty state, which is the upload intro. */
   .empty-state {
@@ -1728,13 +1794,30 @@
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     gap: 3rem;
   }
+  /* The verdict's headline numbers: two columns on a phone, three from the
+     sm breakpoint, and one when the page is under 14rem across (a 375px
+     phone from ~140% text), where a label such as "Expressiveness" is wider
+     than half the page. */
+  .key-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 40rem) {
+    .key-numbers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container studio-main (max-width: 14rem) {
+    .key-numbers {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   .studio-verdict-copy {
     padding-right: 3rem;
     border-right: 1px solid var(--line);
   }
   @media (max-width: 900px) {
     .studio-verdict {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 2rem;
     }
     .studio-verdict-copy {
@@ -1775,6 +1858,7 @@
   }
   .transcript-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
@@ -1978,6 +2062,8 @@
   /* — phrase-consistency chips over the transcript (studio/phrase-consistency.ts) — */
   .pc-chip {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     align-items: center;
     gap: 0.5rem;
     padding: 0.3rem 0.6rem;
@@ -2005,6 +2091,13 @@
   }
   .pc-chip-dip {
     color: var(--amber-ink);
+  }
+  /* Under 14rem across a chip's text wraps onto several lines, which a pill
+     shape would cut into. */
+  @container studio-main (max-width: 14rem) {
+    .pc-chip {
+      border-radius: 0.75rem;
+    }
   }
   .reset-link {
     font-size: 0.72rem;

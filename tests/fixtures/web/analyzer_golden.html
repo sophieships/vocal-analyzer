@@ -63,24 +63,24 @@
                 .
                 Pitch is tracking well; resonance is the lever with the most headroom.
               </p>
-              <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mt-6 max-w-md">
+              <div class="key-numbers grid gap-x-4 gap-y-4 mt-6 max-w-md">
                 <div>
                   <div class="kicker">Median pitch</div>
-                  <div class="mt-1.5 mono text-xl font-600">
+                  <div class="mt-1.5 mono text-xl font-600 flex flex-wrap items-baseline gap-x-1">
                     182
-                    <span class="text-xs text-fog2 ml-1">Hz</span>
+                    <span class="text-xs text-fog2">Hz</span>
                   </div>
                 </div>
                 <div>
                   <div class="kicker">Resonance · formant disp.</div>
-                  <div class="mt-1.5 mono text-xl font-600">
+                  <div class="mt-1.5 mono text-xl font-600 flex flex-wrap items-baseline gap-x-1">
                     1078
-                    <span class="text-xs text-fog2 ml-1">Hz</span>
+                    <span class="text-xs text-fog2">Hz</span>
                   </div>
                 </div>
                 <div>
                   <div class="kicker">Expressiveness</div>
-                  <div class="mt-1.5 mono text-xl font-600">—</div>
+                  <div class="mt-1.5 mono text-xl font-600 flex flex-wrap items-baseline gap-x-1">—</div>
                 </div>
               </div>
               <div class="mt-6 max-w-md" data-block="recording_quality">
@@ -91,7 +91,7 @@
               </div>
             </div>
             <div>
-              <div class="flex items-center justify-between mb-7 gap-3">
+              <div class="flex flex-wrap items-center justify-between mb-7 gap-3">
                 <span class="text-fog2 text-xs font-600 tracking-wide uppercase">Perception spectrum</span>
                 <button aria-checked="true" aria-label="Gender coding on this page" class="mini-toggle" role="switch" title="Gender coding overlays masculine / androgynous / feminine reference ranges. Click to turn it off for this page; the global default lives in Settings." type="button">
                   <span class="dotx"></span>
@@ -111,7 +111,7 @@
                     <div class="spec-mark" style="left:56.00000000000001%"></div>
                     <div class="spec-cap" style="left:56.00000000000001%">182.4 Hz</div>
                   </div>
-                  <div class="flex justify-between text-[.6rem] text-fog2 mt-2">
+                  <div class="spec-labels text-[.6rem] text-fog2 mt-2">
                     <span>masculine</span>
                     <span>androgynous</span>
                     <span>feminine</span>
@@ -129,7 +129,7 @@
                     <div class="spec-mark" style="left:55.60000000000001%"></div>
                     <div class="spec-cap" style="left:55.60000000000001%">1078.0 Hz</div>
                   </div>
-                  <div class="flex justify-between text-[.6rem] text-fog2 mt-2">
+                  <div class="spec-labels text-[.6rem] text-fog2 mt-2">
                     <span>masculine</span>
                     <span>androgynous</span>
                     <span>feminine</span>
@@ -149,7 +149,7 @@
             <p class="text-xs mt-2 text-fog2">Pitch &amp; resonance (formant dispersion) over the recording · shaded bands = your targets</p>
           </div>
           <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-3 text-[.62rem] text-fog2">
+            <div class="flex flex-wrap items-center gap-3 text-[.62rem] text-fog2">
               <span class="flex items-center gap-1.5">
                 <span class="w-2.5 h-0.5 rounded" style="background:var(--amber-ink);display:inline-block"></span>
                 Pitch
