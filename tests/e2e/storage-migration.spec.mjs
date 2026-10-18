@@ -50,9 +50,6 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   // A backup accepts a session only with an audio media type, which the upgrade gives every
   // version-1 row; importing it elsewhere restores both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
-  // Settings shows the storage use, and with it the persistence controls above the backup
-  // buttons, once it has read the store.
-  await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
   const downloaded = page.waitForEvent('download');
   // The page scrolls smoothly (`scroll-behavior: smooth`), so a click would race the animated
   // scroll that brings the button into view: in Firefox the button can move between mouse down and

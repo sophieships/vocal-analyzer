@@ -424,7 +424,14 @@ function buildDeviceSections(main: HTMLElement) {
   deviceUi.usage = el("p", { class: "text-sm", text: "Checking storage use…" });
   deviceUi.persistence = el("p", { class: "set-help", attrs: { role: "status" } });
   deviceUi.persistBtn = button("Keep storage persistent", requestPersistence);
-  deviceUi.persistBtn.hidden = true;
+  deviceUi.persistBtn.style.visibility = "hidden";
+  // The Storage use row is as tall from the start as once the store has answered, so the
+  // Backup buttons below it stay where a reader first sees them.
+  const usageSizes = [
+    DL.usageText({ usage: null, quota: null, persistence: "unavailable" }),
+    DL.usageText({ usage: 888e6, quota: 888e9, persistence: "unavailable" }),
+  ];
+  const persistenceSizes = (["persistent", "best-effort", "denied", "unavailable"] as const).map(DL.persistenceText);
   deviceUi.backupStatus = el("p", { class: "set-help", attrs: { role: "status" } });
   deviceUi.importInput = el("input", { attrs: { type: "file", accept: ".vab", hidden: true, "aria-label": "Backup file" },
     on: { change: function () { if (this.files && this.files[0]) importBackup(this.files[0]); } } });
@@ -447,7 +454,8 @@ function buildDeviceSections(main: HTMLElement) {
       "Recordings, analysis results and downloaded packages are stored in this browser, not on a server. "
       + "Unless storage is persistent, the browser can delete them when the device runs low on space.",
       el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem",
-        children: [deviceUi.usage, deviceUi.persistence, deviceUi.persistBtn] })),
+        children: [reserveSpace(deviceUi.usage, "text-sm", usageSizes),
+          reserveSpace(deviceUi.persistence, "set-help", persistenceSizes), deviceUi.persistBtn] })),
     settingRow("Backup",
       "Export saves every recording with its audio and results, your preferences and your practice records in one .vab file. "
       + "Import adds the recordings from a backup that are not on this device; it never replaces data saved here.",
@@ -612,7 +620,8 @@ function loadDevice() {
 function showUsage(usage: Awaited<ReturnType<DeviceOperations["usage"]>>) {
   deviceUi.usage.textContent = DL.usageText(usage);
   deviceUi.persistence.textContent = DL.persistenceText(usage.persistence);
-  deviceUi.persistBtn.hidden = usage.persistence === "persistent" || usage.persistence === "unavailable";
+  deviceUi.persistBtn.style.visibility =
+    usage.persistence === "persistent" || usage.persistence === "unavailable" ? "hidden" : "";
 }
 
 function refreshUsage() {
@@ -744,6 +753,14 @@ function renderPackages() {
     if (call !== latestPackagesRender) return;
     deviceUi.packages.textContent = "Installed packages could not be listed: " + errorMessage(err);
   });
+}
+
+// Puts `text` in a box as large as the longest of `sizes` at the current width and text size.
+function reserveSpace(text: HTMLElement, textClass: string, sizes: string[]) {
+  return el("div", { class: "text-reserve", children: [
+    ...sizes.map(size => el("div", { class: textClass, attrs: { "data-size": size, "aria-hidden": "true" } })),
+    text,
+  ] });
 }
 
 function settingRow(label: string, help: string, control: HTMLElement) {

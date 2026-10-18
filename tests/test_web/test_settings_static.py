@@ -173,7 +173,7 @@ async function driveDevice(window, scenario, device, log) {
   persistBtn.click();
   await settle();
   out.persistence = storageRow.querySelector('p[role=status]').textContent;
-  out.persistButtonHidden = persistBtn.hidden;
+  out.persistButtonHidden = persistBtn.style.visibility === 'hidden';
 
   button(doc, 'Export backup').click();
   await settle();

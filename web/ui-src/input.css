@@ -1084,6 +1084,21 @@
     max-width: 34rem;
     line-height: 1.45;
   }
+  /* Text that fills in later, in a box as large as the longest text it can show: the text and
+     an invisible copy of each candidate (data-size) share one grid cell. */
+  .text-reserve {
+    display: grid;
+  }
+  .text-reserve > * {
+    grid-area: 1 / 1;
+  }
+  .text-reserve > :not([data-size]) {
+    justify-self: end;
+  }
+  .text-reserve > [data-size]::before {
+    content: attr(data-size);
+    visibility: hidden;
+  }
   .num {
     appearance: none;
     width: 5.4rem;
