@@ -75,7 +75,7 @@ function build(): View {
       }),
       reason,
       audio,
-      el('table', { class: 'w-full mt-4 text-xs border-collapse', children: [
+      el('table', { class: 'sketch-table w-full mt-4 text-xs border-collapse', children: [
         el('thead', { class: 'text-fog2', children: [el('tr', { children: [
           el('td'), heading('This take'), heading('Target'),
         ] })] }),

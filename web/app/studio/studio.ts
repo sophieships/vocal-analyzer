@@ -77,11 +77,11 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
       if (r.value != null) vu = { value: r.value.toFixed(r.digits), unit: r.unit };
     }
     var valueRow = el("div", {
-      class: "mt-1.5 mono text-xl font-600",
+      class: "mt-1.5 mono text-xl font-600 flex flex-wrap items-baseline gap-x-1",
       text: vu && vu.value !== "" ? vu.value : "—",
     });
     if (vu && vu.unit) {
-      valueRow.appendChild(el("span", { class: "text-xs text-fog2 ml-1", text: vu.unit }));
+      valueRow.appendChild(el("span", { class: "text-xs text-fog2", text: vu.unit }));
     }
     return el("div", { children: [
       el("div", { class: "kicker", text: label }),
@@ -117,7 +117,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
           el("span", { class: "mono", text: metric ? metric.formatted_value : "—" }),
         ] }),
         wrap,
-        el("div", { class: "flex justify-between text-[.6rem] text-fog2 mt-2", children: [
+        el("div", { class: "spec-labels text-[.6rem] text-fog2 mt-2", children: [
           el("span", { text: "masculine" }),
           el("span", { text: "androgynous" }),
           el("span", { text: "feminine" }),
@@ -238,11 +238,11 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
           el("div", { class: "studio-verdict-copy", children: [
             verdictHeadline(metrics, result.targets, result.band_edge_tolerances),
             verdictSubline(metrics, result.targets, result.band_edge_tolerances),
-            el("div", { class: "grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
+            el("div", { class: "key-numbers grid gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
             qualityNote,
           ] }),
           el("div", { children: [
-            el("div", { class: "flex items-center justify-between mb-7 gap-3", children: [
+            el("div", { class: "flex flex-wrap items-center justify-between mb-7 gap-3", children: [
               el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: "Perception spectrum" }),
               pill,
             ] }),
