@@ -1257,6 +1257,36 @@
     text-shadow: 0 0 8px color-mix(in srgb, var(--fog) 60%, transparent);
     background-color: color-mix(in srgb, var(--fog) 12%, transparent);
   }
+  /* — Undo bar (pending-deletes.ts): one bar for the page, shown for the
+     8 s a delete waits before it is sent. It sits above the views and below
+     the drop overlay, inside a 16px gutter on a phone. — */
+  .undo-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    z-index: 55;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    transform: translateX(-50%);
+    padding: 0.6rem 0.75rem 0.6rem 1.1rem;
+    border: 1px solid var(--line-2);
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--chalk);
+    font-size: 0.86rem;
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--ink) 60%, transparent);
+  }
+  .undo-bar[hidden] {
+    display: none;
+  }
+  .undo-bar-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   /* — Studio status region (studio/status-region.ts): docks under the header so
      progress, errors and Cancel stay on screen while the page scrolls — */
   .studio-status {
