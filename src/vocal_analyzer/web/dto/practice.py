@@ -2,15 +2,77 @@
 
 from __future__ import annotations
 
-from pydantic import ConfigDict, Field, model_validator
+from typing import Any
 
+from pydantic import ConfigDict, Field, StrictBool, model_validator
+
+from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.web.dto._base import BaseDTO
-from vocal_analyzer.web.practice_records import PracticeRecord
+from vocal_analyzer.web.dto.take_context import TakeContextView
+from vocal_analyzer.web.practice_records import PracticeRecord, check_practice_details
 
 _TARGET_BAND_FIELDS = ("target_low", "target_high", "percent_in_target")
 
 
-class PracticeRecordView(BaseDTO):
+_CHAIN_TYPES = {"chain_vowel": "string", "chain_index": "integer", "chain_step": "integer"}
+_DETAILS_SCHEMA: dict[str, Any] = {
+    "allOf": [
+        {
+            "anyOf": [
+                {
+                    "properties": {key: {"type": kind} for key, kind in _CHAIN_TYPES.items()},
+                    "required": list(_CHAIN_TYPES),
+                },
+                {"properties": {key: {"type": "null"} for key in _CHAIN_TYPES}},
+            ]
+        },
+        *(
+            {
+                "if": {"properties": {key: {"type": "number"}}, "required": [key]},
+                "then": {
+                    "properties": {"error_unit": {"enum": ["cents", "hz"]}},
+                    "required": ["error_unit"],
+                },
+            }
+            for key in ("median_offset", "offset_iqr")
+        ),
+    ]
+}
+
+
+class SegmentScoreView(BaseDTO):
+    model_config = ConfigDict(allow_inf_nan=False)
+    segment_id: str = Field(min_length=1, max_length=32)
+    percent_within: float | None = Field(ge=0, le=100)
+    median_offset: float | None
+    offset_iqr: float | None = Field(ge=0)
+    scored_seconds: float = Field(ge=0)
+    goal_dwell_s: float | None = Field(ge=0)
+    error_unit: ErrorUnit
+    eligible: StrictBool
+    reason: str | None
+
+
+class PracticeRecordDetails(BaseDTO):
+    model_config = ConfigDict(allow_inf_nan=False, json_schema_extra=_DETAILS_SCHEMA)
+    error_unit: ErrorUnit | None = None
+    median_offset: float | None = None
+    offset_iqr: float | None = Field(default=None, ge=0)
+    scored_seconds: float | None = Field(default=None, ge=0)
+    segment_scores: tuple[SegmentScoreView, ...] | None = Field(default=None, max_length=8)
+    phrase_text: str | None = Field(default=None, max_length=500)
+    chain_vowel: str | None = Field(default=None, min_length=1, max_length=16)
+    chain_index: int | None = Field(default=None, ge=1, strict=True)
+    chain_step: int | None = Field(default=None, ge=1, le=5, strict=True)
+    context: TakeContextView | None = None
+
+    @model_validator(mode="after")
+    def _check_details(self) -> PracticeRecordDetails:
+        check_practice_details(self.model_dump())
+        return self
+
+
+class PracticeRecordView(PracticeRecordDetails):
     id: str
     timestamp: str
     duration_seconds: float
@@ -32,34 +94,14 @@ class PracticeRecordView(BaseDTO):
 
     @classmethod
     def from_domain(cls, record: PracticeRecord) -> PracticeRecordView:
-        return cls(
-            id=record.id,
-            timestamp=record.timestamp,
-            duration_seconds=record.duration_seconds,
-            percent_in_target=record.percent_in_target,
-            exercise=record.exercise,
-            exercise_id=record.exercise_id,
-            exercise_adherence=record.exercise_adherence,
-            dispersion_estimator=record.dispersion_estimator,
-            retention_dropped_count=record.retention_dropped_count,
-
-            median_pitch_hz=record.median_pitch_hz,
-            median_dispersion_hz=record.median_dispersion_hz,
-            target_low=record.target_low,
-            target_high=record.target_high,
-            session_id=record.session_id,
-            self_rating=record.self_rating,
-            feedback_mode=record.feedback_mode,
-            stage_kind=record.stage_kind,
-            plan_id=record.plan_id,
-        )
+        return cls.model_validate(record.to_dict())
 
 
 class PracticeRecordList(BaseDTO):
     items: tuple[PracticeRecordView, ...]
 
 
-class PracticeRecordCreate(BaseDTO):
+class PracticeRecordCreate(PracticeRecordDetails):
     """A practice-session summary submitted from the Practice surface.
 
     The server stamps the timestamp; the client supplies the small summary it
@@ -71,13 +113,14 @@ class PracticeRecordCreate(BaseDTO):
     # fields, so target_high > target_low is checked only by the validator.
     model_config = ConfigDict(
         json_schema_extra={
+            **_DETAILS_SCHEMA,
             "anyOf": [
                 {
                     "properties": {field: {"type": "number"} for field in _TARGET_BAND_FIELDS},
                     "required": list(_TARGET_BAND_FIELDS),
                 },
                 {"properties": {field: {"type": "null"} for field in _TARGET_BAND_FIELDS}},
-            ]
+            ],
         }
     )
 

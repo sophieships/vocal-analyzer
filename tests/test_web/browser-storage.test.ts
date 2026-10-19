@@ -1,3 +1,4 @@
+import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
@@ -396,12 +397,13 @@ test('a deleted practice record or speaker reference stays deleted when any back
   source.store.close(); target.store.close(); other.store.close();
 });
 
-async function rewriteArchive(blob: Blob, change: (manifest: any) => void): Promise<Blob> {
+async function rewriteArchive(blob: Blob, change: (manifest: any) => void,
+  encode: (manifest: any) => string = JSON.stringify): Promise<Blob> {
   const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
   const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
   const manifest = JSON.parse(envelope.body);
   change(manifest);
-  const body = JSON.stringify(manifest);
+  const body = encode(manifest);
   const next = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
   const length = new Uint8Array(4);
   new DataView(length.buffer).setUint32(0, next.size, false);
@@ -874,4 +876,59 @@ test('opening file storage reports private-mode and missing write support as sto
   const writable = { createWritable: async () => ({ close: async () => { closed = true; } }) };
   await withDirectory(async () => fakeDirectory(writable), async () => { await openOpfsBlobs(); });
   assert.ok(closed);
+});
+
+for (const {name, fields} of invalidPracticeDetails) test(`practice import rejects ${name} before writes`, async () => {
+  const source = await setup();
+  const target = await setup();
+  await target.store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
+  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
+    manifest.settings.push({key: 'practice-record:invalid', value: {...practiceRecord('invalid'), ...fields}});
+  }, manifest => JSON.stringify(manifest, (_key, value) =>
+    typeof value === 'number' && !Number.isFinite(value) ? 'NONFINITE' : value).replaceAll('"NONFINITE"', '1e999'));
+  await assert.rejects(target.store.importArchive(archive), ApplicationError);
+  const [kept] = await target.store.listPracticeRecords();
+  assert.equal(kept.id, 'kept');
+  assert.equal(kept.duration_seconds, 5);
+  assert.equal((await target.store.listPracticeRecords()).length, 1);
+  source.store.close(); target.store.close();
+});
+
+test('offset units and unknown legacy context survive reopening and export/import', async () => {
+  const {store, options} = await setup();
+  await store.putSetting('practice-record:old', practiceRecord('old'));
+  for (const unit of ['hz', 'cents']) await store.createPracticeRecord(validate('PracticeRecord', {
+    ...practiceRecord(unit), median_offset: 10, error_unit: unit,
+  }));
+  store.close();
+  const reopened = await openBrowserStore(options);
+  const target = await setup();
+  await target.store.importArchive(await reopened.exportArchive());
+  for (const source of [reopened, target.store]) {
+    const rows = await source.listPracticeRecords();
+    assert.deepEqual(rows.map(row => [row.id, row.median_offset, row.error_unit]), [
+      ['cents', 10, 'cents'], ['hz', 10, 'hz'], ['old', null, null],
+    ]);
+    const old = rows[2];
+    assert.equal(old.context, null);
+    assert.equal(old.offset_iqr, null);
+    assert.equal(old.scored_seconds, null);
+    assert.equal(old.segment_scores, null);
+    assert.equal(old.phrase_text, null);
+    assert.equal(old.chain_vowel, null);
+    assert.equal(old.chain_index, null);
+    assert.equal(old.chain_step, null);
+  }
+  reopened.close(); target.store.close();
+});
+
+test('practice writes reject nested nonfinite values without changing stored rows', async () => {
+  const {store} = await setup();
+  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
+  const context = {feedback: {extra: {start_s: NaN}}};
+  await assert.rejects(store.createPracticeRecord({...practiceRecord('invalid'), context} as never),
+    /finite/);
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.duration_seconds]),
+    [['kept', 5]]);
+  store.close();
 });

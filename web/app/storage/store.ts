@@ -5,7 +5,7 @@ import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import { normalizePracticeRecord, isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { holdLock } from '../web-locks';
@@ -368,12 +368,13 @@ export class BrowserStore {
     return result;
   }
   async createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
-    record = structuredClone(validate('PracticeRecord', record));
+    validateJson(record);
+    record = structuredClone(normalizePracticeRecord(validate('PracticeRecord', record)));
     const saved = await transaction(this.database, ['settings'], 'readwrite', async tx => {
       const settings = tx.objectStore('settings');
       const key = `practice-record:${record.id}`;
       const existing = await request(settings.get(key));
-      if (existing) return validate('PracticeRecord', existing);
+      if (existing) return normalizePracticeRecord(existing);
       await request(settings.add(record, key));
       return record;
     });
@@ -387,7 +388,7 @@ export class BrowserStore {
       const records: Contracts['PracticeRecord'][] = [];
       for (const key of keys) {
         if (typeof key === 'string' && key.startsWith('practice-record:')) {
-          records.push(validate('PracticeRecord', await request(settings.get(key))));
+          records.push(normalizePracticeRecord(await request(settings.get(key))));
         }
       }
       return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));

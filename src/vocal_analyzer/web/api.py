@@ -15,6 +15,7 @@ from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     DEFAULT_PROFILE_KEY,
@@ -395,14 +396,17 @@ def _list_practice_records_sync() -> PracticeRecordList:
 
 
 @router.post("/practice-records", response_model=PracticeRecordView, status_code=201)
-async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecordView:
+async def create_practice_record(
+    record: PracticeRecordCreate, response: Response
+) -> PracticeRecordView:
     """Persist a lightweight practice-session summary (server stamps the time).
 
     Kept separate from analysis sessions so it stays out of the continuity
     baseline / benchmarks (decision #10).
     """
+    timestamp = datetime.now(UTC).isoformat()
     try:
-        saved = await asyncio.to_thread(
+        saved, created = await asyncio.to_thread(
             append_practice_record,
             duration_seconds=record.duration_seconds,
             percent_in_target=record.percent_in_target,
@@ -421,7 +425,25 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
             feedback_mode=record.feedback_mode,
             stage_kind=record.stage_kind,
             plan_id=record.plan_id,
-            timestamp=datetime.now(UTC).isoformat(),
+            error_unit=record.error_unit,
+            median_offset=record.median_offset,
+            offset_iqr=record.offset_iqr,
+            scored_seconds=record.scored_seconds,
+            phrase_text=record.phrase_text,
+            chain_vowel=record.chain_vowel,
+            chain_index=record.chain_index,
+            chain_step=record.chain_step,
+            segment_scores=(
+                None
+                if record.segment_scores is None
+                else tuple(row.model_dump() for row in record.segment_scores)
+            ),
+            context=(
+                None
+                if record.context is None
+                else TakeContext.from_dict(record.context.model_dump())
+            ),
+            timestamp=timestamp,
             record_id=record.record_id,
         )
     except ValueError as exc:
@@ -440,6 +462,8 @@ async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecord
                 status=500,
             ),
         ) from exc
+    if not created:
+        response.status_code = 200
     return PracticeRecordView.from_domain(saved)
 
 

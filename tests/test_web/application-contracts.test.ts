@@ -1,3 +1,4 @@
+import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -382,6 +383,10 @@ test('a preferences read that answers after a patch does not replace the patch E
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
 });
 
+for (const {name, fields} of invalidPracticeDetails) test(`practice contract rejects ${name}`, () => {
+  assert.throws(() => validate('PracticeRecordCreate', {duration_seconds: 5, ...fields}), ApplicationError);
+  assert.throws(() => validate('PracticeRecord', {...practiceRecord('invalid'), ...fields}), ApplicationError);
+});
 
 test('realtime contracts reject the malformed segments the Python worker rejects', () => {
   const exercise = defaults.exercises.feminine_reference.items[0];
@@ -407,7 +412,11 @@ test('take context is a standalone contract and rejects nested unknown fields', 
   const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
   assert.doesNotThrow(() => validate('TakeContext', context));
   context.feedback.extra = {start_s: NaN};
-  assert.throws(() => validate('TakeContext', context), ApplicationError);
+  for (const name of ['TakeContext', 'PracticeRecordCreate', 'PracticeRecord'] as const) {
+    const payload = name === 'TakeContext' ? context : name === 'PracticeRecordCreate'
+      ? {duration_seconds: 5, context} : {...practiceRecord('invalid'), context};
+    assert.throws(() => validate(name, payload), ApplicationError);
+  }
 });
 
 

@@ -23,7 +23,10 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
+from vocal_analyzer.exercises.models import ErrorUnit
+from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
 from vocal_analyzer.storage.atomic import (
     atomic_write_text,
@@ -74,8 +77,20 @@ class PracticeRecord:
     feedback_mode: str | None = None
     stage_kind: str | None = None
     plan_id: str | None = None
+    error_unit: ErrorUnit | None = None
+    median_offset: float | None = None
+    offset_iqr: float | None = None
+    scored_seconds: float | None = None
+    segment_scores: tuple[dict[str, Any], ...] | None = None
+    phrase_text: str | None = None
+    chain_vowel: str | None = None
+    chain_index: int | None = None
+    chain_step: int | None = None
+    context: TakeContext | None = None
 
     def __post_init__(self) -> None:
+        json.dumps(self.to_dict(), allow_nan=False)
+        check_practice_details(self.to_dict())
         # The target band is an ordered, all-or-nothing pair — practice-logic.ts
         # assumes low <= high. A persisted record that violates this is corrupt;
         # _coerce catches the ValueError and drops it on load.
@@ -92,16 +107,125 @@ class PracticeRecord:
         return asdict(self)
 
 
+def check_practice_details(data: dict[str, Any]) -> None:
+    """Bounds shared by native writes and API validation."""
+    if data.get("error_unit") not in (None, "hz", "cents"):
+        raise ValueError("error_unit must be hz or cents")
+    for name in ("median_offset", "offset_iqr", "scored_seconds", "goal_dwell_s", "percent_within"):
+        value = data.get(name)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise ValueError(f"{name} must be numeric")
+    for name in ("offset_iqr", "scored_seconds", "goal_dwell_s"):
+        if data.get(name) is not None and data[name] < 0:
+            raise ValueError(f"{name} must be non-negative")
+    if data.get("median_offset") is not None and data.get("error_unit") is None:
+        raise ValueError("median_offset requires error_unit")
+    if data.get("offset_iqr") is not None and data.get("error_unit") is None:
+        raise ValueError("offset_iqr requires error_unit")
+    if data.get("percent_within") is not None and not 0 <= data["percent_within"] <= 100:
+        raise ValueError("percent_within must be between 0 and 100")
+    if "segment_id" in data and (
+        not isinstance(data["segment_id"], str) or not 1 <= len(data["segment_id"]) <= 32
+    ):
+        raise ValueError("segment_id must be 1-32 characters")
+    rows = data.get("segment_scores")
+    if rows is not None:
+        if not isinstance(rows, (list, tuple)) or len(rows) > 8:
+            raise ValueError("segment_scores must have at most 8 rows")
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {
+                "segment_id",
+                "percent_within",
+                "median_offset",
+                "offset_iqr",
+                "scored_seconds",
+                "goal_dwell_s",
+                "error_unit",
+                "eligible",
+                "reason",
+            }:
+                raise ValueError("segment_scores must contain complete score rows")
+            if row["scored_seconds"] is None or row["error_unit"] is None:
+                raise ValueError("segment_scores requires scored_seconds and error_unit")
+            if not isinstance(row["eligible"], bool):
+                raise ValueError("segment_scores eligible must be a boolean")
+            if row["reason"] is not None and not isinstance(row["reason"], str):
+                raise ValueError("segment_scores reason must be a string or null")
+            check_practice_details(row)
+    if data.get("phrase_text") is not None and (
+        not isinstance(data["phrase_text"], str) or len(data["phrase_text"]) > 500
+    ):
+        raise ValueError("phrase_text must be at most 500 characters")
+    chain = [data.get(key) for key in ("chain_vowel", "chain_index", "chain_step")]
+    if any(value is not None for value in chain):
+        if any(value is None for value in chain):
+            raise ValueError("chain_vowel, chain_index and chain_step must be set together")
+        if not isinstance(chain[0], str) or not 1 <= len(chain[0]) <= 16:
+            raise ValueError("chain_vowel must be 1-16 characters")
+        if type(chain[1]) is not int or chain[1] < 1:
+            raise ValueError("chain_index must be a positive integer")
+        if type(chain[2]) is not int or not 1 <= chain[2] <= 5:
+            raise ValueError("chain_step must be an integer between 1 and 5")
+
+
 def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 
 
 def _persist_records(path: Path, records: list[PracticeRecord]) -> None:
     """Crash-safely replace the complete practice-record list."""
-    atomic_write_text(path, json.dumps([record.to_dict() for record in records], indent=2) + "\n")
+    atomic_write_text(
+        path, json.dumps([record.to_dict() for record in records], indent=2, allow_nan=False) + "\n"
+    )
 
 
-def _coerce(record: dict[str, object]) -> PracticeRecord | None:
+def _coerce_details(record: dict[str, Any]) -> dict[str, Any]:
+    details: dict[str, Any] = {}
+    unit = record.get("error_unit")
+    details["error_unit"] = unit if unit in ("hz", "cents") else None
+    value: Any
+    for name in ("median_offset", "offset_iqr", "scored_seconds"):
+        value = opt_float(record.get(name))
+        if value is not None and (
+            (name != "median_offset" and value < 0)
+            or (name != "scored_seconds" and details["error_unit"] is None)
+        ):
+            logger.warning("Nulling invalid %s on practice record %r.", name, record.get("id"))
+            value = None
+        details[name] = value
+    phrase = opt_str(record.get("phrase_text"))
+    details["phrase_text"] = phrase if phrase is None or len(phrase) <= 500 else None
+    chain = {
+        "chain_vowel": opt_str(record.get("chain_vowel")),
+        "chain_index": opt_int(record.get("chain_index")),
+        "chain_step": opt_int(record.get("chain_step")),
+    }
+    try:
+        check_practice_details(chain)
+    except ValueError as exc:
+        logger.warning("Nulling invalid chain on practice record %r (%s).", record.get("id"), exc)
+        chain = dict.fromkeys(chain)
+    details.update(chain)
+    for name in ("context", "segment_scores"):
+        value = record.get(name)
+        try:
+            if value is not None:
+                if name == "context":
+                    value = TakeContext.from_dict(value)
+                else:
+                    json.dumps(value, allow_nan=False)
+                    check_practice_details({name: value})
+                    value = tuple(value)
+        except (TypeError, ValueError) as exc:
+            logger.warning(
+                "Nulling invalid %s on practice record %r (%s).", name, record.get("id"), exc
+            )
+            value = None
+        details[name] = value
+    return details
+
+
+def _coerce(record: dict[str, Any]) -> PracticeRecord | None:
     """Build a record from a raw dict, logging and dropping anything malformed."""
     # The target band is an all-or-nothing pair: if either edge coerces to
     # None (corrupt/non-finite), drop BOTH so one bad edge costs the band —
@@ -131,6 +255,7 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             feedback_mode=opt_str(record.get("feedback_mode")),
             stage_kind=opt_str(record.get("stage_kind")),
             plan_id=opt_str(record.get("plan_id")),
+            **_coerce_details(record),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
@@ -163,6 +288,16 @@ _PAYLOAD_FIELDS = (
     "feedback_mode",
     "stage_kind",
     "plan_id",
+    "error_unit",
+    "median_offset",
+    "offset_iqr",
+    "scored_seconds",
+    "segment_scores",
+    "phrase_text",
+    "chain_vowel",
+    "chain_index",
+    "chain_step",
+    "context",
 )
 
 
@@ -252,11 +387,21 @@ def append_practice_record(
     feedback_mode: str | None = None,
     stage_kind: str | None = None,
     plan_id: str | None = None,
+    error_unit: ErrorUnit | None = None,
+    median_offset: float | None = None,
+    offset_iqr: float | None = None,
+    scored_seconds: float | None = None,
+    segment_scores: tuple[dict[str, Any], ...] | None = None,
+    phrase_text: str | None = None,
+    chain_vowel: str | None = None,
+    chain_index: int | None = None,
+    chain_step: int | None = None,
+    context: TakeContext | None = None,
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
-) -> PracticeRecord:
-    """Append a practice record under a lock, capping the file at MAX_RECORDS.
+) -> tuple[PracticeRecord, bool]:
+    """Return (stored record, created) after an append capped at MAX_RECORDS.
 
     When a non-empty ``record_id`` is supplied and a record with that id already
     exists, the append is a no-op that returns the stored record unchanged. This
@@ -293,6 +438,16 @@ def append_practice_record(
         feedback_mode=feedback_mode,
         stage_kind=stage_kind,
         plan_id=plan_id,
+        error_unit=error_unit,
+        median_offset=median_offset,
+        offset_iqr=offset_iqr,
+        scored_seconds=scored_seconds,
+        segment_scores=segment_scores,
+        phrase_text=phrase_text,
+        chain_vowel=chain_vowel,
+        chain_index=chain_index,
+        chain_step=chain_step,
+        context=context,
     )
     with _locked(records_path):
         existing = _records_from_entries(read_json_list_for_write(records_path), records_path)
@@ -310,7 +465,7 @@ def append_practice_record(
                             "keeping the first write and discarding the new one.",
                             record_id,
                         )
-                    return stored
+                    return stored, False
         dropped = max(0, len(existing) + 1 - MAX_RECORDS)
         if dropped:
             logger.warning(
@@ -320,4 +475,4 @@ def append_practice_record(
         existing.insert(0, record)
         trimmed = existing[:MAX_RECORDS]
         _persist_records(records_path, trimmed)
-    return record
+    return record, True

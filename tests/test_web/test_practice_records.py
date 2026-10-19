@@ -20,7 +20,7 @@ def test_load_missing_returns_empty(tmp_path: Path) -> None:
 
 def test_append_and_load_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
-    rec = append_practice_record(
+    rec, _ = append_practice_record(
         duration_seconds=134.0,
         percent_in_target=68.0,
         exercise="pitch-slides",
@@ -157,29 +157,24 @@ def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
     assert [r.id for r in load_practice_records(path)] == ["good"]
 
 
-def test_practice_record_to_dict_shape() -> None:
-    rec = PracticeRecord(id="x", timestamp="t", duration_seconds=1.0, percent_in_target=2.0)
-    d = rec.to_dict()
-    assert set(d) == {
-        "id",
-        "timestamp",
-        "duration_seconds",
-        "percent_in_target",
-        "exercise",
-        "exercise_id",
-        "exercise_adherence",
-        "dispersion_estimator",
-        "retention_dropped_count",
-        "median_pitch_hz",
-        "median_dispersion_hz",
-        "target_low",
-        "target_high",
-        "session_id",
-        "self_rating",
-        "feedback_mode",
-        "stage_kind",
-        "plan_id",
-    }
+def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
+    path = tmp_path / "records.json"
+    path.write_text('[{"id":"old","timestamp":"t0","duration_seconds":1}]')
+    append_practice_record(
+        path=path,
+        timestamp="t1",
+        record_id="new",
+        duration_seconds=2,
+        percent_in_target=None,
+        error_unit="hz",
+        median_offset=10,
+    )
+    new, old = load_practice_records(path)
+    assert new.median_offset == 10 and new.error_unit == "hz"
+    assert old.error_unit is None and old.median_offset is None and old.offset_iqr is None
+    assert old.scored_seconds is None and old.segment_scores is None and old.phrase_text is None
+    assert old.chain_vowel is None and old.chain_index is None and old.chain_step is None
+    assert old.context is None
 
 
 def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
@@ -373,7 +368,7 @@ def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
     stores percent_in_target=None — an honest "nothing to score against",
     never a fabricated 0%."""
     path = tmp_path / "practice.json"
-    rec = append_practice_record(
+    rec, _ = append_practice_record(
         duration_seconds=90.0,
         percent_in_target=None,
         exercise="free practice",
@@ -430,3 +425,28 @@ def test_shared_record_coercion_logs_invalid_rating(caplog):
     assert opt_int(True) is None
     assert opt_rating(6, field="self_rating") is None
     assert "Nulling out-of-range self_rating 6" in caplog.text
+
+
+def test_oversized_context_anchor_loads_as_null_without_losing_records(tmp_path):
+    path = tmp_path / "practice.json"
+    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+    context["target"]["anchor_hz"] = 10**400
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "corrupt",
+                    "timestamp": "2026-10-19T10:00:00Z",
+                    "duration_seconds": 5,
+                    "context": context,
+                },
+                {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
+            ]
+        )
+    )
+    corrupt, kept = load_practice_records(path)
+    assert corrupt.id == "corrupt"
+    assert corrupt.context is None
+    assert corrupt.duration_seconds == 5
+    assert kept.id == "kept"
+    assert kept.duration_seconds == 7

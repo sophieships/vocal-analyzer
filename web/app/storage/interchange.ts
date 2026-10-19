@@ -2,7 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import type { BrowserStore } from './store';
-import { summaryOf, tombstoneKey, validateProvenance } from './types';
+import { normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -169,7 +169,8 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
       || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith('practice-record:')) {
-      const record = validate('PracticeRecord', item.value);
+      const record = normalizePracticeRecord(validate('PracticeRecord', item.value));
+      item.value = record;
       if (item.key !== `practice-record:${record.id}`) invalid('Practice record identity does not match its storage key.');
     }
   }
