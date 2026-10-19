@@ -35,8 +35,9 @@ STARTED_AT_PATTERN = (
     r"(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
 )
 StartedAt = Annotated[str, StringConstraints(pattern=STARTED_AT_PATTERN)]
-# The practice-record id bound (32 characters) applies to every record reference.
-RecordId = Annotated[str, MinLen(1), MaxLen(32)]
+# Record references share the practice record id bound (64 characters): a UUID made
+# at Start is 36.
+RecordId = Annotated[str, MinLen(1), MaxLen(64)]
 SegmentId = Annotated[str, MinLen(1), MaxLen(32)]
 NonEmpty = Annotated[str, MinLen(1)]
 # Sixteen hex characters: effective_goal_fingerprint and definition_digest.

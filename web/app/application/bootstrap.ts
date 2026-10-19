@@ -9,7 +9,7 @@ if (configuredMode !== 'http' && configuredMode !== 'browser') throw new Error('
 export const applicationMode: 'http' | 'browser' = configuredMode;
 export function installApplication(operations: ApplicationOperations): void { application = operations; }
 const browserContext = applicationMode === 'browser'
-  ? openBrowserContext((file, settings, mode, label) => browserApplication!.finalizeRecording(file, settings, mode, label))
+  ? openBrowserContext((file, settings, mode, label, recordId) => browserApplication!.finalizeRecording(file, settings, mode, label, recordId))
   : null;
 const browserApplication: BrowserApplication | null = browserContext ? createBrowserApplication(browserContext) : null;
 /** Browser-only storage, backup and package operations; null in the native build. */

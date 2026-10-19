@@ -1,0 +1,87 @@
+"""Recovering an analysis job for the same take: reuse, repair and fencing."""
+
+from __future__ import annotations
+
+import pytest
+
+from vocal_analyzer.web import analysis_runtime
+
+
+def test_recovered_upload_preserves_label_identity_and_reuses_job(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *args, **kwargs: calls.append(args[1])
+    )
+    for _ in range(2):
+        response = client.post(
+            "/api/v1/jobs",
+            files={"file": ("take.wav", b"audio", "audio/wav")},
+            data={"record_id": "recovered-take", "label": "Recovered label"},
+        )
+        assert response.status_code == 200
+    store = analysis_runtime._get_job_store()
+    job = store.get(response.json()["job_id"])
+    assert job.input["record_id"] == "recovered-take"
+    assert job.label == "Recovered label"
+    assert len(calls) == 1
+
+
+def test_finalization_retry_repairs_crash_before_audio_copy(client, tmp_path, monkeypatch):
+    source = tmp_path / "take.wav"
+    source.write_bytes(b"durable recording")
+    calls = []
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit", lambda *args, **kwargs: calls.append(args[1])
+    )
+    copy = analysis_runtime.shutil.copy2
+
+    def crash(*args):
+        raise KeyboardInterrupt("crash before audio copy")
+
+    monkeypatch.setattr(analysis_runtime.shutil, "copy2", crash)
+    with pytest.raises(KeyboardInterrupt):
+        analysis_runtime.submit_analysis_job_from_audio(
+            source, filename="take.wav", record_id="crashed"
+        )
+    monkeypatch.setattr(analysis_runtime.shutil, "copy2", copy)
+    job_id = analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="take.wav", record_id="crashed"
+    )
+    store = analysis_runtime._get_job_store()
+    job = store.get(job_id)
+    assert store.resolve_audio_path(job_id, job.audio_path).read_bytes() == b"durable recording"
+    assert len(calls) == 1
+    store.update(job_id, status="error", error={"code": "audio_not_found"})
+    analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="take.wav", record_id="crashed"
+    )
+    assert store.get(job_id).status == "queued"
+    assert len(calls) == 2
+
+
+def test_finalization_repair_fences_original_executor(client, tmp_path, monkeypatch):
+    submissions = []
+    monkeypatch.setattr(
+        analysis_runtime._executor,
+        "submit",
+        lambda *args, **kwargs: submissions.append(kwargs["attempt"]),
+    )
+    source = tmp_path / "source.wav"
+    source.write_bytes(b"retained recording")
+    store = analysis_runtime._get_job_store()
+    job_id = analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="take.wav", record_id="running-repair"
+    )
+    store.resolve_audio_path(job_id, store.get(job_id).audio_path).unlink()
+    analysis_runtime.submit_analysis_job_from_audio(
+        source, filename="take.wav", record_id="running-repair"
+    )
+    assert len(store.list()[0]) == 1
+    assert submissions[0] == 1
+    assert len(submissions) == 2
+    assert analysis_runtime._update_job(job_id, attempt=1, message="obsolete result") is False
+    assert analysis_runtime._update_job(job_id, attempt=submissions[1], message="current result")
+    assert store.get(job_id).message == "current result"
+    assert store.resolve_audio_path(job_id, store.get(job_id).audio_path).read_bytes() == (
+        b"retained recording"
+    )

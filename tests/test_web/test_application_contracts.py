@@ -128,7 +128,7 @@ def test_practice_record_rules_match_shared_cases(case):
     (("target", "anchor_hz"), 10**400),
     (("target", "anchor_hz"), 0),
     (("record_id",), ""),
-    (("record_id",), "r" * 33),
+    (("record_id",), "r" * 65),
     (("exercise", "definition_digest"), "xyz"),
     (("score_method", "tolerance"), -12),
     (("supplied", "chain_vowel"), ""),

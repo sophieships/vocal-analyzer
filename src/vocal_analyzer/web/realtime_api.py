@@ -92,6 +92,7 @@ class _RealtimeConnection:
     # disk, analysis deferred to the Save decision) instead of submitting.
     hold_final_audio: bool = False
     final_label: str | None = None
+    record_id: str | None = None
 
 
 class _RealtimeReceiveTimeoutError(RuntimeError):
@@ -393,6 +394,12 @@ async def _handle_text_message(
         try:
             config = _config_from_start_message(payload)
             settings = _settings_from_start_message(payload)
+            final = payload.get("finalize")
+            record_id = final.get("record_id") if isinstance(final, Mapping) else None
+            if record_id is not None and (
+                not isinstance(record_id, str) or not 1 <= len(record_id) <= 64
+            ):
+                raise ValueError("record_id must be 1-64 characters")
             recorder = PcmRecorder(
                 sample_rate_hz=config.sample_rate_hz,
                 channel_count=config.channel_count,
@@ -410,6 +417,7 @@ async def _handle_text_message(
                 settings=settings,
                 hold_final_audio=hold,
                 final_label=final_label,
+                record_id=record_id,
             )
         except ValidationError as exc:
             await _send_control_error_and_close(
@@ -573,6 +581,7 @@ def _finalize_and_submit(
     *,
     hold: bool = False,
     label: str | None = None,
+    record_id: str | None = None,
 ) -> str:
     wav_path = recorder.finalize_wav()
     return analysis_runtime.submit_analysis_job_from_audio(
@@ -582,6 +591,7 @@ def _finalize_and_submit(
         move_audio=True,
         hold=hold,
         label=label,
+        record_id=record_id,
     )
 
 
@@ -631,6 +641,7 @@ async def _finalize_and_send_stop(
             connection.settings,
             hold=connection.hold_final_audio,
             label=connection.final_label,
+            record_id=connection.record_id,
         )
         connection.final_audio_submitted = True
     except (AudioTooShortError, UnusableAudioError) as exc:

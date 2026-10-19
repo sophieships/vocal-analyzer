@@ -2,6 +2,9 @@ import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
+import { createTakeContext, segmentMachine, copyExposure, comparableContexts, type TakeContext, type SegmentMachine } from './practice/take-context';
+import { createTakeRecovery } from './worker/live-capture';
+import { practiceTakeLog, type TakeWriter } from './storage/takes';
 import { registry, type PracticeSlots } from './practice/registry';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
@@ -19,7 +22,7 @@ import { jobEvents } from './job-events';
 import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import { takeActivity } from './take-activity';
-import type { LayoutBlock } from './application/generated';
+import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './web-locks';
 
 const view = document.getElementById("practice-view")!;
@@ -52,19 +55,6 @@ function svgEl<Tag extends keyof SVGElementTagNameMap>(tag: Tag, attrs: Record<s
   Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
   return n;
 }
-// A stable id minted once per recap so a retried Save (the POST landed but
-// its response was lost) re-sends the SAME id — the server dedupes on it
-// instead of writing a second practice row (#341). crypto.randomUUID is the
-// norm; the timestamp+random fallback covers older/insecure-context browsers.
-// Both stay well under PracticeRecordCreate.record_id's 64-char cap.
-function recordId() {
-  if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-  // Two independent Math.random draws (~80 bits) plus the timestamp so two
-  // recaps minted in the same millisecond on an old browser still differ —
-  // the server's first-write-wins dedupe would otherwise drop the second.
-  var rand = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
-  return "rec-" + Date.now().toString(36) + "-" + rand.slice(0, 16);
-}
 function clock(seconds: number) {
   var s = Math.max(0, Math.round(seconds));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -82,7 +72,9 @@ var state: PracticeState = {
   targetLoadFailed: false,
   targetLoaded: false,
   resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
-  take: null,
+  take: null, takeDefinition: null, takeResonanceTarget: null, takeTargetLoadFailed: false,
+  segmentCursors: new Map(), libraryProfile: null,
+  targets: { targets: {}, target_directions: {} },
   resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
   exercise: "",
   exercisesById: {},
@@ -115,6 +107,13 @@ var state: PracticeState = {
 // DOM handles created in build()
 var ui = {} as PracticeUI;
 var slots: PracticeSlots;
+let takeWriter: TakeWriter | null = null;
+let takePractice: Partial<PracticeRecordCreate2> = {};
+let recapDecision = false;
+let endingFeedback: SP.FeedbackMode | null = null;
+let takeSegmentMachine: SegmentMachine | null = null;
+let takeGeneration = 0;
+let sequenceControls: HTMLElement | undefined;
 let recapAudioArtifact: AudioArtifact | null = null;
 // Resolves to the release of the Web Lock the current recap holds for its held take.
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
@@ -141,22 +140,49 @@ var targetSketch = {
 // is live or its recap pends, the live profile bands otherwise. state.take
 // is cleared only when the take's story fully resolves (clearSessionPanel),
 // so a recap still narrates the bands its samples were scored against.
-function freezeTake() {
-  var armedExercise = state.exercisesById[state.exercise];
-  var exerciseTarget = L.exerciseBand(armedExercise);
-  state.take = {
-    exercise: armedExercise || null,
-    target: armedExercise && armedExercise.metric === "pitch_hz" ? exerciseTarget : state.target,
-    resonanceTarget: armedExercise && armedExercise.metric === "formant_dispersion_hz"
-      ? exerciseTarget : state.resonanceTarget,
-    targetLoadFailed: state.targetLoadFailed,
-  };
+async function freezeTake() {
+  const generation = ++takeGeneration;
+  const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
+  state.takeDefinition = exercise;
+  state.takeResonanceTarget = structuredClone(state.resonanceTarget);
+  state.takeTargetLoadFailed = state.targetLoadFailed;
+  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind()), cursors: state.segmentCursors }, state.sequenceId);
+  takeSegmentMachine = selected.machine;
+  selected.machine?.startTake();
+  if (sequenceControls) sequenceControls.hidden = !selected.machine;
+  const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
+    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null);
+  if (generation !== takeGeneration) return;
+  state.take = context;
+  applyFeedbackMode();
   updateBands();
   renderTargetAside();
 }
 
-function takeBands() {
-  return state.take || { target: state.target, resonanceTarget: state.resonanceTarget };
+function takeBands(): { target: L.Band | null; resonanceTarget: L.Band | null } {
+  if (!state.take) return { target: state.target, resonanceTarget: state.resonanceTarget };
+  const target = state.take.target;
+  const exercise = state.takeDefinition;
+  return {
+    target: exercise?.metric === 'pitch_hz' ? L.exerciseBand(exercise) : target.goal_low_hz !== null && target.goal_high_hz !== null
+      ? { low: target.goal_low_hz, high: target.goal_high_hz, direction: target.goal_direction ?? undefined } : null,
+    resonanceTarget: exercise?.metric === 'formant_dispersion_hz' ? L.exerciseBand(exercise) : state.takeResonanceTarget,
+  };
+}
+
+function persistExposure() {
+  if (!state.take) return;
+  if (takeSegmentMachine) copyExposure(state.take, takeSegmentMachine);
+  if (takeWriter) {
+    void takeWriter.update({ context: state.take }).catch(error => setStatus(errorMessage(error)));
+  }
+  applyFeedbackMode();
+}
+
+function segmentAction(action: 'next' | 'previous' | 'finish') {
+  if (!takeSegmentMachine || !state.client || !state.running) return;
+  takeSegmentMachine[action](state.client.captureClock.now());
+  persistExposure();
 }
 
 // The load-failure provenance for the same scope: while a take is live or
@@ -164,7 +190,7 @@ function takeBands() {
 // couldn't load" vs "you target no band"), not whatever the latest refresh
 // did after the samples were already scored.
 function takeLoadFailed() {
-  return state.take ? state.take.targetLoadFailed : state.targetLoadFailed;
+  return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
 }
 
 // Render the aside's target text from the bands governing scoring right now
@@ -634,7 +660,7 @@ function activeStageKind() {
 function effectiveStageKind() {
   var kind = activeStageKind();
   if (kind) return kind;
-  var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   return exercise && exercise.stage_kind ? exercise.stage_kind : null;
 }
 
@@ -648,11 +674,17 @@ function railLocked() {
 // Drive the fade from the effective mode: sets data-fb on the practice main
 // (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
 // segmented control. Stats keep accruing — only the visuals change.
+function forcedFeedback(): 'blind' | 'guide' | null {
+  const feedback = (state.running || state.starting || state.finishing) && state.take && takeSegmentMachine?.current().feedback;
+  return feedback === 'hidden' ? 'blind' : feedback === 'shown' ? 'guide' : null;
+}
+
 function applyFeedbackMode() {
   if (!ui.main || !SP) return;
-  var effective = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind());
+  var effective = state.finishing && endingFeedback
+    || SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback());
   ui.main.setAttribute("data-fb", effective);
-  var forced = SP.stageForcesBlind(effectiveStageKind());
+  var forced = forcedFeedback() !== null || SP.stageForcesBlind(effectiveStageKind());
   FEEDBACK_CHOICES.forEach(function (choice) {
     var btn = ui.feedbackButtons[choice.key];
     if (!btn) return;
@@ -680,6 +712,7 @@ function applyFeedbackMode() {
 function setFeedbackMode(mode: string) {
   if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
   state.feedbackMode = mode;
+  if (state.running && state.client) { takeSegmentMachine?.setFeedback(SP.resolveFeedbackMode(mode, effectiveStageKind()), state.client.captureClock.now()); persistExposure(); }
   applyFeedbackMode();
   patchSurfaceDisplays(P, { practice: { feedback_mode: mode } }).catch(function (err) {
     console.warn("Practice feedback mode failed to save", err);
@@ -1115,6 +1148,13 @@ function build() {
       ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
     ] });
   view.appendChild(ui.goalChoice);
+  const segments = el('div', { attrs: { 'aria-label': 'Sequence controls' } });
+  for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
+    segments.appendChild(el('button', { text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(action) } }));
+  }
+  segments.hidden = true;
+  slots.transportRow.appendChild(segments);
+  sequenceControls = segments;
   registry.built();
   registry.forEach(module => module.build?.(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode }));
   placeForLayout();
@@ -1213,7 +1253,7 @@ function chooseGoal(profileKey: string) {
 // Keep the rail's exercise block in step with the transport select.
 function updateExerciseInfo() {
   if (!ui.exerciseTitle) return;
-  var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+  var exercise = (state.running || state.starting || state.finishing) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
   ui.exerciseCopy.textContent = exercise
     ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
@@ -1377,7 +1417,7 @@ function exerciseHasContour(exercise: Exercise | null) {
 // the exercise selection changes (manual pick or a stage advance).
 function setupExerciseContour() {
   if (!ui.contourStrip) return;
-  var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   var range = contourMetricRange(exercise);
   const notifyContour = () => registry.forEach(module => module.onContourSetup?.(
     exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state));
@@ -1552,6 +1592,7 @@ function buildRecap() {
 // reveal the numbers. Ignored once the take has been saved (buttons gone).
 function rateTake(n: number) {
   state.selfRating = n;
+  if (takeWriter && state.take) void takeWriter.update({ context: state.take, practice: { ...takePractice, self_rating: n } }).catch(error => setStatus(errorMessage(error)));
   ui.ratingDots.forEach(function (dot, i) { dot.classList.toggle("on", i < n); });
   revealNumbers();
 }
@@ -1599,7 +1640,7 @@ function syncTransport() {
     btn.replaceChild(state.running ? stopIcon() : micIcon(), btn.firstChild as Node);
   }
   var recapPending = !state.running && !!state.lastSummary;
-  btn.disabled = state.running ? state.finishing : state.starting || recapPending || registry.transportLocked(state);
+  btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));
   btn.title = recapPending ? "Save or discard the finished take first" : "";
   btn.classList.toggle("btn-amber", !recapPending);
   btn.classList.toggle("btn-ghost", recapPending);
@@ -1778,7 +1819,12 @@ function clearSessionPanel() {
   // The take's story is over: thaw the scoring bands and redraw the arcs
   // and aside from the live profile pair (they may have moved while the
   // take held its frozen ones). startTake() re-freezes right after this runs.
+  takeGeneration++;
   state.take = null;
+  takeSegmentMachine = null;
+  if (sequenceControls) sequenceControls.hidden = true;
+  state.feedbackMode = savedFeedbackMode(P.get());
+  applyFeedbackMode();
   updateBands();
   renderTargetAside();
   renderTrace(null);
@@ -1837,10 +1883,7 @@ function startTake() {
   // refresh resolving mid-take — activate() fires one on every revisit —
   // must not switch the band under samples already scored against
   // another, and the recap must narrate the take's own load story.
-  freezeTake();
-  setupExerciseContour(); // redraw the target contour and clear the on-contour tally
-  registry.forEach(module => module.onTakeStart?.(state.take, state));
-  showGauges();
+  const freezing = freezeTake();
   ui.savedNote.style.display = "none";
   // Every callback below is identity-guarded: it acts only while THIS
   // client is still state.client. A superseded client's terminals can land
@@ -1851,6 +1894,18 @@ function startTake() {
   // from under it: a hot mic with running=true but state.client null — no
   // Stop, no leave-stop, only a reload. Identity makes staleness
   // structural instead of a timing accident.
+  let writer: TakeWriter | undefined;
+  function cancelStart(message = "Practice take cancelled.") {
+    if (writer) {
+      const abandoned = writer;
+      void abandoned.remove().catch(async error => {
+        await abandoned.close();
+        throw error;
+      }).catch(error => setStatus(errorMessage(error)));
+      if (takeWriter === writer) takeWriter = null;
+    }
+    if (state.client === client) resetTransport(message);
+  }
   var client: RealtimeController;
   client = realtimeClient.create({
     onPacket: handlePacket,
@@ -1878,15 +1933,15 @@ function startTake() {
       if (state.client !== client) return;
       if (state.starting || state.cancelStartup) {
         if (jobId) deleteHeldJob(jobId);
-        resetTransport("Practice take cancelled.");
+        cancelStart();
         return;
       }
-      state.heldJobId = jobId || null; finishSession();
-      if (notice) setStatus(notice + " The take up to that point was kept — save or discard it.");
+      state.heldJobId = jobId || null;
+      void finishSession(notice ? notice + " The take up to that point was kept — save or discard it." : undefined);
     },
     onDiscarded: function () {
       if (state.client !== client) return;
-      if (state.starting || state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
+      if (state.starting || state.cancelStartup) { cancelStart(); return; }
       finishSession();
     },
     // A drop mid-take must not cost the session: the recap is computed
@@ -1897,14 +1952,13 @@ function startTake() {
     // user asked to leave, not a recording that failed.
     // A take whose audio could not be saved arrives as `recording` and is
     // offered for download next to the message.
-    onError: function (msg, recording) {
+    onError: async function (msg, recording) {
       if (state.client !== client) return;
-      if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
-      if (state.running && state.pitchSamples.length) {
-        finishSession();
-        setStatus((msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
+      if (state.cancelStartup) { cancelStart(); return; }
+      if (state.running && (state.pitchSamples.length || client.captureClock.now() > 0)) {
+        await finishSession((msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
       } else {
-        resetTransport(msg || "Microphone error.");
+        cancelStart(msg || "Microphone error.");
       }
       if (recording) ui.status.append(" ", recordingDownloadButton(recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
     },
@@ -1918,15 +1972,24 @@ function startTake() {
     },
   });
   state.client = client;
-  Promise.resolve().then(function () {
+  freezing.then(async function () {
+    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
+    const log = await practiceTakeLog();
+    writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
+      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => setStatus(errorMessage(error)));
+    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
+    takeWriter = writer;
+    setupExerciseContour();
+    registry.forEach(module => module.onTakeStart?.(state.take, state));
+    showGauges();
     return app.getRealtimeConfig();
   }).then(function (config) {
-    if (state.client !== client) return;
-    if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
+    if (state.client !== client || !config) return;
+    if (state.cancelStartup) { cancelStart(); return; }
     // The server wants the full exercise definition object (RealtimeConfig
     // rejects a bare id string), so resolve the selected id through the
     // library map.
-    var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+    var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
     if (exercise) config.exercise = exercise;
     // Practice reads frame pitch, levels, resonance and the exercise score from
     // each packet (handlePacket); the rolling, sibilant and quality estimates
@@ -1939,13 +2002,15 @@ function startTake() {
       label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
     };
     setStatus(startupStatus("Requesting microphone…"));
-    return client.start({ config: config, finalize: finalize });
+    return client.start({ config: config, finalize: finalize, take: takeWriter! });
   }).catch(function (err) {
     // Same identity guard as the callbacks: a superseded startup's late
     // rejection (see the closure comment above) is not ours to act on.
     if (state.client !== client) return;
-    if (state.cancelStartup) { resetTransport("Practice take cancelled."); return; }
-    resetTransport((err && err.message) || "Could not start the microphone.");
+    if (state.cancelStartup) { cancelStart(); return; }
+    const staleDefinition = state.takeDefinition?.schema_version as string;
+    if (staleDefinition === 'exercise-definition-v1') void loadExercises(true, true);
+    cancelStart((err && err.message) || "Could not start the microphone.");
   });
 }
 
@@ -1974,6 +2039,8 @@ function resetTransport(msg: string) {
   state.finishing = false;
   state.cancelStartup = false;
   state.client = null;
+  state.feedbackMode = savedFeedbackMode(P.get());
+  applyFeedbackMode();
   // Drop the live render snapshot so a rAF frame queued before Stop (or a
   // stale one surviving into the next take) can never repaint old data —
   // renderLive's guard then holds by invariant, not timing.
@@ -1989,7 +2056,10 @@ function resetTransport(msg: string) {
   // stays — its cells still narrate the bands the take was scored against
   // — and clearSessionPanel thaws when the decision resolves.
   if (!state.lastSummary) {
+    takeGeneration++;
     state.take = null;
+    state.feedbackMode = savedFeedbackMode(P.get());
+    applyFeedbackMode();
     updateBands();
     renderTargetAside();
   }
@@ -2096,7 +2166,19 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
     // The trace colour tracks the last packet's pitch state (null in silence).
     traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
   };
-  registry.forEach(module => module.onPacket?.(packet.exercise, voiced, frameS, state.take, state));
+  let segmentIndex: number | null = null;
+  if (takeSegmentMachine) {
+    const before = JSON.stringify(takeSegmentMachine.intervals());
+    takeSegmentMachine.onFrame(frame, packet.exercise ?? null, voiced);
+    const interval = takeSegmentMachine.attribute(frame);
+    if (interval) {
+      const sequence = state.takeDefinition!.sequences!.find(sequence => sequence.id === interval.sequence_id)!;
+      segmentIndex = sequence.segments.findIndex(segment => segment.id === interval.segment_id);
+    }
+    if (state.take) copyExposure(state.take, takeSegmentMachine);
+    if (before !== JSON.stringify(takeSegmentMachine.intervals())) persistExposure();
+  }
+  registry.forEach(module => module.onPacket?.(packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex));
   scheduleLiveRender();
 }
 
@@ -2145,7 +2227,14 @@ var scheduleLiveRender = L.createFrameScheduler<void>(
 );
 
 // ── post-Stop summary ────────────────────────────────────────────────────
-function finishSession() {
+async function finishSession(notice = "Stopped.") {
+  endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback()) || "guide";
+  state.finishing = true;
+  state.running = state.starting = false;
+  syncTransport();
+  setStatus("Finishing…");
+  if (takeSegmentMachine && state.client) takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
+  persistExposure();
   registry.forEach(module => module.onTakeEnd?.(state.take, state));
   var endMs = state.stoppedAtMs || Date.now();
   var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
@@ -2153,7 +2242,7 @@ function finishSession() {
   // back null and every banded readout below degrades to the medians. The
   // band is the take's frozen pair (takeBands) — the same one every packet
   // was tallied against — not whatever the profile says by Stop time.
-  var takeExercise = state.take && state.take.exercise;
+  var takeExercise = state.take && state.takeDefinition;
   var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands().target;
   var summary = L.summarize(
     state.pitchSamples,
@@ -2169,7 +2258,7 @@ function finishSession() {
   // whatever the dropdown says by the time Save is clicked. The record's
   // exercise field is a display label (PracticeRecordCreate), so store the
   // human title, not the library id the select carries.
-  var exercise = state.take ? state.take.exercise : (state.exercise ? state.exercisesById[state.exercise] : null);
+  var exercise = state.take ? state.takeDefinition : (state.exercise ? state.exercisesById[state.exercise] : null);
   // Snapshot the guided-session context the take was practiced under, so Save
   // records what was actually done even though resetTransport re-enables the
   // controls (and a stage advance may move on) before Save is clicked.
@@ -2180,14 +2269,7 @@ function finishSession() {
     exerciseTitle: exercise ? exercise.title : null,
     exerciseId: exercise ? exercise.id : null,
     exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
-    // Mint the record id once, here, so every Save attempt for THIS recap
-    // (the first plus any network-blip retry) carries the same id and the
-    // server dedupes them into one row (#341). Minting it in saveSummary
-    // would hand each retry a fresh id and defeat the dedupe.
-    recordId: recordId(),
-    // The held job travels with the recap it belongs to — a connection
-    // drop (no stop round-trip) leaves it null and Save degrades honestly
-    // to a summary-only record.
+    recordId: state.take!.record_id,
     heldJobId: state.heldJobId,
     // The band the take was actually scored against (or null for a
     // band-less take) — the frozen pair from Start, so neither a mid-take
@@ -2201,7 +2283,7 @@ function finishSession() {
     // The mode resolves against the EFFECTIVE stage kind — a manually picked
     // carryover exercise practices blind and must record blind — while the
     // recorded stage_kind stays the machine's (null outside the plan).
-    feedbackMode: SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind()) || "guide",
+    feedbackMode: endingFeedback,
     stageKind: stageKind,
     // Plan attribution rides the stage: a free-practice take is not part of
     // the plan just because a plan exists today (the machine boots free, so
@@ -2209,8 +2291,15 @@ function finishSession() {
     // the contract both fields document.
     planId: stageKind && state.plan ? state.plan.planId : null,
   };
+  takePractice = { ...registry.savePayload(state.take, state.lastSummary), ...summaryPayload(state.lastSummary) };
+  let writeError: unknown;
+  if (takeWriter) {
+    try { await takeWriter.update({ context: state.take!, practice: takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }
+    catch (error) { writeError = error; }
+  }
   state.heldJobId = null;
-  resetTransport("Stopped.");
+  endingFeedback = null;
+  resetTransport(writeError ? errorMessage(writeError) : notice);
   resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
 
   // Listen-back player: point it at the held take's audio, or hide it when
@@ -2276,7 +2365,7 @@ function finishSession() {
   // records) — supportive framing. Three honest branches: a real comparison,
   // a records-fetch failure (must NOT claim "your first" to someone with
   // months of history), and a genuinely empty log.
-  var recentAvg = L.recentPercentAverage(state.practiceRecords, state.lastSummary.exerciseTitle);
+  var recentAvg = L.recentPercentAverage(state.practiceRecords.filter(record => comparableContexts(record.context, state.take)), state.lastSummary.exerciseTitle);
   var delta = L.percentDelta(summary.percentInTarget, recentAvg);
   // Five honest branches: a real comparison; a band-less take because the
   // TARGET LOAD FAILED (never claim "you target no band" behind a fetch
@@ -2346,19 +2435,32 @@ function deleteHeldJob(jobId: string) {
   });
 }
 
-// Discard keeps the active rung: the user discards a take to do it again.
-function discardSummary() {
-  registry.forEach(module => module.onDiscard?.(state.take, state));
-  var held = state.lastSummary && state.lastSummary.heldJobId;
-  state.lastSummary = null;
-  if (held) deleteHeldJob(held);
-  clearSessionPanel(); // a discarded take's numbers must not linger as "this session"
-  showGauges();
+function lockRecapDecision(locked: boolean) {
+  recapDecision = locked;
+  ui.saveBtn.disabled = ui.discardBtn.disabled = ui.tryAgainBtn.disabled = locked;
 }
 
-function retryTake() {
-  discardSummary();
-  start();
+// Discard keeps the active rung: the user discards a take to do it again.
+async function discardSummary() {
+  if (recapDecision || !state.lastSummary) return false;
+  lockRecapDecision(true);
+  try {
+    if (takeWriter) {
+      const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
+      await recovery.discardOwned(takeWriter, state.lastSummary.heldJobId);
+      takeWriter = null;
+    }
+    registry.forEach(module => module.onDiscard?.(state.take, state));
+    state.lastSummary = null;
+    clearSessionPanel();
+    showGauges();
+    return true;
+  } catch (error) { setStatus(errorMessage(error)); return false; }
+  finally { lockRecapDecision(false); }
+}
+
+async function retryTake() {
+  if (await discardSummary()) start();
 }
 
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
@@ -2517,84 +2619,41 @@ function watchSavedAnalysis(jobId: string) {
 
 }
 
+function summaryPayload(s: Recap) {
+  return {
+    duration_seconds: s.duration,
+    target_low: s.summary.percentInTarget !== null ? s.targetLow : null,
+    target_high: s.summary.percentInTarget !== null ? s.targetHigh : null,
+    percent_in_target: s.summary.percentInTarget,
+    exercise: s.exerciseTitle, exercise_id: s.exerciseId, exercise_adherence: s.exerciseAdherence,
+    median_pitch_hz: s.summary.medianPitch, median_dispersion_hz: s.summary.medianDispersion,
+    feedback_mode: s.feedbackMode, stage_kind: s.stageKind, plan_id: s.planId,
+  };
+}
+
 function saveSummary() {
-  if (!state.lastSummary) return;
+  if (recapDecision || !state.lastSummary) return;
   var s = state.lastSummary;
-  // The recap holds ONE decision: while the save is in flight, every button
-  // locks. Discard used to stay clickable, and a click mid-save deleted the
-  // held job out from under the analysis the save had just submitted.
-  ui.saveBtn.disabled = true; // one record per session — no double-submit
-  ui.discardBtn.disabled = true;
-  ui.tryAgainBtn.disabled = true;
+  lockRecapDecision(true);
   ui.saveError.style.display = "none";
-  // Save = run the full analysis on the held take (same pipeline as an
-  // upload), then write the summary record linking to it. The submit
-  // resolves three ways: linked (submitted now, or a retried Save finds it
-  // already queued/analyzing/done), expired (the held take is gone — the
-  // watchdog deletes abandoned holds — degrade to a summary-only record
-  // and say so), or a retryable failure (throw; the recap stays).
-  const ALREADY_SUBMITTED = ["queued", "transcribing", "analyzing", "done"];
-  const submitAnalysis = !s.heldJobId
-    ? Promise.resolve({ linked: false, expired: false })
-    : application.submitHeldJob(s.heldJobId).then(() => ({ linked: true, expired: false }))
-      .catch((error: unknown) => {
-        if (error instanceof ApplicationError) {
-          if (error.status === 404) return { linked: false, expired: true };
-          if (error.status === 409) {
-            const status = error.details?.status;
-            return typeof status === "string" && ALREADY_SUBMITTED.includes(status)
-              ? { linked: true, expired: false }
-              : { linked: false, expired: true };
-          }
-        }
-        throw error;
-      });
-  let outcome: {linked: boolean; expired: boolean};
-  submitAnalysis.then(function (resolved) {
-    outcome = resolved;
-    // The band snapshotted when the take FINISHED (null when none was
-    // targeted) — not whatever Settings says by Save time — and its target-band
-    // score, which is null exactly when there is no band (the server accepts
-    // and stores the absence rather than a fabricated 0%).
-    const band = s.targetLow != null && s.targetHigh != null && s.summary.percentInTarget != null
-      ? {target_low: s.targetLow, target_high: s.targetHigh, percent_in_target: s.summary.percentInTarget}
-      : {target_low: null, target_high: null, percent_in_target: null};
-    return application.createPracticeRecord({
-        ...registry.savePayload(state.take, s),
-        // Stable per recap: a retried Save re-sends this id so the server
-        // no-ops the duplicate instead of writing a second row (#341).
-        record_id: s.recordId,
-        duration_seconds: s.duration,
-        ...band,
-        exercise: s.exerciseTitle,
-        exercise_id: s.exerciseId,
-        exercise_adherence: s.exerciseAdherence,
-        median_pitch_hz: s.summary.medianPitch,
-        median_dispersion_hz: s.summary.medianDispersion,
-        // Guided-session metadata (stage_kind/plan_id null in free practice;
-        // feedback_mode always set — see finishSession's snapshot). The
-        // self-rating is read now — the user set it in the recap before Save.
-        self_rating: state.selfRating,
-        feedback_mode: s.feedbackMode,
-        stage_kind: s.stageKind,
-        plan_id: s.planId,
-        // Never link a session that will not exist — a dangling id renders
-        // as "no session" on Home, which would bury the expiry silently.
-        session_id: outcome.linked ? s.heldJobId : null,
-    } as Contracts["PracticeRecordCreate"]);
-  }).then(function (saved) {
+  (async () => {
+    const log = await practiceTakeLog();
+    const writer = takeWriter!;
+    await writer.update({ context: state.take!, practice: { ...takePractice, self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
+    const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+    return recovery.saveOwned(writer);
+  })().then(function ({ job_id, practice: saved }) {
+    takeWriter = null;
+    s.heldJobId = job_id;
+    if (!saved) throw new Error('The practice record was not saved.');
     registry.forEach(module => module.onSaved?.(saved, state));
     var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
     setStatus("Saved to your practice log." + retentionNote);
     // Hand the bay back to the gauges, ready for the next take, with a
     // quiet confirmation under the transport that says where the save went.
-    ui.savedNoteText.textContent = outcome.linked
-      ? "Saved. " + jobProgressText({ phase: "queued" }) + " "
-      : (outcome.expired
-        ? "Saved the summary — the take's audio had expired, so no full analysis. "
-        : "Saved to your practice log. ");
+    ui.savedNoteText.textContent = "Saved. " + jobProgressText({ phase: "queued" }) + " ";
     ui.retentionNote.textContent = retentionNote;
-    if (outcome.linked && s.heldJobId) watchSavedAnalysis(s.heldJobId);
+    watchSavedAnalysis(s.heldJobId);
     state.lastSummary = null;
     clearSessionPanel(); // the take lives in the log/saved note now, not the panel
     showGauges();
@@ -2603,10 +2662,6 @@ function saveSummary() {
     ui.savedNote.style.display = "";
   }).catch(function (err: unknown) {
     console.error("Practice save failed", err);
-    // A failed save re-opens the whole decision — retry the save or discard.
-    ui.saveBtn.disabled = false;
-    ui.discardBtn.disabled = false;
-    ui.tryAgainBtn.disabled = false;
     // An auth refusal (401/403) is fixable — point at the key field instead
     // of blaming the session content. Other 4xx will fail identically
     // forever — don't tell the user to retry a request the server refused.
@@ -2621,12 +2676,13 @@ function saveSummary() {
           ? "Couldn't save — check the server and try again."
           : "Couldn't save — " + errorMessage(err));
     ui.saveError.style.display = "";
-  });
+  }).finally(() => lockRecapDecision(false));
 }
 
 // ── target bands from the effective profile (the loop) ─────────────────────
 function loadTarget() {
   return application.getTargets().then(function (data) {
+    state.targets = structuredClone(data);
     state.targetLoadFailed = false;
     state.targetLoaded = true;
     var t = data && data.targets && data.targets.pitch;
@@ -2695,6 +2751,7 @@ function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
   exercisesLatest = application.getExercises(function () { return confirmPracticeDownload("practice"); }).then(function (data): Promise<void> | void {
     if (request !== exercisesRequest) return exercisesLatest;
     fullReloadInFlight = false;
+    state.libraryProfile = structuredClone(data.profile);
     state.exercisesLoaded = true;
     state.exercisesById = {};
     while (ui.exerciseSelect.options.length > 1) ui.exerciseSelect.remove(1);
@@ -2705,6 +2762,7 @@ function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
     // A reload keeps the picked exercise when the new list has it, and shows its new cue.
     if (!state.exercisesById[state.exercise]) state.exercise = "";
     ui.exerciseSelect.value = state.exercise;
+    if (state.running || state.starting || state.finishing) return;
     updateExerciseInfo();
     if (keepPlan && state.sessionMachine) { registry.forEach(module => module.onLibraryLoaded?.(data, state)); return; }
     // Build the guided ladder from the server plan (tolerant: a missing or
@@ -2850,7 +2908,7 @@ if (P && P.subscribe) {
   P.subscribe(function (prefs) {
     updateProvenance(); // override edits change the band's provenance line
     // Follow the saved feedback mode (this surface's control, boot, or another tab).
-    state.feedbackMode = savedFeedbackMode(prefs);
+    if (!state.take) state.feedbackMode = savedFeedbackMode(prefs);
     applyFeedbackMode();
     // Follow the resonance display unit (Settings display pref) live: reshape
     // the built gauge/aside readouts without a rebuild when it flips.
@@ -2884,6 +2942,7 @@ export const practiceTestHooks = {
   watchSavedAnalysis: watchSavedAnalysis,
   renderTargetAside: renderTargetAside,
   freezeTake: freezeTake,
+  segmentAction,
   state: state,
   ui: ui,
 };

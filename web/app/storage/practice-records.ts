@@ -8,35 +8,52 @@ import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './interchange';
 import type { BrowserStore } from './store';
-import { normalizePracticeRecord, tombstoneKey } from './types';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord, tombstoneKey } from './types';
 
 /** The client-supplied take, without the id, the stamp, the retention count and the analysis link. */
 function take({ id: _id, timestamp: _timestamp, retention_dropped_count: _dropped, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
   return canonicalDefinition(payload);
 }
 
-/** An honest retry carries the stored take; its analysis link may have expired, but it names no other analysis. */
-function isRetry(stored: Contracts['PracticeRecord'], record: Contracts['PracticeRecord']): boolean {
-  return (record.session_id == null || record.session_id === stored.session_id) && take(stored) === take(record);
+/** An honest retry carries the stored take, whatever analysis it links to. */
+function sameTake(stored: Contracts['PracticeRecord'], record: Contracts['PracticeRecord']): boolean {
+  return take(stored) === take(record);
+}
+
+/** Whether `sessionId` names an analysis made for the stored take, so a retry naming it is honest. */
+async function analysisOf(store: BrowserStore, tx: IDBTransaction, stored: Contracts['PracticeRecord'], sessionId: string): Promise<boolean> {
+  const analysis = await store.findAnalysis(tx, sessionId);
+  return !!analysis && 'job' in analysis && analysis.job.input?.record_id === stored.id;
+}
+
+function conflict(id: string): ApplicationError {
+  return new ApplicationError('PRACTICE_RECORD_CONFLICT', `Practice record ${id} already holds a different take.`, 409);
 }
 
 export async function createPracticeRecord(store: BrowserStore, record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
   validateJson(record);
   record = structuredClone(normalizePracticeRecord(validate('PracticeRecord', record)));
-  const saved = await transaction(store.database, ['settings'], 'readwrite', async tx => {
+  const key = RECORD_KEY_PREFIX.PracticeRecord + record.id;
+  const saved = await transaction(store.database, ['settings', 'jobs', 'sessions'], 'readwrite', async tx => {
     const settings = tx.objectStore('settings');
-    const key = `practice-record:${record.id}`;
     const existing = await request(settings.get(key));
     if (existing) {
       // A retry of a lost save carries the same take; a different take under the same id would vanish.
       const stored = normalizePracticeRecord(existing);
-      if (!isRetry(stored, record)) throw new ApplicationError('PRACTICE_RECORD_CONFLICT', `Practice record ${record.id} already holds a different take.`, 409);
-      return stored;
+      if (!sameTake(stored, record)) throw conflict(record.id);
+      if (record.session_id == null || record.session_id === stored.session_id) return stored;
+      if (!await analysisOf(store, tx, stored, record.session_id)) throw conflict(record.id);
+      // The stored link wins while its analysis exists; a retry repairs only a dead link.
+      if (await store.findAnalysis(tx, stored.session_id)) return stored;
+      // Only the link changes: the stored row keeps every detail as it was written.
+      existing.session_id = record.session_id;
+      await request(settings.put(existing, key));
+      return normalizePracticeRecord(existing);
     }
     await request(settings.add(record, key));
     return record;
   });
-  store.changed({ kind: 'settings', id: `practice-record:${record.id}` });
+  store.changed({ kind: 'settings', id: key });
   return saved;
 }
 

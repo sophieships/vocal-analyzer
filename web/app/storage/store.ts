@@ -94,24 +94,35 @@ export class BrowserStore {
     });
     await this.removeGarbage(ids);
   }
-  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<void> {
+  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<string> {
     job = structuredClone(validate('Job', job));
     const snapshot = validateProvenance(provenance);
     validateJson(snapshot);
     if (!['queued', 'held'].includes(job.status)) throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
     const audioId = await this.stageBlob(audio);
     try {
-      await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
+      const accepted = await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
         if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
         const existing = await jobRows(tx.objectStore('jobs'));
+        const sameTake = job.input?.record_id ? existing.find(row => row.job.input?.record_id === job.input!.record_id) : undefined;
+        if (sameTake) return sameTake.job.id;
         if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
           throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
         }
         await this.publishStaged(tx, [audioId]);
         await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
+        return job.id;
       });
+      if (accepted !== job.id) await this.discardStaged([audioId]);
+      else this.changed({ kind: 'jobs', id: job.id });
+      return accepted;
     } catch (error) { await this.discardStaged([audioId]); throw error; }
-    this.changed({ kind: 'jobs', id: job.id });
+  }
+  async findAnalysis(tx: IDBTransaction, id: string | null | undefined): Promise<StoredJob | StoredSession | undefined> {
+    return id ? await request(tx.objectStore('jobs').get(id)) || await request(tx.objectStore('sessions').get(id)) : undefined;
+  }
+  async hasAnalysis(id: string): Promise<boolean> {
+    return transaction(this.database, ['jobs', 'sessions'], 'readonly', async tx => !!await this.findAnalysis(tx, id));
   }
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);

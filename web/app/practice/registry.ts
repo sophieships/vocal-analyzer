@@ -36,7 +36,7 @@ export interface PracticeModule {
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
   transportLocked?(state: PracticeState): boolean;
   onTakeStart?(ctx: Take, state: PracticeState): void;
-  onPacket?(score: Contracts['RealtimePacket']['exercise'], gated: boolean, frameS: number, ctx: Take, state: PracticeState): void;
+  onPacket?(score: Contracts['RealtimePacket']['exercise'], gated: boolean, frameS: number, ctx: Take, state: PracticeState, frame: Contracts['RealtimePacket']['frame'], segmentIndex: number | null): void;
   onRenderLive?(state: PracticeState): void;
   onTakeEnd?(ctx: Take, state: PracticeState): void;
   recapNodes?(summary: Recap, ctx: Take): { headline?: Node[]; numbers?: Node[]; afterNumbers?: Node[] };

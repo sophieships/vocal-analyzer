@@ -40,7 +40,7 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href} as BrowserRelease;
 }
 
-export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string) => Promise<{job_id: string}>): Promise<BrowserContext & {device: DeviceOperations}> {
+export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string) => Promise<{job_id: string}>): Promise<BrowserContext & {device: DeviceOperations}> {
   const store = await openBrowserStore();
   const takes = await openTakeLog();
   const response = await fetch('/release.json', {cache: 'no-cache'});

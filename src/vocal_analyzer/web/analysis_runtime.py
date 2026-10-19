@@ -13,7 +13,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -44,6 +44,7 @@ from vocal_analyzer.pipeline import (
     analysis_settings_payload,
     run_analysis_pipeline,
 )
+from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import (
@@ -697,6 +698,7 @@ def submit_analysis_job_from_audio(
     move_audio: bool = False,
     hold: bool = False,
     label: str | None = None,
+    record_id: str | None = None,
 ) -> str:
     """Create a durable analysis job from an existing local audio artifact.
 
@@ -710,39 +712,64 @@ def submit_analysis_job_from_audio(
     settings = AnalysisSettings() if settings is None else settings
     plan = _plan_analysis(settings)
 
-    job_id = uuid.uuid4().hex
-    safe_filename = Path(filename).name or "realtime-session.wav"
-    require_audio_suffix(safe_filename)
-    require_audio_suffix(audio_path)
     store = _get_job_store()
-    durable_audio = store.artifact_path(job_id, safe_filename)
-    job = Job.new(
-        id=job_id,
-        input=settings.model_dump(mode="json", exclude_none=True),
-        audio_path=store.stored_audio_path(durable_audio),
-        filename=safe_filename,
-        label=label,
+    job_id = (
+        uuid.uuid5(uuid.NAMESPACE_URL, f"practice-take:{record_id}").hex
+        if record_id else uuid.uuid4().hex
     )
-    if hold:
-        job = job.with_updates(
-            status="held",
-            phase="held",
-            message="Held — waiting for save",
+    with locked_file(store.root / "take-finalization") if record_id else nullcontext():
+        existing = store.get(job_id) if record_id else None
+        if (
+            existing is not None
+            and store.resolve_audio_path(job_id, existing.audio_path) is not None
+            and (existing.error or {}).get("code") != CODE_AUDIO_NOT_FOUND
+        ):
+            return job_id
+        safe_filename = Path(filename).name or "realtime-session.wav"
+        require_audio_suffix(safe_filename)
+        require_audio_suffix(audio_path)
+        durable_audio = store.artifact_path(job_id, safe_filename)
+        job = Job.new(
+            id=job_id,
+            input={
+                **settings.model_dump(mode="json", exclude_none=True),
+                **({"record_id": record_id} if record_id else {}),
+            },
+            audio_path=store.stored_audio_path(durable_audio),
+            filename=safe_filename,
+            label=label,
         )
-    store.create(job)
-    try:
-        if move_audio:
-            shutil.move(str(audio_path), durable_audio)
+        if hold:
+            job = job.with_updates(
+                status="held",
+                phase="held",
+                message="Held — waiting for save",
+            )
+        if existing is None:
+            store.create(job)
         else:
-            shutil.copy2(audio_path, durable_audio)
-    except Exception:
-        store.delete(job_id)
-        raise
+            store.update(
+                job_id, status="error", error={"code": CODE_AUDIO_NOT_FOUND},
+                audio_path=job.audio_path, filename=job.filename, input=job.input, label=job.label,
+            )
+        try:
+            if move_audio:
+                shutil.move(str(audio_path), durable_audio)
+            else:
+                shutil.copy2(audio_path, durable_audio)
+        except Exception:
+            if existing is None:
+                store.delete(job_id)
+            raise
 
-    if hold:
+        if existing is not None:
+            store.update(
+                job_id, status=job.status, phase=job.phase, message=job.message, error=None
+            )
+        if hold:
+            return job_id
+        _submit_analysis(job_id, durable_audio, plan)
         return job_id
-    _submit_analysis(job_id, durable_audio, plan)
-    return job_id
 
 
 atexit.register(shutdown_resources)

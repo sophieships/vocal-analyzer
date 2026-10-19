@@ -1,10 +1,11 @@
 import { ANALYSIS_MAX_SECONDS, durationText } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
-import type { LiveCapture, LiveEvent } from '../application/operations';
+import { practiceRecord, submitPracticeAnalysis } from '../practice/take-context';
+import type { ApplicationOperations, LiveCapture, LiveEvent } from '../application/operations';
 import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
 import { ARCHIVE_LIMITS } from '../storage/interchange';
-import type { TakeLog } from '../storage/takes';
+import type { TakeLog, TakeWriter } from '../storage/takes';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
 import { BYTES_PER_SAMPLE, WAV_HEADER_BYTES, pcm16, recordingFile } from '../application/wav';
 import type { LiveRequest, LiveResponse } from './live-protocol';
@@ -17,11 +18,21 @@ const CONFIG_KEYS = ['schema_version', 'sample_rate_hz', 'channel_count', 'pitch
 const SETTINGS_KEYS = ['pitch_floor', 'pitch_ceiling', 'formant_mode', 'adaptive_pitch',
   'optimize_formant_ceiling', 'model', 'backend', 'goal_profile', 'sibilant_method',
   'alignment_backend', 'alignment_language', 'speaker_similarity_method', 'speaker_reference'] as const;
+export function resolveLiveSettings(start: Contracts['RealtimeStart'], settings: AnalysisSettings = {}): AnalysisSettings {
+  return validateSettings({
+    ...(start.profile !== undefined ? { goal_profile: start.profile } : {}),
+    ...(start.pitch_floor_hz !== undefined ? { pitch_floor: start.pitch_floor_hz } : {}),
+    ...(start.pitch_ceiling_hz !== undefined ? { pitch_ceiling: start.pitch_ceiling_hz } : {}),
+    ...Object.fromEntries(SETTINGS_KEYS.filter(key => start[key] !== undefined).map(key => [key, start[key]])),
+    ...settings,
+  });
+}
+
 export interface BrowserLiveOptions {
   runtime: Pick<BrowserAnalysisRuntime, 'reserveLive'>;
   manifestUrl: string;
   expectedApplicationSha256?: string;
-  finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<{ job_id: string }>;
+  finalize(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<{ job_id: string }>;
   /** Keeps a copy of each take while it is recorded, for recovery after the tab closes. */
   takes?: Pick<TakeLog, 'begin'>;
   /** Called when the worker rejects the runtime package it was asked to load. */
@@ -45,7 +56,7 @@ function errorInfo(error: unknown): ErrorInfo {
 export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
   return {
     startLive(start: Contracts['RealtimeStart'], onEvent: (event: LiveEvent) => void,
-      finalize?: { mode: 'hold'; label?: string }, settings: AnalysisSettings = {}): LiveCapture {
+      finalize?: { mode: 'hold'; label?: string; record_id?: string }, settings: AnalysisSettings = {}): LiveCapture {
       validate('RealtimeStart', start);
       const config = validate('RealtimeConfig', Object.fromEntries(CONFIG_KEYS
         .filter(key => start[key] !== undefined).map(key => [key, start[key]])));
@@ -54,13 +65,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         throw new ApplicationError('CONTRACT_INVALID', 'Browser capture requires mono PCM at its source rate.');
       const sampleRate = config.sample_rate_hz;
       const maxSamples = maxRecordingSamples(sampleRate);
-      const resolvedSettings = validateSettings({
-        ...(start.profile !== undefined ? { goal_profile: start.profile } : {}),
-        ...(start.pitch_floor_hz !== undefined ? { pitch_floor: start.pitch_floor_hz } : {}),
-        ...(start.pitch_ceiling_hz !== undefined ? { pitch_ceiling: start.pitch_ceiling_hz } : {}),
-        ...Object.fromEntries(SETTINGS_KEYS.filter(key => start[key] !== undefined).map(key => [key, start[key]])),
-        ...settings,
-      });
+      const resolvedSettings = resolveLiveSettings(start, settings);
       const id = crypto.randomUUID();
       const reservation = new AbortController();
       let lease: LiveLease | undefined;
@@ -69,10 +74,10 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let sampleCount = 0;
       // A write failure after Stop is not reported: the take in memory is being saved, and a
       // failed save hands it back for download.
-      const log = options.takes?.begin({ sampleRate, maxSamples, settings: resolvedSettings, label: finalize?.label ?? null }, error => {
+      const log = !finalize?.record_id ? options.takes?.begin({ sampleRate, maxSamples, settings: resolvedSettings, label: finalize?.label ?? null }, error => {
         if (state === 'running') interrupt(new ApplicationError('RECORDING_STORAGE_FAILED',
           `The recording could not be written to browser storage. ${errorInfo(error).message}`));
-      });
+      }) : undefined;
       // The log is deleted once the take is saved or nothing of it is kept; otherwise it stays
       // for recovery on the next start.
       function endLog(keep: boolean) {
@@ -140,7 +145,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         }
         const file = recordingFile(chunks, sampleCount, sampleRate, 'realtime-session.wav');
         chunks = [];
-        void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label)
+        void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label, finalize?.record_id)
           .then(result => { endLog(false); if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
           .catch(error => {
             endLog(true);
@@ -254,17 +259,57 @@ export interface TakeRecovery {
   /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
   file(id: string): Promise<File>;
   /** Saves the take through the live save path and queues its analysis, then deletes the log. */
-  save(id: string): Promise<{ job_id: string }>;
+  save(id: string): Promise<RecoveredSave>;
+  saveOwned(writer: TakeWriter): Promise<RecoveredSave>;
+  discardOwned(writer: TakeWriter, jobId?: string | null): Promise<void>;
   discard(id: string): Promise<void>;
 }
 
-export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock'>,
-  finalize: BrowserLiveOptions['finalize']): TakeRecovery {
+interface RecoveredSave { job_id: string; practice?: Contracts['PracticeRecord'] }
+
+export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update'>,
+  finalize: BrowserLiveOptions['finalize'], application?: Pick<ApplicationOperations, 'createPracticeRecord' | 'submitHeldJob' | 'deleteSession' | 'hasAnalysis'>): TakeRecovery {
   async function recording(id: string) {
     const { record, chunks } = await takes.read(id);
     if (!record) return { record, file: new File(chunks, `unsaved-take-${id}.pcm`, { type: 'application/octet-stream' }) };
     const sampleCount = chunks.reduce((total, chunk) => total + chunk.byteLength / BYTES_PER_SAMPLE, 0);
     return { record, sampleCount, file: recordingFile(chunks, sampleCount, record.sampleRate, 'realtime-session.wav') };
+  }
+  async function save(id: string, remove: () => Promise<void>): Promise<RecoveredSave> {
+    const { record, sampleCount, file } = await recording(id);
+    if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
+    const { exercise, ...settings } = record.settings;
+    let jobId = record.jobId;
+    const linked = application && jobId && (await submitPracticeAnalysis(application, jobId)).linked;
+    if (!linked) {
+      if (sampleCount! < record.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
+      jobId = (await finalize(file, settings, 'analyze', record.label ?? undefined, record.context?.record_id)).job_id;
+      await takes.update(id, { jobId });
+    }
+    let practice: Contracts['PracticeRecord'] | undefined;
+    if (record.context) {
+      if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
+      if (!linked && !(await submitPracticeAnalysis(application, jobId!)).linked)
+        throw new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
+      practice = await application.createPracticeRecord(practiceRecord(record.context, sampleCount! / record.sampleRate, {
+        exercise: exercise?.title ?? null, ...record.practice, session_id: jobId!,
+      }));
+      if (!practice.session_id || !await application.hasAnalysis(practice.session_id))
+        throw new ApplicationError('NOT_FOUND', 'The saved practice record has no available analysis. Save again to retry.', 404);
+      jobId = practice.session_id;
+    }
+    await remove();
+    return { job_id: jobId!, practice };
+  }
+  async function discard(id: string, remove: () => Promise<void>, knownJobId?: string | null) {
+    const { record } = await takes.read(id);
+    const jobId = record?.jobId ?? knownJobId;
+    if (jobId) {
+      if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Discard requires analysis storage.');
+      try { await application.deleteSession(jobId); }
+      catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
+    }
+    await remove();
   }
   return {
     async list() {
@@ -274,14 +319,9 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       }));
     },
     async file(id) { return (await recording(id)).file; },
-    save: id => takes.withLock(id, async () => {
-      const { record, sampleCount, file } = await recording(id);
-      if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
-      if (sampleCount! < record.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
-      const accepted = await finalize(file, record.settings, 'analyze', record.label ?? undefined);
-      await takes.remove(id);
-      return accepted;
-    }),
-    discard: id => takes.withLock(id, () => takes.remove(id)),
+    save: id => takes.withLock(id, remove => save(id, remove)),
+    saveOwned: async writer => { await writer.flush(); return save(writer.id, () => writer.remove()); },
+    discard: id => takes.withLock(id, remove => discard(id, remove)),
+    discardOwned: (writer, jobId) => discard(writer.id, () => writer.remove(), jobId),
   };
 }

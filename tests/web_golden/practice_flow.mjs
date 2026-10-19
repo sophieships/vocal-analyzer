@@ -54,7 +54,7 @@ function deferred() {
   return { promise, resolve: resolveIt, reject: rejectIt };
 }
 
-async function drain(rounds = 6) {
+async function drain(rounds = 20) {
   for (let i = 0; i < rounds; i += 1) await new Promise((r) => setImmediate(r));
 }
 
@@ -64,6 +64,7 @@ class FakeClient {
   constructor(callbacks) {
     this.cb = callbacks;
     this.starts = [];
+    this.captureClock = { now: () => 0 };
     this.stops = 0;
     this.startResult = Promise.resolve();
   }
@@ -131,6 +132,8 @@ async function boot(options = {}) {
   const application = M.application;
   const ops = {
     submitHeldJob: (id) => Promise.resolve({ job_id: id }),
+    hasAnalysis: () => Promise.resolve(true),
+    finalizeRecording: () => Promise.resolve({ job_id: "recovered-job" }),
     createPracticeRecord: (body) => Promise.resolve({ ...body, id: body.record_id }),
     deleteSession: () => Promise.resolve(),
     jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
@@ -210,6 +213,7 @@ async function boot(options = {}) {
       return ctx.client;
     },
     async sing(f0s, extra = {}) {
+      ctx.client.starts.at(-1).take.append(new ArrayBuffer(96000));
       for (const f0 of f0s) {
         ctx.client.cb.onPacket(voiced(f0, extra));
       }
@@ -666,7 +670,8 @@ const CASES = {
     for (const [name, spec] of Object.entries(outcomes)) {
       const ctx = await boot({
         ops: {
-          submitHeldJob: () => {
+          submitHeldJob: id => {
+            if (id === "recovered-job") return Promise.resolve({ job_id: id });
             const AE = ctx.M.ApplicationError;
             if (name === "not_found") return Promise.reject(new AE("NOT_FOUND", "gone", 404));
             return Promise.reject(new AE("HTTP", "refused", spec.status, spec.details));
@@ -739,6 +744,7 @@ const CASES = {
     let heldJobId = null;
     let submitHeldJob = null;
     let getJob = null;
+    let hasAnalysis = null;
     let writes = 0;
     const ctx = await boot({
       environment: "browser",
@@ -769,10 +775,12 @@ const CASES = {
         window.structuredClone = nodeClone;
         submitHeldJob = app.submitHeldJob;
         getJob = app.getJob;
+        hasAnalysis = app.hasAnalysis;
         return app;
       },
       ops: {
         submitHeldJob: (id) => submitHeldJob(id),
+        hasAnalysis: (id) => hasAnalysis(id),
         createPracticeRecord: (body) => {
           writes += 1;
           if (writes === 1) {
@@ -899,7 +907,7 @@ const CASES = {
     return { firstRecap, secondRecap: [...held] };
   },
 
-  async discard_delete_failure_is_logged() {
+  async discard_delete_failure() {
     const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
     await ctx.takeToRecap({ jobId: "job-1" });
     await ctx.click(ctx.ui.discardBtn);

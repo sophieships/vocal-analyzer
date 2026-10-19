@@ -4,6 +4,8 @@
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
+import { practiceTakeLog } from './storage/takes';
+import { createTakeRecovery } from './worker/live-capture';
 import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
 import { el, errorMessage, triggerDownload } from './dom-helpers';
 import { clock, dateLabel } from './recordings-format';
@@ -109,13 +111,19 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
   return region;
 }
 
-if (device) {
-  device().then(async operations => {
+async function offerRecovery() {
+  const log = await practiceTakeLog();
+  const takes = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+  const records = await log.list(true);
+  const linked = new Set(records.map(row => row.record?.jobId));
+  const recovered = (await takes.list()).map(take => interruptedTake(take, takes));
+  if (device) {
+    const operations = await device();
     const [interrupted, held] = await Promise.all([operations.takes.list(), operations.heldTakes()]);
-    const region = renderTakeRecovery([
-      ...interrupted.map(take => interruptedTake(take, operations.takes)),
-      ...held.map(heldTake),
-    ]);
-    if (region) document.querySelector("body > header")!.after(region);
-  }).catch(error => console.error("Unsaved recordings could not be checked.", error));
+    recovered.push(...interrupted.map(take => interruptedTake(take, operations.takes)),
+      ...held.filter(take => !linked.has(take.id)).map(heldTake));
+  }
+  const region = renderTakeRecovery(recovered);
+  if (region) document.querySelector('body > header')!.after(region);
 }
+void offerRecovery().catch(error => console.error('Unsaved recordings could not be checked.', error));

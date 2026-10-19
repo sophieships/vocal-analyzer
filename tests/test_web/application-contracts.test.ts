@@ -461,3 +461,14 @@ test('v1 exercise definitions fail each browser boundary before dispatch', () =>
     assert.throws(() => validate(name, config), ApplicationError);
   }
 });
+
+test('native analysis availability accepts completed jobs, reports absence, and propagates read failures', async () => {
+  for (const status of [200, 404, 503]) {
+    const app = createHttpApplication(environment(async () => Response.json(
+      status === 200 ? {id: 'completed', status: 'done'} : {code: 'read_failed', message: 'unavailable'}, {status},
+    )));
+    if (status === 503) await assert.rejects(app.hasAnalysis('completed'), {status: 503});
+    else if (status === 200) assert.equal(await app.hasAnalysis('completed'), true);
+    else assert.equal(await app.hasAnalysis('completed'), false);
+  }
+});

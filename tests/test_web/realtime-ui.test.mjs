@@ -241,3 +241,18 @@ test('permission denial leaves capture idle and a later start can recover', asyn
   await h.start(client); assert.equal(client.getState(), 'running');
   client.discard(); assert.equal(client.getState(), 'idle');
 });
+
+test('injected take writer receives metadata; failed stopped write reports status and preserves the job callback', async () => {
+  const h = await microphone(); const updates = [], statuses = [], stops = [];
+  h.sandbox.__application.getCapabilities = async () => ({analysisMaxSeconds: null});
+  const writer = { id: 'injected-log', append() {}, async flush() {},
+    async update(patch) { updates.push(patch); if (patch.jobId) throw new Error('take storage failed'); } };
+  const client = h.api.create({onStatus: value => statuses.push(value), onStopped: (id, notice) => stops.push([id, notice])});
+  const starting = client.start({take: writer}); await tick(); h.pcm(); await starting;
+  assert.equal(updates[0].sampleRate, 48000);
+  h.event({type: 'stopped', jobId: 'known-job'}); await tick();
+  assert.equal(updates[1].jobId, 'known-job');
+  assert.ok(statuses.includes('take storage failed'));
+  assert.deepEqual(stops, [['known-job', undefined]]);
+  assert.equal(client.getState(), 'idle');
+});

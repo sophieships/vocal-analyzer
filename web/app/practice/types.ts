@@ -2,6 +2,7 @@ import type { Contracts } from '../application/contracts';
 import type * as L from '../practice-logic';
 import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
+import type { TakeContext } from './take-context';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -27,7 +28,10 @@ export interface PracticeState {
   ready: boolean; running: boolean; starting: boolean; cancelStartup: boolean; finishing: boolean;
   client: RealtimeController | null;
   target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean; targetLoaded: boolean;
-  take: {exercise: Exercise | null; target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean} | null;
+  take: TakeContext | null;
+  takeDefinition: Exercise | null; takeResonanceTarget: L.Band | null; takeTargetLoadFailed: boolean;
+  sequenceId?: string; segmentCursors: Map<string, number>;
+  libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
