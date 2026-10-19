@@ -24,7 +24,7 @@ import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
 import {startAnalysisWithinCap} from '../application/audio-length';
-import {retryFailedJob} from '../upload-queue';
+import {retryFailedJob, uploadQueue} from '../upload-queue';
 import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -51,6 +51,7 @@ const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
 element<HTMLElement>('audio-privacy').textContent = audioPrivacy();
 const fileInput = element<HTMLInputElement>('file-input');
 fileInput.accept = UPLOAD_ACCEPT;
+fileInput.multiple = true;
 const loadingBar = element<HTMLElement>('loading-bar');
 const studioStatusRegion = element<HTMLElement>('studio-status');
 const studioStatus = createStudioStatus({
@@ -399,6 +400,11 @@ if (studioLibrary) {
     },
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
     onRetry: (jobId) => retryErroredJob(jobId),
+    onRetryBatch: (jobs) => {
+      uploadQueue.tryAgain(jobs, () => runtimeAgreed('retry')).catch((error) => {
+        setStatus('Failed to retry analysis: ' + errorMessage(error), true);
+      });
+    },
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
       libraryReturn = {arg: target.slice('analyze/'.length), scrollY: window.scrollY};
@@ -414,7 +420,8 @@ uploadBtn.addEventListener('click', triggerUpload);
 emptyUploadBtn.addEventListener('click', triggerUpload);
 
 fileInput.addEventListener('change', () => {
-  if (fileInput.files?.length) handleFile(fileInput.files[0]);
+  if (fileInput.files?.length) handleFiles(Array.from(fileInput.files));
+  fileInput.value = '';
 });
 
 document.addEventListener('dragover', (e) => {
@@ -427,7 +434,7 @@ document.addEventListener('dragleave', (e) => {
 document.addEventListener('drop', (e) => {
   e.preventDefault();
   dropOverlay.classList.remove('active');
-  if (e.dataTransfer?.files.length) handleFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer?.files.length) handleFiles(Array.from(e.dataTransfer.files));
 });
 
 // The first analysis on a device downloads the analysis runtime, so an upload,
@@ -484,6 +491,20 @@ function reportDeclined(askAgain: () => void) {
       again,
     ],
   });
+}
+
+// One audio file opens its report when it finishes. Two or more go through the upload
+// queue Home uses: each is a row in the library, and the library shows the
+// batch's summary when the last one finishes. The open report stays open.
+function handleFiles(files: File[]) {
+  const uploadable = files.filter(isUploadableAudio);
+  if (uploadable.length <= 1) { void handleFile(uploadable[0] || files[0]); return; }
+  const skipped = files.length - uploadable.length;
+  if (shownRoute !== 'analyze') navigate('analyze');
+  if (skipped) {
+    setStatus(`${skipped} of ${files.length} files skipped: unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.`, true);
+  }
+  void uploadQueue.upload(uploadable, () => runtimeAgreed('analyze'));
 }
 
 async function handleFile(file: File) {

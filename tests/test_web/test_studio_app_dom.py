@@ -51,6 +51,7 @@ CASES = [
     "close-cancels-pending-load",
     "phrase-chips",
     "upload-follows-job-events",
+    "upload-several-files",
     "job-failure-status",
     "runtime-download-asks-first",
     "report-asks-before-runtime-download",
