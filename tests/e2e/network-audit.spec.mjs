@@ -57,7 +57,7 @@ test('upload, a Practice take, backup export and reload request only static file
     // Reload: the uploaded recording is still listed.
     await page.evaluate(() => { location.hash = '#analyze'; });
     await page.reload();
-    await expect(library.getByRole('button', { name: 'Retry audit-upload.wav' })).toBeVisible();
+    await expect(library.getByRole('button', { name: 'Try again audit-upload.wav' })).toBeVisible();
   } finally {
     await server.close();
   }

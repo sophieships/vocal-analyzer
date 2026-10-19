@@ -20,7 +20,7 @@ test('a failed upload and its recording survive export, clearing site data and i
   await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
   const library = page.getByRole('complementary', { name: 'Recording library' });
   await expect(library.getByText('Needs attention')).toBeVisible({ timeout: 60_000 });
-  await expect(library.getByRole('button', { name: 'Retry failed-take.wav' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
 
   await page.evaluate(() => { location.hash = '#settings'; });
   await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
@@ -48,5 +48,5 @@ test('a failed upload and its recording survive export, clearing site data and i
   expect(await recordingSizes(page)).toEqual([32_044]);
   await page.evaluate(() => { location.hash = '#analyze'; });
   await expect(library.getByText('Needs attention')).toBeVisible();
-  await expect(library.getByRole('button', { name: 'Retry failed-take.wav' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
 });

@@ -23,8 +23,8 @@ import {createStudioStatus} from './status-region';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
-import {ApplicationError} from '../application/contracts';
 import {startAnalysisWithinCap} from '../application/audio-length';
+import {retryFailedJob} from '../upload-queue';
 import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -364,35 +364,25 @@ async function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
   }
 }
 
-const retriesInFlight = new Set();
+// Try again on a failed job, through the retry path Home shares (upload-queue.ts).
 async function retryErroredJob(jobId: string) {
-  if (retriesInFlight.has(jobId)) return;
-  retriesInFlight.add(jobId);
-  if (!await runtimeAgreed('retry')) { retriesInFlight.delete(jobId); return; }
-  if (studioLibrary) {
-    studioLibrary.setErroredBusy(jobId, true);
-  }
-  setStatus('Retrying analysis...');
+  let outcome;
   try {
-    await application.submitHeldJob(jobId);
+    outcome = await retryFailedJob(jobId, () => runtimeAgreed('retry'), () => {
+      studioLibrary.setErroredBusy(jobId, true);
+      setStatus('Retrying analysis...');
+    });
   } catch (error) {
-    const status = error instanceof ApplicationError ? error.details?.status : undefined;
-    if (!['queued', 'analyzing', 'transcribing', 'done'].includes(String(status))) {
-      setStatus('Failed to retry analysis: ' + errorMessage(error), true);
-      studioLibrary.setErroredBusy(jobId, false);
-      return;
-    }
-    if (status === 'done') {
-      studioLibrary.removeErrored(jobId);
-      void studioLibrary.refresh();
-      setStatus('Analysis already completed.');
-      return;
-    }
-  } finally {
-    retriesInFlight.delete(jobId);
+    setStatus('Failed to retry analysis: ' + errorMessage(error), true);
+    studioLibrary.setErroredBusy(jobId, false);
+    return;
   }
-  if (studioLibrary) {
-    studioLibrary.removeErrored(jobId);
+  if (outcome === 'busy' || outcome === 'declined') return;
+  studioLibrary.removeErrored(jobId);
+  if (outcome === 'done') {
+    void studioLibrary.refresh();
+    setStatus('Analysis already completed.');
+    return;
   }
   eventGeneration += 1;
   currentJobId = jobId;
