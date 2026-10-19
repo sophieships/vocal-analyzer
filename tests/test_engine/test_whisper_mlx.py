@@ -1,6 +1,9 @@
 """Tests for the MLX Whisper backend mapping."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier, Lock
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -87,6 +90,54 @@ def test_transcribe_handles_empty_words():
 
     assert result.full_text == ""
     assert result.segments == []
+
+
+def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
+    ready = Barrier(2)
+    recording_lock = Lock()
+    entries = []
+    active = peak = 0
+
+    def transcribe(audio, **kwargs):
+        nonlocal active, peak
+        with recording_lock:
+            active += 1
+            peak = max(peak, active)
+            entries.append("enter")
+        time.sleep(0.05)
+        offset = 0 if audio == "first.wav" else 2
+        word = f" {Path(audio).stem} "
+        with recording_lock:
+            entries.append("exit")
+            active -= 1
+        return {
+            "text": word,
+            "segments": [{"words": [
+                {"word": word, "start": offset + 0.123456, "end": offset + 0.56789},
+            ]}],
+        }
+
+    def request(audio):
+        ready.wait(timeout=5)
+        return transcribe_mlx_whisper(Path(audio), "small")
+
+    mock_module = _make_mock_mlx_whisper({})
+    mock_module.transcribe.side_effect = transcribe
+    with (
+        patch(
+            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
+            return_value=mock_module,
+        ),
+        ThreadPoolExecutor(max_workers=2) as executor,
+    ):
+        first, second = executor.map(request, ["first.wav", "second.wav"])
+
+    assert peak == 1
+    assert entries == ["enter", "exit", "enter", "exit"]
+    assert first.full_text == "first"
+    assert [(s.text, s.start, s.end) for s in first.segments] == [("first", 0.123, 0.568)]
+    assert second.full_text == "second"
+    assert [(s.text, s.start, s.end) for s in second.segments] == [("second", 2.123, 2.568)]
 
 
 def test_transcribe_raises_payload_error_on_missing_words_list():
