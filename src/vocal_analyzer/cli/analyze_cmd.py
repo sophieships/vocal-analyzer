@@ -125,7 +125,7 @@ def analyze(
                 "Voice goal profile to overlay. One of: "
                 f"{', '.join(sorted(BUILTIN_PROFILES))}. "
                 "Defaults to the persisted UserConfig value, or "
-                "feminine_reference if unset."
+                "custom_tracking_only (no reference bands) if no goal is chosen."
             ),
         ),
     ] = None,
@@ -327,6 +327,12 @@ def analyze(
             render_analysis(result, summary, metrics=metrics)
         if show_provenance:
             console.print_json(json.dumps(report["provenance"], indent=2))
+        if goal_profile is None and not user_config.goal_profile_chosen:
+            console.print(
+                "[dim]No goal chosen, so no reference bands are shown. Choose one with "
+                "`vocal-analyzer config set goal-profile <profile>`.[/dim]",
+                soft_wrap=True,
+            )
 
     # Save to history unless --no-save
     if not no_save:

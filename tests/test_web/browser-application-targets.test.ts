@@ -11,8 +11,9 @@ test('targets resolve without the analysis runtime; exercises ask for it only on
   const personal = validate('ExerciseLibrary', {...catalog.exercises.feminine_reference, items: catalog.exercises.feminine_reference.items.slice(0, 1)});
   const runtimeReports: unknown[] = [];
   const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports); return personal; }});
+  await app.updateConfig({goal_profile: 'feminine_reference'});
   await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
-  const profile = catalog.profiles.profiles.find(item => item.key === catalog.config.goal_profile)!;
+  const profile = catalog.profiles.profiles.find(item => item.key === 'feminine_reference')!;
   const {resonance, expressiveness} = profile.target_bands;
   const near_margins = {pitch: 1, resonance: 0.5, expressiveness: 0.5};
   const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions, near_margins};

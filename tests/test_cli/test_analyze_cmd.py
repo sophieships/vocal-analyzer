@@ -678,7 +678,9 @@ def test_analyze_markdown_shows_classification_when_enabled(tmp_path, monkeypatc
     monkeypatch.setattr(
         analyze_cmd,
         "settle_unchosen_goal_profile",
-        lambda _sessions: UserConfig(show_classification=True),
+        lambda _sessions: UserConfig(
+            goal_profile="feminine_reference", show_classification=True
+        ),
     )
     out_path = tmp_path / "report.md"
 
@@ -699,7 +701,9 @@ def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypat
     monkeypatch.setattr(
         analyze_cmd,
         "settle_unchosen_goal_profile",
-        lambda _sessions: UserConfig(show_classification=False),
+        lambda _sessions: UserConfig(
+            goal_profile="feminine_reference", show_classification=False
+        ),
     )
     out_path = tmp_path / "report.md"
 

@@ -335,6 +335,7 @@ test('a browser sketch of a take renders from its saved report, a target sketch 
       oq: 0.6, tilt_db: 0, ah_db: 0, duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null}};
   };
   const app = createBrowserApplication(context);
+  await app.updateConfig({goal_profile: 'feminine_reference'});
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');
   const take = await app.synthesizeSketch({kind: 'take', session_id: accepted.job_id});

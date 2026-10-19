@@ -247,6 +247,10 @@ BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType(
 # unchanged. It is not the default for a person who has not chosen a goal.
 LEGACY_RESULT_PROFILE_KEY = FEMININE_REFERENCE.key
 
+# The profile for a person who has not chosen a goal: no reference bands and
+# no reference labels until they pick one.
+UNCHOSEN_PROFILE_KEY = CUSTOM_TRACKING_ONLY.key
+
 
 def validate_profile_key(key: str) -> str:
     """Verify ``key`` matches a built-in profile, returning it unchanged.

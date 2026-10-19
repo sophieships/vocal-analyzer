@@ -29,7 +29,9 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
 def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     """A saved target override is layered into the bands the strip/chart shade."""
 
-    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(
+        results_view, "load_config", lambda: UserConfig(goal_profile="feminine_reference")
+    )
     monkeypatch.setattr(
         results_view,
         "load_preferences",
@@ -50,7 +52,9 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     default reshaped by target_overrides["expressiveness"], like the other
     bands."""
 
-    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
+    monkeypatch.setattr(
+        results_view, "load_config", lambda: UserConfig(goal_profile="feminine_reference")
+    )
     monkeypatch.setattr(
         results_view,
         "load_preferences",
@@ -60,7 +64,8 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     assert payload["targets"]["expressiveness"] == {"low": 2.5, "high": 5.0}
 
 
-def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
+
+def test_targets_endpoint_does_not_read_sessions(client, feminine_goal, monkeypatch):
     def fail():
         raise AssertionError("target fetch must not access session store")
 

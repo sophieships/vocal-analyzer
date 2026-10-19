@@ -407,11 +407,11 @@ def test_a_chosen_goal_is_not_asked_for(flow) -> None:
 
 def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
     """The browser build starts with no goal chosen, so Practice asks first;
-    picking the catalog's profile saves it in the browser store and paints
+    picking the feminine reference saves it in the browser store and paints
     its targets."""
     case = flow["targets_paint_without_the_runtime"]
     catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
-    goal = catalog["config"]["goal_profile"]
+    goal = "feminine_reference"
     bands = next(p for p in catalog["profiles"]["profiles"] if p["key"] == goal)["target_bands"]
 
     pitch, resonance = bands["pitch"], bands["resonance"]

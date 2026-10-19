@@ -73,7 +73,7 @@ interface SettingsState {
   saving: boolean;
 }
 
-var PROFILE_FALLBACK = "feminine_reference";
+var PROFILE_FALLBACK = "custom_tracking_only";
 var WHISPER_MODEL_FALLBACK = "small";
 var WHISPER_BACKEND_FALLBACK = "auto";
 

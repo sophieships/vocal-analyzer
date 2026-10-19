@@ -27,6 +27,7 @@ from fastapi.testclient import TestClient
 from tests.test_web.home_practice_harness import render_all
 from tests.test_web.practice_flow_harness import run_harness
 from vocal_analyzer import pipeline
+from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.app import create_app
@@ -111,6 +112,12 @@ def client(tmp_path, monkeypatch):
 
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def feminine_goal(tmp_path):
+    """Choose the feminine reference, for tests that read its target bands."""
+    persist_config_update(goal_profile="feminine_reference", path=tmp_path / "config.toml")
 
 
 @pytest.fixture(scope="session")
