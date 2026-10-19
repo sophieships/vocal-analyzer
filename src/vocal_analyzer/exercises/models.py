@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from math import isfinite
 from typing import Any, Final, Literal, TypeAlias
 
@@ -104,7 +104,7 @@ def _probability(name: str, value: object) -> float:
 
 
 def _string(data: Mapping[str, Any], key: str) -> str:
-    value = data[key]
+    value = data.get(key)
     if not isinstance(value, str) or not value:
         raise ValueError(f"{key} must be a non-empty string")
     return value
@@ -146,8 +146,133 @@ class ExerciseTargetPoint:
         return {"time_s": self.time_s, "value": self.value}
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> ExerciseTargetPoint:
-        return cls(time_s=_finite("time_s", data["time_s"]), value=_finite("value", data["value"]))
+    def from_dict(
+        cls, data: Mapping[str, Any], *, field: str = "targets"
+    ) -> ExerciseTargetPoint:
+        _object(data, cls, field)
+        return cls(
+            time_s=_finite(f"{field}.time_s", data.get("time_s")),
+            value=_finite(f"{field}.value", data.get("value")),
+        )
+
+
+FeedbackVisibility: TypeAlias = Literal["default", "shown", "hidden"]
+SegmentAdvance: TypeAlias = Literal["manual", "steady", "loop", "take"]
+SequenceEnd: TypeAlias = Literal["wrap", "stop", "finish"]
+SequenceStart: TypeAlias = Literal["first", "daily"]
+
+
+def _object(data: object, cls: type, name: str) -> None:
+    if not isinstance(data, Mapping):
+        raise ValueError(f"{name} must be an object")
+    extra = set(data) - {field.name for field in fields(cls)}
+    if extra:
+        raise ValueError(f"{name} has unknown field {sorted(extra)[0]}")
+
+
+def _array(data: Mapping[str, Any], key: str) -> list[Any]:
+    value = data.get(key, [])
+    if not isinstance(value, list):
+        raise ValueError(f"{key} must be an array")
+    return value
+
+
+@dataclass(frozen=True)
+class Segment:
+    id: str
+    text: str | None = None
+    title: str | None = None
+    instruction: str | None = None
+    syllables: tuple[str, ...] = ()
+    feedback: FeedbackVisibility = "default"
+    shows_supplied_text: bool = False
+    advance: SegmentAdvance = "manual"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip() or len(self.id) > 32:
+            raise ValueError("segment id must be 1-32 characters")
+        for name in ("text", "title", "instruction"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{name} must be a string or null")
+        if any(not isinstance(s, str) or not s.strip() for s in self.syllables):
+            raise ValueError("syllables must be non-blank strings")
+        object.__setattr__(self, "syllables", tuple(self.syllables))
+        _boolean("shows_supplied_text", self.shows_supplied_text)
+        if self.shows_supplied_text and self.text is not None:
+            raise ValueError("text must be null when shows_supplied_text is true")
+        if self.feedback not in ("default", "shown", "hidden"):
+            raise ValueError("unsupported feedback")
+        if self.advance not in ("manual", "steady", "loop", "take"):
+            raise ValueError("unsupported advance")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**asdict(self), "syllables": list(self.syllables)}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Segment:
+        _object(data, cls, "segment")
+        return cls(
+            id=_string(data, "id"),
+            text=data.get("text"),
+            title=data.get("title"),
+            instruction=data.get("instruction"),
+            syllables=tuple(_array(data, "syllables")),
+            feedback=data.get("feedback", "default"),
+            shows_supplied_text=data.get("shows_supplied_text", False),
+            advance=data.get("advance", "manual"),
+        )
+
+
+@dataclass(frozen=True)
+class SegmentSequence:
+    id: str
+    title: str
+    segments: tuple[Segment, ...]
+    end: SequenceEnd
+    start: SequenceStart
+    description: str = ""
+    group: str | None = None
+    supplied_group: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.id, str) or not self.id.strip():
+            raise ValueError("sequence id must be non-empty")
+        if not isinstance(self.title, str) or not isinstance(self.description, str):
+            raise ValueError("title and description must be strings")
+        if self.end not in ("wrap", "stop", "finish"):
+            raise ValueError("unsupported end")
+        if self.start not in ("first", "daily"):
+            raise ValueError("unsupported start")
+        if not self.segments:
+            raise ValueError("segments must not be empty")
+        object.__setattr__(self, "segments", tuple(self.segments))
+        ids = [segment.id for segment in self.segments]
+        if len(set(ids)) != len(ids):
+            raise ValueError("segment ids must be unique")
+        for name in ("group", "supplied_group"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{name} must be a non-empty string or null")
+        if any(s.shows_supplied_text for s in self.segments) and not self.supplied_group:
+            raise ValueError("shows_supplied_text requires supplied_group")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**asdict(self), "segments": [s.to_dict() for s in self.segments]}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> SegmentSequence:
+        _object(data, cls, "sequence")
+        return cls(
+            id=_string(data, "id"),
+            title=_string(data, "title"),
+            segments=tuple(Segment.from_dict(row) for row in _array(data, "segments")),
+            end=_string(data, "end"),  # type: ignore[arg-type]
+            start=_string(data, "start"),  # type: ignore[arg-type]
+            description=data.get("description", ""),
+            group=data.get("group"),
+            supplied_group=data.get("supplied_group"),
+        )
 
 
 @dataclass(frozen=True)
@@ -169,7 +294,9 @@ class ExerciseDefinition:
     # every pre-existing exercise stays a drill without a call-site change.
     stage_kind: StageKind = "drill"
     scoring_enabled: bool = True
-    schema_version: str = EXERCISE_SCHEMA_VERSION
+    sequences: tuple[SegmentSequence, ...] = ()
+    syllable_points: tuple[ExerciseTargetPoint, ...] = ()
+    schema_version: Literal["exercise-definition-v1"] = "exercise-definition-v1"
 
     def __post_init__(self) -> None:
         if self.schema_version != EXERCISE_SCHEMA_VERSION:
@@ -195,6 +322,22 @@ class ExerciseDefinition:
         if targets[-1].time_s > self.duration_s:
             raise ValueError("target times must not exceed duration_s")
         object.__setattr__(self, "targets", targets)
+        object.__setattr__(self, "sequences", tuple(self.sequences))
+        object.__setattr__(self, "syllable_points", tuple(self.syllable_points))
+        ids = [sequence.id for sequence in self.sequences]
+        if len(set(ids)) != len(ids):
+            raise ValueError("sequences must have unique ids")
+        if any(point.time_s > self.duration_s for point in self.syllable_points):
+            raise ValueError("syllable_points times must not exceed duration_s")
+        groups = {sequence.group for sequence in self.sequences if sequence.group is not None}
+        for sequence in self.sequences:
+            if sequence.supplied_group is not None and sequence.supplied_group not in groups:
+                raise ValueError("supplied_group must have a member sequence")
+            for segment in sequence.segments:
+                if segment.advance == "steady" and not self.scoring_enabled:
+                    raise ValueError("steady advance requires a scored target")
+                if segment.syllables and len(segment.syllables) != len(self.syllable_points):
+                    raise ValueError("syllables require one syllable per syllable_points entry")
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -210,6 +353,8 @@ class ExerciseDefinition:
             "cue": self.cue,
             "stage_kind": self.stage_kind,
             "scoring_enabled": self.scoring_enabled,
+            "sequences": [sequence.to_dict() for sequence in self.sequences],
+            "syllable_points": [point.to_dict() for point in self.syllable_points],
         }
 
     @classmethod
@@ -218,14 +363,19 @@ class ExerciseDefinition:
         if not isinstance(raw_targets, list):
             raise ValueError("targets must be an array")
         return cls(
-            schema_version=_string(data, "schema_version"),
+            schema_version=_string(data, "schema_version"),  # type: ignore[arg-type]
             id=_string(data, "id"),
             title=_string(data, "title"),
             kind=_string(data, "kind"),  # type: ignore[arg-type]
             metric=_string(data, "metric"),  # type: ignore[arg-type]
-            duration_s=_finite("duration_s", data["duration_s"]),
+            duration_s=_finite("duration_s", data.get("duration_s")),
             tolerance=_finite("tolerance", data["tolerance"]),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
+            sequences=tuple(SegmentSequence.from_dict(row) for row in _array(data, "sequences")),
+            syllable_points=tuple(
+                ExerciseTargetPoint.from_dict(row, field="syllable_points")
+            for row in _array(data, "syllable_points")
+            ),
             scoring_enabled=_boolean("scoring_enabled", data.get("scoring_enabled", True)),
             summary=str(data.get("summary", "")),
             cue=str(data.get("cue", "")),

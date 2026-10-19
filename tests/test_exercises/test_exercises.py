@@ -339,3 +339,46 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_low_hz == 676.0
     assert profile.pitch_high_hz == 700.0
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
+
+
+@pytest.mark.parametrize(("patch", "field"), [
+    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences"),
+    ({"sequences": [{"segments": []}]}, "segments"),
+    ({"scoring_enabled": False,
+      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]}, "steady"),
+    ({"duration_s": None,
+      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]}, "duration_s"),
+    ({"sequences": [{"segments": [{"id": "a", "syllables": ["ma"]}]}]}, "syllables"),
+    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]}, "supplied_group"),
+    ({"sequences": [{"supplied_group": "level"}]}, "supplied_group"),
+    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids"),
+    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id"),
+    ({"syllable_points": [{"time_s": 9, "value": 180}]}, "syllable_points"),
+    ({"syllable_points": [{"time_s": 0, "value": 180}],
+      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]}, "syllables"),
+])
+def test_segment_definition_rejects_invalid_contract(patch, field):
+    payload = _by_id("constant-pitch").to_dict()
+    patch = dict(patch)
+    if "sequences" in patch:
+        patch["sequences"] = [
+            {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
+             "segments": [{"id": "a"}], **row} for row in patch["sequences"]
+        ]
+    with pytest.raises(ValueError, match=field):
+        ExerciseDefinition.from_dict({**payload, **patch})
+
+
+def test_definition_without_sequences_and_supplied_text_roundtrip():
+    payload = _by_id("constant-pitch").to_dict()
+    del payload["sequences"]
+    assert ExerciseDefinition.from_dict(payload).sequences == ()
+    payload["sequences"] = [
+        {"id": "chant", "title": "Chant", "end": "stop", "start": "first",
+         "supplied_group": "level", "segments": [{"id": "speak", "shows_supplied_text": True}]},
+        {"id": "chant-level-1", "title": "Level 1", "end": "wrap", "start": "daily",
+         "group": "level", "segments": [{"id": "sentence", "text": "Hello"}]},
+    ]
+    parsed = ExerciseDefinition.from_dict(payload)
+    assert parsed.sequences[1].segments[0].text == "Hello"
+    assert parsed.to_dict()["sequences"][0]["supplied_group"] == "level"

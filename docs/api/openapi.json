@@ -602,6 +602,7 @@
             "type": "string"
           },
           "schema_version": {
+            "const": "exercise-definition-v1",
             "title": "Schema Version",
             "type": "string"
           },
@@ -609,6 +610,14 @@
             "default": true,
             "title": "Scoring Enabled",
             "type": "boolean"
+          },
+          "sequences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SegmentSequenceView"
+            },
+            "title": "Sequences",
+            "type": "array"
           },
           "stage_kind": {
             "enum": [
@@ -623,6 +632,14 @@
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "syllable_points": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExerciseTargetPointView"
+            },
+            "title": "Syllable Points",
+            "type": "array"
           },
           "targets": {
             "items": {
@@ -1416,6 +1433,163 @@
           "created_at"
         ],
         "title": "ReferenceView",
+        "type": "object"
+      },
+      "SegmentSequenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "end": {
+            "enum": [
+              "wrap",
+              "stop",
+              "finish"
+            ],
+            "title": "End",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentView"
+            },
+            "minItems": 1,
+            "title": "Segments",
+            "type": "array"
+          },
+          "start": {
+            "enum": [
+              "first",
+              "daily"
+            ],
+            "title": "Start",
+            "type": "string"
+          },
+          "supplied_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplied Group"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "segments",
+          "end",
+          "start"
+        ],
+        "title": "SegmentSequenceView",
+        "type": "object"
+      },
+      "SegmentView": {
+        "additionalProperties": false,
+        "properties": {
+          "advance": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "steady",
+              "loop",
+              "take"
+            ],
+            "title": "Advance",
+            "type": "string"
+          },
+          "feedback": {
+            "default": "default",
+            "enum": [
+              "default",
+              "shown",
+              "hidden"
+            ],
+            "title": "Feedback",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "shows_supplied_text": {
+            "default": false,
+            "title": "Shows Supplied Text",
+            "type": "boolean"
+          },
+          "syllables": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Syllables",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SegmentView",
         "type": "object"
       },
       "SessionPlanView": {
