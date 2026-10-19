@@ -389,6 +389,7 @@
     },
     "goal_profile": "feminine_reference",
     "goal_profile_chosen": false,
+    "goal_profile_origin": null,
     "show_classification": true,
     "supported_backends": [
       "auto",

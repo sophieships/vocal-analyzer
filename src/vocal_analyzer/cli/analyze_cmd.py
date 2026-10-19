@@ -11,7 +11,6 @@ import typer
 
 from vocal_analyzer.cli.display import console, render_analysis, render_markdown
 from vocal_analyzer.cli.presentation import load_preference_overrides, load_presentation_profile
-from vocal_analyzer.config import load_config
 
 # Only the light, always-needed names are imported at module scope: the typer
 # option literals (typer resolves these annotations at registration) and the
@@ -25,6 +24,7 @@ from vocal_analyzer.engine.analysis_types import (
     SpeakerSimilarityMethod,
 )
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     get_profile,
@@ -186,7 +186,9 @@ def analyze(
         console.print("[red]Error:[/red] --output is only supported with --format md or html")
         raise typer.Exit(1)
 
-    user_config = load_config()
+    from vocal_analyzer.storage.jobs import JobStore
+
+    user_config = settle_unchosen_goal_profile(lambda: JobStore().has_saved_session())
     if pitch_floor is None:
         pitch_floor = user_config.pitch_floor
     if pitch_ceiling is None:

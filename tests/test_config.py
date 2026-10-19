@@ -17,6 +17,7 @@ from vocal_analyzer.config import (
     update_whisper_backend,
 )
 from vocal_analyzer.engine.transcription import DEFAULT_BACKEND, DEFAULT_MODEL
+from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.models.profiles import LEGACY_RESULT_PROFILE_KEY
 
 
@@ -220,6 +221,62 @@ def test_goal_profile_counts_as_chosen_only_when_config_names_it(tmp_path: Path)
     reloaded = load_config(config_path)
     assert reloaded.goal_profile_chosen is True
     assert reloaded.goal_profile == LEGACY_RESULT_PROFILE_KEY
+
+
+def test_unchosen_user_with_sessions_is_settled_on_the_old_feminine_default(
+    tmp_path: Path,
+) -> None:
+    config_path = tmp_path / "config.toml"
+
+    settle_unchosen_goal_profile(lambda: True, config_path)
+
+    loaded = load_config(config_path)
+    assert loaded.goal_profile == "feminine_reference"
+    assert loaded.goal_profile_chosen is True
+    assert loaded.goal_profile_origin == "legacy_default"
+
+
+def test_unchosen_user_without_sessions_is_settled_once(tmp_path: Path) -> None:
+    """The first upload after settling must not turn a new user into a legacy one."""
+    config_path = tmp_path / "config.toml"
+
+    settle_unchosen_goal_profile(lambda: False, config_path)
+    settle_unchosen_goal_profile(lambda: True, config_path)
+
+    loaded = load_config(config_path)
+    assert loaded.goal_profile_chosen is False
+    assert loaded.goal_profile_origin == "tracking_default"
+    assert 'goal_profile = "' not in config_path.read_text()
+
+
+def test_settling_leaves_a_chosen_goal_alone(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    update_goal_profile("masculine_reference", config_path)
+
+    settle_unchosen_goal_profile(lambda: True, config_path)
+
+    loaded = load_config(config_path)
+    assert loaded.goal_profile == "masculine_reference"
+    assert loaded.goal_profile_origin is None
+
+
+def test_choosing_a_goal_clears_the_legacy_default_marker(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    settle_unchosen_goal_profile(lambda: True, config_path)
+
+    update_goal_profile("feminine_reference", config_path)
+
+    loaded = load_config(config_path)
+    assert loaded.goal_profile == "feminine_reference"
+    assert loaded.goal_profile_origin is None
+    assert "goal_profile_origin" not in config_path.read_text()
+
+
+def test_invalid_goal_profile_origin_is_ignored(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text('goal_profile_origin = "guess"\n')
+
+    assert load_config(config_path).goal_profile_origin is None
 
 
 def test_hand_written_goal_profile_counts_as_chosen(tmp_path: Path) -> None:

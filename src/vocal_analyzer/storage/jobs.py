@@ -658,6 +658,15 @@ class JobStore:
             next_cursor = encode_cursor(last.created_at, last.id)
         return jobs, next_cursor
 
+    def has_saved_session(self) -> bool:
+        """Whether any analysis finished and was saved as a session."""
+        row = (
+            self._connect()
+            .execute("SELECT 1 FROM jobs WHERE kind = 'analyze' AND status = 'done' LIMIT 1")
+            .fetchone()
+        )
+        return row is not None
+
     def list_active(
         self, *, kind: JobKind | None = None
         # ``JobStore.list`` shadows the builtin in annotations at class scope, so

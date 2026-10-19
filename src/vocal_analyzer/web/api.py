@@ -162,6 +162,7 @@ def _config_view_response(config: UserConfig) -> AppConfigView:
         supported_backends=tuple(SUPPORTED_BACKENDS),
         goal_profile=config.goal_profile,
         goal_profile_chosen=config.goal_profile_chosen,
+        goal_profile_origin=config.goal_profile_origin,
         show_classification=config.show_classification,
         capabilities=capabilities(),
         analysis_settings=analysis_settings_payload(

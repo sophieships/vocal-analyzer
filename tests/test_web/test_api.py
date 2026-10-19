@@ -1808,7 +1808,12 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
         yield b"1234"
         yield b"1"
 
+    real_open = Path.open
+
     def _tracking_open(path: Path, *_args, **_kwargs):
+        # Only the upload write is faked; config.toml is still read normally.
+        if _args and _args[0] == "rb":
+            return real_open(path, *_args, **_kwargs)
         return _TrackingWriter(path)
 
     store = analysis_runtime._get_job_store()
@@ -1851,7 +1856,12 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
     async def _fake_chunks(_upload):
         yield b"chunk"
 
+    real_open = Path.open
+
     def _broken_open(path: Path, *_args, **_kwargs):
+        # Only the upload write is faked; config.toml is still read normally.
+        if _args and _args[0] == "rb":
+            return real_open(path, *_args, **_kwargs)
         return _BrokenWriter(path)
 
     monkeypatch.setattr(uploads, "iter_upload_chunks", _fake_chunks)

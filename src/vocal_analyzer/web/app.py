@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sqlite3
 import threading
 from contextlib import suppress
 from os import PathLike
@@ -21,10 +22,9 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import Scope
 
 from vocal_analyzer import __version__
-from vocal_analyzer.web.analysis_runtime import (
-    prune_errored_jobs,
-    reconcile_abandoned_jobs,
-)
+from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
+from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.analysis_runtime import prune_errored_jobs, reconcile_abandoned_jobs
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
@@ -235,6 +235,15 @@ async def _add_nosniff(request: Request, call_next: RequestResponseEndpoint) -> 
     return response
 
 
+def settle_goal_profile() -> None:
+    """Settle an unchosen goal profile before the first upload (see goal_settlement)."""
+    try:
+        settle_unchosen_goal_profile(analysis_runtime._get_job_store().has_saved_session)
+    except (OSError, sqlite3.Error):
+        # The server still runs on the unsettled config; the next start retries.
+        logger.exception("Failed to settle the unchosen goal profile on startup.")
+
+
 def create_app(shared_secret: str | None = None) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -300,6 +309,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         # loop. Reconcile runs first so any jobs it just flipped to ``error``
         # are freshly stamped and safe from the retention pass (#342); only
         # genuinely old errors go.
+        await asyncio.to_thread(settle_goal_profile)
         await asyncio.to_thread(reconcile_abandoned_jobs)
         await asyncio.to_thread(prune_errored_jobs)
 
