@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agree, report, setup, terminal } from './browser-application-fixture';
+import { bandStatus } from '../../web/app/band-status';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
@@ -308,6 +309,18 @@ test('targets resolve without the analysis runtime; exercises ask for it only on
   assert.deepEqual(await app.getExercises(answer(true)), personal);
   assert.deepEqual(questions, ['asked', 'asked']);
   assert.deepEqual(runtimeReports, [[{analysis: report.analysis}]]);
+  app.dispose(); context.store.close();
+});
+
+test('tracking-only targets stay null and produce no near classification', async () => {
+  const {context} = await setup();
+  const app = createBrowserApplication(context);
+  await app.updateConfig({goal_profile: 'custom_tracking_only'});
+  const {targets, near_margins} = await app.getTargets();
+  assert.deepEqual(targets, {pitch: null, resonance: null, expressiveness: null});
+  assert.equal(bandStatus('pitch', 137, targets.pitch, near_margins.pitch), null);
+  assert.equal(bandStatus('resonance', 1069, targets.resonance, near_margins.resonance), null);
+  assert.equal(bandStatus('expressiveness', 2.5, targets.expressiveness, near_margins.expressiveness), null);
   app.dispose(); context.store.close();
 });
 

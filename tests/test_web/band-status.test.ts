@@ -21,7 +21,11 @@ test('feminine pitch 165-255 with a 1 ST margin is near from 155.74 to 270.16 Hz
 });
 
 test('a 145-175 pitch band reads 137 and 185 Hz near, 136 and 186 Hz outside', () => {
-  // 145 / 1.059463 = 136.86; 175 * 1.059463 = 185.41.
+  assert.equal(state('pitch', 136.861775 - 1e-6, 145, 175, 1), 'out');
+  assert.equal(state('pitch', 136.861775 + 1e-6, 145, 175, 1), 'near');
+  assert.equal(state('pitch', 185.406042 - 1e-6, 145, 175, 1), 'near');
+  assert.equal(state('pitch', 185.406042 + 1e-6, 145, 175, 1), 'out');
+  assert.equal(state('pitch', 145.5, 145, 175, 1), 'in');
   assert.equal(state('pitch', 137, 145, 175, 1), 'near');
   assert.equal(state('pitch', 136, 145, 175, 1), 'out');
   assert.equal(state('pitch', 185, 145, 175, 1), 'near');
@@ -56,6 +60,13 @@ test('expressiveness 3-6 ST adds its 0.5 ST margin to the edges', () => {
   assert.equal(state('expressiveness', 6.5, 3, 6, 0.5, 0.2), 'near');
   assert.equal(state('expressiveness', 6.6, 3, 6, 0.5, 0.2), 'out');
   assert.equal(state('expressiveness', 4.5, 3, 6, 0.5, 0.2), 'in');
+});
+
+test('resonance 1100-1175 Hz has near boundaries at 1068.685135 and 1209.430128 Hz', () => {
+  assert.equal(state('resonance', 1068.685135 - 1e-6, 1100, 1175, 0.5), 'out');
+  assert.equal(state('resonance', 1068.685135 + 1e-6, 1100, 1175, 0.5), 'near');
+  assert.equal(state('resonance', 1209.430128 - 1e-6, 1100, 1175, 0.5), 'near');
+  assert.equal(state('resonance', 1209.430128 + 1e-6, 1100, 1175, 0.5), 'out');
 });
 
 test('within the tolerance of an edge, on either side, reads at the edge', () => {

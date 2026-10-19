@@ -49,11 +49,13 @@ import {
   warnLogs,
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
+import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 
 exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
+  ...TARGET_CASES,
   async start_request_for_picked_exercise() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
