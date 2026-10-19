@@ -119,7 +119,10 @@ class MetricRanges:
 # --- Fundamental Frequency (F0) ---
 # Male typical: ~90-155 Hz (avg ~120 Hz)
 # Female typical: ~165-255 Hz (avg ~210 Hz)
-# Androgynous perception: ~155-165 Hz
+# Both are adult speaking-pitch production ranges (Baken 2000, after
+# Fitch & Holbrook 1970). The androgynous bin is the gap between them,
+# not a measured range of androgynous perception. Profile target bands
+# are set separately in ``profiles.py``.
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
