@@ -39,7 +39,7 @@ from vocal_analyzer.engine.transcription import (
     WhisperBackendName,
     WhisperModelName,
 )
-from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY, validate_profile_key
+from vocal_analyzer.models.profiles import LEGACY_RESULT_PROFILE_KEY, validate_profile_key
 from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
 from vocal_analyzer.storage.paths import config_dir_override
 
@@ -69,7 +69,7 @@ class UserConfig:
 
     whisper_model: WhisperModelName = DEFAULT_MODEL
     whisper_backend: WhisperBackendName = DEFAULT_BACKEND
-    goal_profile: str = DEFAULT_PROFILE_KEY
+    goal_profile: str = LEGACY_RESULT_PROFILE_KEY
     # False until the user picks a profile (config.toml has no goal_profile
     # key), so Practice can ask before it shows the default profile's target.
     goal_profile_chosen: bool = False
@@ -169,7 +169,7 @@ def load_config(path: Path | None = None) -> UserConfig:
 
     raw_model = data.get("whisper_model", DEFAULT_MODEL)
     raw_backend = data.get("whisper_backend", DEFAULT_BACKEND)
-    raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
+    raw_profile = data.get("goal_profile", LEGACY_RESULT_PROFILE_KEY)
     raw_show_classification = data.get("show_classification", True)
     raw_retention = data.get("errored_job_retention_days", DEFAULT_ERRORED_JOB_RETENTION_DAYS)
     # Construction raises ValueError via __post_init__ on an invalid value.
@@ -207,9 +207,9 @@ def load_config(path: Path | None = None) -> UserConfig:
             "Ignoring invalid goal_profile %r in %s; falling back to %r.",
             raw_profile,
             config_path,
-            DEFAULT_PROFILE_KEY,
+            LEGACY_RESULT_PROFILE_KEY,
         )
-        safe_profile = DEFAULT_PROFILE_KEY
+        safe_profile = LEGACY_RESULT_PROFILE_KEY
     goal_profile_chosen = "goal_profile" in data and safe_profile == raw_profile
     safe_show_classification = raw_show_classification
     try:

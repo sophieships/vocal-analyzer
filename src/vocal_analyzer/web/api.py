@@ -15,7 +15,7 @@ from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MO
 from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
-    DEFAULT_PROFILE_KEY,
+    LEGACY_RESULT_PROFILE_KEY,
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
@@ -399,4 +399,4 @@ async def get_profiles() -> ProfilesView:
                 target_directions=dict(profile.target_directions),
             )
         )
-    return ProfilesView(profiles=tuple(profiles), default_profile=DEFAULT_PROFILE_KEY)
+    return ProfilesView(profiles=tuple(profiles), default_profile=LEGACY_RESULT_PROFILE_KEY)

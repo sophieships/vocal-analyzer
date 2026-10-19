@@ -17,7 +17,7 @@ from vocal_analyzer.config import (
     update_whisper_backend,
 )
 from vocal_analyzer.engine.transcription import DEFAULT_BACKEND, DEFAULT_MODEL
-from vocal_analyzer.models.profiles import DEFAULT_PROFILE_KEY
+from vocal_analyzer.models.profiles import LEGACY_RESULT_PROFILE_KEY
 
 
 def test_load_config_missing_returns_default(tmp_path: Path) -> None:
@@ -167,7 +167,7 @@ def test_load_config_legacy_file_without_goal_profile_uses_default(tmp_path: Pat
     loaded = load_config(config_path)
     assert loaded.whisper_model == "tiny"
     assert loaded.whisper_backend == DEFAULT_BACKEND
-    assert loaded.goal_profile == DEFAULT_PROFILE_KEY
+    assert loaded.goal_profile == LEGACY_RESULT_PROFILE_KEY
 
 
 def test_load_config_unknown_goal_profile_falls_back(
@@ -183,7 +183,7 @@ def test_load_config_unknown_goal_profile_falls_back(
     with caplog.at_level(logging.WARNING, logger="vocal_analyzer.config"):
         loaded = load_config(config_path)
 
-    assert loaded.goal_profile == DEFAULT_PROFILE_KEY
+    assert loaded.goal_profile == LEGACY_RESULT_PROFILE_KEY
     assert loaded.whisper_model == "tiny"
     assert any("Ignoring invalid goal_profile" in rec.message for rec in caplog.records)
 
@@ -216,10 +216,10 @@ def test_goal_profile_counts_as_chosen_only_when_config_names_it(tmp_path: Path)
     persist_config_update(show_classification=False, path=config_path)
     assert load_config(config_path).goal_profile_chosen is False
 
-    update_goal_profile(DEFAULT_PROFILE_KEY, config_path)
+    update_goal_profile(LEGACY_RESULT_PROFILE_KEY, config_path)
     reloaded = load_config(config_path)
     assert reloaded.goal_profile_chosen is True
-    assert reloaded.goal_profile == DEFAULT_PROFILE_KEY
+    assert reloaded.goal_profile == LEGACY_RESULT_PROFILE_KEY
 
 
 def test_hand_written_goal_profile_counts_as_chosen(tmp_path: Path) -> None:
