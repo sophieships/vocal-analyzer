@@ -16,6 +16,7 @@ import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
 import { authErrorMessage } from './shared/auth-fetch';
 import { application } from './application/bootstrap';
+import { showLegacyGoalNotice } from './home-goal-notice';
 import { ApplicationError, type Contracts } from './application/contracts';
 import { UPLOAD_ACCEPT } from './application/upload-formats';
 import type { Subscription } from './application/operations';
@@ -209,15 +210,6 @@ function channelCell(channel: Channel, ctx: HomeContext) {
 
 // ── block render functions ────────────────────────────────────────────────
 
-// "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
-// Spans under two days read "recently" (no "over 1 days"); weeks only from a
-// true fortnight so a 12-day span isn't overstated as "2 weeks".
-function trendSpanLabel(days: number) {
-  if (!days || days < 2) return "recently";
-  if (days < 14) return "over " + days + " days";
-  return "over " + Math.round(days / 7) + " weeks";
-}
-
 // Hero subline with the prototype's emphasis: mono numbers, the relation
 // phrase amber when off band / mint when inside it. Plain sentence (no
 // colour) when there is no take or no band to relate to.
@@ -254,7 +246,7 @@ function heroSubline(ctx: HomeContext) {
       class: "mono", style: "color:var(--chalk)",
       text: (trend.rising ? "climbed " : "eased ") + trend.movedHz + " Hz",
     }));
-    p.appendChild(document.createTextNode(" toward your band " + trendSpanLabel(trend.spanDays) + "."));
+    p.appendChild(document.createTextNode(" toward your band " + HL.trendSpanLabel(trend.spanDays) + "."));
   }
   return p;
 }
@@ -1970,6 +1962,7 @@ function runtimeNoticeHost() {
   return host;
 }
 
+// The first analysis on a device downloads the analysis runtime, so an upload asks first.
 function uploadFiles(files: FileList | File[]) {
   void uploadQueue.upload(files, function () { return homeRuntimeAgreed("analyze"); });
 }
@@ -2005,7 +1998,7 @@ uploadQueue.subscribe(function (event) {
 
 // ── activation ─────────────────────────────────────────────────────────────
 function activate() {
-  
+  showLegacyGoalNotice(view, getMain());
   syncHomePrefs(P && P.get ? P.get() : null);
   // Capture whether either per-visit reset actually clears something the DOM
   // is still showing: the warm path below skips the per-fetch repaint, so a
