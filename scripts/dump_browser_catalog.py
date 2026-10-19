@@ -13,6 +13,7 @@ from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
+from vocal_analyzer.summaries.presentation import NEAR_MARGINS_ST
 from vocal_analyzer.web.api import _config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
@@ -44,6 +45,7 @@ def browser_catalog() -> dict:
         "preferences": Preferences().to_dict(),
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
+        "near_margins": dict(NEAR_MARGINS_ST),
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
         "exercises": {

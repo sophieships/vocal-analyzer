@@ -15,10 +15,6 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
-from vocal_analyzer.models.profiles import (
-    PITCH_METRIC,
-    RESONANCE_METRIC,
-)
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
@@ -116,8 +112,8 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 is not None,
             }
         )
-    # Current target bands (resolved profile) so Home's standing strip + trend
-    # chart can shade the band without a second round trip. Cheap to compute.
+    # Current target bands and near margins (resolved profile) so Home's
+    # standing strip, trend chart and band status need no second round trip.
     profile = results_view._current_effective_profile()
     return JSONResponse(
         {
@@ -130,12 +126,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
             # headlines (there is no result), just enough to render a quiet row
             # with the failure reason plus retry/delete affordances.
             "errored": _errored_items(cursor, limit),
-            "target_directions": dict(profile.target_directions),
-            "targets": {
-                "pitch": presentation.target_band(profile, PITCH_METRIC),
-                "resonance": presentation.target_band(profile, RESONANCE_METRIC),
-                "expressiveness": presentation.expressiveness_band(profile),
-            },
+            **presentation.present_targets(profile),
         }
     )
 

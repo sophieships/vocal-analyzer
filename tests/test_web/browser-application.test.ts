@@ -290,9 +290,12 @@ test('targets resolve without the analysis runtime; exercises ask for it only on
   await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
   const profile = catalog.profiles.profiles.find(item => item.key === catalog.config.goal_profile)!;
   const {resonance, expressiveness} = profile.target_bands;
-  const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions};
+  const near_margins = {pitch: 1, resonance: 0.5, expressiveness: 0.5};
+  const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions, near_margins};
   assert.deepEqual(await app.getTargets(), expected);
-  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
+  const sessions = validate('SessionList', await app.listSessions());
+  assert.deepEqual(sessions.targets, expected.targets);
+  assert.deepEqual(sessions.near_margins, near_margins);
   const questions: string[] = [];
   const answer = (yes: boolean) => async () => { questions.push('asked'); return yes; };
   assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises.feminine_reference);

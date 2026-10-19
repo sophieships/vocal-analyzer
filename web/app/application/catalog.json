@@ -1937,6 +1937,11 @@
     }
   },
   "live_resonance_estimator": "live_lpc_f1_f3_v1",
+  "near_margins": {
+    "expressiveness": 0.5,
+    "pitch": 1.0,
+    "resonance": 0.5
+  },
   "preferences": {
     "display": {
       "default_timeline_zoom": "phrase",

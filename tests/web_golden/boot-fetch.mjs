@@ -31,6 +31,7 @@ export function defaultBootBodies() {
     sessions: {
       items: [],
       next_cursor: null,
+      near_margins: { pitch: 1.0, resonance: 0.5, expressiveness: 0.5 },
       target_directions: {},
       targets: {
         pitch: { low: 165, high: 255 },

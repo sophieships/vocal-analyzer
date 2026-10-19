@@ -17,8 +17,8 @@ export function effectiveBand(base: Band, override?: { low?: number | null; high
 }
 
 /**
- * Practice targets for the configured goal profile with the saved band overrides applied,
- * resolved from the catalog without the analysis runtime. Mirrors resolve_effective_profile
+ * Targets for the configured goal profile with the saved band overrides applied, and the
+ * near margins, resolved from the catalog without the analysis runtime. Mirrors resolve_effective_profile
  * followed by present_targets; tests/test_web/test_target_resolver.py checks them against each other.
  */
 export function resolveTargets(
@@ -35,6 +35,7 @@ export function resolveTargets(
   return {
     targets: { pitch: band('pitch'), resonance: band('resonance'), expressiveness: band('expressiveness') },
     target_directions: { ...profile.target_directions },
+    near_margins: { ...catalog.near_margins },
   };
 }
 

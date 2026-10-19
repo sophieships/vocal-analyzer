@@ -1004,6 +1004,8 @@ def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     assert payload["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
     # Expressiveness has no override → the profile-agnostic default span.
     assert payload["targets"]["expressiveness"] == {"low": 3.0, "high": 6.0}
+    # Home words tile captions with the same near margins as Studio (#905).
+    assert payload["near_margins"] == {"pitch": 1.0, "resonance": 0.5, "expressiveness": 0.5}
 
 
 def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatch):
@@ -3701,6 +3703,11 @@ def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
     assert response.status_code == 200
     assert set(response.json()["targets"]) == {"pitch", "resonance", "expressiveness"}
     assert response.json()["target_directions"]["pitch"] == "up"
+    assert response.json()["near_margins"] == {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5,
+    }
 
 
 @pytest.mark.parametrize("coding", [True, False])

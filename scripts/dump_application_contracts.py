@@ -134,6 +134,7 @@ def build_schema() -> dict:
                 "additionalProperties": nullable(obj({"low": number, "high": number})),
             },
             "target_directions": {"type": "object", "additionalProperties": string},
+            "near_margins": {"type": "object", "additionalProperties": number},
         }
     )
     definitions["AuthStatus"] = obj({"required": boolean})
@@ -237,6 +238,7 @@ def build_schema() -> dict:
                 "current_key": string,
                 "current_display_name": string,
             }),
+            "near_margins": definitions["Targets"]["properties"]["near_margins"],
             "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
             "runtime_sha256": string,
             "vowel_space_svg": nullable(string),
@@ -322,6 +324,7 @@ def build_schema() -> dict:
             "errored": array(json_object),
             "targets": definitions["Targets"]["properties"]["targets"],
             "target_directions": definitions["Targets"]["properties"]["target_directions"],
+            "near_margins": definitions["Targets"]["properties"]["near_margins"],
         },
         ["items", "next_cursor"],
     )

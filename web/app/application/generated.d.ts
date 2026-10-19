@@ -1520,6 +1520,9 @@ export interface AnalysisReport {
     [k: string]: MetricEvidence1;
   };
   metrics?: MetricDisplay[];
+  near_margins?: {
+    [k: string]: number;
+  };
   presented_profile?: {
     basis: "analysis" | "current";
     current_display_name: string;
@@ -2764,6 +2767,9 @@ export interface SessionList {
     [k: string]: unknown;
   }[];
   items: SessionSummary[];
+  near_margins?: {
+    [k: string]: number;
+  };
   next_cursor: string | null;
   target_directions?: {
     [k: string]: string;
@@ -2842,6 +2848,9 @@ export interface TakeContextView1 {
   target: TakeTarget;
 }
 export interface Targets2 {
+  near_margins: {
+    [k: string]: number;
+  };
   target_directions: {
     [k: string]: string;
   };
