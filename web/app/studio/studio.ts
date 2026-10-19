@@ -7,7 +7,7 @@ import * as SL from '../settings-logic';
 import {readViewState, writeViewState} from '../view-storage';
 import * as vowels from './vowel-charts';
 import type {AnalysisReport, DocsLinks} from '../application/generated';
-import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} from './types';
+import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances, NearMargins} from './types';
 /*
  * Studio results renderer — the verdict-first redesign.
  *
@@ -128,8 +128,10 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
   // target bands when available (L.verdictDetail), with inline mono numbers
   // and a ✎ link to Settings targets; the generic practice-loop sentence is
   // the no-targets fallback (tracking-only profile, legacy payloads).
-  function verdictSubline(metrics: Metric[], targets?: Targets, tolerances?: Tolerances) {
-    var parts = L.verdictDetail(metrics, targets, tolerances);
+  function verdictSubline(
+    metrics: Metric[], targets?: Targets, tolerances?: Tolerances, margins?: NearMargins
+  ) {
+    var parts = L.verdictDetail(metrics, targets, tolerances, margins);
     if (!parts) {
       return el("p", {
         class: "mt-3 text-fog leading-relaxed",
@@ -156,9 +158,11 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 
   // Headline with the off-target phrase emphasized in amber (works in both
   // themes via --amber-ink), so the lever reads first.
-  function verdictHeadline(metrics: Metric[], targets?: Targets, tolerances?: Tolerances) {
+  function verdictHeadline(
+    metrics: Metric[], targets?: Targets, tolerances?: Tolerances, margins?: NearMargins
+  ) {
     var p = el("p", { class: "text-[1.4rem] leading-snug font-600" });
-    L.verdictParts(metrics, targets, tolerances).forEach(function (part) {
+    L.verdictParts(metrics, targets, tolerances, margins).forEach(function (part) {
       if (part.emphasis) p.appendChild(el("span", { class: "text-amber", text: part.text }));
       else p.appendChild(document.createTextNode(part.text || ""));
     });
@@ -234,8 +238,8 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
         el("p", { class: "kicker mb-5", text: "Reading · this take" }),
         el("div", { class: "studio-verdict", children: [
           el("div", { class: "studio-verdict-copy", children: [
-            verdictHeadline(metrics, result.targets, result.band_edge_tolerances),
-            verdictSubline(metrics, result.targets, result.band_edge_tolerances),
+            verdictHeadline(metrics, result.targets, result.band_edge_tolerances, result.near_margins),
+            verdictSubline(metrics, result.targets, result.band_edge_tolerances, result.near_margins),
             el("div", { class: "key-numbers grid gap-x-4 gap-y-4 mt-6 max-w-md", children: keyCells }),
             qualityNote,
           ] }),
@@ -257,6 +261,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 
   function metricCell(
     metric: Metric, lead: boolean, targets?: Targets, ranges?: Ranges, tolerances?: Tolerances,
+    margins?: NearMargins,
     docsKey: string = metric.key
   ) {
     // Status caption: target-band deltas / descriptive context from the
@@ -265,7 +270,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
     // exist (the normal case for PVQD).
     var note = null;
     var tone = null;
-    var status = L.cellStatus(metric, targets, tolerances);
+    var status = L.cellStatus(metric, targets, tolerances, margins);
     if (status) {
       note = status.caption;
       tone = status.tone || null;
@@ -437,12 +442,13 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
         if (m.key === "jitter_local" && byKey.shimmer_local) {
           cells.push(metricCell(
             L.mergedJitterShimmer(m, byKey.shimmer_local), false, result.targets, result.ranges,
-            undefined, m.key
+            undefined, undefined, m.key
           ));
           return;
         }
         cells.push(metricCell(
-          m, L.isLead(m), result.targets, result.ranges, result.band_edge_tolerances
+          m, L.isLead(m), result.targets, result.ranges, result.band_edge_tolerances,
+          result.near_margins
         ));
       });
       cellCount += cells.length;

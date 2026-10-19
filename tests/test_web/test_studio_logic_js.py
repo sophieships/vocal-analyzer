@@ -90,14 +90,6 @@ assert.strictEqual(L.shortLabelOf({ key: 'formant_dispersion' }), 'Formant dispe
 assert.strictEqual(L.shortLabelOf({ key: 'mystery', label: 'Mystery Metric' }), 'Mystery Metric');
 assert.strictEqual(L.shortLabelOf({ key: 'mystery' }), 'mystery');
 
-// bandState: below / in / above with delta to the nearest band edge
-assert.deepStrictEqual(L.bandState(126, { low: 145, high: 175 }), { state: 'below', delta: 19 });
-assert.deepStrictEqual(L.bandState(160, { low: 145, high: 175 }), { state: 'in', delta: 0 });
-assert.deepStrictEqual(L.bandState(190, { low: 145, high: 175 }), { state: 'above', delta: 15 });
-assert.strictEqual(L.bandState(null, { low: 145, high: 175 }), null, 'no value -> null');
-assert.strictEqual(L.bandState(126, null), null, 'no band -> null');
-assert.strictEqual(L.bandState(126, { low: null, high: 175 }), null, 'half band -> null');
-
 // verdictDetail: computed subline parts (text / mono / edit link)
 function leads(pitchHz, dispHz) {
   return [
@@ -115,7 +107,7 @@ var T = {
   [170, 'feminine', 'Feminine-leaning pitch.'],
 ].forEach(function ([value, classification, verdict]) {
   var metric = { key: 'f0', value, classification };
-  assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'in your target band' });
+  assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'inside your band' });
   assert.strictEqual(L.verdictText([metric]), verdict);
 });
 function flat(parts) {
@@ -128,7 +120,7 @@ function flat(parts) {
 var d1 = L.verdictDetail(leads(126, 1300), T);
 assert.strictEqual(
   flat(d1),
-  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  'Median 126 Hz — 19 Hz under your 145\u2013175 Hz target band ✎.' +
   ' Resonance is tracking well; pitch height is the lever with the most headroom.'
 );
 assert.ok(d1.some(function (p) { return p.mono === '126 Hz'; }), 'value is a mono part');
@@ -144,33 +136,33 @@ assert.strictEqual(
 // resonance off, pitch in — resonance leads
 assert.strictEqual(
   flat(L.verdictDetail(leads(160, 1100), T)),
-  'Formant dispersion 1100 Hz — 75 Hz below your 1175\u20131600 Hz target band ✎.' +
+  'Formant dispersion 1100 Hz — 75 Hz under your 1175\u20131600 Hz target band ✎.' +
   ' Pitch is tracking well; resonance is the lever with the most headroom.'
 );
 
 // both off — pitch leads, resonance named as off too
 assert.strictEqual(
   flat(L.verdictDetail(leads(190, 1100), T)),
-  'Median 190 Hz — 15 Hz above your 145\u2013175 Hz target band ✎.' +
+  'Median 190 Hz — 15 Hz over your 145\u2013175 Hz target band ✎.' +
   ' Resonance is off band too — pitch is usually the stronger lever.'
 );
 
 // only pitch has a band
 assert.strictEqual(
   flat(L.verdictDetail(leads(126, 1300), { pitch: T.pitch })),
-  'Median 126 Hz — 19 Hz below your 145\u2013175 Hz target band ✎.' +
+  'Median 126 Hz — 19 Hz under your 145\u2013175 Hz target band ✎.' +
   ' Pitch height is the lever with the most headroom.'
 );
 
-// sub-half-Hz miss: never the self-contradictory "0 Hz below target"
+// sub-half-Hz miss: never the self-contradictory "0 Hz under your band"
 assert.strictEqual(
   flat(L.verdictDetail(leads(144.7, 1300), T)),
-  'Median 145 Hz — just below your 145\u2013175 Hz target band ✎.' +
+  'Median 145 Hz — just under your 145\u2013175 Hz target band ✎.' +
   ' Resonance is tracking well; pitch height is the lever with the most headroom.'
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 144.7 }, T),
-  { caption: 'just below target' }
+  { caption: 'just under your band' }
 );
 
 // pitch-only band, in-band value: lead sentence stands alone (no closing)
@@ -189,11 +181,25 @@ assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
 // Resonance carries no tolerance (held until #726), so it keeps in/out.
 var TOL = { pitch: 2, expressiveness: 0.2 };
 [144, 145, 146, 147, 173.5, 177].forEach(function (hz) {
-  assert.strictEqual(L.bandState(hz, T.pitch, TOL.pitch).state, 'edge', String(hz));
+  assert.deepStrictEqual(
+    L.cellStatus({ key: 'f0', value: hz }, T, TOL),
+    { caption: 'at the edge of your band' },
+    String(hz)
+  );
 });
-assert.strictEqual(L.bandState(142.9, T.pitch, TOL.pitch).state, 'below');
-assert.strictEqual(L.bandState(147.1, T.pitch, TOL.pitch).state, 'in');
-assert.strictEqual(L.bandState(177.1, T.pitch, TOL.pitch).state, 'above');
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 142.9 }, T, TOL),
+  { caption: '2 Hz under your band' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 147.1 }, T, TOL),
+  { caption: 'inside your band' }
+);
+assert.deepStrictEqual(
+  L.cellStatus({ key: 'f0', value: 177.1 }, T, TOL),
+  { caption: '2 Hz over your band' }
+);
+
 assert.strictEqual(
   flat(L.verdictDetail(leads(144, 1300), T, TOL)),
   'Median 144 Hz is at the edge of your 145\u2013175 Hz target band ✎.' +
@@ -207,48 +213,48 @@ assert.strictEqual(
 );
 assert.strictEqual(
   flat(L.verdictDetail(leads(142, 1300), T, TOL)),
-  'Median 142 Hz — 3 Hz below your 145\u2013175 Hz target band ✎.' +
+  'Median 142 Hz — 3 Hz under your 145\u2013175 Hz target band ✎.' +
   ' Resonance is tracking well; pitch height is the lever with the most headroom.'
 );
 assert.strictEqual(
   flat(L.verdictDetail(leads(146, 1100), T, TOL)),
-  'Formant dispersion 1100 Hz — 75 Hz below your 1175\u20131600 Hz target band ✎.' +
+  'Formant dispersion 1100 Hz — 75 Hz under your 1175\u20131600 Hz target band ✎.' +
   ' Resonance is the lever with the most headroom.',
   'an off-band resonance leads over a pitch at its edge'
 );
 assert.strictEqual(
   flat(L.verdictDetail(leads(160, 1170), T, TOL)),
-  'Formant dispersion 1170 Hz — 5 Hz below your 1175\u20131600 Hz target band ✎.' +
+  'Formant dispersion 1170 Hz — 5 Hz under your 1175\u20131600 Hz target band ✎.' +
   ' Pitch is tracking well; resonance is the lever with the most headroom.',
   'no resonance tolerance: dispersion keeps in/out wording'
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 146 }, T, TOL),
-  { caption: 'at the edge of your target band' }
+  { caption: 'at the edge of your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 150 }, T, TOL),
-  { caption: 'in your target band' }
+  { caption: 'inside your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'formant_dispersion', value: 1180 }, T, TOL),
-  { caption: 'primary resonance metric · in your target band' }
+  { caption: 'primary resonance metric · inside your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 2.9 }, T, TOL),
-  { caption: 'at the edge of your expressiveness target' }
+  { caption: 'at the edge of your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 6.2 }, T, TOL),
-  { caption: 'at the edge of your expressiveness target' }
+  { caption: 'at the edge of your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 3.3 }, T, TOL),
-  { caption: 'within your expressiveness target' }
+  { caption: 'inside your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 2.7 }, T, TOL),
-  { caption: 'below your expressiveness target' }
+  { caption: '0.3 ST under your band' }
 );
 
 // verdictParts: the OFF-band lead's phrase is emphasized; in-band stays plain
@@ -315,16 +321,16 @@ assert.deepStrictEqual(
 // cellStatus: lead deltas, resolved expressiveness target, descriptive captions
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 126 }, T),
-  { caption: '19 Hz below target' }
+  { caption: '19 Hz under your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 160 }, T),
-  { caption: 'in your target band' }
+  { caption: 'inside your band' }
 );
 assert.strictEqual(L.cellStatus({ key: 'f0', value: 126 }, null), null, 'no target -> no caption');
 assert.deepStrictEqual(
   L.cellStatus({ key: 'formant_dispersion', value: 1100 }, T),
-  { caption: 'primary resonance metric · 75 Hz below target' }
+  { caption: 'primary resonance metric · 75 Hz under your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'formant_dispersion', value: 1100 }, null),
@@ -333,11 +339,11 @@ assert.deepStrictEqual(
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, T),
-  { caption: 'within your expressiveness target' }
+  { caption: 'inside your band' }
 );
 assert.deepStrictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 1.2 }, T),
-  { caption: 'below your expressiveness target' }
+  { caption: '1.8 ST under your band' }
 );
 assert.strictEqual(
   L.cellStatus({ key: 'pitch_expressiveness', value: 4 }, { expressiveness: null }),
@@ -349,7 +355,7 @@ assert.deepStrictEqual(
     { key: 'pitch_expressiveness', value: 2.9 },
     { expressiveness: { low: 2.5, high: 5 } },
   ),
-  { caption: 'within your expressiveness target' },
+  { caption: 'inside your band' },
   'saved expressiveness override governs the Studio caption',
 );
 assert.deepStrictEqual(

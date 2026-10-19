@@ -19,9 +19,9 @@ A short recording takes a few seconds. When it finishes, Studio opens the report
 
 ## Reading · this take
 
-The first block summarises the take in one sentence, such as "Feminine-leaning pitch, androgynous resonance." Each word (**masculine-leaning**, **androgynous**, **feminine-leaning**) says which reference band your median pitch or resonance falls in. A phrase in amber is outside your target band. With gender coding off, the sentence reads **Tracking your voice — gender coding is off.**
+The first block summarises the take in one sentence, such as "Feminine-leaning pitch, androgynous resonance." Each word (**masculine-leaning**, **androgynous**, **feminine-leaning**) says which reference band your median pitch or resonance falls in. A phrase in amber is outside your target band and beyond its near zone. With gender coding off, the sentence reads **Tracking your voice — gender coding is off.**
 
-The line under it compares your median pitch with your target band and says how far inside or outside it you are. A value very close to a band edge reads **at the edge of your target band**: small differences in the recording can move it that far, so the app doesn't place it on either side. The ✎ link opens Settings, where you change the band. The last sentence says which of pitch and resonance is inside its target band and which is not.
+The line under it compares your median pitch with your target band and says how far inside or outside it you are. A value very close to a band edge reads **at the edge of your band**: small differences in the recording can move it that far, so the app doesn't place it on either side. A value just outside the band reads **near your band**, with the distance: within one semitone of a pitch band, or half a semitone of a resonance band. The ✎ link opens Settings, where you change the band. The last sentence says which of pitch and resonance is inside its target band and which is not.
 
 ## Key numbers
 

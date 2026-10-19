@@ -18,7 +18,7 @@ By default the app tracks pitch twice: first across a wide range, then within a 
 
 ### Median F0
 
-The middle of your pitch values over the voiced parts of the recording. It is Studio's **Median pitch** key number and the marker on the pitch row of the **Perception spectrum**. The caption says how far it is from your target band, for example **in your target band** or **12 Hz below target**.
+The middle of your pitch values over the voiced parts of the recording. It is Studio's **Median pitch** key number and the marker on the pitch row of the **Perception spectrum**. The caption says how far it is from your target band, for example **inside your band**, **near your band, 5 Hz under** or **46 Hz under your band**. Near means within about a semitone of the band: 155.7 to 165 Hz under a 165–255 Hz band, 255 to 270 Hz over it.
 
 ### Expressiveness
 

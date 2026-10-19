@@ -1,5 +1,7 @@
-import type { Metric, Band, Targets, Ranges, Tolerances } from './types';
+import type { Metric, Band, Targets, Ranges, Tolerances, NearMargins } from './types';
 import { evidence } from '../application/catalog.json';
+import { bandStatus, bandStatusText, distanceText } from '../band-status';
+import type { BandStatus } from '../band-status';
 /*
  * Pure logic for the Studio renderer — extracted from studio.ts so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
@@ -125,24 +127,24 @@ export function verdictText(metrics: Metric[] | undefined, codingOn?: boolean | 
     return cap(parts.join(", ")) + ".";
   }
 
-  // Headline as renderable parts: the phrase for a lead that sits OFF its
-  // target band is emphasized (amber in the renderer) — the eye lands on the
-  // lever first. Without targets nothing is emphasized; without
-  // classifications it falls back to the gender-off line, like verdictText.
+  // Headline as renderable parts: the phrase for a lead that sits outside its
+  // target band, beyond the near margin, is emphasized (amber in the renderer)
+  // — the eye lands on the lever first. Near reads as ordinary text. Without
+  // targets nothing is emphasized; without classifications it falls back to
+  // the gender-off line, like verdictText.
 export function verdictParts(
-    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {}
+    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {},
+    margins: NearMargins = {}
   ) {
-    targets = targets || {};
-    tolerances = tolerances || {};
     var pitch = byKey(metrics, "f0");
     var disp = byKey(metrics, "formant_dispersion");
-    var ps = pitch ? bandState(pitch.value, targets.pitch, tolerances.pitch) : null;
-    var rs = disp ? bandState(disp.value, targets.resonance, tolerances.resonance) : null;
+    var ps = leadStatus("pitch", pitch, targets, tolerances, margins);
+    var rs = leadStatus("resonance", disp, targets, tolerances, margins);
     var phrases = [];
     var pc = lean(pitch?.classification);
     var rc = lean(disp?.classification);
-    if (pc) phrases.push({ text: pc + " pitch", emphasis: offBand(ps) });
-    if (rc) phrases.push({ text: rc + " resonance", emphasis: offBand(rs) });
+    if (pc) phrases.push({ text: pc + " pitch", emphasis: !!ps && ps.state === "out" });
+    if (rc) phrases.push({ text: rc + " resonance", emphasis: !!rs && rs.state === "out" });
     if (!phrases.length) {
       return [{ text: "Tracking your voice — gender coding is off.", emphasis: false }];
     }
@@ -212,39 +214,37 @@ export const CELL_CAPTIONS: Record<string, string> = {
   };
 export const FORMANT_TONES: Record<string, string> = { f1_median: "f1", f2_median: "f2", f3_median: "f3" };
 
-export function describeDelta(st: {state: string; delta: number}) {
-    if (st.state === "in") return "in your target band";
-    if (st.state === "edge") return "at the edge of your target band";
-    // A sub-half-Hz miss must not read "0 Hz below target" — say "just".
-    var rounded = Math.round(st.delta);
-    if (rounded === 0) return "just " + st.state + " target";
-    return rounded + " Hz " + st.state + " target";
+// A metric the analyzer flags as low confidence reads "about" before its
+// distance; the state itself does not change.
+function lowConfidence(metric: Metric | null | undefined) {
+    return !!metric && !!metric.extras && metric.extras.confidence === "low";
   }
 
   // Status caption for one bay cell -> {caption, tone?} or null (no caption).
-  // Target-band deltas for the leads, including the editable expressiveness
+  // Target-band status for the leads, including the editable expressiveness
   // continuity target; descriptive context for the rest.
-export function cellStatus(metric: Metric, targets: Targets = {}, tolerances: Tolerances = {}) {
-    targets = targets || {};
-    tolerances = tolerances || {};
+export function cellStatus(
+    metric: Metric, targets: Targets = {}, tolerances: Tolerances = {}, margins: NearMargins = {}
+  ) {
+    var approx = lowConfidence(metric);
     if (metric.key === "f0") {
-      var ps = bandState(metric.value, targets.pitch, tolerances.pitch);
-      return ps ? { caption: describeDelta(ps) } : null;
+      var ps = leadStatus("pitch", metric, targets, tolerances, margins);
+      return ps ? { caption: bandStatusText(ps, "Hz", approx) } : null;
     }
     if (metric.key === "formant_dispersion") {
-      var rs = bandState(metric.value, targets.resonance, tolerances.resonance);
+      var rs = leadStatus("resonance", metric, targets, tolerances, margins);
       if (!rs) return { caption: "primary resonance metric" };
-      return { caption: "primary resonance metric · " + describeDelta(rs) };
+      return { caption: "primary resonance metric · " + bandStatusText(rs, "Hz", approx) };
     }
     if (metric.key === "pitch_expressiveness") {
       var expressivenessBand = targetOrLegacyFallback(
-        targets, "expressiveness", EXPRESSIVENESS_FALLBACK
+        targets || {}, "expressiveness", EXPRESSIVENESS_FALLBACK
       );
-      var es = bandState(metric.value, expressivenessBand, tolerances.expressiveness);
-      if (!es) return null;
-      if (es.state === "in") return { caption: "within your expressiveness target" };
-      if (es.state === "edge") return { caption: "at the edge of your expressiveness target" };
-      return { caption: es.state + " your expressiveness target" };
+      var es = bandStatus(
+        "expressiveness", metric.value, expressivenessBand,
+        (margins || {}).expressiveness, (tolerances || {}).expressiveness
+      );
+      return es ? { caption: bandStatusText(es, "ST", approx) } : null;
     }
     if (FORMANT_TONES[metric.key]) {
       return { caption: metric.key.slice(0, 2).toUpperCase(), tone: FORMANT_TONES[metric.key] };
@@ -366,27 +366,22 @@ export function cellMeter(metric: Metric | null | undefined, targets: Targets = 
     return { bandLeft: pct(spec.band.low), bandRight: pct(spec.band.high), val: pct(metric.value) };
   }
 
-  // Where a value sits relative to a {low, high} target band.
-  // -> {state: 'below'|'edge'|'in'|'above', delta: distance-to-the-nearest-edge}
-  // or null. 'edge' is a value within the report's band-edge tolerance of
-  // either edge, on either side: re-encoding the same recording can move it
-  // across the edge (docs/design/band-edge-tolerance.md).
-export function bandState(
-    value: number | null | undefined, band: Band | null | undefined, tolerance?: number | null
+  // A lead metric's status against its target band, through the shared
+  // classifier (band-status.ts) with the report's tolerance and near margin.
+function leadStatus(
+    key: "pitch" | "resonance", metric: Metric | null | undefined,
+    targets: Targets | null | undefined, tolerances: Tolerances | null | undefined,
+    margins: NearMargins | null | undefined
   ) {
-    if (value == null || !band || band.low == null || band.high == null) return null;
-    var nearest = Math.min(Math.abs(value - band.low), Math.abs(value - band.high));
-    // The epsilon keeps an exact tolerance inclusive under float error (6.2 - 6 > 0.2).
-    if (tolerance != null && tolerance > 0 && nearest <= tolerance + 1e-9) {
-      return { state: "edge", delta: nearest };
-    }
-    if (value < band.low) return { state: "below", delta: band.low - value };
-    if (value > band.high) return { state: "above", delta: value - band.high };
-    return { state: "in", delta: 0 };
+    if (!metric) return null;
+    return bandStatus(
+      key, metric.value, (targets || {})[key], (margins || {})[key], (tolerances || {})[key]
+    );
   }
 
-function offBand(st: { state: string } | null) {
-    return !!st && (st.state === "below" || st.state === "above");
+// Outside the band, near or beyond it: the lead has room to move.
+function offBand(st: BandStatus | null) {
+    return !!st && (st.state === "near" || st.state === "out");
   }
 
 export function fmtHz(v: number) { return Math.round(v) + " Hz"; }
@@ -399,35 +394,42 @@ export function fmtBand(band: Band) { return Math.round(band.low) + "–" + Math
   // null when no target band applies (tracking-only profile, missing leads),
   // in which case the caller keeps its generic practice-loop sentence.
 export function verdictDetail(
-    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {}
+    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {},
+    margins: NearMargins = {}
   ) {
     targets = targets || {};
-    tolerances = tolerances || {};
     var pitch = byKey(metrics, "f0");
     var disp = byKey(metrics, "formant_dispersion");
-    var ps = pitch ? bandState(pitch.value, targets.pitch, tolerances.pitch) : null;
-    var rs = disp ? bandState(disp.value, targets.resonance, tolerances.resonance) : null;
+    var ps = leadStatus("pitch", pitch, targets, tolerances, margins);
+    var rs = leadStatus("resonance", disp, targets, tolerances, margins);
     if (!ps && !rs) return null;
 
     // Lead sentence: an off-band lead wins (pitch over resonance — the
     // stronger perceptual cue); otherwise pitch leads when it has a band.
     var leadPitch = offBand(ps) || (!offBand(rs) && !!ps);
     var lead = leadPitch
-      ? { name: "Median", value: pitch!.value!, st: ps!, band: targets.pitch! }
-      : { name: "Formant dispersion", value: disp!.value!, st: rs!, band: targets.resonance! };
+      ? { name: "Median", metric: pitch!, st: ps!, band: targets.pitch! }
+      : { name: "Formant dispersion", metric: disp!, st: rs!, band: targets.resonance! };
+    var amount = distanceText(lead.st.distance, "Hz", lowConfidence(lead.metric));
+    var bandName = fmtBand(lead.band) + " target band";
 
-    var parts: Array<{text?: string; mono?: string; edit?: boolean}> = [{ text: lead.name + " " }, { mono: fmtHz(lead.value) }];
+    var parts: Array<{text?: string; mono?: string; edit?: boolean}> = [{ text: lead.name + " " }, { mono: fmtHz(lead.metric.value!) }];
     if (lead.st.state === "in") {
-      parts.push({ text: " sits inside your " + fmtBand(lead.band) + " target band " });
+      parts.push({ text: " sits inside your " + bandName + " " });
     } else if (lead.st.state === "edge") {
-      parts.push({ text: " is at the edge of your " + fmtBand(lead.band) + " target band " });
-    } else if (Math.round(lead.st.delta) === 0) {
-      // Sub-half-Hz miss: "— 0 Hz below your band" would contradict itself.
-      parts.push({ text: " — just " + lead.st.state + " your " + fmtBand(lead.band) + " target band " });
+      parts.push({ text: " is at the edge of your " + bandName + " " });
+    } else if (lead.st.state === "near") {
+      // The status word comes first, then the distance (docs/design/near-margin.md).
+      parts.push({ text: " is near your " + bandName + ", " });
+      if (amount) parts.push({ mono: amount });
+      parts.push({ text: (amount ? " " : "just ") + lead.st.side + " " });
+    } else if (!amount) {
+      // A distance that rounds to zero must not read "0 Hz under" — say "just".
+      parts.push({ text: " — just " + lead.st.side + " your " + bandName + " " });
     } else {
       parts.push({ text: " — " });
-      parts.push({ mono: fmtHz(lead.st.delta) });
-      parts.push({ text: " " + lead.st.state + " your " + fmtBand(lead.band) + " target band " });
+      parts.push({ mono: amount });
+      parts.push({ text: " " + lead.st.side + " your " + bandName + " " });
     }
     parts.push({ edit: true });
     parts.push({ text: "." });
