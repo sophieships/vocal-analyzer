@@ -1,5 +1,6 @@
 import * as validators from './application/validators.js';
 import { validateSettings } from './application/contracts';
+import { bandWidthSt } from './band-status';
 
 export interface Band { low: number; high: number }
 export interface OptionalBand { low?: number | null; high?: number | null }
@@ -37,6 +38,17 @@ export function validateBand(low: unknown, high: unknown) {
   if (!isNum(low) || !isNum(high)) return { ok: false, error: "Enter two numbers." };
   if (!(low < high)) return { ok: false, error: "Low must be below high." };
   return { ok: true, error: null };
+}
+
+// A note for a valid band narrower than one semitone, or null. Readings vary
+// by more than that between takes, so such a band reads near or outside most
+// of the time; the note says so and saving stays allowed
+// (docs/design/near-margin.md).
+export function narrowBandNote(metricKey: string, low: unknown, high: unknown) {
+  if (!isNum(low) || !isNum(high)) return null;
+  var width = bandWidthSt(metricKey, { low: low, high: high });
+  if (width == null || width >= 1) return null;
+  return "This band is narrower than one semitone, so most takes will read near or outside it. You can still save it.";
 }
 
 // Why an edited pitch range cannot be saved, or null when it can. The bounds

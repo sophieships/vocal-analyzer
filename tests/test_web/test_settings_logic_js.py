@@ -26,6 +26,17 @@ assert.strictEqual(L.validateBand(180, 175).ok, false, 'low > high is invalid');
 assert.strictEqual(L.validateBand(NaN, 175).ok, false, 'NaN is invalid');
 assert.strictEqual(L.validateBand(null, 175).ok, false, 'null is invalid');
 
+// narrowBandNote: a valid band under one semitone gets a note; saving stays allowed.
+// 12 * log2(165 / 160) = 0.53 ST; 12 * log2(165 / 155) = 1.08 ST.
+assert.strictEqual(L.narrowBandNote('pitch', 160, 165),
+  'This band is narrower than one semitone, so most takes will read near or outside it.' +
+  ' You can still save it.');
+assert.strictEqual(L.narrowBandNote('pitch', 155, 165), null, 'androgynous default is not narrow');
+assert.notStrictEqual(L.narrowBandNote('expressiveness', 3, 3.8), null, '0.8 ST is narrow');
+assert.strictEqual(L.narrowBandNote('expressiveness', 3, 4), null, 'exactly 1 ST is not narrow');
+assert.strictEqual(L.narrowBandNote('pitch', 170, 165), null, 'invalid band: error instead');
+assert.strictEqual(L.narrowBandNote('pitch', NaN, 165), null);
+
 // pitchRangeError: the analysis pitch range uses the server's limits and order.
 assert.strictEqual(L.pitchRangeError(75, 600), null);
 assert.strictEqual(L.pitchRangeError(30, 600), 'The pitch floor must be at least 40 Hz.');
