@@ -733,6 +733,17 @@
             "title": "Pitch Anchor Hz",
             "type": "number"
           },
+          "pitch_anchor_source": {
+            "default": "default",
+            "enum": [
+              "default",
+              "history",
+              "saved",
+              "assessment"
+            ],
+            "title": "Pitch Anchor Source",
+            "type": "string"
+          },
           "pitch_high_hz": {
             "title": "Pitch High Hz",
             "type": "number"
@@ -2527,6 +2538,13 @@
       "SurfaceDisplayDTO": {
         "additionalProperties": false,
         "properties": {
+          "chant_level": {
+            "default": 1,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Chant Level",
+            "type": "integer"
+          },
           "feedback_mode": {
             "default": "guide",
             "enum": [
@@ -2546,6 +2564,11 @@
             ],
             "title": "Gender Coding",
             "type": "string"
+          },
+          "tour_seen": {
+            "default": false,
+            "title": "Tour Seen",
+            "type": "boolean"
           }
         },
         "title": "SurfaceDisplayDTO",
@@ -3048,6 +3071,17 @@
               }
             ],
             "title": "Low"
+          },
+          "step_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Context"
           }
         },
         "title": "TargetOverrideDTO",

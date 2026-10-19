@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, TypeAlias
 
@@ -399,7 +399,9 @@ def _plan_story(
 
 
 def present_exercise_library(
-    results: Iterable[AnalysisResult], goal: VoiceGoalProfile
+    results: Iterable[AnalysisResult], goal: VoiceGoalProfile, *,
+    recommendation: Mapping[str, object] | None = None,
+    pitch_anchor_hz: float | None = None,
 ) -> dict[str, object]:
     """Materialize the public exercise library from saved history and the goal profile."""
     profile = derive_exercise_target_profile(results)

@@ -58,6 +58,7 @@ from vocal_analyzer.web.practice_records import (
 )
 from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
+    SURFACE_DISPLAY_FIELDS,
     LayoutBlock,
     PreferencesConflictError,
     TargetOverride,
@@ -272,7 +273,9 @@ async def update_preferences(
                 metric: (
                     None
                     if dto is None
-                    else TargetOverride(low=dto.low, high=dto.high, anchor=dto.anchor)
+                    else TargetOverride(
+                        low=dto.low, high=dto.high, anchor=dto.anchor, step_context=dto.step_context
+                    )
                 )
                 for metric, dto in patch.target_overrides.items()
             }
@@ -312,7 +315,7 @@ async def update_preferences(
                 if field in patch.display.model_fields_set
             }
 
-        surface_display: dict[str, dict[str, str] | None] | None = None
+        surface_display: dict[str, dict[str, str | int | bool] | None] | None = None
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
@@ -335,7 +338,7 @@ async def update_preferences(
                     if dto is None
                     else {
                         field: getattr(dto, field)
-                        for field in ("gender_coding", "feedback_mode")
+                        for field in SURFACE_DISPLAY_FIELDS
                         if field in dto.model_fields_set
                     }
                 )

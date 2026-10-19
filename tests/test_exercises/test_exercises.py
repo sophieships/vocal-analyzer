@@ -402,3 +402,11 @@ def test_definition_without_sequences_and_supplied_text_roundtrip():
     parsed = ExerciseDefinition.from_dict(payload)
     assert parsed.sequences[1].segments[0].text == "Hello"
     assert parsed.to_dict()["sequences"][0]["supplied_group"] == "level"
+
+
+def test_score_payloads_reject_invalid_anchor_source():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    for original in (score, summary):
+        with pytest.raises(ValueError, match="pitch_anchor_source"):
+            type(original).from_dict({**original.to_dict(), "pitch_anchor_source": "bogus"})

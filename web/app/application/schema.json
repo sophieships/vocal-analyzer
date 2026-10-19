@@ -1342,6 +1342,24 @@
           ],
           "title": "Observed Value"
         },
+        "pitch_anchor_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "default",
+                "history",
+                "saved",
+                "assessment"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pitch Anchor Source"
+        },
         "reasons": {
           "items": {
             "enum": [
@@ -1474,6 +1492,17 @@
         "pitch_anchor_hz": {
           "title": "Pitch Anchor Hz",
           "type": "number"
+        },
+        "pitch_anchor_source": {
+          "default": "default",
+          "enum": [
+            "default",
+            "history",
+            "saved",
+            "assessment"
+          ],
+          "title": "Pitch Anchor Source",
+          "type": "string"
         },
         "pitch_high_hz": {
           "title": "Pitch High Hz",
@@ -6151,6 +6180,13 @@
     "SurfaceDisplayDTO": {
       "additionalProperties": false,
       "properties": {
+        "chant_level": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Chant Level",
+          "type": "integer"
+        },
         "feedback_mode": {
           "default": "guide",
           "enum": [
@@ -6170,6 +6206,11 @@
           ],
           "title": "Gender Coding",
           "type": "string"
+        },
+        "tour_seen": {
+          "default": false,
+          "title": "Tour Seen",
+          "type": "boolean"
         }
       },
       "title": "SurfaceDisplayDTO",
@@ -6178,6 +6219,13 @@
     "SurfaceDisplayPrefs": {
       "description": "Display overrides scoped to one surface (currently gender coding only).\n\nComplements the global ``DisplayPrefs``: the global object holds app-wide\ndisplay choices, this one holds the per-surface exceptions. ``inherit``\nmeans \"no exception here \u2014 follow the global default\".",
       "properties": {
+        "chant_level": {
+          "default": 1,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Chant Level",
+          "type": "integer"
+        },
         "feedback_mode": {
           "default": "guide",
           "enum": [
@@ -6197,6 +6245,11 @@
           ],
           "title": "Gender Coding",
           "type": "string"
+        },
+        "tour_seen": {
+          "default": false,
+          "title": "Tour Seen",
+          "type": "boolean"
         }
       },
       "title": "SurfaceDisplayPrefs",
@@ -6811,6 +6864,18 @@
           ],
           "default": null,
           "title": "Low"
+        },
+        "step_context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Context"
         }
       },
       "title": "TargetOverride",
@@ -6854,6 +6919,18 @@
           ],
           "default": null,
           "title": "Low"
+        },
+        "step_context": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Context"
         }
       },
       "title": "TargetOverrideDTO",

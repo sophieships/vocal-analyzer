@@ -5899,6 +5899,30 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
     assert row["context"]["target"]["anchor_source"] == "saved"
 
 
+@pytest.mark.parametrize("level", [True, "3", 0, 5])
+def test_practice_chant_level_requires_json_integer_one_to_four(client, level):
+    response = client.patch("/api/v1/preferences", json={
+        "surface_display": {"practice": {"chant_level": level}},
+    })
+    assert response.status_code == 422
+
+
+def test_practice_preferences_preserve_context_and_partial_surface_updates(client):
+    response = client.patch("/api/v1/preferences", json={
+        "target_overrides": {"pitch": {"step_context": "abc123"}},
+        "surface_display": {"practice": {"chant_level": 3, "tour_seen": True}},
+    })
+    assert response.status_code == 200
+    client.patch("/api/v1/preferences", json={
+        "surface_display": {"practice": {"feedback_mode": "blind"}},
+    })
+    prefs = client.get("/api/v1/preferences").json()
+    assert prefs["target_overrides"]["pitch"]["step_context"] == "abc123"
+    assert prefs["surface_display"]["practice"]["chant_level"] == 3
+    assert prefs["surface_display"]["practice"]["tour_seen"] is True
+    assert prefs["surface_display"]["practice"]["feedback_mode"] == "blind"
+
+
 def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, monkeypatch):
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path",
                         lambda: tmp_path / "practice.json")

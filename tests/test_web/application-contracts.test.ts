@@ -387,6 +387,10 @@ for (const {name, fields} of invalidPracticeDetails) test(`practice contract rej
   assert.throws(() => validate('PracticeRecordCreate', {duration_seconds: 5, ...fields}), ApplicationError);
   assert.throws(() => validate('PracticeRecord', {...practiceRecord('invalid'), ...fields}), ApplicationError);
 });
+for (const level of [true, '3', 0, 5]) test(`chant level rejects ${JSON.stringify(level)}`, () => {
+  assert.throws(() => validate('PreferencesPatch', {surface_display: {practice: {chant_level: level}}}), ApplicationError);
+  assert.throws(() => validate('Preferences', {schema_version: 2, surface_display: {practice: {chant_level: level}}}), ApplicationError);
+});
 
 test('realtime contracts reject the malformed segments the Python worker rejects', () => {
   const exercise = defaults.exercises.feminine_reference.items[0];

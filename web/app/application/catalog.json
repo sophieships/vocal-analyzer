@@ -942,6 +942,7 @@
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -1239,6 +1240,7 @@
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -1536,6 +1538,7 @@
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -1833,6 +1836,7 @@
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0

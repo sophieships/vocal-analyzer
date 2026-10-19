@@ -271,6 +271,7 @@ export type Tolerance = number;
 export type Items = ExerciseDefinitionView[];
 export type HistoryCount = number;
 export type PitchAnchorHz = number;
+export type PitchAnchorSource = "default" | "history" | "saved" | "assessment";
 export type PitchHighHz = number;
 export type PitchLowHz = number;
 export type ResonanceAnchorHz = number;
@@ -470,11 +471,14 @@ export type ResonanceUnit = "dispersion_hz" | "vtl_cm";
 export type Fields = string[];
 export type Id6 = string;
 export type Type1 = string;
+export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
 export type GenderCoding = "inherit" | "on" | "off";
+export type TourSeen = boolean;
 export type Anchor = number | null;
 export type High = number | null;
 export type Low = number | null;
+export type StepContext = string | null;
 export type DefaultTimelineZoom1 = "phrase" | "full";
 export type ResonanceUnit1 = "dispersion_hz" | "vtl_cm";
 export type Layout1 = {
@@ -486,14 +490,17 @@ export type Type2 = string;
 export type SurfaceDisplay1 = {
   [k: string]: SurfaceDisplayDTO | null;
 } | null;
+export type ChantLevel1 = number;
 export type FeedbackMode4 = "guide" | "glance" | "blind";
 export type GenderCoding1 = "inherit" | "on" | "off";
+export type TourSeen1 = boolean;
 export type TargetOverrides1 = {
   [k: string]: TargetOverrideDTO | null;
 } | null;
 export type Anchor1 = number | null;
 export type High1 = number | null;
 export type Low1 = number | null;
+export type StepContext1 = string | null;
 export type DefaultProfile = string;
 export type ClassifyMetrics = string[];
 export type Description1 = string;
@@ -558,6 +565,7 @@ export type Error = number | null;
 export type ExerciseId4 = string;
 export type Metric2 = "pitch_hz" | "formant_dispersion_hz";
 export type ObservedValue = number | null;
+export type PitchAnchorSource1 = ("default" | "history" | "saved" | "assessment") | null;
 export type Reasons1 = (
   | "target_met"
   | "below_target"
@@ -2098,6 +2106,7 @@ export interface ExerciseTargetPointView {
 export interface ExerciseTargetProfileView {
   history_count: HistoryCount;
   pitch_anchor_hz: PitchAnchorHz;
+  pitch_anchor_source?: PitchAnchorSource;
   pitch_high_hz: PitchHighHz;
   pitch_low_hz: PitchLowHz;
   resonance_anchor_hz: ResonanceAnchorHz;
@@ -2347,8 +2356,10 @@ export interface SurfaceDisplay {
  * means "no exception here — follow the global default".
  */
 export interface SurfaceDisplayPrefs {
+  chant_level?: ChantLevel;
   feedback_mode?: FeedbackMode3;
   gender_coding?: GenderCoding;
+  tour_seen?: TourSeen;
 }
 export interface TargetOverrides {
   [k: string]: TargetOverride;
@@ -2366,6 +2377,7 @@ export interface TargetOverride {
   anchor?: Anchor;
   high?: High;
   low?: Low;
+  step_context?: StepContext;
 }
 /**
  * Partial update. Omitted sections are untouched; a ``target_overrides``
@@ -2387,13 +2399,16 @@ export interface LayoutBlockDTO {
   type: Type2;
 }
 export interface SurfaceDisplayDTO {
+  chant_level?: ChantLevel1;
   feedback_mode?: FeedbackMode4;
   gender_coding?: GenderCoding1;
+  tour_seen?: TourSeen1;
 }
 export interface TargetOverrideDTO {
   anchor?: Anchor1;
   high?: High1;
   low?: Low1;
+  step_context?: StepContext1;
 }
 export interface ProfilesView {
   default_profile: DefaultProfile;
@@ -2512,6 +2527,7 @@ export interface ExerciseFrameScore {
   exercise_id: ExerciseId4;
   metric: Metric2;
   observed_value: ObservedValue;
+  pitch_anchor_source?: PitchAnchorSource1;
   reasons: Reasons1;
   schema_version?: SchemaVersion5;
   score: Score1;

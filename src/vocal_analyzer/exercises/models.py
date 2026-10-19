@@ -19,6 +19,7 @@ from vocal_analyzer.exercises.parsing import (
     string,
 )
 from vocal_analyzer.exercises.segments import SegmentSequence
+from vocal_analyzer.exercises.targets import PitchAnchorSource
 
 EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v1"
 EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v2"
@@ -249,6 +250,7 @@ class ExerciseFrameScore:
     within_target: bool
     score: float
     reasons: tuple[ExerciseReasonCode, ...]
+    pitch_anchor_source: PitchAnchorSource | None = None
     schema_version: str = EXERCISE_SCORE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -256,6 +258,8 @@ class ExerciseFrameScore:
             raise ValueError(f"schema_version must be {EXERCISE_SCORE_SCHEMA_VERSION!r}")
         if not self.exercise_id:
             raise ValueError("exercise_id must be non-empty")
+        if self.pitch_anchor_source not in (None, "default", "history", "saved", "assessment"):
+            raise ValueError("unsupported pitch_anchor_source")
         if self.metric not in VALID_EXERCISE_METRICS:
             raise ValueError("unsupported exercise metric")
         object.__setattr__(self, "timestamp_s", non_negative("timestamp_s", self.timestamp_s))
@@ -281,6 +285,7 @@ class ExerciseFrameScore:
             "target_value": self.target_value,
             "observed_value": self.observed_value,
             "error": self.error,
+            "pitch_anchor_source": self.pitch_anchor_source,
             "within_target": self.within_target,
             "score": self.score,
             "reasons": list(self.reasons),
@@ -302,6 +307,7 @@ class ExerciseFrameScore:
                 if data.get("observed_value") is not None
                 else None
             ),
+            pitch_anchor_source=data.get("pitch_anchor_source"),
             error=(finite("error", data["error"]) if data.get("error") is not None else None),
             within_target=boolean("within_target", data["within_target"]),
             score=finite("score", data["score"]),
@@ -318,6 +324,7 @@ class ExerciseSessionSummary:
     scored_frame_count: int
     adherence: float
     mean_abs_error: float | None
+    pitch_anchor_source: PitchAnchorSource | None = None
     schema_version: str = EXERCISE_SUMMARY_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -325,6 +332,8 @@ class ExerciseSessionSummary:
             raise ValueError(f"schema_version must be {EXERCISE_SUMMARY_SCHEMA_VERSION!r}")
         if not self.exercise_id:
             raise ValueError("exercise_id must be non-empty")
+        if self.pitch_anchor_source not in (None, "default", "history", "saved", "assessment"):
+            raise ValueError("unsupported pitch_anchor_source")
         object.__setattr__(self, "frame_count", integer("frame_count", self.frame_count))
         object.__setattr__(
             self,
@@ -351,6 +360,7 @@ class ExerciseSessionSummary:
             "scored_frame_count": self.scored_frame_count,
             "adherence": self.adherence,
             "mean_abs_error": self.mean_abs_error,
+            "pitch_anchor_source": self.pitch_anchor_source,
         }
 
     @classmethod
@@ -358,6 +368,7 @@ class ExerciseSessionSummary:
         return cls(
             schema_version=string(data, "schema_version"),
             exercise_id=string(data, "exercise_id"),
+            pitch_anchor_source=data.get("pitch_anchor_source"),
             frame_count=integer("frame_count", data["frame_count"]),
             scored_frame_count=integer("scored_frame_count", data["scored_frame_count"]),
             adherence=finite("adherence", data["adherence"]),
