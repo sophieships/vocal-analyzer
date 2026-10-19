@@ -147,7 +147,7 @@ each one to its packet callback.
 
 Each element of `packets` uses `realtime-packet-v2`. The v2 envelope adds the
 `pitch_ambiguous` reason code; nested exercise scores that carry that code use
-`exercise-score-v2`. Consumers that only understand the earlier closed reason
+`exercise-score-v3`. Consumers that only understand the earlier closed reason
 sets should reject these explicit schema versions rather than interpreting
 them as v1 payloads.
 

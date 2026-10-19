@@ -1125,8 +1125,8 @@
           "type": "string"
         },
         "schema_version": {
-          "const": "exercise-definition-v1",
-          "default": "exercise-definition-v1",
+          "const": "exercise-definition-v2",
+          "default": "exercise-definition-v2",
           "title": "Schema Version",
           "type": "string"
         },
@@ -1243,7 +1243,7 @@
           "type": "string"
         },
         "schema_version": {
-          "const": "exercise-definition-v1",
+          "const": "exercise-definition-v2",
           "title": "Schema Version",
           "type": "string"
         },
@@ -1418,7 +1418,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "exercise-score-v2",
+          "default": "exercise-score-v3",
           "title": "Schema Version",
           "type": "string"
         },

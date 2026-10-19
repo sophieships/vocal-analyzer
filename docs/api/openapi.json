@@ -602,7 +602,7 @@
             "type": "string"
           },
           "schema_version": {
-            "const": "exercise-definition-v1",
+            "const": "exercise-definition-v2",
             "title": "Schema Version",
             "type": "string"
           },

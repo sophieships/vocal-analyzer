@@ -92,7 +92,7 @@ class SegmentSequenceView(BaseDTO):
 
 class ExerciseDefinitionView(BaseDTO):
     model_config = ConfigDict(allow_inf_nan=False)
-    schema_version: Literal["exercise-definition-v1"]
+    schema_version: Literal["exercise-definition-v2"]
     id: str
     title: str
     scoring_enabled: bool = True

@@ -238,7 +238,7 @@ export type Kind =
   | "phrase_read"
   | "carryover_prompt";
 export type Metric = "pitch_hz" | "formant_dispersion_hz";
-export type SchemaVersion = "exercise-definition-v1";
+export type SchemaVersion = "exercise-definition-v2";
 export type ScoringEnabled = boolean;
 export type Description = string;
 export type End4 = "wrap" | "stop" | "finish";
@@ -526,7 +526,7 @@ export type Kind1 =
   | "phrase_read"
   | "carryover_prompt";
 export type Metric1 = "pitch_hz" | "formant_dispersion_hz";
-export type SchemaVersion4 = "exercise-definition-v1";
+export type SchemaVersion4 = "exercise-definition-v2";
 export type ScoringEnabled1 = boolean;
 export type Description2 = string;
 export type End5 = "wrap" | "stop" | "finish";

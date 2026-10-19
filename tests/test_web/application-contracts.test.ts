@@ -447,3 +447,17 @@ test('take context requires an ISO timestamp with an offset', () => {
     assert.doesNotThrow(() => validate('TakeContext', {...context, started_at}));
   }
 });
+
+test('v1 exercise definitions fail each browser boundary before dispatch', () => {
+  const library = structuredClone(defaults.exercises.feminine_reference);
+  assert.doesNotThrow(() => validate('ExerciseLibrary', library));
+  library.items[0].schema_version = 'exercise-definition-v1' as never;
+  assert.throws(() => validate('ExerciseLibrary', library), ApplicationError);
+  for (const name of ['RealtimeStart', 'RealtimeConfig'] as const) {
+    const config = {schema_version: 'realtime-config-v1', sample_rate_hz: 48000,
+      exercise: library.items[0]};
+    assert.doesNotThrow(() => validate(name, {...config, exercise: {...config.exercise,
+      schema_version: 'exercise-definition-v2'}}));
+    assert.throws(() => validate(name, config), ApplicationError);
+  }
+});

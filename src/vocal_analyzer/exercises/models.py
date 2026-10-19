@@ -21,8 +21,8 @@ from vocal_analyzer.exercises.parsing import (
 from vocal_analyzer.exercises.segments import SegmentSequence
 from vocal_analyzer.exercises.targets import PitchAnchorSource
 
-EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v1"
-EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v2"
+EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v2"
+EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v3"
 EXERCISE_SUMMARY_SCHEMA_VERSION: Final[str] = "exercise-summary-v1"
 
 ExerciseKind: TypeAlias = Literal[
@@ -146,7 +146,7 @@ class ExerciseDefinition:
     tolerance_unit: ErrorUnit = "hz"
     sequences: tuple[SegmentSequence, ...] = ()
     syllable_points: tuple[ExerciseTargetPoint, ...] = ()
-    schema_version: Literal["exercise-definition-v1"] = "exercise-definition-v1"
+    schema_version: Literal["exercise-definition-v2"] = "exercise-definition-v2"
 
     def __post_init__(self) -> None:
         if self.schema_version != EXERCISE_SCHEMA_VERSION:
