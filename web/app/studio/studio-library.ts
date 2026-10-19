@@ -6,9 +6,10 @@ import * as C from './compare-logic';
 import {readViewState, writeViewState} from '../view-storage';
 import * as J from '../job-rows';
 import {uploadQueue} from '../upload-queue';
+import {batchNoticeContent} from './library-batch-notice';
 import {jobRow, patchJobState, queueFailures, runningJobs} from './library-job-rows';
 type ErroredSession = J.FailedJob;
-export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void }
+export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void; onRetryBatch?: (jobs: J.FailedJob[]) => void }
 interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
 /*
  * Studio library rail — the scrollable session list beside the analysis pane.
@@ -40,6 +41,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     onDelete: undefined,
     onCompare: undefined,
     onRetry: undefined,
+    onRetryBatch: undefined,
     loaded: false,
     failed: false,
     collapsed: readCollapsed(),
@@ -171,6 +173,10 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     host.appendChild(list);
   }
 
+  // A finished batch's summary ("2 of 3 analyzed. 1 couldn't finish.") above the
+  // rows. The node survives re-renders, so its status role announces it once.
+  var notice = J.createListNotice("mb-3");
+
   function render() {
     if (!host) return;
     while (host.firstChild) host.removeChild(host.firstChild);
@@ -208,6 +214,8 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         }),
       ],
     }));
+    notice.show(batchNoticeContent(host, state.onRetryBatch));
+    host.appendChild(notice.node);
     var running = runningJobs();
     if (!state.sessions.length && !state.errored.length && !uploadQueue.jobs.size) {
       if (state.failed) {
@@ -389,6 +397,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       state.onDelete = callbacks && callbacks.onDelete;
       state.onCompare = callbacks && callbacks.onCompare;
       state.onRetry = callbacks && callbacks.onRetry;
+      state.onRetryBatch = callbacks && callbacks.onRetryBatch;
       render();
       refresh();
       // The page's uploads and retries show as rows here as well as on Home.
