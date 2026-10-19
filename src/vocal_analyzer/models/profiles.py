@@ -1,9 +1,9 @@
 """Voice goal profiles — selectable reference overlays.
 
-Profiles let users pick which reference bands the UI overlays on
-their measurements. Today's hardcoded `PITCH_RANGES` /
-`FORMANT_DISPERSION_RANGES` are wrapped as the `feminine_reference`
-profile and remain the default; `masculine_reference`,
+Profiles let users pick which target bands the UI overlays on
+their measurements, on top of the shared `PITCH_RANGES` /
+`FORMANT_DISPERSION_RANGES` classification bins. `feminine_reference`
+remains the default; `masculine_reference`,
 `androgynous_reference`, and `custom_tracking_only` are peer
 overlays.
 
@@ -47,10 +47,11 @@ EXPRESSIVENESS_METRIC = "expressiveness"
 class VoiceGoalProfile:
     """A named overlay of reference bands plus per-metric targets.
 
-    All reference profiles share the same underlying band data
-    (`PITCH_RANGES`, `FORMANT_DISPERSION_RANGES`); they differ in
-    which band is the user's target and which metrics get a band
-    label at all.
+    All reference profiles share the same classification bins
+    (`PITCH_RANGES`, `FORMANT_DISPERSION_RANGES`), which describe where
+    a value sits relative to published population norms. Each profile's
+    `target_bands` are its practice goal and are set explicitly, so a
+    target can be wider than, or overlap, the bin that shares its label.
 
     `metric_targets` and `target_labels` are wrapped in
     `MappingProxyType` to prevent accidental mutation through the
@@ -110,10 +111,12 @@ class VoiceGoalProfile:
                 f"entry: {sorted(missing_labels)}"
             )
 
-        bands = self.target_bands or {
-            key: getattr(self.metric_targets[key], label)
-            for key, label in self.target_labels.items()
-        }
+        missing_bands = self.target_bands.keys() - self.target_labels.keys()
+        if missing_bands:
+            raise ValueError(
+                "target_bands references metrics with no target_labels "
+                f"entry: {sorted(missing_bands)}"
+            )
         directions = self.target_directions or {
             key: (
                 "center"
@@ -122,7 +125,7 @@ class VoiceGoalProfile:
             )
             for key, label in self.target_labels.items()
         }
-        object.__setattr__(self, "target_bands", MappingProxyType(dict(bands)))
+        object.__setattr__(self, "target_bands", MappingProxyType(dict(self.target_bands)))
         object.__setattr__(self, "target_directions", MappingProxyType(dict(directions)))
 
 
@@ -154,6 +157,13 @@ FEMININE_REFERENCE = VoiceGoalProfile(
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
+    target_bands=MappingProxyType(
+        {
+            PITCH_METRIC: Range("Feminine target", 165, 255),
+            RESONANCE_METRIC: Range("Feminine target", 1175, 1300),
+            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.feminine,
+        }
+    ),
 )
 
 MASCULINE_REFERENCE = VoiceGoalProfile(
@@ -169,8 +179,22 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
+    target_bands=MappingProxyType(
+        {
+            PITCH_METRIC: Range("Masculine target", 90, 155),
+            RESONANCE_METRIC: Range("Masculine target", 990, 1100),
+            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.masculine,
+        }
+    ),
 )
 
+# The androgynous pitch target is wider than the androgynous classification
+# bin (155-165 Hz), which is only the gap between typical adult male and
+# female speaking pitch. 145-175 Hz is the range clinical guidance most often
+# gives as gender-neutral (Davies, Papp & Antoni 2015; ASHA Practice Portal),
+# a convention without a listener test behind it. A 10 Hz band is also
+# narrower than one speaker's sentence-to-sentence spread (4-6 Hz SD in the
+# benchmark baseline), so it could not be hit reliably.
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",
@@ -184,6 +208,13 @@ ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
         }
     ),
     classify_metrics=_REFERENCE_METRICS,
+    target_bands=MappingProxyType(
+        {
+            PITCH_METRIC: Range("Androgynous target", 145, 175),
+            RESONANCE_METRIC: Range("Androgynous target", 1100, 1175),
+            EXPRESSIVENESS_METRIC: EXPRESSIVENESS_RANGES.androgynous,
+        }
+    ),
 )
 
 CUSTOM_TRACKING_ONLY = VoiceGoalProfile(
