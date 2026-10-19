@@ -1,0 +1,17 @@
+{
+  "schema_version": "exercise-definition-v2",
+  "id": "test",
+  "title": "Écho",
+  "kind": "constant_pitch",
+  "metric": "pitch_hz",
+  "duration_s": 8,
+  "tolerance": 12.0,
+  "tolerance_unit": "hz",
+  "targets": [
+    {
+      "time_s": 0,
+      "value": 180.0
+    }
+  ],
+  "scoring_enabled": true
+}

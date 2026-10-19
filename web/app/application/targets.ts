@@ -1,3 +1,4 @@
+import { sha256Hex } from '../packages/manifest';
 import catalog from './catalog.json';
 import { ApplicationError, validate } from './contracts';
 import type { Contracts } from './contracts';
@@ -35,4 +36,39 @@ export function resolveTargets(
     targets: { pitch: band('pitch'), resonance: band('resonance'), expressiveness: band('expressiveness') },
     target_directions: { ...profile.target_directions },
   };
+}
+
+function canonicalTenth(value: number): string {
+  if (!Number.isFinite(value)) throw new Error('Fingerprint numbers must be finite.');
+  const [mantissa, exponent = '0'] = Math.abs(value).toString().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = BigInt(whole + fraction);
+  const shift = Number(exponent) - fraction.length + 1;
+  const divisor = 10n ** BigInt(Math.max(0, -shift));
+  const tenths = shift >= 0 ? digits * 10n ** BigInt(shift) : (digits + divisor / 2n) / divisor;
+  return `${value < 0 && tenths !== 0n ? '-' : ''}${tenths / 10n}.${tenths % 10n}`;
+}
+
+export async function effectiveGoalFingerprint(
+  profileKey: string, pitchLow: number | null, pitchHigh: number | null,
+  resonanceLow: number | null, resonanceHigh: number | null,
+  pitchDirection: string | null, resonanceDirection: string | null, ruleVersion: number,
+): Promise<string> {
+  if (!Number.isInteger(ruleVersion)) throw new Error('rule_version must be an integer.');
+  const values = [profileKey, ...[pitchLow, pitchHigh, resonanceLow, resonanceHigh]
+    .map(value => value === null ? 'null' : canonicalTenth(value)),
+    pitchDirection, resonanceDirection, String(ruleVersion)];
+  return (await sha256Hex(new TextEncoder().encode(values.map(value => value ?? 'null').join('|')))).slice(0, 16);
+}
+
+export async function definitionDigest(payload: object): Promise<string> {
+  function canonical(value: unknown): string {
+    if (typeof value === 'number') return canonicalTenth(value);
+    if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+    if (typeof value === 'object') return `{${Object.entries(value!).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
+    throw new Error('definitionDigest requires JSON values.');
+  }
+  return (await sha256Hex(new TextEncoder().encode(canonical(payload)))).slice(0, 16);
 }

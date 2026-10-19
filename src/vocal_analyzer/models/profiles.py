@@ -16,8 +16,12 @@ Issue #100.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from math import isfinite
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
@@ -229,6 +233,7 @@ def get_profile(key: str) -> VoiceGoalProfile:
 
 # --- Effective-profile resolution (the editability keystone) -----------------
 
+
 @dataclass(frozen=True)
 class BandOverride:
     """A user override of a metric's target band (low/high only).
@@ -264,3 +269,62 @@ def resolve_effective_profile(
         target_bands=targets,
         classify_metrics=base.classify_metrics if show_classification else frozenset(),
     )
+
+
+def _canonical_tenth(value: float | int) -> str:
+    if isinstance(value, bool) or not isfinite(value):
+        raise ValueError("fingerprint numbers must be finite numbers")
+    decimal = Decimal(str(float(value)))
+    with localcontext() as context:
+        context.prec = max(28, decimal.adjusted() + 3)
+        rounded = decimal.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return format(abs(rounded) if rounded == 0 else rounded, ".1f")
+
+
+def effective_goal_fingerprint(
+    profile_key: str,
+    pitch_low: float | None,
+    pitch_high: float | None,
+    resonance_low: float | None,
+    resonance_high: float | None,
+    pitch_direction: str | None,
+    resonance_direction: str | None,
+    rule_version: int,
+) -> str:
+    """Hash the effective bands and directions, independent of display preferences."""
+    if isinstance(rule_version, bool) or not isinstance(rule_version, int):
+        raise ValueError("rule_version must be an integer")
+    bands = [pitch_low, pitch_high, resonance_low, resonance_high]
+    values = [
+        profile_key,
+        *("null" if v is None else _canonical_tenth(v) for v in bands),
+        pitch_direction,
+        resonance_direction,
+        str(rule_version),
+    ]
+    canonical = "|".join("null" if v is None else v for v in values)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def definition_digest(payload: Mapping[str, object]) -> str:
+    """Hash sorted JSON with all numeric values represented to one decimal place."""
+
+    def canonical(value: object) -> str:
+        if isinstance(value, bool) or value is None or isinstance(value, str):
+            return json.dumps(value, ensure_ascii=False)
+        if isinstance(value, (int, float)):
+            return _canonical_tenth(value)
+        if isinstance(value, Mapping):
+            return (
+                "{"
+                + ",".join(
+                    json.dumps(key, ensure_ascii=False) + ":" + canonical(value[key])
+                    for key in sorted(value)
+                )
+                + "}"
+            )
+        if isinstance(value, (tuple, list)):
+            return "[" + ",".join(canonical(item) for item in value) + "]"
+        raise ValueError("definition_digest requires JSON values")
+
+    return hashlib.sha256(canonical(payload).encode("utf-8")).hexdigest()[:16]

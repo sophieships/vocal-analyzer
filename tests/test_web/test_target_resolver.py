@@ -118,3 +118,30 @@ def test_exercises_from_analysis_sections_match_full_reports(
     projected = [{"analysis": report["analysis"]} for report in reports]
     assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
     assert full != json.loads(entry.exercises_json(_exercises_request([])))
+
+
+@pytest.mark.parametrize("case", json.loads(
+    (REPO_ROOT / "tests/fixtures/web/goal_fingerprint_cases.json").read_text()
+), ids=lambda case: case["name"])
+def test_effective_goal_fingerprint(case):
+    from vocal_analyzer.models.profiles import effective_goal_fingerprint
+
+    if "error" in case:
+        with pytest.raises(ValueError, match=case["error"]):
+            effective_goal_fingerprint(*case["args"])
+    else:
+        assert effective_goal_fingerprint(*case["args"]) == case["expected"]
+
+
+@pytest.mark.requires_node
+def test_definition_digest_matches_typescript():
+    from vocal_analyzer.models.profiles import definition_digest
+
+    payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
+    result = subprocess.run([
+        "node_modules/.bin/tsx", "--eval",
+        "import {definitionDigest} from './web/app/application/targets.ts';"
+        "import definition from './tests/fixtures/web/digest_definition.json';"
+        "definitionDigest(definition).then(console.log);",
+    ], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
+    assert definition_digest(payload) == result.stdout.strip() == "6a646c5a75ec529a"
