@@ -163,47 +163,6 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     assert item["plan_id"] == "guided-bright"
 
 
-def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
-    """DELETE removes exactly the named record (204) and answers an honest
-    404 for unknown ids — Home's row delete leans on both."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    created = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 30.0,
-            "percent_in_target": 50.0,
-            "target_low": 145.0,
-            "target_high": 175.0,
-        },
-    ).json()
-
-    resp = client.delete(f"/api/v1/practice-records/{created['id']}")
-    assert resp.status_code == 204
-
-    assert client.get("/api/v1/practice-records").json()["items"] == []
-    # Idempotence is the client's job; the server reports the truth.
-    again = client.delete(f"/api/v1/practice-records/{created['id']}")
-    assert again.status_code == 404
-    assert again.json()["code"] == "practice_record_not_found"
-
-
-def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
-    """Disk trouble must answer the same way the POST sibling does — a
-    logged, coded 500 — never a bare framework traceback."""
-
-    def fail(_id):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(practice_api, "delete_practice_record", fail)
-
-    resp = client.delete("/api/v1/practice-records/whatever")
-    assert resp.status_code == 500
-    assert resp.json()["code"] == "practice_delete_failed"
-
-
 @pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
 def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
     path = tmp_path / "practice.json"

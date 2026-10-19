@@ -27,7 +27,9 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 from vocal_analyzer.web.practice_records import (
+    PracticeHistoryUnreadableError,
     PracticeRecordConflictError,
+    PracticeRecordDeletedError,
     append_practice_record,
     delete_practice_record,
     load_practice_records,
@@ -108,6 +110,14 @@ async def create_practice_record(
             record_id=record.record_id,
             get_job=analysis_runtime._get_job_store().get,
         )
+    except PracticeHistoryUnreadableError as exc:
+        raise RaisedApiError(
+            ApiError(code="practice_history_unreadable", message=str(exc), status=503),
+        ) from exc
+    except PracticeRecordDeletedError as exc:
+        raise RaisedApiError(
+            ApiError(code="practice_record_deleted", message=str(exc), status=409),
+        ) from exc
     except ValueError as exc:
         # Defense in depth: the DTO validates the band before we reach here, but
         # PracticeRecord.__post_init__ enforces the same invariant — keep the two
@@ -147,6 +157,10 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
     """
     try:
         removed = delete_practice_record(record_id)
+    except PracticeHistoryUnreadableError as exc:
+        raise RaisedApiError(
+            ApiError(code="practice_history_unreadable", message=str(exc), status=503),
+        ) from exc
     except OSError as exc:
         # Same contract as the POST sibling: disk trouble is a structured,
         # logged 500 — not a bare framework traceback.

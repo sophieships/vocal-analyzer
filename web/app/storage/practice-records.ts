@@ -8,7 +8,7 @@ import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './interchange';
 import type { BrowserStore } from './store';
-import { RECORD_KEY_PREFIX, normalizePracticeRecord, tombstoneKey } from './types';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
 /** The client-supplied take, without the id, the stamp, the retention count and the analysis link. */
 function take({ id: _id, timestamp: _timestamp, retention_dropped_count: _dropped, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
@@ -38,7 +38,9 @@ export async function createPracticeRecord(store: BrowserStore, record: Contract
     throw new ApplicationError('CONTRACT_INVALID', `Practice record ${record.id} carries the take context of ${record.context.record_id}.`, 422);
   }
   const key = RECORD_KEY_PREFIX.PracticeRecord + record.id;
-  const saved = await transaction(store.database, ['settings', 'jobs', 'sessions'], 'readwrite', async tx => {
+  const saved = await transaction(store.database, ['settings', 'jobs', 'sessions', 'practice_tombstones'], 'readwrite', async tx => {
+    if (await request(tx.objectStore('practice_tombstones').get(record.id)))
+      throw new ApplicationError('practice_record_deleted', 'This practice record was deleted.', 409);
     const settings = tx.objectStore('settings');
     const existing = await request(settings.get(key));
     if (existing) {
@@ -76,9 +78,11 @@ export async function listPracticeRecords(store: BrowserStore): Promise<Contract
 }
 
 export async function deletePracticeRecord(store: BrowserStore, id: string): Promise<void> {
-  await transaction(store.database, ['settings', 'tombstones'], 'readwrite', async tx => {
-    await request(tx.objectStore('tombstones').put({ deletedAt: store.now() }, tombstoneKey.practiceRecord(id)));
-    await request(tx.objectStore('settings').delete(`practice-record:${id}`));
+  await transaction(store.database, ['settings', 'practice_tombstones'], 'readwrite', async tx => {
+    if (!await request(tx.objectStore('settings').get(RECORD_KEY_PREFIX.PracticeRecord + id)))
+      throw new ApplicationError('practice_record_not_found', 'Practice record not found', 404);
+    await request(tx.objectStore('practice_tombstones').put({ deletedAt: store.now() }, id));
+    await request(tx.objectStore('settings').delete(RECORD_KEY_PREFIX.PracticeRecord + id));
   });
   store.changed({ kind: 'settings', id: `practice-record:${id}` });
 }

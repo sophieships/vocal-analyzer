@@ -41,7 +41,7 @@ for (const stopped of [false, true]) test(`reload ${stopped ? 'after Stop' : 'mi
   assert.equal((await recovery.list()).length, 0);
 });
 
-test('lost save response retries the persisted linked job once; 422 keeps context and audio', async t => {
+test('lost save response retries the persisted linked job once; 409 and 422 keep context and audio', async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null});
   t.after(() => log.close());
@@ -58,12 +58,16 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
     async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
     async createPracticeRecord(value) {
       if (mode === 'refused') throw new ApplicationError('CONTRACT_INVALID', 'refused', 422);
+      if (mode === 'deleted') throw new ApplicationError('practice_record_deleted', 'deleted', 409);
       const saved = await app.createPracticeRecord(value);
       if (mode === 'lost') throw new ApplicationError('NETWORK_ERROR', 'response lost');
       return saved;
     },
   });
   await assert.rejects(recovery.save('frozen-take'), {status: 422});
+  assert.equal((await log.read('frozen-take')).chunks[0].byteLength, 48000);
+  mode = 'deleted';
+  await assert.rejects(recovery.save('frozen-take'), {status: 409});
   assert.equal((await log.read('frozen-take')).chunks[0].byteLength, 48000);
   mode = 'lost';
   await assert.rejects(recovery.save('frozen-take'), {code: 'NETWORK_ERROR'});

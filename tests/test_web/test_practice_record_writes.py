@@ -58,30 +58,31 @@ def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
     assert not path.with_name(path.name + ".tmp").exists()
 
 
-def test_append_and_delete_route_through_atomic_writer(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_delete_tombstone_precedes_record_removal(tmp_path, monkeypatch) -> None:
     from vocal_analyzer.storage.atomic import atomic_write_text as real_atomic_write_text
     from vocal_analyzer.web import practice_records
 
-    writes: list[Path] = []
+    tombstones_at_removal = []
 
     def tracking_write(path: Path, body: str, *, encoding: str = "utf-8") -> None:
-        writes.append(path)
+        if path.name == "practice.json" and json.loads(body) == []:
+            tombstones_at_removal.append(
+                json.loads((tmp_path / "practice_deleted_ids.json").read_text())
+            )
         real_atomic_write_text(path, body, encoding=encoding)
 
     monkeypatch.setattr(practice_records, "atomic_write_text", tracking_write)
     path = tmp_path / "practice.json"
-    record, _ = append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
+    append_practice_record(
+        duration_seconds=10,
+        percent_in_target=50,
+        record_id="deleted",
         timestamp="2026-06-04T10:00:00+00:00",
         path=path,
     )
-    assert delete_practice_record(record.id, path=path) is True
-
-    assert writes == [path, path]
+    assert delete_practice_record("deleted", path=path) is True
+    assert tombstones_at_removal == [["deleted"]]
+    assert load_practice_records(path) == []
 
 
 def test_records_capped_at_max(tmp_path: Path, caplog) -> None:
@@ -355,9 +356,7 @@ def test_append_after_corruption_moves_the_old_file_aside(tmp_path: Path, corrup
     assert asides[0].read_bytes() == original
 
 
-@pytest.mark.skipif(
-    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
-)
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
 def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     stored = _append_take(path, "2026-06-01T10:00:00+00:00")
@@ -375,15 +374,32 @@ def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: P
     assert list(tmp_path.glob("practice.json.corrupt-*")) == []
 
 
-@pytest.mark.parametrize(("field", "corrupt"), [
-    ("context", {"extra": 1}),
-    ("context", {"context_version": "take-context-v2", "chant": {"level": 2}}),
-    ("context", {"feedback": {"saved_mode": "bogus", "intervals": [], "excluded_frames": 0}}),
-    ("segment_scores", [{"segment_id": "a", "extra": 1}]),
-    ("segment_scores", [{"segment_id": "a", "percent_within": 40, "median_offset": None,
-                         "offset_iqr": None, "scored_seconds": 2, "goal_dwell_s": None,
-                         "error_unit": "cents", "eligible": True, "reason": None, "pitch_hz": 1}]),
-])
+@pytest.mark.parametrize(
+    ("field", "corrupt"),
+    [
+        ("context", {"extra": 1}),
+        ("context", {"context_version": "take-context-v2", "chant": {"level": 2}}),
+        ("context", {"feedback": {"saved_mode": "bogus", "intervals": [], "excluded_frames": 0}}),
+        ("segment_scores", [{"segment_id": "a", "extra": 1}]),
+        (
+            "segment_scores",
+            [
+                {
+                    "segment_id": "a",
+                    "percent_within": 40,
+                    "median_offset": None,
+                    "offset_iqr": None,
+                    "scored_seconds": 2,
+                    "goal_dwell_s": None,
+                    "error_unit": "cents",
+                    "eligible": True,
+                    "reason": None,
+                    "pitch_hz": 1,
+                }
+            ],
+        ),
+    ],
+)
 def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplog, field, corrupt):
     """A detail this build cannot read lists as null and survives later writes untouched."""
     from vocal_analyzer.web.dto.practice import PracticeRecordView
@@ -392,8 +408,14 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     if field == "context":
         context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
         corrupt = {**context, **corrupt}
-    row = {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
-           "median_offset": "10", "error_unit": "cents", field: corrupt}
+    row = {
+        "id": "kept",
+        "timestamp": "2026-10-19T10:00:00Z",
+        "duration_seconds": 5,
+        "median_offset": "10",
+        "error_unit": "cents",
+        field: corrupt,
+    }
     path.write_text(json.dumps([row]))
     [record] = load_practice_records(path)
     assert record.id == "kept"
@@ -401,8 +423,9 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     assert getattr(record, field) is None
     assert f"Nulling invalid {field}" in caplog.text
     assert PracticeRecordView.from_domain(record).duration_seconds == 5
-    append_practice_record(path=path, timestamp="later", record_id="new", duration_seconds=2,
-                           percent_in_target=None)
+    append_practice_record(
+        path=path, timestamp="later", record_id="new", duration_seconds=2, percent_in_target=None
+    )
     assert delete_practice_record("new", path=path) is True
     [stored] = json.loads(path.read_text())
     assert stored["id"] == "kept"
@@ -414,11 +437,19 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
 def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
     path = tmp_path / "practice.json"
     first, created = append_practice_record(
-        path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
+        path=path,
+        timestamp="same",
+        record_id="take",
+        duration_seconds=5,
+        percent_in_target=None,
     )
     assert created is True
     retry, created = append_practice_record(
-        path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
+        path=path,
+        timestamp="same",
+        record_id="take",
+        duration_seconds=5,
+        percent_in_target=None,
     )
     assert created is False
     assert first.duration_seconds == retry.duration_seconds == 5

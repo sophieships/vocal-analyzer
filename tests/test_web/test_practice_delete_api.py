@@ -1,0 +1,104 @@
+"""Deleting practice records through the API: the endpoint, its disk failures, and the
+committed-deletion guard that refuses a delayed create."""
+
+from __future__ import annotations
+
+from vocal_analyzer.web import practice_api
+
+_WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+_WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+
+
+def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
+    """DELETE removes exactly the named record (204) and answers an honest
+    404 for unknown ids — Home's row delete leans on both."""
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice.json",
+    )
+    created = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 30.0,
+            "percent_in_target": 50.0,
+            "target_low": 145.0,
+            "target_high": 175.0,
+        },
+    ).json()
+
+    resp = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert resp.status_code == 204
+
+    assert client.get("/api/v1/practice-records").json()["items"] == []
+    # Idempotence is the client's job; the server reports the truth.
+    again = client.delete(f"/api/v1/practice-records/{created['id']}")
+    assert again.status_code == 404
+    assert again.json()["code"] == "practice_record_not_found"
+
+
+def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
+    """Disk trouble must answer the same way the POST sibling does — a
+    logged, coded 500 — never a bare framework traceback."""
+
+    def fail(_id):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(practice_api, "delete_practice_record", fail)
+
+    resp = client.delete("/api/v1/practice-records/whatever")
+    assert resp.status_code == 500
+    assert resp.json()["code"] == "practice_delete_failed"
+
+
+def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice_records.json",
+    )
+    payload = {"record_id": "deleted", "duration_seconds": 3}
+    assert client.post("/api/v1/practice-records", json=payload).status_code == 201
+    assert client.delete("/api/v1/practice-records/deleted").status_code == 204
+    response = client.post("/api/v1/practice-records", json=payload)
+    assert response.status_code == 409
+    assert response.json()["code"] == "practice_record_deleted"
+    assert client.get("/api/v1/practice-records").json()["items"] == []
+    assert (
+        client.post(
+            "/api/v1/practice-records",
+            json={**payload, "record_id": "new"},
+        ).status_code
+        == 201
+    )
+    assert client.post("/api/v1/practice-records", json=payload).status_code == 409
+    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["new"]
+
+
+def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path",
+        lambda: tmp_path / "practice_records.json",
+    )
+    assert (
+        client.post(
+            "/api/v1/practice-records",
+            json={
+                "record_id": "kept",
+                "duration_seconds": 3,
+            },
+        ).status_code
+        == 201
+    )
+    path = tmp_path / "practice_deleted_ids.json"
+    path.write_text("{")
+    for response in [
+        client.post("/api/v1/practice-records", json={"record_id": "new", "duration_seconds": 4}),
+        client.delete("/api/v1/practice-records/kept"),
+    ]:
+        assert response.status_code == 503
+        assert response.json()["code"] == "practice_history_unreadable"
+        assert response.json()["message"] == (
+            "Practice deletion history could not be read. "
+            "Restore it before changing practice records."
+        )
+    assert path.read_text() == "{"
+    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["kept"]
