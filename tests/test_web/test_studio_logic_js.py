@@ -110,6 +110,14 @@ var T = {
   resonance: { low: 1175, high: 1600 },
   expressiveness: { low: 3, high: 6 },
 };
+[
+  [150, 'masculine', 'Masculine-leaning pitch.'],
+  [170, 'feminine', 'Feminine-leaning pitch.'],
+].forEach(function ([value, classification, verdict]) {
+  var metric = { key: 'f0', value, classification };
+  assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'in your target band' });
+  assert.strictEqual(L.verdictText([metric]), verdict);
+});
 function flat(parts) {
   return parts
     .map(function (p) { return p.edit ? '✎' : (p.mono != null ? p.mono : p.text); })

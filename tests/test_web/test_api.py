@@ -3242,6 +3242,44 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
     assert "ltas_unavailable" in payload["metric_evidence"]["f0_tilt_coherence"]["reasons"]
 
 
+@pytest.mark.parametrize(
+    ("override", "expected"),
+    [
+        ({"low": 150}, {"low": 150.0, "high": 175.0}),
+        ({"high": 150}, {"low": 145.0, "high": 150.0}),
+        ({"low": 150, "high": 170}, {"low": 150.0, "high": 170.0}),
+    ],
+    ids=["low-only", "previously-ignored-high", "explicit-band"],
+)
+def test_androgynous_targets_resolve_saved_overrides(client, override, expected):
+    assert client.put(
+        "/api/v1/config", json={"goal_profile": "androgynous_reference"}
+    ).status_code == 200
+    assert client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": override}}
+    ).status_code == 200
+
+    response = client.get("/api/v1/targets")
+    assert response.status_code == 200
+    assert response.json()["targets"]["pitch"] == expected
+
+
+def test_androgynous_anchor_only_override_keeps_default_edges(client):
+    assert client.put(
+        "/api/v1/config", json={"goal_profile": "androgynous_reference"}
+    ).status_code == 200
+    assert client.patch(
+        "/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 185.3}}}
+    ).status_code == 200
+
+    response = client.get("/api/v1/targets")
+    assert response.status_code == 200
+    assert response.json()["targets"]["pitch"] == {"low": 145.0, "high": 175.0}
+    preferences = client.get("/api/v1/preferences")
+    assert preferences.status_code == 200
+    assert preferences.json()["target_overrides"]["pitch"]["anchor"] == 185.3
+
+
 def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
