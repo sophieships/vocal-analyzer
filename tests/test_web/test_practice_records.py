@@ -783,3 +783,11 @@ def test_invalid_utf8_file_loads_as_empty(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     path.write_bytes(b"[\xff]")
     assert load_practice_records(path) == []
+
+
+def test_shared_record_coercion_logs_invalid_rating(caplog):
+    from vocal_analyzer.models.coercion import opt_int, opt_rating
+
+    assert opt_int(True) is None
+    assert opt_rating(6, field="self_rating") is None
+    assert "Nulling out-of-range self_rating 6" in caplog.text

@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -25,12 +24,12 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock
 
+from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
 from vocal_analyzer.storage.atomic import (
     atomic_write_text,
     locked_file,
-    move_aside_unparseable,
-    read_json_for_rewrite,
 )
+from vocal_analyzer.storage.json_records import read_json_list, read_json_list_for_write
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 logger = logging.getLogger(__name__)
@@ -107,8 +106,8 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
     # The target band is an all-or-nothing pair: if either edge coerces to
     # None (corrupt/non-finite), drop BOTH so one bad edge costs the band —
     # not the whole record via __post_init__'s "set together" check.
-    target_low = _opt_float(record.get("target_low"))
-    target_high = _opt_float(record.get("target_high"))
+    target_low = opt_float(record.get("target_low"))
+    target_high = opt_float(record.get("target_high"))
     if (target_low is None) != (target_high is None):
         logger.warning("Dropping half-corrupt practice target band on record %r.", record.get("id"))
         target_low = target_high = None
@@ -117,82 +116,25 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             id=str(record["id"]),
             timestamp=str(record["timestamp"]),
             duration_seconds=_req_float(record["duration_seconds"]),
-            percent_in_target=_opt_float(record.get("percent_in_target")),
-            exercise=(None if record.get("exercise") is None else str(record["exercise"])),
-            exercise_id=None if record.get("exercise_id") is None else str(record["exercise_id"]),
-            exercise_adherence=_opt_float(record.get("exercise_adherence")),
-            dispersion_estimator=(
-                None if record.get("dispersion_estimator") is None
-                else str(record["dispersion_estimator"])
-            ),
-            retention_dropped_count=_opt_int(record.get("retention_dropped_count")) or 0,
-            median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
-            median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
+            percent_in_target=opt_float(record.get("percent_in_target")),
+            exercise=opt_str(record.get("exercise")),
+            exercise_id=opt_str(record.get("exercise_id")),
+            exercise_adherence=opt_float(record.get("exercise_adherence")),
+            dispersion_estimator=opt_str(record.get("dispersion_estimator")),
+            retention_dropped_count=opt_int(record.get("retention_dropped_count")) or 0,
+            median_pitch_hz=opt_float(record.get("median_pitch_hz")),
+            median_dispersion_hz=opt_float(record.get("median_dispersion_hz")),
             target_low=target_low,
             target_high=target_high,
-            session_id=(None if record.get("session_id") is None else str(record["session_id"])),
-            self_rating=_opt_rating(record.get("self_rating")),
-            feedback_mode=(
-                None if record.get("feedback_mode") is None else str(record["feedback_mode"])
-            ),
-            stage_kind=(None if record.get("stage_kind") is None else str(record["stage_kind"])),
-            plan_id=(None if record.get("plan_id") is None else str(record["plan_id"])),
+            session_id=opt_str(record.get("session_id")),
+            self_rating=opt_rating(record.get("self_rating"), field="practice self_rating"),
+            feedback_mode=opt_str(record.get("feedback_mode")),
+            stage_kind=opt_str(record.get("stage_kind")),
+            plan_id=opt_str(record.get("plan_id")),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
         return None
-
-
-def _opt_float(value: object) -> float | None:
-    """Coerce an optional float field; unparseable AND non-finite values drop
-    to None. ``json.loads`` accepts bare ``Infinity``/``NaN``, and without the
-    finiteness guard an inf band edge kills the whole record in
-    ``__post_init__``'s ordering check while a NaN one sneaks PAST it (NaN
-    comparisons are False) into practice-logic.ts, which assumes real numbers."""
-    if value is None:
-        return None
-    try:
-        numeric = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    return numeric if math.isfinite(numeric) else None
-
-
-def _opt_int(value: object) -> int | None:
-    """Coerce an optional integer field.
-
-    Bools and unparseable/non-integral values drop to None (a corrupt bool must
-    not pass the 1-5 range check as 1, and 4.7 is not a rating anyone gave);
-    integer-valued floats and integer strings coerce — both are honest JSON
-    round-trip artifacts of an integer. Non-finite floats (``json.loads``
-    accepts ``Infinity``/``NaN``) drop to None instead of raising OverflowError
-    out of the tolerant loader.
-    """
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value) if math.isfinite(value) and value.is_integer() else None
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return None
-    return None
-
-
-def _opt_rating(value: object) -> int | None:
-    """A load-path self-rating: coerce, then null anything outside the 1-5 dot
-    scale so one corrupt field costs the field, not the whole record (the
-    target band gets the same treatment — as a pair — via ``_opt_float`` plus
-    ``_coerce``'s band unit-drop). The write path still rejects out-of-range
-    ratings loudly (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
-    rating = _opt_int(value)
-    if rating is not None and not 1 <= rating <= 5:
-        logger.warning("Nulling out-of-range practice self_rating %r on load.", value)
-        return None
-    return rating
 
 
 def _req_float(value: object) -> float:
@@ -233,17 +175,9 @@ def _same_payload(a: PracticeRecord, b: PracticeRecord) -> bool:
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
     """Load all records (newest first), tolerating a missing/malformed file."""
     records_path = path or get_practice_path()
-    if not records_path.exists():
-        return []
-    try:
-        data = json.loads(records_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        logger.warning("Failed to read %s (%s); ignoring.", records_path, exc)
-        return []
-    if not isinstance(data, list):
-        logger.warning("Practice records file %s is not a list; ignoring.", records_path)
-        return []
-    return _records_from_entries(data, records_path)
+    return _records_from_entries(
+        read_json_list(records_path, label="Practice records"), records_path
+    )
 
 
 def _records_from_entries(data: list[object], records_path: Path) -> list[PracticeRecord]:
@@ -257,17 +191,6 @@ def _records_from_entries(data: list[object], records_path: Path) -> list[Practi
             records.append(coerced)
     records.sort(key=lambda r: r.timestamp, reverse=True)
     return records
-
-
-def _load_entries_for_write(records_path: Path) -> list[object]:
-    """Raw entries of the file a write is about to replace (see ``read_json_for_rewrite``).
-
-    An unparseable file is moved aside at once and reads as empty.
-    """
-    entries, unparseable = read_json_for_rewrite(records_path, list)
-    if unparseable:
-        move_aside_unparseable(records_path)
-    return [] if entries is None else entries
 
 
 @contextmanager
@@ -290,7 +213,7 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
     """
     records_path = path or get_practice_path()
     with _locked(records_path):
-        entries = _load_entries_for_write(records_path)
+        entries = read_json_list_for_write(records_path)
         existing = _records_from_entries(entries, records_path)
         kept = [r for r in existing if r.id != record_id]
         if len(kept) == len(existing):
@@ -372,7 +295,7 @@ def append_practice_record(
         plan_id=plan_id,
     )
     with _locked(records_path):
-        existing = _records_from_entries(_load_entries_for_write(records_path), records_path)
+        existing = _records_from_entries(read_json_list_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
         # Guard on truthiness (not `is not None`) so an empty id falls through to
