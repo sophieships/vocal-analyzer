@@ -14,11 +14,11 @@ export interface FeedbackView { phase: 'idle' | 'hold' | 'live'; value: number |
 export interface RollingView { phase: string; value: number | null; lo: number | null; hi: number | null; count: number; stable: boolean }
 export interface Readout { text: string; atMs: number }
 var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
-// The live pitch verdict for a band, through the shared classifier with the
-// served pitch near margin (semitones; docs/design/near-margin.md). Practice
-// has no band-edge tolerance, so there is no "edge" state; no value is "out".
-export function liveState(pitch: number | null, band: Band, marginSt?: number | null): FeedbackState {
-  var status = bandStatus("pitch", pitch, band, marginSt);
+export function liveState(
+  pitch: number | null, band: Band, marginSt?: number | null, tolerance?: number | null,
+): FeedbackState {
+  var status = bandStatus("pitch", pitch, band, marginSt, tolerance);
+  if (status?.state === "edge") return status.side === null ? "in" : "near";
   return status && (status.state === "in" || status.state === "near") ? status.state : "out";
 }
 export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | null) {

@@ -208,7 +208,10 @@ var pitchDisplay = L.createFeedbackDisplay({
   // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
   stateFor: function (v) {
     var band = takeBands().target;
-    return band ? L.liveState(v, band, state.targets.near_margins.pitch) : null;
+    var exercise = state.take ? state.takeDefinition : null;
+    return band ? L.liveState(
+      v, band, state.targets.near_margins.pitch, exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined
+    ) : null;
   },
 });
 // A faint "centre" marker alongside the live pitch needle: the running median

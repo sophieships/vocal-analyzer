@@ -34,6 +34,10 @@ assert.strictEqual(L.liveState(137, B, 1), 'near', 'within 1 ST under');
 assert.strictEqual(L.liveState(136, B, 1), 'out', 'past 1 ST under');
 assert.strictEqual(L.liveState(140, B), 'out', 'no margin: outside the band is out');
 assert.strictEqual(L.liveState(null, B, 1), 'out', 'null is out');
+for (const [pitch, expected] of [[56, 'near'], [56.2, 'near'], [55.99, 'out'],
+  [59.5, 'near'], [60, 'in'], [60.5, 'in'], [80, 'in'], [80.5, 'near']]) {
+  assert.strictEqual(L.liveState(pitch, {low: 60, high: 80}, 1, 2), expected);
+}
 // 85-155 Hz: 155 * 2^(1/12) = 164.22 Hz, so 164 is near and 200 is out.
 assert.strictEqual(L.liveState(164, {low: 85, high: 155}, 1), 'near');
 assert.strictEqual(L.liveState(200, {low: 85, high: 155}, 1), 'out');
