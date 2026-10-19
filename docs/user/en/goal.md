@@ -8,14 +8,16 @@ category: how-to
 
 Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or set no target and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
 
-Practice asks you to choose a base profile the first time you open it. After that, you change your goal in Settings, under **Targets · your goal bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
+Until you choose a goal, the app uses **Tracking only (no target)**: no target bands and no reference labels. Practice asks you to choose a base profile the first time you open it. After that, you change your goal in Settings, under **Targets · your goal bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
+
+Earlier versions used the feminine reference until you chose. If you had saved recordings then and never chose a goal, the app keeps the feminine reference for you, and Home asks once whether to keep it or choose a goal. **Keep the feminine reference** saves it as your goal; **Choose a goal** opens Settings.
 
 ## Choose a base profile
 
 **Base profile** has four options:
 
-- **Feminine reference** (used until you choose), **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is wider than the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
-- **Tracking only (no target)** has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
+- **Feminine reference**, **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is wider than the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
+- **Tracking only (no target)** (used until you choose) has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
 
 The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
