@@ -553,7 +553,9 @@ test('the goal profile counts as chosen only once an update names it', async () 
   assert.equal((await app.getConfig()).goal_profile_chosen, false);
   await app.updateConfig({show_classification: false});
   assert.equal((await app.getConfig()).goal_profile_chosen, false);
-  await app.updateConfig({pitch_floor: 70});
+  assert.equal((await app.getConfig()).analysis_settings.pitch_floor, 75);
+  await app.updateConfig({pitch_floor: 65});
+  assert.equal((await app.getConfig()).analysis_settings.pitch_floor, 65);
   assert.equal((await app.getConfig()).goal_profile_chosen, false);
   await app.updateConfig({goal_profile: 'custom_tracking_only'});
   const config = await app.getConfig();

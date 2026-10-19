@@ -53,6 +53,7 @@ interface SettingsState {
   profiles: Contracts['Profiles']['profiles'];
   defaultProfile: string;
   profileKey: string;
+  profileSelected: boolean;
   showClassification: boolean;
   whisperModel: string;
   whisperBackend: string;
@@ -135,6 +136,7 @@ var state: SettingsState = {
   profiles: [],          // [{key, display_name, target_bands}]
   defaultProfile: PROFILE_FALLBACK,
   profileKey: PROFILE_FALLBACK,
+  profileSelected: false,
   showClassification: true,
   whisperModel: WHISPER_MODEL_FALLBACK,
   whisperBackend: WHISPER_BACKEND_FALLBACK,
@@ -234,6 +236,7 @@ function displayChoices(pr: Preferences): DisplayChoices {
 function snapshot(display = state.display, bands = state.bands) {
   return JSON.stringify({
     profile: state.profileKey,
+    profileSelected: state.profileSelected,
     gender: state.showClassification,
     whisper_model: state.whisperModel,
     whisper_backend: state.whisperBackend,
@@ -313,6 +316,8 @@ function build() {
       el("label", { class: "flex items-center flex-wrap gap-2.5 text-sm min-w-0 max-w-full", children: [
         el("span", { class: "text-fog2", text: "Base profile" }), ui.profileSelect,
       ] }),
+      el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-sm", attrs: { type: "button" },
+        text: "Use this profile", on: { click: function () { state.profileSelected = true; syncControls(); } } }),
     ] }),
     el("p", { class: "set-help mb-2", text:
       "Your edits are layered on the selected profile — they set the shaded bands in Studio, "
@@ -908,6 +913,7 @@ function fmt(value: number) {
 // ── interactions ────────────────────────────────────────────────────────────
 function onProfileChange(key: string) {
   state.profileKey = key;
+  state.profileSelected = true;
   initBands();
   renderBands();
   syncControls();
@@ -1183,7 +1189,7 @@ function save() {
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
   var prefsPatch = preferencesPatch();
-  var configChanged = state.profileKey !== state.loadedProfileKey
+  var configChanged = state.profileSelected || state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
     || state.whisperModel !== state.loadedWhisperModel
     || state.whisperBackend !== state.loadedWhisperBackend
@@ -1205,9 +1211,8 @@ function save() {
     prefsError = err;
   }).then(function () {
     if (!configChanged) return null;
-    // Send the profile only when it changed: naming it marks the goal as chosen.
     var update: Contracts["ConfigUpdate"] = { ...state.analysis };
-    if (state.profileKey !== state.loadedProfileKey) update.goal_profile = state.profileKey;
+    if (state.profileSelected || state.profileKey !== state.loadedProfileKey) update.goal_profile = state.profileKey;
     // The browser build has no transcription, and its config refuses Whisper fields.
     if (state.environment === "http") {
       update.whisper_model = state.whisperModel;
@@ -1223,6 +1228,7 @@ function save() {
 
     }
     state.loadedProfileKey = state.profileKey;
+    state.profileSelected = false;
     state.loadedShowClassification = state.showClassification;
     state.loadedWhisperModel = state.whisperModel;
     state.loadedWhisperBackend = state.whisperBackend;
@@ -1337,6 +1343,7 @@ function load() {
       state.display = { ...state.loadedDisplay };
     }
     state.loadedProfileKey = state.profileKey;
+    state.profileSelected = false;
     state.loadedShowClassification = state.showClassification;
     state.loadedWhisperModel = state.whisperModel;
     state.loadedWhisperBackend = state.whisperBackend;

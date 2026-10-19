@@ -982,7 +982,9 @@ def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, mo
     assert client.get("/api/v1/config").json()["goal_profile_chosen"] is False
     client.put("/api/v1/config", json={"show_classification": False})
     assert client.get("/api/v1/config").json()["goal_profile_chosen"] is False
-    client.put("/api/v1/config", json={"pitch_floor": 70})
+    assert client.get("/api/v1/config").json()["analysis_settings"]["pitch_floor"] == 75
+    response = client.put("/api/v1/config", json={"pitch_floor": 65})
+    assert response.json()["analysis_settings"]["pitch_floor"] == 65
     assert client.get("/api/v1/config").json()["goal_profile_chosen"] is False
 
     resp = client.put("/api/v1/config", json={"goal_profile": "feminine_reference"})

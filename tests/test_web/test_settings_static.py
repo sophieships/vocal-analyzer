@@ -362,6 +362,7 @@ async function render(scenario) {
       if (scenario.fail_gender_write && 'show_classification' in update) {
         throw new Error('config write failed');
       }
+      if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
       return Object.assign(configDoc, update);
     },
     getProfiles: async () => profilesDoc,
@@ -436,6 +437,7 @@ async function render(scenario) {
   }
   const doc = window.document;
   const analysisControl = (label) => doc.querySelector(`[aria-label="${label}"]`);
+  const initialPitchFloor = analysisControl('Pitch floor').value;
   for (const [label, value] of Object.entries(scenario.edit_analysis || {})) {
     analysisControl(label).value = value;
     analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -450,6 +452,10 @@ async function render(scenario) {
   const saveBtn = Array.from(window.document.querySelectorAll('button'))
     .find((b) => b.textContent === 'Save changes');
   if (!saveBtn) throw new Error('Save changes button not found');
+  if (scenario.confirm_profile) {
+    Array.from(doc.querySelectorAll('button'))
+      .find(b => b.textContent === 'Use this profile').click();
+  }
   if (scenario.reset) {
     Array.from(window.document.querySelectorAll('button'))
       .find(b => b.textContent === 'Reset to defaults').click();
@@ -485,6 +491,8 @@ async function render(scenario) {
   const pitchError = analysisControl('Pitch floor').closest('.set-row')
     .querySelector('div.text-xs');
   return {
+    initialPitchFloor,
+    goalProfileChosen: configDoc.goal_profile_chosen,
     analysis: Object.fromEntries(
       ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
         .map((label) => [label, analysisControl(label).value])),
@@ -713,13 +721,11 @@ _DOM_SCENARIOS = {
         "analysis_settings": _SAVED_ANALYSIS,
         "reset": True,
     },
-    # Nobody has chosen a goal; Settings shows the fallback profile and only
-    # an analysis default is edited.
     "unchosen_analysis_edited_and_saved": {
         "capabilities": _TRANSCRIPTION_MLX_MISSING,
         "whisper_backend": "auto",
         "goal_profile_chosen": False,
-        "edit_analysis": {"Pitch floor": "70"},
+        "edit_analysis": {"Pitch floor": "65"},
         "save": True,
     },
     "unchosen_profile_changed_and_saved": {
@@ -727,6 +733,13 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "goal_profile_chosen": False,
         "edit_analysis": {"Base profile": "masculine_reference"},
+        "save": True,
+    },
+    "unchosen_profile_confirmed_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "confirm_profile": True,
         "save": True,
     },
     "browser_analysis_edited_and_saved": {
@@ -1260,14 +1273,24 @@ def test_saving_an_analysis_default_does_not_name_the_goal_profile(
     """Naming goal_profile marks the goal as chosen, so an analysis-only save omits it."""
     rendered = backend_selector["unchosen_analysis_edited_and_saved"]
     update = rendered["configUpdates"][0]
+    assert rendered["initialPitchFloor"] == "75"
     assert all("goal_profile" not in u for u in rendered["configUpdates"])
-    assert update["pitch_floor"] == 70
+    assert update["pitch_floor"] == 65
+    assert rendered["goalProfileChosen"] is False
     assert rendered["status"] == "No unsaved changes."
 
 
 def test_saving_a_changed_profile_names_it(backend_selector: dict[str, dict]) -> None:
     rendered = backend_selector["unchosen_profile_changed_and_saved"]
     assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
+    assert rendered["goalProfileChosen"] is True
+
+
+def test_confirming_the_displayed_profile_names_it(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["unchosen_profile_confirmed_and_saved"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "feminine_reference"
+    assert rendered["goalProfileChosen"] is True
+    assert rendered["status"] == "No unsaved changes."
 
 
 def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:
