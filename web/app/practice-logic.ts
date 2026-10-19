@@ -1,4 +1,6 @@
 import type { ToleranceUnit } from "./application/generated";
+import { bandStatus } from './band-status';
+
 export type Band = { low: number; high: number; direction?: string };
 export type FeedbackState = 'in' | 'near' | 'out';
 export interface Point { x: number; y: number }
@@ -11,15 +13,13 @@ export interface SessionCell { label: string; timeS?: number | null; pct?: numbe
 export interface FeedbackView { phase: 'idle' | 'hold' | 'live'; value: number | null; state: FeedbackState | null; raw: number | null }
 export interface RollingView { phase: string; value: number | null; lo: number | null; hi: number | null; count: number; stable: boolean }
 export interface Readout { text: string; atMs: number }
-var NEAR_MARGIN = 12; // Hz below the band that still counts as "near"
 var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
-export function pitchState(pitch: number | null, low: number, high: number, direction?: string) {
-  if (pitch == null || isNaN(pitch)) return "out";
-  if (pitch >= low && pitch <= high) return "in";
-  if (pitch > high + NEAR_MARGIN) return "out";
-  if (pitch > high) return "near";
-  if (pitch >= low - NEAR_MARGIN) return "near"; // within NEAR_MARGIN below the band
-  return "out";
+// The live pitch verdict for a band, through the shared classifier with the
+// served pitch near margin (semitones; docs/design/near-margin.md). Practice
+// has no band-edge tolerance, so there is no "edge" state; no value is "out".
+export function liveState(pitch: number | null, band: Band, marginSt?: number | null): FeedbackState {
+  var status = bandStatus("pitch", pitch, band, marginSt);
+  return status && (status.state === "in" || status.state === "near") ? status.state : "out";
 }
 export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | null) {
   var ring = blocks?.find(b => b?.type === "ring");

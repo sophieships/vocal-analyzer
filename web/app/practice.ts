@@ -208,7 +208,7 @@ var pitchDisplay = L.createFeedbackDisplay({
   // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
   stateFor: function (v) {
     var band = takeBands().target;
-    return band ? L.pitchState(v, band.low, band.high, band.direction) : null;
+    return band ? L.liveState(v, band, state.targets.near_margins.pitch) : null;
   },
 });
 // A faint "centre" marker alongside the live pitch needle: the running median
@@ -1643,7 +1643,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
     state.pitchScoredS += frameS;
     if (
       scoringBands.target &&
-      L.pitchState(scoredPitchF0, scoringBands.target.low, scoringBands.target.high) === "in"
+      L.liveState(scoredPitchF0, scoringBands.target) === "in"
     ) {
       state.inTargetS += frameS;
     }
