@@ -2,9 +2,10 @@ import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
+import { registry, type PracticeSlots } from './practice/registry';
 import * as SP from './session-plan-logic';
 import * as SL from './settings-logic';
-import { prefs as P, type Preferences } from './prefs';
+import { patchSurfaceDisplays, prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
 import { confirmRuntimeDownload, runtimeConsented, runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
@@ -20,16 +21,16 @@ import { takeActivity } from './take-activity';
 import type { LayoutBlock } from './application/generated';
 import { heldRecapLock, holdLock } from './web-locks';
 
-type Exercise = Contracts['ExerciseLibrary']['items'][number];
-type Recap = {
+export type Exercise = Contracts['ExerciseLibrary']['items'][number];
+export type Recap = {
   duration: number; summary: ReturnType<typeof L.summarize>;
   exerciseTitle: string | null; exerciseId: string | null; exerciseAdherence: number | null;
   recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
-type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number; band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>};
+export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number; band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>};
 type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
-interface Gauge {
+export interface Gauge {
   def: GaugeDefinition;
   band: SVGPathElement; uncertainty: SVGPathElement; prog: SVGPathElement;
   ind: SVGCircleElement; ghost: SVGCircleElement; loLabel: SVGTextElement; hiLabel: SVGTextElement;
@@ -37,12 +38,12 @@ interface Gauge {
   _lastReadout: string; _lastReadoutMs: number;
   updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
 }
-interface PracticeState {
+export interface PracticeState {
   ready: boolean; running: boolean; starting: boolean; cancelStartup: boolean; finishing: boolean;
   client: RealtimeController | null;
   target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean; targetLoaded: boolean;
   take: {exercise: Exercise | null; target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean} | null;
-  resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean;
+  resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
   heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
@@ -133,6 +134,9 @@ interface PracticeUI {
   goalChoiceButtons: HTMLDivElement;
   goalChoiceError: HTMLParagraphElement;
   recapPanel: HTMLDivElement;
+  recapHeadline: HTMLDivElement;
+  recapNumbers: HTMLDivElement;
+  recapAfterNumbers: HTMLDivElement;
   main: HTMLElement;
   gaugeButtons: Record<string, HTMLButtonElement>;
   feedbackButtons: Record<string, HTMLButtonElement>;
@@ -205,6 +209,7 @@ var state: PracticeState = {
   exercisesLoaded: false,
   exercisesLoading: false,
   exercisesStale: false,
+  exercisesKeepPlan: false,
   pitchSamples: [],
   dispersionSamples: [],
   trace: [],
@@ -229,6 +234,7 @@ var state: PracticeState = {
 };
 // DOM handles created in build()
 var ui = {} as PracticeUI;
+var slots: PracticeSlots;
 let recapAudioArtifact: AudioArtifact | null = null;
 // Resolves to the release of the Web Lock the current recap holds for its held take.
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
@@ -605,6 +611,7 @@ function makeGauge(def: GaugeDefinition) {
     }
   };
 
+  registry.forEach(module => module.onGaugeBuilt?.(g, def, state));
   return g;
 }
 
@@ -820,22 +827,10 @@ function setFeedbackMode(mode: string) {
   if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
   state.feedbackMode = mode;
   applyFeedbackMode();
-  var prefs = P && P.get ? P.get() : null;
-  if (P && P.patch) {
-    var optimistic: Preferences | null = null;
-    if (prefs) {
-      optimistic = structuredClone(prefs);
-      optimistic.surface_display = optimistic.surface_display || {};
-      var entry = optimistic.surface_display.practice || {};
-      entry.feedback_mode = mode; // merge — keep any stored gender_coding
-      optimistic.surface_display.practice = entry;
-    }
-    P.patch({ surface_display: { practice: { feedback_mode: mode } } }, optimistic)
-      .catch(function (err) {
-        console.warn("Practice feedback mode failed to save", err);
-        setStatus("Couldn't save the feedback mode.");
-      });
-  }
+  patchSurfaceDisplays(P, { practice: { feedback_mode: mode } }).catch(function (err) {
+    console.warn("Practice feedback mode failed to save", err);
+    setStatus("Couldn't save the feedback mode.");
+  });
 }
 
 function practiceLayoutBlocks(prefs: Preferences | null) {
@@ -893,6 +888,7 @@ function placeForLayout() {
     ui.practiceSetup.appendChild(ui.sessionControls);
     ui.gaugePanel.insertBefore(ui.gaugeControls, ui.gaugeZone);
   }
+  registry.forEach(module => module.onLayout?.(phoneLayout?.matches ? "phone" : "desktop", slots, state));
   if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
 }
 
@@ -1145,8 +1141,6 @@ function build() {
     ] }),
   ] });
   view.appendChild(ui.bar);
-  placeForLayout();
-  if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
 
   main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
     el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
@@ -1250,6 +1244,12 @@ function build() {
       return s;
     })(),
   ] }));
+  slots = {
+    sessionPanel: ui.gaugePanel, transportRow: ui.practiceSetup, gaugeZone: ui.gaugeZone,
+    recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
+    recapAfterNumbers: ui.recapAfterNumbers, asideFooter: el("div"), main,
+  };
+  main.querySelector("aside")!.appendChild(slots.asideFooter);
   ui.main = main;
   view.appendChild(main);
 
@@ -1261,6 +1261,9 @@ function build() {
       ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
     ] });
   view.appendChild(ui.goalChoice);
+  registry.forEach(module => module.build?.(slots, state));
+  placeForLayout();
+  if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
   rebuildGauges();
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
@@ -1367,6 +1370,7 @@ function updateExerciseInfo() {
     ui.cueText.textContent = cue || "";
     ui.cueCard.style.display = cue ? "" : "none";
   }
+  registry.forEach(module => module.onExerciseChange?.(exercise, state));
   setupExerciseContour(); // (re)draw or hide the live contour for this exercise
 }
 
@@ -1519,12 +1523,15 @@ function exerciseHasContour(exercise: Exercise | null) {
 function setupExerciseContour() {
   if (!ui.contourStrip) return;
   var exercise = state.exercise ? state.exercisesById[state.exercise] : null;
+  var range = contourMetricRange(exercise);
+  const notifyContour = () => registry.forEach(module => module.onContourSetup?.(
+    exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state));
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
     state.contour.active = false;
     ui.contourStrip.style.display = "none";
+    notifyContour();
     return;
   }
-  var range = contourMetricRange(exercise);
   state.contour = {
     active: true,
     id: exercise.id,
@@ -1545,6 +1552,7 @@ function setupExerciseContour() {
   ui.contourLabel.textContent = exercise.title + " contour";
   ui.contourPct.textContent = "—";
   ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
+  notifyContour();
 }
 
 // Fold one streamed exercise-frame score into the live contour tally + trace
@@ -1659,6 +1667,7 @@ function buildRecap() {
     el("p", { class: "kicker justify-center mb-3", text: "Now the numbers" }),
     ui.summaryStats,
     ui.recapDelta,
+    ui.recapNumbers = el("div", { class: "w-full" }),
   ] });
   ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: saveSummary } });
   ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
@@ -1672,10 +1681,12 @@ function buildRecap() {
   return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
     el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
     ui.summaryHeadline,
+    ui.recapHeadline = el("div", { class: "w-full" }),
     ui.takeQualityNote,
     ui.recapPlayer,
     ui.ratingBlock,
     ui.numbersBlock,
+    ui.recapAfterNumbers = el("div", { class: "w-full" }),
     ui.summaryActions,
     ui.saveHint,
     ui.saveError,
@@ -1733,7 +1744,7 @@ function syncTransport() {
     btn.replaceChild(state.running ? stopIcon() : micIcon(), btn.firstChild as Node);
   }
   var recapPending = !state.running && !!state.lastSummary;
-  btn.disabled = state.running ? state.finishing : state.starting || recapPending;
+  btn.disabled = state.running ? state.finishing : state.starting || recapPending || registry.transportLocked(state);
   btn.title = recapPending ? "Save or discard the finished take first" : "";
   btn.classList.toggle("btn-amber", !recapPending);
   btn.classList.toggle("btn-ghost", recapPending);
@@ -1741,6 +1752,7 @@ function syncTransport() {
   else ui.bar.removeAttribute("data-take");
   takeActivity.set(state.running || state.starting);
   renderTargetSketch();
+  registry.forEach(module => module.onTransportSync?.(state));
 }
 
 function buildTargetSketch() {
@@ -1920,6 +1932,10 @@ function clearSessionPanel() {
   ui.levelFill.style.width = "0%";
   ui.clipText.textContent = "no clipping";
   renderSessionStats(); // reset the cells to "—"
+  slots.recapHeadline.replaceChildren();
+  slots.recapNumbers.replaceChildren();
+  slots.recapAfterNumbers.replaceChildren();
+  registry.forEach(module => module.onReset?.(state));
 }
 
 // Practice's question before it downloads the analysis runtime; `verb` names
@@ -1931,7 +1947,7 @@ function confirmPracticeDownload(verb: string) {
 // The first take on a device downloads the analysis runtime, so Start asks first.
 // Agreeing also builds the exercise list a refusal on opening Practice left empty.
 function start() {
-  if (state.running || state.starting || !realtimeClient) return;
+  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
   confirmPracticeDownload("start").then(function (agreed) {
     if (!agreed) return;
     startTake();
@@ -1950,7 +1966,7 @@ function startTake() {
   // The flag also keeps showGauges() below from re-enabling the Start
   // button mid-startup; every terminal path (onStarted, or a failure
   // reaching resetTransport) settles both the flag and the button.
-  if (state.running || state.starting || !realtimeClient) return;
+  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
   state.starting = true;
   // A cancel token can only belong to the startup it cancelled; a fresh
   // take must never inherit one (onStarted would refuse to arm it).
@@ -1968,6 +1984,7 @@ function startTake() {
   // another, and the recap must narrate the take's own load story.
   freezeTake();
   setupExerciseContour(); // redraw the target contour and clear the on-contour tally
+  registry.forEach(module => module.onTakeStart?.(state.take, state));
   showGauges();
   ui.savedNote.style.display = "none";
   // Every callback below is identity-guarded: it acts only while THIS
@@ -2109,11 +2126,8 @@ function resetTransport(msg: string) {
   ui.liveDot.classList.add("idle");
   if (state.exercisesStale) {
     state.exercisesStale = false;
-    loadExercises(true);
+    loadExercises(true, state.exercisesKeepPlan);
   }
-  // A straggling client callback landing here while a recap pends keeps
-  // Start locked: syncTransport reads state.lastSummary.
-  syncTransport();
   // Failure paths end here without a recap: thaw the frozen bands so the
   // idle gauges follow the profile again. While a recap pends the freeze
   // stays — its cells still narrate the bands the take was scored against
@@ -2142,6 +2156,8 @@ function resetTransport(msg: string) {
   ui.clipText.textContent = "no clipping";
   // Failure paths (a startup error, a too-short take) end here without a
   // recap; the rail must unlock again. Recap paths re-lock via showRecap.
+  if (!state.lastSummary) registry.forEach(module => module.onReset?.(state));
+  syncTransport();
   renderSessionPlan();
   setStatus(msg || "Ready");
 }
@@ -2224,6 +2240,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
     // The trace colour tracks the last packet's pitch state (null in silence).
     traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
   };
+  registry.forEach(module => module.onPacket?.(packet.exercise, voiced, frameS, state.take, state));
   scheduleLiveRender();
 }
 
@@ -2259,6 +2276,7 @@ function renderLive() {
   // unless a drill/phrase contour is armed for this exercise.
   renderExerciseContour();
   renderTrace(live.traceColor);
+  registry.forEach(module => module.onRenderLive?.(state));
 }
 
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
@@ -2272,6 +2290,7 @@ var scheduleLiveRender = L.createFrameScheduler<void>(
 
 // ── post-Stop summary ────────────────────────────────────────────────────
 function finishSession() {
+  registry.forEach(module => module.onTakeEnd?.(state.take, state));
   var endMs = state.stoppedAtMs || Date.now();
   var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
   // A null band (tracking-only profile) flows through: percentInTarget comes
@@ -2444,6 +2463,12 @@ function finishSession() {
   // The "moves you to the next stage" hint only applies inside a guided ladder.
   ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
   ui.saveError.style.display = "none";
+  registry.forEach(module => {
+    const nodes = module.recapNodes?.(recap, state.take);
+    slots.recapHeadline.append(...(nodes?.headline || []));
+    slots.recapNumbers.append(...(nodes?.numbers || []));
+    slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
+  });
   showRecap();
 }
 
@@ -2467,6 +2492,7 @@ function deleteHeldJob(jobId: string) {
 
 // Discard keeps the active rung: the user discards a take to do it again.
 function discardSummary() {
+  registry.forEach(module => module.onDiscard?.(state.take, state));
   var held = state.lastSummary && state.lastSummary.heldJobId;
   state.lastSummary = null;
   if (held) deleteHeldJob(held);
@@ -2678,6 +2704,7 @@ function saveSummary() {
       ? {target_low: s.targetLow, target_high: s.targetHigh, percent_in_target: s.summary.percentInTarget}
       : {target_low: null, target_high: null, percent_in_target: null};
     return application.createPracticeRecord({
+        ...registry.savePayload(state.take, s),
         // Stable per recap: a retried Save re-sends this id so the server
         // no-ops the duplicate instead of writing a second row (#341).
         record_id: s.recordId,
@@ -2698,8 +2725,9 @@ function saveSummary() {
         // Never link a session that will not exist — a dangling id renders
         // as "no session" on Home, which would bury the expiry silently.
         session_id: outcome.linked ? s.heldJobId : null,
-    });
+    } as Contracts["PracticeRecordCreate"]);
   }).then(function (saved) {
+    registry.forEach(module => module.onSaved?.(saved, state));
     var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
     setStatus("Saved to your practice log." + retentionNote);
     // Hand the bay back to the gauges, ready for the next take, with a
@@ -2784,20 +2812,30 @@ function loadTarget() {
 
 // Numbers each exercise-list request so a reload drops the reply of the one it replaced.
 var exercisesRequest = 0;
+// The newest request, which a replaced request's promise waits on.
+var exercisesLatest: Promise<void> = Promise.resolve();
+// The newest request is in flight and rebuilds the plan.
+var fullReloadInFlight = false;
 
 // `reload` refetches a list already loaded or in flight: the plan and cues
 // follow the goal profile, so a goal chosen in-page or in Settings needs the new list.
-function loadExercises(reload?: boolean) {
+// `keepPlan` refreshes the items only (a new pitch anchor) and keeps today's ladder;
+// while a reload that rebuilds the plan is in flight, it rebuilds the plan too,
+// since it replaces that reload. The promise resolves once the newest list is in place.
+function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
   // A success fills the select until a reload replaces it; a failure clears the in-flight
   // guard so the next visit retries — a single bad response must not lock
   // the surface into free-practice-only for the rest of the page's life.
-  if (!reload && (state.exercisesLoaded || state.exercisesLoading)) return;
+  if (!reload && (state.exercisesLoaded || state.exercisesLoading)) return exercisesLatest;
   state.exercisesLoading = true;
   var request = ++exercisesRequest;
+  if (fullReloadInFlight) keepPlan = false;
+  fullReloadInFlight = !keepPlan;
   // With saved recordings on a device without the runtime, the list needs
   // the runtime download, so opening Practice asks first.
-  application.getExercises(function () { return confirmPracticeDownload("practice"); }).then(function (data) {
-    if (request !== exercisesRequest) return;
+  exercisesLatest = application.getExercises(function () { return confirmPracticeDownload("practice"); }).then(function (data): Promise<void> | void {
+    if (request !== exercisesRequest) return exercisesLatest;
+    fullReloadInFlight = false;
     state.exercisesLoaded = true;
     state.exercisesById = {};
     while (ui.exerciseSelect.options.length > 1) ui.exerciseSelect.remove(1);
@@ -2805,10 +2843,12 @@ function loadExercises(reload?: boolean) {
       state.exercisesById[ex.id] = ex;
       ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
     });
+    registry.forEach(module => module.onLibraryLoaded?.(data, state));
     // A reload keeps the picked exercise when the new list has it, and shows its new cue.
     if (!state.exercisesById[state.exercise]) state.exercise = "";
     ui.exerciseSelect.value = state.exercise;
     updateExerciseInfo();
+    if (keepPlan && state.sessionMachine) return;
     // Build the guided ladder from the server plan (tolerant: a missing or
     // empty plan leaves the rail collapsed and free practice as-is). A plan
     // that was PRESENT but normalized away is a server regression — say so,
@@ -2821,23 +2861,27 @@ function loadExercises(reload?: boolean) {
     } else if (data && data.session_plan) {
       console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
     }
-  }).catch(function (err) {
-    if (request !== exercisesRequest) return;
+  }).catch(function (err): Promise<void> | void {
+    if (request !== exercisesRequest) return exercisesLatest;
+    fullReloadInFlight = false;
     state.exercisesLoaded = false;
     state.exercisesLoading = false;
     console.warn("Practice exercise list failed; free practice only until it loads.", err);
   });
+  return exercisesLatest;
 }
 
 // A goal changed in Settings needs the new list, but swapping it under a take
 // in progress would move the active stage away from the exercise being
 // practiced, so the reload waits for resetTransport.
-function reloadExercisesAfterTake() {
+function reloadExercisesAfterTake(keepPlan?: boolean) {
   if (state.running || state.starting || state.finishing) {
+    // A pending full reload (a goal change) outranks an items-only one.
+    state.exercisesKeepPlan = (state.exercisesStale ? state.exercisesKeepPlan : true) && !!keepPlan;
     state.exercisesStale = true;
     return;
   }
-  loadExercises(true);
+  return loadExercises(true, keepPlan);
 }
 
 // Load recent practice records so the recap can show a "vs your recent
@@ -2848,6 +2892,7 @@ function loadPracticeRecords() {
   return application.listPracticeRecords().then(function (data) {
     state.practiceRecords = (data && data.items) || [];
     state.practiceRecordsFailed = false;
+    registry.forEach(module => module.onRecordsLoaded?.(state.practiceRecords, state));
   }).catch(function (err) {
     state.practiceRecordsFailed = true;
     console.warn("Practice records load failed; the recap says so instead of a delta.", err);
@@ -2876,6 +2921,9 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
+  P.load().then(prefs => registry.forEach(module => module.onActivate?.(prefs, state)), error => {
+    console.warn("Practice module activation skipped: preferences could not load.", error);
+  });
   // The runtime may have been installed in Settings since the last visit; check again.
   targetSketch.waitingKey = null;
   loadSynthesisCapability();
@@ -2965,6 +3013,10 @@ if (isActive()) activate();
 export const practice = { activate: activate };
 
 export const practiceTestHooks = {
+  registry,
+  reloadExercisesAfterTake,
+  loadExercises,
+  syncTransport,
   finishSession: finishSession,
   handlePacket: handlePacket,
   renderLive: renderLive,

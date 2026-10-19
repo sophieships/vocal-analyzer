@@ -1,6 +1,7 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import type { ApplicationOperations } from './application/operations';
+import type { SurfaceDisplayDTO } from './application/generated';
 
 export type Preferences = Contracts['Preferences'];
 export type PreferencesPatch = Contracts['PreferencesPatch'];
@@ -105,6 +106,25 @@ export function createStore(options: {
 }
 
 export const prefs = createStore();
+
+/**
+ * Writes per-surface display fields, given as {surface: fields} (surface_display.<surface>).
+ * The optimistic state merges each surface's fields into its stored entry; the PATCH names
+ * only these fields, and the server merges per field, so other stored fields are kept.
+ */
+export function patchSurfaceDisplays(
+  store: PrefsStore, surfaces: Record<string, SurfaceDisplayDTO>,
+): Promise<Preferences> {
+  const current = store.get();
+  const optimistic = current ? structuredClone(current) : undefined;
+  if (optimistic) {
+    const display = optimistic.surface_display ||= {};
+    for (const [surface, fields] of Object.entries(surfaces)) {
+      display[surface] = { ...display[surface], ...fields };
+    }
+  }
+  return store.patch({ surface_display: surfaces }, optimistic);
+}
 
 /** The user's resonance display unit; dispersion Hz until preferences load. */
 export function resonanceUnit(state: Preferences | null = prefs.get()) {

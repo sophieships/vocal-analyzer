@@ -1,6 +1,6 @@
 import { application } from './application/bootstrap';
 import type { ApplicationOperations } from './application/operations';
-import { prefs, type PrefsStore, type PreferencesPatch } from './prefs';
+import { patchSurfaceDisplays, prefs, type PrefsStore } from './prefs';
 
 const SURFACES = ['studio', 'practice'];
 export type GenderMode = 'inherit' | 'on' | 'off';
@@ -65,29 +65,14 @@ export function createResolver(options: {
     return mode === 'on' || mode === 'off' ? mode : 'inherit';
   }
   function setSurface(surface: string, mode: GenderMode) {
-    const current = store.get();
-    const optimistic = current ? structuredClone(current) : undefined;
-    if (optimistic) {
-      const display = optimistic.surface_display ||= {};
-      display[surface] = { ...display[surface], gender_coding: mode };
-    }
-    return store.patch({ surface_display: { [surface]: { gender_coding: mode } } }, optimistic);
+    return patchSurfaceDisplays(store, { [surface]: { gender_coding: mode } });
   }
   async function setGlobal(on: boolean) {
     await operations.updateConfig({ show_classification: on });
     globalOn = on;
     notify();
-    const clears: NonNullable<PreferencesPatch['surface_display']> = {};
-    const current = store.get();
-    const optimistic = current ? structuredClone(current) : undefined;
-    for (const surface of SURFACES) {
-      clears[surface] = { gender_coding: 'inherit' };
-      if (optimistic) {
-        const display = optimistic.surface_display ||= {};
-        display[surface] = { ...display[surface], gender_coding: 'inherit' };
-      }
-    }
-    return store.patch({ surface_display: clears }, optimistic).catch(() => null);
+    const clears = Object.fromEntries(SURFACES.map((surface) => [surface, { gender_coding: 'inherit' as const }]));
+    return patchSurfaceDisplays(store, clears).catch(() => null);
   }
   return {
     resolve, ready, reloadGlobal, subscribe, overrideMode, setSurface, setGlobal,
