@@ -1,4 +1,36 @@
-from scripts.ci_changes import needs_browser_e2e, needs_full_suite, needs_packaged_artifacts
+import pytest
+
+from scripts.ci_changes import (
+    needs_browser_e2e,
+    needs_browser_runtime,
+    needs_full_suite,
+    needs_packaged_artifacts,
+)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/vocal_analyzer/exercises/library.py",
+        "src/vocal_analyzer/realtime/session.py",
+        "src/vocal_analyzer/synthesis/klatt.py",
+        "web/app/worker/live-capture.ts",
+        "web/app/practice/session.ts",
+        "web/app/practice.ts",
+        "web/app/practice-logic.ts",
+        "web/app/realtime-client.ts",
+        "web/app/mic-capture-worklet.ts",
+        "web/app/application/catalog.json",
+        "tests/e2e/runtime/practice.spec.mjs",
+        "tests/e2e/runtime-on-demand.spec.mjs",
+    ],
+)
+def test_runtime_changes_select_browser_runtime(path: str) -> None:
+    assert needs_browser_runtime([path])
+
+
+def test_practice_docs_only_skips_browser_runtime() -> None:
+    assert not needs_browser_runtime(["docs/user/en/practice.md"])
 
 
 def test_docs_only_skips_full_suite() -> None:
