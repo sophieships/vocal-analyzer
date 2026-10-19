@@ -157,17 +157,19 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
   /**
    * Decides, once, which profile a person who never chose a goal starts on, as the server's
    * `settle_unchosen_goal_profile` does. Feminine was the old unchosen default, so someone with
-   * saved recordings keeps it, marked `legacy_default` so Home asks them to keep it or choose.
+   * saved recordings or practice keeps it, marked `legacy_default` so Home asks them to choose.
    * Someone with none starts on tracking only, marked `tracking_default` so their first recording
    * does not make them legacy on the next read. A config saved before `goal_profile_chosen`
-   * existed counts as chosen unless it holds the old feminine default.
+   * existed keeps legacy provenance when it holds the old feminine default.
    */
   async function settleUnchosenGoalProfile(store: BrowserStore): Promise<Partial<Contracts['AppConfig']> | null> {
     const stored = await store.getSetting<Contracts['AppConfig']>('app-config');
     if (stored?.goal_profile_origin != null) return stored;
     const chosen = stored == null ? false : stored.goal_profile_chosen ?? stored.goal_profile !== LEGACY_GOAL_PROFILE;
     if (chosen) return {...stored, goal_profile_chosen: true};
-    const legacy = (await store.listSessionIds()).length > 0;
+    const legacy = (stored?.goal_profile === LEGACY_GOAL_PROFILE && stored.goal_profile_chosen == null)
+      || (await store.listSessionIds()).length > 0
+      || (await store.listPracticeRecords()).length > 0;
     const goal = (legacy ? LEGACY_GOAL_PROFILE : defaults.config.goal_profile) as NonNullable<AnalysisSettings['goal_profile']>;
     const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy ? 'legacy_default' : 'tracking_default';
     const settled = {...stored, goal_profile: goal, goal_profile_chosen: legacy, goal_profile_origin: origin,
