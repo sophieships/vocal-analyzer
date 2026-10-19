@@ -1,7 +1,6 @@
 {
   "_comment": "Deleting a recording the server already removed (404) counts as success: the row leaves and no error shows.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -68,6 +67,9 @@
     },
     {
       "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "undo": "expire"
     }
   ]
 }

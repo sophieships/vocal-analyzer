@@ -30,6 +30,8 @@
 //     "routes": [{ "method": "DELETE", "url": "/api/v1/sessions/s1",
 //                  "status": 204, "body": {...} }],  // optional, see scenario-fetch.mjs
 //     "confirm": true,                // optional: window.confirm's answer
+//     A step {"undo": "expire"} fires the undo bar's 8 s timer, so a deferred
+//     delete is sent; {"undo": "click"} presses the bar's Undo.
 //     "expectConsole": ["substring"], // optional: warnings the scenario must emit
 //     "steps": [...]                  // optional: run after clicks, see runStep
 //   }
@@ -74,6 +76,8 @@ async function buildJsdom(bodies, options = {}) {
     routes: options.routes || [],
     held: {},
     eventSources: [],
+    // The undo bar's 8 s timers (pending-deletes.ts), fired by an undo step.
+    undoTimers: new Map(),
     expectConsole: options.expectConsole || [],
     seenConsole: new Set(),
   };
@@ -111,6 +115,20 @@ async function buildJsdom(bodies, options = {}) {
       // document for optimistic writes.
       window.structuredClone = structuredClone;
       if ("confirm" in options) window.confirm = () => options.confirm;
+      {
+        const realSetTimeout = window.setTimeout.bind(window);
+        const realClearTimeout = window.clearTimeout.bind(window);
+        let nextUndo = 0;
+        window.setTimeout = (callback, delay, ...args) => {
+          if (delay !== 8000) return realSetTimeout(callback, delay, ...args);
+          nextUndo -= 1;
+          controls.undoTimers.set(nextUndo, () => callback(...args));
+          return nextUndo;
+        };
+        window.clearTimeout = (handle) => {
+          if (!controls.undoTimers.delete(handle)) realClearTimeout(handle);
+        };
+      }
 
       // The delayed-preferences scenario advances both Home's 4s data timer
       // and 10s preference diagnostic immediately. Its preferences response
@@ -380,6 +398,15 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     if (!held.length) throw new Error(`release found no held request: ${step.release} in ${scenarioPath}`);
     delete controls.held[step.release];
     held.forEach((answer) => answer());
+  } else if (step.undo === "expire") {
+    const timers = [...controls.undoTimers.values()];
+    if (!timers.length) throw new Error(`undo expire found no pending delete in ${scenarioPath}`);
+    controls.undoTimers.clear();
+    timers.forEach((fire) => fire());
+  } else if (step.undo === "click") {
+    const button = window.document.querySelector(".undo-bar:not([hidden]) button");
+    if (!button) throw new Error(`undo click found no undo bar in ${scenarioPath}`);
+    button.click();
   } else if (step.routes) {
     controls.routes.push(...step.routes);
   } else if (step.sse) {

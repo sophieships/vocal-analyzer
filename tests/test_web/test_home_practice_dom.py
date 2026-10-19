@@ -875,6 +875,28 @@ def test_home_failed_recording_delete_keeps_the_row_and_shows_the_error(
     assert "Couldn't delete the recording" in dom
 
 
+def test_home_recording_delete_hides_the_row_before_it_is_sent(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """While the undo bar is up the row is gone from the list and the delete
+    has not been sent, so the refusing server shows no failure (#906)."""
+    dom = _render(rendered_scenarios, "home_delete_session_pending.json")
+    assert "gone.wav" not in dom
+    assert "keep.wav" in dom
+    assert "Couldn't delete" not in dom
+
+
+def test_home_undo_restores_the_deleted_recording(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Undo puts the row back without sending the delete, and a reload after
+    it still lists the recording (#906)."""
+    dom = _render(rendered_scenarios, "home_delete_session_undo.json")
+    assert "gone.wav" in dom
+    assert "keep.wav" in dom
+    assert "Couldn't delete" not in dom
+
+
 class _ShownAlerts(HTMLParser):
     """Collect the text of every ``role="alert"`` element no ancestor hides."""
 

@@ -234,7 +234,7 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   await c.click(c.hooks.ui.discardBtn);
 });
 
-test('a confirmed practice deletion on Home also removes that record\'s unsaved take from the take log', async t => {
+test('a committed practice deletion on Home also removes that record\'s unsaved take from the take log', async t => {
   const c = await boot(t);
   const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
   Object.assign(c.bodies, fixture.fetch);
@@ -243,17 +243,27 @@ test('a confirmed practice deletion on Home also removes that record\'s unsaved 
   const writer = await log.open({...context(), record_id: 'p-linked'}, {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
   writer.append(new ArrayBuffer(16000)); await writer.close(); log.close();
   assert.equal((await storedTake(c.window, 'p-linked')).owner, 'practice');
-  c.window.confirm = () => true;
+  // The undo bar's 8 s deadline is captured so the test commits it by hand.
+  const deadlines = [], timeout = c.window.setTimeout;
+  t.mock.method(c.window, 'setTimeout', function (callback, delay, ...args) {
+    if (delay === 8000) { deadlines.push(callback); return 0; }
+    return timeout.call(this, callback, delay, ...args);
+  });
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.application.deleteSession = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
   await c.click(c.window.document.querySelector('button[aria-label="Delete Linked humming"]'));
   await drain();
+  // Hidden but not sent: the take stays until the delete is committed.
+  assert.deepEqual(c.deletes, []);
+  assert.equal((await storedTake(c.window, 'p-linked')).owner, 'practice');
+  assert.equal(deadlines.length, 1);
+  deadlines.forEach(callback => callback()); await drain();
   assert.deepEqual(c.deletes, ['p-linked', 's-linked']);
   assert.equal(await storedTake(c.window, 'p-linked'), undefined);
 });
 
-test('cancelling a practice deletion keeps the row and sends no create or delete calls', async t => {
+test('undoing a practice deletion keeps the row and sends no create or delete calls', async t => {
   const c = await boot(t);
   const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
   Object.assign(c.bodies, fixture.fetch);
@@ -261,11 +271,15 @@ test('cancelling a practice deletion keeps the row and sends no create or delete
   c.window.confirm = message => { asked.push(message); return false; };
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
-  const button = c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
-  assert.ok(button);
-  await c.click(button);
-  assert.deepEqual(asked, ['Delete this practice entry and its full analysis?']);
-  assert.equal(c.window.document.querySelector('button[aria-label="Delete Linked humming"]').isConnected, true);
+  const row = () => c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
+  assert.ok(row());
+  await c.click(row());
+  assert.deepEqual(asked, []);
+  assert.equal(row(), null);
+  const undo = c.window.document.querySelector('.undo-bar button');
+  assert.equal(undo.textContent, 'Undo');
+  await c.click(undo);
+  assert.ok(row());
   assert.equal(c.creates.length, 0);
   assert.equal(c.deletes.length, 0);
 });

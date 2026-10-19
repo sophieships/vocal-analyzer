@@ -1,7 +1,6 @@
 {
   "_comment": "A session-list load starts, the user deletes a row while it is in flight, and the load answers afterwards with the list from before the delete. That stale answer must not bring the deleted row back, even when a later click repaints Home.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -109,6 +108,9 @@
     },
     {
       "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "undo": "expire"
     },
     {
       "release": "stale"

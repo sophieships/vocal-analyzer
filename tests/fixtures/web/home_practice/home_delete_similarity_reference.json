@@ -1,7 +1,6 @@
 {
   "_comment": "Deleting the similarity reference recording (baseline.wav) drops the similarity series with it, even though the reconciling refresh fails, so the Similarity toggle no longer offers a chart built on a deleted take.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -101,6 +100,9 @@
     },
     {
       "click": "button[aria-label='Delete baseline.wav']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [

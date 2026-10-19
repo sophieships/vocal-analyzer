@@ -1,7 +1,6 @@
 {
   "_comment": "Both DELETEs of a linked practice row succeed, then a step after them (the Studio rail refresh) throws. Home shows its own delete copy, not the internal error text.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -87,12 +86,14 @@
     },
     {
       "click": "button[aria-label='Delete Linked humming']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [
     "Home: failed to load sessions",
     "Practice records load failed",
-    "Studio library refresh failed",
     "Couldn't delete the practice entry"
   ]
 }

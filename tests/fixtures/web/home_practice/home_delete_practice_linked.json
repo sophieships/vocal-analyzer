@@ -1,7 +1,6 @@
 {
   "_comment": "Deleting a linked practice row deletes the record and its session; the row leaves even though the reconciling refresh fails.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -83,6 +82,9 @@
     },
     {
       "click": "button[aria-label='Delete Linked humming']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [
