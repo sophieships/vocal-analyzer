@@ -44,6 +44,8 @@ const defaults = {
   // Keyed by goal profile: with no saved sessions the library differs only by the goal's direction.
   exercises: Object.fromEntries(Object.entries(catalogData.exercises).map(([key, library]) => [key, validate('ExerciseLibrary', library)])),
 };
+// The unchosen default before tracking only, kept for people whose recordings were shown against it.
+const LEGACY_GOAL_PROFILE = 'feminine_reference';
 const unavailable = (feature: string): never => { throw new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`); };
 const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
   ? { code: error.code, message: error.message, details: error.details }
@@ -152,6 +154,27 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const snapshot = await (await contextForUse()).store.getPreferences();
     return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
+  /**
+   * Decides, once, which profile a person who never chose a goal starts on, as the server's
+   * `settle_unchosen_goal_profile` does. Feminine was the old unchosen default, so someone with
+   * saved recordings keeps it, marked `legacy_default` so Home asks them to keep it or choose.
+   * Someone with none starts on tracking only, marked `tracking_default` so their first recording
+   * does not make them legacy on the next read. A config saved before `goal_profile_chosen`
+   * existed counts as chosen unless it holds the old feminine default.
+   */
+  async function settleUnchosenGoalProfile(store: BrowserStore): Promise<Partial<Contracts['AppConfig']> | null> {
+    const stored = await store.getSetting<Contracts['AppConfig']>('app-config');
+    if (stored?.goal_profile_origin != null) return stored;
+    const chosen = stored == null ? false : stored.goal_profile_chosen ?? stored.goal_profile !== LEGACY_GOAL_PROFILE;
+    if (chosen) return {...stored, goal_profile_chosen: true};
+    const legacy = (await store.listSessionIds()).length > 0;
+    const goal = (legacy ? LEGACY_GOAL_PROFILE : defaults.config.goal_profile) as NonNullable<AnalysisSettings['goal_profile']>;
+    const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy ? 'legacy_default' : 'tracking_default';
+    const settled = {...stored, goal_profile: goal, goal_profile_chosen: legacy, goal_profile_origin: origin,
+      analysis_settings: {...(stored?.analysis_settings ?? defaults.config.analysis_settings), goal_profile: goal}};
+    await store.putSetting('app-config', settled);
+    return settled;
+  }
   const operations: BrowserApplication = {
     async synthesizeSketch(request) {
       validate('SketchRequest', request);
@@ -164,16 +187,15 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getProfiles() { return structuredClone(defaults.profiles); },
     async getConfig() {
       const ctx = await contextForUse();
-      const stored = await ctx.store.getSetting<Contracts['AppConfig']>('app-config');
-      // A config saved before goal_profile_chosen existed always holds a profile, so it counts as chosen.
-      return validate('AppConfig', {...structuredClone(defaults.config), goal_profile_chosen: stored != null, ...stored, capabilities: ctx.capabilities ? await ctx.capabilities() : defaults.config.capabilities});
+      const stored = await settleUnchosenGoalProfile(ctx.store);
+      return validate('AppConfig', {...structuredClone(defaults.config), ...stored, capabilities: ctx.capabilities ? await ctx.capabilities() : defaults.config.capabilities});
     },
     async updateConfig(update) {
       validate('ConfigUpdate', update);
       const config = await operations.getConfig();
       if (update.goal_profile != null && !defaults.profiles.profiles.some(profile => profile.key === update.goal_profile)) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
       if (update.whisper_model != null || update.whisper_backend != null) unavailable('Native transcription settings');
-      if (update.goal_profile != null) {config.goal_profile = update.goal_profile; config.goal_profile_chosen = true; config.analysis_settings.goal_profile = validateSettings({goal_profile: update.goal_profile}).goal_profile;}
+      if (update.goal_profile != null) {config.goal_profile = update.goal_profile; config.goal_profile_chosen = true; config.goal_profile_origin = null; config.analysis_settings.goal_profile = validateSettings({goal_profile: update.goal_profile}).goal_profile;}
       if (update.show_classification != null) config.show_classification = update.show_classification;
       const {pitch_floor, pitch_ceiling, formant_mode, sibilant_method} = update;
       const analysisDefaults = Object.fromEntries(Object.entries({pitch_floor, pitch_ceiling, formant_mode, sibilant_method}).filter(([, value]) => value != null));
