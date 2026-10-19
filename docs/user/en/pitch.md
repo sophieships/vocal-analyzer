@@ -54,7 +54,15 @@ The **Perception spectrum** places your median pitch against these bands, in {{ 
 | Androgynous | {{ pitch_androgynous_low }} | {{ pitch_androgynous_high }} |
 | Feminine | {{ pitch_feminine_low }} | {{ pitch_feminine_high }} |
 
-The edges are approximate. Published studies place the region where listeners stop reliably hearing a voice as male or female somewhere between about 145 and 175 Hz, and the lowest average pitch reported as heard as female ranges from 155 to 180 Hz depending on the study ([Davies 2015](/docs/sources#davies-2015); [Gelfer 2013](/docs/sources#gelfer-2013); [Wolfe 1990](/docs/sources#wolfe-1990); [Schwarz 2023](/docs/sources#schwarz-2023)). The app's androgynous band sits inside every published region but is narrower than any of them, so a median a little above it can still fall in a region where listeners disagree. The bands have not been tested with listeners; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
+The masculine and feminine bands are the typical speaking-pitch ranges of adult men and women given in a clinical measurement handbook (Baken 2000, from measurements of young adults by Fitch and Holbrook in 1970). The androgynous band is the gap between those two ranges. It marks the space between typical adult male and female speaking pitch; no study measured it as the range listeners hear as androgynous.
+
+The edges are approximate. Published studies place the region where listeners stop reliably hearing a voice as male or female somewhere between about 145 and 175 Hz, and the lowest average pitch reported as heard as female ranges from 155 to 180 Hz depending on the study ([Davies 2015](/docs/sources#davies-2015); [Gelfer 2013](/docs/sources#gelfer-2013); [Wolfe 1990](/docs/sources#wolfe-1990); [Schwarz 2023](/docs/sources#schwarz-2023)). The often-quoted 145–165 Hz range was first taken from the overlap between measured male and female pitch ranges, and its authors later found that the range in which listeners disagree is wider ([Dacakis 2007](/docs/sources#dacakis-2007)). The bands have not been tested with listeners; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
+
+### Androgynous reference target
+
+The **Androgynous reference** profile's pitch target is {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz. This is the range clinical guidance most often gives as gender-neutral ([Davies 2015](/docs/sources#davies-2015)). It is a convention: the guidance cites no listener test for it, and no study has tested it as a practice target. In listener studies, voices in this range were heard as male or female depending mostly on resonance and articulation: with lower resonance, listeners more often heard male; with higher resonance, female ([Gelfer 2013](/docs/sources#gelfer-2013); [Hillenbrand 2009](/docs/sources#hillenbrand-2009)). The target is wider than the androgynous band above, which only marks the gap between typical adult male and female speaking pitch. Your own target can be any range you choose; see [Set your goal](/docs/goal).
+
+Source: clinical guidance and listener studies of mostly cisgender and trans-feminine speakers. The range has not been tested with nonbinary speakers or as a target.
 
 ## When it's unreliable
 

@@ -47,6 +47,10 @@ except ImportError as exc:  # pragma: no cover
     raise SystemExit(1) from exc
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from vocal_analyzer.models.profiles import (
+    ANDROGYNOUS_REFERENCE,
+    PITCH_METRIC,
+)
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
     PITCH_RANGES,
@@ -167,6 +171,9 @@ def _band_variables() -> dict[str, str]:
     vars_.update(_emit("pitch", PITCH_RANGES))
     vars_.update(_emit("formant_dispersion", FORMANT_DISPERSION_RANGES))
     vars_.update(_emit("spectral_tilt", SPECTRAL_TILT_RANGES))
+    target = ANDROGYNOUS_REFERENCE.target_bands[PITCH_METRIC]
+    vars_["pitch_target_androgynous_low"] = f"{target.low:g}"
+    vars_["pitch_target_androgynous_high"] = f"{target.high:g}"
     return vars_
 
 
