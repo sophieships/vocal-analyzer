@@ -123,7 +123,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       }
     },
     async deletePracticeRecord(id) {
-      await request('/practice-records/' + segment(id), { method: 'DELETE' });
+      await request('/practice-records/' + segment(id), { method: 'DELETE', keepalive: true });
     },
     listReferences: () => json('/references', 'ReferenceList'),
     createReference(name, file) {
@@ -201,7 +201,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     getSession: (id, options) => json('/sessions/' + segment(id) + (options?.profile ? '?profile=' + options.profile : ''), 'Session'),
     async deleteSession(id) {
       try {
-        await request('/sessions/' + segment(id), { method: 'DELETE' });
+        // keepalive: a delete flushed as the page is hidden or closed must still reach the server.
+        await request('/sessions/' + segment(id), { method: 'DELETE', keepalive: true });
       } catch (error) {
         if (!(error instanceof ApplicationError && error.status === 404)) throw error;
       }
