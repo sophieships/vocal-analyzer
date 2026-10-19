@@ -12,6 +12,7 @@ from vocal_analyzer.exercises.library import (
     SessionStage,
 )
 from vocal_analyzer.exercises.models import (
+    ErrorUnit,
     ExerciseDefinition,
     ExerciseKind,
     ExerciseMetric,
@@ -99,6 +100,7 @@ class ExerciseDefinitionView(BaseDTO):
     metric: ExerciseMetric
     duration_s: float
     tolerance: float
+    tolerance_unit: ErrorUnit = "hz"
     sequences: tuple[SegmentSequenceView, ...] = ()
     syllable_points: tuple[ExerciseTargetPointView, ...] = ()
     targets: tuple[ExerciseTargetPointView, ...]

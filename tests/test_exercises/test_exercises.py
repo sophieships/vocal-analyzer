@@ -410,3 +410,14 @@ def test_score_payloads_reject_invalid_anchor_source():
     for original in (score, summary):
         with pytest.raises(ValueError, match="pitch_anchor_source"):
             type(original).from_dict({**original.to_dict(), "pitch_anchor_source": "bogus"})
+
+
+def test_v2_cents_definition_scores_an_octave_in_cents():
+    exercise = ExerciseDefinition.from_dict({
+        **_by_id("constant-pitch").to_dict(), "tolerance_unit": "cents", "tolerance": 1300,
+    })
+    score = score_exercise_frame(exercise, timestamp_s=0, voiced=True, f0_hz=360)
+    assert score.error == pytest.approx(1200)
+    assert score.error_unit == "cents"
+    assert score.within_target is True
+    assert score.score == pytest.approx(0.53846153846)

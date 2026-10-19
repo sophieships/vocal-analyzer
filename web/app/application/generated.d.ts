@@ -268,6 +268,7 @@ export type SyllablePoints = ExerciseTargetPointView[];
 export type Targets = ExerciseTargetPointView[];
 export type Title2 = string;
 export type Tolerance = number;
+export type ToleranceUnit = "cents" | "hz";
 export type Items = ExerciseDefinitionView[];
 export type HistoryCount = number;
 export type PitchAnchorHz = number;
@@ -320,7 +321,7 @@ export type ErrorUnit = "cents" | "hz";
 export type ScoreVersion = string;
 export type SeparationPolicy = ("scored" | "unscored-narrow-span") | null;
 export type Tolerance1 = number;
-export type ToleranceUnit = "cents" | "hz";
+export type ToleranceUnit1 = "cents" | "hz";
 export type SequenceOutcome = ("complete" | "incomplete") | null;
 export type SnapshotSourceRecordId = string | null;
 export type StartedAt = string;
@@ -555,6 +556,7 @@ export type SyllablePoints1 = ExerciseTargetPoint[];
 export type Targets1 = ExerciseTargetPoint[];
 export type Title7 = string;
 export type Tolerance2 = number;
+export type ToleranceUnit2 = "cents" | "hz";
 export type MinLevelDbfs = number;
 export type PacketDurationS = number;
 export type PitchCeilingHz = number;
@@ -562,10 +564,12 @@ export type PitchFloorHz = number;
 export type RollingWindowS = number;
 export type SampleRateHz = number;
 export type Error = number | null;
+export type ErrorUnit5 = "cents" | "hz";
 export type ExerciseId4 = string;
 export type Metric2 = "pitch_hz" | "formant_dispersion_hz";
 export type ObservedValue = number | null;
 export type PitchAnchorSource1 = ("default" | "history" | "saved" | "assessment") | null;
+export type Reason2 = string | null;
 export type Reasons1 = (
   | "target_met"
   | "below_target"
@@ -2078,6 +2082,7 @@ export interface ExerciseDefinitionView {
   targets: Targets;
   title: Title2;
   tolerance: Tolerance;
+  tolerance_unit?: ToleranceUnit;
 }
 export interface SegmentSequenceView {
   description?: Description;
@@ -2223,7 +2228,7 @@ export interface TakeScoreMethod {
   score_version: ScoreVersion;
   separation_policy: SeparationPolicy;
   tolerance: Tolerance1;
-  tolerance_unit: ToleranceUnit;
+  tolerance_unit: ToleranceUnit1;
 }
 export interface TakeSupplied {
   chain_index: ChainIndex1;
@@ -2475,6 +2480,7 @@ export interface ExerciseDefinition {
   targets: Targets1;
   title: Title7;
   tolerance: Tolerance2;
+  tolerance_unit?: ToleranceUnit2;
 }
 export interface SegmentSequence {
   description?: Description2;
@@ -2524,10 +2530,12 @@ export interface RealtimePacket {
  */
 export interface ExerciseFrameScore {
   error: Error;
+  error_unit?: ErrorUnit5;
   exercise_id: ExerciseId4;
   metric: Metric2;
   observed_value: ObservedValue;
   pitch_anchor_source?: PitchAnchorSource1;
+  reason?: Reason2;
   reasons: Reasons1;
   schema_version?: SchemaVersion5;
   score: Score1;

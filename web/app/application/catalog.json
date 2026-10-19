@@ -708,7 +708,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -733,7 +734,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
@@ -758,7 +760,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -795,7 +798,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -820,7 +824,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -853,7 +858,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
@@ -878,7 +884,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -911,7 +918,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -936,7 +944,8 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
@@ -1006,7 +1015,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -1031,7 +1041,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
@@ -1056,7 +1067,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1093,7 +1105,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1118,7 +1131,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1151,7 +1165,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
@@ -1176,7 +1191,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -1209,7 +1225,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1234,7 +1251,8 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
@@ -1304,7 +1322,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -1329,7 +1348,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the note float up and over \u2014 bright and light, like calling to a friend across a small room. If it feels effortful, shrink the glide.",
@@ -1354,7 +1374,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1391,7 +1412,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1416,7 +1438,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1449,7 +1472,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Keep the sound bright and forward \u2014 imagine the tone landing behind your top teeth, in a smaller, sunnier space.",
@@ -1474,7 +1498,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
@@ -1507,7 +1532,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1532,7 +1558,8 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
@@ -1602,7 +1629,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -1627,7 +1655,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the note settle down and under \u2014 warm and unhurried, like a relaxed 'hmm' while you think something over. If it feels effortful, shrink the glide.",
@@ -1652,7 +1681,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1689,7 +1719,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1714,7 +1745,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1747,7 +1779,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the sound open up and settle back \u2014 imagine the tone filling a bigger, warmer room, with space behind your tongue.",
@@ -1772,7 +1805,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the warmth and depth riding along underneath the words.",
@@ -1805,7 +1839,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1830,7 +1865,8 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {

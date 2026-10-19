@@ -655,6 +655,15 @@
           "tolerance": {
             "title": "Tolerance",
             "type": "number"
+          },
+          "tolerance_unit": {
+            "default": "hz",
+            "enum": [
+              "cents",
+              "hz"
+            ],
+            "title": "Tolerance Unit",
+            "type": "string"
           }
         },
         "required": [

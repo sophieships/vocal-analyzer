@@ -1181,6 +1181,15 @@
         "tolerance": {
           "title": "Tolerance",
           "type": "number"
+        },
+        "tolerance_unit": {
+          "default": "hz",
+          "enum": [
+            "cents",
+            "hz"
+          ],
+          "title": "Tolerance Unit",
+          "type": "string"
         }
       },
       "required": [
@@ -1287,6 +1296,15 @@
         "tolerance": {
           "title": "Tolerance",
           "type": "number"
+        },
+        "tolerance_unit": {
+          "default": "hz",
+          "enum": [
+            "cents",
+            "hz"
+          ],
+          "title": "Tolerance Unit",
+          "type": "string"
         }
       },
       "required": [
@@ -1318,6 +1336,15 @@
             }
           ],
           "title": "Error"
+        },
+        "error_unit": {
+          "default": "hz",
+          "enum": [
+            "cents",
+            "hz"
+          ],
+          "title": "Error Unit",
+          "type": "string"
         },
         "exercise_id": {
           "title": "Exercise Id",
@@ -1359,6 +1386,18 @@
           ],
           "default": null,
           "title": "Pitch Anchor Source"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
         },
         "reasons": {
           "items": {
