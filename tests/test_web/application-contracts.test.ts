@@ -381,3 +381,27 @@ test('a preferences read that answers after a patch does not replace the patch E
 
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
 });
+
+
+test('take context is a standalone contract and rejects nested unknown fields', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
+  assert.doesNotThrow(() => validate('TakeContext', context));
+  context.feedback.extra = {start_s: NaN};
+  assert.throws(() => validate('TakeContext', context), ApplicationError);
+});
+
+
+test('free practice context validates without an exercise or score method', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context_free.json', 'utf8'));
+  assert.doesNotThrow(() => validate('TakeContext', context));
+});
+
+test('take context requires an ISO timestamp with an offset', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
+  for (const started_at of ['yesterday', '2026-10-19T10:00:00']) {
+    assert.throws(() => validate('TakeContext', {...context, started_at}), ApplicationError);
+  }
+  for (const started_at of ['2026-10-19T10:00:00Z', '2026-10-19T10:00:00.123+05:30']) {
+    assert.doesNotThrow(() => validate('TakeContext', {...context, started_at}));
+  }
+});

@@ -156,6 +156,9 @@ class ExerciseTargetPoint:
         )
 
 
+ErrorUnit: TypeAlias = Literal["cents", "hz"]
+
+
 FeedbackVisibility: TypeAlias = Literal["default", "shown", "hidden"]
 SegmentAdvance: TypeAlias = Literal["manual", "steady", "loop", "take"]
 SequenceEnd: TypeAlias = Literal["wrap", "stop", "finish"]

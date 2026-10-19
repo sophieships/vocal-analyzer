@@ -654,6 +654,42 @@ export type Provenance = string[];
 export type TiltDb = number;
 export type Vowel1 = string | null;
 export type WavBase64 = string;
+export type AssessmentId = string | null;
+export type ContextVersion = "take-context-v1";
+export type DefinitionDigest = string;
+export type Id11 = string;
+export type SchemaVersion5 = string;
+export type ExcludedFrames = number;
+export type EndS = number | null;
+export type Mode = "guide" | "glance" | "blind";
+export type SegmentId = string;
+export type SequenceId = string;
+export type StartS = number;
+export type Intervals = FeedbackInterval[];
+export type SavedMode = "guide" | "glance" | "blind";
+export type RecordId1 = string;
+export type ContourVersion = string;
+export type ErrorUnit = "cents" | "hz";
+export type ScoreVersion = string;
+export type SeparationPolicy = ("scored" | "unscored-narrow-span") | null;
+export type Tolerance2 = number;
+export type ToleranceUnit = "cents" | "hz";
+export type SequenceOutcome = ("complete" | "incomplete") | null;
+export type SnapshotSourceRecordId = string | null;
+export type StartedAt = string;
+export type ChainIndex = number | null;
+export type ChainStep = number | null;
+export type ChainVowel = string | null;
+export type SequenceId1 = string | null;
+export type StartSegmentId = string | null;
+export type TextIds = string[] | null;
+export type AnchorHz = number | null;
+export type AnchorSource = ("default" | "history" | "saved" | "assessment") | null;
+export type AnchorSourceRecordId = string | null;
+export type GoalDirection = ("up" | "down" | "center") | null;
+export type GoalFingerprint = string | null;
+export type GoalHighHz = number | null;
+export type GoalLowHz = number | null;
 export type WorkerEvent =
   | {
       capabilities: string[];
@@ -1355,6 +1391,7 @@ export interface ApplicationContracts {
   SimilarityTrajectory?: SimilarityTrajectoryView;
   SketchRequest?: SketchRequest;
   SketchView?: SketchView;
+  TakeContext?: TakeContextView;
   Targets?: Targets2;
   WorkerEvent?: WorkerEvent;
   WorkerRequest?: WorkerRequest;
@@ -2523,6 +2560,61 @@ export interface SketchParamsView {
   provenance: Provenance;
   tilt_db: TiltDb;
   vowel: Vowel1;
+}
+export interface TakeContextView {
+  assessment_id?: AssessmentId;
+  context_version?: ContextVersion;
+  exercise: TakeExercise | null;
+  feedback: TakeFeedback;
+  record_id: RecordId1;
+  score_method: TakeScoreMethod | null;
+  sequence_outcome?: SequenceOutcome;
+  snapshot_source_record_id?: SnapshotSourceRecordId;
+  started_at: StartedAt;
+  supplied: TakeSupplied;
+  target: TakeTarget;
+}
+export interface TakeExercise {
+  definition_digest: DefinitionDigest;
+  id: Id11;
+  schema_version: SchemaVersion5;
+}
+export interface TakeFeedback {
+  excluded_frames: ExcludedFrames;
+  intervals: Intervals;
+  saved_mode: SavedMode;
+}
+export interface FeedbackInterval {
+  end_s: EndS;
+  mode: Mode;
+  segment_id: SegmentId;
+  sequence_id: SequenceId;
+  start_s: StartS;
+}
+export interface TakeScoreMethod {
+  contour_version: ContourVersion;
+  error_unit: ErrorUnit;
+  score_version: ScoreVersion;
+  separation_policy: SeparationPolicy;
+  tolerance: Tolerance2;
+  tolerance_unit: ToleranceUnit;
+}
+export interface TakeSupplied {
+  chain_index: ChainIndex;
+  chain_step: ChainStep;
+  chain_vowel: ChainVowel;
+  sequence_id: SequenceId1;
+  start_segment_id: StartSegmentId;
+  text_ids: TextIds;
+}
+export interface TakeTarget {
+  anchor_hz: AnchorHz;
+  anchor_source: AnchorSource;
+  anchor_source_record_id: AnchorSourceRecordId;
+  goal_direction: GoalDirection;
+  goal_fingerprint: GoalFingerprint;
+  goal_high_hz: GoalHighHz;
+  goal_low_hz: GoalLowHz;
 }
 export interface Targets2 {
   target_directions: {

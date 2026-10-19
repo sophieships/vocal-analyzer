@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from statistics import median
-from typing import Final
+from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -14,6 +14,9 @@ DEFAULT_RESONANCE_ANCHOR_HZ: Final[float] = 1100.0
 MIN_PITCH_TARGET_HZ: Final[float] = 60.0
 MAX_PITCH_TARGET_HZ: Final[float] = 700.0
 MIN_PITCH_SPAN_HZ: Final[float] = 24.0
+
+
+PitchAnchorSource: TypeAlias = Literal["default", "history", "saved", "assessment"]
 
 
 @dataclass(frozen=True)
