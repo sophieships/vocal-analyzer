@@ -50,6 +50,14 @@ const profilesDoc = {
       resonance: { low: 1175, high: 1300 },
       expressiveness: { low: 3, high: 6 },
     },
+  }, {
+    key: 'masculine_reference',
+    display_name: 'Masculine reference',
+    target_bands: {
+      pitch: { low: 90, high: 155 },
+      resonance: { low: 990, high: 1100 },
+      expressiveness: { low: 3, high: 6 },
+    },
   }],
   default_profile: 'feminine_reference',
 };
@@ -313,7 +321,7 @@ async function render(scenario) {
   const { window } = dom;
   const configDoc = {
     goal_profile: 'feminine_reference',
-    goal_profile_chosen: true,
+    goal_profile_chosen: scenario.goal_profile_chosen !== false,
     show_classification: true,
     whisper_model: 'small',
     whisper_backend: scenario.whisper_backend,
@@ -704,6 +712,22 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "analysis_settings": _SAVED_ANALYSIS,
         "reset": True,
+    },
+    # Nobody has chosen a goal; Settings shows the fallback profile and only
+    # an analysis default is edited.
+    "unchosen_analysis_edited_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Pitch floor": "70"},
+        "save": True,
+    },
+    "unchosen_profile_changed_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "save": True,
     },
     "browser_analysis_edited_and_saved": {
         "environment": "browser",
@@ -1220,7 +1244,6 @@ def test_settings_shows_the_saved_analysis_defaults(backend_selector: dict[str, 
 def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dict]) -> None:
     rendered = backend_selector["analysis_edited_and_saved"]
     assert rendered["configUpdates"][0] == {
-        "goal_profile": "feminine_reference",
         "pitch_floor": 60,
         "pitch_ceiling": 800,
         "formant_mode": "both",
@@ -1229,6 +1252,22 @@ def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dic
         "whisper_backend": "auto",
     }
     assert rendered["status"] == "No unsaved changes."
+
+
+def test_saving_an_analysis_default_does_not_name_the_goal_profile(
+    backend_selector: dict[str, dict],
+) -> None:
+    """Naming goal_profile marks the goal as chosen, so an analysis-only save omits it."""
+    rendered = backend_selector["unchosen_analysis_edited_and_saved"]
+    update = rendered["configUpdates"][0]
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert update["pitch_floor"] == 70
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_saving_a_changed_profile_names_it(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["unchosen_profile_changed_and_saved"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
 
 
 def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:
@@ -1257,7 +1296,6 @@ def test_browser_saves_analysis_defaults_without_whisper_fields(
 ) -> None:
     rendered = backend_selector["browser_analysis_edited_and_saved"]
     assert rendered["configUpdates"][0] == {
-        "goal_profile": "feminine_reference",
         "pitch_floor": 90,
         "pitch_ceiling": 600,
         "formant_mode": "both",

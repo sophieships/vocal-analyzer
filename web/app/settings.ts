@@ -1205,7 +1205,9 @@ function save() {
     prefsError = err;
   }).then(function () {
     if (!configChanged) return null;
-    var update: Contracts["ConfigUpdate"] = { goal_profile: state.profileKey, ...state.analysis };
+    // Send the profile only when it changed: naming it marks the goal as chosen.
+    var update: Contracts["ConfigUpdate"] = { ...state.analysis };
+    if (state.profileKey !== state.loadedProfileKey) update.goal_profile = state.profileKey;
     // The browser build has no transcription, and its config refuses Whisper fields.
     if (state.environment === "http") {
       update.whisper_model = state.whisperModel;
