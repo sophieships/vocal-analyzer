@@ -367,13 +367,16 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
 
   // Optimistically drop an errored row the user just retried (the job is
   // re-queued and no longer errored), so it leaves the group immediately; the
-  // reconciling refresh() then agrees. A no-op for unknown ids.
+  // reconciling refresh() then agrees. A no-op for unknown ids. True when the
+  // row left (and the rail re-rendered).
   function removeErrored(jobId: string) {
-    if (!jobId) return;
+    if (!jobId) return false;
     delete state.busy[jobId];
     var before = state.errored.length;
     state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
-    if (state.errored.length !== before) render();
+    if (state.errored.length === before) return false;
+    render();
+    return true;
   }
 
   // Mark an errored row's controls busy (disabled) while its retry/delete
@@ -445,7 +448,8 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       // session, or the server lists the failure itself.
       uploadQueue.subscribe(function (event) {
         if (event.type === "progress") { patchJobState(event.id); return; }
-        if (event.type === "retried") { removeErrored(event.id); return; }
+        // A retried job leaves its failed row, loaded or the queue's own, for a Queued one.
+        if (event.type === "retried") { if (!removeErrored(event.id)) render(); return; }
         render();
         if (event.type === "done" || event.type === "failed") void refresh();
       });
