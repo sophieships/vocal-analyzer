@@ -40,6 +40,7 @@ def test_sessions_endpoint_surfaces_errored_jobs_separately(client):
             "timestamp": "2026-04-03T10:00:00+00:00",
             "filename": "broken.wav",
             "error": "Analysis failed: dispersion crash",
+            "code": "job_not_complete",
             "has_audio": True,
         }
     ]
@@ -73,6 +74,7 @@ def test_sessions_errored_tolerates_a_malformed_error_blob(client):
     assert resp.status_code == 200
     row = next(e for e in resp.json()["errored"] if e["id"] == "err-malformed")
     assert row["error"] == "Analysis failed."
+    assert row["code"] is None
 
 
 def test_sessions_errored_group_only_on_the_first_page(client):

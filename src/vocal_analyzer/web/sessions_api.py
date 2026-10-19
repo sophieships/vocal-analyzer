@@ -168,6 +168,9 @@ def _errored_items(cursor: str | None, limit: int) -> list[dict]:
             # whole library listing.
             "error": (job.error.get("message") if isinstance(job.error, dict) else None)
             or "Analysis failed.",
+            # The failure code lets the lists tell a cancelled analysis from a
+            # failed one and leave out Try again where a rerun cannot succeed.
+            "code": job.error.get("code") if isinstance(job.error, dict) else None,
             "has_audio": _job_has_audio(job),
         }
         for job in jobs

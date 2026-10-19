@@ -215,7 +215,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const targets = await operations.getTargets();
       const jobs = await store.listJobs();
       return {items: sessions.map(row => row.summary), next_cursor: null,
-      errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', has_audio: true})), ...targets};
+      errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', code: job.error?.code ?? null, has_audio: true})), ...targets};
     },
     async getSession(id) {
       const ctx = await contextForUse();
