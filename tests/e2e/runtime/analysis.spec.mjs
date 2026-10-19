@@ -24,9 +24,18 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expectPlayback(page);
 
   expect(await recordingFiles(page)).toHaveLength(1);
-  page.once('dialog', dialog => dialog.accept());
+  // A delete hides the row behind an 8 s undo bar; Undo brings it back.
+  const undoBar = page.getByRole('status').filter({ hasText: 'Deleted “cmu-slt-a0001.wav”' });
   await rows.first().getByRole('button', { name: 'Delete cmu-slt-a0001.wav' }).click();
   await expect(rows).toHaveCount(0);
+  await undoBar.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(1);
+  expect(await recordingFiles(page)).toHaveLength(1);
+  await rows.first().getByRole('button', { name: 'Delete cmu-slt-a0001.wav' }).click();
+  await expect(rows).toHaveCount(0);
+  // The delete is sent when the bar closes.
+  await expect(undoBar).toBeHidden({ timeout: 15_000 });
+  await expect.poll(() => recordingFiles(page)).toEqual([]);
   await page.reload();
   await page.evaluate(() => { location.hash = '#studio'; });
   // The library shows its empty state only once it has loaded the saved sessions.
