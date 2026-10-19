@@ -45,7 +45,7 @@ function errorInfo(error: unknown): ErrorInfo {
 export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
   return {
     startLive(start: Contracts['RealtimeStart'], onEvent: (event: LiveEvent) => void,
-      finalize?: { mode: 'hold'; label?: string }, settings: AnalysisSettings = {}): LiveCapture {
+      finalize?: { mode: 'hold'; label?: string }, settings: AnalysisSettings = {}): LiveCapture & { captureClock: { now(): number } } {
       validate('RealtimeStart', start);
       const config = validate('RealtimeConfig', Object.fromEntries(CONFIG_KEYS
         .filter(key => start[key] !== undefined).map(key => [key, start[key]])));
@@ -207,6 +207,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           manifestUrl: options.manifestUrl, expectedApplicationSha256: options.expectedApplicationSha256 });
       }).catch(fail);
       return {
+        captureClock: { now: () => sampleCount / sampleRate },
         isOpen: () => state === 'running',
         sendAudio(samples) {
           if (state !== 'running') throw new ApplicationError('LIVE_INTERRUPTED', 'Live capture is not running.');
