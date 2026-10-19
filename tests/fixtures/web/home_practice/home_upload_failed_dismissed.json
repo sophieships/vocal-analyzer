@@ -1,5 +1,5 @@
 {
-  "_comment": "The same two uploads; the user dismisses the failed bad.wav row.",
+  "_comment": "bad.wav's upload fails before the server stores it, good.wav's analysis runs; the user dismisses the failed upload.",
   "view": "home",
   "steps": [
     {
@@ -7,8 +7,10 @@
         {
           "method": "POST",
           "url": "/api/v1/jobs$",
+          "status": 500,
           "body": {
-            "job_id": "job-bad"
+            "code": "internal_error",
+            "message": "The upload could not be stored."
           }
         }
       ]
@@ -17,14 +19,6 @@
       "upload": [
         "bad.wav"
       ]
-    },
-    {
-      "sse": "/api/v1/jobs/job-bad/events",
-      "event": "error",
-      "data": {
-        "code": "analysis_failed",
-        "message": "Could not decode audio."
-      }
     },
     {
       "routes": [
@@ -43,7 +37,7 @@
       ]
     },
     {
-      "click": "[data-inflight='job-bad'] button[aria-label='Dismiss bad.wav']"
+      "click": "[data-inflight^='pending-bad.wav'] button[aria-label='Dismiss bad.wav']"
     }
   ]
 }

@@ -77,6 +77,12 @@ function routeResponse(controls, method, url) {
     const route = routes[i];
     if ((route.method || "GET") !== method || !new RegExp(route.url).test(url)) continue;
     const status = route.status || 200;
+    // `"bodies": [...]` answers successive requests with successive bodies
+    // (one job id per uploaded file), repeating the last one.
+    if (route.bodies) {
+      route.calls = (route.calls || 0) + 1;
+      return jsonResponse(route.bodies[Math.min(route.calls, route.bodies.length) - 1], status);
+    }
     const respond = () => ("body" in route
       ? jsonResponse(route.body, status)
       : new Response(null, { status }));

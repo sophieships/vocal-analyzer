@@ -11,23 +11,25 @@ import { prefs as P, type Preferences } from './prefs';
 import { authErrorMessage } from './shared/auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
-import { startAnalysisWithinCap } from './application/audio-length';
-import { isUploadableAudio, UPLOAD_ACCEPT } from './application/upload-formats';
+import { UPLOAD_ACCEPT } from './application/upload-formats';
 import type { Subscription } from './application/operations';
 import * as compareLogic from './studio/compare-logic';
 import { app } from './studio/app';
 import { studioLibrary } from './studio/studio-library';
+import * as J from './job-rows';
+import { uploadQueue, batchSummaryText, type UploadEntry } from './upload-queue';
 type Session = Contracts['SessionList']['items'][number];
 interface Channel {key: string; label: string; unit: string; digits: number; min: number; max: number; target?: string; band?: M.Range}
 interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
 interface TrendPoint extends M.TrendPoint {method?: string | null}
-interface InflightJob {filename: string; status: string; progress?: string; percent?: number; message?: string}
 interface ResolvedPractice {sessionId: string | null; analyzing: boolean}
 interface HomeState {
   ready: boolean; loaded: boolean; suppressRender: boolean;
   sessions: Session[]; targets: NonNullable<Contracts['SessionList']['targets']>;
   similarityTrajectory: Contracts['SimilarityTrajectory'] | null;
-  inflight: Map<string, InflightJob>; practiceRecords: M.PracticeRecord[];
+  inflight: Map<string, UploadEntry>; practiceRecords: M.PracticeRecord[];
+  errored: J.FailedJob[]; retryBusy: Record<string, boolean>; retryErrors: Record<string, string>;
+  failureSeen: Record<string, "pending" | "offscreen" | "seen">; announce: string | null;
   sessionLoadEpoch: number; refreshEpoch: number; coldLoadEpoch: number;
   prefsError: string | null; resonanceUnit: string; paintedResonanceUnit: string | null;
   practiceWatch: Record<string, string>;
@@ -751,10 +753,9 @@ function drawTrendChart(points: TrendPoint[], practicePoints: TrendPoint[], band
   return svg;
 }
 
-function statusPill(status: string) {
-  var map: Record<string, string> = { ready: "pill-ready", analyzing: "pill-analyzing", queued: "pill-queued", error: "pill-queued" };
-  var label: Record<string, string> = { ready: "Ready", analyzing: "Analyzing", queued: "Queued", error: "Failed" };
-  return el("span", { class: "pill " + (map[status] || "pill-queued"), text: label[status] || status });
+function statusPill(status: "ready" | J.JobRowState) {
+  var map: Record<string, string> = { ready: "pill-ready", analyzing: "pill-analyzing", queued: "pill-queued", failed: "pill-failed", cancelled: "pill-queued" };
+  return el("span", { class: "pill " + map[status], text: status === "ready" ? "Ready" : J.stateLabel(status) });
 }
 
 // "Jun 7" (with the year when it differs) — six identical
@@ -861,6 +862,7 @@ function pruneDeleted(recordId: string | null, sessionId: string | null) {
   }
   if (sessionId != null) {
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
+    state.errored = state.errored.filter(function (job) { return job.id !== sessionId; });
     state.similarityTrajectory = M.pruneSimilarityTrajectory(
       state.similarityTrajectory,
       sessionId
@@ -1106,10 +1108,11 @@ function clusterRow(cluster: M.PracticeCluster, resolve: (record: M.PracticeReco
   return el("div", { attrs: { "data-cluster": cluster.key }, children: children });
 }
 
-function inflightRow(job: InflightJob, id: string) {
+function inflightRow(job: UploadEntry, id: string) {
   var detail;
-  if (job.status === "error") {
-    detail = el("span", { class: "text-xs", style: "color:var(--rust)", text: job.message || "Analysis failed" });
+  var failed = job.status === "error";
+  if (failed) {
+    detail = el("span", { class: "text-xs block mt-1", style: "color:var(--rust)", text: state.retryErrors[id] || job.message || "Analysis failed" });
   } else {
     // The bar fill + progress label carry data hooks so a progress frame can
     // patch just this row (patchInflightRow) instead of rebuilding the surface.
@@ -1123,32 +1126,198 @@ function inflightRow(job: InflightJob, id: string) {
       ],
     });
   }
-  // A failed upload stays until the user dismisses it; nothing else clears it.
-  var dismiss = job.status !== "error" ? null : el("button", {
-    class: "row-del shrink-0",
-    text: "×",
-    attrs: { type: "button", title: "Dismiss " + job.filename, "aria-label": "Dismiss " + job.filename },
-    on: { click: function () { state.inflight.delete(id); paint(); } },
-  });
+  // A failed analysis offers Try again on its stored recording. A file that
+  // never reached the server has no job to run again, so it offers Dismiss.
+  var action = null;
+  if (failed && job.hasJob) {
+    var failure = { id: id, filename: job.filename, code: job.code };
+    action = J.canTryAgain(failure) ? J.tryAgainButton(job.filename, {
+      class: "btn-ghost rounded-lg px-3 h-8 text-xs shrink-0",
+      busy: !!state.retryBusy[id],
+      onClick: function () { tryAgainJobs([failure]); },
+    }) : null;
+  } else if (failed) {
+    action = el("button", {
+      class: "row-del shrink-0",
+      text: "×",
+      attrs: { type: "button", title: "Dismiss " + job.filename, "aria-label": "Dismiss " + job.filename },
+      // paint(), not render(): a dismiss must show at once, even during a reload.
+      on: { click: function () { uploadQueue.dismiss(id); paint(); } },
+    });
+  }
+  var rowState: J.JobRowState = failed ? J.failedState(job) : job.status === "queued" ? "queued" : "analyzing";
   return el("div", {
     class: "row-rec flex items-center gap-4 py-4",
-    attrs: id == null ? {} : { "data-inflight": String(id) },
+    attrs: { "data-inflight": String(id), "data-row-state": rowState, tabindex: "-1" },
     children: [
-      el("span", { class: "tick", style: "background:var(--" + (job.status === "error" ? "rust" : "amber-fill") + ")" }),
+      el("span", { class: "tick", style: "background:var(--" + (failed ? "rust" : "amber-fill") + ")" }),
       el("div", {
         class: "min-w-0 flex-1",
         children: [
-          el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: job.filename }), statusPill(job.status === "error" ? "error" : "analyzing")] }),
+          el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: job.filename }), statusPill(rowState)] }),
           detail,
         ],
       }),
-      dismiss,
+      action,
     ],
   });
 }
 
+// A failed analysis the server keeps (from this visit, an earlier one or
+// another tab), in its place in the list: name, Couldn't finish, the reason,
+// and Try again while the recording is still stored. Delete removes the job
+// and its audio through the same path as a recording.
+function failedRow(job: J.FailedJob) {
+  var name = F.displayName(job);
+  var when = dateLabel(job.timestamp);
+  var rowState = J.failedState(job);
+  var details = J.failureDetails(job, { reason: "block", hint: "block text-fog2 mt-0.5" });
+  if (state.retryErrors[job.id]) details[0].textContent = state.retryErrors[job.id];
+  return el("div", {
+    class: "row-rec flex flex-wrap items-center gap-4 py-4",
+    attrs: { "data-failed-id": job.id, "data-row-state": rowState, tabindex: "-1" },
+    children: [
+      el("span", { class: "tick", style: "background:var(--rust)" }),
+      el("div", {
+        class: "min-w-32 flex-1",
+        children: [
+          el("div", { class: "flex flex-wrap items-center gap-2.5", children: [
+            el("span", { class: "font-600 truncate", text: name, attrs: { title: job.filename || "" } }),
+            statusPill(rowState),
+          ] }),
+          el("div", { class: "mt-1 text-xs", style: "color:var(--rust)", children: details }),
+          when ? el("div", { class: "mt-1 text-xs text-fog2 mono", text: when }) : null,
+        ],
+      }),
+      el("div", { class: "shrink-0 max-w-full flex flex-wrap items-center gap-1.5", children: [
+        J.canTryAgain(job) ? J.tryAgainButton(name, {
+          class: "btn-ghost rounded-lg px-3 h-8 text-xs",
+          busy: !!state.retryBusy[job.id],
+          onClick: function () { tryAgainJobs([job]); },
+        }) : null,
+        deleteRowButton(name, function () { deleteSessionRow(job.id, name); }),
+      ] }),
+    ],
+  });
+}
+
+// The first analysis on a device downloads the analysis runtime, so an upload
+// or a retry asks first.
+function homeRuntimeAgreed(verb: string) {
+  return confirmRuntimeDownload("home", function (notice) { runtimeNoticeHost().appendChild(notice); }, verb);
+}
+
+// Try again for one row or a batch's failures. Each job that starts again
+// leaves its failed row for a Queued one (the queue's "retried" event); a
+// refused retry keeps its row and shows why it did not start.
+function tryAgainJobs(failed: J.FailedJob[]) {
+  failed.forEach(function (job) { state.retryBusy[job.id] = true; delete state.retryErrors[job.id]; });
+  paint();
+  uploadQueue.tryAgain(failed, function () { return homeRuntimeAgreed("retry"); }).catch(function (err) {
+    var message = "Couldn't start the analysis again: " + errorMessage(err);
+    failed.forEach(function (job) {
+      var entry = uploadQueue.jobs.get(job.id);
+      if (!entry || entry.status === "error") state.retryErrors[job.id] = message;
+    });
+  }).then(function () {
+    failed.forEach(function (job) { delete state.retryBusy[job.id]; });
+    paint();
+  });
+}
+
+// ── list Notice ─────────────────────────────────────────────────────────────
+// One line above the list, for news no visible row carries: a finished batch's
+// summary, or a failure in a row the capped list does not show or that is
+// scrolled out of view. The node survives re-renders (see createListNotice).
+var homeNotice = J.createListNotice("mb-3");
+
+function rowFor(id: string) {
+  var main = view.querySelector("main.va-home");
+  if (!main) return null;
+  var rows = main.querySelectorAll<HTMLElement>("[data-failed-id], [data-inflight]");
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].getAttribute("data-failed-id") === id || rows[i].getAttribute("data-inflight") === id) return rows[i];
+  }
+  return null;
+}
+
+// Shows every row (lifting the cap), then scrolls to the row and focuses its
+// Try again, or the row itself when it has none.
+function showRow(id: string) {
+  if (!state.showAllActivity) {
+    state.showAllActivity = true;
+    paint();
+  }
+  var row = rowFor(id);
+  if (!row) return;
+  if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
+  var button = row.querySelector<HTMLElement>("button:not([disabled]):not(.row-del)");
+  (button || row).focus();
+}
+
+// Decides whether a failure this visit learned about is on screen. A row the
+// list does not show is off screen at once; a shown row is checked against the
+// viewport where the browser can tell (IntersectionObserver).
+var failureObservers: IntersectionObserver[] = [];
+
+function trackFailureVisibility() {
+  // Each paint replaces the rows, so the observers of the last paint's rows go.
+  failureObservers.forEach(function (observer) { observer.disconnect(); });
+  failureObservers = [];
+  Object.keys(state.failureSeen).forEach(function (id) {
+    if (state.failureSeen[id] === "seen") return;
+    if (uploadQueue.inBatch(id)) { state.failureSeen[id] = "seen"; return; }
+    var row = rowFor(id);
+    if (!row) { state.failureSeen[id] = "offscreen"; return; }
+    if (typeof IntersectionObserver !== "function") { state.failureSeen[id] = "seen"; return; }
+    var observer = new IntersectionObserver(function (entries) {
+      var visible = entries.some(function (entry) { return entry.isIntersecting; });
+      if (!visible && state.failureSeen[id] === "seen") return;
+      state.failureSeen[id] = visible ? "seen" : "offscreen";
+      syncNotice();
+    });
+    observer.observe(row);
+    failureObservers.push(observer);
+  });
+}
+
+function noticeContent(): J.NoticeContent | null {
+  var batch = uploadQueue.finishedBatch();
+  if (batch) {
+    var actions = [];
+    var firstFailed = batch.failedIds[0];
+    if (firstFailed) actions.push({ label: "Show", onClick: function () { showRow(firstFailed); } });
+    if (batch.retryable.length) {
+      var retryable = batch.retryable;
+      actions.push({ label: J.TRY_AGAIN, onClick: function () { uploadQueue.dismissBatch(); tryAgainJobs(retryable); } });
+    }
+    return { key: "batch-" + batch.id, text: batchSummaryText(batch), actions: actions, onDismiss: function () { uploadQueue.dismissBatch(); } };
+  }
+  var offscreen = Object.keys(state.failureSeen).filter(function (id) { return state.failureSeen[id] === "offscreen"; });
+  if (!offscreen.length) return null;
+  var id = offscreen[offscreen.length - 1];
+  var name = failureName(id);
+  return {
+    key: "failure-" + id,
+    text: name + " couldn't be analyzed.",
+    actions: [{ label: "Show it", onClick: function () { state.failureSeen[id] = "seen"; showRow(id); syncNotice(); } }],
+    onDismiss: function () { state.failureSeen[id] = "seen"; syncNotice(); },
+  };
+}
+
+function failureName(id: string) {
+  var entry = uploadQueue.jobs.get(id);
+  if (entry) return entry.filename;
+  var job = state.errored.filter(function (e) { return e.id === id; })[0];
+  return job ? F.displayName(job) : "A recording";
+}
+
+function syncNotice() {
+  homeNotice.show(noticeContent());
+}
+
 // Uploads still uploading or analyzing; failed ones are rows, not work.
-function runningUploads(inflight: Map<string, InflightJob>) {
+function runningUploads(inflight: Map<string, UploadEntry>) {
   var running = 0;
   inflight.forEach(function (job) { if (job.status !== "error") running += 1; });
   return running;
@@ -1230,22 +1399,34 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
   // interleave by when they happened. Practice takes group into per-day,
   // per-exercise sessions (one row per session, expandable to takes); a lone
   // take renders as a single practice row exactly as before.
-  var items: Array<{kind: "cluster"; at: number; cluster: M.PracticeCluster} | {kind: "session"; at: number; session: Session}> = M.clusterPractice(records).map(function (c) {
+  var items: Array<{kind: "cluster"; at: number; cluster: M.PracticeCluster} | {kind: "session"; at: number; session: Session} | {kind: "failed"; at: number; job: J.FailedJob}> = M.clusterPractice(records).map(function (c) {
     return { kind: "cluster", at: c.at, cluster: c };
   });
   sessions.forEach(function (s) {
     if (claimed[s.id]) return; // its take carries this session in a cluster
     items.push({ kind: "session", at: Date.parse(s.timestamp) || 0, session: s });
   });
+  // Failed analyses keep their place in time. One a practice take links to
+  // stays with that take, and one this page still follows is its in-flight row.
+  var practiceJobs: Record<string, boolean> = {};
+  records.forEach(function (r) { if (r.session_id) practiceJobs[r.session_id] = true; });
+  var failedCount = 0;
+  (ctx.state.errored || []).forEach(function (job) {
+    if (practiceJobs[job.id] || ctx.state.inflight.has(job.id)) return;
+    failedCount += 1;
+    items.push({ kind: "failed", at: Date.parse(job.timestamp || "") || 0, job: job });
+  });
   items.sort(function (a, b) { return b.at - a.at; });
   var total = items.length;
   // Announce the refreshed list to the persistent polite live region: the
   // running uploads plus every merged activity row (total), not just the
-  // capped slice. Failed uploads are not recordings and are not counted.
-  updateRecordingsStatus(runningUploads(ctx.state.inflight) + total);
+  // capped slice. Failed analyses are not recordings and are not counted; a
+  // failure that just arrived is named first.
+  updateRecordingsStatus(runningUploads(ctx.state.inflight) + total - failedCount);
   var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
   (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
     if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
+    if (item.kind === "failed") { rows.push(failedRow(item.job)); return; }
     var c = item.cluster;
     if (c.takeCount === 1) {
       var r = resolve(c.takes[0]);
@@ -1292,6 +1473,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
             style: "color:var(--rust)",
             text: ctx.state.deleteError,
           }),
+          homeNotice.node,
           body,
           expander,
         ] }),
@@ -1413,7 +1595,8 @@ var state: HomeState = {
   // "—"-filled pass that re-renders a beat later).
   ready: false,
   loaded: false, sessions: [], targets: {}, similarityTrajectory: null,
-  inflight: new Map(), practiceRecords: [],
+  // The page's own uploads and retries (upload-queue.ts), shared with Studio.
+  inflight: uploadQueue.jobs, practiceRecords: [],
   // Bumped by every loadSessions() so an older sessions / trajectory request
   // (one from before a delete, say) cannot overwrite the newer lists.
   sessionLoadEpoch: 0,
@@ -1438,6 +1621,16 @@ var state: HomeState = {
   practiceWatch: {},
   // Last row-delete failure, rendered above the recordings list.
   deleteError: null,
+  // Failed analyses the server keeps (GET /sessions `errored`), shown as rows.
+  errored: [],
+  // Job id -> true while its Try again request is in flight, and the reason
+  // a refused Try again could not start.
+  retryBusy: {}, retryErrors: {},
+  // Failures this visit learned about, until their row has been on screen:
+  // "offscreen" ones get a Notice.
+  failureSeen: {},
+  // A failure to name in the next live-region announcement.
+  announce: null,
   // Transient per-visit expansion of the capped activity stream.
   showAllActivity: false,
   // Transient per-visit expansion of clustered practice sessions
@@ -1587,8 +1780,10 @@ function ensureRecordingsStatus() {
 // full library size (in-flight uploads + merged activity items). Pure string
 // shaping lives in home-logic.ts recordingsStatus (node-tested).
 function updateRecordingsStatus(count: number) {
+  var failure = state.announce ? state.announce + " " : "";
+  state.announce = null;
   ensureRecordingsStatus().textContent =
-    HL.recordingsStatus(count, new Date());
+    failure + HL.recordingsStatus(count, new Date());
 }
 
 // The edit-mode toolbar (sibling of <main>, so renderLayout's clear doesn't
@@ -1657,6 +1852,8 @@ function paint() {
   // Hold the loader until the first load settles (state.ready), then content.
   if (!state.ready) { renderLoader(main); return; }
   registry.renderLayout(main, currentLayout(), ctx());
+  trackFailureVisibility();
+  syncNotice();
   state.paintedResonanceUnit = state.resonanceUnit;
   // The entrance animation (.reveal rise, LED sweep) belongs to the FIRST
   // content paint only — the stylesheet suppresses it once the view is
@@ -1672,7 +1869,7 @@ function paint() {
 // True when the surface already shows real content (not the loader / empty).
 function homeHasContent() {
   var main = view.querySelector<HTMLElement>("main.va-home");
-  return !!(main && main.children.length && !main.querySelector('[role="status"]'));
+  return !!(main && main.children.length && !main.querySelector('[role="status"]:not([data-list-notice])'));
 }
 
 // Surgically update one in-flight upload row's progress bar + label in place.
@@ -1715,6 +1912,8 @@ function dataSig() {
     state.practiceRecords.length,
     Array.from(state.inflight, function (entry) { return entry[0] + ":" + entry[1].status; }).join(","),
     JSON.stringify(state.practiceWatch),
+    state.errored.map(function (job) { return job.id; }).join(","),
+    (uploadQueue.finishedBatch() || { id: 0 }).id,
     JSON.stringify(state.targets),
     JSON.stringify(state.similarityTrajectory),
   ].join("|");
@@ -1968,6 +2167,18 @@ function loadSessions() {
     if (requestEpoch !== state.sessionLoadEpoch) return;
     state.sessions = payload.items || [];
     state.targets = payload.targets || {};
+    var errored = (payload.errored || []) as unknown as J.FailedJob[];
+    // A failure that appears after the first load is news for this visit (it
+    // failed in another tab, or while Home was not shown).
+    if (state.loaded) {
+      var known: Record<string, boolean> = {};
+      state.errored.forEach(function (job) { known[job.id] = true; });
+      errored.forEach(function (job) {
+        if (!known[job.id] && !(job.id in state.failureSeen)) noteFailure(job.id, F.displayName(job));
+      });
+    }
+    state.errored = errored;
+    uploadQueue.adoptServerFailures(errored.map(function (job) { return job.id; }));
   }).catch(function (err) {
     console.warn("Home: failed to load sessions", err);
   }).then(function () {
@@ -1989,79 +2200,38 @@ function runtimeNoticeHost() {
   return host;
 }
 
-// The first analysis on a device downloads the analysis runtime, so an upload asks first.
 function uploadFiles(files: FileList | File[]) {
-  var list = Array.from(files).filter(isUploadableAudio);
-  if (!list.length) return;
-  confirmRuntimeDownload("home", function (notice) { runtimeNoticeHost().appendChild(notice); }, "analyze").then(function (agreed) {
-    if (agreed) queueUploads(list);
-  }, function (err) {
-    list.forEach(function (file) {
-      state.inflight.set(uploadId(file), { filename: file.name, status: "error",
-        message: "The analysis runtime could not be checked: " + errorMessage(err) });
-    });
-    render();
-  });
+  void uploadQueue.upload(files, function () { return homeRuntimeAgreed("analyze"); });
 }
 
-function uploadId(file: File) { return "pending-" + file.name + "-" + file.size; }
-
-function queueUploads(list: File[]) {
-  list.forEach(function (file) {
-    var tempId = uploadId(file);
-    state.inflight.set(tempId, { filename: file.name, status: "queued", progress: "uploading", percent: 4 });
-    render();
-
-    startAnalysisWithinCap(application, file, {}, message => window.confirm(message)).then(function (data) {
-      state.inflight.delete(tempId);
-      if (!data) { render(); return; }
-      state.inflight.set(data.job_id, { filename: file.name, status: "analyzing", progress: "analyzing", percent: 10 });
-      render();
-      subscribeJob(data.job_id, file.name);
-    })
-      .catch(function (err) {
-        var entry = state.inflight.get(tempId) || { filename: file.name, status: "error" };
-        entry.status = "error";
-        entry.message = err.message;
-        state.inflight.set(tempId, entry);
-        render();
-      });
-  });
+// Records a failure this visit learned about, so the list names it once and,
+// if its row is not on screen, a Notice points at it. A failure in a batch is
+// left to the batch's summary.
+function noteFailure(id: string, name: string) {
+  if (uploadQueue.inBatch(id)) return;
+  state.failureSeen[id] = "pending";
+  state.announce = name + " couldn't be analyzed.";
 }
 
-// Follow an upload's analysis through the shared watcher (job-events.ts):
-// parse-guarded progress frames + capped native reconnects live there.
-function subscribeJob(jobId: string, filename: string) {
-  // Closed on done or error, so no later event can re-add a dismissed row.
-  const subscription = application.watchJob(jobId, event => {
-    if (event.type === "progress") {
-      const data = event.progress;
-      let entry = state.inflight.get(jobId);
-      if (!entry) return;
-      if (data.message) entry.progress = data.message;
-      entry.percent = Math.min(95, (entry.percent || 10) + 12);
-      state.inflight.set(jobId, entry);
-      // Patch only this row; full render() is the fallback when it isn't on
-      // screen (see patchInflightRow). Stops the whole surface rebuilding
-      // several times/sec per upload — the M8 SSE-progress hot path.
-      if (!patchInflightRow(jobId)) render();
-    } else if (event.type === "done") {
-      subscription.close();
-      state.inflight.delete(jobId);
-      // Live-refresh: the finished job now appears as a Ready recording.
-      loadSessions();
-    } else if (event.type === "error") {
-      subscription.close();
-      let entry = state.inflight.get(jobId) || { filename: filename, status: "error" };
-      entry.status = "error";
-      entry.message = event.error.code === "CONNECTION_LOST"
-        ? "Lost connection to the analyzer — reload to retry."
-        : event.error.message || "Analysis failed";
-      state.inflight.set(jobId, entry);
-      render();
-    }
-  });
-}
+// The upload queue reports each change of the page's uploads and retries:
+// progress patches its row, a finished job reloads the lists (it is now a
+// Ready recording, or the server lists the failure itself).
+uploadQueue.subscribe(function (event) {
+  if (event.type === "progress") {
+    // Patch only this row; full render() is the fallback when it isn't on
+    // screen (see patchInflightRow). Stops the whole surface rebuilding
+    // several times/sec per upload — the M8 SSE-progress hot path.
+    if (!patchInflightRow(event.id)) render();
+    return;
+  }
+  if (event.type === "failed") noteFailure(event.id, event.filename);
+  if (event.type === "retried") {
+    state.errored = state.errored.filter(function (job) { return job.id !== event.id; });
+    delete state.failureSeen[event.id];
+  }
+  render();
+  if (event.type === "done") loadSessions();
+});
 
 // ── activation ─────────────────────────────────────────────────────────────
 function activate() {
