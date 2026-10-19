@@ -335,6 +335,30 @@ async function pagehideSendsDelete() {
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "pagehide sends the delete");
 }
 
+// A delete the store or server refuses brings the row back when the bar
+// expires, and the status line carries the refusal's own message.
+async function deleteFailureRestoresRow() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "DELETE" && path === "/api/v1/sessions/s1") {
+      return operationError(500, "STORE_ERROR", "Vocal Analyzer was updated in another tab. Reload this page to continue.");
+    }
+    return undefined;
+  });
+  const { doc, expireUndo } = await boot(server);
+  libRow(doc, "s1").querySelector(".lib-row-del").click();
+  await drain();
+  assert.strictEqual(libRow(doc, "s1"), null);
+  await expireUndo();
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1);
+  assert.ok(libRow(doc, "s1"), "the row comes back");
+  assert.ok(statusIsError(doc), "the failure is shown as an error");
+  assert.strictEqual(
+    statusText(doc),
+    "Failed to delete session: Vocal Analyzer was updated in another tab. Reload this page to continue.",
+  );
+}
+
 // An errored row deletes through the same deferred path.
 async function deleteErrored() {
   const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
@@ -1249,6 +1273,7 @@ const CASES = {
   "delete-errored": deleteErrored,
   "undo-delete-open-session": undoDeleteOpenSession,
   "pagehide-sends-delete": pagehideSendsDelete,
+  "delete-failure-restores-row": deleteFailureRestoresRow,
   "retry-then-fail-again": retryThenFailAgain,
   "retry-then-done": retryThenDone,
   "retry-benign-conflicts": retryBenignConflicts,

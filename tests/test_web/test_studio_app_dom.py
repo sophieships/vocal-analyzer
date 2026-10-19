@@ -36,6 +36,7 @@ CASES = [
     "delete-errored",
     "undo-delete-open-session",
     "pagehide-sends-delete",
+    "delete-failure-restores-row",
     # Retrying a failed analysis
     "retry-then-fail-again",
     "retry-then-done",
