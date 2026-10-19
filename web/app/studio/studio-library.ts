@@ -8,6 +8,7 @@ import * as J from '../job-rows';
 import {uploadQueue} from '../upload-queue';
 import {batchNoticeContent} from './library-batch-notice';
 import {jobRow, patchJobState, queueFailures, runningJobs} from './library-job-rows';
+import {pendingDeletes} from '../pending-deletes';
 type ErroredSession = J.FailedJob;
 export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void; onRetryBatch?: (jobs: J.FailedJob[]) => void }
 interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
@@ -295,8 +296,10 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       })
       .then(function (data) {
         if (call !== refreshes) return;
-        var sessions = (data && data.items) || [];
-        var errored = (data.errored || []) as unknown as ErroredSession[];
+        // Rows behind the undo bar stay hidden until their delete is sent.
+        var shown = function (item: {id: string}) { return !pendingDeletes.isPending("session:" + item.id); };
+        var sessions = ((data && data.items) || []).filter(shown);
+        var errored = ((data.errored || []) as unknown as ErroredSession[]).filter(shown);
         // Rebuilding the rail resets its scroll position and drops focus from a row, so a
         // reload that finds the same sessions (a return to Studio, a change elsewhere in the
         // store) leaves the rows in place.
@@ -391,6 +394,23 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     }
   }
 
+  function rows() {
+    return host ? host.querySelectorAll<HTMLElement>(".lib-row") : [];
+  }
+
+  function indexOf(sessionId: string) {
+    return Array.prototype.findIndex.call(rows(), function (row: HTMLElement) {
+      return row.getAttribute("data-session-id") === sessionId || row.getAttribute("data-errored-id") === sessionId;
+    });
+  }
+
+  function labelOf(sessionId: string) {
+    var session = state.sessions.find(function (s) { return s.id === sessionId; });
+    if (session) return F.displayName(session);
+    var failed = state.errored.find(function (e) { return e.id === sessionId; });
+    return failed ? (failed.label || failed.filename || null) : null;
+  }
+
   export const studioLibrary = {
     init: function (callbacks: LibraryCallbacks) {
       state.onSelect = callbacks && callbacks.onSelect;
@@ -427,4 +447,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     setErroredBusy: setErroredBusy,
     setActive: setActive,
     focusRow: focusRow,
+    rows: rows,
+    indexOf: indexOf,
+    labelOf: labelOf,
   };

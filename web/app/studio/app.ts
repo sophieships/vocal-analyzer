@@ -31,6 +31,7 @@ import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {phoneLayout} from '../phone-layout';
+import {pendingDeletes} from '../pending-deletes';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -288,29 +289,39 @@ function closeSession() {
 const closeSessionBtn = element<HTMLButtonElement>('close-session-btn');
 if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
 
-async function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
-  const confirmCopy = opts && opts.errored
-    ? 'Delete this failed analysis? This also removes its audio.'
-    : 'Delete this session?';
-  if (!window.confirm(confirmCopy)) return;
-
-  try {
-    await application.deleteSession(sessionId);
-  } catch (err) {
-    console.warn('Session delete failed:', err);
-    setStatus('Failed to delete session: ' + errorMessage(err), true);
-    return;
-  }
-
-  if (currentSessionId === sessionId) closeSession();
-  if (compare && compare.involves(sessionId)) {
-    exitCompare();
-    closeSession();
-  }
-  if (studioLibrary) {
-    studioLibrary.removeLocal(sessionId);
-    studioLibrary.refresh();
-  }
+// The delete is deferred behind the undo bar (pending-deletes.ts): the row
+// leaves the rail at once, the open reading closes, and the delete is sent
+// when the bar expires. Undo brings the row back and reopens the reading.
+function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
+  const wasOpen = currentSessionId === sessionId;
+  const label = studioLibrary.labelOf(sessionId) || (opts && opts.errored ? 'failed analysis' : 'recording');
+  pendingDeletes.defer({
+    keys: ['session:' + sessionId],
+    kind: 'recording',
+    label,
+    hide() {
+      const at = studioLibrary.indexOf(sessionId);
+      if (wasOpen) closeSession();
+      if (compare && compare.involves(sessionId)) {
+        exitCompare();
+        closeSession();
+      }
+      studioLibrary.removeLocal(sessionId);
+      pendingDeletes.focusRowAt(studioLibrary.rows(), at);
+    },
+    commit: () => application.deleteSession(sessionId),
+    restore() {
+      void studioLibrary.refresh().then(() => {
+        if (wasOpen) openSession(sessionId);
+        pendingDeletes.focusRowAt(studioLibrary.rows(), studioLibrary.indexOf(sessionId));
+      });
+    },
+    committed() { studioLibrary.refresh(); },
+    failed(err) {
+      console.warn('Session delete failed:', err);
+      setStatus('Failed to delete session: ' + errorMessage(err), true);
+    },
+  });
 }
 
 // Try again on a failed job, through the retry path Home shares (upload-queue.ts).

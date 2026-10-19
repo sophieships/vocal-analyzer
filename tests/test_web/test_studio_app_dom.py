@@ -34,6 +34,8 @@ CASES = [
     "select-and-close",
     "delete-open-session",
     "delete-errored",
+    "undo-delete-open-session",
+    "pagehide-sends-delete",
     # Retrying a failed analysis
     "retry-then-fail-again",
     "retry-then-done",
