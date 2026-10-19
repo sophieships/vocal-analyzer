@@ -1,10 +1,11 @@
 import * as D from './descriptors';
 import * as M from './home-math';
+import { bandStatus, bandStatusText } from './band-status';
 import * as HL from './home-logic';
 import { ledMeter } from './led-meter';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
-import { CHANNELS, SIMILARITY_CHANNEL, channelByKey, fmt, type Channel } from './home-channels';
+import { CHANNELS, SIMILARITY_CHANNEL, channelByKey, channelStatus, fmt, type Channel, type ChannelReading } from './home-channels';
 import { buildTrendChart, type TrendPoint } from './home-trend-chart';
 import { monthStatsSection } from './home-month-stats';
 import { actionIcon } from './home-icons';
@@ -26,11 +27,11 @@ import { forgetTake } from './practice-take-log';
 import { uploadQueue, batchSummaryText, type UploadEntry } from './upload-queue';
 import { pendingDeletes } from './pending-deletes';
 type Session = Contracts['SessionList']['items'][number];
-interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
 interface ResolvedPractice {sessionId: string | null; analyzing: boolean}
 interface HomeState {
   ready: boolean; loaded: boolean; suppressRender: boolean;
   sessions: Session[]; targets: NonNullable<Contracts['SessionList']['targets']>;
+  nearMargins: NonNullable<Contracts['SessionList']['near_margins']>;
   similarityTrajectory: Contracts['SimilarityTrajectory'] | null;
   inflight: Map<string, UploadEntry>; practiceRecords: M.PracticeRecord[];
   errored: J.FailedJob[]; retryBusy: Record<string, boolean>; retryErrors: Record<string, string>;
@@ -102,16 +103,6 @@ function deltaBadge(delta: number | null | undefined, unit: string, digits: numb
   });
 }
 
-// Always name the reference: "39 below" left newcomers asking "below
-// what?" — and reading it as a verdict rather than a distance (review U10).
-// null when there is no reading or no band to measure against.
-function targetDistance(value: number | null | undefined, band: M.Range | null, unit: string, digits: number) {
-  if (value == null || !band) return null;
-  if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
-  if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
-  return "in the target band";
-}
-
 // The server-resolved band (overrides applied) wins; a channel's static
 // band is only the fallback for payloads that predate it being served.
 function channelBand(channel: Channel, targets: HomeState["targets"]): M.Range | null {
@@ -175,7 +166,7 @@ function channelCell(channel: Channel, ctx: HomeContext) {
     rawBand ? rawBand[0] : channel.min
   );
   var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
-  var dist = targetDistance(d.value, d.band, d.unit, d.digits);
+  var status = channelStatus(channel, rawValue, rawBand, d, ctx.state.nearMargins);
   var children = [
     el("div", {
       class: "flex items-center justify-between",
@@ -201,8 +192,14 @@ function channelCell(channel: Channel, ctx: HomeContext) {
         children: [
           document.createTextNode("Target "),
           el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
-          dist ? document.createTextNode(" · ") : null,
-          dist ? el("span", { class: dist === "in the target band" ? "delta-up" : "text-amber", text: dist }) : null,
+          status ? document.createTextNode(" · ") : null,
+          // Inside reads mint, beyond the near margin amber, near as plain text.
+          status
+            ? el("span", {
+                class: status.state === "in" ? "delta-up" : status.state === "out" ? "text-amber" : undefined,
+                text: bandStatusText(status, d.unit),
+              })
+            : null,
         ],
       })
     );
@@ -234,18 +231,16 @@ function heroSubline(ctx: HomeContext) {
   } else {
     p.appendChild(document.createTextNode("Your latest take came in at "));
     p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
-    var rel = M.bandRelation(f0, band);
+    var rel = band
+      ? bandStatus("pitch", f0, { low: band[0], high: band[1] }, ctx.state.nearMargins.pitch)
+      : null;
     if (!rel) {
       p.appendChild(document.createTextNode("."));
-    } else if (rel.state === "in") {
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "delta-up font-600", text: "inside your target band" }));
-      p.appendChild(document.createTextNode("."));
     } else {
+      // Inside reads mint, beyond the near margin amber, near as plain text.
+      var tone = rel.state === "in" ? "delta-up font-600" : rel.state === "out" ? "text-amber font-600" : null;
       p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(rel.delta, 0) + " Hz" }));
-      p.appendChild(document.createTextNode(" "));
-      p.appendChild(el("span", { class: "text-amber font-600", text: rel.state + " your target band" }));
+      p.appendChild(el("span", { class: tone || undefined, text: bandStatusText(rel, "Hz") }));
       p.appendChild(document.createTextNode("."));
     }
   }
@@ -1318,7 +1313,7 @@ function renderUpload(block: D.Block, ctx: HomeContext) {
 function renderSuggested(block: D.Block, ctx: HomeContext) {
   var latest = ctx.state.sessions[0];
   var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
-  var msg = M.suggestedFocus(f0, ctx.state.targets || {}).message;
+  var msg = M.suggestedFocus(f0, ctx.state.targets || {}, ctx.state.nearMargins).message;
   return el("section", {
     class: "reveal rule pt-7 pb-9",
     attrs: { "data-block": "suggested_focus" },
@@ -1363,7 +1358,7 @@ var state: HomeState = {
   // the surface shows one loader and then one real paint (never an empty or
   // "—"-filled pass that re-renders a beat later).
   ready: false,
-  loaded: false, sessions: [], targets: {}, similarityTrajectory: null,
+  loaded: false, sessions: [], targets: {}, nearMargins: {}, similarityTrajectory: null,
   // The page's own uploads and retries (upload-queue.ts), shared with Studio.
   inflight: uploadQueue.jobs, practiceRecords: [],
   // Bumped by every loadSessions() so an older sessions / trajectory request
@@ -1953,6 +1948,7 @@ function loadSessions() {
     }
     state.errored = errored;
     uploadQueue.adoptServerFailures(listed.map(function (job) { return job.id; }));
+    state.nearMargins = payload.near_margins || {};
   }).catch(function (err) {
     console.warn("Home: failed to load sessions", err);
   }).then(function () {

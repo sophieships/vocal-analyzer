@@ -1,4 +1,5 @@
 import { linkedSessionId } from './home-logic';
+import { bandStatus, bandStatusText } from './band-status';
 import type { Contracts } from './application/contracts';
 import type { SessionSummary } from './application/generated';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> & Partial<Contracts['PracticeRecord']>;
@@ -95,31 +96,19 @@ export function pruneSimilarityTrajectory(payload: Contracts["SimilarityTrajecto
   return Object.assign({}, payload, { points: kept });
 }
 
-// Suggested-focus state + message from the latest pitch vs the target band.
-export function suggestedFocus(f0: number | null | undefined, targets: Contracts["Targets"]["targets"] | null | undefined) {
-  if (f0 == null || isNaN(f0) || !targets || !targets.pitch) {
-    return { state: "none", delta: 0, message: "Upload a recording to get a focus suggestion." };
-  }
-  var p = targets.pitch;
-  if (f0 < p.low) {
-    var below = Math.round(p.low - f0);
-    return {
-      state: "below",
-      delta: below,
-      message:
-        "Your pitch sits " + below +
-        " Hz below target. Practice gentle pitch slides into the band with live feedback.",
-    };
-  }
-  if (f0 > p.high) {
-    var above = Math.round(f0 - p.high);
-    return { state: "above", delta: above, message: "Your pitch sits " + above + " Hz above target." };
-  }
-  return {
-    state: "in",
-    delta: 0,
-    message: "Your pitch is in the target band. Try holding it steady across a longer reading.",
-  };
+// Suggested-focus message from the latest pitch's status against the target
+// band (shared classifier, with the served near margin).
+export function suggestedFocus(
+  f0: number | null | undefined,
+  targets: Contracts["Targets"]["targets"] | null | undefined,
+  margins?: Contracts["Targets"]["near_margins"] | null,
+) {
+  var status = targets ? bandStatus("pitch", f0, targets.pitch, (margins || {}).pitch) : null;
+  if (!status) return { state: "none", message: "Upload a recording to get a focus suggestion." };
+  var message = "Your pitch sits " + bandStatusText(status, "Hz") + ".";
+  if (status.state === "in") message += " Try holding it steady across a longer reading.";
+  else if (status.side === "under") message += " Practice gentle pitch slides into the band with live feedback.";
+  return { state: status.state, message: message };
 }
 
 // Distance from a value to a [low, high] band (0 inside the band).
@@ -127,17 +116,6 @@ function bandDistance(value: number, band: Range) {
   if (value < band[0]) return band[0] - value;
   if (value > band[1]) return value - band[1];
   return 0;
-}
-
-// Where a value sits relative to a [low, high] band ->
-// {state: 'below'|'in'|'above', delta} or null when either side is missing.
-// The hero subline renders from this so the below/above arithmetic is
-// testable without a DOM.
-export function bandRelation(value: number | null | undefined, band: Range | null | undefined) {
-  if (value == null || isNaN(value) || !band) return null;
-  if (value < band[0]) return { state: "below", delta: band[0] - value };
-  if (value > band[1]) return { state: "above", delta: value - band[1] };
-  return { state: "in", delta: 0 };
 }
 
 // "36m" under an hour, then hours:minutes ("2:40"); zero-ish input floors

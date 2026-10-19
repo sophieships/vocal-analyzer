@@ -436,7 +436,7 @@ def test_home_hero_combined_take_and_eased_trend(
     """
     dom = scenario_dom(rendered_scenarios, "home_hero_trend_take.json")
     assert "Your latest take came in at" in dom, "take sentence missing"
-    assert "inside your target band" in dom, "take relation missing"
+    assert "inside your band" in dom, "take relation missing"
     assert "Your practice medians have" in dom, "trend clause missing"
     assert "eased 32 Hz" in dom, "descending-toward-band trend should read 'eased'"
     assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
@@ -501,6 +501,26 @@ def test_home_progress_chart_renders_optional_self_similarity_series(
     assert "not a gender score" in dom
     assert 'fill="var(--mint)"' not in dom, "similarity must not render a target band"
     assert ">Analyzed<" not in dom, "single similarity series needs no analyzed/practice legend"
+
+
+def test_home_tiles_word_near_margins_in_the_display_unit(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Tile captions classify in Hz and state side and distance in the shown unit.
+
+    home_tile_near_margins.json: pitch 150 Hz is 15 Hz under 165-255 Hz,
+    beyond the 1 ST reach, so it reads outside in amber. Resonance 1320 Hz is
+    over 1175-1300 Hz but within 0.5 ST (to 1338 Hz), so it reads near, in
+    plain text, and under vtl_cm it is 0.2 cm UNDER the 13.5-14.9 cm band.
+    """
+    dom = _render(rendered_scenarios, "home_tile_near_margins.json")
+    strip_start = dom.index('data-block="standing_strip"')
+    pitch = dom[strip_start : dom.index("formant disp.", strip_start)]
+    assert '<span class="text-amber">15 Hz under your band</span>' in pitch
+    start = dom.index("formant disp.")
+    cell = dom[start : dom.index("Expressiveness", start)]
+    assert "<span>near your band, 0.2 cm under</span>" in cell
+    assert "over" not in cell, "the cm caption must not keep the Hz side"
 
 
 def test_home_standing_strip_honors_vtl_cm_resonance_unit(

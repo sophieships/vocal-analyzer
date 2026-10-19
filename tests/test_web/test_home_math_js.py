@@ -74,12 +74,28 @@ assert.strictEqual(
   M.pruneSimilarityTrajectory(trajectory, null), trajectory,
   'record-only deletion leaves trajectory state untouched');
 
-// suggestedFocus: thresholds + messages
+// suggestedFocus: shared band status + advice. With a 1 ST margin the
+// 165-255 band is near down to 165 / 2^(1/12) = 155.74 Hz.
 var targets = { pitch: { low: 165, high: 255 } };
-assert.strictEqual(M.suggestedFocus(126, targets).state, 'below', 'below band');
-assert.strictEqual(M.suggestedFocus(126, targets).delta, 39, 'below delta');
-assert.strictEqual(M.suggestedFocus(300, targets).state, 'above', 'above band');
-assert.strictEqual(M.suggestedFocus(200, targets).state, 'in', 'in band');
+var margins = { pitch: 1 };
+assert.deepStrictEqual(M.suggestedFocus(126, targets, margins), {
+  state: 'out',
+  message: 'Your pitch sits 39 Hz under your band.' +
+    ' Practice gentle pitch slides into the band with live feedback.',
+});
+assert.deepStrictEqual(M.suggestedFocus(160, targets, margins), {
+  state: 'near',
+  message: 'Your pitch sits near your band, 5 Hz under.' +
+    ' Practice gentle pitch slides into the band with live feedback.',
+});
+assert.strictEqual(M.suggestedFocus(160, targets).state, 'out', 'no margin -> outside');
+assert.deepStrictEqual(M.suggestedFocus(300, targets, margins), {
+  state: 'out', message: 'Your pitch sits 45 Hz over your band.',
+});
+assert.deepStrictEqual(M.suggestedFocus(200, targets, margins), {
+  state: 'in',
+  message: 'Your pitch sits inside your band. Try holding it steady across a longer reading.',
+});
 assert.strictEqual(M.suggestedFocus(165, targets).state, 'in', 'low edge is in band');
 assert.strictEqual(M.suggestedFocus(null, targets).state, 'none', 'no pitch -> none');
 assert.strictEqual(M.suggestedFocus(200, {}).state, 'none', 'no targets -> none');
@@ -242,13 +258,6 @@ var noDur = M.monthStats(
   NOW
 );
 assert.strictEqual(noDur.practicedSeconds, 240, 'missing duration contributes 0, not NaN');
-
-// bandRelation: the hero subline's below/in/above arithmetic
-assert.deepStrictEqual(M.bandRelation(126, [145, 175]), { state: 'below', delta: 19 });
-assert.deepStrictEqual(M.bandRelation(160, [145, 175]), { state: 'in', delta: 0 });
-assert.deepStrictEqual(M.bandRelation(190, [145, 175]), { state: 'above', delta: 15 });
-assert.strictEqual(M.bandRelation(null, [145, 175]), null, 'no value -> null');
-assert.strictEqual(M.bandRelation(126, null), null, 'no band -> null');
 
 // practicedLabel: minutes under an hour, hours:minutes (zero-padded) after
 assert.strictEqual(M.practicedLabel(0), '0m');
