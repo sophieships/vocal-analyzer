@@ -288,9 +288,9 @@ def test_upload_too_large_envelope(monkeypatch):
     Monkeypatches the limit down so the test actually exercises the
     branch instead of hoping a 500 MB upload fits in the test client.
     """
-    from vocal_analyzer.web import analysis_runtime
+    from vocal_analyzer.web import uploads
 
-    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 1024)
+    monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 1024)
     client = _client()
     payload = b"\x00" * 4096  # 4 KB > 1 KB limit
     resp = client.post(

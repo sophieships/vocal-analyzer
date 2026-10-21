@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -156,7 +156,7 @@ async def upload_audio(
         ) from exc
 
     try:
-        upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
+        upload_too_large = await uploads.save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
         store.delete(job_id)

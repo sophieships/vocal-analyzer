@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 
 from vocal_analyzer import pipeline
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.app import create_app
 
 _NODE_REASON = "node is required for the frontend JS tests"
@@ -52,7 +52,7 @@ def client(tmp_path, monkeypatch):
     upload_dir.mkdir()
     store = JobStore(tmp_path / "jobstore")
 
-    monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
+    monkeypatch.setattr(uploads, "upload_dir", upload_dir)
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
     # Disable the request-triggered sweep throttle so every route call runs the
     # watchdog deterministically (production floors it at 30s; tests that seed a

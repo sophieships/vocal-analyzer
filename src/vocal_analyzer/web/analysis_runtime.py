@@ -8,18 +8,15 @@ import logging
 import os
 import shutil
 import sqlite3
-import tempfile
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import nullcontext, suppress
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
-
-from fastapi import UploadFile
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -51,7 +48,7 @@ from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     save_session_embedding,
 )
-from vocal_analyzer.web import results_view
+from vocal_analyzer.web import results_view, uploads
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -108,9 +105,6 @@ def _resolve_analysis_workers() -> int:
 _executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
-_upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
-UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
-UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 # Conservative to accommodate slow transcription of long recordings on
 # limited CPU. Heartbeat auto-refreshes on every `_update_job` call, so
 # the effective ceiling is whatever the longest silent stretch inside a
@@ -583,56 +577,7 @@ def prune_errored_jobs(
 def shutdown_resources() -> None:
     """Clean up executor threads and temporary upload artifacts."""
     _executor.shutdown(wait=False, cancel_futures=True)
-
-    if _upload_dir.exists():
-        for leftover_path in _upload_dir.iterdir():
-            if leftover_path.is_file():
-                _safe_unlink(leftover_path)
-        with suppress(OSError):
-            _upload_dir.rmdir()
-
-
-def _safe_unlink(path: Path) -> None:
-    """Best-effort file deletion that never crashes request handling.
-
-    A failure here means a temporary upload artifact is leaking on the
-    filesystem — that's a real resource leak (disk fill, eventual
-    write failures), not a cosmetic warning. Logged at error level so
-    it surfaces in monitoring; the call is still best-effort because
-    raising during cleanup would cascade into the request handler.
-    """
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        logger.error("Failed to remove temporary file %s.", path, exc_info=True)
-
-
-async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
-    """Yield upload chunks until EOF without blocking the event loop."""
-    while True:
-        chunk = await upload.read(UPLOAD_READ_CHUNK_BYTES)
-        if not chunk:
-            break
-        yield chunk
-
-
-async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
-    """Persist an upload while enforcing the shared web upload size limit.
-
-    Returns ``True`` when the upload exceeded ``UPLOAD_SIZE_LIMIT_BYTES``.
-    Cleanup is left to the caller so every route can map the outcome to its
-    own structured API error envelope after the file handle has closed.
-    """
-    bytes_written = 0
-    upload_too_large = False
-    with destination.open("wb") as handle:
-        async for chunk in _iter_upload_chunks(upload):
-            bytes_written += len(chunk)
-            if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
-                upload_too_large = True
-                break
-            handle.write(chunk)
-    return upload_too_large
+    uploads.remove_upload_dir()
 
 
 @dataclass(frozen=True)
