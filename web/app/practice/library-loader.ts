@@ -60,7 +60,8 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
       // A reload keeps the picked exercise when the new list has it, and shows its new cue.
       if (!state.exercisesById[state.exercise]) state.exercise = "";
       ui.exerciseSelect.value = state.exercise;
-      if (state.running || state.starting || state.finishing) return;
+      // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
+      if (state.running || state.starting || state.finishing) { void reloadExercisesAfterTake(keepPlan); return; }
       host.updateExerciseInfo();
       if (keepPlan && state.sessionMachine) { registry.forEach(module => module.onLibraryLoaded?.(data, state)); return; }
       // Build the guided ladder from the server plan (tolerant: a missing or

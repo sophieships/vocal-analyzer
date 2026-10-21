@@ -216,6 +216,25 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Warmup — straw hum latest');
 });
 
+test('a full reload whose reply lands during a take reloads again after the take', async t => {
+  const c = await boot(t);
+  await c.activate();
+  const requests = [];
+  c.M.application.getExercises = () => { const request = deferred(); requests.push(request); return request.promise; };
+  const changed = plan_id => ({ ...c.bodies.exercises, session_plan: { ...c.bodies.exercises.session_plan, plan_id } });
+  const reload = c.hooks.reloadExercisesAfterTake(false);
+  await c.start();
+  requests[0].resolve(changed('new-goal-plan'));
+  await reload;
+  await drain();
+  assert.notEqual(c.hooks.state.plan.planId, 'new-goal-plan');
+  await c.stop('reload-mid-take');
+  assert.equal(requests.length, 2);
+  requests[1].resolve(changed('new-goal-plan'));
+  await drain();
+  assert.equal(c.hooks.state.plan.planId, 'new-goal-plan');
+});
+
 test('startup and too-short failures reset modules once and unlock Start after cleanup', async t => {
   const c = await boot(t);
   let locked = false;
