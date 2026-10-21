@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, rewriteArchive, setup } from './browser-store-fixture';
+import { MemoryBlobs, provenance, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
-import { ARCHIVE_LIMITS, sha256 } from '../../web/app/storage/interchange';
+import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
 import { request, transaction } from '../../web/app/storage/database';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import catalogs from '../../web/app/application/catalog.json';
@@ -16,25 +16,8 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import type { TakeRecovery } from '../../web/app/worker/live-capture';
 
-const provenance: AnalysisProvenance = { settings: {}, config: { goal_profile: 'feminine' }, profile: { key: 'feminine' }, runtime: { id: 'praat', version: '1' }, models: [] };
-const report = validate('AnalysisReport', {
-  analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
-  },
-  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
-  metrics: [],
-});
 // A job's provenance carries the config and preferences a retry analyzes with.
 const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
-const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
-async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one') {
-  await store.createJob({ id, status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
-  const claim = await store.claimJob(id, 'tab-a');
-  assert.ok(claim);
-  assert.equal(await store.completeJob(id, claim.generation, 'tab-a', session(id)), true);
-}
 
 test('save, reload, audio, immutable provenance, and deletion survive database reopen', async () => {
   const { store, options, blobs } = await setup();
@@ -289,19 +272,6 @@ test('import quota exhaustion cleans staged audio and preserves destination pref
   assert.deepEqual(await target.store.listSessionSummaries(), []);
   assert.equal((await target.store.getPreferences()).revision, 1);
   source.store.close(); target.store.close();
-});
-
-test('model hash validation and deletion preserve saved recordings', async () => {
-  const { store, blobs } = await setup();
-  await saved(store);
-  const model = new Blob(['model']);
-  await assert.rejects(store.putModel({ id: 'speaker', version: '1', sha256: '0'.repeat(64) }, model), { code: 'MODEL_CHECKSUM' });
-  await store.putModel({ id: 'speaker', version: '1', sha256: await sha256(model) }, model);
-  assert.equal(await (await store.getModel('speaker')).blob.text(), 'model');
-  await store.deleteModel('speaker');
-  assert.equal(blobs.files.size, 1);
-  assert.equal(await (await store.sessionAudio('one')).text(), 'recording');
-  store.close();
 });
 
 test('BroadcastChannel announces changes and authoritative revision rejects stale peer writes', async () => {
