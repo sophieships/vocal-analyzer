@@ -16,13 +16,15 @@ from vocal_analyzer.exercises.models import (
     ExerciseKind,
     ExerciseMetric,
     ExerciseTargetPoint,
+    StageKind,
+)
+from vocal_analyzer.exercises.segments import (
     FeedbackVisibility,
     Segment,
     SegmentAdvance,
     SegmentSequence,
     SequenceEnd,
     SequenceStart,
-    StageKind,
 )
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.web.dto._base import BaseDTO
