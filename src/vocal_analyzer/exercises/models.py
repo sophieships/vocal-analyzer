@@ -218,7 +218,10 @@ class ExerciseDefinition:
             duration_s=finite("duration_s", data.get("duration_s")),
             tolerance=finite("tolerance", data["tolerance"]),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
-            sequences=tuple(SegmentSequence.from_dict(row) for row in array(data, "sequences")),
+            sequences=tuple(
+                SegmentSequence.from_dict(row, path=f"sequences[{index}]")
+                for index, row in enumerate(array(data, "sequences"))
+            ),
             syllable_points=tuple(
                 ExerciseTargetPoint.from_dict(row, field="syllable_points")
             for row in array(data, "syllable_points")

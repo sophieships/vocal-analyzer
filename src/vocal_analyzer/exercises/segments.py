@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import Any, Literal, TypeAlias
+from typing import Annotated, Any, ClassVar, Literal, TypeAlias
+
+from annotated_types import MaxLen, MinLen
 
 from vocal_analyzer.exercises.parsing import array, boolean, mapping, string
 
@@ -16,7 +18,9 @@ SequenceStart: TypeAlias = Literal["first", "daily"]
 
 @dataclass(frozen=True)
 class Segment:
-    id: str
+    # Read by the generated realtime contracts, so the browser rejects what from_dict rejects.
+    __pydantic_config__: ClassVar[dict[str, Any]] = {"extra": "forbid"}
+    id: Annotated[str, MinLen(1), MaxLen(32)]
     text: str | None = None
     title: str | None = None
     instruction: str | None = None
@@ -47,25 +51,29 @@ class Segment:
         return {**asdict(self), "syllables": list(self.syllables)}
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> Segment:
-        mapping(data, cls, "segment")
-        return cls(
-            id=string(data, "id"),
-            text=data.get("text"),
-            title=data.get("title"),
-            instruction=data.get("instruction"),
-            syllables=tuple(array(data, "syllables")),
-            feedback=data.get("feedback", "default"),
-            shows_supplied_text=data.get("shows_supplied_text", False),
-            advance=data.get("advance", "manual"),
-        )
+    def from_dict(cls, data: Mapping[str, Any], *, path: str = "segment") -> Segment:
+        mapping(data, cls, path)
+        try:
+            return cls(
+                id=string(data, "id"),
+                text=data.get("text"),
+                title=data.get("title"),
+                instruction=data.get("instruction"),
+                syllables=tuple(array(data, "syllables")),
+                feedback=data.get("feedback", "default"),
+                shows_supplied_text=data.get("shows_supplied_text", False),
+                advance=data.get("advance", "manual"),
+            )
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from None
 
 
 @dataclass(frozen=True)
 class SegmentSequence:
-    id: str
+    __pydantic_config__: ClassVar[dict[str, Any]] = {"extra": "forbid"}
+    id: Annotated[str, MinLen(1)]
     title: str
-    segments: tuple[Segment, ...]
+    segments: Annotated[tuple[Segment, ...], MinLen(1)]
     end: SequenceEnd
     start: SequenceStart
     description: str = ""
@@ -98,15 +106,22 @@ class SegmentSequence:
         return {**asdict(self), "segments": [s.to_dict() for s in self.segments]}
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> SegmentSequence:
-        mapping(data, cls, "sequence")
-        return cls(
-            id=string(data, "id"),
-            title=string(data, "title"),
-            segments=tuple(Segment.from_dict(row) for row in array(data, "segments")),
-            end=string(data, "end"),  # type: ignore[arg-type]
-            start=string(data, "start"),  # type: ignore[arg-type]
-            description=data.get("description", ""),
-            group=data.get("group"),
-            supplied_group=data.get("supplied_group"),
+    def from_dict(cls, data: Mapping[str, Any], *, path: str = "sequence") -> SegmentSequence:
+        mapping(data, cls, path)
+        segments = tuple(
+            Segment.from_dict(row, path=f"{path}.segments[{index}]")
+            for index, row in enumerate(array(data, "segments"))
         )
+        try:
+            return cls(
+                id=string(data, "id"),
+                title=string(data, "title"),
+                segments=segments,
+                end=string(data, "end"),  # type: ignore[arg-type]
+                start=string(data, "start"),  # type: ignore[arg-type]
+                description=data.get("description", ""),
+                group=data.get("group"),
+                supplied_group=data.get("supplied_group"),
+            )
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from None

@@ -383,6 +383,26 @@ test('a preferences read that answers after a patch does not replace the patch E
 });
 
 
+test('realtime contracts reject the malformed segments the Python worker rejects', () => {
+  const exercise = defaults.exercises.feminine_reference.items[0];
+  const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
+  const sequence = { id: 'sequence', title: 'Sequence', end: 'stop', start: 'first', segments: [{ id: 'a' }] };
+  const withSequence = (patch: object) => ({ ...config, exercise: { ...exercise, sequences: [{ ...sequence, ...patch }] } });
+  assert.doesNotThrow(() => validate('RealtimeConfig', withSequence({})));
+  assert.doesNotThrow(() => validate('RealtimeStart', withSequence({})));
+  for (const patch of [
+    { segments: [] },
+    { segments: [{ id: 'a', extra: 1 }] },
+    { segments: [{ id: 'a'.repeat(33) }] },
+    { segments: [{ id: '' }] },
+    { extra: 1 },
+    { id: '' },
+  ]) {
+    assert.throws(() => validate('RealtimeConfig', withSequence(patch)), ApplicationError);
+    assert.throws(() => validate('RealtimeStart', withSequence(patch)), ApplicationError);
+  }
+});
+
 test('take context is a standalone contract and rejects nested unknown fields', () => {
   const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
   assert.doesNotThrow(() => validate('TakeContext', context));

@@ -369,6 +369,25 @@ def test_segment_definition_rejects_invalid_contract(patch, field):
         ExerciseDefinition.from_dict({**payload, **patch})
 
 
+def test_segment_errors_name_the_sequence_and_segment_position():
+    payload = _by_id("constant-pitch").to_dict()
+    payload["sequences"] = [
+        {"id": "first", "title": "First", "end": "stop", "start": "first",
+         "segments": [{"id": "a"}]},
+        {"id": "second", "title": "Second", "end": "stop", "start": "first",
+         "segments": [{"id": "a"}, {"id": ""}]},
+    ]
+    with pytest.raises(ValueError, match=r"sequences\[1\]\.segments\[1\]: id must be"):
+        ExerciseDefinition.from_dict(payload)
+    payload["sequences"][1]["segments"][1] = {"id": "b", "extra": 1}
+    with pytest.raises(ValueError, match=r"sequences\[1\]\.segments\[1\] has unknown field extra"):
+        ExerciseDefinition.from_dict(payload)
+    payload["sequences"][1]["segments"][1] = {"id": "b"}
+    payload["sequences"][1]["end"] = "never"
+    with pytest.raises(ValueError, match=r"sequences\[1\]: unsupported end"):
+        ExerciseDefinition.from_dict(payload)
+
+
 def test_definition_without_sequences_and_supplied_text_roundtrip():
     payload = _by_id("constant-pitch").to_dict()
     del payload["sequences"]

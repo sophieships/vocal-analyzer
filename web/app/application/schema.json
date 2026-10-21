@@ -4328,6 +4328,7 @@
       "type": "object"
     },
     "Segment": {
+      "additionalProperties": false,
       "properties": {
         "advance": {
           "default": "manual",
@@ -4351,6 +4352,8 @@
           "type": "string"
         },
         "id": {
+          "maxLength": 32,
+          "minLength": 1,
           "title": "Id",
           "type": "string"
         },
@@ -4447,6 +4450,7 @@
       "type": "object"
     },
     "SegmentSequence": {
+      "additionalProperties": false,
       "properties": {
         "description": {
           "default": "",
@@ -4475,6 +4479,7 @@
           "title": "Group"
         },
         "id": {
+          "minLength": 1,
           "title": "Id",
           "type": "string"
         },
@@ -4482,6 +4487,7 @@
           "items": {
             "$ref": "#/$defs/Segment"
           },
+          "minItems": 1,
           "title": "Segments",
           "type": "array"
         },

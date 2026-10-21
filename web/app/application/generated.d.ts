@@ -413,6 +413,10 @@ export type Description2 = string;
 export type End5 = "wrap" | "stop" | "finish";
 export type Group1 = string | null;
 export type Id8 = string;
+/**
+ * @minItems 1
+ */
+export type Segments2 = [Segment, ...Segment[]];
 export type Advance1 = "manual" | "steady" | "loop" | "take";
 export type Feedback1 = "default" | "shown" | "hidden";
 export type Id9 = string;
@@ -421,7 +425,6 @@ export type ShowsSuppliedText1 = boolean;
 export type Syllables1 = string[];
 export type Text3 = string | null;
 export type Title5 = string | null;
-export type Segments2 = Segment[];
 export type Start5 = "first" | "daily";
 export type SuppliedGroup1 = string | null;
 export type Title6 = string;
