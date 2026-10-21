@@ -197,8 +197,18 @@ lint: ## Lint src/, tests/, benchmarks/
 typecheck: ## Run mypy across the whole package
 	uv run mypy src/vocal_analyzer
 
+REPO_GATES_SHA := $(shell sed -n 's/^version *= *"\([0-9a-f]\{40\}\)".*/\1/p' .repo-gates.toml)
+REPO_GATES := uvx --from git+https://github.com/sophieships/repo-gates@$(REPO_GATES_SHA) repo-gates
+BASE_REF ?= origin/main
+
+.PHONY: gates
+gates: ## Guard, file-size cap and PR size against BASE_REF
+	$(REPO_GATES) guard --base $(BASE_REF)
+	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
+	$(REPO_GATES) size --base $(BASE_REF)
+
 .PHONY: verify
-verify: check-hooks lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
+verify: check-hooks gates lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
