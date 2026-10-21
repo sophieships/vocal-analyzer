@@ -26,13 +26,15 @@ export interface TakeLogRecord {
   jobId?: string;
   practice?: Partial<PracticeRecordCreate2>;
   label: string | null;
+  /** Set when a save found the take's practice record deleted; the take cannot be saved again. */
+  deleted?: boolean;
 }
 export interface LoggedTake {
   id: string;
   /** Null for a log this version cannot read; its bytes can be downloaded or discarded, not saved. */
   record: TakeLogRecord | null;
 }
-type TakePatch = Partial<Pick<TakeLogRecord, 'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings'>>;
+type TakePatch = Partial<Pick<TakeLogRecord, 'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings' | 'deleted'>>;
 export interface TakeWriter {
   readonly id: string;
   update(patch: TakePatch): Promise<void>;

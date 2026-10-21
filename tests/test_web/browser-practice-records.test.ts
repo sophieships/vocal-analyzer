@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { IDBFactory } from 'fake-indexeddb';
 import takeContext from '../fixtures/web/take_context.json';
 import takeContext from '../fixtures/web/take_context.json';
 import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } from './practice-record-fixture';
@@ -7,6 +8,7 @@ import { rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
+import { request, transaction } from '../../web/app/storage/database';
 
 test('practice records use independent transactional keys across tabs and survive backup', async () => {
   const { store, options } = await setup();
@@ -144,4 +146,57 @@ test('the HTTP client raises the browser store conflict code when the server ans
     eventSource: () => new EventTarget() as EventSource, webSocket: () => { throw new Error('Unexpected socket'); }});
   await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: 'stable'}),
     (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT' && error.status === 409);
+});
+
+test('committed practice deletion survives reopen and import; delayed create is refused and a new ID saves', async () => {
+  const {store, options} = await setup();
+  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted')));
+  const backup = await store.exportArchive();
+  await store.deletePracticeRecord('deleted');
+  await assert.rejects(store.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409, code: 'practice_record_deleted'});
+  assert.equal((await store.listPracticeRecords()).length, 0);
+  store.close();
+  const reopened = await openBrowserStore(options);
+  try {
+    await reopened.importArchive(backup, {duplicates: 'skip'});
+    await assert.rejects(reopened.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409});
+    assert.equal((await reopened.listPracticeRecords()).length, 0);
+    await reopened.createPracticeRecord(validate('PracticeRecord', practiceRecord('new')));
+    assert.equal((await reopened.listPracticeRecords())[0].id, 'new');
+    await assert.rejects(reopened.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409});
+    assert.equal((await reopened.listPracticeRecords()).length, 1);
+  } finally { reopened.close(); }
+});
+
+test('upgrading a version-three database preserves committed practice deletions and the other tombstones', async () => {
+  const {store, options} = await setup();
+  store.close();
+  const factory = new IDBFactory();
+  const opening = factory.open('prior-practice', 3);
+  opening.onupgradeneeded = () => {
+    const tombstones = opening.result.createObjectStore('tombstones');
+    tombstones.put({deletedAt: 1}, ['practice-record', 'deleted']);
+    tombstones.put({deletedAt: 2}, 'deleted-session');
+    tombstones.put({deletedAt: 3}, ['speaker-reference', 'Me', '2026-01-01']);
+  };
+  (await request(opening)).close();
+  const upgraded = await openBrowserStore({...options, indexedDB: factory, name: 'prior-practice'});
+  try {
+    await assert.rejects(upgraded.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409});
+    assert.equal((await upgraded.listPracticeRecords()).length, 0);
+    const keys = await transaction(upgraded.database, ['tombstones', 'practice_tombstones'], 'readonly', async tx => ({
+      tombstones: await request(tx.objectStore('tombstones').getAllKeys()),
+      practice: await request(tx.objectStore('practice_tombstones').getAllKeys()),
+    }));
+    assert.deepEqual(keys, {tombstones: ['deleted-session', ['speaker-reference', 'Me', '2026-01-01']], practice: ['deleted']});
+  } finally { upgraded.close(); }
+});
+
+test('deleting an unknown practice ID returns 404 and does not prevent its first save', async () => {
+  const {store} = await setup();
+  try {
+    await assert.rejects(store.deletePracticeRecord('new'), {status: 404, code: 'practice_record_not_found'});
+    await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('new')));
+    assert.equal((await store.listPracticeRecords())[0].id, 'new');
+  } finally { store.close(); }
 });

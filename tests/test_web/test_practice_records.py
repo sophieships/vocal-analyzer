@@ -10,6 +10,7 @@ import pytest
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     append_practice_record,
+    delete_practice_record,
     load_practice_records,
 )
 
@@ -435,3 +436,35 @@ def test_oversized_context_anchor_loads_as_null_without_losing_records(tmp_path)
     assert corrupt.duration_seconds == 5
     assert kept.id == "kept"
     assert kept.duration_seconds == 7
+
+
+def test_committed_delete_survives_a_fresh_process(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    path = tmp_path / "practice_records.json"
+    append_practice_record(
+        duration_seconds=3, percent_in_target=None, timestamp="2026-10-19T00:00:00Z",
+        record_id="deleted", path=path,
+    )
+    assert delete_practice_record("deleted", path)
+    restarted = subprocess.run(
+        [sys.executable, "-c", """
+import sys
+from pathlib import Path
+from vocal_analyzer.web.practice_records import append_practice_record, PracticeRecordDeletedError
+try:
+    append_practice_record(duration_seconds=3, percent_in_target=None,
+        timestamp="2026-10-19T00:00:00Z", record_id="deleted", path=Path(sys.argv[1]))
+except PracticeRecordDeletedError:
+    print("deleted")
+""", str(path)], capture_output=True, text=True, check=True,
+    )
+    assert restarted.stdout.strip() == "deleted"
+    assert load_practice_records(path) == []
+    append_practice_record(
+        duration_seconds=4, percent_in_target=None, timestamp="2026-10-19T00:00:00Z",
+        record_id="new", path=path,
+    )
+    assert [record.id for record in load_practice_records(path)] == ["new"]
+    assert json.loads((tmp_path / "practice_deleted_ids.json").read_text()) == ["deleted"]

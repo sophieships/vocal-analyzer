@@ -58,30 +58,34 @@ def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
     assert not path.with_name(path.name + ".tmp").exists()
 
 
-def test_append_and_delete_route_through_atomic_writer(
+def test_delete_tombstone_precedes_record_removal(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from vocal_analyzer.storage.atomic import atomic_write_text as real_atomic_write_text
     from vocal_analyzer.web import practice_records
 
-    writes: list[Path] = []
+    tombstones_at_removal = []
 
     def tracking_write(path: Path, body: str, *, encoding: str = "utf-8") -> None:
-        writes.append(path)
+        if path.name == "practice.json" and json.loads(body) == []:
+            tombstones_at_removal.append(
+                json.loads((tmp_path / "practice_deleted_ids.json").read_text())
+            )
         real_atomic_write_text(path, body, encoding=encoding)
 
     monkeypatch.setattr(practice_records, "atomic_write_text", tracking_write)
     path = tmp_path / "practice.json"
-    record, _ = append_practice_record(
+    append_practice_record(
         duration_seconds=10.0,
         percent_in_target=50.0,
+        record_id="deleted",
         timestamp="2026-06-04T10:00:00+00:00",
         path=path,
     )
-    assert delete_practice_record(record.id, path=path) is True
-
-    assert writes == [path, path]
+    assert delete_practice_record("deleted", path=path) is True
+    assert tombstones_at_removal == [["deleted"]]
+    assert load_practice_records(path) == []
 
 
 def test_records_capped_at_max(tmp_path: Path, caplog) -> None:

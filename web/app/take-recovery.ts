@@ -6,7 +6,8 @@ import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
 import { practiceTakeLog } from './storage/takes';
-import { createTakeRecovery } from './worker/live-capture';
+import { ApplicationError } from './application/contracts';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/live-capture';
 import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
 import { el, errorMessage, triggerDownload } from './dom-helpers';
 import { clock, dateLabel } from './recordings-format';
@@ -29,11 +30,12 @@ function describe(take: { startedAt: string | null; label: string | null; durati
     + (length ? ", " + length + " long," : "") + " " + ending;
 }
 
-function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
+export function interruptedTake(take: InterruptedTake, takes: TakeRecovery): RecoverableTake {
   return {
-    description: take.savable ? describe(take, "was recorded but not saved.")
-      : "An unsaved recording that this version of Vocal Analyzer cannot read was found.",
-    save: take.savable ? () => takes.save(take.id) : null,
+    description: !take.savable ? "An unsaved recording that this version of Vocal Analyzer cannot read was found."
+      : take.deleted ? describe(take, "was found.") + " " + TAKE_RECORD_DELETED
+        : describe(take, "was recorded but not saved."),
+    save: take.savable && !take.deleted ? () => takes.save(take.id) : null,
     async download() {
       const file = await takes.file(take.id);
       return { ...audioArtifact(file), filename: take.savable ? "unsaved-take.wav" : file.name };
@@ -65,18 +67,21 @@ function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
       status.textContent = message;
     } catch (error) {
       status.textContent = errorMessage(error);
+      // A take whose record the user deleted can never be saved: leave Download and Discard.
+      if (error instanceof ApplicationError && error.code === "practice_record_deleted") saveButton?.remove();
     } finally {
       buttons.forEach(button => { button.disabled = false; });
     }
   }
   const save = take.save;
-  if (save) buttons.push(el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Save and analyze", attrs: { type: "button" },
+  const saveButton = save && el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Save and analyze", attrs: { type: "button" },
     on: { click() { void act(async () => {
       await save();
       row.replaceChildren(el("p", { class: "text-sm", attrs: { role: "status" },
         text: "The take was saved. Its analysis is running, and it appears with your recordings when it finishes." }));
       return null;
-    }); } } }));
+    }); } } });
+  if (saveButton) buttons.push(saveButton);
   const download = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Download", attrs: { type: "button" },
     on: { click() { void act(async () => {
       const artifact = await take.download();

@@ -5,6 +5,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openTakeLog } from '../../web/app/storage/takes';
 import { createTakeRecovery } from '../../web/app/worker/live-capture';
 import { practiceRecord } from '../../web/app/practice/take-context';
+import { deletePracticeChain } from '../../web/app/home-logic';
 import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';
 import { context, storage } from './take-context-fixture';
@@ -178,4 +179,45 @@ test('recovery accepts the completed session and practice record restored from b
   assert.equal(saved.job_id, 'restored');
   assert.equal((await target.store.listPracticeRecords())[0].session_id, 'restored');
   assert.equal((await log.list()).length, 0);
+});
+
+test('a take whose saved record the user deleted deletes the analysis its save queued and is no longer savable', async t => {
+  const {store, app} = await storage(t);
+  const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  writer.append(new ArrayBuffer(48000)); await writer.close();
+  const finalized: string[] = []; let lose = true;
+  const recovery = createTakeRecovery(log, async (_file, _settings, _mode, _label, recordId) => {
+    const id = ['first-analysis', 'second-analysis'][finalized.length];
+    finalized.push(id);
+    await store.createJob({id, status: 'queued', input: {record_id: recordId}}, new Blob(['audio']),
+      {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
+    return {job_id: id};
+  }, {...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
+    async createPracticeRecord(value) {
+      const saved = await app.createPracticeRecord(value);
+      if (lose) throw new ApplicationError('NETWORK_ERROR', 'response lost');
+      return saved;
+    }});
+  // The save lands but its response is lost, so the take stays offered; the user then deletes the
+  // record and its analysis on Home.
+  await assert.rejects(recovery.save('frozen-take'), {code: 'NETWORK_ERROR'});
+  lose = false;
+  const [saved] = await store.listPracticeRecords();
+  await deletePracticeChain(app, saved, 'first-analysis');
+  assert.equal((await store.listJobs()).length, 0);
+
+  await assert.rejects(recovery.save('frozen-take'),
+    {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again."});
+  assert.deepEqual(finalized, ['first-analysis', 'second-analysis']);
+  assert.equal((await store.listJobs()).length, 0);
+  assert.equal((await store.listPracticeRecords()).length, 0);
+  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['frozen-take', true, true]]);
+  assert.equal((await log.read('frozen-take')).chunks[0].byteLength, 48000);
+
+  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  assert.equal(finalized.length, 2);
+  assert.equal((await store.listJobs()).length, 0);
+  await recovery.discard('frozen-take');
+  assert.equal((await recovery.list()).length, 0);
 });

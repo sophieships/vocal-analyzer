@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { IDBObjectStore } from 'fake-indexeddb';
 import { drain, deferred, boot, storedTake } from './practice-registry-fixture.mjs';
 
@@ -130,6 +131,27 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   assert.equal(await storedTake(c.window, id), undefined);
 });
 
+test('a Save refused because the take was deleted closes Save, deletes its analysis, and Discard clears the take', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  c.M.application.createPracticeRecord = async body => {
+    c.creates.push(body); throw new c.M.ApplicationError('practice_record_deleted', 'This practice record was deleted.', 409);
+  };
+  c.M.application.listPracticeRecords = async () => ({ items: [] });
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted — it can't be saved again.");
+  assert.equal(c.hooks.ui.saveBtn.disabled, true);
+  assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  assert.deepEqual(c.deletes, ['held-1']);
+  assert.equal((await storedTake(c.window, id)).deleted, true);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.creates.length, 1);
+  await c.click(c.hooks.ui.discardBtn);
+  assert.equal(c.hooks.state.lastSummary, null);
+  assert.equal(await storedTake(c.window, id), undefined);
+});
+
 test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {
   const c = await boot(t); await c.activate(); await c.start();
   const client = c.clients.at(-1), writer = client.options.take, interrupts = [];
@@ -151,4 +173,21 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
   assert.equal(c.hooks.ui.status.textContent, 'The recording could not be written to browser storage. QuotaExceededError The take up to that point was kept — save or discard it.');
   await c.click(c.hooks.ui.discardBtn);
+});
+
+test('cancelling a practice deletion keeps the row and sends no create or delete calls', async t => {
+  const c = await boot(t);
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
+  Object.assign(c.bodies, fixture.fetch);
+  const asked = [];
+  c.window.confirm = message => { asked.push(message); return false; };
+  c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
+  c.M.home.activate(); await drain();
+  const button = c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
+  assert.ok(button);
+  await c.click(button);
+  assert.deepEqual(asked, ['Delete this practice entry and its full analysis?']);
+  assert.equal(c.window.document.querySelector('button[aria-label="Delete Linked humming"]').isConnected, true);
+  assert.equal(c.creates.length, 0);
+  assert.equal(c.deletes.length, 0);
 });

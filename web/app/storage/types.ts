@@ -95,7 +95,6 @@ export interface ModelArtifact {
  * and enrollment time, so a later enrollment under the same name is a different item.
  */
 export const tombstoneKey = {
-  practiceRecord: (id: string): IDBValidKey => ['practice-record', id],
   speakerReference: (row: { name: string; created_at?: unknown }): IDBValidKey =>
     ['speaker-reference', row.name, typeof row.created_at === 'string' ? row.created_at : ''],
 };

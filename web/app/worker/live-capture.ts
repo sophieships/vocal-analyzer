@@ -253,7 +253,11 @@ export interface InterruptedTake {
   label: string | null;
   /** False for a log this version cannot read: it can be downloaded as raw bytes or discarded. */
   savable: boolean;
+  /** True when the user deleted the take's practice record: it can be downloaded or discarded. */
+  deleted: boolean;
 }
+export const TAKE_RECORD_DELETED = "This take's record was deleted — it can't be saved again.";
+const recordDeleted = () => new ApplicationError('practice_record_deleted', TAKE_RECORD_DELETED, 409);
 export interface TakeRecovery {
   list(): Promise<InterruptedTake[]>;
   /** The take in the saved recording format, or the log's raw bytes when it cannot be read. */
@@ -278,6 +282,7 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
   async function save(id: string, remove: () => Promise<void>): Promise<RecoveredSave> {
     const { record, sampleCount, file } = await recording(id);
     if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
+    if (record.deleted) throw recordDeleted();
     const { exercise, ...settings } = record.settings;
     let jobId = record.jobId;
     const linked = application && jobId && (await submitPracticeAnalysis(application, jobId)).linked;
@@ -291,15 +296,27 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
       if (!linked && !(await submitPracticeAnalysis(application, jobId!)).linked)
         throw new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
-      practice = await application.createPracticeRecord(practiceRecord(record.context, sampleCount! / record.sampleRate, {
-        exercise: exercise?.title ?? null, ...record.practice, session_id: jobId!,
-      }));
+      try {
+        practice = await application.createPracticeRecord(practiceRecord(record.context, sampleCount! / record.sampleRate, {
+          exercise: exercise?.title ?? null, ...record.practice, session_id: jobId!,
+        }));
+      } catch (error) {
+        if (!(error instanceof ApplicationError && error.code === 'practice_record_deleted')) throw error;
+        // The user deleted this take's record: no record links the analysis this save made.
+        await deleteAnalysis(jobId!);
+        await takes.update(id, { deleted: true });
+        throw recordDeleted();
+      }
       if (!practice.session_id || !await application.hasAnalysis(practice.session_id))
         throw new ApplicationError('NOT_FOUND', 'The saved practice record has no available analysis. Save again to retry.', 404);
       jobId = practice.session_id;
     }
     await remove();
     return { job_id: jobId!, practice };
+  }
+  async function deleteAnalysis(jobId: string) {
+    try { await application!.deleteSession(jobId); }
+    catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
   }
   async function discard(id: string, remove: () => Promise<void>, knownJobId?: string | null) {
     const { record } = await takes.read(id);
@@ -308,17 +325,14 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Discard requires analysis storage.');
       // A practice record that links this analysis keeps it: the take was saved.
       const linked = record?.context && (await application.listPracticeRecords()).items.some(saved => saved.session_id === jobId);
-      if (!linked) {
-        try { await application.deleteSession(jobId); }
-        catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
-      }
+      if (!linked) await deleteAnalysis(jobId);
     }
     await remove();
   }
   return {
     async list() {
       return (await takes.list()).map(({ id, record }) => ({
-        id, startedAt: record?.startedAt ?? null, label: record?.label ?? null, savable: !!record,
+        id, startedAt: record?.startedAt ?? null, label: record?.label ?? null, savable: !!record, deleted: !!record?.deleted,
         durationSeconds: record ? record.sampleCount / record.sampleRate : null,
       }));
     },

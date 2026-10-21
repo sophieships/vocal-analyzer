@@ -225,7 +225,7 @@ export async function importArchive(
   let published = false;
   try {
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
-    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
+    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
       const jobs = await jobRows(tx.objectStore('jobs'));
       const reserved = new Set(jobs.map(row => row.sessionId));
@@ -273,7 +273,7 @@ export async function importArchive(
       for (const setting of manifest.settings) {
         let imported = setting.value;
         if (setting.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)
-          && await request(tombstones.get(tombstoneKey.practiceRecord((imported as { id: string }).id)))) continue;
+          && await request(tx.objectStore('practice_tombstones').get((imported as { id: string }).id))) continue;
         if (setting.key === REFERENCES_KEY && Array.isArray(imported)) {
           const retained = [];
           for (const row of imported) {

@@ -40,3 +40,27 @@ test('a Practice take whose log never got its job id is offered once', async t =
   assert.match(region.textContent!, /was recorded but not saved\./);
   log.close();
 });
+
+test('a take whose record was deleted is offered for Download and Discard only', async () => {
+  const { interruptedTake, renderTakeRecovery } = await import('../../web/app/take-recovery');
+  const take = interruptedTake({ id: 'gone', startedAt: null, durationSeconds: 3, label: null, savable: true, deleted: true },
+    { save: async () => { throw new Error('unused'); } } as unknown as TakeRecovery);
+  assert.equal(take.save, null);
+  assert.equal(take.description, "A live take, 0:03 long, was found. This take's record was deleted — it can't be saved again.");
+  const region = renderTakeRecovery([take])!;
+  assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
+});
+
+test('a Save refused because the record was deleted leaves Download and Discard', async () => {
+  const { ApplicationError } = await import('../../web/app/application/contracts');
+  const { renderTakeRecovery } = await import('../../web/app/take-recovery');
+  const region = renderTakeRecovery([{
+    description: 'A live take was recorded but not saved.',
+    save: async () => { throw new ApplicationError('practice_record_deleted', 'deleted', 409); },
+    download: async () => { throw new Error('unused'); },
+    discard: async () => {},
+  }])!;
+  region.querySelector('button')!.click();
+  for (let i = 0; i < 100 && region.querySelectorAll('button').length === 3; i += 1) await new Promise(r => setTimeout(r, 1));
+  assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
+});

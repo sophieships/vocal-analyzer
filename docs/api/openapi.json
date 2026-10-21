@@ -3865,7 +3865,7 @@
         "summary": "List Practice Records"
       },
       "post": {
-        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10). A ``record_id`` already stored\nanswers 200 with the stored row when the body matches it and 409\n``practice_record_conflict`` when it does not.",
+        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10). A ``record_id`` already stored\nanswers 200 with the stored row when the body matches it and 409\n``practice_record_conflict`` when it does not. A ``record_id`` that was\ndeleted answers 409 ``practice_record_deleted`` and writes nothing. An\nunreadable deletion history (``practice_deleted_ids.json``) answers 503\n``practice_history_unreadable``.",
         "operationId": "create_practice_record_api_v1_practice_records_post",
         "requestBody": {
           "content": {
@@ -3904,7 +3904,7 @@
     },
     "/api/v1/practice-records/{record_id}": {
       "delete": {
-        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Home's\ndelete does both when the row is linked).",
+        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Home's\ndelete does both when the row is linked). The id is added to the deletion\nhistory so a later create for it answers 409 ``practice_record_deleted``.\nAn unreadable deletion history (``practice_deleted_ids.json``) answers 503\n``practice_history_unreadable`` for every id.",
         "operationId": "delete_practice_record_endpoint_api_v1_practice_records__record_id__delete",
         "parameters": [
           {

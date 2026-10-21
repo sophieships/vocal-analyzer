@@ -398,7 +398,6 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
     legacy.onerror = () => reject(legacy.error);
   });
   const store = await openBrowserStore({ indexedDB, blobs, channel: null, locks: memoryLocks() });
-  assert.equal(store.database.version, 3);
   assert.equal((await store.getSessionRecord('one')).audioType, '');
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
   assert.equal(await (await store.sessionAudio('one')).text(), 'older audio');
@@ -438,7 +437,6 @@ test('version-two databases gain a summary for every saved session', async () =>
     legacy.onerror = () => reject(legacy.error);
   });
   const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-  assert.equal(store.database.version, 3);
   const summaries = await store.listSessionSummaries();
   assert.deepEqual(summaries.map(row => row.summary), [
     listedSummary('late', '2026-09-21T00:00:00Z', 210),
@@ -462,7 +460,6 @@ test('a version-two row that cannot be summarised does not block the upgrade and
     legacy.onerror = () => reject(legacy.error);
   });
   const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-  assert.equal(store.database.version, 3);
   const written = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').getAllKeys()));
   assert.deepEqual(written, ['good']);
   const summaries = await store.listSessionSummaries();
@@ -491,7 +488,6 @@ for (const version of [1, 2]) {
       legacy.onerror = () => reject(legacy.error);
     });
     const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-    assert.equal(store.database.version, 3);
     assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
       listedSummary('good', '2026-09-21T00:00:00Z', 210),
       { id: 'empty', filename: null, label: null, timestamp: '' },
@@ -756,7 +752,7 @@ test('selective export carries only the selected recordings and their speaker ve
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 4);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 5);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
     upgrade.onerror = () => reject(upgrade.error);

@@ -52,6 +52,29 @@ class PracticeRecordConflictError(Exception):
         self.record_id = record_id
 
 
+class PracticeRecordDeletedError(Exception):
+    """A delayed save tried to recreate a committed deletion."""
+
+
+class PracticeHistoryUnreadableError(RuntimeError):
+    """Deletion history must be restored before practice records can change."""
+
+
+def _deleted_ids(records_path: Path) -> tuple[Path, list[str]]:
+    path = records_path.with_name("practice_deleted_ids.json")
+    try:
+        ids = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        if not isinstance(ids, list) or not all(isinstance(value, str) for value in ids):
+            raise ValueError("Invalid deletion history")
+    except (ValueError, OSError) as exc:
+        raise PracticeHistoryUnreadableError(
+            "Practice deletion history (practice_deleted_ids.json in the data folder) "
+            "could not be read. Restore it before changing practice records; removing it "
+            "lets deleted practice records be saved again."
+        ) from exc
+    return path, ids
+
+
 def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 
@@ -257,10 +280,12 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
     """Remove one record by id under the write lock.
 
     Returns whether a record was actually removed, so the API can answer 404
-    honestly for unknown ids. A missing file is just "nothing to delete".
+    honestly for unknown ids. A missing file is just "nothing to delete". An
+    unreadable deletion history refuses every delete, known id or not.
     """
     records_path = path or get_practice_path()
     with _locked(records_path):
+        deleted_path, ids = _deleted_ids(records_path)
         entries = read_json_list_for_write(records_path)
         existing = _stored_rows(entries, records_path)
         kept = [row for row in existing if row.record.id != record_id]
@@ -279,6 +304,9 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
                 "y" if dropped == 1 else "ies",
                 record_id,
             )
+        if record_id not in ids:
+            ids.append(record_id)
+            atomic_write_text(deleted_path, json.dumps(ids, allow_nan=False))
         _persist_entries(records_path, [row.writable_entry() for row in kept])
     return True
 
@@ -358,6 +386,9 @@ def append_practice_record(
         context=context,
     )
     with _locked(records_path):
+        _, deleted = _deleted_ids(records_path)
+        if record.id in deleted:
+            raise PracticeRecordDeletedError("This practice record was deleted.")
         existing = _stored_rows(read_json_list_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
