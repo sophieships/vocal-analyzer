@@ -68,8 +68,9 @@ def _deleted_ids(records_path: Path) -> tuple[Path, list[str]]:
             raise ValueError("Invalid deletion history")
     except (ValueError, OSError) as exc:
         raise PracticeHistoryUnreadableError(
-            "Practice deletion history could not be read. "
-            "Restore it before changing practice records."
+            "Practice deletion history (practice_deleted_ids.json in the data folder) "
+            "could not be read. Restore it before changing practice records; removing it "
+            "lets deleted practice records be saved again."
         ) from exc
     return path, ids
 

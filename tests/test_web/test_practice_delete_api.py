@@ -98,8 +98,9 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
         assert response.status_code == 503
         assert response.json()["code"] == "practice_history_unreadable"
         assert response.json()["message"] == (
-            "Practice deletion history could not be read. "
-            "Restore it before changing practice records."
+            "Practice deletion history (practice_deleted_ids.json in the data folder) "
+            "could not be read. Restore it before changing practice records; removing it "
+            "lets deleted practice records be saved again."
         )
     assert path.read_text() == "{"
     assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["kept"]

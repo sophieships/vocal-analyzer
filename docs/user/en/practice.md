@@ -83,6 +83,8 @@ Then choose **Save and analyze** or **Discard**. Saving runs the full analysis o
 
 The installed app keeps your newest 500 practice records; the browser version keeps them all until you delete them.
 
+When you delete a practice record on Home, the installed app adds its id to `practice_deleted_ids.json` in the data folder, so a save of the same take that arrives later, from a retry or from recovery, is refused. If that file cannot be read, the installed app refuses every practice save and delete until the file is restored. Removing the file unblocks Practice, but then a delayed save of a deleted take can bring its record back.
+
 ## Microphone messages
 
 | Message | What to do |

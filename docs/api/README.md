@@ -73,6 +73,14 @@ engine bounds or with the ceiling not above the floor returns `422 config_valida
 the engine default, not the saved one. Results record the `analysis_settings` they ran with; older
 results may lack them.
 
+## Practice records
+
+- `POST /api/v1/practice-records` and `DELETE /api/v1/practice-records/{record_id}` read the
+  deletion history, `practice_deleted_ids.json` beside the practice records in the data directory,
+  before they change anything. When it cannot be read, both return
+  `503 practice_history_unreadable` until it is restored. Removing the file unblocks them and lets
+  every deleted id be created again.
+
 ## Preferences
 
 `GET /api/v1/preferences` returns the structured web preferences from `preferences.json`
