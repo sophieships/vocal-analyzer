@@ -1,6 +1,6 @@
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
-import { openOpfsBlobs, storageError } from './blobs';
+import { openOpfsBlobs, sha256, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
@@ -409,7 +409,6 @@ export class BrowserStore {
     this.changed({ kind: 'settings', id: key });
   }
   async putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {
-    const { sha256 } = await import('./interchange');
     if (await sha256(blob) !== model.sha256) throw new ApplicationError('MODEL_CHECKSUM', 'Downloaded model checksum does not match its manifest.');
     const blobId = await this.stageBlob(blob);
     const entry = { ...model, blobId, byteLength: blob.size, mediaType: blob.type };

@@ -1,6 +1,7 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
+import { sha256 } from './blobs';
 import type { BrowserStore } from './store';
 import { normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
@@ -24,9 +25,6 @@ const EMBEDDINGS_KEY = 'speaker-embeddings';
 const REFERENCES_KEY = 'speaker-references';
 const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
-export async function sha256(blob: Blob): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
-}
 export function validateJson(value: unknown, depth = 0): void {
   if (depth > 80) invalid('Archive metadata is nested too deeply.');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return;

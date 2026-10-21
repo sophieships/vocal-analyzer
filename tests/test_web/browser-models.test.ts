@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sha256 } from '../../web/app/storage/interchange';
+import { sha256 } from '../../web/app/storage/blobs';
 import { saved, setup } from './browser-store-fixture';
 
 test('model hash validation and deletion preserve saved recordings', async () => {

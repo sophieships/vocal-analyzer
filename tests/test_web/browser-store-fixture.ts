@@ -5,7 +5,7 @@ import { openBrowserStore } from '../../web/app/storage/store';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { validate } from '../../web/app/application/contracts';
-import { sha256 } from '../../web/app/storage/interchange';
+import { sha256 } from '../../web/app/storage/blobs';
 
 export class MemoryBlobs implements BlobRepository {
   files = new Map<string, Blob>();
