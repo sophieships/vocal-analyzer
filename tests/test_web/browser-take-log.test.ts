@@ -52,7 +52,7 @@ test('a take interrupted by closing the tab is offered on the next start and sav
   const recovery = createTakeRecovery(takes, (file, settings, mode, label) => app.finalizeRecording(file, settings, mode, label));
   const [offered, ...others] = await recovery.list();
   assert.equal(others.length, 0);
-  assert.deepEqual({ ...offered, id: '', startedAt: '' }, { id: '', startedAt: '', durationSeconds: 2.5, label: 'Practice', savable: true });
+  assert.deepEqual({ ...offered, id: '', startedAt: '' }, { id: '', startedAt: '', durationSeconds: 2.5, label: 'Practice', savable: true, deleted: false });
 
   // The recovered file is the file Stop saves for the same audio.
   const normal = await recording();

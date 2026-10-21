@@ -10,7 +10,7 @@ import { authErrorMessage } from '../auth-fetch';
 import { el, errorMessage } from '../dom-helpers';
 import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
-import { createTakeRecovery } from '../worker/live-capture';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
 import { registry } from './registry';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -33,8 +33,9 @@ export interface RecapDecisionHost {
 export function createRecapDecision(host: RecapDecisionHost) {
   const { state, ui, setStatus } = host;
   let deciding = false;
-  // The practice log already holds this take: a Save answered 409 and the record list has it.
-  let alreadySaved = false;
+  // Save cannot succeed again: a Save answered 409 and the record list holds the take, or the
+  // user deleted the take's record.
+  let saveClosed = false;
 
   // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
   // OR explicitly asks to see them — the ear leads, and it is never forced.
@@ -82,7 +83,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // numbers, and dim and enable every dot.
   function resetRatingGate() {
     state.selfRating = null;
-    alreadySaved = false;
+    saveClosed = false;
     if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
     (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); dot.disabled = false; });
   }
@@ -90,7 +91,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
   function lockRecapDecision(locked: boolean) {
     deciding = locked;
     ui.discardBtn.disabled = ui.tryAgainBtn.disabled = locked;
-    ui.saveBtn.disabled = locked || alreadySaved;
+    ui.saveBtn.disabled = locked || saveClosed;
   }
 
   // A 409 means the store holds a different body under this take's record id. When the record
@@ -153,8 +154,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
       ui.savedNote.style.display = "";
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
+      // The save deleted the analysis it made, which no record links; Discard clears the take.
+      if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
+        saveClosed = true;
+        ui.saveError.textContent = TAKE_RECORD_DELETED;
+        ui.saveError.style.display = "";
+        return;
+      }
       if (await storedElsewhere(err, s.recordId)) {
-        alreadySaved = true;
+        saveClosed = true;
         ui.saveError.textContent = "Already saved — this take is in your practice log.";
         ui.saveError.style.display = "";
         return;
