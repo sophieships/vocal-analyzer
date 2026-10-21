@@ -93,6 +93,7 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
     for response in [
         client.post("/api/v1/practice-records", json={"record_id": "new", "duration_seconds": 4}),
         client.delete("/api/v1/practice-records/kept"),
+        client.delete("/api/v1/practice-records/unknown"),
     ]:
         assert response.status_code == 503
         assert response.json()["code"] == "practice_history_unreadable"
