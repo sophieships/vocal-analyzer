@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
+import { MemoryBlobs, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
@@ -16,17 +17,6 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import type { TakeRecovery } from '../../web/app/worker/live-capture';
 
-class MemoryBlobs implements BlobRepository {
-  files = new Map<string, Blob>();
-  quota = Infinity;
-  async put(id: string, blob: Blob) {
-    if (blob.size > this.quota) throw new DOMException('Full', 'QuotaExceededError');
-    this.files.set(id, new Blob([blob]));
-  }
-  async get(id: string) { return this.files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError')); }
-  async remove(id: string) { this.files.delete(id); }
-  async keys() { return [...this.files.keys()]; }
-}
 const provenance: AnalysisProvenance = { settings: {}, config: { goal_profile: 'feminine' }, profile: { key: 'feminine' }, runtime: { id: 'praat', version: '1' }, models: [] };
 const report = validate('AnalysisReport', {
   analysis: {
@@ -40,14 +30,6 @@ const report = validate('AnalysisReport', {
 // A job's provenance carries the config and preferences a retry analyzes with.
 const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
 const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
-async function setup() {
-  const blobs = new MemoryBlobs();
-  const indexedDB = new IDBFactory();
-  let now = 1000;
-  const options = { indexedDB, blobs, channel: null, locks: memoryLocks(), now: () => now };
-  const store = await openBrowserStore(options);
-  return { store, blobs, options, advance: (delta: number) => { now += delta; } };
-}
 async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one') {
   await store.createJob({ id, status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
   const claim = await store.claimJob(id, 'tab-a');
@@ -334,29 +316,6 @@ test('BroadcastChannel announces changes and authoritative revision rejects stal
   await received;
   await assert.rejects(b.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0), ApplicationError);
   a.close(); b.close();
-});
-
-test('practice records use independent transactional keys across tabs and survive backup', async () => {
-  const { store, options } = await setup();
-  const other = await openBrowserStore(options);
-  const record = {
-    id: 'practice-one', timestamp: '2026-09-22T00:00:00Z', duration_seconds: 5,
-    median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
-    feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
-    stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
-    dispersion_estimator: null, retention_dropped_count: 0,
-  };
-  await Promise.all([
-    store.createPracticeRecord(validate('PracticeRecord', record)),
-    other.createPracticeRecord(validate('PracticeRecord', { ...record, id: 'practice-two' })),
-  ]);
-  assert.equal((await store.listPracticeRecords()).length, 2);
-  const target = await setup();
-  await target.store.importArchive(await store.exportArchive());
-  assert.deepEqual(await target.store.listPracticeRecords(), await store.listPracticeRecords());
-  await other.deletePracticeRecord('practice-one');
-  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
-  store.close(); other.close(); target.store.close();
 });
 
 test('a deleted practice record or speaker reference stays deleted when any backup is imported', async () => {
@@ -894,41 +853,3 @@ for (const {name, fields} of invalidPracticeDetails) test(`practice import rejec
   source.store.close(); target.store.close();
 });
 
-test('offset units and unknown legacy context survive reopening and export/import', async () => {
-  const {store, options} = await setup();
-  await store.putSetting('practice-record:old', practiceRecord('old'));
-  for (const unit of ['hz', 'cents']) await store.createPracticeRecord(validate('PracticeRecord', {
-    ...practiceRecord(unit), median_offset: 10, error_unit: unit,
-  }));
-  store.close();
-  const reopened = await openBrowserStore(options);
-  const target = await setup();
-  await target.store.importArchive(await reopened.exportArchive());
-  for (const source of [reopened, target.store]) {
-    const rows = await source.listPracticeRecords();
-    assert.deepEqual(rows.map(row => [row.id, row.median_offset, row.error_unit]), [
-      ['cents', 10, 'cents'], ['hz', 10, 'hz'], ['old', null, null],
-    ]);
-    const old = rows[2];
-    assert.equal(old.context, null);
-    assert.equal(old.offset_iqr, null);
-    assert.equal(old.scored_seconds, null);
-    assert.equal(old.segment_scores, null);
-    assert.equal(old.phrase_text, null);
-    assert.equal(old.chain_vowel, null);
-    assert.equal(old.chain_index, null);
-    assert.equal(old.chain_step, null);
-  }
-  reopened.close(); target.store.close();
-});
-
-test('practice writes reject nested nonfinite values without changing stored rows', async () => {
-  const {store} = await setup();
-  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
-  const context = {feedback: {extra: {start_s: NaN}}};
-  await assert.rejects(store.createPracticeRecord({...practiceRecord('invalid'), context} as never),
-    /finite/);
-  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.duration_seconds]),
-    [['kept', 5]]);
-  store.close();
-});

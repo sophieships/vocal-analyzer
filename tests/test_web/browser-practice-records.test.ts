@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { practiceRecord } from './practice-record-fixture';
+import { setup } from './browser-store-fixture';
+import { openBrowserStore } from '../../web/app/storage/store';
+import { validate } from '../../web/app/application/contracts';
+
+test('practice records use independent transactional keys across tabs and survive backup', async () => {
+  const { store, options } = await setup();
+  const other = await openBrowserStore(options);
+  const record = {
+    id: 'practice-one', timestamp: '2026-09-22T00:00:00Z', duration_seconds: 5,
+    median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
+    feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
+    stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
+    dispersion_estimator: null, retention_dropped_count: 0,
+  };
+  await Promise.all([
+    store.createPracticeRecord(validate('PracticeRecord', record)),
+    other.createPracticeRecord(validate('PracticeRecord', { ...record, id: 'practice-two' })),
+  ]);
+  assert.equal((await store.listPracticeRecords()).length, 2);
+  const target = await setup();
+  await target.store.importArchive(await store.exportArchive());
+  assert.deepEqual(await target.store.listPracticeRecords(), await store.listPracticeRecords());
+  await other.deletePracticeRecord('practice-one');
+  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
+  store.close(); other.close(); target.store.close();
+});
+
+test('offset units and unknown legacy context survive reopening and export/import', async () => {
+  const {store, options} = await setup();
+  await store.putSetting('practice-record:old', practiceRecord('old'));
+  for (const unit of ['hz', 'cents']) await store.createPracticeRecord(validate('PracticeRecord', {
+    ...practiceRecord(unit), median_offset: 10, error_unit: unit,
+  }));
+  store.close();
+  const reopened = await openBrowserStore(options);
+  const target = await setup();
+  await target.store.importArchive(await reopened.exportArchive());
+  for (const source of [reopened, target.store]) {
+    const rows = await source.listPracticeRecords();
+    assert.deepEqual(rows.map(row => [row.id, row.median_offset, row.error_unit]), [
+      ['cents', 10, 'cents'], ['hz', 10, 'hz'], ['old', null, null],
+    ]);
+    const old = rows[2];
+    assert.equal(old.context, null);
+    assert.equal(old.offset_iqr, null);
+    assert.equal(old.scored_seconds, null);
+    assert.equal(old.segment_scores, null);
+    assert.equal(old.phrase_text, null);
+    assert.equal(old.chain_vowel, null);
+    assert.equal(old.chain_index, null);
+    assert.equal(old.chain_step, null);
+  }
+  reopened.close(); target.store.close();
+});
+
+test('practice writes reject nested nonfinite values without changing stored rows', async () => {
+  const {store} = await setup();
+  await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
+  const context = {feedback: {extra: {start_s: NaN}}};
+  await assert.rejects(store.createPracticeRecord({...practiceRecord('invalid'), context} as never),
+    /finite/);
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.duration_seconds]),
+    [['kept', 5]]);
+  store.close();
+});
