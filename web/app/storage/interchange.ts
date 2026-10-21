@@ -3,7 +3,7 @@ import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
 import type { BrowserStore } from './store';
-import { normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -166,9 +166,9 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     if (item.key === 'app-config') validate('AppConfig', item.value);
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
       || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
-    if (item.key.startsWith('practice-record:')) {
+    if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
       const record = normalizePracticeRecord(item.value);
-      if (item.key !== `practice-record:${record.id}`) invalid('Practice record identity does not match its storage key.');
+      if (item.key !== RECORD_KEY_PREFIX.PracticeRecord + record.id) invalid('Practice record identity does not match its storage key.');
     }
   }
   return { manifest, artifacts: artifactBlobs };
@@ -272,7 +272,7 @@ export async function importArchive(
       const tombstones = tx.objectStore('tombstones');
       for (const setting of manifest.settings) {
         let imported = setting.value;
-        if (setting.key.startsWith('practice-record:')
+        if (setting.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)
           && await request(tombstones.get(tombstoneKey.practiceRecord((imported as { id: string }).id)))) continue;
         if (setting.key === REFERENCES_KEY && Array.isArray(imported)) {
           const retained = [];

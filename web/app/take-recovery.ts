@@ -1,9 +1,12 @@
 // Offers live takes whose tab closed before they were saved, and held takes whose recap closed
-// before Save or Discard. Shown once per page load below the top rail, in the browser build only.
+// before Save or Discard. Shown once per page load below the top rail. Practice takes are offered in
+// both builds; held jobs and other live takes are offered only in the browser build.
 // A take stays offered until the user saves it, or downloads it and removes it, or discards it.
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
+import { practiceTakeLog } from './storage/takes';
+import { createTakeRecovery } from './worker/live-capture';
 import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
 import { el, errorMessage, triggerDownload } from './dom-helpers';
 import { clock, dateLabel } from './recordings-format';
@@ -109,13 +112,21 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
   return region;
 }
 
-if (device) {
-  device().then(async operations => {
+async function offerRecovery() {
+  const log = await practiceTakeLog();
+  const takes = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+  const records = await log.list(true);
+  // A held job is the Practice log's own take when the log names its job or the job names the log.
+  const linked = new Set(records.map(row => row.record?.jobId));
+  const logged = new Set(records.map(row => row.id));
+  const recovered = (await takes.list()).map(take => interruptedTake(take, takes));
+  if (device) {
+    const operations = await device();
     const [interrupted, held] = await Promise.all([operations.takes.list(), operations.heldTakes()]);
-    const region = renderTakeRecovery([
-      ...interrupted.map(take => interruptedTake(take, operations.takes)),
-      ...held.map(heldTake),
-    ]);
-    if (region) document.querySelector("body > header")!.after(region);
-  }).catch(error => console.error("Unsaved recordings could not be checked.", error));
+    recovered.push(...interrupted.map(take => interruptedTake(take, operations.takes)),
+      ...held.filter(take => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId))).map(heldTake));
+  }
+  const region = renderTakeRecovery(recovered);
+  if (region) document.querySelector('body > header')!.after(region);
 }
+void offerRecovery().catch(error => console.error('Unsaved recordings could not be checked.', error));

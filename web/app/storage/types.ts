@@ -99,6 +99,11 @@ export const tombstoneKey = {
   speakerReference: (row: { name: string; created_at?: unknown }): IDBValidKey =>
     ['speaker-reference', row.name, typeof row.created_at === 'string' ? row.created_at : ''],
 };
+export const RECORD_KEY_PREFIX = { PracticeRecord: 'practice-record:' } as const;
+export interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
+export const missing = (kind: string, id: string): never => {
+  throw new ApplicationError('NOT_FOUND', `${kind} ${id} was not found.`, 404);
+};
 export interface StoreChange { kind: 'sessions' | 'jobs' | 'preferences' | 'settings' | 'models'; id?: string }
 
 export function validateProvenance(value: unknown): AnalysisProvenance {
@@ -117,11 +122,15 @@ export function validateProvenance(value: unknown): AnalysisProvenance {
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
 
-export function normalizePracticeRecord(value: unknown): Contracts['PracticeRecord'] {
-  let record: Contracts['PracticeRecord'] = {
+export const PRACTICE_DETAILS_DEFAULTS = {
     error_unit: null, median_offset: null, offset_iqr: null, scored_seconds: null,
     segment_scores: null, phrase_text: null, chain_vowel: null, chain_index: null,
     chain_step: null, context: null,
+};
+
+export function normalizePracticeRecord(value: unknown): Contracts['PracticeRecord'] {
+  let record: Contracts['PracticeRecord'] = {
+    ...PRACTICE_DETAILS_DEFAULTS,
     ...validate('PracticeRecord', {...value as Record<string, unknown>, context: null, segment_scores: null}),
   };
   for (const field of ['context', 'segment_scores'] as const) {

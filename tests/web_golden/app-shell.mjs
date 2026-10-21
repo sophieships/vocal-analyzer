@@ -4,6 +4,8 @@
 // supplies its own fetch stub, console handling and extra window stubs through
 // `beforeParse`; everything they share lives here.
 
+import { createHash } from "node:crypto";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -62,6 +64,15 @@ export function installClock(window, now) {
 // requestAnimationFrame run as a microtask so paints happen in a fixed order.
 function installShellStubs(window) {
   installFetchClasses(window);
+  window.indexedDB = new IDBFactory();
+  window.IDBKeyRange = IDBKeyRange;
+  window.TextEncoder = TextEncoder;
+  window.structuredClone = structuredClone;
+  Object.defineProperty(window.crypto, 'subtle', { value: {
+    async digest(algorithm, data) {
+      return Uint8Array.from(createHash(algorithm).update(data).digest()).buffer;
+    },
+  } });
   window.HTMLCanvasElement.prototype.getContext = function () {
     return new Proxy({}, {
       get(_target, name) {

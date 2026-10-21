@@ -72,6 +72,7 @@ from vocal_analyzer.web import (
     references_api,
     results_view,
     sessions_api,
+    uploads,
 )
 from vocal_analyzer.web.errors import RaisedApiError
 from vocal_analyzer.web.preferences import (
@@ -81,7 +82,7 @@ from vocal_analyzer.web.preferences import (
     load_preferences,
     save_preferences,
 )
-from vocal_analyzer.web.realtime_api import _config_from_start_message, _settings_from_start_message
+from vocal_analyzer.web.realtime_start import config_from_start_message, settings_from_start_message
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
 PRESENTATION = "vocal_analyzer.summaries.presentation"
@@ -1298,7 +1299,7 @@ def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
 
 def test_create_reference_rejects_oversized_files(client, monkeypatch):
     """Reference uploads should share the job upload limit and 413 shape."""
-    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fail_if_called(*_args, **_kwargs):
@@ -1318,7 +1319,7 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
         "message": "Upload exceeds 500 MB limit",
         "error": "Upload exceeds 500 MB limit",
     }
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_create_reference_rejects_duplicate(client, monkeypatch):
@@ -1391,7 +1392,7 @@ def test_create_reference_rejects_non_audio_suffix(client, neural_tier_installed
     assert resp.json()["message"] == (
         "Unsupported audio format. Supported: .wav, .mp3, .aif, .aiff, .flac, .m4a"
     )
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_create_reference_reports_unreadable_audio(client, neural_tier_installed):
@@ -1408,7 +1409,7 @@ def test_create_reference_reports_unreadable_audio(client, neural_tier_installed
     body = resp.json()
     assert body["code"] == "validation_failed"
     assert body["message"].startswith("Failed to load 'broken.wav': Reached end of file")
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_create_reference_reports_too_short_embedding_input(client, monkeypatch):
@@ -2702,18 +2703,18 @@ def test_upload_sanitizes_filename(client):
 
 def test_upload_rejects_oversized_files(client, monkeypatch):
     """Uploads larger than the configured limit should return 413."""
-    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
 
     resp = _upload(client, content=b"12345")
 
     assert resp.status_code == 413
     assert "500 MB limit" in resp.json()["error"]
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch):
     """Oversized cleanup should unlink only after the file handle has closed."""
-    monkeypatch.setattr(analysis_runtime, "UPLOAD_SIZE_LIMIT_BYTES", 4)
+    monkeypatch.setattr(uploads, "UPLOAD_SIZE_LIMIT_BYTES", 4)
     writer_state: dict[str, object] = {}
     unlink_closed_states: list[bool] = []
 
@@ -2750,7 +2751,7 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
         unlink_closed_states.append(getattr(writer, "closed", False))
         return original_delete(job_id)
 
-    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(uploads, "iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _tracking_open, raising=False)
     monkeypatch.setattr(store, "delete", _tracking_delete)
 
@@ -2759,7 +2760,7 @@ def test_upload_rejects_oversized_files_after_handle_closes(client, monkeypatch)
     assert resp.status_code == 413
     assert resp.json()["error"] == "Upload exceeds 500 MB limit"
     assert unlink_closed_states == [True]
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client, monkeypatch):
@@ -2785,14 +2786,14 @@ def test_upload_write_failure_returns_safe_error_and_cleans_partial_file(client,
     def _broken_open(path: Path, *_args, **_kwargs):
         return _BrokenWriter(path)
 
-    monkeypatch.setattr(analysis_runtime, "_iter_upload_chunks", _fake_chunks)
+    monkeypatch.setattr(uploads, "iter_upload_chunks", _fake_chunks)
     monkeypatch.setattr(analysis_runtime.Path, "open", _broken_open, raising=False)
 
     resp = _upload(client)
 
     assert resp.status_code == 500
     assert resp.json()["error"] == "Failed to save uploaded audio."
-    assert not any(analysis_runtime._upload_dir.iterdir())
+    assert not any(uploads.upload_dir.iterdir())
 
 
 def test_analysis_failure_sets_error_status(client, monkeypatch):
@@ -5164,7 +5165,7 @@ def test_upload_reserves_full_id_before_writing_audio(client, monkeypatch):
         seen.append(job_id)
         return True
 
-    monkeypatch.setattr(analysis_runtime, "_save_bounded_upload", inspect_upload)
+    monkeypatch.setattr(uploads, "save_bounded_upload", inspect_upload)
     response = _upload(client)
     assert response.status_code == 413
     assert len(seen) == 1
@@ -5239,8 +5240,8 @@ def test_config_settings_roundtrip_through_realtime_start(client):
             "pitch_ceiling_hz": settings["pitch_ceiling"],
         }
     }
-    _config_from_start_message(message)
-    parsed = _settings_from_start_message(message)
+    config_from_start_message(message)
+    parsed = settings_from_start_message(message)
     assert parsed.whisper_model == "medium"
     assert parsed.whisper_backend == settings["backend"]
     for key, value in settings.items():

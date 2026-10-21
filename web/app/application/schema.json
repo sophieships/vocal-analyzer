@@ -6282,7 +6282,7 @@
         "assessment_id": {
           "anyOf": [
             {
-              "maxLength": 32,
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
@@ -6313,7 +6313,7 @@
           "$ref": "#/$defs/TakeFeedback"
         },
         "record_id": {
-          "maxLength": 32,
+          "maxLength": 64,
           "minLength": 1,
           "title": "Record Id",
           "type": "string"
@@ -6347,7 +6347,7 @@
         "snapshot_source_record_id": {
           "anyOf": [
             {
-              "maxLength": 32,
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
@@ -6388,7 +6388,7 @@
         "assessment_id": {
           "anyOf": [
             {
-              "maxLength": 32,
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
@@ -6419,7 +6419,7 @@
           "$ref": "#/$defs/TakeFeedback"
         },
         "record_id": {
-          "maxLength": 32,
+          "maxLength": 64,
           "minLength": 1,
           "title": "Record Id",
           "type": "string"
@@ -6453,7 +6453,7 @@
         "snapshot_source_record_id": {
           "anyOf": [
             {
-              "maxLength": 32,
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },
@@ -6738,7 +6738,7 @@
         "anchor_source_record_id": {
           "anyOf": [
             {
-              "maxLength": 32,
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             },

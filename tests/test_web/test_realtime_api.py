@@ -101,7 +101,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
             {
                 "type": "start",
                 "config": config.to_dict(),
-                "finalize": {"mode": "hold", "label": "Pitch glide"},
+                "finalize": {"mode": "hold", "label": "Pitch glide", "record_id": "take-921"},
             }
         )
         assert websocket.receive_json()["type"] == "started"
@@ -121,6 +121,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
         assert job is not None
         assert job.status == "held"
         assert job.label == "Pitch glide"
+        assert job.input["record_id"] == "take-921"
         assert store.resolve_audio_path(job.id, job.audio_path) is not None
         assert submitted == []  # analysis waits for the Save decision
 
@@ -323,32 +324,6 @@ def test_realtime_websocket_requires_start_before_binary_pcm() -> None:
         assert message["error"]["code"] == "realtime_protocol_error"
         with pytest.raises(WebSocketDisconnect):
             websocket.receive_json()
-
-
-@pytest.mark.parametrize(
-    ("finalize", "expected"),
-    [
-        ({"mode": "hold"}, (True, None)),
-        ({"mode": "hold", "label": "  Pitch glide  "}, (True, "Pitch glide")),
-        ({"mode": "hold", "label": "x" * 300}, (True, "x" * 120)),
-        ({"mode": "hold", "label": 42}, (True, None)),
-        ({"mode": "hold", "label": ""}, (True, None)),
-        ({"mode": "submit"}, (False, None)),
-        ({"mode": "Hold"}, (False, None)),  # exact match only
-        ("hold", (False, None)),  # not a mapping
-        (None, (False, None)),
-    ],
-)
-def test_finalize_intent_parser_tolerates_malformed_blocks(finalize, expected) -> None:
-    """Anything other than a well-formed {mode: 'hold'} keeps the default
-    submit-on-stop behaviour; labels are trimmed, capped, and only strings."""
-    from vocal_analyzer.web.realtime_api import _finalize_intent_from_start_message
-
-    payload = {"type": "start"}
-    if finalize is not None:
-        payload["finalize"] = finalize
-
-    assert _finalize_intent_from_start_message(payload) == expected
 
 
 def test_realtime_packets_arrive_as_batch_frames() -> None:

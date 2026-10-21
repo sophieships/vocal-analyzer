@@ -346,6 +346,26 @@
             ],
             "title": "Goal Profile"
           },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "mode": {
+            "default": "analyze",
+            "enum": [
+              "hold",
+              "analyze"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "model": {
             "anyOf": [
               {
@@ -389,6 +409,19 @@
               }
             ],
             "title": "Pitch Floor"
+          },
+          "record_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Id"
           },
           "sibilant_method": {
             "anyOf": [
@@ -2589,7 +2622,7 @@
           "assessment_id": {
             "anyOf": [
               {
-                "maxLength": 32,
+                "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2619,7 +2652,7 @@
             "$ref": "#/components/schemas/TakeFeedback"
           },
           "record_id": {
-            "maxLength": 32,
+            "maxLength": 64,
             "minLength": 1,
             "title": "Record Id",
             "type": "string"
@@ -2652,7 +2685,7 @@
           "snapshot_source_record_id": {
             "anyOf": [
               {
-                "maxLength": 32,
+                "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
               },
@@ -2936,7 +2969,7 @@
           "anchor_source_record_id": {
             "anyOf": [
               {
-                "maxLength": 32,
+                "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
               },

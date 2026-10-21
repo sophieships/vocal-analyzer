@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { comparableContexts, createTakeContext, practiceRecord } from '../../web/app/practice/take-context';
+import { recordingFile } from '../../web/app/application/wav';
+import { context, storage } from './take-context-fixture';
+
+test('comparison uses exposure, definition, supplied text and goal identity, ignoring durations', () => {
+  const first = context(), second = context();
+  second.feedback.intervals[0].end_s = 9;
+  assert.equal(comparableContexts(first, second), true);
+  second.feedback.intervals[0].mode = 'blind';
+  assert.equal(comparableContexts(first, second), false);
+  second.feedback.intervals[0].mode = 'guide';
+  second.exercise!.definition_digest = 'cccccccccccccccc';
+  assert.equal(comparableContexts(first, second), false);
+  second.exercise!.definition_digest = 'aaaaaaaaaaaaaaaa';
+  second.supplied.text_ids = ['five'];
+  assert.equal(comparableContexts(first, second), false);
+  first.target.goal_fingerprint = second.target.goal_fingerprint = null;
+  first.supplied.text_ids = second.supplied.text_ids = null;
+  assert.equal(comparableContexts(first, second), true);
+  assert.equal(comparableContexts(null, second), false);
+});
+
+test('free practice starts a UUID context without an exercise or score method', async () => {
+  const ctx = await createTakeContext(null, null, {targets: {}, target_directions: {}}, 'custom_tracking_only', 'blind', null, null);
+  assert.match(ctx.record_id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+  assert.match(ctx.started_at, /Z$/);
+  assert.equal(ctx.exercise, null);
+  assert.equal(ctx.score_method, null);
+  assert.equal(ctx.target.goal_low_hz, null);
+  assert.equal(ctx.feedback.saved_mode, 'blind');
+});
+
+test('lost finalization response and concurrent retries reuse one browser analysis identity', async t => {
+  const {store, app} = await storage(t);
+  const file = recordingFile([new ArrayBuffer(48000)], 24000, 8000, 'take.wav');
+  await app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take');
+  await Promise.all([app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take'), app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take')]);
+  const jobs = await store.listJobs();
+  assert.equal(jobs.length, 1); assert.equal(jobs[0].label, 'Take label'); assert.equal(jobs[0].input!.record_id, 'same-take');
+});
+
+for (const record_id of [null, 'different-take']) test(`link repair refuses an analysis tagged ${record_id}`, async t => {
+  const {store, app} = await storage(t);
+  await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted'}));
+  await store.createJob({id: 'other-analysis', status: 'held', input: {record_id}}, new Blob(['audio']),
+    {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
+  await assert.rejects(app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'other-analysis'})), {status: 409});
+  const rows = await store.listPracticeRecords();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
+});
+
+test('a retry carrying a different take under the stored id is refused even with a repairable link', async t => {
+  const {store, app} = await storage(t);
+  await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted', self_rating: 4}));
+  await store.createJob({id: 'replacement', status: 'held', input: {record_id: 'frozen-take'}}, new Blob(['audio']),
+    {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
+  await assert.rejects(app.createPracticeRecord(practiceRecord(context(), 9, {session_id: 'replacement', self_rating: 4})), {status: 409});
+  const rows = await store.listPracticeRecords();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
+});
+
+test('a practice record whose context names another record is refused; one without an id takes the context id', async t => {
+  const {store, app} = await storage(t);
+  await assert.rejects(app.createPracticeRecord({...practiceRecord(context(), 3), record_id: 'body-says-this'}),
+    {code: 'CONTRACT_INVALID', status: 422});
+  assert.deepEqual(await store.listPracticeRecords(), []);
+  const {record_id: _, ...unnamed} = practiceRecord(context(), 3);
+  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
+  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
+  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['frozen-take']);
+});

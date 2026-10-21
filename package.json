@@ -12,7 +12,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "contracts:generate": "node web/app/application/generate.mjs",
-    "contracts:test": "tsx --test tests/test_web/application-contracts.test.ts",
+    "contracts:test": "tsx --test tests/test_web/application-contracts.test.ts tests/test_web/take-context-contract.test.ts",
     "storage:test": "tsx --test tests/test_web/browser-storage.test.ts"
   },
   "devDependencies": {

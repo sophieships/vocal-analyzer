@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -32,6 +32,7 @@ from vocal_analyzer.storage.atomic import (
     atomic_write_text,
     locked_file,
 )
+from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.json_records import read_json_list, read_json_list_for_write
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
@@ -205,13 +206,19 @@ _PAYLOAD_FIELDS = (
 )
 
 
-def _same_payload(stored: PracticeRecord, retry: PracticeRecord) -> bool:
-    """Whether ``retry`` carries the stored take: an honest retry, as opposed to
-    an id reused for a different take. A retry whose analysis link expired
-    still matches; one naming another analysis does not."""
-    if retry.session_id is not None and retry.session_id != stored.session_id:
-        return False
+def _same_take(stored: PracticeRecord, retry: PracticeRecord) -> bool:
+    """Whether ``retry`` carries the stored take, whatever analysis it links to:
+    an honest retry, as opposed to an id reused for a different take."""
     return all(getattr(stored, f) == getattr(retry, f) for f in _PAYLOAD_FIELDS)
+
+
+def _analysis_of(
+    stored: PracticeRecord, session_id: str, get_job: Callable[[str], Job | None] | None
+) -> bool:
+    """Whether ``session_id`` names an analysis made for the stored take, so a
+    retry naming it is honest."""
+    analysis = get_job(session_id) if get_job else None
+    return analysis is not None and analysis.input.get("record_id") == stored.id
 
 
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
@@ -306,26 +313,21 @@ def append_practice_record(
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
+    get_job: Callable[[str], Job | None] | None = None,
 ) -> tuple[PracticeRecord, bool]:
     """Return (stored record, created) after an append capped at MAX_RECORDS.
 
-    When a non-empty ``record_id`` is supplied and a record with that id already
-    exists, the append is a no-op that returns the stored record unchanged. This
-    makes a retried Save idempotent: a lost POST response that the client
-    re-sends with the same client-minted id can never duplicate the row (issue
-    #341). The dedupe keys on the id alone and keeps the first write verbatim, so
-    a retry that resolved its session link differently (e.g. the held take
-    expired between attempts, so the retry carries ``session_id=None``) cannot
-    blank the originally-linked record.
-
-    First-write-wins means an id reused by a *different* recap would be discarded.
-    Client ids are collision-free UUIDs, so that is misuse, not a retry — it is
-    logged (never silently dropped) so a vanished-but-"saved" session is
-    debuggable. The dedupe scan only sees the retained ``MAX_RECORDS`` window; a
-    retry delayed past that many newer saves would not find its id and re-append,
-    but a real network-blip retry lands within seconds, far inside the window.
+    Retries preserve the first summary. A missing analysis link can be repaired
+    with an existing analysis for the same take while holding the record write lock.
     """
     records_path = path or get_practice_path()
+    # A take context names the record it belongs to, so it supplies a missing id.
+    if context is not None:
+        if record_id and record_id != context.record_id:
+            raise ValueError(
+                f"record_id {record_id} does not match context.record_id {context.record_id}"
+            )
+        record_id = context.record_id
     record = PracticeRecord(
         id=record_id or uuid.uuid4().hex[:12],
         timestamp=timestamp,
@@ -365,11 +367,30 @@ def append_practice_record(
         if record_id:
             for stored in (row.record for row in existing):
                 if stored.id == record_id:
-                    # A retry of a lost response carries the same body; a different
-                    # body under the same id is a second take that would vanish.
-                    if not _same_payload(stored, record):
+                    # A retry of a lost response carries the same take; a different
+                    # take under the same id is a second take that would vanish.
+                    if not _same_take(stored, record):
                         raise PracticeRecordConflictError(record_id)
-                    return stored, False
+                    if session_id is None or session_id == stored.session_id:
+                        return stored, False
+                    if not _analysis_of(stored, session_id, get_job):
+                        raise PracticeRecordConflictError(record_id)
+                    # The stored link wins while its analysis exists; a retry
+                    # repairs only a dead link.
+                    if stored.session_id and get_job and get_job(stored.session_id):
+                        return stored, False
+                    repaired = replace(stored, session_id=session_id)
+                    # Only the link changes: every stored entry is written back as read.
+                    _persist_entries(
+                        records_path,
+                        [
+                            {**row.writable_entry(), "session_id": session_id}
+                            if row.record.id == record_id
+                            else row.writable_entry()
+                            for row in existing
+                        ],
+                    )
+                    return repaired, False
         dropped = max(0, len(existing) + 1 - MAX_RECORDS)
         if dropped:
             logger.warning(

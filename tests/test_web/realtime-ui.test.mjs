@@ -241,3 +241,42 @@ test('permission denial leaves capture idle and a later start can recover', asyn
   await h.start(client); assert.equal(client.getState(), 'running');
   client.discard(); assert.equal(client.getState(), 'idle');
 });
+
+test('injected take writer receives metadata; failed stopped write reports status and preserves the job callback', async () => {
+  const h = await microphone(); const updates = [], statuses = [], stops = [];
+  h.sandbox.__application.getCapabilities = async () => ({analysisMaxSeconds: null});
+  const writer = { id: 'injected-log', append() {}, async flush() {},
+    async update(patch) { updates.push(patch); if (patch.jobId) throw new Error('take storage failed'); } };
+  const client = h.api.create({onStatus: value => statuses.push(value), onStopped: (id, notice) => stops.push([id, notice])});
+  const starting = client.start({take: writer}); await tick(); h.pcm(); await starting;
+  assert.equal(updates[0].sampleRate, 48000);
+  h.event({type: 'stopped', jobId: 'known-job'}); await tick();
+  assert.equal(updates[1].jobId, 'known-job');
+  assert.ok(statuses.includes('take storage failed'));
+  assert.deepEqual(stops, [['known-job', undefined]]);
+  assert.equal(client.getState(), 'idle');
+});
+
+test('a take log that cannot be written ends a running take and keeps what was recorded', async () => {
+  const h = await microphone(); const stops = []; const errors = [];
+  h.sandbox.__application.getCapabilities = async () => ({analysisMaxSeconds: null});
+  const writer = { id: 'practice-log', append() {}, async flush() {}, async update() {} };
+  const client = h.api.create({ onStopped: (jobId, notice) => stops.push([jobId, notice]), onError: error => errors.push(error) });
+  const starting = client.start({take: writer}); await tick(); h.pcm(); await starting;
+  client.interrupt(new Error('QuotaExceededError'));
+  assert.equal(client.getState(), 'stopping'); assert.equal(h.context().state, 'closed');
+  assert.equal(h.controls.filter(control => control === 'stop').length, 1);
+  h.event({ type: 'stopped', jobId: 'held' }); await tick();
+  assert.deepEqual(stops, [['held', 'The recording could not be written to browser storage. QuotaExceededError']]);
+  assert.deepEqual(errors, []);
+});
+
+test('a take log that cannot be written during startup cancels the take', async () => {
+  const h = await microphone({ autoStart: false }); const errors = [];
+  const client = h.api.create({ onError: error => errors.push(error) });
+  const starting = client.start(); await tick();
+  client.interrupt(new Error('QuotaExceededError'));
+  await assert.rejects(starting, /cancelled/);
+  assert.equal(client.getState(), 'idle');
+  assert.deepEqual(errors, ['The recording could not be written to browser storage. QuotaExceededError The interrupted recording was not saved.']);
+});

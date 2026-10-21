@@ -1,5 +1,6 @@
 import { ApplicationError } from '../application/contracts';
-import type { AnalysisSettings } from '../application/contracts';
+import type { PracticeRecordCreate2 } from '../application/generated';
+import type { AnalysisSettings, Contracts } from '../application/contracts';
 import { storageError } from './blobs';
 import { request, transaction } from './database';
 import { holdLock } from '../web-locks';
@@ -20,7 +21,10 @@ export interface TakeLogRecord {
   maxSamples: number;
   sampleCount: number;
   chunkCount: number;
-  settings: AnalysisSettings;
+  settings: AnalysisSettings & { exercise?: NonNullable<Contracts['RealtimeStart']['exercise']> | null };
+  context?: Contracts['TakeContext'];
+  jobId?: string;
+  practice?: Partial<PracticeRecordCreate2>;
   label: string | null;
 }
 export interface LoggedTake {
@@ -28,8 +32,11 @@ export interface LoggedTake {
   /** Null for a log this version cannot read; its bytes can be downloaded or discarded, not saved. */
   record: TakeLogRecord | null;
 }
+type TakePatch = Partial<Pick<TakeLogRecord, 'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings'>>;
 export interface TakeWriter {
   readonly id: string;
+  update(patch: TakePatch): Promise<void>;
+  flush(): Promise<void>;
   /**
    * Queues 16-bit PCM for the log. Queued audio is written every 500 ms, when the page is hidden
    * or unloaded, and on `close` or `remove`. A failed write, or queued audio that grows past
@@ -81,9 +88,34 @@ export class TakeLog {
     return transaction<T, TakeStore>(this.database, [...TAKE_STORES], mode, operation);
   }
 
-  begin(take: Pick<TakeLogRecord, 'sampleRate' | 'maxSamples' | 'settings' | 'label'>, onFailure: (error: unknown) => void): TakeWriter {
-    const id = crypto.randomUUID();
-    const startedAt = new Date().toISOString();
+  async update(id: string, patch: TakePatch, signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    const snapshot = structuredClone(patch);
+    await this.run('readwrite', async tx => {
+      const abort = () => tx.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      tx.addEventListener('complete', () => signal?.removeEventListener('abort', abort));
+      tx.addEventListener('abort', () => signal?.removeEventListener('abort', abort));
+      const store = tx.objectStore('takes');
+      const row = await request(store.get(id));
+      signal?.throwIfAborted();
+      if (!row) throw new ApplicationError('NOT_FOUND', 'The take log is missing.', 404);
+      await request(store.put({ ...row, ...snapshot }, id));
+    });
+  }
+
+  async open(context: Contracts['TakeContext'], take: Pick<TakeLogRecord, 'sampleRate' | 'maxSamples' | 'settings' | 'label'>,
+    onFailure: (error: unknown) => void): Promise<TakeWriter> {
+    const writer = this.begin(take, onFailure, context);
+    try { await writer.ready; } catch (error) {
+      try { await writer.close(); } finally { throw error; }
+    }
+    return writer;
+  }
+
+  begin(take: Pick<TakeLogRecord, 'sampleRate' | 'maxSamples' | 'settings' | 'label'>, onFailure: (error: unknown) => void, context?: Contracts['TakeContext']): TakeWriter & { ready: Promise<unknown> } {
+    const id = context?.record_id ?? crypto.randomUUID();
+    const startedAt = context?.started_at ?? new Date().toISOString();
     const locked = this.locks ? holdLock(this.locks, this.lockName(id)) : Promise.resolve(async () => {});
     let writing: Promise<unknown> = locked;
     let pending: ArrayBuffer[] = [];
@@ -95,13 +127,15 @@ export class TakeLog {
       const takes = tx.objectStore('takes');
       const chunks = tx.objectStore('chunks');
       const stored: TakeLogRecord | undefined = await request(takes.get(id));
-      const row: TakeLogRecord = stored ?? { version: 1, id, startedAt, ...take, sampleCount: 0, chunkCount: 0 };
+      const row: TakeLogRecord = stored ?? { version: 1, id, startedAt, ...take, context, sampleCount: 0, chunkCount: 0 };
       const samples = batch.reduce((total, chunk) => total + chunk.byteLength / 2, 0);
       if (row.sampleCount + samples > row.maxSamples) throw new ApplicationError('RESOURCE_EXHAUSTED', 'The recording is longer than its recording limit.');
       for (const chunk of batch) await request(chunks.add(chunk, [id, row.chunkCount++]));
       row.sampleCount += samples;
       await request(takes.put(row, id));
     });
+    if (context) writing = writing.then(() => write([]));
+    const ready = writing;
     const fail = (error: unknown) => {
       if (failed) return;
       failed = true;
@@ -134,21 +168,41 @@ export class TakeLog {
       page.removeEventListener?.('pagehide', flushNow);
       globalThis.document?.removeEventListener('visibilitychange', flushWhenHidden);
     }
-    const end = (removeLog: boolean) => {
+    let updating = Promise.resolve();
+    const finishWrites = async () => {
+      stopFlushing();
+      await writing;
+      await flush();
+      await updating;
+    };
+    const end = () => {
       ending ??= (async () => {
         stopFlushing();
         const release = await locked;
         try {
-          // A flush that was running when the take ended left the later appends pending.
-          await writing;
-          await flush();
-          if (removeLog) await this.remove(id);
+          await finishWrites();
         } finally { await release(); }
       })();
       return ending;
     };
     return {
-      id,
+      id, ready,
+      update: patch => {
+        const snapshot = structuredClone(patch);
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout>;
+        const deadline = new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            const error = new ApplicationError('STORAGE_TIMEOUT', 'The take context could not be saved within 10 seconds. Save again to retry.');
+            controller.abort(error);
+            reject(error);
+          }, 10000);
+        });
+        const write = updating.catch(() => {}).then(() => this.update(id, snapshot, controller.signal));
+        updating = Promise.race([write, deadline]).finally(() => clearTimeout(timer));
+        return updating;
+      },
+      flush: finishWrites,
       append(pcm) {
         if (failed || ending) return;
         pending.push(pcm);
@@ -157,13 +211,22 @@ export class TakeLog {
           fail(new ApplicationError('RESOURCE_EXHAUSTED', `Browser storage has not accepted the last ${MAX_PENDING_SECONDS} seconds of the recording.`));
         }
       },
-      close: () => end(false),
-      remove: () => end(true),
+      close: end,
+      remove: () => {
+        if (ending) return ending.catch(() => {}).then(() => this.remove(id));
+        ending = (async () => {
+          const release = await locked;
+          await finishWrites().catch(() => {});
+          await this.deleteRows(id);
+          await release();
+        })().catch(error => { ending = undefined; throw error; });
+        return ending;
+      },
     };
   }
 
   /** Logs that no running capture holds, oldest first. */
-  async list(): Promise<LoggedTake[]> {
+  async list(includeOwned = false): Promise<LoggedTake[]> {
     const held = new Set(this.locks ? ((await this.locks.query()).held ?? []).map(lock => lock.name) : []);
     const { records, chunkIds } = await this.run('readonly', async tx => ({
       records: await request(tx.objectStore('takes').getAll()) as unknown[],
@@ -177,7 +240,7 @@ export class TakeLog {
     }
     // Chunks without a readable record are still offered.
     for (const id of chunkIds) if (!found.has(id)) found.set(id, null);
-    return [...found].filter(([id]) => !held.has(this.lockName(id)))
+    return [...found].filter(([id]) => includeOwned || !held.has(this.lockName(id)))
       .map(([id, record]) => ({ id, record }))
       .sort((a, b) => (a.record?.startedAt ?? '').localeCompare(b.record?.startedAt ?? ''));
   }
@@ -195,17 +258,28 @@ export class TakeLog {
    * Runs `operation` while holding the log's lock, so a log is saved once even when two tabs
    * offer it. Throws `TAKE_BUSY` while a capture or another tab holds it.
    */
-  async withLock<T>(id: string, operation: () => Promise<T>): Promise<T> {
-    if (!this.locks) return operation();
+  async withLock<T>(id: string, operation: (remove: () => Promise<void>) => Promise<T>): Promise<T> {
+    if (!this.locks) return operation(() => this.deleteRows(id));
     const release = await holdLock(this.locks, this.lockName(id), { ifAvailable: true });
     if (!release) throw new ApplicationError('TAKE_BUSY', 'This recording is being saved or recorded in another tab.');
-    try { return await operation(); } finally { await release(); }
+    try { return await operation(() => this.deleteRows(id)); } finally { await release(); }
   }
 
   async remove(id: string): Promise<void> {
+    await this.withLock(id, remove => remove());
+  }
+
+  private async deleteRows(id: string): Promise<void> {
     await this.run('readwrite', async tx => {
       await request(tx.objectStore('chunks').delete(chunkRange(id)));
       await request(tx.objectStore('takes').delete(id));
     });
   }
 }
+
+let practiceLog: Promise<TakeLog> | undefined;
+/** The page's practice take log. A failed open is not kept, so the next caller opens it again. */
+export const practiceTakeLog = () => practiceLog ??= openTakeLog({ name: 'vocal-analyzer-practice' }).catch(error => {
+  practiceLog = undefined;
+  throw error;
+});

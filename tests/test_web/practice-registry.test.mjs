@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accumulateExerciseScore } from '../../web/app/practice-logic.ts';
-import { drain, deferred, boot } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, storedTake } from './practice-registry-fixture.mjs';
 
 test('practice modules receive the lifecycle, mount recap nodes, extend saves and lock Start', async t => {
   const c = await boot(t);
   const { hooks, window } = c;
   t.mock.method(window.crypto, 'randomUUID', () => 'probe-record-id');
   const events = [], packets = [];
-  let slots, take, locked = false, packetCount = 0, scoredSeconds = 0;
+  let slots, take, locked = false, packetCount = 0, scoredSeconds = 0, startedTakes = 0;
   const marker = window.document.createElementNS('http://www.w3.org/2000/svg', 'circle');
   const libraryNote = window.document.createElement('p');
   const savedLink = window.document.createElement('a');
@@ -16,8 +16,9 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   const assertTake = ctx => {
     assert.equal(ctx, take);
     assert.equal(ctx.exercise.id, 'phrase-read');
-    assert.equal(ctx.target.low, 162);
-    assert.equal(ctx.target.high, 218);
+    assert.equal(ctx.context_version, 'take-context-v1');
+    assert.equal(ctx.target.goal_low_hz, startedTakes > 1 ? 240 : 165);
+    assert.equal(ctx.target.goal_high_hz, startedTakes > 1 ? 280 : 255);
   };
   hooks.registry.registerPracticeModule({ id: 'optional-only' });
   hooks.registry.registerPracticeModule({
@@ -55,9 +56,10 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     },
     onGaugeBuilt(gauge, def) { assert.equal(gauge.hz.textContent, '—'); seen(`gauge:${def.key}`); },
     transportLocked() { seen('locked'); return locked; },
-    onTakeStart(ctx) { take = ctx; assertTake(ctx); seen('start'); },
-    onPacket(score, gated, frameS, ctx) {
-      assertTake(ctx); packetCount++; packets.push([score?.within_target, gated, frameS]);
+    onTakeStart(ctx) { startedTakes++; take = ctx; assertTake(ctx); seen('start'); },
+    onPacket(score, gated, frameS, ctx, _state, frame, segmentIndex) {
+      assertTake(ctx); assert.equal(frame.f0_hz, 190); assert.equal(segmentIndex, null);
+      packetCount++; packets.push([score?.within_target, gated, frameS]);
       if (accumulateExerciseScore({ scored: 0, within: 0 }, score, gated)) scoredSeconds += frameS;
       seen('packet');
     },
@@ -124,7 +126,10 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     assert.deepEqual(packets, [[true, false, 0.02], [true, true, 0.02], [true, true, 0.02]]);
     await c.stop(id);
     assert.deepEqual(events, ['locked', 'locked', 'sync', 'reset', 'contour:phrase-read', 'start', 'sync', 'sync',
-      'packet', 'packet', 'packet', 'live', 'sync', 'end', 'sync', 'recap', 'sync']);
+      'packet', 'packet', 'packet', 'live', 'sync', 'sync', 'end', 'payload', 'sync', 'recap', 'sync']);
+    const durable = await storedTake(window, hooks.state.take.record_id);
+    assert.equal(durable.practice.phrase_text, '3 packets');
+    assert.equal(durable.practice.scored_seconds, 0.04);
     assert.equal(slots.recapHeadline.textContent, 'probe headline: 3 packets');
     assert.equal(slots.recapNumbers.textContent, 'probe numbers: 3 packets');
     assert.equal(slots.recapAfterNumbers.textContent, 'probe afterNumbers: 3 packets');
@@ -135,12 +140,12 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   events.length = 0;
   c.saves.failNext = true;
   await c.click(hooks.ui.saveBtn);
-  assert.deepEqual(events, ['payload']);
+  assert.deepEqual(events, []);
   assert.equal(hooks.ui.saveBtn.disabled, false);
   assert.match(c.errors[0], /Practice save failed.*retry save/);
   assert.equal(slots.recapNumbers.textContent, 'probe numbers: 3 packets');
   await c.click(hooks.ui.saveBtn);
-  assert.deepEqual(events, ['payload', 'payload', 'saved', 'reset', 'locked', 'sync', 'records']);
+  assert.deepEqual(events, ['saved', 'reset', 'locked', 'sync', 'records']);
   assert.equal(c.creates[0].phrase_text, '3 packets');
   assert.equal(c.creates[1].phrase_text, '3 packets');
   assert.equal(c.creates[0].record_id, 'probe-record-id');
@@ -211,6 +216,25 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Warmup — straw hum latest');
 });
 
+test('a full reload whose reply lands during a take reloads again after the take', async t => {
+  const c = await boot(t);
+  await c.activate();
+  const requests = [];
+  c.M.application.getExercises = () => { const request = deferred(); requests.push(request); return request.promise; };
+  const changed = plan_id => ({ ...c.bodies.exercises, session_plan: { ...c.bodies.exercises.session_plan, plan_id } });
+  const reload = c.hooks.reloadExercisesAfterTake(false);
+  await c.start();
+  requests[0].resolve(changed('new-goal-plan'));
+  await reload;
+  await drain();
+  assert.notEqual(c.hooks.state.plan.planId, 'new-goal-plan');
+  await c.stop('reload-mid-take');
+  assert.equal(requests.length, 2);
+  requests[1].resolve(changed('new-goal-plan'));
+  await drain();
+  assert.equal(c.hooks.state.plan.planId, 'new-goal-plan');
+});
+
 test('startup and too-short failures reset modules once and unlock Start after cleanup', async t => {
   const c = await boot(t);
   let locked = false;
@@ -264,4 +288,25 @@ test('each activation receives loaded preferences and a failed load warns withou
   load.mock.restore();
   await c.activate();
   assert.equal(notice.textContent, 'Visit 3: resonance in cm');
+});
+
+test('modules receive frame values and host-attributed indexes across a boundary, including late and straddling frames', async t => {
+  const c = await boot(t);
+  const seen = [];
+  c.hooks.registry.registerPracticeModule({id: 'frame-attribution',
+    onPacket(_score, _gated, _frameS, _ctx, _state, frame, segmentIndex) {
+      seen.push([frame.timestamp_s, frame.duration_s, frame.f0_hz, segmentIndex]);
+    },
+  });
+  await c.activate(); await c.pick('phrase-read');
+  c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'boundaries', title: 'Sequence', start: 'first', end: 'stop',
+    segments: [{id: 'first', advance: 'manual'}, {id: 'second', advance: 'manual'}]}];
+  await c.start();
+  const client = c.clients.at(-1);
+  client.cb.onPacket({frame: {timestamp_s: 0, duration_s: 0.02, voiced: true, f0_hz: 180, rms_dbfs: -20}});
+  c.clock.capture = 1; c.hooks.segmentAction('next');
+  for (const [timestamp_s, f0_hz] of [[0.98, 190], [0.99, 200], [1, 210]])
+    client.cb.onPacket({frame: {timestamp_s, duration_s: 0.02, voiced: true, f0_hz, rms_dbfs: -20}});
+  assert.deepEqual(seen, [[0, 0.02, 180, 0], [0.98, 0.02, 190, 0], [0.99, 0.02, 200, null], [1, 0.02, 210, 1]]);
+  await c.stop('attributed'); await c.click(c.hooks.ui.discardBtn);
 });

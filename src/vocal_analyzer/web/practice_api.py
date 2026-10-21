@@ -11,6 +11,7 @@ from starlette.responses import Response
 
 from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.practice import (
     PracticeRecordCreate,
     PracticeRecordList,
@@ -105,6 +106,7 @@ async def create_practice_record(
             ),
             timestamp=timestamp,
             record_id=record.record_id,
+            get_job=analysis_runtime._get_job_store().get,
         )
     except ValueError as exc:
         # Defense in depth: the DTO validates the band before we reach here, but

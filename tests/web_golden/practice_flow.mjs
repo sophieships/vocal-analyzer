@@ -16,420 +16,39 @@
 // Sibling to home_render.mjs (Home/Practice DOM rendered from seeded state)
 // and practice_watcher.mjs (the saved-analysis SSE watcher).
 
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { IDBFactory } from "fake-indexeddb";
-import { VirtualConsole } from "jsdom";
 
-import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
+import { exitOnUnhandledRejection } from "./app-shell.mjs";
+import { defaultBootBodies } from "./boot-fetch.mjs";
+import {
+  GUIDED_EXERCISES,
+  SAVED_REPORT,
+  OPEN_WINDOWS,
+  deferred,
+  drain,
+  boot,
+  mergePrefs,
+  voiced,
+  exerciseScore,
+  silent,
+  shown,
+  text,
+  snapshot,
+  gauges,
+  lastRecord,
+  guidedBodies,
+  goalServer,
+  goalView,
+  saveGoalInSettings,
+  synthesisCapabilities,
+  sketchResult,
+  playing,
+  sketchView,
+  errorLogs,
+  warnLogs,
+} from "./practice_flow_fixture.mjs";
 
 exitOnUnhandledRejection();
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(HERE, "..", "..");
-// The guided-ladder exercise library (four exercises, one per stage kind, and
-// a four-stage session plan) shared with the home_render scenarios.
-const GUIDED_EXERCISES = JSON.parse(readFileSync(
-  resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
-)).fetch.exercises;
-// A saved report as a backup carries it; the exercise library reads only its analysis.
-const SAVED_REPORT = {
-  analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: "voice.wav" },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
-  },
-  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
-  metrics: [],
-};
-const OPEN_WINDOWS = new Set();
-
-function deferred() {
-  let resolveIt;
-  let rejectIt;
-  const promise = new Promise((res, rej) => { resolveIt = res; rejectIt = rej; });
-  return { promise, resolve: resolveIt, reject: rejectIt };
-}
-
-async function drain(rounds = 6) {
-  for (let i = 0; i < rounds; i += 1) await new Promise((r) => setImmediate(r));
-}
-
-// The fake realtime client: records start options and stop calls, and exposes
-// the callbacks Practice registered so a case can deliver transport events.
-class FakeClient {
-  constructor(callbacks) {
-    this.cb = callbacks;
-    this.starts = [];
-    this.stops = 0;
-    this.startResult = Promise.resolve();
-  }
-  start(options) {
-    this.starts.push(options);
-    return this.startResult;
-  }
-  stop() { this.stops += 1; }
-  discard() {}
-  getState() { return "idle"; }
-}
-
-// Boot the shell, replace Practice's collaborators with recording fakes, and
-// navigate to #practice. `options.bodies` overrides boot fetch bodies;
-// `options.pendingPreferences` holds the preferences GET until
-// ctx.resolvePreferences(); `options.application(M, window)` returns the application
-// to install; `options.ops` overrides individual application operations
-// before Practice activates.
-async function boot(options = {}) {
-  const bodies = defaultBootBodies();
-  Object.assign(bodies, options.bodies || {});
-  const clock = { now: Date.UTC(2026, 0, 15, 12, 0, 0) };
-  const logs = [];
-  const preferencesGate = deferred();
-  const virtualConsole = new VirtualConsole();
-  virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
-  // Practice logs expected failures (a failed save, delete or load) at warn
-  // or error severity; each case asserts the logs it expects.
-  virtualConsole.on("error", (...args) => logs.push(["error", args.map(String).join(" ")]));
-  virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
-
-  const dom = await bootAppShell({
-    virtualConsole,
-    beforeParse(window) {
-      installClock(window, () => clock.now);
-      // jsdom lacks structuredClone; the preference store clones through it.
-      window.structuredClone = structuredClone;
-      window.EventSource = class { addEventListener() {} close() {} };
-      window.fetch = async (input, init) => {
-        const url = typeof input === "string" ? input : input.url;
-        const method = (init && init.method) || "GET";
-        if (method !== "GET") throw new Error(`unexpected ${method} ${url} through fetch`);
-        const key = bootBodyKey(url);
-        if (!key) throw new Error(`harness fetch stub has no route for ${url}`);
-        if (key === "preferences" && options.pendingPreferences) {
-          await preferencesGate.promise;
-        }
-        return jsonResponse(bodies[key]);
-      };
-    },
-  });
-  const { window } = dom;
-  OPEN_WINDOWS.add(window);
-  await drain(8);
-
-  const M = window.vaTestModules;
-  if (options.application) M.installApplication(await options.application(M, window));
-  const calls = [];
-  const clients = [];
-  const record = (op, fn) => (...args) => {
-    calls.push({ op, args: JSON.parse(JSON.stringify(args)) });
-    return fn(...args);
-  };
-  const watchers = [];
-  const application = M.application;
-  const ops = {
-    submitHeldJob: (id) => Promise.resolve({ job_id: id }),
-    createPracticeRecord: (body) => Promise.resolve({ ...body, id: body.record_id }),
-    deleteSession: () => Promise.resolve(),
-    jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
-    // The native server by default; `environment` picks the browser build,
-    // where live capture waits for a running analysis.
-    getCapabilities: () => Promise.resolve({
-      environment: options.environment || "http", analysis: true, live: true, cancel: false, optional: {},
-    }),
-    // The fake server applies a PATCH to its stored preferences, which later
-    // GETs answer from.
-    patchPreferences: (patch) => {
-      bodies.preferences = mergePrefs(bodies.preferences, patch);
-      return Promise.resolve(JSON.parse(JSON.stringify(bodies.preferences)));
-    },
-    ...(options.ops || {}),
-  };
-  for (const [name, fn] of Object.entries(ops)) application[name] = record(name, fn);
-  application.watchJob = (jobId, onEvent) => {
-    const watcher = { jobId, onEvent, closed: false, close() { this.closed = true; } };
-    watchers.push(watcher);
-    return watcher;
-  };
-  const startResults = [];
-  M.realtimeClient.create = (callbacks) => {
-    const client = new FakeClient(callbacks);
-    if (startResults.length) client.startResult = startResults.shift();
-    clients.push(client);
-    return client;
-  };
-  // The shared realtime config enables every realtime metric.
-  M.app.getRealtimeConfig = async () => ({
-    schema_version: "realtime-config-v1",
-    enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],
-  });
-  const refreshes = { home: 0, studio: 0 };
-  M.home.reload = () => { refreshes.home += 1; };
-  M.studioLibrary.refresh = () => { refreshes.studio += 1; };
-
-  // The 4 s first-paint safety timer: captured so a case can fire it.
-  const safetyTimers = [];
-  const realSetTimeout = window.setTimeout.bind(window);
-  window.setTimeout = (callback, delay, ...args) => {
-    if (delay === 4000) {
-      safetyTimers.push(() => callback(...args));
-      return 0;
-    }
-    return realSetTimeout(callback, delay, ...args);
-  };
-
-  const hooks = M.practiceTestHooks;
-  const ctx = {
-    window, M, hooks, ui: hooks.ui, state: hooks.state, calls, clients, watchers, logs,
-    refreshes, clock, safetyTimers, startResults, bodies,
-    resolvePreferences: () => preferencesGate.resolve(),
-    get client() { return clients[clients.length - 1]; },
-    callsOf: (op) => calls.filter((c) => c.op === op).map((c) => c.args),
-    async navigate(hash) {
-      const changed = new Promise((res) => window.addEventListener("hashchange", res, { once: true }));
-      window.location.hash = hash;
-      await changed;
-      await drain();
-    },
-    async click(node) {
-      node.click();
-      await drain();
-    },
-    async pick(value) {
-      const select = hooks.ui.exerciseSelect;
-      select.value = value;
-      select.dispatchEvent(new window.Event("change", { bubbles: true }));
-      await drain();
-    },
-    async startTake() {
-      await ctx.click(hooks.ui.transportBtn);
-      ctx.client.cb.onStarted({});
-      await drain();
-      return ctx.client;
-    },
-    async sing(f0s, extra = {}) {
-      for (const f0 of f0s) {
-        ctx.client.cb.onPacket(voiced(f0, extra));
-      }
-      await drain();
-    },
-    // A voiced take stopped at `seconds` and finalized into held job `jobId`.
-    async takeToRecap({ jobId = "job-1", seconds = 30, f0s = [200, 200, 200, 200, 200] } = {}) {
-      await ctx.startTake();
-      await ctx.sing(f0s);
-      clock.now += seconds * 1000;
-      await ctx.click(hooks.ui.transportBtn);
-      ctx.client.cb.onStopped(jobId);
-      await drain();
-    },
-  };
-  await ctx.navigate("practice");
-  return ctx;
-}
-
-function mergePrefs(base, patch) {
-  const out = JSON.parse(JSON.stringify(base));
-  for (const [key, value] of Object.entries(patch)) {
-    if (value && typeof value === "object" && !Array.isArray(value) && out[key] && typeof out[key] === "object") {
-      out[key] = mergePrefs(out[key], value);
-    } else {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
-function voiced(f0, extra = {}) {
-  return {
-    frame: { voiced: true, f0_hz: f0, duration_s: 1.0, rms_dbfs: -18, ...(extra.frame || {}) },
-    ...(extra.resonance ? { resonance: extra.resonance } : {}),
-    ...(extra.input ? { input: extra.input } : {}),
-    ...(extra.exercise ? { exercise: extra.exercise } : {}),
-  };
-}
-
-// One realtime ExerciseFrameScore for a pitch exercise.
-function exerciseScore(exerciseId, timestampS, withinTarget) {
-  return {
-    schema_version: "exercise-score-v1", exercise_id: exerciseId, timestamp_s: timestampS,
-    metric: "pitch_hz", target_value: 190, observed_value: withinTarget ? 191 : 240,
-    error: withinTarget ? 1 : 50, within_target: withinTarget, score: withinTarget ? 0.95 : 0.1,
-    reasons: ["live_preview"],
-  };
-}
-
-function silent() {
-  return { frame: { voiced: false, f0_hz: null, duration_s: 1.0, rms_dbfs: -60 } };
-}
-
-// Visible unless the node or an ancestor is display:none or carries the
-// router's `hidden` class.
-function shown(node) {
-  if (!node || !node.isConnected) return false;
-  for (let current = node; current; current = current.parentElement) {
-    if (current.style.display === "none" || current.classList.contains("hidden")) return false;
-  }
-  return true;
-}
-
-function text(node) {
-  return node ? node.textContent : null;
-}
-
-// What the transport and recap show right now.
-function snapshot(ctx) {
-  const { ui } = ctx;
-  return {
-    status: text(ui.status),
-    // Start and Stop are one button: each counts as disabled unless the
-    // button currently reads it and is enabled.
-    startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
-    stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
-    selectDisabled: ui.exerciseSelect.disabled,
-    liveDotIdle: ui.liveDot.classList.contains("idle"),
-    recapShown: shown(ui.recapPanel),
-    gaugesShown: shown(ui.gaugePanel),
-    headline: text(ui.summaryHeadline),
-    recapDelta: text(ui.recapDelta),
-    saveShown: shown(ui.saveBtn),
-    tryAgainShown: shown(ui.tryAgainBtn),
-    primaryAction: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn]
-      .filter((btn) => shown(btn) && btn.classList.contains("btn-amber")).map(text),
-    takeQualityNote: shown(ui.takeQualityNote) ? text(ui.takeQualityNote) : null,
-    saveDisabled: ui.saveBtn.disabled,
-    discardDisabled: ui.discardBtn.disabled,
-    saveError: shown(ui.saveError) ? text(ui.saveError) : null,
-    savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
-    cells: [text(ui.timeInTargetText), text(ui.inTargetPctText)],
-    cellLabels: [text(ui.timeInTargetLabel), text(ui.inTargetLabel)],
-    targetText: text(ui.targetText),
-    resTargetText: text(ui.resTargetText),
-  };
-}
-
-function gauges(ctx) {
-  return ctx.state.gauges.map((g) => ({
-    title: g.def.title,
-    numeral: text(g.hz),
-    unit: text(g.unitLabel),
-    lo: text(g.loLabel),
-    hi: text(g.hiLabel),
-    edgesHidden: g.loLabel.getAttribute("visibility") === "hidden",
-    targetArc: g.band.getAttribute("d"),
-    pill: text(g.pill),
-    spoken: text(g.live),
-  }));
-}
-
-function lastRecord(ctx) {
-  const records = ctx.callsOf("createPracticeRecord");
-  return records.length ? records[records.length - 1][0] : null;
-}
-
-function guidedBodies() {
-  return { exercises: JSON.parse(JSON.stringify(GUIDED_EXERCISES)) };
-}
-
-// A fake server whose exercise list follows the saved goal: each goal's
-// library carries its own Resonance Target cue and plan rationale.
-function goalServer() {
-  const library = (resonanceCue, rationale) => {
-    const body = guidedBodies().exercises;
-    body.items.find((item) => item.id === "resonance-target").cue = resonanceCue;
-    body.session_plan.rationale = rationale;
-    return body;
-  };
-  const libraries = {
-    feminine_reference: library("Keep it bright.", "today leans brighter."),
-    masculine_reference: library("Let it go warm and dark.", "today leans darker."),
-  };
-  let goal = "feminine_reference";
-  let requests = 0;
-  const config = () => ({ ...defaultBootBodies().config, goal_profile: goal, goal_profile_chosen: true });
-  return {
-    requests: () => requests,
-    ops: {
-      getConfig: () => Promise.resolve(config()),
-      getProfiles: () => Promise.resolve({
-        profiles: [["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"]]
-          .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} })),
-        default_profile: "feminine_reference",
-      }),
-      updateConfig: (update) => {
-        goal = update.goal_profile || goal;
-        return Promise.resolve(config());
-      },
-      getExercises: () => {
-        requests += 1;
-        return Promise.resolve(JSON.parse(JSON.stringify(libraries[goal])));
-      },
-    },
-  };
-}
-
-// The Resonance Target cue and the guided plan's rationale Practice shows.
-async function goalView(ctx) {
-  await ctx.pick("resonance-target");
-  const cue = text(ctx.ui.cueText);
-  await ctx.click(ctx.ui.sessionEntryBtn);
-  return { cue, plan: text(ctx.ui.sessionContext) };
-}
-
-// Open Settings, pick `profile` as the base profile and save.
-async function saveGoalInSettings(ctx, profile) {
-  await ctx.navigate("settings");
-  const doc = ctx.window.document;
-  const select = doc.querySelector('select[aria-label="Base profile"]');
-  select.value = profile;
-  select.dispatchEvent(new ctx.window.Event("change", { bubbles: true }));
-  await drain();
-  const save = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Save changes");
-  await ctx.click(save);
-}
-
-// The installed app with the optional synthesizer.
-function synthesisCapabilities() {
-  return Promise.resolve({
-    environment: "http", analysis: true, live: true, cancel: false,
-    optional: { synthesis: { klattwerk: true } },
-  });
-}
-
-function sketchResult(url, released) {
-  return { params: {}, audio: { url, release() { released.push(url); } } };
-}
-
-// jsdom never plays media; mark the element as playing so a pause shows.
-function playing(audio) {
-  Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: false });
-  audio.pause = function () { this.paused = true; };
-}
-
-// What the "Hear the target" block shows.
-function sketchView(ctx) {
-  const block = ctx.ui.sketchBlock;
-  return {
-    shown: shown(block),
-    heading: text(block.querySelector(".set-label")),
-    vowels: [...block.querySelectorAll("button")].map((b) => ({
-      label: text(b), pressed: b.getAttribute("aria-pressed"), disabled: b.disabled,
-    })),
-    players: block.querySelectorAll("audio").length,
-    playerShown: shown(ctx.ui.sketchAudio),
-    src: ctx.ui.sketchAudio.getAttribute("src"),
-    note: text(ctx.ui.sketchNote),
-  };
-}
-
-function errorLogs(ctx) {
-  return ctx.logs.filter(([level]) => level === "error").map(([, message]) => message);
-}
-
-function warnLogs(ctx) {
-  return ctx.logs.filter(([level]) => level === "warn").map(([, message]) => message);
-}
 
 const CASES = {
   async start_request_for_picked_exercise() {
@@ -666,7 +285,8 @@ const CASES = {
     for (const [name, spec] of Object.entries(outcomes)) {
       const ctx = await boot({
         ops: {
-          submitHeldJob: () => {
+          submitHeldJob: id => {
+            if (id === "recovered-job") return Promise.resolve({ job_id: id });
             const AE = ctx.M.ApplicationError;
             if (name === "not_found") return Promise.reject(new AE("NOT_FOUND", "gone", 404));
             return Promise.reject(new AE("HTTP", "refused", spec.status, spec.details));
@@ -739,6 +359,7 @@ const CASES = {
     let heldJobId = null;
     let submitHeldJob = null;
     let getJob = null;
+    let hasAnalysis = null;
     let writes = 0;
     const ctx = await boot({
       environment: "browser",
@@ -769,10 +390,12 @@ const CASES = {
         window.structuredClone = nodeClone;
         submitHeldJob = app.submitHeldJob;
         getJob = app.getJob;
+        hasAnalysis = app.hasAnalysis;
         return app;
       },
       ops: {
         submitHeldJob: (id) => submitHeldJob(id),
+        hasAnalysis: (id) => hasAnalysis(id),
         createPracticeRecord: (body) => {
           writes += 1;
           if (writes === 1) {
@@ -899,7 +522,7 @@ const CASES = {
     return { firstRecap, secondRecap: [...held] };
   },
 
-  async discard_delete_failure_is_logged() {
+  async discard_delete_failure() {
     const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
     await ctx.takeToRecap({ jobId: "job-1" });
     await ctx.click(ctx.ui.discardBtn);

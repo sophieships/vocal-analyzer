@@ -229,16 +229,14 @@ def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
 
 
 def test_a_connection_drop_after_voice_keeps_the_take(flow) -> None:
-    """The recap is computed from packets already streamed, so a mid-take
-    error finishes into the recap with Save offered; with no held job the
-    record saves without a session link and nothing is submitted."""
+    """A mid-take disconnect recovers the logged audio and links its analysis."""
     case = flow["connection_drop_after_voice_keeps_the_take"]
     recap = case["recap"]
     assert recap["recapShown"] is True
     assert recap["saveShown"] is True
     assert recap["status"] == "Connection lost. The take was kept — save or discard it."
-    assert case["submitted"] == []
-    assert case["record"]["session_id"] is None
+    assert case["submitted"] == [["recovered-job"]]
+    assert case["record"]["session_id"] == "recovered-job"
 
 
 def test_an_interrupted_take_keeps_its_audio_and_says_why(flow) -> None:
@@ -397,15 +395,14 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
 
 
 def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
-    """404 or a 409 on an errored job: the audio expired, the record saves
-    without a session link. A 409 on a job already analyzing: linked. Any
-    other failure keeps the recap for a retry and writes no record."""
+    """Expired held jobs are reconstructed from the log and saved with an analysis link."""
     outcomes = flow["save_submit_outcomes"]
-    expired_note = "Saved the summary — the take's audio had expired, so no full analysis. "
     for name in ("not_found", "conflict_error"):
-        assert outcomes[name]["recordSessionId"] is None, name
-        assert outcomes[name]["after"]["savedNote"] == expired_note, name
-        assert outcomes[name]["watched"] == [], name
+        assert outcomes[name]["recordSessionId"] == "recovered-job", name
+        assert outcomes[name]["after"]["savedNote"] == (
+            "Saved. Waiting for the analyzer to start… "
+        ), name
+        assert outcomes[name]["watched"] == ["recovered-job"], name
     linked = outcomes["conflict_analyzing"]
     assert linked["recordSessionId"] == "job-9"
     assert linked["after"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
@@ -519,10 +516,11 @@ def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> N
     assert case["secondRecap"] == ["vocal-held-recap:job-2"]
 
 
-def test_a_failed_held_take_delete_is_logged_and_does_not_block_the_next_take(flow) -> None:
-    case = flow["discard_delete_failure_is_logged"]
-    assert case["errors"] == ["Practice discard failed to delete the held take Error: 503"]
-    assert case["after"]["startDisabled"] is False
+def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
+    case = flow["discard_delete_failure"]
+    assert case["after"]["status"] == "Error: 503"
+    assert case["after"]["recapShown"] is True
+    assert case["after"]["startDisabled"] is True
 
 
 # ── leaving the surface and stale clients ──────────────────────────────────
