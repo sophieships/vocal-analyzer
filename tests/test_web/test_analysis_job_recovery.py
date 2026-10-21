@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
 
 
@@ -85,3 +88,23 @@ def test_finalization_repair_fences_original_executor(client, tmp_path, monkeypa
     assert store.resolve_audio_path(job_id, store.get(job_id).audio_path).read_bytes() == (
         b"retained recording"
     )
+
+
+def test_finalization_reuses_take_identity_after_lost_response(tmp_path, monkeypatch):
+    store = JobStore(tmp_path / "jobs")
+    monkeypatch.setattr(analysis_runtime, "_job_store", store)
+    audio = tmp_path / "take.wav"
+    audio.write_bytes(b"recorded audio")
+
+    def finalize():
+        return analysis_runtime.submit_analysis_job_from_audio(
+            audio, filename="take.wav", hold=True, label="Practice label", record_id="retry-take"
+        )
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        ids = list(pool.map(lambda _: finalize(), range(3)))
+    assert len(set(ids)) == 1
+    job = store.get(ids[0])
+    assert job.input["record_id"] == "retry-take"
+    assert job.label == "Practice label"
+    assert store.resolve_audio_path(job.id, job.audio_path).read_bytes() == b"recorded audio"
