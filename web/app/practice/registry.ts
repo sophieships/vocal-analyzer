@@ -14,14 +14,23 @@ export interface PracticeSlots {
 }
 
 type Take = PracticeState['take'];
+/** What a module may ask the host to do; the host fills it in `build`. */
+export interface PracticeHost {
+  syncTransport(): void;
+  /** Reloads the exercise list; `keepPlan` keeps today's ladder. Resolves once the newest list is in place. */
+  reloadExercises(keepPlan?: boolean): Promise<void>;
+  applyFeedbackMode(): void;
+}
 export interface PracticeModule {
   id: string;
-  build?(slots: PracticeSlots, state: PracticeState): void;
+  build?(slots: PracticeSlots, state: PracticeState, host: PracticeHost): void;
   /** Fires on every activation after preferences load successfully. */
   onActivate?(prefs: Preferences, state: PracticeState): void;
   onLayout?(mode: 'phone' | 'desktop', slots: PracticeSlots, state: PracticeState): void;
+  /** After the list, the picked exercise and the session plan are in place; `state.sessionMachine` is current. */
   onLibraryLoaded?(library: Contracts['ExerciseLibrary'], state: PracticeState): void;
   onRecordsLoaded?(records: PracticeState['practiceRecords'], state: PracticeState): void;
+  /** Fires on a user change and on every library load, with the same exercise when it did not change. */
   onExerciseChange?(def: Exercise | null, state: PracticeState): void;
   onContourSetup?(def: Exercise | null, range: { min: number; max: number }, geometry: { width: number; height: number }, state: PracticeState): void;
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
@@ -39,8 +48,11 @@ export interface PracticeModule {
 }
 
 const modules: PracticeModule[] = [];
+let built = false;
 
+/** Modules register at import time, before `practice.ts` builds the surface and calls `build`. */
 export function registerPracticeModule(module: PracticeModule) {
+  if (built) throw new Error(`Practice module registered after the surface was built: ${module.id}`);
   if (modules.some(registered => registered.id === module.id)) {
     throw new Error(`Practice module already registered: ${module.id}`);
   }
@@ -49,6 +61,7 @@ export function registerPracticeModule(module: PracticeModule) {
 
 export const registry = {
   registerPracticeModule,
+  built() { built = true; },
   forEach: (visit: (module: PracticeModule) => void) => modules.forEach(visit),
   transportLocked: (state: PracticeState) => modules.some(module => module.transportLocked?.(state)),
   savePayload(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']> {

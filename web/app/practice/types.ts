@@ -17,6 +17,9 @@ export interface Gauge {
   band: SVGPathElement; uncertainty: SVGPathElement; prog: SVGPathElement;
   ind: SVGCircleElement; ghost: SVGCircleElement; loLabel: SVGTextElement; hiLabel: SVGTextElement;
   hz: HTMLDivElement; pill: HTMLDivElement; tip: HTMLSpanElement; live: HTMLParagraphElement; root: HTMLDivElement; unitLabel: HTMLSpanElement;
+  svg: SVGSVGElement; ang(value: number): number;
+  geometry: {cx: number; cy: number; r: number; a0: number; a1: number};
+  format: {numeral(value: number | null | undefined): string; unit(): string};
   _lastReadout: string; _lastReadoutMs: number;
   updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
 }

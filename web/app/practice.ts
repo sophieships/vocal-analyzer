@@ -4,8 +4,8 @@ import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
 import { registry, type PracticeSlots } from './practice/registry';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
+import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
-import * as SL from './settings-logic';
 import { patchSurfaceDisplays, prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
 import { confirmRuntimeDownload, runtimeConsented, runtimeUsableWithoutAsking } from './runtime-consent';
@@ -181,7 +181,7 @@ function renderTargetAside() {
     ? Math.round(bands.target.low) + "–" + Math.round(bands.target.high) + " Hz"
     : takeLoadFailed() ? "Couldn't load" : "Not targeted";
   ui.resTargetText.textContent = bands.resonanceTarget
-    ? resBandText(bands.resonanceTarget)
+    ? resBandText(bands.resonanceTarget, state.resonanceUnit)
     : "Not targeted";
   updateResUnitLabels();
 }
@@ -275,34 +275,6 @@ function resonanceUnit() {
   var prefs = P && P.get ? P.get() : null;
   return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
 }
-function isResCm(def: GaugeDefinition) {
-  return def.key === "formant_dispersion" && state.resonanceUnit === "vtl_cm";
-}
-function gaugeUnitLabel(def: GaugeDefinition) {
-  return isResCm(def) ? "cm" : def.unit;
-}
-// The gauge's big readout in its display unit: dispersion Hz rounded to the
-// def's step, or VTL cm (derived via settings-logic.ts, one decimal). "—" when
-// there's no value.
-function gaugeNumeralText(def: GaugeDefinition, value: number | null | undefined) {
-  if (value == null) return "—";
-  
-  if (isResCm(def) && SL) {
-    var cm = SL.vtlCm(value);
-    return cm == null ? "—" : cm.toFixed(1);
-  }
-  return String(L.roundStep(value, def.round));
-}
-// The resonance target band as a display string. vtl_cm inverts the axis, so
-// the endpoints swap (shared settings-logic.ts resonanceBand) to keep low ≤ high.
-function resBandText(band: L.Band) {
-  
-  if (state.resonanceUnit === "vtl_cm" && SL) {
-    var b = SL.resonanceBand({ low: band.low, high: band.high }, "vtl_cm");
-    return b ? b.low.toFixed(1) + "–" + b.high.toFixed(1) + " cm" : "Not targeted";
-  }
-  return Math.round(band.low) + "–" + Math.round(band.high) + " Hz";
-}
 // The aside's resonance-target section label names the unit on show.
 function updateResUnitLabels() {
   if (!ui.resTargetLabel) return;
@@ -316,12 +288,12 @@ function updateResUnitLabels() {
 // "—"), so nothing here touches it.
 function applyResonanceUnit() {
   state.gauges.forEach(function (g) {
-    if (g.unitLabel) g.unitLabel.textContent = gaugeUnitLabel(g.def);
+    if (g.unitLabel) g.unitLabel.textContent = gaugeUnitLabel(g.def, state.resonanceUnit);
   });
   updateResUnitLabels();
   if (ui.resTargetText) {
     ui.resTargetText.textContent = state.resonanceTarget
-      ? resBandText(state.resonanceTarget) : "Not targeted";
+      ? resBandText(state.resonanceTarget, state.resonanceUnit) : "Not targeted";
   }
 }
 
@@ -354,8 +326,10 @@ function makeGauge(def: GaugeDefinition) {
   }
   // No inline max-width: .practice-ring (web/ui-src/input.css) owns the size so short
   // viewports can shrink the ring (width: min(360px, 34vh)).
-  var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" });
+  var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" }) as SVGSVGElement;
   svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
+  g.svg = svg; g.ang = ang; g.geometry = { cx: CX, cy: CY, r: R, a0: A0, a1: A1 };
+  g.format = { numeral: value => gaugeNumeralText(def, value, state.resonanceUnit), unit: () => gaugeUnitLabel(def, state.resonanceUnit) };
   g.band = svgEl("path", { class: "ring-band", d: "" });
   // The spread of recent readings (p25..p75) for a posture gauge — drawn over
   // the target band, under the marker, tinted by the verdict. Hidden for the
@@ -408,7 +382,7 @@ function makeGauge(def: GaugeDefinition) {
       el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
         el("div", { class: "flex items-baseline gap-1", children: [
           g.hz,
-          g.unitLabel = el("span", { class: "text-fog2 text-sm", text: gaugeUnitLabel(def) }),
+          g.unitLabel = el("span", { class: "text-fog2 text-sm", text: gaugeUnitLabel(def, state.resonanceUnit) }),
         ] }),
         g.pill,
       ] }),
@@ -456,7 +430,7 @@ function makeGauge(def: GaugeDefinition) {
     }
     var st = o.state;
     var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
-    setText(g.hz, gaugeNumeralText(def, o.numeral));
+    setText(g.hz, gaugeNumeralText(def, o.numeral, state.resonanceUnit));
     setClass(g.pill, (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase");
     setText(g.pill, o.label || (st ? STATE_LABEL[st] : "Live"));
     setAttr(g.ind, "fill", fill);
@@ -533,8 +507,8 @@ function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   if (!g.live) return;
   // Share the visible numeral+unit so the spoken line can't drift from what the
   // ring shows (dispersion Hz or the derived VTL cm).
-  var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral) : null;
-  var text = L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def), o.state || null, o.label || null, state.running);
+  var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
+  var text = L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), o.state || null, o.label || null, state.running);
   // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
   var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
@@ -1141,7 +1115,8 @@ function build() {
       ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
     ] });
   view.appendChild(ui.goalChoice);
-  registry.forEach(module => module.build?.(slots, state));
+  registry.built();
+  registry.forEach(module => module.build?.(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode }));
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
   rebuildGauges();
@@ -2006,7 +1981,8 @@ function resetTransport(msg: string) {
   ui.liveDot.classList.add("idle");
   if (state.exercisesStale) {
     state.exercisesStale = false;
-    loadExercises(true, state.exercisesKeepPlan);
+    var settle = deferredReload; deferredReload = null; deferredReloaded = null;
+    loadExercises(true, state.exercisesKeepPlan).then(settle);
   }
   // Failure paths end here without a recap: thaw the frozen bands so the
   // idle gauges follow the profile again. While a recap pends the freeze
@@ -2702,6 +2678,9 @@ var fullReloadInFlight = false;
 // `keepPlan` refreshes the items only (a new pitch anchor) and keeps today's ladder;
 // while a reload that rebuilds the plan is in flight, it rebuilds the plan too,
 // since it replaces that reload. The promise resolves once the newest list is in place.
+// The deferred reload's promise, shared by every caller that asked while a take ran.
+var deferredReloaded: Promise<void> | null = null;
+var deferredReload: (() => void) | null = null;
 function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
   // A success fills the select until a reload replaces it; a failure clears the in-flight
   // guard so the next visit retries — a single bad response must not lock
@@ -2723,12 +2702,11 @@ function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
       state.exercisesById[ex.id] = ex;
       ui.exerciseSelect.appendChild(el("option", { text: ex.title, attrs: { value: ex.id } }));
     });
-    registry.forEach(module => module.onLibraryLoaded?.(data, state));
     // A reload keeps the picked exercise when the new list has it, and shows its new cue.
     if (!state.exercisesById[state.exercise]) state.exercise = "";
     ui.exerciseSelect.value = state.exercise;
     updateExerciseInfo();
-    if (keepPlan && state.sessionMachine) return;
+    if (keepPlan && state.sessionMachine) { registry.forEach(module => module.onLibraryLoaded?.(data, state)); return; }
     // Build the guided ladder from the server plan (tolerant: a missing or
     // empty plan leaves the rail collapsed and free practice as-is). A plan
     // that was PRESENT but normalized away is a server regression — say so,
@@ -2741,6 +2719,7 @@ function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
     } else if (data && data.session_plan) {
       console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
     }
+    registry.forEach(module => module.onLibraryLoaded?.(data, state));
   }).catch(function (err): Promise<void> | void {
     if (request !== exercisesRequest) return exercisesLatest;
     fullReloadInFlight = false;
@@ -2754,12 +2733,13 @@ function loadExercises(reload?: boolean, keepPlan?: boolean): Promise<void> {
 // A goal changed in Settings needs the new list, but swapping it under a take
 // in progress would move the active stage away from the exercise being
 // practiced, so the reload waits for resetTransport.
-function reloadExercisesAfterTake(keepPlan?: boolean) {
+function reloadExercisesAfterTake(keepPlan?: boolean): Promise<void> {
   if (state.running || state.starting || state.finishing) {
     // A pending full reload (a goal change) outranks an items-only one.
     state.exercisesKeepPlan = (state.exercisesStale ? state.exercisesKeepPlan : true) && !!keepPlan;
     state.exercisesStale = true;
-    return;
+    deferredReloaded ??= new Promise<void>(resolve => { deferredReload = resolve; });
+    return deferredReloaded;
   }
   return loadExercises(true, keepPlan);
 }
@@ -2801,7 +2781,7 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
-  P.load().then(prefs => registry.forEach(module => module.onActivate?.(prefs, state)), error => {
+  P.load().then(() => registry.forEach(module => module.onActivate?.(P.get()!, state)), error => {
     console.warn("Practice module activation skipped: preferences could not load.", error);
   });
   // The runtime may have been installed in Settings since the last visit; check again.

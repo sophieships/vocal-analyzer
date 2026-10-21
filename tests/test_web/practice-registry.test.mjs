@@ -90,7 +90,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     onTransportSync(state) { assert.equal(hooks.ui.transportLabel.textContent, state.running ? 'Stop' : 'Start'); seen('sync'); },
   });
   await c.activate();
-  assert.deepEqual(events, ['build', 'desktop', 'gauge:f0', 'activate', 'library', 'exercise:free', 'contour:free', 'records']);
+  assert.deepEqual(events, ['build', 'desktop', 'gauge:f0', 'activate', 'exercise:free', 'contour:free', 'library', 'records']);
   assert.equal(libraryNote.textContent, '25 seconds of pitch practice');
   events.length = 0;
   await c.pick('phrase-read');
@@ -252,14 +252,16 @@ test('each activation receives loaded preferences and a failed load warns withou
     },
   });
   await c.activate();
+  c.bodies.preferences = { ...c.bodies.preferences, display: { ...c.bodies.preferences.display, resonance_unit: 'vtl_cm' } };
+  await c.M.prefs.patch({ display: { resonance_unit: 'vtl_cm' } });
   await c.activate();
-  assert.equal(notice.textContent, 'Visit 2: resonance in Hz');
+  assert.equal(notice.textContent, 'Visit 2: resonance in cm');
   const load = t.mock.method(c.M.prefs, 'load', async () => { throw new Error('preferences offline'); });
   await c.activate();
-  assert.equal(notice.textContent, 'Visit 2: resonance in Hz');
+  assert.equal(notice.textContent, 'Visit 2: resonance in cm');
   assert.equal(c.warnings.length, 1);
   assert.match(c.warnings[0], /Practice module activation skipped: preferences could not load.*preferences offline/);
   load.mock.restore();
   await c.activate();
-  assert.equal(notice.textContent, 'Visit 3: resonance in Hz');
+  assert.equal(notice.textContent, 'Visit 3: resonance in cm');
 });
