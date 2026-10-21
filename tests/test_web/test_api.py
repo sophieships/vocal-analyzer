@@ -81,7 +81,7 @@ from vocal_analyzer.web.preferences import (
     load_preferences,
     save_preferences,
 )
-from vocal_analyzer.web.realtime_api import _config_from_start_message, _settings_from_start_message
+from vocal_analyzer.web.realtime_start import config_from_start_message, settings_from_start_message
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
 PRESENTATION = "vocal_analyzer.summaries.presentation"
@@ -5239,8 +5239,8 @@ def test_config_settings_roundtrip_through_realtime_start(client):
             "pitch_ceiling_hz": settings["pitch_ceiling"],
         }
     }
-    _config_from_start_message(message)
-    parsed = _settings_from_start_message(message)
+    config_from_start_message(message)
+    parsed = settings_from_start_message(message)
     assert parsed.whisper_model == "medium"
     assert parsed.whisper_backend == settings["backend"]
     for key, value in settings.items():
