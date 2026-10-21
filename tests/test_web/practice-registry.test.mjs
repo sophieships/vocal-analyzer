@@ -272,15 +272,16 @@ test('each activation receives loaded preferences and a failed load warns withou
 });
 
 test('modules receive frame values and host-attributed indexes across a boundary, including late and straddling frames', async t => {
-  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
-  c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'boundaries', title: 'Sequence', start: 'first', end: 'stop',
-    segments: [{id: 'first', advance: 'manual'}, {id: 'second', advance: 'manual'}]}];
+  const c = await boot(t);
   const seen = [];
   c.hooks.registry.registerPracticeModule({id: 'frame-attribution',
     onPacket(_score, _gated, _frameS, _ctx, _state, frame, segmentIndex) {
       seen.push([frame.timestamp_s, frame.duration_s, frame.f0_hz, segmentIndex]);
     },
   });
+  await c.activate(); await c.pick('phrase-read');
+  c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'boundaries', title: 'Sequence', start: 'first', end: 'stop',
+    segments: [{id: 'first', advance: 'manual'}, {id: 'second', advance: 'manual'}]}];
   await c.start();
   const client = c.clients.at(-1);
   client.cb.onPacket({frame: {timestamp_s: 0, duration_s: 0.02, voiced: true, f0_hz: 180, rms_dbfs: -20}});
