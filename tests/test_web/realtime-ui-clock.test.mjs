@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { microphone, tick } from './realtime-ui-fixture.mjs';
 
-test('HTTP capture clock follows PCM while two-second-late scores leave the Next boundary at 3', async () => {
+test('the client capture clock, shared by both transports, follows PCM while two-second-late scores leave the Next boundary at 3', async () => {
   const h = await microphone(); const received = [];
   const client = h.api.create({ onPacket: packet => received.push(packet.frame.timestamp_s) });
   assert.equal(client.captureClock.now(), 0);
@@ -61,23 +61,4 @@ for (const lateViolation of [false, true]) test(`flush waits for final packets a
   h.event({ type: 'stopped', jobId: 'held' });
   assert.equal(warnings.length, lateViolation ? 1 : 0);
   assert.deepEqual(stops, ['held']); assert.equal(client.getState(), 'idle');
-});
-
-test('final flushed timing logs both values once per take outside one packet and continues saving', async () => {
-  const h = await microphone(); const warnings = []; const stops = [];
-  h.sandbox.console = { ...console, warn: (...args) => warnings.push(args) };
-  const client = h.api.create({ onStopped: id => stops.push(id) });
-  for (const [timestamp, expectedWarnings] of [[0.96, 0], [0.94, 1], [0.94, 2]]) {
-    const starting = client.start(); await tick(); h.pcm(0, 0, 960); await starting;
-    for (let i = 1; i < 50; i++) h.pcm(i, i * 960, 960);
-    h.event({ type: 'packet', packet: { frame: { timestamp_s: timestamp, duration_s: 0.02 } } });
-    const beforeStop = warnings.length;
-    client.stop(); h.worklet().port.onmessage({ data: { type: 'flushed', totalFrames: 48000 } });
-    assert.equal(warnings.length, beforeStop); assert.equal(client.getState(), 'stopping');
-    h.event({ type: 'stopped', jobId: 'held' });
-    h.event({ type: 'stopped', jobId: 'held' });
-    assert.equal(warnings.length, expectedWarnings);
-  }
-  assert.equal(warnings[0][1].frameEnd, 0.96); assert.equal(warnings[0][1].captureNow, 1);
-  assert.deepEqual(stops, ['held', 'held', 'held']);
 });

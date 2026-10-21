@@ -67,8 +67,6 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let sampleRate = 1;
   let packetSeconds = 0.02;
   let clockWarning = false;
-  let lastFrameEnd: number | undefined;
-  let flushedCaptureEnd: number | undefined;
   const captureClock = { now: () => receivedFrames / sampleRate };
   let expectedSequence = 0;
   let stopRequested = false;
@@ -127,7 +125,6 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   function handleEvent(event: LiveEvent, started: (config: Contracts['RealtimeConfig']) => void) {
     if (event.type === 'packet') {
       const frameEnd = event.packet.frame.timestamp_s + event.packet.frame.duration_s;
-      lastFrameEnd = frameEnd;
       const captureNow = captureClock.now();
       if (!clockWarning && frameEnd > captureNow + packetSeconds + 1e-9) {
         clockWarning = true;
@@ -142,11 +139,6 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       callbacks.onStatus?.(interruption + ' Saving the recorded take...');
     }
     else if (event.type === 'stopped') {
-      if (!clockWarning && lastFrameEnd !== undefined && flushedCaptureEnd !== undefined
-          && Math.abs(lastFrameEnd - flushedCaptureEnd) > packetSeconds + 1e-9) {
-        clockWarning = true;
-        console.warn('Final frame differs from flushed capture clock', { frameEnd: lastFrameEnd, captureNow: flushedCaptureEnd });
-      }
       const notice = interruption; cleanup(); callbacks.onStopped?.(event.jobId, notice);
     }
     else if (event.type === 'discarded') { cleanup(); callbacks.onDiscarded?.(); }
@@ -175,7 +167,6 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     if (data.type === 'capture-error') { interrupted('Microphone capture fell behind.'); return; }
     if (data.type === 'flushed') {
       if (!('totalFrames' in data) || data.totalFrames !== receivedFrames) { interrupted('Microphone recording lost samples.'); return; }
-      flushedCaptureEnd = receivedFrames / sampleRate;
       finishStop(); return;
     }
     if (data.type !== 'pcm' || (state !== 'starting' && state !== 'running' && state !== 'stopping')) return;
@@ -196,8 +187,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     async start(options = {}) {
       if (state !== 'idle') throw new Error('Realtime capture is already running.');
       const support = detectSupport(); if (!support.ok) throw new Error(support.reason);
-      const token = ++generation; state = 'starting'; receivedFrames = 0; expectedSequence = 0; clockWarning = false; lastFrameEnd = undefined;
-      flushedCaptureEnd = undefined;
+      const token = ++generation; state = 'starting'; receivedFrames = 0; expectedSequence = 0; clockWarning = false;
       const cancelled = new Promise<never>((_, reject) => { rejectStart = reject; });
       const wait = <T>(pending: Promise<T>): Promise<T> => Promise.race([pending, cancelled]);
       callbacks.onStatus?.('Requesting microphone...');
