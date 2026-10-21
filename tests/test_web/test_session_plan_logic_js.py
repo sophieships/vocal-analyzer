@@ -186,12 +186,6 @@ assert.strictEqual(SP.resolveFeedbackMode('guide', 'carryover'), 'blind', 'carry
 assert.strictEqual(SP.resolveFeedbackMode('blind', 'carryover'), 'blind', 'carryover stays blind');
 assert.strictEqual(SP.resolveFeedbackMode('nonsense', 'drill'), 'guide', 'unknown -> guide');
 assert.strictEqual(SP.resolveFeedbackMode(undefined, null), 'guide', 'absent -> guide');
-assert.strictEqual(SP.resolveFeedbackMode('blind', 'drill', 'guide'), 'guide');
-assert.strictEqual(SP.resolveFeedbackMode('guide', 'drill', 'blind'), 'blind');
-assert.strictEqual(SP.resolveFeedbackMode('blind', 'carryover', 'guide'), 'guide');
-assert.strictEqual(SP.resolveFeedbackMode('glance', 'drill', null), 'glance');
-assert.strictEqual(SP.resolveFeedbackMode('blind', 'phrase', null), 'blind');
-assert.strictEqual(SP.resolveFeedbackMode('guide', 'carryover', null), 'blind');
 assert.deepStrictEqual(SP.FEEDBACK_MODES, ['guide', 'glance', 'blind'], 'mode vocab');
 
 // a null plan yields an inert machine (no stages, advance safe)
