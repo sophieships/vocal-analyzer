@@ -1528,6 +1528,7 @@
         "end_s": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "number"
             },
             {
@@ -1546,14 +1547,18 @@
           "type": "string"
         },
         "segment_id": {
+          "maxLength": 32,
+          "minLength": 1,
           "title": "Segment Id",
           "type": "string"
         },
         "sequence_id": {
+          "minLength": 1,
           "title": "Sequence Id",
           "type": "string"
         },
         "start_s": {
+          "minimum": 0,
           "title": "Start S",
           "type": "number"
         }
@@ -5431,6 +5436,8 @@
         "assessment_id": {
           "anyOf": [
             {
+              "maxLength": 32,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5460,6 +5467,8 @@
           "$ref": "#/$defs/TakeFeedback"
         },
         "record_id": {
+          "maxLength": 32,
+          "minLength": 1,
           "title": "Record Id",
           "type": "string"
         },
@@ -5492,6 +5501,8 @@
         "snapshot_source_record_id": {
           "anyOf": [
             {
+              "maxLength": 32,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5529,14 +5540,17 @@
       "additionalProperties": false,
       "properties": {
         "definition_digest": {
+          "pattern": "^[0-9a-f]{16}$",
           "title": "Definition Digest",
           "type": "string"
         },
         "id": {
+          "minLength": 1,
           "title": "Id",
           "type": "string"
         },
         "schema_version": {
+          "minLength": 1,
           "title": "Schema Version",
           "type": "string"
         }
@@ -5553,6 +5567,7 @@
       "additionalProperties": false,
       "properties": {
         "excluded_frames": {
+          "minimum": 0,
           "title": "Excluded Frames",
           "type": "integer"
         },
@@ -5585,6 +5600,7 @@
       "additionalProperties": false,
       "properties": {
         "contour_version": {
+          "minLength": 1,
           "title": "Contour Version",
           "type": "string"
         },
@@ -5597,6 +5613,7 @@
           "type": "string"
         },
         "score_version": {
+          "minLength": 1,
           "title": "Score Version",
           "type": "string"
         },
@@ -5616,6 +5633,7 @@
           "title": "Separation Policy"
         },
         "tolerance": {
+          "exclusiveMinimum": 0,
           "title": "Tolerance",
           "type": "number"
         },
@@ -5645,6 +5663,7 @@
         "chain_index": {
           "anyOf": [
             {
+              "minimum": 1,
               "type": "integer"
             },
             {
@@ -5656,6 +5675,8 @@
         "chain_step": {
           "anyOf": [
             {
+              "maximum": 5,
+              "minimum": 1,
               "type": "integer"
             },
             {
@@ -5667,6 +5688,8 @@
         "chain_vowel": {
           "anyOf": [
             {
+              "maxLength": 16,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5678,6 +5701,7 @@
         "sequence_id": {
           "anyOf": [
             {
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5689,6 +5713,8 @@
         "start_segment_id": {
           "anyOf": [
             {
+              "maxLength": 32,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5701,6 +5727,8 @@
           "anyOf": [
             {
               "items": {
+                "maxLength": 32,
+                "minLength": 1,
                 "type": "string"
               },
               "type": "array"
@@ -5729,6 +5757,7 @@
         "anchor_hz": {
           "anyOf": [
             {
+              "exclusiveMinimum": 0,
               "type": "number"
             },
             {
@@ -5757,6 +5786,8 @@
         "anchor_source_record_id": {
           "anyOf": [
             {
+              "maxLength": 32,
+              "minLength": 1,
               "type": "string"
             },
             {
@@ -5784,6 +5815,7 @@
         "goal_fingerprint": {
           "anyOf": [
             {
+              "pattern": "^[0-9a-f]{16}$",
               "type": "string"
             },
             {
@@ -5795,6 +5827,7 @@
         "goal_high_hz": {
           "anyOf": [
             {
+              "exclusiveMinimum": 0,
               "type": "number"
             },
             {
@@ -5806,6 +5839,7 @@
         "goal_low_hz": {
           "anyOf": [
             {
+              "exclusiveMinimum": 0,
               "type": "number"
             },
             {
