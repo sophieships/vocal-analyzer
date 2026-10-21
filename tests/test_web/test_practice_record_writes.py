@@ -379,10 +379,15 @@ def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: P
 
 @pytest.mark.parametrize(("field", "corrupt"), [
     ("context", {"extra": 1}),
+    ("context", {"context_version": "take-context-v2", "chant": {"level": 2}}),
     ("context", {"feedback": {"saved_mode": "bogus", "intervals": [], "excluded_frames": 0}}),
     ("segment_scores", [{"segment_id": "a", "extra": 1}]),
+    ("segment_scores", [{"segment_id": "a", "percent_within": 40, "median_offset": None,
+                         "offset_iqr": None, "scored_seconds": 2, "goal_dwell_s": None,
+                         "error_unit": "cents", "eligible": True, "reason": None, "pitch_hz": 1}]),
 ])
 def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplog, field, corrupt):
+    """A detail this build cannot read lists as null and survives later writes untouched."""
     from vocal_analyzer.web.dto.practice import PracticeRecordView
 
     path = tmp_path / "practice.json"
@@ -403,8 +408,9 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     assert delete_practice_record("new", path=path) is True
     [stored] = json.loads(path.read_text())
     assert stored["id"] == "kept"
-    assert stored["median_offset"] == 10
-    assert stored[field] is None
+    assert stored["median_offset"] == "10"
+    assert stored[field] == corrupt
+    assert [r.id for r in load_practice_records(path)] == ["kept"]
 
 
 def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):

@@ -20,7 +20,7 @@ import logging
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -47,11 +47,33 @@ def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 
 
-def _persist_records(path: Path, records: list[PracticeRecord]) -> None:
+@dataclass(frozen=True)
+class _StoredRow:
+    """A loaded record beside the entry it was read from.
+
+    Writes put the entry back as it was read, so a ``context`` or
+    ``segment_scores`` this build cannot validate (one written by a later
+    version, say) lists as null and still survives every later save or delete.
+    """
+
+    record: PracticeRecord
+    entry: dict[str, Any]
+
+    def writable_entry(self) -> dict[str, Any]:
+        """The entry as read, unless Python's reader let a bare NaN or Infinity through."""
+        try:
+            json.dumps(self.entry, allow_nan=False)
+        except ValueError:
+            logger.warning(
+                "Rewriting practice record %r without its non-finite values.", self.record.id
+            )
+            return self.record.to_dict()
+        return self.entry
+
+
+def _persist_entries(path: Path, entries: list[dict[str, Any]]) -> None:
     """Crash-safely replace the complete practice-record list."""
-    atomic_write_text(
-        path, json.dumps([record.to_dict() for record in records], indent=2, allow_nan=False) + "\n"
-    )
+    atomic_write_text(path, json.dumps(entries, indent=2, allow_nan=False) + "\n")
 
 
 def _coerce_details(record: dict[str, Any]) -> dict[str, Any]:
@@ -185,22 +207,21 @@ def _same_payload(a: PracticeRecord, b: PracticeRecord) -> bool:
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
     """Load all records (newest first), tolerating a missing/malformed file."""
     records_path = path or get_practice_path()
-    return _records_from_entries(
-        read_json_list(records_path, label="Practice records"), records_path
-    )
+    rows = _stored_rows(read_json_list(records_path, label="Practice records"), records_path)
+    return [row.record for row in rows]
 
 
-def _records_from_entries(data: list[object], records_path: Path) -> list[PracticeRecord]:
-    records: list[PracticeRecord] = []
+def _stored_rows(data: list[object], records_path: Path) -> list[_StoredRow]:
+    rows: list[_StoredRow] = []
     for raw in data:
         if not isinstance(raw, dict):
             logger.warning("Ignoring non-object practice entry in %s.", records_path)
             continue
         coerced = _coerce(raw)
         if coerced is not None:
-            records.append(coerced)
-    records.sort(key=lambda r: r.timestamp, reverse=True)
-    return records
+            rows.append(_StoredRow(coerced, raw))
+    rows.sort(key=lambda row: row.record.timestamp, reverse=True)
+    return rows
 
 
 @contextmanager
@@ -224,8 +245,8 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
     records_path = path or get_practice_path()
     with _locked(records_path):
         entries = read_json_list_for_write(records_path)
-        existing = _records_from_entries(entries, records_path)
-        kept = [r for r in existing if r.id != record_id]
+        existing = _stored_rows(entries, records_path)
+        kept = [row for row in existing if row.record.id != record_id]
         if len(kept) == len(existing):
             return False
         # The rewrite persists the tolerant-load view: entries _coerce dropped
@@ -241,7 +262,7 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
                 "y" if dropped == 1 else "ies",
                 record_id,
             )
-        _persist_records(records_path, kept)
+        _persist_entries(records_path, [row.writable_entry() for row in kept])
     return True
 
 
@@ -325,14 +346,14 @@ def append_practice_record(
         context=context,
     )
     with _locked(records_path):
-        existing = _records_from_entries(read_json_list_for_write(records_path), records_path)
+        existing = _stored_rows(read_json_list_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
         # Guard on truthiness (not `is not None`) so an empty id falls through to
         # the server-minted path above rather than scanning for an id that the
         # `record_id or uuid...` fallback never actually stored.
         if record_id:
-            for stored in existing:
+            for stored in (row.record for row in existing):
                 if stored.id == record_id:
                     if not _same_payload(stored, record):
                         logger.warning(
@@ -347,7 +368,6 @@ def append_practice_record(
                 "Practice retention limit %d drops %d oldest records.", MAX_RECORDS, dropped
             )
             record = replace(record, retention_dropped_count=dropped)
-        existing.insert(0, record)
-        trimmed = existing[:MAX_RECORDS]
-        _persist_records(records_path, trimmed)
+        entries = [record.to_dict(), *(row.writable_entry() for row in existing)]
+        _persist_entries(records_path, entries[:MAX_RECORDS])
     return record, True
