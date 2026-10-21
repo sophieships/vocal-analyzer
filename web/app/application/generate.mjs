@@ -13,6 +13,7 @@ function typeSchema(value) {
   if (Array.isArray(value)) return value.map(typeSchema);
   if (!value || typeof value !== 'object') return value;
   const copy = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, typeSchema(item)]));
+  if (copy.maxItems !== undefined && copy.minItems === undefined) delete copy.maxItems;
   if (copy.prefixItems) { copy.items = copy.prefixItems; delete copy.prefixItems; }
   return copy;
 }

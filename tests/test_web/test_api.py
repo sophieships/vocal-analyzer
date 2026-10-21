@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
 import queue
 import shutil
 import sqlite3
+import subprocess
+import threading
 import time
+import uuid
+import wave
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from io import BytesIO
@@ -16,16 +22,22 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import parselmouth
 import pytest
 from fastapi.testclient import TestClient
 
-from vocal_analyzer import pipeline
+import vocal_analyzer.storage.enrollments as enrollments_module
+from vocal_analyzer.cli import enrollment_cmd
+from vocal_analyzer.cli.config import UserConfig, load_config
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
+from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError, InferenceFailedError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, get_profile
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    F0TiltCoherence,
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
@@ -33,6 +45,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     SibilantResult,
+    VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
@@ -44,14 +57,15 @@ from vocal_analyzer.models.timeline import (
     SegmentLayerStatus,
     WordSegment,
 )
-from vocal_analyzer.storage.enrollments import Enrollment
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.enrollments import Enrollment, save_enrollment
+from vocal_analyzer.storage.jobs import Job, JobStore, _extract_headline_values, encode_cursor
 from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     load_session_embedding,
     save_session_embedding,
 )
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -59,7 +73,15 @@ from vocal_analyzer.web import (
     results_view,
     sessions_api,
 )
-from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.errors import RaisedApiError
+from vocal_analyzer.web.preferences import (
+    DisplayPrefs,
+    Preferences,
+    TargetOverride,
+    load_preferences,
+    save_preferences,
+)
+from vocal_analyzer.web.realtime_api import _config_from_start_message, _settings_from_start_message
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
 PRESENTATION = "vocal_analyzer.summaries.presentation"
@@ -123,7 +145,6 @@ class _FakeAnalysisResult:
 
     def with_voice_quality_and_ltas(self) -> _FakeAnalysisResult:
         """Return self after attaching a VoiceQualityResult with LTAS fields."""
-        from vocal_analyzer.models.results import VoiceQualityResult
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -137,7 +158,6 @@ class _FakeAnalysisResult:
 
     def with_voice_quality_and_perturbation(self) -> _FakeAnalysisResult:
         """Return self after attaching VoiceQualityResult perturbation fields."""
-        from vocal_analyzer.models.results import VoiceQualityResult
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -155,10 +175,6 @@ class _FakeAnalysisResult:
         inherits it through the same union path
         ``_build_metric_evidence`` uses in production.
         """
-        from vocal_analyzer.models.results import (
-            MetricEvidence,
-            VoiceQualityResult,
-        )
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -298,64 +314,6 @@ def _run_inline_allow_error(fn, *args, **kwargs):
     """Execute a submitted job inline without post-run assertions."""
     fn(*args, **kwargs)
     return SimpleNamespace(result=lambda: None)
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    upload_dir = tmp_path / "uploads"
-    upload_dir.mkdir()
-    store = JobStore(tmp_path / "jobstore")
-
-    monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
-    monkeypatch.setattr(analysis_runtime, "_job_store", store)
-    # Disable the request-triggered sweep throttle so every route call runs the
-    # watchdog deterministically (production floors it at 30s; tests that seed a
-    # stale job and hit a route rely on the sweep firing immediately).
-    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 0.0)
-    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
-    # Hermetic config + prefs: the analysis/read paths resolve the effective
-    # profile via load_config()/load_preferences(), so without these the suite
-    # reads the developer's real files — toggling gender coding in the app
-    # broke three upload tests. Tests that need their own path re-monkeypatch.
-    monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
-        lambda: tmp_path / "config.toml",
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.web.preferences.get_preferences_path",
-        lambda: tmp_path / "preferences.json",
-    )
-    workspace = SimpleNamespace(
-        sound=object(),
-        audio_info=SimpleNamespace(sample_rate=44_100),
-        selected_formant_ceiling_hz=5250.0,
-        formant_analysis=SimpleNamespace(formant=object()),
-    )
-    monkeypatch.setattr(
-        pipeline,
-        "prepare_analysis_workspace",
-        lambda *_args, **_kwargs: workspace,
-    )
-    monkeypatch.setattr(
-        analysis_runtime,
-        "try_compute_speaker_embedding",
-        lambda *_args, **_kwargs: (None, "model_not_downloaded"),
-    )
-
-    def _run_inline_strict(fn, *args, **kwargs):
-        fn(*args, **kwargs)
-        job_id = args[0] if args else None
-        if job_id is not None:
-            job = analysis_runtime._get_job_store().get(job_id)
-            if job and job.status == "error":
-                message = (job.error or {}).get("message")
-                raise AssertionError(f"Inline analysis failed during test: {message}")
-        return SimpleNamespace(result=lambda: None)
-
-    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_strict)
-
-    with TestClient(create_app()) as test_client:
-        yield test_client
 
 
 def _upload(
@@ -740,7 +698,6 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         captured["backend"] = backend
         return transcript
 
-    from vocal_analyzer.cli.config import UserConfig
 
     with ExitStack() as stack:
         stack.enter_context(
@@ -922,7 +879,6 @@ def test_exercises_endpoint_derives_targets_from_completed_analysis_history(clie
 
 def test_config_endpoint_returns_user_preferences(client):
     """`GET /api/v1/config` should expose the persisted whisper model and full list."""
-    from vocal_analyzer.cli.config import UserConfig
 
     with patch(
         "vocal_analyzer.web.api.load_config",
@@ -955,8 +911,6 @@ def test_config_endpoint_reports_capabilities(client):
 
 
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
-    from vocal_analyzer.cli.config import load_config
-
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
         "vocal_analyzer.cli.config.get_config_path",
@@ -990,8 +944,6 @@ def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, mo
 
 
 def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
-    from vocal_analyzer.cli.config import load_config
-
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
         "vocal_analyzer.cli.config.get_config_path",
@@ -1262,8 +1214,6 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
 
 
 def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
@@ -1294,8 +1244,6 @@ def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
 
 
 def test_references_endpoint_returns_metadata(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
@@ -1318,8 +1266,6 @@ def test_references_endpoint_returns_metadata(client, monkeypatch):
 
 
 def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     captured: dict[str, object] = {}
 
     def fake_enroll(path, *, name, model_path=None):
@@ -1376,8 +1322,6 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
 
 
 def test_create_reference_rejects_duplicate(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         references_api,
         "list_enrollments",
@@ -1427,7 +1371,6 @@ def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
 @pytest.fixture
 def neural_tier_installed(tmp_path, monkeypatch):
     """Let enroll_from_audio reach the audio loader without onnxruntime or the model."""
-    from vocal_analyzer.cli import enrollment_cmd
 
     model_path = tmp_path / "wespeaker.onnx"
     model_path.write_bytes(b"model")
@@ -1469,8 +1412,6 @@ def test_create_reference_reports_unreadable_audio(client, neural_tier_installed
 
 
 def test_create_reference_reports_too_short_embedding_input(client, monkeypatch):
-    from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError
-
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
@@ -1490,8 +1431,6 @@ def test_create_reference_reports_too_short_embedding_input(client, monkeypatch)
 
 
 def test_create_reference_maps_inference_failure_to_unavailable(client, monkeypatch):
-    from vocal_analyzer.engine.neural.speaker_embedding import InferenceFailedError
-
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
@@ -1511,9 +1450,6 @@ def test_create_reference_maps_inference_failure_to_unavailable(client, monkeypa
 
 
 def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
-    import vocal_analyzer.storage.enrollments as enrollments_module
-    from vocal_analyzer.storage.enrollments import save_enrollment
-
     monkeypatch.setattr(enrollments_module, "enrollment_dir", lambda: tmp_path)
     save_enrollment(
         name="baseline",
@@ -1868,7 +1804,6 @@ def test_sessions_errored_tolerates_a_malformed_error_blob(client):
 def test_sessions_errored_group_only_on_the_first_page(client):
     """A paginated scroll through saved sessions must not re-list failures on
     every page — the errored group rides only the uncursored first page."""
-    from vocal_analyzer.storage.jobs import encode_cursor
 
     _seed_job("err-page", status="error", filename="x.wav", error="boom")
 
@@ -1923,7 +1858,6 @@ def test_sessions_endpoint_extracts_headline_metrics(client):
 
 def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
     """The no-target profile must emit null bands, not a guessed feminine band."""
-    from vocal_analyzer.cli.config import UserConfig
 
     monkeypatch.setattr(
         results_view,
@@ -1940,9 +1874,6 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
 
 def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     """A saved target override is layered into the bands the strip/chart shade."""
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import PITCH_METRIC
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
@@ -1962,8 +1893,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     """The expressiveness band (no gendered reference range) is the typical
     default reshaped by target_overrides["expressiveness"], like the other
     bands."""
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
@@ -1987,8 +1916,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     ],
 )
 def test_session_headlines_tolerates_malformed_blob(blob):
-    from vocal_analyzer.storage.jobs import _extract_headline_values
-
     # A missing/corrupt/valueless metric yields all-None headline scalars
     # (f0, formant_dispersion, pitch_expressiveness, duration_seconds).
     assert _extract_headline_values(blob) == (None, None, None, None)
@@ -3046,12 +2973,11 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
     client, monkeypatch
 ):
     """A failed rmtree leaves renamed trash that the next sweep reclaims."""
-    import shutil as shutil_module
 
     seeded_at = 1_000_000.0
     _seed_job("err-locked", status="error", error="boom", last_heartbeat=seeded_at)
     audio = Path(analysis_runtime._get_job_store().get("err-locked").audio_path)
-    real_rmtree = shutil_module.rmtree
+    real_rmtree = shutil.rmtree
     calls = {"n": 0}
 
     def flaky_rmtree(path, *args, **kwargs):
@@ -3080,7 +3006,6 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
     """With no explicit argument the sweep resolves the window from config."""
-    from vocal_analyzer.cli.config import UserConfig
 
     monkeypatch.setattr(
         analysis_runtime, "load_config", lambda: UserConfig(errored_job_retention_days=7)
@@ -3386,11 +3311,6 @@ def test_target_band_none_for_tracking_only_profile():
     """The tracking-only profile targets nothing, so per-result ``targets``
     serve None per metric — the JS side treats that as "no verdict deltas,
     no meters" rather than inventing a band."""
-    from vocal_analyzer.models.profiles import (
-        PITCH_METRIC,
-        RESONANCE_METRIC,
-        get_profile,
-    )
 
     profile = get_profile("custom_tracking_only")
     assert presentation.target_band(profile, PITCH_METRIC) is None
@@ -3515,7 +3435,6 @@ def test_get_session_survives_display_pipeline_surprises(client, monkeypatch, ca
     deliberate stale fallback must be LOUD in logs (error, not a warning):
     every read of the session is now serving data the current preferences no
     longer describe."""
-    import logging
 
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
@@ -3541,7 +3460,6 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     to the metrics, so a summary defect must fall back to the STORED summary
     only (with a warning) — it must not discard the successfully rebuilt
     metrics/evidence/targets and silently serve the fully stale payload."""
-    import logging
 
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
@@ -3907,7 +3825,6 @@ def test_upload_rejects_unknown_goal_profile(client):
 
 def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     """End-to-end: f0_tilt_coherence flows through to the web result blob."""
-    from vocal_analyzer.models.results import F0TiltCoherence
 
     fake_result = _FakeAnalysisResult()
     fake_result._result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
@@ -4253,7 +4170,6 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
 def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
     """When sibilant_method=word_gated, transcribe runs before analyze
     and the segments flow through to analyze_sound."""
-    from types import SimpleNamespace
 
     captured: dict = {}
 
@@ -4544,8 +4460,6 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
 
 
 def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4602,8 +4516,6 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
 
 
 def test_patch_preferences_persists_surface_display_override(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4619,7 +4531,6 @@ def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, mo
     """A PATCH that names one surface_display field must not reset the others:
     gender-coding writes (gender-prefs.ts) and feedback-mode writes
     (practice.ts) are independent controls that share the storage object."""
-    from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4691,8 +4602,6 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
 
 
 def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4705,13 +4614,6 @@ def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
 
 
 def test_patch_preferences_merges_display_per_field(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import (
-        DisplayPrefs,
-        Preferences,
-        load_preferences,
-        save_preferences,
-    )
-
     path = tmp_path / "preferences.json"
     save_preferences(
         Preferences(display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")),
@@ -4765,7 +4667,6 @@ def test_get_preferences_keeps_complete_display_wire_shape(client, tmp_path, mon
 def test_patch_preferences_rejects_a_stale_entity_tag(client, tmp_path, monkeypatch):
     """Two tabs read the same preferences; the first PATCH wins and the second,
     still holding the first read's ETag, gets 409 and writes nothing."""
-    from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4834,11 +4735,7 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     build_metric_displays renders from — and classification stays available
     even with the global flag off (per-surface display gating lives in the
     client, not the payload)."""
-    from types import SimpleNamespace
 
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import RESONANCE_METRIC, get_profile
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
@@ -4859,11 +4756,7 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
 
 
 def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
-    from types import SimpleNamespace
 
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import get_profile
-    from vocal_analyzer.web.preferences import Preferences
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(results_view, "load_preferences", Preferences)
@@ -4873,291 +4766,6 @@ def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
     base = get_profile("feminine_reference")
     assert profile.classify_metrics == base.classify_metrics
     assert dict(profile.metric_targets) == dict(base.metric_targets)
-
-
-def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 134.0,
-            "percent_in_target": 68.0,
-            "exercise": "pitch-slides",
-            "exercise_id": "pitch-glide",
-            "exercise_adherence": 75,
-            "median_pitch_hz": 158.0,
-            "target_low": 145.0,
-            "target_high": 175.0,
-        },
-    )
-    assert resp.status_code == 201
-    body = resp.json()
-    assert body["percent_in_target"] == 68.0
-    assert "id" in body
-    # The server stamps a valid ISO-8601 timestamp (load-bearing: records sort
-    # lexicographically by it).
-    datetime.fromisoformat(body["timestamp"])
-    # Supplied optionals round-trip; an omitted optional comes back as null.
-    assert body["median_pitch_hz"] == 158.0
-    assert body["median_dispersion_hz"] is None
-
-    listing = client.get("/api/v1/practice-records").json()
-    assert len(listing["items"]) == 1
-    item = listing["items"][0]
-    assert item["exercise"] == "pitch-slides"
-    assert item["exercise_id"] == "pitch-glide"
-    assert item["exercise_adherence"] == 75
-    assert item["dispersion_estimator"] is None
-    assert item["target_low"] == 145.0 and item["target_high"] == 175.0
-    assert item["median_dispersion_hz"] is None
-
-
-def test_practice_record_server_stamps_the_live_resonance_estimator(
-    client, tmp_path, monkeypatch
-):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 12.0, "median_dispersion_hz": 1105.5},
-    )
-    assert resp.status_code == 201
-    assert resp.json()["dispersion_estimator"] == "live_lpc_f1_f3_v1"
-    item = client.get("/api/v1/practice-records").json()["items"][0]
-    assert item["dispersion_estimator"] == "live_lpc_f1_f3_v1"
-    assert item["median_dispersion_hz"] == 1105.5
-
-
-def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, monkeypatch):
-    """A take practiced with no pitch band targeted (tracking-only profile)
-    POSTs with percent_in_target omitted — the wire contract the client's
-    band-less save path depends on. It must land as an honest null through the
-    full POST → store → GET path, never a fabricated 0%, and the band edges
-    stay null alongside it."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 90.0,
-            "exercise": "free practice",
-            "median_pitch_hz": 171.0,
-        },
-    )
-    assert resp.status_code == 201
-    body = resp.json()
-    assert body["percent_in_target"] is None
-    assert body["median_pitch_hz"] == 171.0
-
-    item = client.get("/api/v1/practice-records").json()["items"][0]
-    assert item["percent_in_target"] is None
-    assert item["target_low"] is None and item["target_high"] is None
-    # An explicit JSON null is the same contract as omission.
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 12.0, "percent_in_target": None},
-    )
-    assert resp.status_code == 201
-    assert resp.json()["percent_in_target"] is None
-
-
-def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, monkeypatch):
-    """The guided-session fields survive the full POST → store → GET path, so a
-    refactor that drops a passthrough kwarg in the handler fails loudly."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 42.0,
-            "percent_in_target": 71.0,
-            "target_low": 145.0,
-            "target_high": 175.0,
-            "self_rating": 4,
-            "feedback_mode": "glance",
-            "stage_kind": "drill",
-            "plan_id": "guided-bright",
-        },
-    )
-    assert resp.status_code == 201
-    body = resp.json()
-    assert body["self_rating"] == 4
-    assert body["feedback_mode"] == "glance"
-    assert body["stage_kind"] == "drill"
-    assert body["plan_id"] == "guided-bright"
-
-    item = client.get("/api/v1/practice-records").json()["items"][0]
-    assert item["self_rating"] == 4
-    assert item["feedback_mode"] == "glance"
-    assert item["stage_kind"] == "drill"
-    assert item["plan_id"] == "guided-bright"
-
-
-def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monkeypatch):
-    """The DTO bounds (ge=1, le=5) turn a bad rating into a 422 client error —
-    without them it would reach PracticeRecord.__post_init__ as a 500."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    for bad in (0, 6):
-        resp = client.post(
-            "/api/v1/practice-records",
-            json={"duration_seconds": 10, "percent_in_target": 50, "self_rating": bad},
-        )
-        assert resp.status_code == 422
-
-
-def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": -1, "percent_in_target": 150},
-    )
-    assert resp.status_code == 422
-
-
-def test_practice_record_rejects_unpaired_band(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10, "percent_in_target": 50, "target_low": 145},
-    )
-    assert resp.status_code == 422
-
-
-def test_practice_record_rejects_uncoupled_percent_and_band(client, tmp_path, monkeypatch):
-    """percent_in_target exists exactly when a band does (the DTO's documented
-    contract): a percentage with no band to score against, or a band whose
-    take mysteriously has no score, are both malformed writes — 422, not a
-    silently stored contradiction."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    percent_without_band = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10.0, "percent_in_target": 50.0},
-    )
-    assert percent_without_band.status_code == 422
-    band_without_percent = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 10.0, "target_low": 145.0, "target_high": 175.0},
-    )
-    assert band_without_percent.status_code == 422
-
-
-def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 10,
-            "percent_in_target": 50,
-            "target_low": 200,
-            "target_high": 150,
-        },
-    )
-    assert resp.status_code == 422
-
-
-def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
-    """DELETE removes exactly the named record (204) and answers an honest
-    404 for unknown ids — Home's row delete leans on both."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    created = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 30.0,
-            "percent_in_target": 50.0,
-            "target_low": 145.0,
-            "target_high": 175.0,
-        },
-    ).json()
-
-    resp = client.delete(f"/api/v1/practice-records/{created['id']}")
-    assert resp.status_code == 204
-
-    assert client.get("/api/v1/practice-records").json()["items"] == []
-    # Idempotence is the client's job; the server reports the truth.
-    again = client.delete(f"/api/v1/practice-records/{created['id']}")
-    assert again.status_code == 404
-    assert again.json()["code"] == "practice_record_not_found"
-
-
-def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
-    """Disk trouble must answer the same way the POST sibling does — a
-    logged, coded 500 — never a bare framework traceback."""
-    monkeypatch.setattr(
-        api, "delete_practice_record", lambda _id: (_ for _ in ()).throw(OSError("disk full"))
-    )
-
-    resp = client.delete("/api/v1/practice-records/whatever")
-    assert resp.status_code == 500
-    assert resp.json()["code"] == "practice_delete_failed"
-
-
-@pytest.mark.skipif(
-    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
-)
-def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
-    path.write_text("[]\n", encoding="utf-8")
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-    path.chmod(0o000)
-    try:
-        resp = client.post(
-            "/api/v1/practice-records",
-            json={"duration_seconds": 60.0},
-        )
-    finally:
-        path.chmod(0o644)
-
-    assert resp.status_code == 500
-    assert resp.json()["code"] == "practice_save_failed"
-    assert path.read_text(encoding="utf-8") == "[]\n"
-
-
-def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
-    path.write_bytes(b"[\xff]")
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-
-    listing = client.get("/api/v1/practice-records")
-    assert listing.status_code == 200
-    assert listing.json()["items"] == []
-
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"duration_seconds": 60.0},
-    )
-    assert resp.status_code == 201
-    assert [item["id"] for item in client.get("/api/v1/practice-records").json()["items"]] == [
-        resp.json()["id"]
-    ]
-    (aside,) = tmp_path.glob("practice.json.corrupt-*")
-    assert aside.read_bytes() == b"[\xff]"
 
 
 # ── Held realtime takes: the Save / Discard decision ──────────────────
@@ -5321,78 +4929,6 @@ def test_delete_session_still_rejects_in_flight_jobs(client):
         assert analysis_runtime._get_job_store().get(job_id) is not None
 
 
-def test_practice_record_post_accepts_and_returns_session_id(client):
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={
-            "duration_seconds": 42.0,
-            "percent_in_target": 61.5,
-            "target_low": 145.0,
-            "target_high": 175.0,
-            "exercise": "Pitch glide",
-            "session_id": "abc12345",
-        },
-    )
-
-    assert resp.status_code == 201
-    assert resp.json()["session_id"] == "abc12345"
-    listed = client.get("/api/v1/practice-records").json()["items"]
-    assert listed[0]["session_id"] == "abc12345"
-
-
-def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monkeypatch):
-    """A retried Save (lost POST response) re-sends the same client-minted
-    record_id; the second POST must no-op, leaving exactly one row (#341)."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    body = {
-        "duration_seconds": 42.0,
-        "percent_in_target": 61.5,
-        "target_low": 145.0,
-        "target_high": 175.0,
-        "exercise": "Pitch glide",
-        "session_id": "abc12345",
-        "record_id": "recap-fixed-id",
-    }
-
-    first = client.post("/api/v1/practice-records", json=body)
-    second = client.post("/api/v1/practice-records", json=body)
-
-    assert first.status_code == 201
-    assert second.status_code == 201
-    # Both responses describe the same single record.
-    assert first.json()["id"] == "recap-fixed-id"
-    assert second.json()["id"] == "recap-fixed-id"
-
-    listed = client.get("/api/v1/practice-records").json()["items"]
-    assert [r["id"] for r in listed] == ["recap-fixed-id"]
-    assert listed[0]["session_id"] == "abc12345"
-
-
-def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, monkeypatch):
-    """The record_id field caps at 64 chars (the DTO contract): a 64-char id is
-    accepted, 65 is rejected — so a client can't smuggle an unbounded key."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    base = {
-        "duration_seconds": 10.0,
-        "percent_in_target": 50.0,
-        "target_low": 145.0,
-        "target_high": 175.0,
-    }
-
-    at_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 64})
-    assert at_cap.status_code == 201
-    assert at_cap.json()["id"] == "x" * 64
-
-    over_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 65})
-    assert over_cap.status_code == 422
-
-
 def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
     """An abandoned hold (recap never resolved) is DELETED by the sweep —
     erroring it would strand a WAV no API path can remove."""
@@ -5409,7 +4945,6 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
 def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypatch):
     """A transient DB error deleting one stale hold must be isolated: the sweep
     keeps going (and never bubbles a 500 out of the calling route)."""
-    import sqlite3
 
     now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
     _seed_job("held-boom", status="held", last_heartbeat=100.0)
@@ -5544,8 +5079,6 @@ def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, meth
 @pytest.mark.parametrize("filename", ["x.html", "x.svg"])
 @pytest.mark.parametrize("polyglot", [False, True])
 def test_upload_rejects_active_content_suffix(client, filename, polyglot):
-    import wave
-
     content = BytesIO()
     with wave.open(content, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
@@ -5580,15 +5113,11 @@ def test_undecoded_audio_is_download_only(client, status):
 @pytest.mark.parametrize("route", ["jobs", "sessions"])
 @pytest.mark.parametrize("suffix,media_type", [(".wav", "audio/wav"), (".mp3", "audio/mpeg")])
 def test_audio_range_preserves_inline_transport(client, tmp_path, route, suffix, media_type):
-    import parselmouth
-
     path = analysis_runtime._get_job_store().artifact_path("range-audio", "voice" + suffix)
     path.parent.mkdir(parents=True, exist_ok=True)
     sound = parselmouth.Sound(np.sin(np.arange(32000) * 2 * np.pi * 220 / 16000), 16000)
     sound.scale_peak(0.5)
     if suffix == ".mp3":
-        import shutil
-        import subprocess
 
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg is None:
@@ -5619,7 +5148,6 @@ def test_rerun_rejects_legacy_active_content(client):
 def test_local_take_rejects_active_content_suffix(client, tmp_path):
     path = tmp_path / "x.html"
     path.write_bytes(b"<html>content</html>")
-    from vocal_analyzer.web.errors import RaisedApiError
 
     with pytest.raises(RaisedApiError, match="Unsupported audio format"):
         analysis_runtime.submit_analysis_job_from_audio(path, filename=path.name, hold=True)
@@ -5676,8 +5204,6 @@ def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
 
 @pytest.mark.parametrize("coding", [True, False])
 def test_write_summary_uses_resolved_policy(client, coding):
-    from vocal_analyzer.summaries.interpreter import generate_summary
-
     client.put("/api/v1/config", json={"show_classification": coding})
     client.patch(
         "/api/v1/preferences", json={"target_overrides": {"pitch": {"low": 220, "high": 280}}}
@@ -5701,11 +5227,6 @@ def test_write_summary_uses_resolved_policy(client, coding):
 
 
 def test_config_settings_roundtrip_through_realtime_start(client):
-    from vocal_analyzer.web.realtime_api import (
-        _config_from_start_message,
-        _settings_from_start_message,
-    )
-
     client.put("/api/v1/config", json={"whisper_model": "medium"})
     settings = client.get("/api/v1/config").json()["analysis_settings"]
     assert settings["model"] == "medium"
@@ -5748,16 +5269,10 @@ def test_audio_range_errors_keep_security_headers(client, route, range_header, s
     [
         ("update_config", "ConfigUpdate", {}, "persist_config_update"),
         ("update_preferences", "PreferencesPatch", {}, "persist_preferences_patch"),
-        ("create_practice_record", "PracticeRecordCreate",
-         {"duration_seconds": 1, "exercise": "test"},
-         "append_practice_record"),
     ],
 )
 def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistence, monkeypatch):
-    import asyncio
-    import threading
 
-    from vocal_analyzer.web import api
 
     class WorkerReachedError(Exception):
         pass
@@ -5776,8 +5291,6 @@ def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistenc
 
 
 def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
-    from vocal_analyzer.models.profiles import get_profile
-
     result = _FakeAnalysisResult()._result
     result.harmonicity = HarmonicityResult(None)
     result.metric_evidence["harmonicity"] = MetricEvidence(
@@ -5817,9 +5330,6 @@ def test_stale_fallback_still_resolves_headline_method_versions(monkeypatch):
 
 @pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
 def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
-    import sqlite3
-    from types import SimpleNamespace
-
     job_id = "a" * 32
     _seed_job(job_id, status="done", result={"original": True})
     store = analysis_runtime._get_job_store()
@@ -5846,7 +5356,6 @@ def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatc
 
 
 def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
-    import uuid
     source = tmp_path / "source.wav"
     source.write_bytes(b"audio")
     original = analysis_runtime.shutil.copy2
@@ -5862,3 +5371,41 @@ def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
         source, filename="source.wav", hold=True
     )
     assert len(job_id) == 32
+
+
+def test_oversized_context_anchor_rejected_before_write(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+    context["target"]["anchor_hz"] = 10**400
+    response = client.post("/api/v1/practice-records", json={
+        "duration_seconds": 5, "context": context,
+    })
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+    assert "anchor_hz" in response.text
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("level", [True, "3", 0, 5])
+def test_practice_chant_level_requires_json_integer_one_to_four(client, level):
+    response = client.patch("/api/v1/preferences", json={
+        "surface_display": {"practice": {"chant_level": level}},
+    })
+    assert response.status_code == 422
+
+
+def test_practice_preferences_preserve_context_and_partial_surface_updates(client):
+    response = client.patch("/api/v1/preferences", json={
+        "target_overrides": {"pitch": {"step_context": "abc123"}},
+        "surface_display": {"practice": {"chant_level": 3, "tour_seen": True}},
+    })
+    assert response.status_code == 200
+    client.patch("/api/v1/preferences", json={
+        "surface_display": {"practice": {"feedback_mode": "blind"}},
+    })
+    prefs = client.get("/api/v1/preferences").json()
+    assert prefs["target_overrides"]["pitch"]["step_context"] == "abc123"
+    assert prefs["surface_display"]["practice"]["chant_level"] == 3
+    assert prefs["surface_display"]["practice"]["tour_seen"] is True
+    assert prefs["surface_display"]["practice"]["feedback_mode"] == "blind"

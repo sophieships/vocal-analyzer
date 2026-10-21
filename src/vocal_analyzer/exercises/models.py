@@ -19,9 +19,10 @@ from vocal_analyzer.exercises.parsing import (
     string,
 )
 from vocal_analyzer.exercises.segments import SegmentSequence
+from vocal_analyzer.exercises.targets import PitchAnchorSource
 
-EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v1"
-EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v2"
+EXERCISE_SCHEMA_VERSION: Final[str] = "exercise-definition-v2"
+EXERCISE_SCORE_SCHEMA_VERSION: Final[str] = "exercise-score-v3"
 EXERCISE_SUMMARY_SCHEMA_VERSION: Final[str] = "exercise-summary-v1"
 
 ExerciseKind: TypeAlias = Literal[
@@ -142,9 +143,10 @@ class ExerciseDefinition:
     # every pre-existing exercise stays a drill without a call-site change.
     stage_kind: StageKind = "drill"
     scoring_enabled: bool = True
+    tolerance_unit: ErrorUnit = "hz"
     sequences: tuple[SegmentSequence, ...] = ()
     syllable_points: tuple[ExerciseTargetPoint, ...] = ()
-    schema_version: Literal["exercise-definition-v1"] = "exercise-definition-v1"
+    schema_version: Literal["exercise-definition-v2"] = "exercise-definition-v2"
 
     def __post_init__(self) -> None:
         if self.schema_version != EXERCISE_SCHEMA_VERSION:
@@ -170,6 +172,8 @@ class ExerciseDefinition:
         if targets[-1].time_s > self.duration_s:
             raise ValueError("target times must not exceed duration_s")
         object.__setattr__(self, "targets", targets)
+        if self.tolerance_unit not in ("cents", "hz"):
+            raise ValueError("unsupported tolerance_unit")
         object.__setattr__(self, "sequences", tuple(self.sequences))
         object.__setattr__(self, "syllable_points", tuple(self.syllable_points))
         ids = [sequence.id for sequence in self.sequences]
@@ -202,6 +206,7 @@ class ExerciseDefinition:
             "cue": self.cue,
             "stage_kind": self.stage_kind,
             "scoring_enabled": self.scoring_enabled,
+            "tolerance_unit": self.tolerance_unit,
             "sequences": [sequence.to_dict() for sequence in self.sequences],
             "syllable_points": [point.to_dict() for point in self.syllable_points],
         }
@@ -220,6 +225,7 @@ class ExerciseDefinition:
             duration_s=finite("duration_s", data.get("duration_s")),
             tolerance=finite("tolerance", data.get("tolerance")),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
+            tolerance_unit=data.get("tolerance_unit", "hz"),
             sequences=tuple(
                 SegmentSequence.from_dict(row, path=f"sequences[{index}]")
                 for index, row in enumerate(array(data, "sequences"))
@@ -249,6 +255,8 @@ class ExerciseFrameScore:
     within_target: bool
     score: float
     reasons: tuple[ExerciseReasonCode, ...]
+    error_unit: ErrorUnit = "hz"
+    reason: str | None = None
     schema_version: str = EXERCISE_SCORE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -256,6 +264,8 @@ class ExerciseFrameScore:
             raise ValueError(f"schema_version must be {EXERCISE_SCORE_SCHEMA_VERSION!r}")
         if not self.exercise_id:
             raise ValueError("exercise_id must be non-empty")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise ValueError("reason must be a string or null")
         if self.metric not in VALID_EXERCISE_METRICS:
             raise ValueError("unsupported exercise metric")
         object.__setattr__(self, "timestamp_s", non_negative("timestamp_s", self.timestamp_s))
@@ -269,6 +279,8 @@ class ExerciseFrameScore:
         if self.error is not None:
             object.__setattr__(self, "error", finite("error", self.error))
         object.__setattr__(self, "within_target", boolean("within_target", self.within_target))
+        if self.error_unit not in ("cents", "hz"):
+            raise ValueError("unsupported error_unit")
         object.__setattr__(self, "score", probability("score", self.score))
         object.__setattr__(self, "reasons", _reason_tuple(self.reasons))
 
@@ -281,6 +293,8 @@ class ExerciseFrameScore:
             "target_value": self.target_value,
             "observed_value": self.observed_value,
             "error": self.error,
+            "error_unit": self.error_unit,
+            "reason": self.reason,
             "within_target": self.within_target,
             "score": self.score,
             "reasons": list(self.reasons),
@@ -302,6 +316,8 @@ class ExerciseFrameScore:
                 if data.get("observed_value") is not None
                 else None
             ),
+            error_unit=data.get("error_unit", "hz"),
+            reason=data.get("reason"),
             error=(finite("error", data["error"]) if data.get("error") is not None else None),
             within_target=boolean("within_target", data["within_target"]),
             score=finite("score", data["score"]),
@@ -318,6 +334,8 @@ class ExerciseSessionSummary:
     scored_frame_count: int
     adherence: float
     mean_abs_error: float | None
+    reason: str | None = None
+    pitch_anchor_source: PitchAnchorSource | None = None
     schema_version: str = EXERCISE_SUMMARY_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -325,6 +343,10 @@ class ExerciseSessionSummary:
             raise ValueError(f"schema_version must be {EXERCISE_SUMMARY_SCHEMA_VERSION!r}")
         if not self.exercise_id:
             raise ValueError("exercise_id must be non-empty")
+        if self.pitch_anchor_source not in (None, "default", "history", "saved", "assessment"):
+            raise ValueError("unsupported pitch_anchor_source")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise ValueError("reason must be a string or null")
         object.__setattr__(self, "frame_count", integer("frame_count", self.frame_count))
         object.__setattr__(
             self,
@@ -351,6 +373,8 @@ class ExerciseSessionSummary:
             "scored_frame_count": self.scored_frame_count,
             "adherence": self.adherence,
             "mean_abs_error": self.mean_abs_error,
+            "pitch_anchor_source": self.pitch_anchor_source,
+            "reason": self.reason,
         }
 
     @classmethod
@@ -358,6 +382,8 @@ class ExerciseSessionSummary:
         return cls(
             schema_version=string(data, "schema_version"),
             exercise_id=string(data, "exercise_id"),
+            reason=data.get("reason"),
+            pitch_anchor_source=data.get("pitch_anchor_source"),
             frame_count=integer("frame_count", data["frame_count"]),
             scored_frame_count=integer("scored_frame_count", data["scored_frame_count"]),
             adherence=finite("adherence", data["adherence"]),

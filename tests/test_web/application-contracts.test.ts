@@ -1,3 +1,4 @@
+import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -382,6 +383,14 @@ test('a preferences read that answers after a patch does not replace the patch E
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
 });
 
+for (const {name, fields} of invalidPracticeDetails) test(`practice contract rejects ${name}`, () => {
+  assert.throws(() => validate('PracticeRecordCreate', {duration_seconds: 5, ...fields}), ApplicationError);
+  assert.throws(() => validate('PracticeRecord', {...practiceRecord('invalid'), ...fields}), ApplicationError);
+});
+for (const level of [true, '3', 0, 5]) test(`chant level rejects ${JSON.stringify(level)}`, () => {
+  assert.throws(() => validate('PreferencesPatch', {surface_display: {practice: {chant_level: level}}}), ApplicationError);
+  assert.throws(() => validate('Preferences', {schema_version: 2, surface_display: {practice: {chant_level: level}}}), ApplicationError);
+});
 
 test('realtime contracts reject the malformed segments the Python worker rejects', () => {
   const exercise = defaults.exercises.feminine_reference.items[0];
@@ -407,7 +416,11 @@ test('take context is a standalone contract and rejects nested unknown fields', 
   const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
   assert.doesNotThrow(() => validate('TakeContext', context));
   context.feedback.extra = {start_s: NaN};
-  assert.throws(() => validate('TakeContext', context), ApplicationError);
+  for (const name of ['TakeContext', 'PracticeRecordCreate', 'PracticeRecord'] as const) {
+    const payload = name === 'TakeContext' ? context : name === 'PracticeRecordCreate'
+      ? {duration_seconds: 5, context} : {...practiceRecord('invalid'), context};
+    assert.throws(() => validate(name, payload), ApplicationError);
+  }
 });
 
 
@@ -432,5 +445,19 @@ test('take context requires an ISO timestamp with an offset', () => {
   }
   for (const started_at of ['2026-10-19T10:00:00Z', '2026-10-19T10:00:00.123+05:30']) {
     assert.doesNotThrow(() => validate('TakeContext', {...context, started_at}));
+  }
+});
+
+test('v1 exercise definitions fail each browser boundary before dispatch', () => {
+  const library = structuredClone(defaults.exercises.feminine_reference);
+  assert.doesNotThrow(() => validate('ExerciseLibrary', library));
+  library.items[0].schema_version = 'exercise-definition-v1' as never;
+  assert.throws(() => validate('ExerciseLibrary', library), ApplicationError);
+  for (const name of ['RealtimeStart', 'RealtimeConfig'] as const) {
+    const config = {schema_version: 'realtime-config-v1', sample_rate_hz: 48000,
+      exercise: library.items[0]};
+    assert.doesNotThrow(() => validate(name, {...config, exercise: {...config.exercise,
+      schema_version: 'exercise-definition-v2'}}));
+    assert.throws(() => validate(name, config), ApplicationError);
   }
 });

@@ -84,3 +84,7 @@ export async function storageUsage(requestPersistence = false): Promise<StorageU
     persistence: persistent ? 'persistent' : requestPersistence ? 'denied' : 'best-effort',
   };
 }
+
+export async function sha256(blob: Blob): Promise<string> {
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
+}

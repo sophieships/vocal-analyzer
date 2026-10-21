@@ -1,0 +1,144 @@
+"""Applying a preferences patch: merge it into the stored preferences and persist."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from vocal_analyzer.storage.atomic import locked_file, move_aside_unparseable, read_json_for_rewrite
+from vocal_analyzer.web import preferences
+from vocal_analyzer.web.preferences import (
+    SCHEMA_VERSION,
+    DisplayPrefs,
+    LayoutBlock,
+    Preferences,
+    PreferencesConflictError,
+    SurfaceDisplayPrefs,
+    TargetOverride,
+    preferences_etag,
+    preferences_from_dict,
+    save_preferences,
+)
+
+logger = logging.getLogger(__name__)
+
+
+SurfaceDisplayPatch = Mapping[str, SurfaceDisplayPrefs | Mapping[str, str | int | bool] | None]
+SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode", "chant_level", "tour_seen"})
+_DISPLAY_FIELDS = frozenset({"resonance_unit", "default_timeline_zoom"})
+
+
+def apply_patch(
+    current: Preferences,
+    *,
+    target_overrides: Mapping[str, TargetOverride | None] | None = None,
+    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
+    surface_display: SurfaceDisplayPatch | None = None,
+) -> Preferences:
+    """Return ``current`` with the provided fields merged in (pure function).
+
+    - ``target_overrides``: per-metric merge — a metric mapped to ``None``
+      clears that override; any other value sets/replaces it.
+    - ``layout``: per-surface replace — a provided surface replaces its blocks.
+    - ``display``: per-field merge when passed as a mapping; a full
+      ``DisplayPrefs`` replaces the entry wholesale.
+    - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
+      ``None`` clears its whole entry; a plain mapping sets only the fields it
+      names and keeps the surface's other stored fields (so a gender-coding
+      patch can never silently reset a saved feedback mode, or vice versa); a
+      full ``SurfaceDisplayPrefs`` replaces the entry wholesale.
+
+    Omitted arguments leave that section untouched, so a PATCH only needs to
+    send what changed.
+    """
+    new_overrides = dict(current.target_overrides)
+    if target_overrides is not None:
+        for metric, override in target_overrides.items():
+            if override is None:
+                new_overrides.pop(metric, None)
+            else:
+                new_overrides[metric] = override
+
+    new_layout = dict(current.layout)
+    if layout is not None:
+        for surface, blocks in layout.items():
+            new_layout[surface] = tuple(blocks)
+
+    new_display = current.display
+    if display is not None:
+        if isinstance(display, DisplayPrefs):
+            new_display = display
+        else:
+            unknown = set(display) - _DISPLAY_FIELDS
+            if unknown:
+                raise ValueError(f"Unknown display field(s): {', '.join(sorted(unknown))}.")
+            # The patch values are unchecked strings; __post_init__ validates them.
+            fields: dict[str, Any] = {**current.display.to_dict(), **dict(display)}
+            new_display = DisplayPrefs(**fields)
+
+    new_surface_display = dict(current.surface_display)
+    if surface_display is not None:
+        for surface, sd in surface_display.items():
+            if sd is None:
+                new_surface_display.pop(surface, None)
+            elif isinstance(sd, SurfaceDisplayPrefs):
+                new_surface_display[surface] = sd
+            else:
+                unknown = set(sd) - SURFACE_DISPLAY_FIELDS
+                if unknown:
+                    raise ValueError(
+                        f"Unknown surface_display field(s) for {surface!r}: "
+                        f"{', '.join(sorted(unknown))}."
+                    )
+                base = new_surface_display.get(surface, SurfaceDisplayPrefs())
+                merged: dict[str, Any] = {**base.to_dict(), **dict(sd)}
+                new_surface_display[surface] = SurfaceDisplayPrefs(**merged)
+
+    return Preferences(
+        schema_version=SCHEMA_VERSION,
+        target_overrides=new_overrides,
+        layout=new_layout,
+        display=new_display,
+        surface_display=new_surface_display,
+    )
+
+
+def persist_preferences_patch(
+    *,
+    target_overrides: Mapping[str, TargetOverride | None] | None = None,
+    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
+    display: DisplayPrefs | Mapping[str, str] | None = None,
+    surface_display: SurfaceDisplayPatch | None = None,
+    if_match: str | None = None,
+    path: Path | None = None,
+) -> Preferences:
+    """Lock-guarded read → merge → save of a partial preferences update.
+
+    With ``if_match``, the write happens only when the stored preferences still
+    have that entity tag (``preferences_etag``); otherwise it raises
+    ``PreferencesConflictError`` and leaves the file unchanged. The read is
+    strict: a read error propagates and leaves the file unchanged. An
+    unparseable file stays in place through a rejected patch and is moved aside
+    just before the defaults plus the patch replace it.
+    """
+    # Resolved through the module: tests redirect the path there.
+    prefs_path = path or preferences.get_preferences_path()
+    with locked_file(prefs_path):
+        stored, unparseable = read_json_for_rewrite(prefs_path, dict)
+        current = Preferences() if stored is None else preferences_from_dict(stored)
+        if if_match is not None and preferences_etag(current) != if_match:
+            raise PreferencesConflictError
+        updated = apply_patch(
+            current,
+            target_overrides=target_overrides,
+            layout=layout,
+            display=display,
+            surface_display=surface_display,
+        )
+        if unparseable:
+            move_aside_unparseable(prefs_path)
+        save_preferences(updated, prefs_path)
+        return updated

@@ -44,6 +44,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.frontend_bundle import BUNDLE_DIR as STATIC_DIR
 from vocal_analyzer.web.frontend_bundle import check_frontend_bundle, source_checkout_root
 from vocal_analyzer.web.jobs_api import jobs_router
+from vocal_analyzer.web.practice_api import practice_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
 from vocal_analyzer.web.security import (
@@ -279,6 +280,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     )
     app.include_router(router, prefix="/api/v1")
     app.include_router(jobs_router, prefix="/api/v1")
+    app.include_router(practice_router, prefix="/api/v1")
     app.include_router(sessions_router, prefix="/api/v1")
     app.include_router(synthesis_router, prefix="/api/v1")
     app.include_router(references_router, prefix="/api/v1")

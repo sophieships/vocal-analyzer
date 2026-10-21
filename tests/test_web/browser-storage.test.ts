@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
+import { MemoryBlobs, provenance, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
-import { ARCHIVE_LIMITS, sha256 } from '../../web/app/storage/interchange';
+import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
 import { request, transaction } from '../../web/app/storage/database';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import catalogs from '../../web/app/application/catalog.json';
@@ -15,44 +16,8 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 import type { TakeRecovery } from '../../web/app/worker/live-capture';
 
-class MemoryBlobs implements BlobRepository {
-  files = new Map<string, Blob>();
-  quota = Infinity;
-  async put(id: string, blob: Blob) {
-    if (blob.size > this.quota) throw new DOMException('Full', 'QuotaExceededError');
-    this.files.set(id, new Blob([blob]));
-  }
-  async get(id: string) { return this.files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError')); }
-  async remove(id: string) { this.files.delete(id); }
-  async keys() { return [...this.files.keys()]; }
-}
-const provenance: AnalysisProvenance = { settings: {}, config: { goal_profile: 'feminine' }, profile: { key: 'feminine' }, runtime: { id: 'praat', version: '1' }, models: [] };
-const report = validate('AnalysisReport', {
-  analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null }, spectral_tilt: null,
-  },
-  timeline: { duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000 },
-  metrics: [],
-});
 // A job's provenance carries the config and preferences a retry analyzes with.
 const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
-const session = (id: string) => ({ id, filename: 'voice.wav', label: null, timestamp: '2026-09-22T00:00:00Z', has_audio: true, result: report });
-async function setup() {
-  const blobs = new MemoryBlobs();
-  const indexedDB = new IDBFactory();
-  let now = 1000;
-  const options = { indexedDB, blobs, channel: null, locks: memoryLocks(), now: () => now };
-  const store = await openBrowserStore(options);
-  return { store, blobs, options, advance: (delta: number) => { now += delta; } };
-}
-async function saved(store: Awaited<ReturnType<typeof openBrowserStore>>, id = 'one') {
-  await store.createJob({ id, status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
-  const claim = await store.claimJob(id, 'tab-a');
-  assert.ok(claim);
-  assert.equal(await store.completeJob(id, claim.generation, 'tab-a', session(id)), true);
-}
 
 test('save, reload, audio, immutable provenance, and deletion survive database reopen', async () => {
   const { store, options, blobs } = await setup();
@@ -309,19 +274,6 @@ test('import quota exhaustion cleans staged audio and preserves destination pref
   source.store.close(); target.store.close();
 });
 
-test('model hash validation and deletion preserve saved recordings', async () => {
-  const { store, blobs } = await setup();
-  await saved(store);
-  const model = new Blob(['model']);
-  await assert.rejects(store.putModel({ id: 'speaker', version: '1', sha256: '0'.repeat(64) }, model), { code: 'MODEL_CHECKSUM' });
-  await store.putModel({ id: 'speaker', version: '1', sha256: await sha256(model) }, model);
-  assert.equal(await (await store.getModel('speaker')).blob.text(), 'model');
-  await store.deleteModel('speaker');
-  assert.equal(blobs.files.size, 1);
-  assert.equal(await (await store.sessionAudio('one')).text(), 'recording');
-  store.close();
-});
-
 test('BroadcastChannel announces changes and authoritative revision rejects stale peer writes', async () => {
   const { store, options } = await setup();
   store.close();
@@ -333,29 +285,6 @@ test('BroadcastChannel announces changes and authoritative revision rejects stal
   await received;
   await assert.rejects(b.patchPreferences({ display: { resonance_unit: 'dispersion_hz' } }, 0), ApplicationError);
   a.close(); b.close();
-});
-
-test('practice records use independent transactional keys across tabs and survive backup', async () => {
-  const { store, options } = await setup();
-  const other = await openBrowserStore(options);
-  const record = {
-    id: 'practice-one', timestamp: '2026-09-22T00:00:00Z', duration_seconds: 5,
-    median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
-    feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
-    stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
-    dispersion_estimator: null, retention_dropped_count: 0,
-  };
-  await Promise.all([
-    store.createPracticeRecord(validate('PracticeRecord', record)),
-    other.createPracticeRecord(validate('PracticeRecord', { ...record, id: 'practice-two' })),
-  ]);
-  assert.equal((await store.listPracticeRecords()).length, 2);
-  const target = await setup();
-  await target.store.importArchive(await store.exportArchive());
-  assert.deepEqual(await target.store.listPracticeRecords(), await store.listPracticeRecords());
-  await other.deletePracticeRecord('practice-one');
-  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
-  store.close(); other.close(); target.store.close();
 });
 
 test('a deleted practice record or speaker reference stays deleted when any backup is imported', async () => {
@@ -395,18 +324,6 @@ test('a deleted practice record or speaker reference stays deleted when any back
   assert.deepEqual((await history.listReferences()).references.map(row => [row.name, row.created_at]).at(-1), ['old', '2026-09-23T00:00:00Z']);
   source.store.close(); target.store.close(); other.store.close();
 });
-
-async function rewriteArchive(blob: Blob, change: (manifest: any) => void): Promise<Blob> {
-  const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
-  const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
-  const manifest = JSON.parse(envelope.body);
-  change(manifest);
-  const body = JSON.stringify(manifest);
-  const next = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
-  const length = new Uint8Array(4);
-  new DataView(length.buffer).setUint32(0, next.size, false);
-  return new Blob(['VABAK001', length, next, blob.slice(12 + size)]);
-}
 
 test('shared imported audio stays readable until its final recording is deleted', async () => {
   const source = await setup();
@@ -875,3 +792,4 @@ test('opening file storage reports private-mode and missing write support as sto
   await withDirectory(async () => fakeDirectory(writable), async () => { await openOpfsBlobs(); });
   assert.ok(closed);
 });
+

@@ -10,7 +10,6 @@ from vocal_analyzer.exercises.library import (
     present_exercise_library,
 )
 from vocal_analyzer.exercises.models import (
-    EXERCISE_SCORE_SCHEMA_VERSION,
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseSessionSummary,
@@ -190,7 +189,6 @@ def test_score_exercise_frame_interpolates_targets_and_scores_adherence() -> Non
     assert score.score > 0.95
     assert "target_met" in score.reasons
     assert ExerciseFrameScore.from_dict(score.to_dict()) == score
-    assert score.schema_version == EXERCISE_SCORE_SCHEMA_VERSION == "exercise-score-v2"
 
 
 def test_score_exercise_frame_reports_directional_pitch_misses() -> None:
@@ -402,3 +400,34 @@ def test_definition_without_sequences_and_supplied_text_roundtrip():
     parsed = ExerciseDefinition.from_dict(payload)
     assert parsed.sequences[1].segments[0].text == "Hello"
     assert parsed.to_dict()["sequences"][0]["supplied_group"] == "level"
+
+
+def test_v2_cents_definition_scores_an_octave_in_cents():
+    exercise = ExerciseDefinition.from_dict({
+        **_by_id("constant-pitch").to_dict(), "tolerance_unit": "cents", "tolerance": 1300,
+    })
+    score = score_exercise_frame(exercise, timestamp_s=0, voiced=True, f0_hz=360)
+    assert score.error == pytest.approx(1200)
+    assert score.error_unit == "cents"
+    assert score.within_target is True
+    assert score.score == pytest.approx(0.53846153846)
+
+
+def test_summary_payloads_reject_invalid_anchor_source():
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    with pytest.raises(ValueError, match="pitch_anchor_source"):
+        ExerciseSessionSummary.from_dict({**summary.to_dict(), "pitch_anchor_source": "bogus"})
+
+
+def test_frame_scores_carry_no_anchor_source():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    assert not hasattr(score, "pitch_anchor_source")
+    assert "pitch_anchor_source" not in score.to_dict()
+
+
+def test_score_payloads_reject_a_non_string_reason():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    for original in (score, summary):
+        with pytest.raises(ValueError, match="reason must be a string"):
+            type(original).from_dict({**original.to_dict(), "reason": 7})

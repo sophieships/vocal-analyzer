@@ -24,15 +24,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Literal, get_args
+from typing import Literal, get_args
 
 from platformdirs import user_config_dir
 
 from vocal_analyzer.storage.atomic import (
     atomic_write_text,
-    locked_file,
-    move_aside_unparseable,
-    read_json_for_rewrite,
 )
 from vocal_analyzer.storage.paths import config_dir_override
 
@@ -74,6 +71,7 @@ DEFAULT_GENDER_CODING: GenderCoding = "inherit"
 FeedbackMode = Literal["guide", "glance", "blind"]
 FEEDBACK_MODES: tuple[FeedbackMode, ...] = get_args(FeedbackMode)
 DEFAULT_FEEDBACK_MODE: FeedbackMode = "guide"
+CHANT_LEVEL_MIN, CHANT_LEVEL_MAX = 1, 4
 
 
 @dataclass(frozen=True)
@@ -90,8 +88,11 @@ class TargetOverride:
     low: float | None = None
     high: float | None = None
     anchor: float | None = None
+    step_context: str | None = None
 
     def __post_init__(self) -> None:
+        if self.step_context is not None and not isinstance(self.step_context, str):
+            raise ValueError("step_context must be a string or null")
         for name in ("low", "high", "anchor"):
             value = getattr(self, name)
             if value is None:
@@ -107,12 +108,15 @@ class TargetOverride:
                 f"TargetOverride requires low < high, got low={self.low}, high={self.high}."
             )
 
-    def to_dict(self) -> dict[str, float]:
-        return {
+    def to_dict(self) -> dict[str, float | str]:
+        values: dict[str, float | str] = {
             name: float(value)
             for name in ("low", "high", "anchor")
             if (value := getattr(self, name)) is not None
         }
+        if self.step_context is not None:
+            values["step_context"] = self.step_context
+        return values
 
 
 @dataclass(frozen=True)
@@ -179,20 +183,34 @@ class SurfaceDisplayPrefs:
 
     gender_coding: GenderCoding = DEFAULT_GENDER_CODING
     feedback_mode: FeedbackMode = DEFAULT_FEEDBACK_MODE
+    chant_level: int = 1
+    tour_seen: bool = False
 
     def __post_init__(self) -> None:
         if self.gender_coding not in GENDER_CODING_MODES:
             raise ValueError(
-                f"gender_coding must be one of {GENDER_CODING_MODES}, "
-                f"got {self.gender_coding!r}."
+                f"gender_coding must be one of {GENDER_CODING_MODES}, got {self.gender_coding!r}."
             )
         if self.feedback_mode not in FEEDBACK_MODES:
             raise ValueError(
                 f"feedback_mode must be one of {FEEDBACK_MODES}, got {self.feedback_mode!r}."
             )
 
-    def to_dict(self) -> dict[str, str]:
-        return {"gender_coding": self.gender_coding, "feedback_mode": self.feedback_mode}
+        if (
+            type(self.chant_level) is not int
+            or not CHANT_LEVEL_MIN <= self.chant_level <= CHANT_LEVEL_MAX
+        ):
+            raise ValueError("chant_level must be an integer between 1 and 4")
+        if not isinstance(self.tour_seen, bool):
+            raise ValueError("tour_seen must be a boolean")
+
+    def to_dict(self) -> dict[str, str | int | bool]:
+        return {
+            "gender_coding": self.gender_coding,
+            "feedback_mode": self.feedback_mode,
+            "chant_level": self.chant_level,
+            "tour_seen": self.tour_seen,
+        }
 
 
 @dataclass(frozen=True)
@@ -270,6 +288,7 @@ def _parse_target_overrides(raw: object) -> dict[str, TargetOverride]:
                 low=payload.get("low"),
                 high=payload.get("high"),
                 anchor=payload.get("anchor"),
+                step_context=payload.get("step_context"),
             )
         except (ValueError, TypeError) as exc:
             logger.warning("Ignoring invalid target override for %r (%s).", metric, exc)
@@ -329,8 +348,19 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
                 "Ignoring invalid feedback_mode %r for surface %r.", feedback_mode, surface
             )
             feedback_mode = DEFAULT_FEEDBACK_MODE
+        chant_level = payload.get("chant_level", 1)
+        if type(chant_level) is not int or not CHANT_LEVEL_MIN <= chant_level <= CHANT_LEVEL_MAX:
+            logger.warning("Ignoring invalid chant_level %r for surface %r.", chant_level, surface)
+            chant_level = 1
+        tour_seen = payload.get("tour_seen", False)
+        if not isinstance(tour_seen, bool):
+            logger.warning("Ignoring invalid tour_seen %r for surface %r.", tour_seen, surface)
+            tour_seen = False
         parsed[surface] = SurfaceDisplayPrefs(
-            gender_coding=gender_coding, feedback_mode=feedback_mode
+            gender_coding=gender_coding,
+            feedback_mode=feedback_mode,
+            chant_level=chant_level,
+            tour_seen=tour_seen,
         )
     return parsed
 
@@ -445,123 +475,6 @@ def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
 
 
 # The SurfaceDisplayPrefs fields a per-field surface_display patch may name.
-_SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode"})
-_DISPLAY_FIELDS = frozenset({"resonance_unit", "default_timeline_zoom"})
-
-
-def apply_patch(
-    current: Preferences,
-    *,
-    target_overrides: Mapping[str, TargetOverride | None] | None = None,
-    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | Mapping[str, str] | None = None,
-    surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
-) -> Preferences:
-    """Return ``current`` with the provided fields merged in (pure function).
-
-    - ``target_overrides``: per-metric merge — a metric mapped to ``None``
-      clears that override; any other value sets/replaces it.
-    - ``layout``: per-surface replace — a provided surface replaces its blocks.
-    - ``display``: per-field merge when passed as a mapping; a full
-      ``DisplayPrefs`` replaces the entry wholesale.
-    - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
-      ``None`` clears its whole entry; a plain mapping sets only the fields it
-      names and keeps the surface's other stored fields (so a gender-coding
-      patch can never silently reset a saved feedback mode, or vice versa); a
-      full ``SurfaceDisplayPrefs`` replaces the entry wholesale.
-
-    Omitted arguments leave that section untouched, so a PATCH only needs to
-    send what changed.
-    """
-    new_overrides = dict(current.target_overrides)
-    if target_overrides is not None:
-        for metric, override in target_overrides.items():
-            if override is None:
-                new_overrides.pop(metric, None)
-            else:
-                new_overrides[metric] = override
-
-    new_layout = dict(current.layout)
-    if layout is not None:
-        for surface, blocks in layout.items():
-            new_layout[surface] = tuple(blocks)
-
-    new_display = current.display
-    if display is not None:
-        if isinstance(display, DisplayPrefs):
-            new_display = display
-        else:
-            unknown = set(display) - _DISPLAY_FIELDS
-            if unknown:
-                raise ValueError(
-                    f"Unknown display field(s): {', '.join(sorted(unknown))}."
-                )
-            # The patch values are unchecked strings; __post_init__ validates them.
-            fields: dict[str, Any] = {**current.display.to_dict(), **dict(display)}
-            new_display = DisplayPrefs(**fields)
-
-    new_surface_display = dict(current.surface_display)
-    if surface_display is not None:
-        for surface, sd in surface_display.items():
-            if sd is None:
-                new_surface_display.pop(surface, None)
-            elif isinstance(sd, SurfaceDisplayPrefs):
-                new_surface_display[surface] = sd
-            else:
-                unknown = set(sd) - _SURFACE_DISPLAY_FIELDS
-                if unknown:
-                    raise ValueError(
-                        f"Unknown surface_display field(s) for {surface!r}: "
-                        f"{', '.join(sorted(unknown))}."
-                    )
-                base = new_surface_display.get(surface, SurfaceDisplayPrefs())
-                merged: dict[str, Any] = {**base.to_dict(), **dict(sd)}
-                new_surface_display[surface] = SurfaceDisplayPrefs(**merged)
-
-    return Preferences(
-        schema_version=SCHEMA_VERSION,
-        target_overrides=new_overrides,
-        layout=new_layout,
-        display=new_display,
-        surface_display=new_surface_display,
-    )
-
-
-def persist_preferences_patch(
-    *,
-    target_overrides: Mapping[str, TargetOverride | None] | None = None,
-    layout: Mapping[str, tuple[LayoutBlock, ...]] | None = None,
-    display: DisplayPrefs | Mapping[str, str] | None = None,
-    surface_display: Mapping[str, SurfaceDisplayPrefs | Mapping[str, str] | None] | None = None,
-    if_match: str | None = None,
-    path: Path | None = None,
-) -> Preferences:
-    """Lock-guarded read → merge → save of a partial preferences update.
-
-    With ``if_match``, the write happens only when the stored preferences still
-    have that entity tag (``preferences_etag``); otherwise it raises
-    ``PreferencesConflictError`` and leaves the file unchanged. The read is
-    strict: a read error propagates and leaves the file unchanged. An
-    unparseable file stays in place through a rejected patch and is moved aside
-    just before the defaults plus the patch replace it.
-    """
-    prefs_path = path or get_preferences_path()
-    with locked_file(prefs_path):
-        stored, unparseable = read_json_for_rewrite(prefs_path, dict)
-        current = Preferences() if stored is None else preferences_from_dict(stored)
-        if if_match is not None and preferences_etag(current) != if_match:
-            raise PreferencesConflictError
-        updated = apply_patch(
-            current,
-            target_overrides=target_overrides,
-            layout=layout,
-            display=display,
-            surface_display=surface_display,
-        )
-        if unparseable:
-            move_aside_unparseable(prefs_path)
-        save_preferences(updated, prefs_path)
-        return updated
 
 
 __all__ = [
@@ -571,10 +484,8 @@ __all__ = [
     "PreferencesConflictError",
     "SurfaceDisplayPrefs",
     "TargetOverride",
-    "apply_patch",
     "get_preferences_path",
     "load_preferences",
-    "persist_preferences_patch",
     "preferences_etag",
     "preferences_from_dict",
     "save_preferences",

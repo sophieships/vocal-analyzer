@@ -9,6 +9,20 @@ from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.app import create_app
 
 
+def test_realtime_start_rejects_stale_definition_contract():
+    with TestClient(create_app()) as client:
+        exercise = client.get("/api/v1/exercises").json()["items"][0]
+        exercise["schema_version"] = "exercise-definition-v1"
+        with client.websocket_connect("/api/v1/realtime/ws") as websocket:
+            websocket.send_json({"type": "start", "config": {
+                **RealtimeConfig().to_dict(), "exercise": exercise,
+            }})
+            error = websocket.receive_json()
+            assert error["type"] == "error"
+            assert error["error"]["code"] == "validation_failed"
+            assert "schema_version must be 'exercise-definition-v2'" in error["error"]["message"]
+
+
 @pytest.mark.parametrize(("sequence", "field"), [
     ({"segments": [{}]}, "id"),
     ({"segments": [{"id": "a", "extra": 1}]}, "extra"),

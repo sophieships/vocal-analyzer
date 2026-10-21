@@ -12,6 +12,7 @@ from vocal_analyzer.exercises.library import (
     SessionStage,
 )
 from vocal_analyzer.exercises.models import (
+    ErrorUnit,
     ExerciseDefinition,
     ExerciseKind,
     ExerciseMetric,
@@ -26,7 +27,7 @@ from vocal_analyzer.exercises.segments import (
     SequenceEnd,
     SequenceStart,
 )
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, PitchAnchorSource
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -36,6 +37,7 @@ class ExerciseTargetProfileView(BaseDTO):
     pitch_high_hz: float
     resonance_anchor_hz: float
     history_count: int
+    pitch_anchor_source: PitchAnchorSource = "default"
 
     @classmethod
     def from_domain(cls, profile: ExerciseTargetProfile) -> ExerciseTargetProfileView:
@@ -45,6 +47,7 @@ class ExerciseTargetProfileView(BaseDTO):
             pitch_high_hz=profile.pitch_high_hz,
             resonance_anchor_hz=profile.resonance_anchor_hz,
             history_count=profile.history_count,
+            pitch_anchor_source=profile.pitch_anchor_source,
         )
 
 
@@ -89,7 +92,7 @@ class SegmentSequenceView(BaseDTO):
 
 class ExerciseDefinitionView(BaseDTO):
     model_config = ConfigDict(allow_inf_nan=False)
-    schema_version: Literal["exercise-definition-v1"]
+    schema_version: Literal["exercise-definition-v2"]
     id: str
     title: str
     scoring_enabled: bool = True
@@ -97,6 +100,7 @@ class ExerciseDefinitionView(BaseDTO):
     metric: ExerciseMetric
     duration_s: float
     tolerance: float
+    tolerance_unit: ErrorUnit = "hz"
     sequences: tuple[SegmentSequenceView, ...] = ()
     syllable_points: tuple[ExerciseTargetPointView, ...] = ()
     targets: tuple[ExerciseTargetPointView, ...]

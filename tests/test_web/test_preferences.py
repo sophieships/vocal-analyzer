@@ -15,12 +15,11 @@ from vocal_analyzer.web.preferences import (
     PreferencesConflictError,
     SurfaceDisplayPrefs,
     TargetOverride,
-    apply_patch,
     load_preferences,
-    persist_preferences_patch,
     preferences_from_dict,
     save_preferences,
 )
+from vocal_analyzer.web.preferences_patch import apply_patch, persist_preferences_patch
 
 
 def test_surface_display_rejects_unknown_mode() -> None:

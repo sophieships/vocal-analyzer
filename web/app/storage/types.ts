@@ -116,3 +116,21 @@ export function validateProvenance(value: unknown): AnalysisProvenance {
   return structuredClone(p);
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
+
+export function normalizePracticeRecord(value: unknown): Contracts['PracticeRecord'] {
+  let record: Contracts['PracticeRecord'] = {
+    error_unit: null, median_offset: null, offset_iqr: null, scored_seconds: null,
+    segment_scores: null, phrase_text: null, chain_vowel: null, chain_index: null,
+    chain_step: null, context: null,
+    ...validate('PracticeRecord', {...value as Record<string, unknown>, context: null, segment_scores: null}),
+  };
+  for (const field of ['context', 'segment_scores'] as const) {
+    try {
+      record = validate('PracticeRecord', {...record, [field]: (value as Record<string, unknown>)[field] ?? null});
+    } catch (error) {
+      if (!(error instanceof ApplicationError) || error.code !== 'CONTRACT_INVALID') throw error;
+      console.warn(`Practice record ${record.id}: ${field} could not be read and shows as empty.`);
+    }
+  }
+  return record;
+}

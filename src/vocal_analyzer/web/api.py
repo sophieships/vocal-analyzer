@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
-from starlette.responses import Response
 
 from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
@@ -21,7 +19,6 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
-from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status_catalog,
@@ -31,29 +28,15 @@ from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
-from vocal_analyzer.web.dto.practice import (
-    PracticeRecordCreate,
-    PracticeRecordList,
-    PracticeRecordView,
-)
 from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.profile import ProfilesView, ProfileView, TargetBandView
 from vocal_analyzer.web.errors import (
     CODE_CONFIG_VALIDATION,
-    CODE_PRACTICE_DELETE_FAILED,
-    CODE_PRACTICE_RECORD_NOT_FOUND,
-    CODE_PRACTICE_SAVE_FAILED,
     CODE_PREFERENCES_CONFLICT,
     CODE_PREFERENCES_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
-    CODE_VALIDATION_FAILED,
     ApiError,
     RaisedApiError,
-)
-from vocal_analyzer.web.practice_records import (
-    append_practice_record,
-    delete_practice_record,
-    load_practice_records,
 )
 from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
@@ -61,9 +44,9 @@ from vocal_analyzer.web.preferences import (
     PreferencesConflictError,
     TargetOverride,
     load_preferences,
-    persist_preferences_patch,
     preferences_etag,
 )
+from vocal_analyzer.web.preferences_patch import SURFACE_DISPLAY_FIELDS, persist_preferences_patch
 from vocal_analyzer.web.ui_catalog import build_ui_catalog, validate_layout
 
 router = APIRouter()
@@ -271,7 +254,9 @@ async def update_preferences(
                 metric: (
                     None
                     if dto is None
-                    else TargetOverride(low=dto.low, high=dto.high, anchor=dto.anchor)
+                    else TargetOverride(
+                        low=dto.low, high=dto.high, anchor=dto.anchor, step_context=dto.step_context
+                    )
                 )
                 for metric, dto in patch.target_overrides.items()
             }
@@ -311,7 +296,7 @@ async def update_preferences(
                 if field in patch.display.model_fields_set
             }
 
-        surface_display: dict[str, dict[str, str] | None] | None = None
+        surface_display: dict[str, dict[str, str | int | bool] | None] | None = None
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
@@ -334,7 +319,7 @@ async def update_preferences(
                     if dto is None
                     else {
                         field: getattr(dto, field)
-                        for field in ("gender_coding", "feedback_mode")
+                        for field in SURFACE_DISPLAY_FIELDS
                         if field in dto.model_fields_set
                     }
                 )
@@ -375,104 +360,6 @@ async def update_preferences(
             ),
         ) from exc
     return JSONResponse(updated.to_dict(), headers={"ETag": preferences_etag(updated)})
-
-
-@router.get("/practice-records", response_model=PracticeRecordList)
-async def list_practice_records() -> PracticeRecordList:
-    """List lightweight practice records (newest first) for Home's progress.
-
-    Reads and parses the practice-records file, so the blocking work runs in a
-    worker thread to keep the event loop free (same rationale as list_sessions).
-    """
-    return await asyncio.to_thread(_list_practice_records_sync)
-
-
-def _list_practice_records_sync() -> PracticeRecordList:
-    """Synchronous body of ``list_practice_records`` (runs off the event loop)."""
-    return PracticeRecordList(
-        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records())
-    )
-
-
-@router.post("/practice-records", response_model=PracticeRecordView, status_code=201)
-async def create_practice_record(record: PracticeRecordCreate) -> PracticeRecordView:
-    """Persist a lightweight practice-session summary (server stamps the time).
-
-    Kept separate from analysis sessions so it stays out of the continuity
-    baseline / benchmarks (decision #10).
-    """
-    try:
-        saved = await asyncio.to_thread(
-            append_practice_record,
-            duration_seconds=record.duration_seconds,
-            percent_in_target=record.percent_in_target,
-            exercise=record.exercise,
-            exercise_id=record.exercise_id,
-            exercise_adherence=record.exercise_adherence,
-            dispersion_estimator=(
-                None if record.median_dispersion_hz is None else LIVE_RESONANCE_ESTIMATOR
-            ),
-            median_pitch_hz=record.median_pitch_hz,
-            median_dispersion_hz=record.median_dispersion_hz,
-            target_low=record.target_low,
-            target_high=record.target_high,
-            session_id=record.session_id,
-            self_rating=record.self_rating,
-            feedback_mode=record.feedback_mode,
-            stage_kind=record.stage_kind,
-            plan_id=record.plan_id,
-            timestamp=datetime.now(UTC).isoformat(),
-            record_id=record.record_id,
-        )
-    except ValueError as exc:
-        # Defense in depth: the DTO validates the band before we reach here, but
-        # PracticeRecord.__post_init__ enforces the same invariant — keep the two
-        # validators from silently diverging into an opaque, miscoded 500.
-        raise RaisedApiError(
-            ApiError(code=CODE_VALIDATION_FAILED, message=str(exc), status=422),
-        ) from exc
-    except OSError as exc:
-        logger.error("Failed to persist practice record: %s", exc)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_PRACTICE_SAVE_FAILED,
-                message="Could not save the practice record.",
-                status=500,
-            ),
-        ) from exc
-    return PracticeRecordView.from_domain(saved)
-
-
-@router.delete("/practice-records/{record_id}", status_code=204)
-async def delete_practice_record_endpoint(record_id: str) -> Response:
-    """Remove one practice record from the log.
-
-    Deletes only the lightweight record; a linked full-analysis session is a
-    separate resource the client deletes via DELETE /sessions/{id} (Home's
-    delete does both when the row is linked).
-    """
-    try:
-        removed = delete_practice_record(record_id)
-    except OSError as exc:
-        # Same contract as the POST sibling: disk trouble is a structured,
-        # logged 500 — not a bare framework traceback.
-        logger.error("Failed to delete practice record %s: %s", record_id, exc)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_PRACTICE_DELETE_FAILED,
-                message="Could not delete the practice record.",
-                status=500,
-            ),
-        ) from exc
-    if not removed:
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_PRACTICE_RECORD_NOT_FOUND,
-                message="Practice record not found",
-                status=404,
-            ),
-        )
-    return Response(status_code=204)
 
 
 @router.get("/ui/catalog")

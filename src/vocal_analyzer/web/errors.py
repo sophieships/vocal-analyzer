@@ -17,6 +17,7 @@ The ``error`` field duplicates ``message`` for clients that read
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -63,14 +64,25 @@ def scrub_pydantic_errors(
     """
     out: list[dict[str, Any]] = []
     for err in errors:
-        scrubbed: dict[str, Any] = {k: v for k, v in err.items() if k != "ctx"}
+        scrubbed: dict[str, Any] = {k: _json_safe(v) for k, v in err.items() if k != "ctx"}
         ctx = err.get("ctx")
         if isinstance(ctx, dict):
             scrubbed["ctx"] = {
-                k: str(v) if isinstance(v, BaseException) else v for k, v in ctx.items()
+                k: str(v) if isinstance(v, BaseException) else _json_safe(v) for k, v in ctx.items()
             }
         out.append(scrubbed)
     return out
+
+
+def _json_safe(value: Any) -> Any:
+    """Replace non-finite error inputs with text, including nested inputs."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, Mapping):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_safe(v) for v in value]
+    return value
 
 
 class ApiErrorEnvelope(BaseModel):
@@ -152,6 +164,7 @@ CODE_EMBEDDING_MODEL_MISMATCH = "embedding_model_mismatch"
 CODE_CONFIG_VALIDATION = "config_validation"
 CODE_PREFERENCES_VALIDATION = "preferences_validation"
 CODE_PREFERENCES_CONFLICT = "preferences_conflict"
+CODE_PRACTICE_RECORD_CONFLICT = "practice_record_conflict"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
 CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"
