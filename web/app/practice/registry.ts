@@ -1,5 +1,5 @@
 import type { Contracts } from '../application/contracts';
-import type { Exercise, Gauge, GaugeDefinition, PracticeState, Recap } from '../practice';
+import type { Exercise, Gauge, GaugeDefinition, PracticeState, Recap } from './types';
 import type { Preferences } from '../prefs';
 
 export interface PracticeSlots {
