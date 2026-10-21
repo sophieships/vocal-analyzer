@@ -216,7 +216,7 @@ class ExerciseDefinition:
             kind=string(data, "kind"),  # type: ignore[arg-type]
             metric=string(data, "metric"),  # type: ignore[arg-type]
             duration_s=finite("duration_s", data.get("duration_s")),
-            tolerance=finite("tolerance", data["tolerance"]),
+            tolerance=finite("tolerance", data.get("tolerance")),
             targets=tuple(ExerciseTargetPoint.from_dict(row) for row in raw_targets),
             sequences=tuple(
                 SegmentSequence.from_dict(row, path=f"sequences[{index}]")
