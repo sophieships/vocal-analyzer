@@ -321,6 +321,13 @@ def append_practice_record(
     with an existing analysis for the same take while holding the record write lock.
     """
     records_path = path or get_practice_path()
+    # A take context names the record it belongs to, so it supplies a missing id.
+    if context is not None:
+        if record_id and record_id != context.record_id:
+            raise ValueError(
+                f"record_id {record_id} does not match context.record_id {context.record_id}"
+            )
+        record_id = context.record_id
     record = PracticeRecord(
         id=record_id or uuid.uuid4().hex[:12],
         timestamp=timestamp,

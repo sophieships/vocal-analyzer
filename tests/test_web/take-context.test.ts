@@ -62,3 +62,14 @@ test('a retry carrying a different take under the stored id is refused even with
   assert.equal(rows.length, 1);
   assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
 });
+
+test('a practice record whose context names another record is refused; one without an id takes the context id', async t => {
+  const {store, app} = await storage(t);
+  await assert.rejects(app.createPracticeRecord({...practiceRecord(context(), 3), record_id: 'body-says-this'}),
+    {code: 'CONTRACT_INVALID', status: 422});
+  assert.deepEqual(await store.listPracticeRecords(), []);
+  const {record_id: _, ...unnamed} = practiceRecord(context(), 3);
+  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
+  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
+  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['frozen-take']);
+});

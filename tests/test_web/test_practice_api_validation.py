@@ -129,3 +129,18 @@ def test_nested_nonfinite_context_and_segment_scores_have_json_safe_errors(clien
         }), headers={"content-type": "application/json"})
         assert response.status_code == 422
         json.dumps(response.json(), allow_nan=False)
+
+
+def test_practice_record_refuses_a_context_for_another_record(client, tmp_path, monkeypatch):
+    """A take context names the record it belongs to; a body that saves it under another id
+    is refused before anything is written."""
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+    response = client.post(
+        "/api/v1/practice-records",
+        json={"duration_seconds": 5, "record_id": "body-says-this", "context": context},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+    assert not path.exists()

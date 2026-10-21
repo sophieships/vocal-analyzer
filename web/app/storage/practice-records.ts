@@ -33,6 +33,10 @@ function conflict(id: string): ApplicationError {
 export async function createPracticeRecord(store: BrowserStore, record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
   validateJson(record);
   record = structuredClone(normalizePracticeRecord(validate('PracticeRecord', record)));
+  // A take context names the practice record it belongs to.
+  if (record.context && record.context.record_id !== record.id) {
+    throw new ApplicationError('CONTRACT_INVALID', `Practice record ${record.id} carries the take context of ${record.context.record_id}.`, 422);
+  }
   const key = RECORD_KEY_PREFIX.PracticeRecord + record.id;
   const saved = await transaction(store.database, ['settings', 'jobs', 'sessions'], 'readwrite', async tx => {
     const settings = tx.objectStore('settings');

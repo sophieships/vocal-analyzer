@@ -342,6 +342,27 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
         assert row["context"]["supplied"]["text_ids"] is None
 
 
+def test_practice_record_without_an_id_is_stored_under_its_context_record_id(
+    client, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+    )
+    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+    created = client.post(
+        "/api/v1/practice-records", json={"duration_seconds": 5, "context": context}
+    )
+    assert created.status_code == 201
+    assert created.json()["id"] == "frozen-take"
+    retry = client.post(
+        "/api/v1/practice-records", json={"duration_seconds": 5, "context": context}
+    )
+    assert retry.status_code == 200
+    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
+        "frozen-take"
+    ]
+
+
 @pytest.mark.parametrize("unit", ["hz", "cents"])
 def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypatch, unit):
     path = tmp_path / "practice.json"
