@@ -33,6 +33,8 @@ export interface RecapDecisionHost {
 export function createRecapDecision(host: RecapDecisionHost) {
   const { state, ui, setStatus } = host;
   let deciding = false;
+  // The practice log already holds this take: a Save answered 409 and the record list has it.
+  let alreadySaved = false;
 
   // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
   // OR explicitly asks to see them — the ear leads, and it is never forced.
@@ -60,7 +62,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   // Ear-first rating: record the 1–5 self-rating, light the dots up to it, and
-  // reveal the numbers. Ignored once the take has been saved (buttons gone).
+  // reveal the numbers. The dots are disabled from the first Save attempt: the
+  // rating is part of the take's identity, so a retry must send the same body.
   function rateTake(n: number) {
     state.selfRating = n;
     const writer = host.writer();
@@ -76,16 +79,26 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   // Reset the rating gate for a fresh recap: clear the rating, re-blur the
-  // numbers, and dim every dot.
+  // numbers, and dim and enable every dot.
   function resetRatingGate() {
     state.selfRating = null;
+    alreadySaved = false;
     if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
-    (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); });
+    (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); dot.disabled = false; });
   }
 
   function lockRecapDecision(locked: boolean) {
     deciding = locked;
-    ui.saveBtn.disabled = ui.discardBtn.disabled = ui.tryAgainBtn.disabled = locked;
+    ui.discardBtn.disabled = ui.tryAgainBtn.disabled = locked;
+    ui.saveBtn.disabled = locked || alreadySaved;
+  }
+
+  // A 409 means the store holds a different body under this take's record id. When the record
+  // list has that id, the take is saved and only its recap is left to clear.
+  async function storedElsewhere(err: unknown, recordId: string) {
+    if (!(err instanceof ApplicationError && err.status === 409)) return false;
+    try { return (await application.listPracticeRecords()).items.some(record => record.id === recordId); }
+    catch (error) { console.warn("Practice records could not be listed after a 409", error); return false; }
   }
 
   // Discard keeps the active rung: the user discards a take to do it again.
@@ -112,6 +125,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     if (deciding || !state.lastSummary) return;
     var s = state.lastSummary;
     lockRecapDecision(true);
+    ui.ratingDots.forEach(dot => { dot.disabled = true; });
     ui.saveError.style.display = "none";
     (async () => {
       const log = await practiceTakeLog();
@@ -137,8 +151,14 @@ export function createRecapDecision(host: RecapDecisionHost) {
       host.advanceStage(); // move the ladder to the next rung after a saved take
       host.loadPracticeRecords(); // keep the recap delta fresh for the next take
       ui.savedNote.style.display = "";
-    }).catch(function (err: unknown) {
+    }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
+      if (await storedElsewhere(err, s.recordId)) {
+        alreadySaved = true;
+        ui.saveError.textContent = "Already saved — this take is in your practice log.";
+        ui.saveError.style.display = "";
+        return;
+      }
       // An auth refusal (401/403) is fixable — point at the key field instead
       // of blaming the session content. Other 4xx will fail identically
       // forever — don't tell the user to retry a request the server refused.

@@ -105,6 +105,7 @@ test('recap owns the take until release; discard deletes linked audio before rem
   let fail = true; const deletes: string[] = [];
   const recovery = createTakeRecovery(log, async () => { throw new Error('unused'); }, {
     async hasAnalysis() { throw new Error('unused'); }, async submitHeldJob() { throw new Error('unused'); }, async createPracticeRecord() { throw new Error('unused'); },
+    async listPracticeRecords() { return {items: []}; },
     async deleteSession(id) { deletes.push(id); if (fail) throw new Error('delete offline'); await app.deleteSession(id); },
   });
   assert.equal((await recovery.list()).length, 0);
@@ -148,6 +149,7 @@ test('owned discard uses the recap job and accepts an already deleted job', asyn
   const deleted: string[] = [];
   const recovery = createTakeRecovery(log, async () => { throw new Error('unused'); }, {
     async hasAnalysis() { throw new Error('unused'); }, async submitHeldJob() { throw new Error('unused'); }, async createPracticeRecord() { throw new Error('unused'); },
+    async listPracticeRecords() { return {items: []}; },
     async deleteSession(id) { deleted.push(id); throw new ApplicationError('NOT_FOUND', 'gone', 404); },
   });
   await recovery.discardOwned(writer, 'recap-job');

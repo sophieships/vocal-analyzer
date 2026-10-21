@@ -268,7 +268,7 @@ export interface TakeRecovery {
 interface RecoveredSave { job_id: string; practice?: Contracts['PracticeRecord'] }
 
 export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update'>,
-  finalize: BrowserLiveOptions['finalize'], application?: Pick<ApplicationOperations, 'createPracticeRecord' | 'submitHeldJob' | 'deleteSession' | 'hasAnalysis'>): TakeRecovery {
+  finalize: BrowserLiveOptions['finalize'], application?: Pick<ApplicationOperations, 'createPracticeRecord' | 'listPracticeRecords' | 'submitHeldJob' | 'deleteSession' | 'hasAnalysis'>): TakeRecovery {
   async function recording(id: string) {
     const { record, chunks } = await takes.read(id);
     if (!record) return { record, file: new File(chunks, `unsaved-take-${id}.pcm`, { type: 'application/octet-stream' }) };
@@ -306,8 +306,12 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
     const jobId = record?.jobId ?? knownJobId;
     if (jobId) {
       if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Discard requires analysis storage.');
-      try { await application.deleteSession(jobId); }
-      catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
+      // A practice record that links this analysis keeps it: the take was saved.
+      const linked = record?.context && (await application.listPracticeRecords()).items.some(saved => saved.session_id === jobId);
+      if (!linked) {
+        try { await application.deleteSession(jobId); }
+        catch (error) { if (!(error instanceof ApplicationError && error.status === 404)) throw error; }
+      }
     }
     await remove();
   }

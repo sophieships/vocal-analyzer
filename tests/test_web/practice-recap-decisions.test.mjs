@@ -75,3 +75,57 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   assert.equal(c.hooks.state.lastSummary.feedbackMode, 'blind');
   await c.click(c.hooks.ui.discardBtn);
 });
+
+// Decision 2: a create with a stored record_id and a different body is refused with 409.
+function conflictingStore(c, { loseFirstResponse = false } = {}) {
+  const stored = new Map();
+  const take = ({ session_id, id, ...rest }) => JSON.stringify(rest);
+  c.M.application.createPracticeRecord = async body => {
+    c.creates.push(JSON.parse(JSON.stringify(body)));
+    const prev = stored.get(body.record_id);
+    if (prev && take(prev) !== take(body)) throw new c.M.ApplicationError('PRACTICE_RECORD_CONFLICT', 'conflict', 409);
+    if (!prev) stored.set(body.record_id, { ...body, id: body.record_id });
+    if (loseFirstResponse && c.creates.length === 1) throw new Error('response lost');
+    return stored.get(body.record_id);
+  };
+  c.M.application.listPracticeRecords = async () => ({ items: [...stored.values()] });
+  return stored;
+}
+
+test('a Save retried after a lost response carries the rating the first Save sent', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  const stored = conflictingStore(c, { loseFirstResponse: true });
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.hooks.ui.saveError.textContent, "Couldn't save — Error: response lost");
+  assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.disabled), [true, true, true, true, true]);
+  await c.click(c.hooks.ui.ratingDots[3]);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, 3);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.deepEqual(c.creates.map(body => body.self_rating), [3, 3]);
+  assert.equal(stored.get(id).self_rating, 3);
+  assert.equal(c.hooks.state.lastSummary, null);
+  assert.deepEqual(c.deletes, []);
+  assert.equal(await storedTake(c.window, id), undefined);
+  await c.start(); await c.stop('held-2');
+  assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.disabled), [false, false, false, false, false]);
+  await c.click(c.hooks.ui.discardBtn);
+});
+
+test('a 409 for a take already in the practice log says so, and Discard keeps its analysis', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  const stored = conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  stored.set(id, { record_id: id, id, session_id: 'held-1', self_rating: 5 });
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.hooks.ui.saveError.textContent, 'Already saved — this take is in your practice log.');
+  assert.equal(c.hooks.ui.saveBtn.disabled, true);
+  assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  await c.click(c.hooks.ui.discardBtn);
+  assert.deepEqual(c.deletes, []);
+  assert.equal(c.hooks.state.lastSummary, null);
+  assert.equal(await storedTake(c.window, id), undefined);
+});
