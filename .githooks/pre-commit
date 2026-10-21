@@ -1,10 +1,14 @@
 #!/bin/bash
-# Git pre-commit hook: user-docs build freshness, OpenAPI drift, and Ruff.
+# Git pre-commit hook: file-size cap, user-docs build freshness, OpenAPI drift, and Ruff.
 set -euo pipefail
 
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 
 changed_paths=$(git diff --cached --name-only || true)
+
+if ! (cd "$PROJECT_ROOT" && python3 scripts/check_file_size.py --staged); then
+    exit 1
+fi
 
 # Rebuild the docs site whenever the content, layout, nav, or build
 # script changes. The build output lives under src/vocal_analyzer/web/docs/ (which
