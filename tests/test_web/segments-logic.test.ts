@@ -98,6 +98,13 @@ test('finish freezes the highlight and records complete; Stop alone is incomplet
   assert.equal(m.intervals()[0].end_s, 2); m.onTakeEnd(3, true); assert.equal(m.outcome(), 'complete');
 });
 
+test('scores delivered after Stop but before the take settles still advance steady', () => {
+  const m = createSegmentMachine(sequence('steady')); m.startTake();
+  feed(m, 150); m.onTakeEnd(3, true);
+  assert.deepEqual(m.intervals().map(row => [row.segment_id, row.start_s, row.end_s]), [['A', 0, 2], ['B', 2, 3]]);
+  assert.equal(seconds(m.acceptedSeconds('A')), 2); assert.equal(seconds(m.acceptedSeconds('B')), 1);
+});
+
 test('fifty late frames captured 1.00–1.98 attribute one second before the capture 3 boundary', () => {
   const m = createSegmentMachine(sequence()); m.startTake(); m.next(3); feed(m, 50, 1);
   assert.equal(seconds(m.acceptedSeconds('A')), 1); assert.equal(m.acceptedSeconds('B'), 0);
