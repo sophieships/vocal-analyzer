@@ -1,17 +1,33 @@
 {
-  "schema_version": "exercise-definition-v2",
-  "id": "test",
+  "schema_version": "exercise-definition-v1",
+  "id": "digest-fixture",
   "title": "Écho",
   "kind": "constant_pitch",
   "metric": "pitch_hz",
   "duration_s": 8,
-  "tolerance": 12.0,
-  "tolerance_unit": "hz",
+  "tolerance": 12.5,
   "targets": [
+    {"time_s": 0, "value": 180},
+    {"time_s": 0.25, "value": 185.5}
+  ],
+  "summary": "",
+  "cue": "bright, like calling across a room",
+  "stage_kind": "drill",
+  "scoring_enabled": true,
+  "sequences": [
     {
-      "time_s": 0,
-      "value": 180.0
+      "id": "lines",
+      "title": "Lines",
+      "segments": [
+        {"id": "one", "text": "Say one", "title": null, "instruction": null, "syllables": [], "feedback": "default", "shows_supplied_text": false, "advance": "manual"},
+        {"id": "two", "text": "Say two", "title": null, "instruction": null, "syllables": [], "feedback": "shown", "shows_supplied_text": false, "advance": "loop"}
+      ],
+      "end": "wrap",
+      "start": "first",
+      "description": "",
+      "group": null,
+      "supplied_group": null
     }
   ],
-  "scoring_enabled": true
+  "syllable_points": []
 }

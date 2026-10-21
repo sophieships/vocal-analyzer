@@ -61,14 +61,32 @@ export async function effectiveGoalFingerprint(
   return (await sha256Hex(new TextEncoder().encode(values.map(value => value ?? 'null').join('|')))).slice(0, 16);
 }
 
-export async function definitionDigest(payload: object): Promise<string> {
+/** Orders keys by Unicode code point, as Python's sorted() does; UTF-16 unit order differs above U+FFFF. */
+function compareCodePoints(a: string, b: string): number {
+  const left = Array.from(a, char => char.codePointAt(0)!);
+  const right = Array.from(b, char => char.codePointAt(0)!);
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index];
+  }
+  return left.length - right.length;
+}
+
+/** Sorted, whitespace-free JSON with numbers as Number.prototype.toString prints them (8, 0.25, 1e+21). */
+export function canonicalDefinition(payload: object): string {
   function canonical(value: unknown): string {
-    if (typeof value === 'number') return canonicalTenth(value);
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) throw new Error('Fingerprint numbers must be finite.');
+      return String(value);
+    }
     if (value === null || typeof value === 'boolean' || typeof value === 'string') return JSON.stringify(value);
     if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-    if (typeof value === 'object') return `{${Object.entries(value!).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+    if (typeof value === 'object') return `{${Object.entries(value!).sort(([a], [b]) => compareCodePoints(a, b))
       .map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;
     throw new Error('definitionDigest requires JSON values.');
   }
-  return (await sha256Hex(new TextEncoder().encode(canonical(payload)))).slice(0, 16);
+  return canonical(payload);
+}
+
+export async function definitionDigest(payload: object): Promise<string> {
+  return (await sha256Hex(new TextEncoder().encode(canonicalDefinition(payload)))).slice(0, 16);
 }

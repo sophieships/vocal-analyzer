@@ -133,15 +133,39 @@ def test_effective_goal_fingerprint(case):
         assert effective_goal_fingerprint(*case["args"]) == case["expected"]
 
 
+def test_fingerprint_rejects_an_integer_too_large_for_a_double():
+    from vocal_analyzer.models.profiles import effective_goal_fingerprint
+
+    with pytest.raises(ValueError, match="finite"):
+        effective_goal_fingerprint("feminine_reference", 10**400, 255, 1100, 1300, "up", "up", 1)
+
+
+def test_canonical_definition_formats_numbers_like_javascript():
+    from vocal_analyzer.models.profiles import canonical_definition, definition_digest
+
+    payload = {"b": 1e21, "g": [True, None, "x"], "a": 0.25, "c": 8.0, "d": -0.0, "e": 1e-7,
+               "f": 1000000000000000128, "😀": 1, "\ufffd": 2}
+    assert canonical_definition(payload) == (
+        '{"a":0.25,"b":1e+21,"c":8,"d":0,"e":1e-7,"f":1000000000000000100,'
+        '"g":[true,null,"x"],"\ufffd":2,"😀":1}'
+    )
+    assert definition_digest({"time_s": 0.21}) != definition_digest({"time_s": 0.24})
+    assert definition_digest({"time_s": 8}) == definition_digest({"time_s": 8.0})
+    with pytest.raises(ValueError, match="finite"):
+        definition_digest({"value": float("inf")})
+
+
 @pytest.mark.requires_node
-def test_definition_digest_matches_typescript():
+def test_definition_digest_matches_typescript_on_a_served_definition():
+    from vocal_analyzer.exercises.models import ExerciseDefinition
     from vocal_analyzer.models.profiles import definition_digest
 
     payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
+    assert ExerciseDefinition.from_dict(payload).to_dict() == payload
     result = subprocess.run([
         "node_modules/.bin/tsx", "--eval",
         "import {definitionDigest} from './web/app/application/targets.ts';"
         "import definition from './tests/fixtures/web/digest_definition.json';"
         "definitionDigest(definition).then(console.log);",
     ], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
-    assert definition_digest(payload) == result.stdout.strip() == "6a646c5a75ec529a"
+    assert definition_digest(payload) == result.stdout.strip() == "70946c8003176553"
