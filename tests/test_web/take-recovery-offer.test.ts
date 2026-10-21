@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { IDBFactory } from 'fake-indexeddb';
+import '../web_golden/worker-url.mjs';
+import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
+import { recordingFile } from '../../web/app/application/wav';
+import type { PackageInstaller } from '../../web/app/packages/installer';
+import type { TakeRecovery } from '../../web/app/worker/live-capture';
+import { context, storage } from './take-context-fixture';
+
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { window } = new JSDOM('<body><header></header></body>', { url: 'https://app.test/' });
+Object.assign(globalThis, { window, document: window.document, indexedDB: new IDBFactory() });
+
+test('a Practice take whose log never got its job id is offered once', async t => {
+  const { installApplication, installDevice } = await import('../../web/app/application/bootstrap');
+  const { practiceTakeLog } = await import('../../web/app/storage/takes');
+  const { store, app } = await storage(t);
+  installApplication(app);
+  installDevice(createDeviceOperations({
+    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {},
+    takes: { list: async () => [] } as unknown as TakeRecovery, locks: null, now: () => Date.now() + 11 * 60_000,
+  }));
+  // Practice logs the take, the worker holds its recording under the take's record id, and the
+  // tab closes before the log learns the job id.
+  const take = context();
+  const log = await practiceTakeLog();
+  const writer = await log.open(take, { sampleRate: 8000, maxSamples: 800_000, settings: {}, label: 'Practice — Pitch Glide' }, () => {});
+  writer.append(new ArrayBuffer(3 * 8000 * 2));
+  await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch Glide', take.record_id);
+  await writer.close();
+
+  await import('../../web/app/take-recovery');
+  for (let i = 0; i < 200 && !document.querySelector('[aria-label="Unsaved recordings"]'); i += 1) await new Promise(r => setTimeout(r, 10));
+  const region = document.querySelector('[aria-label="Unsaved recordings"]');
+  assert.ok(region, 'the unsaved take is offered');
+  assert.equal(region.firstElementChild!.childElementCount, 1);
+  assert.match(region.textContent!, /was recorded but not saved\./);
+  log.close();
+});

@@ -115,13 +115,15 @@ async function offerRecovery() {
   const log = await practiceTakeLog();
   const takes = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
   const records = await log.list(true);
+  // A held job is the Practice log's own take when the log names its job or the job names the log.
   const linked = new Set(records.map(row => row.record?.jobId));
+  const logged = new Set(records.map(row => row.id));
   const recovered = (await takes.list()).map(take => interruptedTake(take, takes));
   if (device) {
     const operations = await device();
     const [interrupted, held] = await Promise.all([operations.takes.list(), operations.heldTakes()]);
     recovered.push(...interrupted.map(take => interruptedTake(take, operations.takes)),
-      ...held.filter(take => !linked.has(take.id)).map(heldTake));
+      ...held.filter(take => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId))).map(heldTake));
   }
   const region = renderTakeRecovery(recovered);
   if (region) document.querySelector('body > header')!.after(region);
