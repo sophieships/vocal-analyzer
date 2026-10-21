@@ -186,3 +186,19 @@ test('cancelled startup releases ownership if log deletion fails without a recap
   assert.equal(!!c.hooks.state.lastSummary, false); assert.equal(c.hooks.state.starting, false);
   assert.equal(visible, 1);
 });
+
+test('a feedback change while the take starts is recorded in its exposure', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'seq', title: 'Sequence', start: 'first', end: 'stop',
+    segments: [{id: 'one', advance: 'manual', feedback: 'default'}]}];
+  await c.click(c.hooks.ui.transportBtn);
+  assert.equal(c.hooks.state.starting, true);
+  await c.click(c.hooks.ui.feedbackButtons.blind);
+  c.clients.at(-1).cb.onStarted({}); await drain();
+  c.clock.capture = 3;
+  await c.stop('held');
+  const row = await storedTake(c.window, c.hooks.state.take.record_id);
+  assert.deepEqual(row.context.feedback.intervals.map(i => [i.segment_id, i.mode, i.start_s, i.end_s]), [['one', 'blind', 0, 3]]);
+  assert.equal(row.practice.feedback_mode, 'blind');
+  await c.click(c.hooks.ui.discardBtn);
+});

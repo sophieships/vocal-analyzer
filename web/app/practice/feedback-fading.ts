@@ -78,7 +78,12 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   function setFeedbackMode(mode: string) {
     if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
     state.feedbackMode = mode;
-    if (state.running && state.client) { host.machine()?.setFeedback(SP.resolveFeedbackMode(mode, host.stageKind()), state.client.captureClock.now()); host.persistExposure(); }
+    // A change during startup (the microphone prompt) applies to the take from its first frame.
+    const machine = host.machine();
+    if (machine && (state.starting || state.running)) {
+      machine.setFeedback(SP.resolveFeedbackMode(mode, host.stageKind()), state.client?.captureClock.now() ?? 0);
+      host.persistExposure();
+    }
     applyFeedbackMode();
     patchSurfaceDisplays(P, { practice: { feedback_mode: mode } }).catch(function (err) {
       console.warn("Practice feedback mode failed to save", err);
