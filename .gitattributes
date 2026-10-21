@@ -1,5 +1,5 @@
 # Generated files: a Makefile target or script in this repo writes each one.
-# scripts/check_file_size.py and scripts/pr_size.py skip these paths.
+# repo-gates skips these paths in the size count and the file-size cap.
 web/app/application/generated.d.ts linguist-generated
 web/app/application/validators.js linguist-generated
 web/app/application/validators.d.ts linguist-generated
@@ -19,12 +19,20 @@ benchmarks/baselines/public/*/validation-report.md linguist-generated
 /package-lock.json linguist-generated
 tests/web_golden/package-lock.json linguist-generated
 /uv.lock linguist-generated
+# uv run python -m benchmarks.perception.pvqd_voice_quality <run_dir>
+benchmarks/perception/pvqd_voice_quality_v2_report.json linguist-generated
+src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json linguist-generated
+# uv run python spikes/speaker_browser/compare.py <native.json> <browser.json> <output>
+spikes/speaker_browser/evidence.json linguist-generated
+spikes/speaker_browser/evidence-firefox.json linguist-generated
 
 # Third-party files copied from upstream.
 src/vocal_analyzer/web/static/fonts/** linguist-vendored
 src/vocal_analyzer/web/static/licenses/*.txt linguist-vendored
 web/app/inference/speaker-licenses/*.txt linguist-vendored
 web/browser-runtime/vendor/** linguist-vendored
+web/browser-runtime/licenses/** linguist-vendored
+web/browser-speech/*-LICENSE linguist-vendored
 
 # Binary files.
 *.wav binary
@@ -33,3 +41,7 @@ web/browser-runtime/vendor/** linguist-vendored
 *.png binary
 *.ico binary
 *.whl binary
+
+# Size classes for repo-gates size.
+# The docs-site page template that scripts/build_docs.py renders into the served help pages.
+docs/user/layout.html size-class=production

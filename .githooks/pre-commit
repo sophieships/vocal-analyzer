@@ -6,9 +6,12 @@ PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 
 changed_paths=$(git diff --cached --name-only || true)
 
-if ! (cd "$PROJECT_ROOT" && python3 scripts/check_file_size.py --staged); then
-    exit 1
-fi
+REPO_GATES_SHA=$(sed -n 's/^version *= *"\([0-9a-f]\{40\}\)".*/\1/p' "$PROJECT_ROOT/.repo-gates.toml")
+# Git exports GIT_DIR and GIT_INDEX_FILE to hooks. uv fetches the pinned commit with git,
+# and with GIT_DIR set it writes to this repository's config (core.bare=true) instead of
+# its cache, so uv runs without them and repo-gates then runs with them.
+REPO_GATES_PY=$(env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE uvx -q --from "git+https://github.com/sophieships/repo-gates@$REPO_GATES_SHA" python -c 'import sys; print(sys.executable)')
+"$REPO_GATES_PY" -m repo_gates file-size --staged || exit 1
 
 # Rebuild the docs site whenever the content, layout, nav, or build
 # script changes. The build output lives under src/vocal_analyzer/web/docs/ (which

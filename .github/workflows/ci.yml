@@ -37,24 +37,21 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci_changes.py >> "$GITHUB_OUTPUT"
-      - name: File-size cap
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/check_file_size.py --range "$BASE_SHA" "$HEAD_SHA"
-      - name: PR-size gate
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GH_TOKEN: ${{ github.token }}
-          PR_URL: ${{ github.event.pull_request.url }}
-        run: |
-          # A re-run keeps the original event payload; the API has the current labels.
-          labels=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$PR_URL" \
-            | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["labels"]))')
-          python3 scripts/pr_size.py "$BASE_SHA" "$HEAD_SHA" --labels "$labels"
+
+  repo-gates:
+    name: repo-gates
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: sophieships/repo-gates@50fbfb24ad8bad2df9930d03681d31fd8d062751
 
   docs-and-shell:
     runs-on: ${{ vars.CI_RUNNER }}
@@ -232,3 +229,18 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v --rmi local
+
+  ci-success:
+    name: CI success
+    needs: [repo-gates, changes, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::One or more CI jobs failed or were cancelled."
+          exit 1
