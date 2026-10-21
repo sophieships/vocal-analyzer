@@ -278,4 +278,8 @@ export class TakeLog {
 }
 
 let practiceLog: Promise<TakeLog> | undefined;
-export const practiceTakeLog = () => practiceLog ??= openTakeLog({ name: 'vocal-analyzer-practice' });
+/** The page's practice take log. A failed open is not kept, so the next caller opens it again. */
+export const practiceTakeLog = () => practiceLog ??= openTakeLog({ name: 'vocal-analyzer-practice' }).catch(error => {
+  practiceLog = undefined;
+  throw error;
+});
