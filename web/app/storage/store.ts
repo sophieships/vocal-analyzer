@@ -1,14 +1,15 @@
 import { ApplicationError, validate } from '../application/contracts';
 import type { Contracts, ErrorInfo } from '../application/contracts';
-import { openOpfsBlobs, sha256, storageError } from './blobs';
+import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
-import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
+import { isCurrentSummary, missing, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
+import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../web-locks';
 
 export interface StoreOptions {
@@ -20,11 +21,7 @@ export interface StoreOptions {
   locks?: LockManager | null;
   now?: () => number;
 }
-interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
 const defaults = (): PreferencesSnapshot => ({ revision: 0, value: { schema_version: 2 } });
-const missing = (kind: string, id: string): never => {
-  throw new ApplicationError('NOT_FOUND', `${kind} ${id} was not found.`, 404);
-};
 
 export async function openBrowserStore(options: StoreOptions = {}): Promise<BrowserStore> {
   const factory = options.indexedDB ?? globalThis.indexedDB;
@@ -419,37 +416,9 @@ export class BrowserStore {
     });
     this.changed({ kind: 'settings', id: key });
   }
-  async putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {
-    if (await sha256(blob) !== model.sha256) throw new ApplicationError('MODEL_CHECKSUM', 'Downloaded model checksum does not match its manifest.');
-    const blobId = await this.stageBlob(blob);
-    const entry = { ...model, blobId, byteLength: blob.size, mediaType: blob.type };
-    try {
-      await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
-        const models = tx.objectStore('models');
-        const previous: ModelArtifact | undefined = await request(models.get(model.id));
-        await this.publishStaged(tx, [blobId]);
-        await request(models.put(entry, model.id));
-        if (previous) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, previous.blobId));
-      });
-    } catch (error) { await this.discardStaged([blobId]); throw error; }
-    this.changed({ kind: 'models', id: model.id });
-    return entry;
-  }
-  async getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> {
-    const metadata = await this.read<ModelArtifact>('models', id) ?? missing('Model', id);
-    return { metadata, blob: new Blob([await this.blobs.get(metadata.blobId)], { type: metadata.mediaType }) };
-  }
-  async deleteModel(id: string): Promise<void> {
-    await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
-      const models = tx.objectStore('models');
-      const row: ModelArtifact | undefined = await request(models.get(id));
-      if (!row) return;
-      await request(models.delete(id));
-      await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, row.blobId));
-    });
-    this.changed({ kind: 'models', id });
-    await this.collectGarbage();
-  }
+  putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> { return putModel(this, model, blob); }
+  getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> { return getModel(this, id); }
+  deleteModel(id: string): Promise<void> { return deleteModel(this, id); }
   private async removeGarbage(ids: string[]): Promise<void> {
     for (const id of ids) {
       await this.blobs.remove(id);
