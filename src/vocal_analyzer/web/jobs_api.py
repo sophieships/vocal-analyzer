@@ -33,6 +33,7 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
     format_pydantic_message,
 )
+from vocal_analyzer.web.realtime_start import take_label
 
 jobs_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -180,6 +181,7 @@ async def upload_audio(
             ),
         )
 
+    label = take_label(label)
     if record_id or label or mode == "hold":
         try:
             accepted = await asyncio.to_thread(

@@ -29,6 +29,22 @@ def test_recovered_upload_preserves_label_identity_and_reuses_job(client, monkey
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("label", "stored"), [("  " + "x" * 5000 + " ", "x" * 120), ("   ", None)]
+)
+def test_upload_label_is_trimmed_and_cut_like_a_live_take_label(
+    client, monkeypatch, label, stored
+):
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *args, **kwargs: None)
+    response = client.post(
+        "/api/v1/jobs",
+        files={"file": ("take.wav", b"audio", "audio/wav")},
+        data={"mode": "hold", "record_id": "long-label-take", "label": label},
+    )
+    assert response.status_code == 200
+    assert analysis_runtime._get_job_store().get(response.json()["job_id"]).label == stored
+
+
 def test_finalization_retry_repairs_crash_before_audio_copy(client, tmp_path, monkeypatch):
     source = tmp_path / "take.wav"
     source.write_bytes(b"durable recording")

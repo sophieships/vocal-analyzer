@@ -37,6 +37,13 @@ def record_id_from_start_message(payload: Mapping[str, Any]) -> str | None:
     return record_id
 
 
+def take_label(label: object) -> str | None:
+    """Return a saved take's label, trimmed and cut to 120 characters, or None when blank."""
+    if not isinstance(label, str):
+        return None
+    return label.strip()[:120] or None
+
+
 def finalize_intent_from_start_message(
     payload: Mapping[str, Any],
 ) -> tuple[bool, str | None]:
@@ -50,11 +57,7 @@ def finalize_intent_from_start_message(
     raw = payload.get("finalize")
     if not isinstance(raw, Mapping) or raw.get("mode") != "hold":
         return False, None
-    label = raw.get("label")
-    if not isinstance(label, str):
-        return True, None
-    label = label.strip()[:120]
-    return True, label or None
+    return True, take_label(raw.get("label"))
 
 
 def config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
