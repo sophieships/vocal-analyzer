@@ -351,6 +351,7 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     ({"sequences": [{"segments": [{"id": "a", "syllables": ["ma"]}]}]}, "syllables"),
     ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]}, "supplied_group"),
     ({"sequences": [{"supplied_group": "level"}]}, "supplied_group"),
+    ({"sequences": [{"group": "level", "supplied_group": "level"}]}, "supplied_group"),
     ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids"),
     ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id"),
     ({"syllable_points": [{"time_s": 9, "value": 180}]}, "syllable_points"),

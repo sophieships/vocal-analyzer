@@ -176,10 +176,10 @@ class ExerciseDefinition:
             raise ValueError("sequences must have unique ids")
         if any(point.time_s > self.duration_s for point in self.syllable_points):
             raise ValueError("syllable_points times must not exceed duration_s")
-        groups = {sequence.group for sequence in self.sequences if sequence.group is not None}
         for sequence in self.sequences:
-            if sequence.supplied_group is not None and sequence.supplied_group not in groups:
-                raise ValueError("supplied_group must have a member sequence")
+            others = {s.group for s in self.sequences if s is not sequence and s.group is not None}
+            if sequence.supplied_group is not None and sequence.supplied_group not in others:
+                raise ValueError("supplied_group must name another sequence's group")
             for segment in sequence.segments:
                 if segment.advance == "steady" and not self.scoring_enabled:
                     raise ValueError("steady advance requires a scored target")
