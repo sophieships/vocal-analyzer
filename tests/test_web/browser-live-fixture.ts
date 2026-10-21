@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import { createBrowserLiveRuntime } from '../../web/app/worker/live-capture';
 import type { BrowserLiveOptions } from '../../web/app/worker/live-capture';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
