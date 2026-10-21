@@ -20,6 +20,9 @@ concurrency:
 jobs:
   changes:
     runs-on: ${{ vars.CI_RUNNER }}
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       full: ${{ steps.filter.outputs.full }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
@@ -45,8 +48,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-        run: python3 scripts/pr_size.py "$BASE_SHA" "$HEAD_SHA" --labels "$PR_LABELS"
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.url }}
+        run: |
+          # A re-run keeps the original event payload; the API has the current labels.
+          labels=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$PR_URL" \
+            | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["labels"]))')
+          python3 scripts/pr_size.py "$BASE_SHA" "$HEAD_SHA" --labels "$labels"
 
   docs-and-shell:
     runs-on: ${{ vars.CI_RUNNER }}
