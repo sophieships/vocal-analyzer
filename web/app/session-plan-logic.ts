@@ -38,7 +38,9 @@ export function stageStatus(index: number, activeIndex: number, doneSet: Record<
 export function stageForcesBlind(stageKind?: string | null) {
   return stageKind === "carryover";
 }
-export function resolveFeedbackMode(savedMode?: string | null, stageKind?: string | null): FeedbackMode {
+export function resolveFeedbackMode(savedMode?: string | null, stageKind?: string | null,
+    forced?: 'blind' | 'guide' | null): FeedbackMode {
+  if (forced) return forced;
   if (stageForcesBlind(stageKind)) return "blind";
   return savedMode === "guide" || savedMode === "glance" || savedMode === "blind" ? savedMode : "guide";
 }
