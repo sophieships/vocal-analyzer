@@ -231,6 +231,13 @@ for (const [end, expected] of [['stop', 'B'], ['wrap', 'A']]) {
   });
 }
 
+test('a move stamped before the last boundary lands on that boundary', () => {
+  const m = createSegmentMachine(sequence()); m.startTake(); m.next(3); m.next(2.5);
+  assert.deepEqual(m.intervals().map(row => [row.segment_id, row.start_s, row.end_s]),
+    [['A', 0, 3], ['C', 3, null]]);
+  feed(m, 50, 3); assert.equal(seconds(m.acceptedSeconds('C')), 1);
+});
+
 test('a move before the first interval changes its segment without moving its start', () => {
   const m = createSegmentMachine(sequence()); m.startTake(2); m.next(1);
   assert.equal(m.current().id, 'B');

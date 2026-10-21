@@ -62,6 +62,8 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
     if (next === index) return false;
     index = next; cursors.set(sequence.id, index);
     if (taking) {
+      // Boundaries only move forward: a stamp behind the last one would rewrite history.
+      at = Math.max(at, visitStart);
       let position = Math.max(0, segments.findIndex(row => row.start_s <= at && (row.end_s === null || at < row.end_s)));
       const row = segments[position];
       if (at > row.start_s) {
