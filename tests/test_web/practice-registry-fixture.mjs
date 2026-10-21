@@ -1,0 +1,77 @@
+import { readFileSync } from 'node:fs';
+import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
+import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
+
+export const drain = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+export const plain = value => JSON.parse(JSON.stringify(value));
+export function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+export async function boot(t) {
+  const bodies = defaultBootBodies();
+  bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
+  const clock = { now: 100_000 };
+  let phone;
+  const dom = await bootAppShell({ beforeParse(window) {
+    installClock(window, () => clock.now);
+    window.structuredClone = structuredClone;
+    window.EventSource = class { addEventListener() {} close() {} };
+    phone = new window.EventTarget();
+    phone.matches = false;
+    window.matchMedia = () => phone;
+    window.fetch = async input => jsonResponse(bodies[bootBodyKey(typeof input === 'string' ? input : input.url)]);
+  } });
+  t.after(() => dom.window.close());
+  await drain();
+  const { window } = dom;
+  const M = window.vaTestModules;
+  const hooks = M.practiceTestHooks;
+  const clients = [], creates = [], deletes = [];
+  const warnings = [], errors = [], saves = { failNext: false };
+  window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
+  window.console.error = (...args) => errors.push(args.map(String).join(' '));
+  M.realtimeClient.create = cb => {
+    const client = { cb, start: async () => {}, stop() {}, discard() {} };
+    clients.push(client);
+    return client;
+  };
+  M.app.getRealtimeConfig = async () => ({ schema_version: 'realtime-config-v1' });
+  Object.assign(M.application, {
+    getCapabilities: async () => ({ environment: 'http', analysis: true, live: true, cancel: false, optional: {} }),
+    submitHeldJob: async id => ({ job_id: id }),
+    jobAudio: async () => ({ url: 'blob:probe', release() {} }),
+    deleteSession: async id => { deletes.push(id); },
+    createPracticeRecord: async body => {
+      creates.push(plain(body));
+      if (saves.failNext) { saves.failNext = false; throw new Error('retry save'); }
+      return { ...body, id: body.record_id };
+    },
+    watchJob: () => ({ close() {} }),
+  });
+  M.home.reload = () => {};
+  M.studioLibrary.refresh = () => {};
+  const click = async node => { node.click(); await drain(); };
+  return {
+    window, M, hooks, clients, creates, deletes, bodies, clock, phone, click, warnings, errors, saves,
+    async activate() { M.practice.activate(); await drain(); },
+    async pick(id) {
+      hooks.ui.exerciseSelect.value = id;
+      hooks.ui.exerciseSelect.dispatchEvent(new window.Event('change'));
+      await drain();
+    },
+    async start() {
+      await click(hooks.ui.transportBtn);
+      clients.at(-1).cb.onStarted({});
+      await drain();
+    },
+    async stop(id) {
+      clock.now += 5_000;
+      await click(hooks.ui.transportBtn);
+      clients.at(-1).cb.onStopped(id);
+      await drain();
+    },
+  };
+}
