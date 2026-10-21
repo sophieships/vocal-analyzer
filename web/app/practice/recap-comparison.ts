@@ -21,13 +21,18 @@ export function recapComparisonText(state: PracticeState, percentInTarget: numbe
   // records) — supportive framing. Three honest branches: a real comparison,
   // a records-fetch failure (must NOT claim "your first" to someone with
   // months of history), and a genuinely empty log.
-  var recentAvg = L.recentPercentAverage(state.practiceRecords.filter(record => comparableContexts(record.context, state.take)), state.lastSummary!.exerciseTitle);
+  const recap = state.lastSummary!;
+  var recentAvg = L.recentPercentAverage(state.practiceRecords.filter(record => comparableContexts(record.context, state.take)), recap.exerciseTitle);
   var delta = L.percentDelta(percentInTarget, recentAvg);
-  // Five honest branches: a real comparison; a band-less take because the
+  // Records saved before take contexts existed, or under another setup, are
+  // history for this exercise that is never comparable.
+  const history = state.practiceRecords.some(record => (recap.exerciseId !== null && record.exercise_id === recap.exerciseId)
+    || (record.exercise ?? null) === recap.exerciseTitle);
+  // Six honest branches: a real comparison; a band-less take because the
   // TARGET LOAD FAILED (never claim "you target no band" behind a fetch
   // error); a band-less take because the profile targets none; a
   // records-fetch failure (must NOT claim "your first" to someone with
-  // history); a genuinely empty log.
+  // history); history with no comparable take; a genuinely empty log.
   return delta
     ? recapDeltaText(delta)
     : (takeExercise && takeExercise.scoring_enabled === false
@@ -38,5 +43,7 @@ export function recapComparisonText(state: PracticeState, percentInTarget: numbe
         : "No pitch band is targeted, so there's no target-band score — the medians tell the story.")
       : state.practiceRecordsFailed
         ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
+        : history
+        ? "No earlier take with the same setup yet — this one starts the comparison."
         : "This one's your first for this exercise — future takes will compare against it.");
 }

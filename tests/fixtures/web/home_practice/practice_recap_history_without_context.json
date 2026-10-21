@@ -1,0 +1,86 @@
+{
+  "view": "practice",
+  "fetch": {
+    "practiceRecords": {
+      "items": [
+        {
+          "id": "r1",
+          "timestamp": "2026-07-01T00:00:00+00:00",
+          "duration_seconds": 40,
+          "percent_in_target": 60,
+          "exercise": "Pitch Glide",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_pitch_hz": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "r2",
+          "timestamp": "2026-07-02T00:00:00+00:00",
+          "duration_seconds": 40,
+          "percent_in_target": 80,
+          "exercise": "Pitch Glide",
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "retention_dropped_count": 0,
+          "median_pitch_hz": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  },
+  "practice": {
+    "target": {
+      "low": 165,
+      "high": 255
+    },
+    "durationSeconds": 45,
+    "voicedSeconds": 30,
+    "heldJobId": "held-abc123",
+    "exercise": "pitch-glide",
+    "exercisesById": {
+      "pitch-glide": {
+        "id": "pitch-glide",
+        "title": "Pitch Glide",
+        "stage_kind": "drill",
+        "schema_version": "exercise-definition-v2",
+        "metric": "pitch_hz",
+        "tolerance": 15,
+        "targets": [
+          {
+            "time_s": 0,
+            "value": 180
+          },
+          {
+            "time_s": 10,
+            "value": 240
+          }
+        ]
+      }
+    },
+    "pitchSamples": [
+      190,
+      195,
+      188,
+      192,
+      200
+    ]
+  }
+}

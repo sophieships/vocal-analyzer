@@ -296,3 +296,17 @@ def test_practice_recap_first_take_copy_when_no_records_exist(
     assert "your first for this exercise" in dom, "first-take fallback copy missing"
     # No held take in this scenario, so the listen-back player stays hidden.
     assert "/jobs/" not in dom, "no audio URL should render without a held take"
+
+
+def test_practice_recap_with_only_context_less_history_starts_the_comparison(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """Records saved before take contexts existed are never comparable, so the
+    recap has nothing to average. The user has history for the exercise, so the
+    line says the comparison starts with this take instead of calling it the
+    first."""
+    dom = scenario_dom(rendered_scenarios, "practice_recap_history_without_context.json")
+    assert (
+        "No earlier take with the same setup yet — this one starts the comparison." in dom
+    ), "context-less history line missing"
+    assert "your first for this exercise" not in dom, "a user with history was told it is a first"
