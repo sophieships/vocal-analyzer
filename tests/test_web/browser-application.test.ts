@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
-import takeContext from '../fixtures/web/take_context.json';
-import {corruptPracticeDetails, practiceRecord} from './practice-record-fixture';
 import test from 'node:test';
-import { IDBFactory } from 'fake-indexeddb';
-import { memoryLocks } from './web-locks-fixture';
+import { report, setup } from './browser-application-fixture';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
-import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisReport } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import ruleCases from '../fixtures/web/contract_rule_cases.json';
@@ -22,28 +18,6 @@ import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } fr
 import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 const agree = async () => true;
-const report = validate('AnalysisReport', {
-  analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
-  timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
-});
-async function setup(locks: LockManager | null = memoryLocks()) {
-  const files = new Map<string, Blob>();
-  const blobs: BlobRepository = {
-    async put(id, blob) {files.set(id, blob);},
-    async get(id) {return files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));},
-    async remove(id) {files.delete(id);},
-    async keys() {return [...files.keys()];},
-  };
-  let now = 1000;
-  const options = {indexedDB: new IDBFactory(), blobs, channel: null, locks, now: () => now};
-  const store = await openBrowserStore(options);
-  const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
-    async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
-    async presentReport(value) {return value;}, cancel() {}, dispose() {},
-    async synthesize() {assert.fail('No sketch was requested.');},
-  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
-  return {context, options, files, advance: (delta: number) => { now += delta; }};
-}
 function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
   return new Promise(resolve => {
     const subscription = app.watchJob(id, event => {
@@ -218,16 +192,6 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   await first.deletePracticeRecord('stable');
   assert.equal((await first.listPracticeRecords()).items.length, 0);
   first.dispose(); second.dispose(); context.store.close();
-});
-
-test('browser practice save stamps the live resonance estimator when a dispersion median is present', async () => {
-  const {context} = await setup();
-  const app = createBrowserApplication(context);
-  const voiced = await app.createPracticeRecord({duration_seconds: 12, median_dispersion_hz: 1105.5});
-  assert.equal(voiced.dispersion_estimator, 'live_lpc_f1_f3_v1');
-  const silent = await app.createPracticeRecord({duration_seconds: 4, median_pitch_hz: 180});
-  assert.equal(silent.dispersion_estimator, null);
-  app.dispose(); context.store.close();
 });
 
 test('an analysis whose lease lapsed without a takeover saves its result', async () => {
@@ -602,33 +566,5 @@ test('a browser sketch of a take renders from its saved report, a target sketch 
   await assert.rejects(app.synthesizeSketch({kind: 'take', session_id: 'missing'}), {code: 'NOT_FOUND'});
   await assert.rejects(app.synthesizeSketch({kind: 'take'} as never), {code: 'CONTRACT_INVALID'});
   assert.equal(requests.length, 2);
-  app.dispose(); context.store.close();
-});
-
-
-for (const started_at of ['yesterday', '2026-10-19T10:00:00']) test(`practice create rejects timestamp ${started_at} before storing`, async () => {
-  const {context} = await setup();
-  const app = createBrowserApplication(context);
-  await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: 'invalid',
-    context: {...takeContext, started_at}} as never), {code: 'CONTRACT_INVALID'});
-  assert.deepEqual((await app.listPracticeRecords()).items, []);
-  assert.equal(await context.store.getSetting('practice-record:invalid'), undefined);
-  app.dispose(); context.store.close();
-});
-
-for (const {name, field, value} of corruptPracticeDetails) test(`practice listing nulls ${name} while writes reject it`, async () => {
-  const {context} = await setup();
-  const app = createBrowserApplication(context);
-  await app.createPracticeRecord({duration_seconds: 7, record_id: 'kept'});
-  await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: 'corrupt',
-    [field]: value} as never), {code: 'CONTRACT_INVALID'});
-  await assert.rejects(context.store.createPracticeRecord({...practiceRecord('corrupt'),
-    [field]: value} as never), {code: 'CONTRACT_INVALID'});
-  await context.store.putSetting('practice-record:corrupt', {...practiceRecord('corrupt'), [field]: value});
-  const {items} = await app.listPracticeRecords();
-  assert.deepEqual(items.map(row => row.id).sort(), ['corrupt', 'kept']);
-  assert.equal(items.find(row => row.id === 'corrupt')![field], null);
-  assert.equal(items.find(row => row.id === 'corrupt')!.duration_seconds, 5);
-  assert.equal(items.find(row => row.id === 'kept')!.duration_seconds, 7);
   app.dispose(); context.store.close();
 });
