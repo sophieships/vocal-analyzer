@@ -84,7 +84,7 @@ test('segment feedback forces the display during capture and restores the saved 
   await c.click(c.hooks.ui.discardBtn);
 });
 
-test('carryover records stage-resolved exposure and a stopped manual sequence starts over on the next take', async t => {
+test('carryover records stage-resolved exposure and the next take starts where the manual sequence stopped', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   const exercise = c.hooks.state.exercisesById['phrase-read'];
   exercise.stage_kind = 'carryover';
@@ -99,7 +99,7 @@ test('carryover records stage-resolved exposure and a stopped manual sequence st
   assert.equal(row.context.feedback.intervals[1].segment_id, 'second');
   assert.equal(row.context.feedback.intervals[1].mode, 'blind');
   await c.click(c.hooks.ui.discardBtn); await c.start();
-  assert.equal(c.clients.at(-1).storedAtStart.context.supplied.start_segment_id, 'first');
+  assert.equal(c.clients.at(-1).storedAtStart.context.supplied.start_segment_id, 'second');
   await c.stop('restarted'); await c.click(c.hooks.ui.discardBtn);
 });
 
