@@ -5,9 +5,9 @@ import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
 import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
 import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { createTakeRecovery } from '../../web/app/worker/live-capture';
-import type { BrowserLiveOptions } from '../../web/app/worker/live-capture';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
+import { FakeWorker, config, flush, recording } from './browser-live-fixture';
 import { openTakeLog } from '../../web/app/storage/takes';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
@@ -21,23 +21,6 @@ import type { WorkerPort } from '../../web/app/worker/scheduler';
 import { WORKER_PROTOCOL_VERSION } from '../../web/app/application/worker-protocol';
 import type { LiveEvent } from '../../web/app/application/operations';
 
-const flush = () => new Promise<void>(resolve => setImmediate(resolve));
-class FakeWorker implements WorkerPort {
-  onmessage: WorkerPort['onmessage'] = null;
-  onerror: WorkerPort['onerror'] = null;
-  onmessageerror: WorkerPort['onmessageerror'] = null;
-  messages: LiveRequest[] = [];
-  /** Answers `close` with `closed` unless set to false. */
-  closes = true;
-  postMessage(message: unknown, transfer?: Transferable[]) {
-    const request = parseLiveRequest(structuredClone(message, { transfer }));
-    this.messages.push(request);
-    if (request.type === 'close' && this.closes) this.reply({ type: 'closed' });
-  }
-  terminate() {}
-  reply(event: object) { this.onmessage?.({ data: { kind: 'live', version: LIVE_PROTOCOL, id: this.messages[0].id, ...event } } as MessageEvent); }
-}
-const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
 
 test('droppable bounded previews retain complete original recording at source rate', async () => {
   const worker = new FakeWorker(); const events: LiveEvent[] = [];
@@ -79,19 +62,6 @@ test('an interruption before one second of audio keeps nothing and aborts the re
   assert.equal(finalized, false); assert.equal(events.at(-1)?.type, 'error');
 });
 
-async function recording(options: { sampleRate?: number; save?: () => Promise<{ job_id: string }>; takes?: BrowserLiveOptions['takes'] } = {}) {
-  const worker = new FakeWorker(); const events: LiveEvent[] = [];
-  const saves: { file: File; mode: string; label?: string }[] = [];
-  const liveConfig = { ...config, sample_rate_hz: options.sampleRate ?? 16000 };
-  const runtime = createBrowserLiveRuntime({ manifestUrl: '/manifest.json',
-    runtime: { reserveLive: async () => ({ worker, release() {} }) },
-    finalize: async (file, _settings, mode, label) => { saves.push({ file, mode, label }); return (options.save ?? (async () => ({ job_id: 'held' })))(); },
-    takes: options.takes,
-  });
-  const capture = runtime.startLive(liveConfig, event => events.push(event), { mode: 'hold', label: 'Practice' });
-  await flush(); worker.reply({ type: 'started', config: liveConfig });
-  return { worker, events, saves, capture };
-}
 const twoSeconds = (capture: { sendAudio(samples: ArrayBuffer): void }) => {
   for (let i = 0; i < 20; i++) capture.sendAudio(new Float32Array(1600).fill(0.25).buffer);
 };
@@ -605,22 +575,4 @@ test('a take is saved once while two tabs offer it, and not while it is recordin
   await assert.rejects(recovery.save(running.id), { code: 'TAKE_BUSY' });
   await assert.rejects(recovery.discard(running.id), { code: 'TAKE_BUSY' });
   recordingTab.capture.close();
-});
-
-
-test('worker capture clock follows every PCM packet through dropped previews and delayed scores', async () => {
-  const { capture, worker, events } = await recording();
-  assert.equal(capture.captureClock.now(), 0);
-  capture.sendAudio(new Float32Array(320).buffer); assert.equal(capture.captureClock.now(), 0.02);
-  for (let i = 1; i < 150; i++) capture.sendAudio(new Float32Array(320).buffer);
-  assert.equal(capture.captureClock.now(), 3);
-  worker.reply({ type: 'packets', sequence: 0, packets: [{ packet_index: 0, timestamp_s: 0,
-    input: { sample_count: 320, duration_s: 0.02, rms: 0.1, peak: 0.2, clipping_fraction: 0 },
-    frame: { timestamp_s: 0, duration_s: 0.02, voiced: true, confidence: 'high' } }] });
-  assert.equal(events.filter(event => event.type === 'packet').length, 1);
-  assert.equal(capture.captureClock.now(), 3);
-  const feed = worker.messages.at(-1); assert.equal(feed?.type, 'feed');
-  if (feed?.type === 'feed') { assert.equal(feed.droppedPackets, 145); assert.equal(feed.timestamp, 2.92); }
-  capture.stop(); await flush(); assert.equal(capture.captureClock.now(), 3);
-  assert.equal(events.at(-1)?.type, 'stopped');
 });
