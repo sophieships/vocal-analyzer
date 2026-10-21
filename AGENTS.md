@@ -36,6 +36,13 @@ needs fixing.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
   `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 
+## Agent skills
+
+- Issues are GitHub Issues in this repo; `docs/agents/issue-tracker.md` has the `gh` conventions.
+- `ready-for-agent` marks a fully specified ticket; `needs-decision` marks one waiting on Sophie
+  (`docs/agents/triage-labels.md`).
+- Read `GLOSSARY.md` and `docs/adr/` before exploring; `docs/agents/domain.md` has the rules.
+
 ## Invariants
 
 - Whole-recording formants are the continuity baseline for history, benchmarks and
