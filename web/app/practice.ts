@@ -7,10 +7,11 @@ import { practiceTakeLog, type TakeWriter } from './storage/takes';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
+import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
-import { patchSurfaceDisplays, prefs as P, type Preferences } from './prefs';
+import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { pageOutline } from './page-outline';
@@ -120,6 +121,8 @@ let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
 const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
   setStatus, clearSessionPanel, showGauges, advanceStage, loadPracticeRecords, watchSavedAnalysis });
+const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
+  endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
 
 // The scoring bands in effect right now: the take's frozen pair while a take
 // is live or its recap pends, the live profile bands otherwise. state.take
@@ -322,12 +325,6 @@ var GAUGE_CHOICES = [
   { key: "resonance", label: "Resonance", fields: ["formant_dispersion"] },
   { key: "both", label: "Both", fields: ["f0", "formant_dispersion"] },
 ];
-var FEEDBACK_CHOICES = [
-  { key: "guide", label: "Guide" },
-  { key: "glance", label: "Glance" },
-  { key: "blind", label: "Blind" },
-];
-
 // ── gauges ──────────────────────────────────────────────────────────────────
 function makeGauge(def: GaugeDefinition) {
   var g = { def: def } as Gauge;
@@ -619,15 +616,6 @@ function setGauges(fields: string[]) {
   rebuildGauges();
 }
 
-// ── feedback fading (guide/glance/blind) ─────────────────────────────────
-// The saved surface feedback mode, defaulting to guide for a missing/unknown
-// value (keeps today's always-on gauges).
-function savedFeedbackMode(prefs: Preferences | null) {
-  var sd = prefs && prefs.surface_display && prefs.surface_display.practice;
-  var mode = sd && sd.feedback_mode;
-  return SP && mode && SP.FEEDBACK_MODES.indexOf(mode) !== -1 ? mode : "guide";
-}
-
 // The active stage's kind, or null in free practice. This is what a saved
 // record carries as stage_kind — machine-only, so a free-practice take
 // honestly records no stage.
@@ -654,55 +642,6 @@ function effectiveStageKind() {
 // stream, and one mid-recap made Save mark the never-practiced rung done.
 function railLocked() {
   return state.running || state.starting || state.finishing || !!state.lastSummary;
-}
-
-// Drive the fade from the effective mode: sets data-fb on the practice main
-// (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
-// segmented control. Stats keep accruing — only the visuals change.
-function forcedFeedback(): 'blind' | 'guide' | null {
-  const feedback = (state.running || state.starting || state.finishing) && state.take && takeSegmentMachine?.current().feedback;
-  return feedback === 'hidden' ? 'blind' : feedback === 'shown' ? 'guide' : null;
-}
-
-function applyFeedbackMode() {
-  if (!ui.main || !SP) return;
-  var effective = state.finishing && endingFeedback
-    || SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback());
-  ui.main.setAttribute("data-fb", effective);
-  var forced = forcedFeedback() !== null || SP.stageForcesBlind(effectiveStageKind());
-  FEEDBACK_CHOICES.forEach(function (choice) {
-    var btn = ui.feedbackButtons[choice.key];
-    if (!btn) return;
-    // The selected pill mirrors the EFFECTIVE mode: a forced-blind stage
-    // shows Blind selected (the truth the surface is enacting), not the
-    // saved mode it will return to — a disabled Guide reading as pressed
-    // told the user (and aria-pressed told their screen reader) the
-    // opposite of what the gauges were doing.
-    var on = choice.key === effective;
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-    // A carryover stage locks the control to blind (ear-first by design).
-    btn.disabled = forced;
-    btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
-  });
-}
-
-// Persist the feedback mode as surface_display.practice.feedback_mode through
-// the shared prefs store (optimistic; the subscription reconciles/reverts).
-// Mirrors setGauges: applies locally first so a click before the prefs GET
-// resolves still lands and still PATCHes. The PATCH names ONLY feedback_mode —
-// the server merges per field, so this can never clobber a stored
-// gender_coding (the old whole-object body reset it to "inherit" whenever the
-// click raced the prefs GET).
-function setFeedbackMode(mode: string) {
-  if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
-  state.feedbackMode = mode;
-  if (state.running && state.client) { takeSegmentMachine?.setFeedback(SP.resolveFeedbackMode(mode, effectiveStageKind()), state.client.captureClock.now()); persistExposure(); }
-  applyFeedbackMode();
-  patchSurfaceDisplays(P, { practice: { feedback_mode: mode } }).catch(function (err) {
-    console.warn("Practice feedback mode failed to save", err);
-    setStatus("Couldn't save the feedback mode.");
-  });
 }
 
 function practiceLayoutBlocks(prefs: Preferences | null) {
@@ -848,14 +787,7 @@ function build() {
   // Self-controlled feedback fading (prototype's Feedback segmented control):
   // Guide shows the gauges, Glance dims them (hover-to-peek, CSS), Blind hides
   // them for an ear-first take. Persisted as surface_display.practice.
-  ui.feedbackButtons = {};
-  ui.feedbackControl = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Feedback fading" } });
-  FEEDBACK_CHOICES.forEach(function (choice) {
-    var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
-      on: { click: function () { setFeedbackMode(choice.key); } } });
-    ui.feedbackButtons[choice.key] = btn;
-    ui.feedbackControl.appendChild(btn);
-  });
+  ui.feedbackControl = feedbackControl();
   // Live exercise-contour strip (prototype's glide-contour + on-contour %):
   // the target contour (mint) with the live observed trace (amber) plotted on
   // the same exercise-time axis, plus the running on-contour percentage. Shown
