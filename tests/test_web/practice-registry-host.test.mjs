@@ -102,3 +102,16 @@ test('a module hook that throws is logged and the recap still opens', async t =>
   assert.match(c.errors[1], /Practice module broken failed; continuing without it.*module bug/);
   assert.equal(c.errors.length, 2);
 });
+
+test('the first module to name a save field keeps it and the collision is logged', async t => {
+  const c = await boot(t);
+  c.hooks.registry.registerPracticeModule({ id: 'a', savePayload: () => ({ phrase_text: 'from a' }) });
+  c.hooks.registry.registerPracticeModule({ id: 'b', savePayload: () => ({ phrase_text: 'from b' }) });
+  await c.activate();
+  await c.start();
+  await c.stop('held-collision');
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(c.creates.length, 1);
+  assert.equal(c.creates[0].phrase_text, 'from a');
+  assert.deepEqual(c.errors, ['Practice module b save field phrase_text collides with an earlier module; keeping the first.']);
+});
