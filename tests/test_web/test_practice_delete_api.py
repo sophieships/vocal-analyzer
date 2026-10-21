@@ -102,3 +102,19 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
         )
     assert path.read_text() == "{"
     assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["kept"]
+
+
+def test_deleted_record_refusal_passes_a_validation_handler():
+    """The create endpoint maps the refusal to 409 whatever its clause order: a handler that
+    catches ValueError first, as the 422 branch does, lets the refusal through."""
+    from vocal_analyzer.web.practice_records import PracticeRecordDeletedError
+
+    def handled() -> int:
+        try:
+            raise PracticeRecordDeletedError("This practice record was deleted.")
+        except ValueError:
+            return 422
+        except PracticeRecordDeletedError:
+            return 409
+
+    assert handled() == 409

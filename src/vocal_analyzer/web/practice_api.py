@@ -19,7 +19,9 @@ from vocal_analyzer.web.dto.practice import (
 )
 from vocal_analyzer.web.errors import (
     CODE_PRACTICE_DELETE_FAILED,
+    CODE_PRACTICE_HISTORY_UNREADABLE,
     CODE_PRACTICE_RECORD_CONFLICT,
+    CODE_PRACTICE_RECORD_DELETED,
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_VALIDATION_FAILED,
@@ -112,11 +114,11 @@ async def create_practice_record(
         )
     except PracticeHistoryUnreadableError as exc:
         raise RaisedApiError(
-            ApiError(code="practice_history_unreadable", message=str(exc), status=503),
+            ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
         ) from exc
     except PracticeRecordDeletedError as exc:
         raise RaisedApiError(
-            ApiError(code="practice_record_deleted", message=str(exc), status=409),
+            ApiError(code=CODE_PRACTICE_RECORD_DELETED, message=str(exc), status=409),
         ) from exc
     except ValueError as exc:
         # Defense in depth: the DTO validates the band before we reach here, but
@@ -159,7 +161,7 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
         removed = delete_practice_record(record_id)
     except PracticeHistoryUnreadableError as exc:
         raise RaisedApiError(
-            ApiError(code="practice_history_unreadable", message=str(exc), status=503),
+            ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
         ) from exc
     except OSError as exc:
         # Same contract as the POST sibling: disk trouble is a structured,

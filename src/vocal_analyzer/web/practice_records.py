@@ -52,7 +52,7 @@ class PracticeRecordConflictError(Exception):
         self.record_id = record_id
 
 
-class PracticeRecordDeletedError(ValueError):
+class PracticeRecordDeletedError(Exception):
     """A delayed save tried to recreate a committed deletion."""
 
 
