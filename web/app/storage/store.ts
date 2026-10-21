@@ -5,9 +5,10 @@ import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { normalizePracticeRecord, isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
+import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { holdLock } from '../web-locks';
 
 export interface StoreOptions {
@@ -46,7 +47,7 @@ export class BrowserStore {
     readonly database: IDBDatabase,
     readonly blobs: BlobRepository,
     private readonly channel: BroadcastChannel | null,
-    private readonly now: () => number,
+    readonly now: () => number,
     private readonly locks: LockManager | null = null,
   ) {
     if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
@@ -367,40 +368,9 @@ export class BrowserStore {
     this.changed({ kind: 'preferences' });
     return result;
   }
-  async createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
-    validateJson(record);
-    record = structuredClone(normalizePracticeRecord(validate('PracticeRecord', record)));
-    const saved = await transaction(this.database, ['settings'], 'readwrite', async tx => {
-      const settings = tx.objectStore('settings');
-      const key = `practice-record:${record.id}`;
-      const existing = await request(settings.get(key));
-      if (existing) return normalizePracticeRecord(existing);
-      await request(settings.add(record, key));
-      return record;
-    });
-    this.changed({ kind: 'settings', id: `practice-record:${record.id}` });
-    return saved;
-  }
-  async listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> {
-    return transaction(this.database, ['settings'], 'readonly', async tx => {
-      const settings = tx.objectStore('settings');
-      const keys = await request(settings.getAllKeys());
-      const records: Contracts['PracticeRecord'][] = [];
-      for (const key of keys) {
-        if (typeof key === 'string' && key.startsWith('practice-record:')) {
-          records.push(normalizePracticeRecord(await request(settings.get(key))));
-        }
-      }
-      return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
-    });
-  }
-  async deletePracticeRecord(id: string): Promise<void> {
-    await transaction(this.database, ['settings', 'tombstones'], 'readwrite', async tx => {
-      await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, tombstoneKey.practiceRecord(id)));
-      await request(tx.objectStore('settings').delete(`practice-record:${id}`));
-    });
-    this.changed({ kind: 'settings', id: `practice-record:${id}` });
-  }
+  createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> { return createPracticeRecord(this, record); }
+  listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> { return listPracticeRecords(this); }
+  deletePracticeRecord(id: string): Promise<void> { return deletePracticeRecord(this, id); }
   async getSetting<T>(key: string): Promise<T | undefined> { return this.read<T>('settings', key); }
   async putSetting(key: string, value: unknown): Promise<void> {
     validateJson(value);
