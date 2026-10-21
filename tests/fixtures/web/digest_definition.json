@@ -1,11 +1,12 @@
 {
-  "schema_version": "exercise-definition-v1",
+  "schema_version": "exercise-definition-v2",
   "id": "digest-fixture",
   "title": "Écho",
   "kind": "constant_pitch",
   "metric": "pitch_hz",
   "duration_s": 8,
   "tolerance": 12.5,
+  "tolerance_unit": "hz",
   "targets": [
     {"time_s": 0, "value": 180},
     {"time_s": 0.25, "value": 185.5}
