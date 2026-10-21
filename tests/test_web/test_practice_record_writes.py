@@ -11,6 +11,7 @@ import pytest
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     MAX_RECORDS,
+    PracticeRecordConflictError,
     append_practice_record,
     delete_practice_record,
     load_practice_records,
@@ -134,11 +135,11 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
         path=path,
     )
 
-    # The retry carries the same id but (plausibly) different stamps/payload —
-    # the dedupe keys on the id alone and keeps the first write verbatim.
+    # The retry carries the same id and take with a later stamp — the dedupe
+    # keys on the id and keeps the first write verbatim, stamp included.
     second, _ = append_practice_record(
-        duration_seconds=999.0,
-        percent_in_target=10.0,
+        duration_seconds=30.0,
+        percent_in_target=70.0,
         session_id="sess-1",
         timestamp="2026-06-11T00:05:00+00:00",
         record_id="recap-abc",
@@ -148,10 +149,9 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     loaded = load_practice_records(path)
     assert len(loaded) == 1
     assert loaded[0].id == "recap-abc"
-    # The stored record is the FIRST write, untouched by the retry's payload.
+    # The stored record is the FIRST write, untouched by the retry's stamp.
     assert second == first
-    assert loaded[0].duration_seconds == 30.0
-    assert loaded[0].percent_in_target == 70.0
+    assert loaded[0].timestamp == "2026-06-11T00:00:00+00:00"
 
 
 def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
@@ -182,10 +182,9 @@ def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
     assert loaded.session_id == "sess-1"
 
 
-def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, caplog) -> None:
+def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, caplog) -> None:
     """A true retry (same payload) no-ops silently; an id reused by a DIFFERENT
-    recap is misuse, not a retry — discarding it must be logged so a
-    vanished-but-"saved" session is debuggable, never a silent drop."""
+    recap is a second take, and accepting it as a retry would lose that take."""
     import logging
 
     path = tmp_path / "practice.json"
@@ -208,8 +207,9 @@ def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, ca
         )
     assert "different payload" not in caplog.text
 
-    # Same id, genuinely different summary: a collision/misuse — logged.
-    with caplog.at_level(logging.WARNING):
+    # Same id, genuinely different summary: refused, and the file is unchanged.
+    before = path.read_text()
+    with pytest.raises(PracticeRecordConflictError, match="recap-abc"):
         append_practice_record(
             duration_seconds=999.0,
             percent_in_target=10.0,
@@ -217,9 +217,7 @@ def test_duplicate_record_id_with_divergent_payload_is_logged(tmp_path: Path, ca
             record_id="recap-abc",
             path=path,
         )
-    assert "recap-abc" in caplog.text
-    assert "different payload" in caplog.text
-    # First write wins verbatim: one row, still the original payload.
+    assert path.read_text() == before
     [loaded] = load_practice_records(path)
     assert loaded.duration_seconds == 30.0
     assert loaded.percent_in_target == 70.0
@@ -420,7 +418,7 @@ def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
     )
     assert created is True
     retry, created = append_practice_record(
-        path=path, timestamp="same", record_id="take", duration_seconds=7, percent_in_target=None,
+        path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
     )
     assert created is False
     assert first.duration_seconds == retry.duration_seconds == 5

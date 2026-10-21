@@ -43,6 +43,14 @@ MAX_RECORDS = 500  # cap so the file can't grow unbounded
 _WRITE_LOCK = Lock()
 
 
+class PracticeRecordConflictError(Exception):
+    """A ``record_id`` already stored was sent again with a different take."""
+
+    def __init__(self, record_id: str) -> None:
+        super().__init__(f"practice record {record_id} already holds a different take")
+        self.record_id = record_id
+
+
 def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 
@@ -165,10 +173,10 @@ def _req_float(value: object) -> float:
     return float(value)  # type: ignore[arg-type]
 
 
-# Client-supplied payload fields. Excludes ``id`` (identical by construction on
-# the dedupe path) and ``timestamp`` (server-stamped per attempt, so it
-# legitimately differs between a save and its retry) — comparing those would
-# flag every honest retry as a divergence.
+# Client-supplied take fields. Excludes ``id`` (identical by construction on
+# the dedupe path), ``timestamp`` (server-stamped per attempt, so it
+# legitimately differs between a save and its retry) and ``session_id`` (the
+# held analysis can expire between attempts, so a retry may post it as null).
 _PAYLOAD_FIELDS = (
     "duration_seconds",
     "percent_in_target",
@@ -180,7 +188,6 @@ _PAYLOAD_FIELDS = (
     "median_dispersion_hz",
     "target_low",
     "target_high",
-    "session_id",
     "self_rating",
     "feedback_mode",
     "stage_kind",
@@ -198,10 +205,13 @@ _PAYLOAD_FIELDS = (
 )
 
 
-def _same_payload(a: PracticeRecord, b: PracticeRecord) -> bool:
-    """Whether two records carry the same client-supplied summary (id/timestamp
-    aside) — used to tell an honest retry from an id collision before the no-op."""
-    return all(getattr(a, f) == getattr(b, f) for f in _PAYLOAD_FIELDS)
+def _same_payload(stored: PracticeRecord, retry: PracticeRecord) -> bool:
+    """Whether ``retry`` carries the stored take: an honest retry, as opposed to
+    an id reused for a different take. A retry whose analysis link expired
+    still matches; one naming another analysis does not."""
+    if retry.session_id is not None and retry.session_id != stored.session_id:
+        return False
+    return all(getattr(stored, f) == getattr(retry, f) for f in _PAYLOAD_FIELDS)
 
 
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
@@ -355,12 +365,10 @@ def append_practice_record(
         if record_id:
             for stored in (row.record for row in existing):
                 if stored.id == record_id:
+                    # A retry of a lost response carries the same body; a different
+                    # body under the same id is a second take that would vanish.
                     if not _same_payload(stored, record):
-                        logger.warning(
-                            "Practice record_id %s reused with a different payload; "
-                            "keeping the first write and discarding the new one.",
-                            record_id,
-                        )
+                        raise PracticeRecordConflictError(record_id)
                     return stored, False
         dropped = max(0, len(existing) + 1 - MAX_RECORDS)
         if dropped:

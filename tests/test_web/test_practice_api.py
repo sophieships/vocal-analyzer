@@ -351,7 +351,8 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
     assert first.status_code == 201
     before = path.read_bytes()
     retry = client.post("/api/v1/practice-records", json={
-        "duration_seconds": 6, "record_id": "frozen-take",
+        "duration_seconds": 5, "record_id": "frozen-take", "error_unit": unit,
+        "median_offset": 10, "offset_iqr": 2, "context": context,
     })
     assert retry.status_code == 200
     assert retry.json()["duration_seconds"] == 5
@@ -372,8 +373,25 @@ def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, m
             "duration_seconds": 5, "record_id": "same-time",
         })
         retry = client.post("/api/v1/practice-records", json={
-            "duration_seconds": 7, "record_id": "same-time",
+            "duration_seconds": 5, "record_id": "same-time",
         })
     assert first.status_code == 201
     assert retry.status_code == 200
     assert retry.json()["duration_seconds"] == 5
+
+
+def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    first = client.post("/api/v1/practice-records", json={
+        "duration_seconds": 5, "record_id": "reused", "error_unit": "hz", "median_offset": 10,
+    })
+    second = client.post("/api/v1/practice-records", json={
+        "duration_seconds": 5, "record_id": "reused", "error_unit": "hz", "median_offset": 12,
+    })
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert second.json()["code"] == "practice_record_conflict"
+    assert "reused" in second.json()["message"]
+    [row] = client.get("/api/v1/practice-records").json()["items"]
+    assert (row["id"], row["median_offset"]) == ("reused", 10)

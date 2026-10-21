@@ -112,12 +112,16 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     getTargets: () => json('/targets', 'Targets'),
     getExercises: () => json('/exercises', 'ExerciseLibrary'),
     listPracticeRecords: () => json('/practice-records', 'PracticeRecordList'),
-    createPracticeRecord: (record) =>
-      json(
-        '/practice-records',
-        'PracticeRecord',
-        body(validate('PracticeRecordCreate', record), 'POST'),
-      ),
+    async createPracticeRecord(record) {
+      try {
+        return await json('/practice-records', 'PracticeRecord', body(validate('PracticeRecordCreate', record), 'POST'));
+      } catch (error) {
+        // The same code the browser store raises, so callers handle one conflict.
+        if (error instanceof ApplicationError && error.code === 'practice_record_conflict')
+          throw new ApplicationError('PRACTICE_RECORD_CONFLICT', error.message, error.status, error.details);
+        throw error;
+      }
+    },
     async deletePracticeRecord(id) {
       await request('/practice-records/' + segment(id), { method: 'DELETE' });
     },

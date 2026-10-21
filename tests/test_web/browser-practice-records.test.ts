@@ -6,6 +6,7 @@ import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } f
 import { rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
+import { createHttpApplication } from '../../web/app/application/http';
 
 test('practice records use independent transactional keys across tabs and survive backup', async () => {
   const { store, options } = await setup();
@@ -121,4 +122,26 @@ test('a practice row whose context this build cannot read survives export and im
   assert.deepEqual(await target.store.getSetting('practice-record:later'), later);
   assert.ok(warnings.some(line => line.includes('later') && line.includes('context')), warnings.join('\n'));
   source.store.close(); target.store.close();
+});
+
+test('a record id sent again with the same take returns the stored row; with a different take it is refused', async () => {
+  const {store} = await setup();
+  const first = await store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200}));
+  const retry = await store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200, timestamp: '2026-10-19T00:00:05Z', session_id: null}));
+  assert.deepEqual(retry, first);
+  await assert.rejects(store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200, session_id: 'other-analysis'})),
+    (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT');
+  await assert.rejects(store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 180})),
+    (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT' && error.status === 409 && error.message.includes('stable'));
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.median_pitch_hz, row.timestamp]), [['stable', 200, '2026-10-19T00:00:00Z']]);
+  store.close();
+});
+
+test('the HTTP client raises the browser store conflict code when the server answers 409', async () => {
+  const server: typeof fetch = async () => Response.json(
+    {code: 'practice_record_conflict', message: 'Practice record stable already holds a different take.'}, {status: 409});
+  const app = createHttpApplication({fetch: server, origin: 'http://localhost:8642', authKey: () => null, authError: () => null,
+    eventSource: () => new EventTarget() as EventSource, webSocket: () => { throw new Error('Unexpected socket'); }});
+  await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: 'stable'}),
+    (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT' && error.status === 409);
 });

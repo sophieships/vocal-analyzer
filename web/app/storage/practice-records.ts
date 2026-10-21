@@ -2,12 +2,23 @@
  * Practice records in the browser store: one settings row per record, keyed by id, so two tabs
  * saving different takes never rewrite each other's rows.
  */
-import { validate } from '../application/contracts';
+import { ApplicationError, validate } from '../application/contracts';
+import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './interchange';
 import type { BrowserStore } from './store';
 import { normalizePracticeRecord, tombstoneKey } from './types';
+
+/** The client-supplied take, without the id, the stamp, the retention count and the analysis link. */
+function take({ id: _id, timestamp: _timestamp, retention_dropped_count: _dropped, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
+  return canonicalDefinition(payload);
+}
+
+/** An honest retry carries the stored take; its analysis link may have expired, but it names no other analysis. */
+function isRetry(stored: Contracts['PracticeRecord'], record: Contracts['PracticeRecord']): boolean {
+  return (record.session_id == null || record.session_id === stored.session_id) && take(stored) === take(record);
+}
 
 export async function createPracticeRecord(store: BrowserStore, record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
   validateJson(record);
@@ -16,7 +27,12 @@ export async function createPracticeRecord(store: BrowserStore, record: Contract
     const settings = tx.objectStore('settings');
     const key = `practice-record:${record.id}`;
     const existing = await request(settings.get(key));
-    if (existing) return normalizePracticeRecord(existing);
+    if (existing) {
+      // A retry of a lost save carries the same take; a different take under the same id would vanish.
+      const stored = normalizePracticeRecord(existing);
+      if (!isRetry(stored, record)) throw new ApplicationError('PRACTICE_RECORD_CONFLICT', `Practice record ${record.id} already holds a different take.`, 409);
+      return stored;
+    }
     await request(settings.add(record, key));
     return record;
   });

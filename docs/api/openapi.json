@@ -3832,7 +3832,7 @@
         "summary": "List Practice Records"
       },
       "post": {
-        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10).",
+        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10). A ``record_id`` already stored\nanswers 200 with the stored row when the body matches it and 409\n``practice_record_conflict`` when it does not.",
         "operationId": "create_practice_record_api_v1_practice_records_post",
         "requestBody": {
           "content": {

@@ -18,6 +18,7 @@ from vocal_analyzer.web.dto.practice import (
 )
 from vocal_analyzer.web.errors import (
     CODE_PRACTICE_DELETE_FAILED,
+    CODE_PRACTICE_RECORD_CONFLICT,
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_VALIDATION_FAILED,
@@ -25,6 +26,7 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 from vocal_analyzer.web.practice_records import (
+    PracticeRecordConflictError,
     append_practice_record,
     delete_practice_record,
     load_practice_records,
@@ -58,7 +60,9 @@ async def create_practice_record(
     """Persist a lightweight practice-session summary (server stamps the time).
 
     Kept separate from analysis sessions so it stays out of the continuity
-    baseline / benchmarks (decision #10).
+    baseline / benchmarks (decision #10). A ``record_id`` already stored
+    answers 200 with the stored row when the body matches it and 409
+    ``practice_record_conflict`` when it does not.
     """
     timestamp = datetime.now(UTC).isoformat()
     try:
@@ -108,6 +112,14 @@ async def create_practice_record(
         # validators from silently diverging into an opaque, miscoded 500.
         raise RaisedApiError(
             ApiError(code=CODE_VALIDATION_FAILED, message=str(exc), status=422),
+        ) from exc
+    except PracticeRecordConflictError as exc:
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_PRACTICE_RECORD_CONFLICT,
+                message=f"Practice record {exc.record_id} already holds a different take.",
+                status=409,
+            ),
         ) from exc
     except OSError as exc:
         logger.error("Failed to persist practice record: %s", exc)

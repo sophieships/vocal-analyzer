@@ -164,6 +164,7 @@ CODE_EMBEDDING_MODEL_MISMATCH = "embedding_model_mismatch"
 CODE_CONFIG_VALIDATION = "config_validation"
 CODE_PREFERENCES_VALIDATION = "preferences_validation"
 CODE_PREFERENCES_CONFLICT = "preferences_conflict"
+CODE_PRACTICE_RECORD_CONFLICT = "practice_record_conflict"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
 CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"
