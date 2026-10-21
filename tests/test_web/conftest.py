@@ -23,6 +23,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.test_web.home_practice_harness import render_all
 from vocal_analyzer import pipeline
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, uploads
@@ -102,3 +103,9 @@ def client(tmp_path, monkeypatch):
 
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+@pytest.fixture(scope="session")
+def rendered_scenarios() -> dict[str, str]:
+    """Every home_practice scenario's serialized DOM, rendered once per session."""
+    return render_all()
