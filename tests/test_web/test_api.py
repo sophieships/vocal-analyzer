@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
 import queue
 import shutil
 import sqlite3
+import subprocess
+import threading
 import time
+import uuid
+import wave
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from io import BytesIO
@@ -16,16 +22,23 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import parselmouth
 import pytest
 from fastapi.testclient import TestClient
 
+import vocal_analyzer.storage.enrollments as enrollments_module
 from vocal_analyzer import pipeline
+from vocal_analyzer.cli import enrollment_cmd
+from vocal_analyzer.cli.config import UserConfig, load_config
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
+from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError, InferenceFailedError
 from vocal_analyzer.engine.transcription import WhisperNotAvailableError
+from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, get_profile
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
+    F0TiltCoherence,
     FormantAggregate,
     FormantResult,
     HarmonicityResult,
@@ -33,6 +46,7 @@ from vocal_analyzer.models.results import (
     PerVowelFormantAnalysis,
     PitchResult,
     SibilantResult,
+    VoiceQualityResult,
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
@@ -44,14 +58,15 @@ from vocal_analyzer.models.timeline import (
     SegmentLayerStatus,
     WordSegment,
 )
-from vocal_analyzer.storage.enrollments import Enrollment
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.enrollments import Enrollment, save_enrollment
+from vocal_analyzer.storage.jobs import Job, JobStore, _extract_headline_values, encode_cursor
 from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     load_session_embedding,
     save_session_embedding,
 )
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -60,6 +75,15 @@ from vocal_analyzer.web import (
     sessions_api,
 )
 from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.errors import RaisedApiError
+from vocal_analyzer.web.preferences import (
+    DisplayPrefs,
+    Preferences,
+    TargetOverride,
+    load_preferences,
+    save_preferences,
+)
+from vocal_analyzer.web.realtime_api import _config_from_start_message, _settings_from_start_message
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
 PRESENTATION = "vocal_analyzer.summaries.presentation"
@@ -123,7 +147,6 @@ class _FakeAnalysisResult:
 
     def with_voice_quality_and_ltas(self) -> _FakeAnalysisResult:
         """Return self after attaching a VoiceQualityResult with LTAS fields."""
-        from vocal_analyzer.models.results import VoiceQualityResult
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -137,7 +160,6 @@ class _FakeAnalysisResult:
 
     def with_voice_quality_and_perturbation(self) -> _FakeAnalysisResult:
         """Return self after attaching VoiceQualityResult perturbation fields."""
-        from vocal_analyzer.models.results import VoiceQualityResult
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -155,10 +177,6 @@ class _FakeAnalysisResult:
         inherits it through the same union path
         ``_build_metric_evidence`` uses in production.
         """
-        from vocal_analyzer.models.results import (
-            MetricEvidence,
-            VoiceQualityResult,
-        )
 
         self._result.voice_quality = VoiceQualityResult(
             raw_h1_h2_db=4.8,
@@ -740,7 +758,6 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         captured["backend"] = backend
         return transcript
 
-    from vocal_analyzer.cli.config import UserConfig
 
     with ExitStack() as stack:
         stack.enter_context(
@@ -922,7 +939,6 @@ def test_exercises_endpoint_derives_targets_from_completed_analysis_history(clie
 
 def test_config_endpoint_returns_user_preferences(client):
     """`GET /api/v1/config` should expose the persisted whisper model and full list."""
-    from vocal_analyzer.cli.config import UserConfig
 
     with patch(
         "vocal_analyzer.web.api.load_config",
@@ -955,8 +971,6 @@ def test_config_endpoint_reports_capabilities(client):
 
 
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
-    from vocal_analyzer.cli.config import load_config
-
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
         "vocal_analyzer.cli.config.get_config_path",
@@ -990,8 +1004,6 @@ def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, mo
 
 
 def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
-    from vocal_analyzer.cli.config import load_config
-
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
         "vocal_analyzer.cli.config.get_config_path",
@@ -1262,8 +1274,6 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
 
 
 def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
@@ -1294,8 +1304,6 @@ def test_speaker_references_endpoint_returns_metadata(client, monkeypatch):
 
 
 def test_references_endpoint_returns_metadata(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         "vocal_analyzer.web.references_api.list_enrollments",
         lambda: [
@@ -1318,8 +1326,6 @@ def test_references_endpoint_returns_metadata(client, monkeypatch):
 
 
 def test_create_reference_uses_shared_enrollment_helper(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     captured: dict[str, object] = {}
 
     def fake_enroll(path, *, name, model_path=None):
@@ -1376,8 +1382,6 @@ def test_create_reference_rejects_oversized_files(client, monkeypatch):
 
 
 def test_create_reference_rejects_duplicate(client, monkeypatch):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
     monkeypatch.setattr(
         references_api,
         "list_enrollments",
@@ -1427,7 +1431,6 @@ def test_create_reference_maps_missing_neural_extra(client, monkeypatch):
 @pytest.fixture
 def neural_tier_installed(tmp_path, monkeypatch):
     """Let enroll_from_audio reach the audio loader without onnxruntime or the model."""
-    from vocal_analyzer.cli import enrollment_cmd
 
     model_path = tmp_path / "wespeaker.onnx"
     model_path.write_bytes(b"model")
@@ -1469,8 +1472,6 @@ def test_create_reference_reports_unreadable_audio(client, neural_tier_installed
 
 
 def test_create_reference_reports_too_short_embedding_input(client, monkeypatch):
-    from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError
-
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
@@ -1490,8 +1491,6 @@ def test_create_reference_reports_too_short_embedding_input(client, monkeypatch)
 
 
 def test_create_reference_maps_inference_failure_to_unavailable(client, monkeypatch):
-    from vocal_analyzer.engine.neural.speaker_embedding import InferenceFailedError
-
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
     def fake_enroll(*_args, **_kwargs):
@@ -1511,9 +1510,6 @@ def test_create_reference_maps_inference_failure_to_unavailable(client, monkeypa
 
 
 def test_delete_reference_removes_enrollment(client, tmp_path, monkeypatch):
-    import vocal_analyzer.storage.enrollments as enrollments_module
-    from vocal_analyzer.storage.enrollments import save_enrollment
-
     monkeypatch.setattr(enrollments_module, "enrollment_dir", lambda: tmp_path)
     save_enrollment(
         name="baseline",
@@ -1868,7 +1864,6 @@ def test_sessions_errored_tolerates_a_malformed_error_blob(client):
 def test_sessions_errored_group_only_on_the_first_page(client):
     """A paginated scroll through saved sessions must not re-list failures on
     every page — the errored group rides only the uncursored first page."""
-    from vocal_analyzer.storage.jobs import encode_cursor
 
     _seed_job("err-page", status="error", filename="x.wav", error="boom")
 
@@ -1923,7 +1918,6 @@ def test_sessions_endpoint_extracts_headline_metrics(client):
 
 def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
     """The no-target profile must emit null bands, not a guessed feminine band."""
-    from vocal_analyzer.cli.config import UserConfig
 
     monkeypatch.setattr(
         results_view,
@@ -1940,9 +1934,6 @@ def test_sessions_targets_none_for_custom_tracking_only(client, monkeypatch):
 
 def test_sessions_targets_reflect_saved_override(client, monkeypatch):
     """A saved target override is layered into the bands the strip/chart shade."""
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import PITCH_METRIC
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
@@ -1962,8 +1953,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     """The expressiveness band (no gendered reference range) is the typical
     default reshaped by target_overrides["expressiveness"], like the other
     bands."""
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(
@@ -1987,8 +1976,6 @@ def test_sessions_expressiveness_band_reflects_saved_override(client, monkeypatc
     ],
 )
 def test_session_headlines_tolerates_malformed_blob(blob):
-    from vocal_analyzer.storage.jobs import _extract_headline_values
-
     # A missing/corrupt/valueless metric yields all-None headline scalars
     # (f0, formant_dispersion, pitch_expressiveness, duration_seconds).
     assert _extract_headline_values(blob) == (None, None, None, None)
@@ -3046,12 +3033,11 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
     client, monkeypatch
 ):
     """A failed rmtree leaves renamed trash that the next sweep reclaims."""
-    import shutil as shutil_module
 
     seeded_at = 1_000_000.0
     _seed_job("err-locked", status="error", error="boom", last_heartbeat=seeded_at)
     audio = Path(analysis_runtime._get_job_store().get("err-locked").audio_path)
-    real_rmtree = shutil_module.rmtree
+    real_rmtree = shutil.rmtree
     calls = {"n": 0}
 
     def flaky_rmtree(path, *args, **kwargs):
@@ -3080,7 +3066,6 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
 
 def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
     """With no explicit argument the sweep resolves the window from config."""
-    from vocal_analyzer.cli.config import UserConfig
 
     monkeypatch.setattr(
         analysis_runtime, "load_config", lambda: UserConfig(errored_job_retention_days=7)
@@ -3386,11 +3371,6 @@ def test_target_band_none_for_tracking_only_profile():
     """The tracking-only profile targets nothing, so per-result ``targets``
     serve None per metric — the JS side treats that as "no verdict deltas,
     no meters" rather than inventing a band."""
-    from vocal_analyzer.models.profiles import (
-        PITCH_METRIC,
-        RESONANCE_METRIC,
-        get_profile,
-    )
 
     profile = get_profile("custom_tracking_only")
     assert presentation.target_band(profile, PITCH_METRIC) is None
@@ -3515,7 +3495,6 @@ def test_get_session_survives_display_pipeline_surprises(client, monkeypatch, ca
     deliberate stale fallback must be LOUD in logs (error, not a warning):
     every read of the session is now serving data the current preferences no
     longer describe."""
-    import logging
 
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
@@ -3541,7 +3520,6 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     to the metrics, so a summary defect must fall back to the STORED summary
     only (with a warning) — it must not discard the successfully rebuilt
     metrics/evidence/targets and silently serve the fully stale payload."""
-    import logging
 
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
@@ -3907,7 +3885,6 @@ def test_upload_rejects_unknown_goal_profile(client):
 
 def test_web_payload_carries_f0_tilt_coherence_when_present(client):
     """End-to-end: f0_tilt_coherence flows through to the web result blob."""
-    from vocal_analyzer.models.results import F0TiltCoherence
 
     fake_result = _FakeAnalysisResult()
     fake_result._result.f0_tilt_coherence = F0TiltCoherence(score=0.82, classification="matched")
@@ -4253,7 +4230,6 @@ def test_upload_payload_carries_word_gated_sibilant_fields(client):
 def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
     """When sibilant_method=word_gated, transcribe runs before analyze
     and the segments flow through to analyze_sound."""
-    from types import SimpleNamespace
 
     captured: dict = {}
 
@@ -4544,8 +4520,6 @@ def test_upload_payload_includes_ltas_unavailable_in_voice_quality_evidence(clie
 
 
 def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4602,8 +4576,6 @@ def test_patch_preferences_clears_override_with_null(client, tmp_path, monkeypat
 
 
 def test_patch_preferences_persists_surface_display_override(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4619,7 +4591,6 @@ def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, mo
     """A PATCH that names one surface_display field must not reset the others:
     gender-coding writes (gender-prefs.ts) and feedback-mode writes
     (practice.ts) are independent controls that share the storage object."""
-    from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4691,8 +4662,6 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
 
 
 def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import load_preferences
-
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
@@ -4705,13 +4674,6 @@ def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):
 
 
 def test_patch_preferences_merges_display_per_field(client, tmp_path, monkeypatch):
-    from vocal_analyzer.web.preferences import (
-        DisplayPrefs,
-        Preferences,
-        load_preferences,
-        save_preferences,
-    )
-
     path = tmp_path / "preferences.json"
     save_preferences(
         Preferences(display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full")),
@@ -4765,7 +4727,6 @@ def test_get_preferences_keeps_complete_display_wire_shape(client, tmp_path, mon
 def test_patch_preferences_rejects_a_stale_entity_tag(client, tmp_path, monkeypatch):
     """Two tabs read the same preferences; the first PATCH wins and the second,
     still holding the first read's ETag, gets 409 and writes nothing."""
-    from vocal_analyzer.web.preferences import load_preferences
 
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
@@ -4834,11 +4795,7 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     build_metric_displays renders from — and classification stays available
     even with the global flag off (per-surface display gating lives in the
     client, not the payload)."""
-    from types import SimpleNamespace
 
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import RESONANCE_METRIC, get_profile
-    from vocal_analyzer.web.preferences import Preferences, TargetOverride
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
@@ -4859,11 +4816,7 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
 
 
 def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
-    from types import SimpleNamespace
 
-    from vocal_analyzer.cli.config import UserConfig
-    from vocal_analyzer.models.profiles import get_profile
-    from vocal_analyzer.web.preferences import Preferences
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(results_view, "load_preferences", Preferences)
@@ -5409,7 +5362,6 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
 def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypatch):
     """A transient DB error deleting one stale hold must be isolated: the sweep
     keeps going (and never bubbles a 500 out of the calling route)."""
-    import sqlite3
 
     now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
     _seed_job("held-boom", status="held", last_heartbeat=100.0)
@@ -5544,8 +5496,6 @@ def test_session_audio_refuses_external_and_symlink_paths(client, tmp_path, meth
 @pytest.mark.parametrize("filename", ["x.html", "x.svg"])
 @pytest.mark.parametrize("polyglot", [False, True])
 def test_upload_rejects_active_content_suffix(client, filename, polyglot):
-    import wave
-
     content = BytesIO()
     with wave.open(content, "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
@@ -5580,15 +5530,11 @@ def test_undecoded_audio_is_download_only(client, status):
 @pytest.mark.parametrize("route", ["jobs", "sessions"])
 @pytest.mark.parametrize("suffix,media_type", [(".wav", "audio/wav"), (".mp3", "audio/mpeg")])
 def test_audio_range_preserves_inline_transport(client, tmp_path, route, suffix, media_type):
-    import parselmouth
-
     path = analysis_runtime._get_job_store().artifact_path("range-audio", "voice" + suffix)
     path.parent.mkdir(parents=True, exist_ok=True)
     sound = parselmouth.Sound(np.sin(np.arange(32000) * 2 * np.pi * 220 / 16000), 16000)
     sound.scale_peak(0.5)
     if suffix == ".mp3":
-        import shutil
-        import subprocess
 
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg is None:
@@ -5619,7 +5565,6 @@ def test_rerun_rejects_legacy_active_content(client):
 def test_local_take_rejects_active_content_suffix(client, tmp_path):
     path = tmp_path / "x.html"
     path.write_bytes(b"<html>content</html>")
-    from vocal_analyzer.web.errors import RaisedApiError
 
     with pytest.raises(RaisedApiError, match="Unsupported audio format"):
         analysis_runtime.submit_analysis_job_from_audio(path, filename=path.name, hold=True)
@@ -5676,8 +5621,6 @@ def test_targets_endpoint_does_not_read_sessions(client, monkeypatch):
 
 @pytest.mark.parametrize("coding", [True, False])
 def test_write_summary_uses_resolved_policy(client, coding):
-    from vocal_analyzer.summaries.interpreter import generate_summary
-
     client.put("/api/v1/config", json={"show_classification": coding})
     client.patch(
         "/api/v1/preferences", json={"target_overrides": {"pitch": {"low": 220, "high": 280}}}
@@ -5701,11 +5644,6 @@ def test_write_summary_uses_resolved_policy(client, coding):
 
 
 def test_config_settings_roundtrip_through_realtime_start(client):
-    from vocal_analyzer.web.realtime_api import (
-        _config_from_start_message,
-        _settings_from_start_message,
-    )
-
     client.put("/api/v1/config", json={"whisper_model": "medium"})
     settings = client.get("/api/v1/config").json()["analysis_settings"]
     assert settings["model"] == "medium"
@@ -5754,10 +5692,7 @@ def test_audio_range_errors_keep_security_headers(client, route, range_header, s
     ],
 )
 def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistence, monkeypatch):
-    import asyncio
-    import threading
 
-    from vocal_analyzer.web import api
 
     class WorkerReachedError(Exception):
         pass
@@ -5776,8 +5711,6 @@ def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistenc
 
 
 def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
-    from vocal_analyzer.models.profiles import get_profile
-
     result = _FakeAnalysisResult()._result
     result.harmonicity = HarmonicityResult(None)
     result.metric_evidence["harmonicity"] = MetricEvidence(
@@ -5817,9 +5750,6 @@ def test_stale_fallback_still_resolves_headline_method_versions(monkeypatch):
 
 @pytest.mark.parametrize("entry", ["upload", "rerun", "held"])
 def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatch, tmp_path, entry):
-    import sqlite3
-    from types import SimpleNamespace
-
     job_id = "a" * 32
     _seed_job(job_id, status="done", result={"original": True})
     store = analysis_runtime._get_job_store()
@@ -5846,7 +5776,6 @@ def test_forced_job_id_collision_preserves_existing_artifacts(client, monkeypatc
 
 
 def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
-    import uuid
     source = tmp_path / "source.wav"
     source.write_bytes(b"audio")
     original = analysis_runtime.shutil.copy2
