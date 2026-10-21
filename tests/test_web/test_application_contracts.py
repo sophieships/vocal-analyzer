@@ -13,8 +13,6 @@ from pydantic import ValidationError
 from tests.test_web import test_api
 from vocal_analyzer.web.dto.practice import PracticeRecordCreate
 
-client = test_api.client
-
 
 @pytest.mark.parametrize(
     "script,export,artifact",
