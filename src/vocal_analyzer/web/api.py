@@ -40,14 +40,13 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.preferences import (
     LAYOUT_SURFACES,
-    SURFACE_DISPLAY_FIELDS,
     LayoutBlock,
     PreferencesConflictError,
     TargetOverride,
     load_preferences,
-    persist_preferences_patch,
     preferences_etag,
 )
+from vocal_analyzer.web.preferences_patch import SURFACE_DISPLAY_FIELDS, persist_preferences_patch
 from vocal_analyzer.web.ui_catalog import build_ui_catalog, validate_layout
 
 router = APIRouter()
