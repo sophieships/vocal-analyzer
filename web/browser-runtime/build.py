@@ -12,9 +12,10 @@ import shlex
 import shutil
 import subprocess
 import tarfile
-import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
+
+from archives import download, extract, fetch, sha256, vendored_package, verify
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -29,42 +30,8 @@ def run(*command, cwd=None, env=None):
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
-def sha256(path):
-    with path.open("rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
-
-
-def verify(path, expected):
-    if sha256(path) != expected:
-        raise ValueError(f"SHA-256 mismatch: {path}")
-
-
-def fetch(spec, destination):
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    if not destination.exists():
-        with urllib.request.urlopen(spec["url"]) as response, destination.open("wb") as output:
-            shutil.copyfileobj(response, output)
-    verify(destination, spec["sha256"])
-    return destination
-
-
-def extract(archive, destination):
-    destination.mkdir(parents=True)
-    with tarfile.open(archive) as source:
-        source.extractall(destination, filter="data")
-    return next(destination.iterdir())
-
-
-def download(work):
-    sources = work / "downloads"
-    for name, spec in LOCK["sources"].items():
-        if "url" in spec:
-            fetch(spec, sources / f"{name}.tar")
-    return sources
-
-
 def prepare(work):
-    sources = download(work)
+    sources = download(work, LOCK["sources"])
     source = extract(sources / "parselmouth.tar", work / "source")
     binding = extract(sources / "pybind11.tar", work / "binding")
     shutil.rmtree(source / "pybind11")
@@ -307,8 +274,10 @@ def archive_sources(paths, destination):
                 archive.addfile(info, file)
 
 
-def application_bundle(destination):
+def application_bundle(destination, annotated_types):
     # Shared scientific report import closure. Optional model weights live elsewhere.
+    # ``annotated_types`` is that package's directory; the exercise contracts carry
+    # their bounds as its metadata.
     package = ROOT / "src/vocal_analyzer"
     paths = [package / "__init__.py", package / "pipeline.py"]
     for name in (
@@ -342,6 +311,11 @@ def application_bundle(destination):
     ]
     entries.extend(
         (path, path.relative_to(external.parent).as_posix()) for path in external.rglob("*.py")
+    )
+    entries.extend(
+        (path, f"annotated_types/{path.name}")
+        for path in annotated_types.glob("*.py")
+        if path.name != "test_cases.py"
     )
     entries.append((HERE / "browser_entry.py", "browser_entry.py"))
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -474,7 +448,10 @@ def package(work, wheel, output):
             entry.date_time = (2025, 5, 29, 0, 0, 0)
             entry.compress_type = zipfile.ZIP_DEFLATED
             normalized.writestr(entry, original.read(entry.filename), compresslevel=9)
-    application_bundle(output / "application.zip")
+    application_bundle(
+        output / "application.zip",
+        vendored_package(work, "annotated_types_source") / "annotated_types",
+    )
     synthesis = synthesis_wheel(output / "synthesis")
     sources = [
         (p, "upstream/" + p.name)
@@ -597,7 +574,7 @@ def main():
         cache = args.compiled_cache and args.compiled_cache.absolute()
         key = compiled_key(work)
         if cache and not args.clean and restore_compiled(work, cache, key):
-            download(work)
+            download(work, LOCK["sources"])
         else:
             source = prepare(work)
             build(work, source)
