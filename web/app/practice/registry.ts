@@ -59,12 +59,24 @@ export function registerPracticeModule(module: PracticeModule) {
   modules.push(module);
 }
 
+/** A module that throws loses its contribution to that hook; the surface carries on. */
+function isolated<T>(module: PracticeModule, run: () => T): T | undefined {
+  try {
+    return run();
+  } catch (error) {
+    console.error(`Practice module ${module.id} failed; continuing without it.`, error);
+    return undefined;
+  }
+}
+
 export const registry = {
   registerPracticeModule,
   built() { built = true; },
-  forEach: (visit: (module: PracticeModule) => void) => modules.forEach(visit),
-  transportLocked: (state: PracticeState) => modules.some(module => module.transportLocked?.(state)),
+  forEach(visit: (module: PracticeModule) => void) {
+    for (const module of modules) isolated(module, () => visit(module));
+  },
+  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, () => module.transportLocked?.(state))),
   savePayload(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']> {
-    return Object.assign({}, ...modules.map(module => module.savePayload?.(ctx, summary)));
+    return Object.assign({}, ...modules.map(module => isolated(module, () => module.savePayload?.(ctx, summary))));
   },
 };

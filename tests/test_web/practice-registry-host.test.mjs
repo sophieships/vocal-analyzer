@@ -84,3 +84,21 @@ test('onGaugeBuilt receives the ring, its angle mapping, geometry and formatter'
   assert.equal(gauge.format.numeral(null), '—');
   assert.equal(gauge.format.numeral(190), '190');
 });
+
+test('a module hook that throws is logged and the recap still opens', async t => {
+  const c = await boot(t);
+  const note = c.window.document.createElement('p');
+  c.hooks.registry.registerPracticeModule({ id: 'broken', recapNodes() { throw new Error('module bug'); }, onPacket() { throw new Error('packet bug'); } });
+  c.hooks.registry.registerPracticeModule({ id: 'sound', recapNodes: () => ({ headline: [note] }) });
+  await c.activate();
+  await c.start();
+  c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+  await c.stop('held-broken');
+  assert.notEqual(c.hooks.ui.recapPanel.style.display, 'none');
+  assert.equal(note.isConnected, true);
+  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.match(c.errors[0], /Practice module broken failed; continuing without it.*packet bug/);
+  assert.match(c.errors[1], /Practice module broken failed; continuing without it.*module bug/);
+  assert.equal(c.errors.length, 2);
+});
