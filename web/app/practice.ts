@@ -1720,7 +1720,7 @@ function startTake() {
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
     const log = await practiceTakeLog();
     writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => setStatus(errorMessage(error)));
+      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
     takeWriter = writer;
     setupExerciseContour();

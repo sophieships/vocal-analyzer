@@ -31,6 +31,8 @@ export interface RealtimeController {
   start(options?: RealtimeStartOptions): Promise<void>;
   stop(): void;
   discard(): void;
+  /** Ends the take like a microphone interruption because its take log could not be written. */
+  interrupt(error: unknown): void;
   getState(): RealtimeState;
 }
 const DEFAULT_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality'];
@@ -276,6 +278,10 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       state = 'discarding'; stopRequested = true;
       clearTimers(); timeout = setTimeout(() => { if (state === 'discarding') { cleanup(); callbacks.onDiscarded?.(); } }, 5000);
       stopTracks(); if (capture?.isOpen()) capture.discard(); else { cleanup(); callbacks.onDiscarded?.(); }
+    },
+    interrupt(error) {
+      if (state === 'starting' || state === 'running') interrupted(`The recording could not be written to browser storage. ${errorMessage(error)}`);
+      else callbacks.onStatus?.(errorMessage(error));
     },
     getState: () => state,
   };

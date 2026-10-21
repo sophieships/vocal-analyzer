@@ -129,3 +129,26 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   assert.equal(c.hooks.state.lastSummary, null);
   assert.equal(await storedTake(c.window, id), undefined);
 });
+
+test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {
+  const c = await boot(t); await c.activate(); await c.start();
+  const client = c.clients.at(-1), writer = client.options.take, interrupts = [];
+  client.interrupt = error => {
+    interrupts.push(String(error));
+    client.cb.onStopped('held', 'The recording could not be written to browser storage. QuotaExceededError');
+  };
+  writer.append(new ArrayBuffer(96000));
+  await new Promise(resolve => setTimeout(resolve, 600)); // the 500 ms flush interval
+  const add = IDBObjectStore.prototype.add;
+  t.mock.method(IDBObjectStore.prototype, 'add', function (...args) {
+    if (this.name === 'chunks') throw new Error('QuotaExceededError');
+    return add.apply(this, args);
+  });
+  writer.append(new ArrayBuffer(96000));
+  await new Promise(resolve => setTimeout(resolve, 600)); await drain();
+  assert.deepEqual(interrupts, ['Error: QuotaExceededError']);
+  assert.equal(c.hooks.state.running, false);
+  assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
+  assert.equal(c.hooks.ui.status.textContent, 'The recording could not be written to browser storage. QuotaExceededError The take up to that point was kept — save or discard it.');
+  await c.click(c.hooks.ui.discardBtn);
+});
