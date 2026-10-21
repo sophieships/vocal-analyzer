@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
 
-export const drain = async () => { for (let i = 0; i < 8; i++) await new Promise(setImmediate); };
+export const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 export const plain = value => JSON.parse(JSON.stringify(value));
 export function deferred() {
   let resolve;
@@ -10,13 +10,20 @@ export function deferred() {
   return { promise, resolve };
 }
 
-export async function boot(t) {
+export async function storedTake(window, id) {
+  const request = req => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+  const db = await request(window.indexedDB.open('vocal-analyzer-practice-takes', 1));
+  try { return await request(db.transaction('takes').objectStore('takes').get(id)); } finally { db.close(); }
+}
+
+export async function boot(t, locks) {
   const bodies = defaultBootBodies();
   bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
   const clock = { now: 100_000 };
   let phone;
   const dom = await bootAppShell({ beforeParse(window) {
     installClock(window, () => clock.now);
+    if (locks) Object.defineProperty(window.navigator, 'locks', {value: locks});
     window.structuredClone = structuredClone;
     window.EventSource = class { addEventListener() {} close() {} };
     phone = new window.EventTarget();
@@ -34,7 +41,9 @@ export async function boot(t) {
   window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
   window.console.error = (...args) => errors.push(args.map(String).join(' '));
   M.realtimeClient.create = cb => {
-    const client = { cb, start: async () => {}, stop() {}, discard() {} };
+    const client = { cb, captureClock: {now: () => clock.capture ?? 0},
+      start: async options => { client.options = options; client.storedAtStart = await storedTake(window, hooks.state.take.record_id); },
+      stop() {}, discard() {} };
     clients.push(client);
     return client;
   };
@@ -42,6 +51,7 @@ export async function boot(t) {
   Object.assign(M.application, {
     getCapabilities: async () => ({ environment: 'http', analysis: true, live: true, cancel: false, optional: {} }),
     submitHeldJob: async id => ({ job_id: id }),
+    hasAnalysis: async () => true,
     jobAudio: async () => ({ url: 'blob:probe', release() {} }),
     deleteSession: async id => { deletes.push(id); },
     createPracticeRecord: async body => {
