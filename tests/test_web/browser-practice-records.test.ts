@@ -8,7 +8,7 @@ import { rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
-import { request } from '../../web/app/storage/database';
+import { request, transaction } from '../../web/app/storage/database';
 
 test('practice records use independent transactional keys across tabs and survive backup', async () => {
   const { store, options } = await setup();
@@ -168,19 +168,27 @@ test('committed practice deletion survives reopen and import; delayed create is 
   } finally { reopened.close(); }
 });
 
-test('upgrading a version-three database preserves committed practice deletions', async () => {
+test('upgrading a version-three database preserves committed practice deletions and the other tombstones', async () => {
   const {store, options} = await setup();
   store.close();
   const factory = new IDBFactory();
   const opening = factory.open('prior-practice', 3);
   opening.onupgradeneeded = () => {
-    opening.result.createObjectStore('tombstones').put({deletedAt: 1}, ['practice-record', 'deleted']);
+    const tombstones = opening.result.createObjectStore('tombstones');
+    tombstones.put({deletedAt: 1}, ['practice-record', 'deleted']);
+    tombstones.put({deletedAt: 2}, 'deleted-session');
+    tombstones.put({deletedAt: 3}, ['speaker-reference', 'Me', '2026-01-01']);
   };
   (await request(opening)).close();
   const upgraded = await openBrowserStore({...options, indexedDB: factory, name: 'prior-practice'});
   try {
     await assert.rejects(upgraded.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409});
     assert.equal((await upgraded.listPracticeRecords()).length, 0);
+    const keys = await transaction(upgraded.database, ['tombstones', 'practice_tombstones'], 'readonly', async tx => ({
+      tombstones: await request(tx.objectStore('tombstones').getAllKeys()),
+      practice: await request(tx.objectStore('practice_tombstones').getAllKeys()),
+    }));
+    assert.deepEqual(keys, {tombstones: ['deleted-session', ['speaker-reference', 'Me', '2026-01-01']], practice: ['deleted']});
   } finally { upgraded.close(); }
 });
 

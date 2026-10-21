@@ -158,12 +158,14 @@ test('cancelling a practice deletion keeps the row and sends no create or delete
   const c = await boot(t);
   const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
   Object.assign(c.bodies, fixture.fetch);
-  c.window.confirm = () => false;
+  const asked = [];
+  c.window.confirm = message => { asked.push(message); return false; };
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
   const button = c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
   assert.ok(button);
   await c.click(button);
+  assert.deepEqual(asked, ['Delete this practice entry and its full analysis?']);
   assert.equal(c.window.document.querySelector('button[aria-label="Delete Linked humming"]').isConnected, true);
   assert.equal(c.creates.length, 0);
   assert.equal(c.deletes.length, 0);
