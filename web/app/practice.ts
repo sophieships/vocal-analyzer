@@ -2,12 +2,13 @@ import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
-import { createTakeContext, segmentMachine, copyExposure, comparableContexts, type TakeContext, type SegmentMachine } from './practice/take-context';
+import { createTakeContext, segmentMachine, copyExposure, type TakeContext, type SegmentMachine } from './practice/take-context';
 import { practiceTakeLog, type TakeWriter } from './storage/takes';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
+import { recapComparisonText } from './practice/recap-comparison';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
@@ -2105,28 +2106,7 @@ async function finishSession(notice = "Stopped.") {
         el("div", { class: "kicker justify-center mt-1.5", text: pair[0] }),
       ] }));
     });
-  // Delta vs the user's recent average for this exercise (loaded practice
-  // records) — supportive framing. Three honest branches: a real comparison,
-  // a records-fetch failure (must NOT claim "your first" to someone with
-  // months of history), and a genuinely empty log.
-  var recentAvg = L.recentPercentAverage(state.practiceRecords.filter(record => comparableContexts(record.context, state.take)), state.lastSummary.exerciseTitle);
-  var delta = L.percentDelta(summary.percentInTarget, recentAvg);
-  // Five honest branches: a real comparison; a band-less take because the
-  // TARGET LOAD FAILED (never claim "you target no band" behind a fetch
-  // error); a band-less take because the profile targets none; a
-  // records-fetch failure (must NOT claim "your first" to someone with
-  // history); a genuinely empty log.
-  ui.recapDelta.textContent = delta
-    ? recapDeltaText(delta)
-    : (takeExercise && takeExercise.scoring_enabled === false
-      ? "This exercise is not scored — the medians above stand on their own."
-      : summary.percentInTarget == null
-      ? (takeLoadFailed()
-        ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band — the medians still stand."
-        : "No pitch band is targeted, so there's no target-band score — the medians tell the story.")
-      : state.practiceRecordsFailed
-        ? "Couldn't load your recent takes to compare — the numbers above stand on their own."
-        : "This one's your first for this exercise — future takes will compare against it.");
+  ui.recapDelta.textContent = recapComparisonText(state, summary.percentInTarget, takeExercise || null, takeLoadFailed());
   var quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,
@@ -2159,16 +2139,6 @@ async function finishSession(notice = "Stopped.") {
     slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
   });
   showRecap();
-}
-
-// Supportive one-liner for the target-band delta vs the recent average. Never
-// punitive: a dip reads as "a little under", not a failure.
-function recapDeltaText(delta: NonNullable<ReturnType<typeof L.percentDelta>>) {
-  var avg = Math.round(delta.average);
-  var mag = Math.abs(Math.round(delta.delta));
-  if (delta.direction === "up") return "Up " + mag + " points from your recent " + avg + "% average.";
-  if (delta.direction === "down") return "A little under your recent " + avg + "% average — some days sit lower, that's normal.";
-  return "Right around your recent " + avg + "% average.";
 }
 
 // Delete a held take's WAV/job. On failure the job lingers until the
