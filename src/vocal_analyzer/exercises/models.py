@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, TypeAlias
@@ -176,9 +177,10 @@ class ExerciseDefinition:
             raise ValueError("sequences must have unique ids")
         if any(point.time_s > self.duration_s for point in self.syllable_points):
             raise ValueError("syllable_points times must not exceed duration_s")
+        members = Counter(s.group for s in self.sequences if s.group is not None)
         for sequence in self.sequences:
-            others = {s.group for s in self.sequences if s is not sequence and s.group is not None}
-            if sequence.supplied_group is not None and sequence.supplied_group not in others:
+            supplied = sequence.supplied_group
+            if supplied is not None and members[supplied] <= (sequence.group == supplied):
                 raise ValueError("supplied_group must name another sequence's group")
             for segment in sequence.segments:
                 if segment.advance == "steady" and not self.scoring_enabled:
