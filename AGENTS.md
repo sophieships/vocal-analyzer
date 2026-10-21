@@ -59,3 +59,12 @@ needs fixing.
 - Frontend code builds DOM with `createElement`, `textContent` and `setAttribute`
   because rendered strings include user labels and transcripts. Raw-HTML setters such
   as `innerHTML` are not used.
+
+## Design
+
+- Designs live in the Figma folder the maintainer's Figma folder (not public):
+  "Vocal Analyzer — Design System" (variables, styles and components, with CSS names in
+  each variable's code syntax and each component's description), "Vocal Analyzer — App"
+  (screens, one page per surface) and "Vocal Analyzer — Flows & feedback" (FigJam).
+  Use the Figma MCP tools to read them. They hold the redesign, which the code does not
+  implement yet, so the shipped UI and Figma are expected to differ.
