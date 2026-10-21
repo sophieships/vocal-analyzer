@@ -3,10 +3,10 @@ import { ApplicationError, type Contracts } from './application/contracts';
 import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
 import { createTakeContext, segmentMachine, copyExposure, comparableContexts, type TakeContext, type SegmentMachine } from './practice/take-context';
-import { createTakeRecovery } from './worker/live-capture';
 import { practiceTakeLog, type TakeWriter } from './storage/takes';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
+import { createRecapDecision } from './practice/recap-decision';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
@@ -110,7 +110,6 @@ var ui = {} as PracticeUI;
 var slots: PracticeSlots;
 let takeWriter: TakeWriter | null = null;
 let takePractice: Partial<PracticeRecordCreate2> = {};
-let recapDecision = false;
 let endingFeedback: SP.FeedbackMode | null = null;
 let takeSegmentMachine: SegmentMachine | null = null;
 let takeGeneration = 0;
@@ -119,6 +118,8 @@ let recapAudioArtifact: AudioArtifact | null = null;
 // Resolves to the release of the Web Lock the current recap holds for its held take.
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
+const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
+  setStatus, clearSessionPanel, showGauges, advanceStage, loadPracticeRecords, watchSavedAnalysis });
 
 // The scoring bands in effect right now: the take's frozen pair while a take
 // is live or its recap pends, the live profile bands otherwise. state.take
@@ -1517,27 +1518,6 @@ function buildRecap() {
     ui.recapAudio,
     ui.recapAudioGone,
   ] });
-  // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
-  // OR explicitly asks to see them — the ear leads, and it is never forced.
-  ui.ratingDots = [];
-  var dotsRow = el("div", { class: "flex items-center justify-center gap-2.5 mt-3" });
-  dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: "not yet" }));
-  [1, 2, 3, 4, 5].forEach(function (n) {
-    var dot = el("button", { class: "rate-dot", text: String(n),
-      attrs: { type: "button", "aria-label": n + " of 5" },
-      on: { click: function () { rateTake(n); } } });
-    ui.ratingDots.push(dot);
-    dotsRow.appendChild(dot);
-  });
-  dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
-  ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
-    el("p", { class: "font-600", text: "How close did that sound to the voice you're building?" }),
-    el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
-    dotsRow,
-    el("a", { class: "reset-link mt-3 inline-block", attrs: { href: "#", role: "button" },
-      text: "show the numbers without rating",
-      on: { click: function (e) { e.preventDefault(); revealNumbers(); } } }),
-  ] });
   // The numbers, blurred until rated/skipped. summaryStats keeps its existing
   // shape (finishSession fills it) so the objective read is unchanged.
   ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-5 text-center" });
@@ -1548,8 +1528,8 @@ function buildRecap() {
     ui.recapDelta,
     ui.recapNumbers = el("div", { class: "w-full" }),
   ] });
-  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: saveSummary } });
-  ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: discardSummary } });
+  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: decision.save } });
+  ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: decision.discard } });
   ui.tryAgainBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Try again", attrs: { type: "button" }, style: "display:none", on: { click: retryTake } });
   ui.summaryActions = el("div", { class: "flex items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn] });
   // Saving a take in a guided session also advances the ladder; say so.
@@ -1563,36 +1543,13 @@ function buildRecap() {
     ui.recapHeadline = el("div", { class: "w-full" }),
     ui.takeQualityNote,
     ui.recapPlayer,
-    ui.ratingBlock,
+    decision.ratingBlock(),
     ui.numbersBlock,
     ui.recapAfterNumbers = el("div", { class: "w-full" }),
     ui.summaryActions,
     ui.saveHint,
     ui.saveError,
   ] });
-}
-
-// Ear-first rating: record the 1–5 self-rating, light the dots up to it, and
-// reveal the numbers. Ignored once the take has been saved (buttons gone).
-function rateTake(n: number) {
-  state.selfRating = n;
-  if (takeWriter && state.take) void takeWriter.update({ context: state.take, practice: { ...takePractice, self_rating: n } }).catch(error => setStatus(errorMessage(error)));
-  ui.ratingDots.forEach(function (dot, i) { dot.classList.toggle("on", i < n); });
-  revealNumbers();
-}
-
-// Reveal the objective numbers (un-blur). Reached by rating or by the explicit
-// "show the numbers" escape — the gate never forces a rating.
-function revealNumbers() {
-  if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
-}
-
-// Reset the rating gate for a fresh recap: clear the rating, re-blur the
-// numbers, and dim every dot.
-function resetRatingGate() {
-  state.selfRating = null;
-  if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
-  (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); });
 }
 
 function showRecap() {
@@ -2155,7 +2112,7 @@ async function finishSession(notice = "Stopped.") {
   state.heldJobId = null;
   endingFeedback = null;
   resetTransport(writeError ? errorMessage(writeError) : notice);
-  resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
+  decision.resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
 
   // Listen-back player: point it at the held take's audio, or hide it when
   // there is no held job (a connection drop left no audio to review). A
@@ -2290,32 +2247,8 @@ function deleteHeldJob(jobId: string) {
   });
 }
 
-function lockRecapDecision(locked: boolean) {
-  recapDecision = locked;
-  ui.saveBtn.disabled = ui.discardBtn.disabled = ui.tryAgainBtn.disabled = locked;
-}
-
-// Discard keeps the active rung: the user discards a take to do it again.
-async function discardSummary() {
-  if (recapDecision || !state.lastSummary) return false;
-  lockRecapDecision(true);
-  try {
-    if (takeWriter) {
-      const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
-      await recovery.discardOwned(takeWriter, state.lastSummary.heldJobId);
-      takeWriter = null;
-    }
-    registry.forEach(module => module.onDiscard?.(state.take, state));
-    state.lastSummary = null;
-    clearSessionPanel();
-    showGauges();
-    return true;
-  } catch (error) { setStatus(errorMessage(error)); return false; }
-  finally { lockRecapDecision(false); }
-}
-
 async function retryTake() {
-  if (await discardSummary()) start();
+  if (await decision.discard()) start();
 }
 
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
@@ -2484,54 +2417,6 @@ function summaryPayload(s: Recap) {
     median_pitch_hz: s.summary.medianPitch, median_dispersion_hz: s.summary.medianDispersion,
     feedback_mode: s.feedbackMode, stage_kind: s.stageKind, plan_id: s.planId,
   };
-}
-
-function saveSummary() {
-  if (recapDecision || !state.lastSummary) return;
-  var s = state.lastSummary;
-  lockRecapDecision(true);
-  ui.saveError.style.display = "none";
-  (async () => {
-    const log = await practiceTakeLog();
-    const writer = takeWriter!;
-    await writer.update({ context: state.take!, practice: { ...takePractice, self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
-    const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
-    return recovery.saveOwned(writer);
-  })().then(function ({ job_id, practice: saved }) {
-    takeWriter = null;
-    s.heldJobId = job_id;
-    if (!saved) throw new Error('The practice record was not saved.');
-    registry.forEach(module => module.onSaved?.(saved, state));
-    var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
-    setStatus("Saved to your practice log." + retentionNote);
-    // Hand the bay back to the gauges, ready for the next take, with a
-    // quiet confirmation under the transport that says where the save went.
-    ui.savedNoteText.textContent = "Saved. " + jobProgressText({ phase: "queued" }) + " ";
-    ui.retentionNote.textContent = retentionNote;
-    watchSavedAnalysis(s.heldJobId);
-    state.lastSummary = null;
-    clearSessionPanel(); // the take lives in the log/saved note now, not the panel
-    showGauges();
-    advanceStage(); // move the ladder to the next rung after a saved take
-    loadPracticeRecords(); // keep the recap delta fresh for the next take
-    ui.savedNote.style.display = "";
-  }).catch(function (err: unknown) {
-    console.error("Practice save failed", err);
-    // An auth refusal (401/403) is fixable — point at the key field instead
-    // of blaming the session content. Other 4xx will fail identically
-    // forever — don't tell the user to retry a request the server refused.
-    // An error that never reached a server (the browser build's own store)
-    // carries its own advice, such as reloading or freeing space.
-    var status = err instanceof ApplicationError ? err.status : undefined;
-    var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
-    ui.saveError.textContent = authErrorMessage(status)
-      || (status != null && status >= 400 && status < 500
-        ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
-        : serverFailure
-          ? "Couldn't save — check the server and try again."
-          : "Couldn't save — " + errorMessage(err));
-    ui.saveError.style.display = "";
-  }).finally(() => lockRecapDecision(false));
 }
 
 // ── target bands from the effective profile (the loop) ─────────────────────
