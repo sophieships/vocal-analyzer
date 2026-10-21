@@ -97,7 +97,7 @@ The installed app keeps your newest 500 practice records; the browser version ke
 
 When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
 
-In the browser version, a take is written to storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
+A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
 
 ## Practise safely
 

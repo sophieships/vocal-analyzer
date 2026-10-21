@@ -1,5 +1,6 @@
 // Offers live takes whose tab closed before they were saved, and held takes whose recap closed
-// before Save or Discard. Shown once per page load below the top rail, in the browser build only.
+// before Save or Discard. Shown once per page load below the top rail. Practice takes are offered in
+// both builds; held jobs and other live takes are offered only in the browser build.
 // A take stays offered until the user saves it, or downloads it and removes it, or discards it.
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';

@@ -70,7 +70,7 @@ A `start` message may carry an optional `finalize` block beside `config`:
 {
   "type": "start",
   "config": { "schema_version": "realtime-config-v1", "sample_rate_hz": 16000 },
-  "finalize": { "mode": "hold", "label": "Pitch glide" }
+  "finalize": { "mode": "hold", "label": "Pitch glide", "record_id": "3c9e6f0a-take" }
 }
 ```
 
@@ -80,6 +80,20 @@ job in the `held` status instead of queueing analysis. The `stopped` frame then
 carries `"held": true`. `label` names the saved session; it is trimmed and cut to
 120 characters, and an empty or non-string label is ignored. A missing block, or
 any `mode` other than `"hold"`, keeps the default: analysis is queued on stop.
+
+`record_id` names the practice take the audio belongs to and is stored as the
+job's `input.record_id`. It must be a string of 1–64 characters; anything else
+closes the session with `validation_failed`. The job id is derived from it, so
+finalizing the same take again, for example after the client lost the first
+`stopped` frame, returns the job already written instead of creating a second one.
+Without `record_id`, every finalization creates a new job.
+
+`POST /api/v1/jobs` accepts the same three fields as multipart form fields, for a
+take whose recording the client kept and uploads later. `mode` is `analyze` (the
+default) or `hold`, which creates a held job. `label` is trimmed and cut to 120
+characters. `record_id` (1–64 characters) makes the upload idempotent in the same
+way: uploading the same take again returns the existing job and does not queue a
+second analysis.
 
 The client decides what happens to a held job. `POST /api/v1/jobs/{job_id}/analyze`
 queues its analysis (Save); `DELETE /api/v1/sessions/{job_id}` deletes it and its
