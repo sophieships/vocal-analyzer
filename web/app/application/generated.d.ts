@@ -568,7 +568,6 @@ export type ErrorUnit5 = "cents" | "hz";
 export type ExerciseId4 = string;
 export type Metric2 = "pitch_hz" | "formant_dispersion_hz";
 export type ObservedValue = number | null;
-export type PitchAnchorSource1 = ("default" | "history" | "saved" | "assessment") | null;
 export type Reason2 = string | null;
 export type Reasons1 = (
   | "target_met"
@@ -2534,7 +2533,6 @@ export interface ExerciseFrameScore {
   exercise_id: ExerciseId4;
   metric: Metric2;
   observed_value: ObservedValue;
-  pitch_anchor_source?: PitchAnchorSource1;
   reason?: Reason2;
   reasons: Reasons1;
   schema_version?: SchemaVersion5;

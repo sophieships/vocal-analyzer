@@ -1369,24 +1369,6 @@
           ],
           "title": "Observed Value"
         },
-        "pitch_anchor_source": {
-          "anyOf": [
-            {
-              "enum": [
-                "default",
-                "history",
-                "saved",
-                "assessment"
-              ],
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Pitch Anchor Source"
-        },
         "reason": {
           "anyOf": [
             {

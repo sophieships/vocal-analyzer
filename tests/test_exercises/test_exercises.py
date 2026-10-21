@@ -414,9 +414,21 @@ def test_v2_cents_definition_scores_an_octave_in_cents():
     assert score.score == pytest.approx(0.53846153846)
 
 
-def test_score_payloads_reject_invalid_anchor_source():
+def test_summary_payloads_reject_invalid_anchor_source():
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    with pytest.raises(ValueError, match="pitch_anchor_source"):
+        ExerciseSessionSummary.from_dict({**summary.to_dict(), "pitch_anchor_source": "bogus"})
+
+
+def test_frame_scores_carry_no_anchor_source():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    assert not hasattr(score, "pitch_anchor_source")
+    assert "pitch_anchor_source" not in score.to_dict()
+
+
+def test_score_payloads_reject_a_non_string_reason():
     score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
     summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
     for original in (score, summary):
-        with pytest.raises(ValueError, match="pitch_anchor_source"):
-            type(original).from_dict({**original.to_dict(), "pitch_anchor_source": "bogus"})
+        with pytest.raises(ValueError, match="reason must be a string"):
+            type(original).from_dict({**original.to_dict(), "reason": 7})

@@ -257,7 +257,6 @@ class ExerciseFrameScore:
     reasons: tuple[ExerciseReasonCode, ...]
     error_unit: ErrorUnit = "hz"
     reason: str | None = None
-    pitch_anchor_source: PitchAnchorSource | None = None
     schema_version: str = EXERCISE_SCORE_SCHEMA_VERSION
 
     def __post_init__(self) -> None:
@@ -265,8 +264,8 @@ class ExerciseFrameScore:
             raise ValueError(f"schema_version must be {EXERCISE_SCORE_SCHEMA_VERSION!r}")
         if not self.exercise_id:
             raise ValueError("exercise_id must be non-empty")
-        if self.pitch_anchor_source not in (None, "default", "history", "saved", "assessment"):
-            raise ValueError("unsupported pitch_anchor_source")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise ValueError("reason must be a string or null")
         if self.metric not in VALID_EXERCISE_METRICS:
             raise ValueError("unsupported exercise metric")
         object.__setattr__(self, "timestamp_s", non_negative("timestamp_s", self.timestamp_s))
@@ -294,7 +293,6 @@ class ExerciseFrameScore:
             "target_value": self.target_value,
             "observed_value": self.observed_value,
             "error": self.error,
-            "pitch_anchor_source": self.pitch_anchor_source,
             "error_unit": self.error_unit,
             "reason": self.reason,
             "within_target": self.within_target,
@@ -318,7 +316,6 @@ class ExerciseFrameScore:
                 if data.get("observed_value") is not None
                 else None
             ),
-            pitch_anchor_source=data.get("pitch_anchor_source"),
             error_unit=data.get("error_unit", "hz"),
             reason=data.get("reason"),
             error=(finite("error", data["error"]) if data.get("error") is not None else None),
@@ -348,6 +345,8 @@ class ExerciseSessionSummary:
             raise ValueError("exercise_id must be non-empty")
         if self.pitch_anchor_source not in (None, "default", "history", "saved", "assessment"):
             raise ValueError("unsupported pitch_anchor_source")
+        if self.reason is not None and not isinstance(self.reason, str):
+            raise ValueError("reason must be a string or null")
         object.__setattr__(self, "frame_count", integer("frame_count", self.frame_count))
         object.__setattr__(
             self,
