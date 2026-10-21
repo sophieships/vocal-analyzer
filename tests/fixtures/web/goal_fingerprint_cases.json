@@ -1,0 +1,13 @@
+[
+  {"name": "base", "args": ["feminine_reference", 165.0, 255.0, 1100.0, 1300.0, "up", "up", 1], "expected": "b9f7a7382560e3fb"},
+  {"name": "different-band", "args": ["feminine_reference", 250, 300, 1100.0, 1300.0, "up", "up", 1], "expected": "af7958dcf75d19ff"},
+  {"name": "below-half", "args": ["feminine_reference", 165.04, 255.0, 1100.0, 1300.0, "up", "up", 1], "expected": "b9f7a7382560e3fb"},
+  {"name": "half", "args": ["feminine_reference", 165.05, 255.0, 1100.0, 1300.0, "up", "up", 1], "expected": "5117a02a6379b305"},
+  {"name": "integer", "args": ["feminine_reference", 165, 255.0, 1100.0, 1300.0, "up", "up", 1], "expected": "b9f7a7382560e3fb"},
+  {"name": "tracking", "args": ["custom_tracking_only", null, null, null, null, null, null, 1], "expected": "57619cf67f212023"},
+  {"name": "rule-v2", "args": ["feminine_reference", 165.0, 255.0, 1100.0, 1300.0, "up", "up", 2], "expected": "618dd7d7fb4a7aa2"},
+  {"name": "negative-half", "args": ["feminine_reference", -165.05, 255.0, 1100.0, 1300.0, "up", "up", 1], "expected": "ca29a1c7ab270a18"},
+  {"name": "large-integer", "args": ["feminine_reference", 1000000000000000128, 255, 1100, 1300, "up", "up", 1], "expected": "4ef99c5e3010f05a"},
+  {"name": "large-exponent", "args": ["feminine_reference", 1e+27, 255, 1100, 1300, "up", "up", 1], "expected": "a376c0bf6fcb0805"},
+  {"name": "boolean", "args": ["feminine_reference", true, 255, 1100, 1300, "up", "up", 1], "error": "finite numbers"}
+]

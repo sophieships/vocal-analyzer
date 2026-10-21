@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import shlex
 import shutil
+import sys
+import tarfile
 import zipfile
 from pathlib import Path
 
+import annotated_types
 import pytest
 
 REQUIRED = ("-fno-fast-math", "-ffp-contract=off", "-ffile-prefix-map=/work=/build")
@@ -16,6 +20,9 @@ GOOD = "-O2 -fno-fast-math -ffp-contract=off -ffile-prefix-map=/work=/build"
 
 
 def load_build():
+    # build.py is a script beside the modules it imports.
+    if "web/browser-runtime" not in sys.path:
+        sys.path.insert(0, "web/browser-runtime")
     spec = importlib.util.spec_from_file_location("runtime_build", "web/browser-runtime/build.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -298,7 +305,7 @@ def test_synthesis_wheel_rejects_a_wheel_that_differs_from_the_lock(
 def test_application_bundle_carries_the_sketch_service(tmp_path: Path) -> None:
     build = load_build()
 
-    build.application_bundle(tmp_path / "application.zip")
+    build.application_bundle(tmp_path / "application.zip", Path(annotated_types.__file__).parent)
 
     with zipfile.ZipFile(tmp_path / "application.zip") as archive:
         names = set(archive.namelist())
@@ -307,4 +314,24 @@ def test_application_bundle_carries_the_sketch_service(tmp_path: Path) -> None:
         "vocal_analyzer/synthesis/service.py",
         "vocal_analyzer/synthesis/render.py",
         "vocal_analyzer/synthesis/sketch.py",
+        "annotated_types/__init__.py",
     } <= names
+    assert "annotated_types/test_cases.py" not in names
+
+
+def test_vendored_package_comes_from_the_pinned_sdist(tmp_path: Path) -> None:
+    build = load_build()
+    downloads = tmp_path / "downloads"
+    downloads.mkdir()
+    with tarfile.open(downloads / "annotated_types_source.tar", "w:gz") as archive:
+        for name, body in (("annotated_types-0.7.0/annotated_types/__init__.py", b"X = 1\n"),
+                           ("annotated_types-0.7.0/LICENSE", b"MIT\n")):
+            info = tarfile.TarInfo(name)
+            info.size = len(body)
+            archive.addfile(info, io.BytesIO(body))
+    (tmp_path / "annotated_types_source" / "stale").mkdir(parents=True)
+
+    package = build.vendored_package(tmp_path, "annotated_types_source") / "annotated_types"
+
+    assert (package / "__init__.py").read_text() == "X = 1\n"
+    assert not (tmp_path / "annotated_types_source" / "stale").exists()

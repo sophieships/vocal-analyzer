@@ -108,3 +108,59 @@ def test_practice_record_rules_match_shared_cases(case):
     else:
         with pytest.raises(ValidationError):
             PracticeRecordCreate.model_validate(case["record"])
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    (("extra",), 1),
+    (("feedback", "extra"), {"start_s": float("nan")}),
+    (("feedback", "saved_mode"), "bogus"),
+    (("feedback", "excluded_frames"), "1"),
+    (("target", "anchor_source"), "bogus"),
+    (("score_method", "error_unit"), "semitones"),
+    (("score_method", "tolerance_unit"), "semitones"),
+    (("sequence_outcome",), "bogus"),
+    (("started_at",), "yesterday"),
+    (("started_at",), "2026-10-19T10:00:00"),
+    (("started_at",), "2026-10-19 10:00:00+07:00"),
+    (("started_at",), "20261019T100000+0700"),
+    (("started_at",), "2026-10-19T10:00:00+07"),
+    (("started_at",), "2026-10-19T10:00+07:00"),
+    (("started_at",), "2026-13-19T10:00:00+07:00"),
+    (("target", "anchor_hz"), float("inf")),
+    (("target", "anchor_hz"), 10**400),
+    (("target", "anchor_hz"), 0),
+    (("record_id",), ""),
+    (("record_id",), "r" * 33),
+    (("exercise", "definition_digest"), "xyz"),
+    (("score_method", "tolerance"), -12),
+    (("supplied", "chain_vowel"), ""),
+    (("supplied", "chain_index"), 0),
+    (("supplied", "chain_step"), 6),
+    (("supplied", "text_ids"), [""]),
+    (("feedback", "excluded_frames"), -5),
+    (("feedback", "intervals", 0, "segment_id"), "s" * 33),
+    (("feedback", "intervals", 0, "end_s"), -3),
+    (("feedback", "intervals", 0, "start_s"), 3),
+])
+def test_take_context_domain_and_dto_reject_invalid_fields(path, value):
+    from vocal_analyzer.exercises.take_context import TakeContext
+    from vocal_analyzer.web.dto.take_context import TakeContextView
+
+    context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+    target = context
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(ValueError, match=path[-1]):
+        TakeContext.from_dict(context)
+    with pytest.raises(ValidationError, match=path[-1]):
+        TakeContextView.model_validate(context)
+
+
+def test_free_practice_context_accepts_null_exercise_and_score_method():
+    from vocal_analyzer.exercises.take_context import TakeContext
+    from vocal_analyzer.web.dto.take_context import TakeContextView
+
+    context = json.loads(Path("tests/fixtures/web/take_context_free.json").read_text())
+    TakeContext.from_dict(context)
+    TakeContextView.model_validate(context)

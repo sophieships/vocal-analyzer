@@ -3,12 +3,14 @@
 import importlib.util
 import io
 import shutil
+import sys
 import tarfile
 from pathlib import Path
 
 import pytest
 
 BUILD = Path(__file__).resolve().parents[2] / "web/browser-runtime/build.py"
+sys.path.insert(0, str(BUILD.parent))  # build.py is a script beside the modules it imports
 spec = importlib.util.spec_from_file_location("browser_runtime_build", BUILD)
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)

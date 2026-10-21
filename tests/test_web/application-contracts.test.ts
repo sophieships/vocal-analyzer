@@ -381,3 +381,56 @@ test('a preferences read that answers after a patch does not replace the patch E
 
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
 });
+
+
+test('realtime contracts reject the malformed segments the Python worker rejects', () => {
+  const exercise = defaults.exercises.feminine_reference.items[0];
+  const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
+  const sequence = { id: 'sequence', title: 'Sequence', end: 'stop', start: 'first', segments: [{ id: 'a' }] };
+  const withSequence = (patch: object) => ({ ...config, exercise: { ...exercise, sequences: [{ ...sequence, ...patch }] } });
+  assert.doesNotThrow(() => validate('RealtimeConfig', withSequence({})));
+  assert.doesNotThrow(() => validate('RealtimeStart', withSequence({})));
+  for (const patch of [
+    { segments: [] },
+    { segments: [{ id: 'a', extra: 1 }] },
+    { segments: [{ id: 'a'.repeat(33) }] },
+    { segments: [{ id: '' }] },
+    { extra: 1 },
+    { id: '' },
+  ]) {
+    assert.throws(() => validate('RealtimeConfig', withSequence(patch)), ApplicationError);
+    assert.throws(() => validate('RealtimeStart', withSequence(patch)), ApplicationError);
+  }
+});
+
+test('take context is a standalone contract and rejects nested unknown fields', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
+  assert.doesNotThrow(() => validate('TakeContext', context));
+  context.feedback.extra = {start_s: NaN};
+  assert.throws(() => validate('TakeContext', context), ApplicationError);
+});
+
+
+test('take context rejects an empty record id, a negative interval and an out-of-range chain step', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
+  assert.throws(() => validate('TakeContext', {...context, record_id: ''}), ApplicationError);
+  assert.throws(() => validate('TakeContext', {...context, supplied: {...context.supplied, chain_step: 6}}), ApplicationError);
+  const feedback = {...context.feedback, intervals: [{...context.feedback.intervals[0], start_s: -1}]};
+  assert.throws(() => validate('TakeContext', {...context, feedback}), ApplicationError);
+});
+
+test('free practice context validates without an exercise or score method', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context_free.json', 'utf8'));
+  assert.doesNotThrow(() => validate('TakeContext', context));
+});
+
+test('take context requires an ISO timestamp with an offset', () => {
+  const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
+  for (const started_at of ['yesterday', '2026-10-19T10:00:00', '2026-10-19 10:00:00+07:00',
+    '20261019T100000+0700', '2026-10-19T10:00:00+07', '2026-10-19T10:00+07:00']) {
+    assert.throws(() => validate('TakeContext', {...context, started_at}), ApplicationError);
+  }
+  for (const started_at of ['2026-10-19T10:00:00Z', '2026-10-19T10:00:00.123+05:30']) {
+    assert.doesNotThrow(() => validate('TakeContext', {...context, started_at}));
+  }
+});
