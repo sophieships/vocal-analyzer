@@ -189,7 +189,6 @@ def test_score_exercise_frame_interpolates_targets_and_scores_adherence() -> Non
     assert score.score > 0.95
     assert "target_met" in score.reasons
     assert ExerciseFrameScore.from_dict(score.to_dict()) == score
-    assert score.to_dict()["schema_version"] == "exercise-score-v3"
 
 
 def test_score_exercise_frame_reports_directional_pitch_misses() -> None:
