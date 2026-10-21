@@ -13,15 +13,8 @@ from unittest.mock import patch
 import pytest
 from starlette.responses import Response
 
-from vocal_analyzer.web import (
-    api,
-)
+from vocal_analyzer.web import practice_api
 
-WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
-PRESENTATION = "vocal_analyzer.summaries.presentation"
-
-WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
-WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
 _WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
 _WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
 
@@ -37,10 +30,10 @@ def test_create_practice_record_persists_off_event_loop(monkeypatch):
         worker_threads.append(threading.get_ident())
         raise WorkerReachedError
 
-    monkeypatch.setattr(api, "append_practice_record", persist)
+    monkeypatch.setattr(practice_api, "append_practice_record", persist)
     with pytest.raises(WorkerReachedError):
-        record = api.PracticeRecordCreate(duration_seconds=1, exercise="test")
-        asyncio.run(api.create_practice_record(record, Response()))
+        record = practice_api.PracticeRecordCreate(duration_seconds=1, exercise="test")
+        asyncio.run(practice_api.create_practice_record(record, Response()))
     assert worker_threads and worker_threads[0] != loop_thread
 
 
@@ -278,9 +271,10 @@ def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
 def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
     """Disk trouble must answer the same way the POST sibling does — a
     logged, coded 500 — never a bare framework traceback."""
-    monkeypatch.setattr(
-        api, "delete_practice_record", lambda _id: (_ for _ in ()).throw(OSError("disk full"))
-    )
+    def fail(_id):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(practice_api, "delete_practice_record", fail)
 
     resp = client.delete("/api/v1/practice-records/whatever")
     assert resp.status_code == 500
@@ -492,7 +486,7 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
 def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, monkeypatch):
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path",
                         lambda: tmp_path / "practice.json")
-    with patch("vocal_analyzer.web.api.datetime") as clock:
+    with patch("vocal_analyzer.web.practice_api.datetime") as clock:
         clock.now.return_value = datetime(2026, 10, 19, tzinfo=UTC)
         first = client.post("/api/v1/practice-records", json={
             "duration_seconds": 5, "record_id": "same-time",
