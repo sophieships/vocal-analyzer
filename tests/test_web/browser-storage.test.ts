@@ -1,9 +1,8 @@
-import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, setup } from './browser-store-fixture';
+import { MemoryBlobs, rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
@@ -355,19 +354,6 @@ test('a deleted practice record or speaker reference stays deleted when any back
   assert.deepEqual((await history.listReferences()).references.map(row => [row.name, row.created_at]).at(-1), ['old', '2026-09-23T00:00:00Z']);
   source.store.close(); target.store.close(); other.store.close();
 });
-
-async function rewriteArchive(blob: Blob, change: (manifest: any) => void,
-  encode: (manifest: any) => string = JSON.stringify): Promise<Blob> {
-  const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
-  const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
-  const manifest = JSON.parse(envelope.body);
-  change(manifest);
-  const body = encode(manifest);
-  const next = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
-  const length = new Uint8Array(4);
-  new DataView(length.buffer).setUint32(0, next.size, false);
-  return new Blob(['VABAK001', length, next, blob.slice(12 + size)]);
-}
 
 test('shared imported audio stays readable until its final recording is deleted', async () => {
   const source = await setup();
@@ -835,21 +821,5 @@ test('opening file storage reports private-mode and missing write support as sto
   const writable = { createWritable: async () => ({ close: async () => { closed = true; } }) };
   await withDirectory(async () => fakeDirectory(writable), async () => { await openOpfsBlobs(); });
   assert.ok(closed);
-});
-
-for (const {name, fields} of invalidPracticeDetails) test(`practice import rejects ${name} before writes`, async () => {
-  const source = await setup();
-  const target = await setup();
-  await target.store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
-  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
-    manifest.settings.push({key: 'practice-record:invalid', value: {...practiceRecord('invalid'), ...fields}});
-  }, manifest => JSON.stringify(manifest, (_key, value) =>
-    typeof value === 'number' && !Number.isFinite(value) ? 'NONFINITE' : value).replaceAll('"NONFINITE"', '1e999'));
-  await assert.rejects(target.store.importArchive(archive), ApplicationError);
-  const [kept] = await target.store.listPracticeRecords();
-  assert.equal(kept.id, 'kept');
-  assert.equal(kept.duration_seconds, 5);
-  assert.equal((await target.store.listPracticeRecords()).length, 1);
-  source.store.close(); target.store.close();
 });
 

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { practiceRecord } from './practice-record-fixture';
-import { setup } from './browser-store-fixture';
+import takeContext from '../fixtures/web/take_context.json';
+import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
+import { rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
-import { validate } from '../../web/app/application/contracts';
+import { ApplicationError, validate } from '../../web/app/application/contracts';
 
 test('practice records use independent transactional keys across tabs and survive backup', async () => {
   const { store, options } = await setup();
@@ -65,4 +66,20 @@ test('practice writes reject nested nonfinite values without changing stored row
   assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.duration_seconds]),
     [['kept', 5]]);
   store.close();
+});
+
+for (const {name, fields} of invalidPracticeDetails) test(`practice import rejects ${name} before writes`, async () => {
+  const source = await setup();
+  const target = await setup();
+  await target.store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
+  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
+    manifest.settings.push({key: 'practice-record:invalid', value: {...practiceRecord('invalid'), ...fields}});
+  }, manifest => JSON.stringify(manifest, (_key, value) =>
+    typeof value === 'number' && !Number.isFinite(value) ? 'NONFINITE' : value).replaceAll('"NONFINITE"', '1e999'));
+  await assert.rejects(target.store.importArchive(archive), ApplicationError);
+  const [kept] = await target.store.listPracticeRecords();
+  assert.equal(kept.id, 'kept');
+  assert.equal(kept.duration_seconds, 5);
+  assert.equal((await target.store.listPracticeRecords()).length, 1);
+  source.store.close(); target.store.close();
 });
