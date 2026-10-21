@@ -1,4 +1,4 @@
-"""Tests for the lightweight practice-record store + endpoints."""
+"""Tests for loading the lightweight practice-record store."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
-    PracticeRecord,
     append_practice_record,
     load_practice_records,
 )
@@ -160,15 +160,8 @@ def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
 def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
     path = tmp_path / "records.json"
     path.write_text('[{"id":"old","timestamp":"t0","duration_seconds":1}]')
-    append_practice_record(
-        path=path,
-        timestamp="t1",
-        record_id="new",
-        duration_seconds=2,
-        percent_in_target=None,
-        error_unit="hz",
-        median_offset=10,
-    )
+    append_practice_record(path=path, timestamp="t1", record_id="new", duration_seconds=2,
+                           percent_in_target=None, error_unit="hz", median_offset=10)
     new, old = load_practice_records(path)
     assert new.median_offset == 10 and new.error_unit == "hz"
     assert old.error_unit is None and old.median_offset is None and old.offset_iqr is None
@@ -431,19 +424,11 @@ def test_oversized_context_anchor_loads_as_null_without_losing_records(tmp_path)
     path = tmp_path / "practice.json"
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     context["target"]["anchor_hz"] = 10**400
-    path.write_text(
-        json.dumps(
-            [
-                {
-                    "id": "corrupt",
-                    "timestamp": "2026-10-19T10:00:00Z",
-                    "duration_seconds": 5,
-                    "context": context,
-                },
-                {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
-            ]
-        )
-    )
+    path.write_text(json.dumps([
+        {"id": "corrupt", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
+         "context": context},
+        {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
+    ]))
     corrupt, kept = load_practice_records(path)
     assert corrupt.id == "corrupt"
     assert corrupt.context is None

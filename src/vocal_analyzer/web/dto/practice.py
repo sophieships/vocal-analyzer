@@ -9,7 +9,7 @@ from pydantic import ConfigDict, Field, StrictBool, model_validator
 from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.dto.take_context import TakeContextView
-from vocal_analyzer.web.practice_records import PracticeRecord, check_practice_details
+from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
 
 _TARGET_BAND_FIELDS = ("target_low", "target_high", "percent_in_target")
 
