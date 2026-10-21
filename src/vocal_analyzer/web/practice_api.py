@@ -67,7 +67,10 @@ async def create_practice_record(
     Kept separate from analysis sessions so it stays out of the continuity
     baseline / benchmarks (decision #10). A ``record_id`` already stored
     answers 200 with the stored row when the body matches it and 409
-    ``practice_record_conflict`` when it does not.
+    ``practice_record_conflict`` when it does not. A ``record_id`` that was
+    deleted answers 409 ``practice_record_deleted`` and writes nothing. An
+    unreadable deletion history (``practice_deleted_ids.json``) answers 503
+    ``practice_history_unreadable``.
     """
     timestamp = datetime.now(UTC).isoformat()
     try:
@@ -155,7 +158,10 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
 
     Deletes only the lightweight record; a linked full-analysis session is a
     separate resource the client deletes via DELETE /sessions/{id} (Home's
-    delete does both when the row is linked).
+    delete does both when the row is linked). The id is added to the deletion
+    history so a later create for it answers 409 ``practice_record_deleted``.
+    An unreadable deletion history (``practice_deleted_ids.json``) answers 503
+    ``practice_history_unreadable`` for every id.
     """
     try:
         removed = delete_practice_record(record_id)
