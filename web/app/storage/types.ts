@@ -129,6 +129,7 @@ export function normalizePracticeRecord(value: unknown): Contracts['PracticeReco
       record = validate('PracticeRecord', {...record, [field]: (value as Record<string, unknown>)[field] ?? null});
     } catch (error) {
       if (!(error instanceof ApplicationError) || error.code !== 'CONTRACT_INVALID') throw error;
+      console.warn(`Practice record ${record.id}: ${field} could not be read and shows as empty.`);
     }
   }
   return record;

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import takeContext from '../fixtures/web/take_context.json';
-import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
+import takeContext from '../fixtures/web/take_context.json';
+import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } from './practice-record-fixture';
 import { rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
@@ -68,7 +69,7 @@ test('practice writes reject nested nonfinite values without changing stored row
   store.close();
 });
 
-for (const {name, fields} of invalidPracticeDetails) test(`practice import rejects ${name} before writes`, async () => {
+for (const {name, fields} of malformedPracticeDetails) test(`practice import rejects ${name} before writes`, async () => {
   const source = await setup();
   const target = await setup();
   await target.store.createPracticeRecord(validate('PracticeRecord', practiceRecord('kept')));
@@ -81,5 +82,43 @@ for (const {name, fields} of invalidPracticeDetails) test(`practice import rejec
   assert.equal(kept.id, 'kept');
   assert.equal(kept.duration_seconds, 5);
   assert.equal((await target.store.listPracticeRecords()).length, 1);
+  source.store.close(); target.store.close();
+});
+
+for (const {name, field, fields} of unreadablePracticeDetails) test(`practice import keeps ${name} as exported and lists it as empty`, async () => {
+  const source = await setup();
+  const row = {...practiceRecord('unreadable'), ...fields};
+  await source.store.putSetting('practice-record:unreadable', row);
+  const target = await setup();
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await target.store.importArchive(await source.store.exportArchive());
+  } finally {
+    console.warn = warn;
+  }
+  const [listed] = await target.store.listPracticeRecords();
+  assert.equal(listed.id, 'unreadable');
+  assert.equal(listed[field as 'context' | 'segment_scores'], null);
+  assert.deepEqual(await target.store.getSetting('practice-record:unreadable'), row);
+  source.store.close(); target.store.close();
+});
+
+test('a practice row whose context this build cannot read survives export and import unchanged', async () => {
+  const source = await setup();
+  const later = {...practiceRecord('later'), context: {...takeContext, context_version: 'take-context-v2', chant: {level: 2}}};
+  await source.store.putSetting('practice-record:later', later);
+  const target = await setup();
+  const warnings: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(args.join(' ')); };
+  try {
+    await target.store.importArchive(await source.store.exportArchive());
+    assert.deepEqual((await target.store.listPracticeRecords()).map(row => [row.id, row.context]), [['later', null]]);
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(await target.store.getSetting('practice-record:later'), later);
+  assert.ok(warnings.some(line => line.includes('later') && line.includes('context')), warnings.join('\n'));
   source.store.close(); target.store.close();
 });
