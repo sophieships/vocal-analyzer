@@ -123,14 +123,13 @@ export function createSegmentMachine(sequence: SegmentSequenceView, options: Seg
       segments = []; preferences = [{ at, mode: savedMode }]; frames = []; pass = 0; complete = false; taking = true;
       visitStart = at; clearRun(); open(at); reconcile();
     },
+    /** Settles the take. The host calls it from the transport's `stopped` event, after every frame
+     *  of the take has been delivered: frames delivered later are still credited to the closed
+     *  intervals but no longer advance `steady` or `loop`. A sequence keeps its cursor for the visit. */
     onTakeEnd(at: number, reachedStop: boolean) {
       if (!taking) return;
       close(at); taking = false; reconcile();
-      if (current().advance === 'take') {
-        if (reachedStop) move(1, at);
-      } else {
-        index = startIndex(); cursors.set(sequence.id, index);
-      }
+      if (current().advance === 'take' && reachedStop) move(1, at);
     },
     finish(at: number) {
       if (!taking || sequence.end !== 'finish' || complete) return;

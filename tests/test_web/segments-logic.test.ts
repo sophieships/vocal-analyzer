@@ -204,19 +204,19 @@ test('a retroactive boundary reassigns whole frames and excludes straddling fram
   assert.equal(m.excludedFrames(), 1);
 });
 
-test('steady takes return to the first segment and idle moves choose the next take start', () => {
+test('a steady sequence keeps the segment the take reached and idle moves pick the next take start', () => {
   const m = createSegmentMachine(sequence('steady')); m.startTake(); feed(m, 200);
   assert.equal(m.current().id, 'C'); m.onTakeEnd(4, true); m.startTake();
-  assert.equal(m.current().id, 'A'); assert.equal(m.intervals()[0].segment_id, 'A');
-  m.onTakeEnd(1, true); m.next(1); m.startTake();
+  assert.equal(m.current().id, 'C'); assert.equal(m.intervals()[0].segment_id, 'C');
+  m.onTakeEnd(1, true); m.previous(1); m.startTake();
   assert.equal(m.current().id, 'B'); assert.equal(m.intervals()[0].segment_id, 'B');
 });
 
-test('non-take daily sequences return to the current calendar day at take end', () => {
+test('a manual daily sequence keeps its cursor across takes and days within a visit', () => {
   let date = new Date(1970, 0, 2, 12);
   const m = createSegmentMachine(sequence('manual', 'wrap', 'daily'), { now: () => date });
   m.startTake(); m.next(1); assert.equal(m.current().id, 'C');
-  m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'B');
+  m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'C');
   date = new Date(1970, 0, 3, 12);
   m.onTakeEnd(2, true); m.startTake(); assert.equal(m.current().id, 'C');
 });
