@@ -37,55 +37,70 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // user deleted the take's record.
   let saveClosed = false;
 
-  // Ear-first self-rating (1–5). The numbers stay blurred until the user rates
-  // OR explicitly asks to see them — the ear leads, and it is never forced.
+  // Ear-first self-rating (1–5): a native radio group, so assistive technology reads one
+  // single choice and arrow keys move it. Picking only selects; "Show results" or "Skip
+  // rating" shows the numbers and locks the rating, because a rating changed after the
+  // numbers would be a different measurement.
+  let picked: number | null = null;
+  let ratingActions: HTMLDivElement;
   function ratingBlock() {
     ui.ratingDots = [];
-    var dotsRow = el("div", { class: "flex items-center justify-center gap-2.5 mt-3" });
+    const legend = el("legend", { class: "font-600 w-full", text: "How close did that sound to the voice you're building?" });
+    var dotsRow = el("div", { class: "flex flex-wrap items-center justify-center gap-2.5 mt-3" });
     dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: "not yet" }));
     [1, 2, 3, 4, 5].forEach(function (n) {
-      var dot = el("button", { class: "rate-dot", text: String(n),
-        attrs: { type: "button", "aria-label": n + " of 5" },
-        on: { click: function () { rateTake(n); } } });
+      var dot = el("input", { class: "sr-only",
+        attrs: { type: "radio", name: "self-rating", value: String(n), "aria-label": n + " of 5" },
+        on: { change: function () { pickRating(n); } } });
       ui.ratingDots.push(dot);
-      dotsRow.appendChild(dot);
+      dotsRow.appendChild(el("label", { class: "rate-dot", children: [dot, el("span", { text: String(n), attrs: { "aria-hidden": "true" } })] }));
     });
     dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
+    ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
+      attrs: { type: "button" }, on: { click: function () { showNumbers(picked); } } });
+    ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
+      attrs: { type: "button" }, on: { click: function () { showNumbers(null); } } });
+    ratingActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-4", children: [ui.showResultsBtn, ui.skipRatingBtn] });
     ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
-      el("p", { class: "font-600", text: "How close did that sound to the voice you're building?" }),
-      el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
-      dotsRow,
-      el("a", { class: "reset-link mt-3 inline-block", attrs: { href: "#", role: "button" },
-        text: "show the numbers without rating",
-        on: { click: function (e) { e.preventDefault(); revealNumbers(); } } }),
+      // min-w-0: a fieldset is at least as wide as its content, which would widen the page.
+      el("fieldset", { class: "w-full min-w-0", children: [
+        legend,
+        el("p", { class: "text-fog2 text-xs mt-1", text: "by ear — before the numbers" }),
+        dotsRow,
+      ] }),
+      ratingActions,
     ] });
     return ui.ratingBlock;
   }
 
-  // Ear-first rating: record the 1–5 self-rating, light the dots up to it, and
-  // reveal the numbers. The dots are disabled from the first Save attempt: the
-  // rating is part of the take's identity, so a retry must send the same body.
-  function rateTake(n: number) {
-    state.selfRating = n;
-    const writer = host.writer();
-    if (writer && state.take) void writer.update({ context: state.take, practice: { ...host.practice(), self_rating: n } }).catch(error => setStatus(errorMessage(error)));
-    ui.ratingDots.forEach(function (dot, i) { dot.classList.toggle("on", i < n); });
-    revealNumbers();
+  // Select a rating and light the dots up to it; the numbers stay hidden.
+  function pickRating(n: number) {
+    picked = n;
+    ui.showResultsBtn.disabled = false;
+    ui.ratingDots.forEach(function (dot, i) { dot.parentElement!.classList.toggle("on", i < n); });
   }
 
-  // Reveal the objective numbers (un-blur). Reached by rating or by the explicit
-  // "show the numbers" escape — the gate never forces a rating.
-  function revealNumbers() {
+  // Show the numbers and lock the rating. The take log row takes the final rating now, so a
+  // Save, its retry and recovery after a reload all send the same body. Save reaches this too.
+  function showNumbers(rating: number | null) {
+    if (ratingActions.hidden) return;
+    state.selfRating = rating;
+    ui.ratingDots.forEach(dot => { dot.disabled = true; });
+    ratingActions.hidden = true;
+    const writer = host.writer();
+    if (writer && state.take) void writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }).catch(error => setStatus(errorMessage(error)));
     if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
   }
 
-  // Reset the rating gate for a fresh recap: clear the rating, re-blur the
-  // numbers, and dim and enable every dot.
+  // Reset the rating gate for a fresh recap: clear and unlock the rating and hide the numbers.
   function resetRatingGate() {
     state.selfRating = null;
+    picked = null;
     saveClosed = false;
     if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
-    (ui.ratingDots || []).forEach(function (dot) { dot.classList.remove("on"); dot.disabled = false; });
+    (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
+    if (ratingActions) ratingActions.hidden = false;
+    if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
   }
 
   function lockRecapDecision(locked: boolean) {
@@ -126,7 +141,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     if (deciding || !state.lastSummary) return;
     var s = state.lastSummary;
     lockRecapDecision(true);
-    ui.ratingDots.forEach(dot => { dot.disabled = true; });
+    showNumbers(picked);
     ui.saveError.style.display = "none";
     (async () => {
       const log = await practiceTakeLog();

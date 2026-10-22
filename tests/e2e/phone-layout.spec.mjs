@@ -136,8 +136,11 @@ test.describe('phone layout of every route', () => {
         await page.getByRole('button', { name: 'Stop', exact: true }).click();
         await expect(page.getByText('Take recap')).toBeVisible();
       },
+      // Each rating is a visually hidden radio; its label is the dot a finger presses.
       actions: page => [
-        ...[1, 2, 3, 4, 5].map(n => button(page, `${n} of 5`)),
+        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: `${n} of 5`, exact: true }) })]),
+        button(page, 'Show results'),
+        button(page, 'Skip rating'),
         button(page, 'Discard'),
         button(page, 'Save and analyze'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],

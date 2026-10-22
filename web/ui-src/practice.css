@@ -137,8 +137,8 @@
   }
 
   /* — ear-first recap: rating gate + self-rating dots (Practice) — */
-  /* The objective numbers stay blurred until the take is rated (or the user
-     explicitly asks to see them) — the ear leads, never forced. The transition
+  /* The objective numbers stay blurred until the user shows them, with or
+     without a rating — the ear leads, never forced. The transition
      lives on the container (.recap-numbers), not on .blurred: a transition
      declared only on the removed class vanishes with it, so the un-blur
      snapped instead of easing. */
@@ -180,6 +180,16 @@
     border-color: var(--amber-deep);
     color: var(--amber-ink);
     box-shadow: 0 0 9px var(--glow);
+  }
+  /* Each dot is the label of a visually hidden radio: the ring marks keyboard focus, and a
+     locked rating keeps its lit dots but stops reacting. */
+  .rate-dot:has(:focus-visible) {
+    outline: 2px solid var(--amber-ink);
+    outline-offset: 2px;
+  }
+  .rate-dot:has(:disabled) {
+    cursor: default;
+    pointer-events: none;
   }
 
   /* — feedback ring + live trace (Practice) — */

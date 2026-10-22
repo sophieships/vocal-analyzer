@@ -76,7 +76,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 
 1. A headline with the time you practised and, when the take has a band, the share of your pitch inside it: the exercise's band, or your target band in free practice.
 2. **Listen back first**: play the take.
-3. "How close did that sound to the voice you're building?": rate it from 1 (**not yet**) to 5 (**close**) by ear, or choose **show the numbers without rating**.
+3. "How close did that sound to the voice you're building?": pick 1 (**not yet**) to 5 (**close**) by ear, then choose **Show results**, or choose **Skip rating** to see the numbers without a rating. The rating locks when the numbers show; **Save and analyze** also locks the rating you picked.
 4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise other than **Phrase — read a line**, voiced time, and how the take compares with your recent average.
 
 Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.

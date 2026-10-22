@@ -93,25 +93,85 @@ function conflictingStore(c, { loseFirstResponse = false } = {}) {
   return stored;
 }
 
-test('a Save retried after a lost response carries the rating the first Save sent', async t => {
+const checked = c => [...c.hooks.ui.ratingDots].map(dot => dot.checked);
+const disabled = c => [...c.hooks.ui.ratingDots].map(dot => dot.disabled);
+const blurred = c => c.hooks.ui.numbersBlock.classList.contains('blurred');
+
+test('picking a rating only selects it, and Show results shows the numbers and locks the rating', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  assert.equal(c.hooks.ui.showResultsBtn.disabled, true);
+  await c.click(c.hooks.ui.ratingDots[1]);
+  await c.click(c.hooks.ui.ratingDots[3]);
+  assert.deepEqual(checked(c), [false, false, false, true, false]);
+  assert.equal(blurred(c), true);
+  assert.equal(c.hooks.ui.showResultsBtn.disabled, false);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, undefined);
+  await c.click(c.hooks.ui.showResultsBtn);
+  assert.equal(blurred(c), false);
+  assert.deepEqual(disabled(c), [true, true, true, true, true]);
+  assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, true);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
+  await c.click(c.hooks.ui.ratingDots[0]);
+  assert.deepEqual(checked(c), [false, false, false, true, false]);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.deepEqual(c.creates.map(body => body.self_rating), [4]);
+});
+
+test('Skip rating shows the numbers and saves no rating, even after a pick', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  await c.click(c.hooks.ui.ratingDots[1]);
+  await c.click(c.hooks.ui.skipRatingBtn);
+  assert.equal(blurred(c), false);
+  assert.deepEqual(disabled(c), [true, true, true, true, true]);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, null);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.deepEqual(c.creates.map(body => body.self_rating), [null]);
+});
+
+test('Save before Show results locks the picked rating and shows the numbers', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c, { loseFirstResponse: true });
+  await c.start(); await c.stop('held-1');
+  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(blurred(c), false);
+  assert.deepEqual(disabled(c), [true, true, true, true, true]);
+  assert.deepEqual(checked(c), [false, false, true, false, false]);
+  assert.deepEqual(c.creates.map(body => body.self_rating), [3]);
+  await c.click(c.hooks.ui.discardBtn);
+});
+
+test('rate 4, Show results, lose the Save response, Save again: one record rated 4 and no 409', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   const stored = conflictingStore(c, { loseFirstResponse: true });
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
-  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.ratingDots[3]);
+  await c.click(c.hooks.ui.showResultsBtn);
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, "Couldn't save — Error: response lost");
-  assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.disabled), [true, true, true, true, true]);
-  await c.click(c.hooks.ui.ratingDots[3]);
-  assert.equal((await storedTake(c.window, id)).practice.self_rating, 3);
+  assert.deepEqual(disabled(c), [true, true, true, true, true]);
+  await c.click(c.hooks.ui.ratingDots[1]);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
   await c.click(c.hooks.ui.saveBtn);
-  assert.deepEqual(c.creates.map(body => body.self_rating), [3, 3]);
-  assert.equal(stored.get(id).self_rating, 3);
+  assert.deepEqual(c.creates.map(body => body.self_rating), [4, 4]);
+  assert.deepEqual([...stored.keys()], [id]);
+  assert.equal(stored.get(id).self_rating, 4);
   assert.equal(c.hooks.state.lastSummary, null);
   assert.deepEqual(c.deletes, []);
   assert.equal(await storedTake(c.window, id), undefined);
   await c.start(); await c.stop('held-2');
-  assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.disabled), [false, false, false, false, false]);
+  assert.deepEqual(disabled(c), [false, false, false, false, false]);
+  assert.deepEqual(checked(c), [false, false, false, false, false]);
+  assert.equal(blurred(c), true);
+  assert.equal(c.hooks.ui.showResultsBtn.disabled, true);
+  assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, false);
   await c.click(c.hooks.ui.discardBtn);
 });
 

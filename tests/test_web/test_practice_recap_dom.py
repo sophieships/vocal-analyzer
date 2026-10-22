@@ -214,7 +214,7 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
 ) -> None:
     """The redesigned recap leads with the ear: a listen-back player for the
     held take, a 1-5 self-rating, and the objective numbers blurred until the
-    take is rated (or explicitly revealed).
+    user shows them with "Show results" or "Skip rating".
 
     The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
     averaging 70% in band; the take reads 100% in band, so the delta caption
@@ -229,11 +229,35 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     assert "/jobs/held-abc123/audio" in dom, "audio not pointed at the held take"
     # Ear-first self-rating with the numbers gated behind the `blurred` class.
     assert "by ear — before the numbers" in dom, "self-rating prompt missing"
-    assert 'class="rate-dot"' in dom, "self-rating dots missing"
+    assert dom.count('class="rate-dot"') == 5, "self-rating dots missing"
     assert "recap-numbers blurred" in dom, "numbers should stay blurred until rated"
-    assert "show the numbers without rating" in dom, "the reveal escape hatch is missing"
+    assert "show the numbers without rating" not in dom, "Skip rating replaces the old link"
+    assert re.search(r"<button[^>]*>Skip rating</button>", dom), "Skip rating button missing"
+    show = re.search(r"<button[^>]*>Show results</button>", dom)
+    assert show is not None and "disabled" in show.group(0), "Show results enabled before a pick"
     # Delta vs the user's recent average (100% take vs a 70% average = +30).
     assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
+
+
+def test_practice_self_rating_is_one_named_radio_group(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The five self-rating dots are radios sharing one name inside a fieldset whose
+    legend asks the question, so assistive technology reads one single choice, and
+    each radio is named "<n> of 5". None is checked on a fresh recap."""
+    dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
+    fieldset = re.search(r"<fieldset[^>]*>(.*?)</fieldset>", dom, re.S)
+    assert fieldset is not None, "self-rating group missing"
+    group = fieldset.group(1)
+    legend = re.search(r"<legend[^>]*>(.*?)</legend>", group)
+    assert legend is not None
+    assert legend.group(1) == "How close did that sound to the voice you're building?"
+    radios = re.findall(r"<input[^>]*>", group)
+    assert len(radios) == 5
+    for n, radio in enumerate(radios, start=1):
+        assert 'type="radio"' in radio and 'name="self-rating"' in radio
+        assert f'aria-label="{n} of 5"' in radio
+        assert "checked" not in radio and "disabled" not in radio
 
 
 def test_practice_guided_session_enters_from_the_transport_pill(

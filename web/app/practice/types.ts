@@ -129,5 +129,7 @@ export interface PracticeUI {
   main: HTMLElement;
   gaugeButtons: Record<string, HTMLButtonElement>;
   feedbackButtons: Record<string, HTMLButtonElement>;
-  ratingDots: HTMLButtonElement[];
+  ratingDots: HTMLInputElement[];
+  showResultsBtn: HTMLButtonElement;
+  skipRatingBtn: HTMLButtonElement;
 }
