@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- **Phrase — read a line** is scored on the target band only. A steady voice no longer scores as following its rise and fall: the recap shows pitch in the target band and no exercise adherence, and the strip draws the band in place of the target line.
 - The user guide is rewritten around the questions people ask, with every cited study checked and listed on [Sources](/docs/sources).
 - Studio shows a **Recording quality** note under the key numbers when a recording is noisy, clipped or below 16 kHz, or when a high pitch makes resonance approximate.
 - **PVQD perception** is listed under **Not measured** with its reason, instead of disappearing.
