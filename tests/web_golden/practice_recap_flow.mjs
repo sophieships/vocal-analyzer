@@ -295,19 +295,19 @@ const CASES = {
 
   async save_records_the_take_as_practiced() {
     const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.pick("phrase-read");
+    await ctx.pick("sovte-warmup");
     await ctx.startTake();
     // The first voiced packet is the onset the voicing gate refuses; the
     // other four score 3 of 4 frames on the contour.
     [true, true, false, true, true].forEach((within, i) => {
-      ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore("phrase-read", i, within) }));
+      ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore("sovte-warmup", i, within) }));
     });
     await drain();
     ctx.clock.now += 30_000;
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
-    await ctx.pick("sovte-warmup"); // changed between Stop and Save
+    await ctx.pick("phrase-read"); // changed between Stop and Save
     await ctx.click(ctx.ui.saveBtn);
     return { record: lastRecord(ctx) };
   },
