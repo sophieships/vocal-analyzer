@@ -24,11 +24,14 @@ export function exerciseHasContour(exercise: Exercise | null) {
 }
 
 // Draw the target contour for the armed exercise and reset the live tally, or
-// hide the strip when the current selection has no contour. Called whenever
-// the exercise selection changes (manual pick or a stage advance).
+// clear the tally and hide the strip when the current selection has no
+// contour. Called whenever the exercise selection changes (manual pick or a
+// stage advance).
 export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exercise: Exercise | null, range: { min: number; max: number }) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
     state.contour.active = false;
+    state.contour.within = 0;
+    state.contour.scored = 0;
     state.contour.reason = null;
     ui.contourStrip.style.display = "none";
     return;

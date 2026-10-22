@@ -1,0 +1,326 @@
+/*
+ * Practice surface components: the guided session in the transport bar, the fadeable
+ * feedback modes, the ear-first recap and the feedback ring with its live trace.
+ * Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* — guided session, in the transport bar (Practice) — */
+  /* Free mode: an entry pill beside the exercise select. */
+  .session-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--chalk);
+    white-space: nowrap;
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .session-entry:hover:not(:disabled) {
+    background: var(--raise);
+    border-color: var(--line-2);
+  }
+  .session-entry:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* Guided mode: the stepper that replaces the select in the same bar slot. */
+  .session-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .step-btn {
+    width: 1.7rem;
+    height: 1.7rem;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    color: var(--fog);
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .step-btn:hover:not(:disabled) {
+    background: var(--raise);
+    color: var(--chalk);
+  }
+  .step-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .step-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+  }
+  .step-pip {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+  }
+  .step-pip-done {
+    border-color: var(--mint-deep);
+    background: var(--mint-deep);
+  }
+  .step-pip-active {
+    border-color: var(--amber-deep);
+    background: var(--amber-ink);
+    box-shadow: 0 0 7px var(--glow);
+  }
+  /* The exit control is a <button> wearing the link style — strip the UA
+     button chrome so it reads like the other pencil links. */
+  .session-stepper .edit-pencil {
+    background: none;
+    border: none;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .session-stepper .edit-pencil:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* — fadeable feedback modes (Practice): guide / glance / blind — */
+  .gauge-zone {
+    transition:
+      opacity 0.4s ease,
+      filter 0.4s ease;
+  }
+  /* Glance dims the gauges (hover-to-peek); the tallies keep running. */
+  .va-practice[data-fb="glance"] .gauge-zone {
+    opacity: 0.28;
+    filter: saturate(0.4);
+  }
+  .va-practice[data-fb="glance"] .gauge-zone:hover {
+    opacity: 1;
+    filter: none;
+  }
+  /* Blind hides the gauges entirely and reveals the calm ear-first card. */
+  .va-practice[data-fb="blind"] .gauge-zone {
+    display: none;
+  }
+  /* Blind means BLIND: the live pitch trace and the session score cells are
+     pitch feedback too — leaving them painting undercut the ear-first stage
+     (the tallies still accrue; the recap shows them after). Duration, voiced
+     share, and input level stay: performance-neutral, not pitch readouts. */
+  .va-practice[data-fb="blind"] section[data-block="trace"],
+  .va-practice[data-fb="blind"] .session-cells {
+    display: none;
+  }
+  .blind-card {
+    display: none;
+  }
+  .va-practice[data-fb="blind"] .blind-card {
+    display: flex;
+  }
+  .peek-hint {
+    display: none;
+  }
+  .va-practice[data-fb="glance"] .peek-hint {
+    display: block;
+  }
+
+  /* — ear-first recap: rating gate + self-rating dots (Practice) — */
+  /* The objective numbers stay blurred until the take is rated (or the user
+     explicitly asks to see them) — the ear leads, never forced. The transition
+     lives on the container (.recap-numbers), not on .blurred: a transition
+     declared only on the removed class vanishes with it, so the un-blur
+     snapped instead of easing. */
+  .recap-numbers {
+    transition:
+      filter 0.5s ease,
+      opacity 0.5s ease;
+  }
+  .blurred {
+    filter: blur(9px);
+    opacity: 0.55;
+    pointer-events: none;
+    user-select: none;
+  }
+  .rate-dot {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    color: var(--fog-2);
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    background: transparent;
+    cursor: pointer;
+    transition:
+      color 0.2s,
+      border-color 0.2s,
+      background 0.2s;
+  }
+  .rate-dot:hover {
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+  }
+  .rate-dot.on {
+    background: color-mix(in srgb, var(--amber-fill) 18%, transparent);
+    border-color: var(--amber-deep);
+    color: var(--amber-ink);
+    box-shadow: 0 0 9px var(--glow);
+  }
+
+  /* — feedback ring + live trace (Practice) — */
+  .ring-track {
+    stroke: var(--line);
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .ring-band {
+    stroke: color-mix(in srgb, var(--mint) 40%, transparent);
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+  }
+  .ring-prog {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke 0.25s;
+  }
+  /* The spread of recent resonance readings (p25..p75) — a translucent segment
+     of the ring, verdict-tinted (stroke set inline), so the track and the mint
+     target band still read through it. Honest width for a low-confidence,
+     posture-not-gesture estimate. */
+  .ring-uncertainty {
+    fill: none;
+    stroke-width: 12;
+    stroke-linecap: round;
+    opacity: 0.32;
+    transition:
+      stroke 0.25s,
+      d 0.25s;
+  }
+  .ind {
+    transition: fill 0.25s;
+  }
+  /* The running-median pitch "centre" marker — a hollow tick that reads as
+     secondary to the solid live needle. Central tendency, not the live value. */
+  .ring-ghost {
+    fill: none;
+    stroke: var(--fog-2);
+    stroke-width: 2.5;
+    transition: stroke 0.25s;
+  }
+  /* Gauge info affordance: a quiet "i" button whose tooltip explains the gauge.
+     The tip reveals on hover or keyboard focus of the wrapper, sits above other
+     ring layers (z-index), and never steals pointer events. */
+  .gauge-info-wrap {
+    position: relative;
+  }
+  .gauge-info {
+    display: inline-flex;
+    color: var(--fog-2);
+    cursor: help;
+    transition: color 0.15s;
+  }
+  .gauge-info:hover,
+  .gauge-info:focus-visible {
+    color: var(--chalk);
+  }
+  .gauge-tip {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 9px);
+    transform: translateX(-50%);
+    width: 250px;
+    max-width: 72vw;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--raise);
+    border: 1px solid var(--line-2);
+    box-shadow: 0 8px 24px var(--vignette);
+    color: var(--fog);
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .gauge-info-wrap:hover .gauge-tip,
+  .gauge-info-wrap:focus-within .gauge-tip {
+    opacity: 1;
+    visibility: visible;
+  }
+  .practice-bar {
+    background: color-mix(in srgb, var(--ink) 80%, transparent);
+  }
+  .practice-aside {
+    align-self: center;
+  }
+  .practice-score {
+    border-top: 1px solid var(--line);
+  }
+  /* Fixed height (not aspect-ratio): preserveAspectRatio="none" lets the trace
+     stretch, so short viewports trade trace height for a no-scroll surface. */
+  .practice-trace {
+    height: clamp(110px, 15vh, 230px);
+  }
+  .state-in {
+    color: var(--mint-ink);
+  }
+  .state-near {
+    color: var(--amber-ink);
+  }
+  .state-out {
+    color: var(--azure);
+  }
+  /* Resting readout (no recent voicing) — calm, not an alarm state. */
+  .state-idle {
+    color: var(--fog-2);
+  }
+  .dot-live {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--mint);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent);
+    animation: ping 1.6s ease-out infinite;
+  }
+  /* A pulsing green dot next to "Stopped." reads as still recording. */
+  .dot-live.idle {
+    background: var(--fog-2);
+    box-shadow: none;
+    animation: none;
+  }
+  @keyframes ping {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent);
+    }
+    70% {
+      box-shadow: 0 0 0 7px transparent;
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+}
