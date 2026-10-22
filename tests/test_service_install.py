@@ -20,8 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     """Run the installer; a hang fails the test instead of stalling the suite.
 
-    The installer gets its own process group, and a timeout kills the whole
-    group: killing only bash would leave a child it forked blocked for good.
+    The installer gets its own process group, and a timeout or an interrupt
+    kills the whole group: killing only bash would leave a child it forked
+    blocked for good, and in its own session the installer never sees Ctrl-C.
     """
     with subprocess.Popen(
         ["bash", str(ROOT / "scripts/install_service.sh")],
@@ -33,7 +34,7 @@ def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     ) as process:
         try:
             stdout, stderr = process.communicate(timeout=60)
-        except subprocess.TimeoutExpired:
+        except BaseException:
             os.killpg(process.pid, signal.SIGKILL)
             raise
     if process.returncode:
