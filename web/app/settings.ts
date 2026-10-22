@@ -1,13 +1,16 @@
 import * as L from './settings-logic';
 import * as authApi from './auth-fetch';
-import { el, errorMessage, triggerDownload } from './dom-helpers';
+import { downloadBlob, el, errorMessage } from './dom-helpers';
 import { prefs, type Preferences, type PreferencesPatch } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application, device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import * as DL from './device-logic';
 import { createPackageControls } from './packages/controls';
-import { practiceReminderIcs, type ReminderFrequency } from './practice-reminder';
+import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
+import { buildReferencesSection, refreshReferences } from './settings-references';
+import { buildReminderSection } from './settings-reminder';
+import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
 import { PackageDamagedError } from './packages/installer';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
@@ -15,7 +18,6 @@ import { effectiveBand } from './application/targets';
 import catalog from './application/catalog.json';
 
 const view = document.getElementById('settings-view')!;
-type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
 interface SettingsControls {
   profileSelect: HTMLSelectElement;
   bandsHost: HTMLDivElement;
@@ -32,6 +34,7 @@ interface SettingsControls {
   status: HTMLParagraphElement;
   resetBtn: HTMLButtonElement;
   saveBtn: HTMLButtonElement;
+  confirmProfileBtn: HTMLButtonElement;
   authKeyInput: HTMLInputElement;
   authStatus: HTMLDivElement;
 }
@@ -53,6 +56,7 @@ interface SettingsState {
   profiles: Contracts['Profiles']['profiles'];
   defaultProfile: string;
   profileKey: string;
+  profileSelected: boolean;
   showClassification: boolean;
   whisperModel: string;
   whisperBackend: string;
@@ -135,6 +139,7 @@ var state: SettingsState = {
   profiles: [],          // [{key, display_name, target_bands}]
   defaultProfile: PROFILE_FALLBACK,
   profileKey: PROFILE_FALLBACK,
+  profileSelected: false,
   showClassification: true,
   whisperModel: WHISPER_MODEL_FALLBACK,
   whisperBackend: WHISPER_BACKEND_FALLBACK,
@@ -176,15 +181,6 @@ interface DeviceControls {
   packages: HTMLDivElement;
 }
 let deviceUi = {} as DeviceControls;
-// Speaker-reference controls (installed app only, a data-native-settings section).
-interface ReferenceControls {
-  list: HTMLUListElement;
-  form: HTMLFormElement;
-  name: HTMLInputElement;
-  file: HTMLInputElement;
-  status: HTMLParagraphElement;
-}
-let referenceUi = {} as ReferenceControls;
 let deviceOps: DeviceOperations | null = null;
 
 function profileByKey(key: string) {
@@ -209,8 +205,8 @@ function profileDefaults(key: string) {
 
 // The band Practice scores against with these overrides, for each metric the
 // profile targets.
-function bandsFor(overrides: SettingsState["overrides"]) {
-  var defs = profileDefaults(state.profileKey);
+function bandsFor(overrides: SettingsState["overrides"], profileKey = state.profileKey) {
+  var defs = profileDefaults(profileKey);
   var bands: Record<string, L.Band> = {};
   Object.keys(defs).forEach(function (m) {
     bands[m] = effectiveBand(defs[m], overrides[m]);
@@ -231,16 +227,28 @@ function displayChoices(pr: Preferences): DisplayChoices {
 }
 
 // A stable serialization of everything that gets persisted, for dirty checks.
-function snapshot(display = state.display, bands = state.bands) {
+function serialize(profile: string, profileSelected: boolean, gender: boolean, whisperModel: string,
+  whisperBackend: string, analysis: AnalysisDefaults, display: DisplayChoices, bands: Record<string, L.Band>) {
   return JSON.stringify({
-    profile: state.profileKey,
-    gender: state.showClassification,
-    whisper_model: state.whisperModel,
-    whisper_backend: state.whisperBackend,
-    analysis: state.analysis,
+    profile: profile,
+    profileSelected: profileSelected,
+    gender: gender,
+    whisper_model: whisperModel,
+    whisper_backend: whisperBackend,
+    analysis: analysis,
     display: display,
-    overrides: L.diffOverrides(profileDefaults(state.profileKey), bands),
+    overrides: L.diffOverrides(profileDefaults(profile), bands),
   });
+}
+function snapshot(display = state.display, bands = state.bands) {
+  return serialize(state.profileKey, state.profileSelected, state.showClassification, state.whisperModel,
+    state.whisperBackend, state.analysis, display, bands);
+}
+// What the stores hold, as far as this page last saved or loaded them.
+function savedSnapshot() {
+  return serialize(state.loadedProfileKey, false, state.loadedShowClassification, state.loadedWhisperModel,
+    state.loadedWhisperBackend, state.loadedAnalysis, state.loadedDisplay,
+    bandsFor(state.loadedOverrides, state.loadedProfileKey));
 }
 function isDirty() { return state.baseline !== null && snapshot() !== state.baseline; }
 
@@ -313,6 +321,8 @@ function build() {
       el("label", { class: "flex items-center flex-wrap gap-2.5 text-sm min-w-0 max-w-full", children: [
         el("span", { class: "text-fog2", text: "Base profile" }), ui.profileSelect,
       ] }),
+      ui.confirmProfileBtn = el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-sm", attrs: { type: "button" },
+        text: "Use this profile", on: { click: function () { state.profileSelected = true; syncControls(); } } }),
     ] }),
     el("p", { class: "set-help mb-2", text:
       "Your edits are layered on the selected profile — they set the shaded bands in Studio, "
@@ -382,7 +392,7 @@ function build() {
     type: "password", autocomplete: "off", autocapitalize: "none",
     spellcheck: "false", placeholder: "Paste your access key",
     "aria-label": "Remote access key" },
-    on: { change: function (e) { onAuthKeyChange(this.value); } } });
+    on: { change: function (e) { onAuthKeyChange(ui.authStatus, this.value); } } });
   ui.authStatus = el("div", { class: "set-help", text: "" });
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("p", { class: "kicker mb-2", text: "Remote access" }),
@@ -477,134 +487,6 @@ function buildDeviceSections(main: HTMLElement) {
   ] }));
 }
 
-// Practice reminder: an opt-in recurring calendar event (#403). The calendar
-// app keeps and fires it, so nothing is stored here and the one-save form is
-// not involved.
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-function buildReminderSection(main: HTMLElement) {
-  const frequency = el("select", { class: "sel", attrs: { "aria-label": "Reminder frequency" } });
-  frequency.appendChild(el("option", { text: "Every day", attrs: { value: "daily" } }));
-  frequency.appendChild(el("option", { text: "Once a week", attrs: { value: "weekly" } }));
-  const weekday = el("select", { class: "sel", attrs: { "aria-label": "Reminder day", hidden: true } });
-  WEEKDAYS.forEach(function (name, index) {
-    weekday.appendChild(el("option", { text: name, attrs: { value: index } }));
-  });
-  weekday.value = String(new Date().getDay());
-  frequency.addEventListener("change", function () { weekday.hidden = frequency.value !== "weekly"; });
-  const time = el("input", { class: "sel", attrs: { type: "time", value: "18:00", required: true, "aria-label": "Reminder time" } });
-  const status = el("p", { class: "set-help", attrs: { role: "status" } });
-
-  function download() {
-    if (!time.value) { status.textContent = "Choose a time for the reminder."; return; }
-    const ics = practiceReminderIcs({
-      frequency: frequency.value as ReminderFrequency,
-      time: time.value.slice(0, 5),
-      weekday: Number(weekday.value),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      now: new Date(),
-      uid: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "@vocal-analyzer",
-      url: window.location.origin + window.location.pathname + "#practice",
-    });
-    downloadBlob(new Blob([ics], { type: "text/calendar" }), "practice-reminder.ics");
-    status.textContent = "Open the downloaded file to add the event to your calendar, or import it there. "
-      + "In Google Calendar on a computer, use Settings, then Import & export.";
-  }
-
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("h2", { class: "kicker mb-2", text: "Practice reminder" }),
-    settingRow("Add a practice reminder",
-      "If a nudge would help, download a calendar event that invites you to practise at a time you choose. "
-      + "Your calendar app keeps the reminder, so you can move or delete it there; this app stores nothing about it.",
-      el("div", { class: "flex flex-col items-end gap-2 min-w-0", style: "max-width:min(22rem,100%)", children: [
-        el("div", { class: "flex flex-wrap justify-end gap-2", children: [frequency, weekday, time] }),
-        el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm", text: "Add a practice reminder",
-          attrs: { type: "button" }, on: { click: download } }),
-        status,
-      ] })),
-  ] }));
-}
-
-// Speaker references: the enrolled voices speaker similarity compares an
-// analysis against. Installed app only. Enrolling and deleting apply at once,
-// outside the one-save form.
-function buildReferencesSection(main: HTMLElement) {
-  referenceUi.list = el("ul", { attrs: { id: "reference-list", "aria-label": "Enrolled references" } });
-  referenceUi.name = el("input", { class: "sel", attrs: {
-    id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
-    placeholder: "Name", "aria-label": "Reference name" } });
-  referenceUi.file = el("input", { class: "text-sm", attrs: {
-    id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio" } });
-  referenceUi.form = el("form", { class: "flex flex-col items-stretch gap-2 shrink-0", style: "min-width:16rem",
-    attrs: { id: "reference-form" }, on: { submit: enrollReference }, children: [
-      referenceUi.name, referenceUi.file,
-      el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm", text: "Enroll", attrs: { type: "submit" } }),
-    ] });
-  referenceUi.status = el("p", { class: "set-help", attrs: { id: "reference-status", role: "status" } });
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Speaker references" }),
-    el("p", { class: "set-help mb-2", text:
-      "A reference is an enrolled recording of a voice. Speaker similarity compares an analysis against it when "
-      + "the analysis names it, with --speaker-reference on the command line. Enrolling and deleting apply immediately." }),
-    referenceUi.list,
-    settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
-    referenceUi.status,
-  ] }));
-}
-
-function setReferenceStatus(message: string, isError = false) {
-  referenceUi.status.textContent = message;
-  referenceUi.status.style.color = isError ? "var(--rust)" : "";
-}
-
-function renderReferences(references: Contracts["ReferenceList"]["references"]) {
-  referenceUi.list.replaceChildren(...references.filter(ref => ref && typeof ref.name === "string" && ref.name)
-    .map(ref => el("li", { class: "set-row", children: [
-      el("span", { class: "set-label min-w-0 truncate", text: ref.name }),
-      el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Delete",
-        attrs: { type: "button", "aria-label": "Delete " + ref.name }, on: { click: () => deleteReference(ref.name) } }),
-    ] })));
-  if (references.length === 0) setReferenceStatus("No references enrolled.");
-}
-
-async function refreshReferences() {
-  let payload;
-  try {
-    payload = await application.listReferences();
-  } catch (_err) {
-    setReferenceStatus("References unavailable.", true);
-    return;
-  }
-  renderReferences(Array.isArray(payload.references) ? payload.references : []);
-}
-
-async function deleteReference(name: string) {
-  try {
-    await application.deleteReference(name);
-    setReferenceStatus("Reference deleted.");
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
-}
-
-async function enrollReference(event: SubmitEvent) {
-  event.preventDefault();
-  const file = referenceUi.file.files?.[0];
-  if (!referenceUi.name.value || !file) {
-    setReferenceStatus("Choose a name and audio file.", true);
-    return;
-  }
-  try {
-    await application.createReference(referenceUi.name.value, file);
-    referenceUi.form.reset();
-    setReferenceStatus("Reference enrolled.");
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
-}
-
 function loadDevice() {
   if (!device) return;
   device().then(function (operations) {
@@ -634,12 +516,6 @@ function requestPersistence() {
   deviceUi.persistBtn.disabled = true;
   deviceOps.usage(true).then(showUsage, function (err) { deviceUi.persistence.textContent = errorMessage(err); })
     .finally(function () { deviceUi.persistBtn.disabled = false; });
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  triggerDownload(url, filename);
-  setTimeout(function () { URL.revokeObjectURL(url); }, 0);
 }
 
 // Export and import wait for the store to open rather than using deviceOps, so a click or a
@@ -763,47 +639,11 @@ function reserveSpace(text: HTMLElement, textClass: string, sizes: string[]) {
   ] });
 }
 
-function settingRow(label: string, help: string, control: HTMLElement) {
-  return el("div", { class: "set-row", children: [
-    el("div", { class: "min-w-0", children: [
-      el("div", { class: "set-label", text: label }),
-      el("div", { class: "set-help", text: help }),
-    ] }),
-    control,
-  ] });
-}
-
-function buildSeg<T extends string>(options: {value: T; label: string}[], onPick: (value: T) => void) {
-  var seg = el("div", { class: "seg" }) as Segment;
-  seg._buttons = options.map(function (opt) {
-    var btn = el("button", { text: opt.label, attrs: { type: "button", "data-value": opt.value },
-      on: { click: function () { onPick(opt.value); } } });
-    seg.appendChild(btn);
-    return btn;
-  });
-  return seg;
-}
-
-function optionLabel(options: {value: string; label: string}[]) {
-  return function (value: string) {
-    var match = options.find(function (option) { return option.value === value; });
-    return match ? match.label : value;
-  };
-}
-
 function whisperOptionLabel(value: string) {
   if (value === "auto") return "Auto (fastest available)";
   if (value === "mlx") return "MLX (Apple Silicon)";
   if (value === "faster-whisper") return "faster-whisper";
   return value;
-}
-
-function populateOptions(select: HTMLSelectElement, values: string[], labeler?: (value: string) => string) {
-  if (!select) return;
-  while (select.firstChild) select.removeChild(select.firstChild);
-  values.forEach(function (value) {
-    select.appendChild(el("option", { text: labeler ? labeler(value) : value, attrs: { value: value } }));
-  });
 }
 
 // Whether the currently-selected whisper backend (the saved one until the
@@ -908,6 +748,7 @@ function fmt(value: number) {
 // ── interactions ────────────────────────────────────────────────────────────
 function onProfileChange(key: string) {
   state.profileKey = key;
+  state.profileSelected = true;
   initBands();
   renderBands();
   syncControls();
@@ -1001,6 +842,7 @@ function rebaselineGender(value: boolean) {
 
 function resetDefaults() {
   state.profileKey = state.defaultProfile;
+  state.profileSelected = false;
   toggleGender(true);
   state.whisperModel = WHISPER_MODEL_FALLBACK;
   state.whisperBackend = WHISPER_BACKEND_FALLBACK;
@@ -1010,56 +852,6 @@ function resetDefaults() {
   initBands();
   renderBands();
   syncControls();
-}
-
-// ── remote access key (client-local, self-persisting) ───────────────────────
-
-
-function onAuthKeyChange(value: string) {
-  if (!authApi) return;
-  authApi.setKey(window, value);
-  if (!(value && value.trim())) {
-    setAuthStatus("Cleared on this device.");
-    return;
-  }
-  // Verify, don't just store: an unconditional "Saved." leaves a wrong key
-  // falsely green with no surface anywhere saying so. POST /auth/check is a
-  // server-side no-op that the write guard covers like any real write — the
-  // fetch wrapper attaches the just-stored key, so a 200 proves this key
-  // works and a 401/403 proves it doesn't. On a server with no guard it
-  // returns 200 for anything, which reads as "writes accepted" — still true.
-  setAuthStatus("Checking the key…");
-  application.checkAuth().then(function () {
-    setAuthStatus("Key accepted — saved on this device.");
-  }).catch(function (error: unknown) {
-    const status = error instanceof ApplicationError ? error.status : undefined;
-    setAuthStatus(status === 401 || status === 403
-      ? "This server refused that key — check it and paste it again."
-      : status ? "Saved on this device — couldn't verify it (HTTP " + status + ")."
-      : "Saved on this device — couldn't reach the server to verify it.");
-  });
-}
-
-function setAuthStatus(msg: string) {
-  if (ui.authStatus) ui.authStatus.textContent = msg;
-}
-
-// Reflect the stored key and whether the server requires one. Failure to read
-// /auth (offline, old server) is non-fatal — the field still works.
-function loadAuthStatus() {
-  if (!authApi || !ui.authKeyInput) return;
-  ui.authKeyInput.value = authApi.getKey(window) || "";
-  application.authStatus()
-    .catch(function () { return null; })
-    .then(function (data) {
-      if (data && data.required) {
-        setAuthStatus(authApi.getKey(window)
-          ? "This server requires a key — set on this device."
-          : "This server requires a key — paste it to enable saving.");
-      } else if (data) {
-        setAuthStatus("This server doesn't require a key.");
-      }
-    });
 }
 
 function resetLayouts() {
@@ -1077,6 +869,8 @@ function resetLayouts() {
 function syncSaveButton() {
   ui.saveBtn.disabled =
     state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid();
+  // A confirmation made mid-save would miss that save's request and then be cleared with it.
+  ui.confirmProfileBtn.disabled = state.saving;
 }
 
 function syncControls() {
@@ -1123,12 +917,6 @@ function syncControls() {
 // Leaves an entry the user is still correcting (such as an empty field) as typed.
 function syncNumber(input: HTMLInputElement, value: number) {
   if (Number.isFinite(value) && parseFloat(input.value) !== value) input.value = fmt(value);
-}
-
-function syncSeg(seg: Segment, value: string) {
-  seg._buttons.forEach(function (btn) {
-    btn.classList.toggle("on", btn.getAttribute("data-value") === value);
-  });
 }
 
 function setStatus(msg: string) { ui.status.textContent = msg; }
@@ -1182,8 +970,9 @@ function save() {
   state.saving = true;
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
+  ui.confirmProfileBtn.disabled = true;
   var prefsPatch = preferencesPatch();
-  var configChanged = state.profileKey !== state.loadedProfileKey
+  var configChanged = state.profileSelected || state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
     || state.whisperModel !== state.loadedWhisperModel
     || state.whisperBackend !== state.loadedWhisperBackend
@@ -1194,6 +983,8 @@ function save() {
   // silently block the profile / gender / whisper write. Each half updates
   // its own saved-state bookkeeping, so a retry only re-sends what failed.
   var prefsSaved = false;
+  var configSaved = false;
+  var genderFailed = false;
   var prefsError: unknown = null;
   (prefsPatch ? prefs.patch(prefsPatch) : Promise.resolve(null)).then(function (server) {
     if (!server) return;
@@ -1205,26 +996,32 @@ function save() {
     prefsError = err;
   }).then(function () {
     if (!configChanged) return null;
-    var update: Contracts["ConfigUpdate"] = { goal_profile: state.profileKey, ...state.analysis };
+    var update: Contracts["ConfigUpdate"] = { ...state.analysis };
+    if (state.profileSelected || state.profileKey !== state.loadedProfileKey) update.goal_profile = state.profileKey;
     // The browser build has no transcription, and its config refuses Whisper fields.
     if (state.environment === "http") {
       update.whisper_model = state.whisperModel;
       update.whisper_backend = state.whisperBackend;
     }
-    return application.updateConfig(update);
-  }).then(function (cfg) {
-    return genderPrefs.setGlobal(state.showClassification).then(function () { return cfg; });
-  }).then(function (cfg) {
-    if (cfg) {
+    return application.updateConfig(update).then(function (cfg) {
+      // The config write landed, so later saves compare against it even when
+      // the gender write below fails.
       state.whisperModel = cfg.whisper_model || state.whisperModel;
       state.whisperBackend = cfg.whisper_backend || state.whisperBackend;
-
-    }
-    state.loadedProfileKey = state.profileKey;
+      state.loadedProfileKey = state.profileKey;
+      state.profileSelected = false;
+      state.loadedWhisperModel = state.whisperModel;
+      state.loadedWhisperBackend = state.whisperBackend;
+      state.loadedAnalysis = { ...state.analysis };
+      configSaved = true;
+    });
+  }).then(function () {
+    return genderPrefs.setGlobal(state.showClassification).catch(function (err: unknown) {
+      genderFailed = true;
+      throw err;
+    });
+  }).then(function () {
     state.loadedShowClassification = state.showClassification;
-    state.loadedWhisperModel = state.whisperModel;
-    state.loadedWhisperBackend = state.whisperBackend;
-    state.loadedAnalysis = { ...state.analysis };
     state.saving = false;
     if (prefsError instanceof ApplicationError && prefsError.code === "PREFERENCES_CONFLICT") {
       return prefs.reload().then(function (newer) {
@@ -1234,10 +1031,11 @@ function save() {
       });
     }
     if (prefsError) {
-      // Config landed; the baseline stays put so the form remains dirty and
-      // a retry re-sends only the preferences half (configChanged is false
-      // now that loaded* moved). An auth refusal points at the key field on
-      // this page instead of suggesting a retry that will fail identically.
+      // Config landed and the preferences did not: the form stays dirty for the
+      // preferences half only, so a retry re-sends just that. An auth refusal
+      // points at the key field on this page instead of suggesting a retry
+      // that will fail identically.
+      state.baseline = savedSnapshot();
       console.warn("Settings save failed (preferences)", prefsError);
       var prefsAuthMsg = authApi
         ? authApi.authErrorMessage(prefsError instanceof ApplicationError ? prefsError.status : undefined)
@@ -1252,13 +1050,30 @@ function save() {
   }).catch(function (err) {
     console.warn("Settings save failed", err);
     state.saving = false;
+    // Compare later edits with what did land, so a value changed back is saved again.
+    if (prefsSaved || configSaved) state.baseline = savedSnapshot();
     var authMsg = authApi ? authApi.authErrorMessage(err instanceof ApplicationError ? err.status : undefined) : null;
-    setStatus(authMsg
-      || (prefsSaved
-        ? "Saved your targets, but the profile/gender didn't — try Save again."
-        : "Couldn't save — try again."));
+    setStatus(authMsg || partialSaveMessage(prefsSaved || configSaved, [
+      prefsPatch && !prefsSaved ? "targets/display" : "",
+      configChanged && !configSaved ? "profile and analysis defaults" : "",
+      genderFailed && state.showClassification !== state.loadedShowClassification ? "gender coding" : "",
+    ].filter(Boolean), genderFailed));
     syncSaveButton();
   });
+}
+
+// The status after a save that stopped partway. `unsaved` names what the form
+// still holds that the stores do not, so Save is enabled exactly when it is non-empty.
+function partialSaveMessage(anySaved: boolean, unsaved: string[], genderFailed: boolean) {
+  if (!isDirty()) {
+    // Everything Save could send is stored: a failed gender write repeated the
+    // saved value, and only the gender switch can write it again.
+    return genderFailed
+      ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+      : "Saved your settings, but couldn't read the preferences another tab saved — reload the page to see them.";
+  }
+  if (!anySaved || unsaved.length === 0) return "Couldn't save — try again.";
+  return "Saved the rest, but not your " + unsaved.join(" or ") + " — try Save again.";
 }
 
 // ── load + activation ───────────────────────────────────────────────────────
@@ -1335,6 +1150,7 @@ function load() {
       state.display = { ...state.loadedDisplay };
     }
     state.loadedProfileKey = state.profileKey;
+    state.profileSelected = false;
     state.loadedShowClassification = state.showClassification;
     state.loadedWhisperModel = state.whisperModel;
     state.loadedWhisperBackend = state.whisperBackend;
@@ -1344,7 +1160,7 @@ function load() {
     state.baseline = snapshot();
     renderBands();
     syncControls();
-    if (state.environment === "http") loadAuthStatus();
+    if (state.environment === "http") loadAuthStatus(ui.authKeyInput, ui.authStatus);
   }).catch(function (err) {
     // Leaving the pre-load state with a null baseline silently bricked the
     // form: Save stayed disabled (nothing is "dirty" against no baseline)

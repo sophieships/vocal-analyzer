@@ -24,509 +24,11 @@ STATIC_DIR = Path("web/app")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
+SETTINGS_HARNESS = Path(__file__).with_name("settings-harness.cjs")
 
 
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
 
-# Bundles settings.ts, the application bootstrap and gender-prefs.ts into a
-# jsdom window with a stubbed application, activates the Settings surface, drains the async
-# load(), and reports the whisper-backend <select> state (per-option disabled +
-# text, the select's value, and the status line) for each named scenario.
-_DOM_HARNESS = r"""
-const { JSDOM } = require('jsdom');
-const [settingsPath] = process.argv.slice(2);
-const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
-const path = require('path');
-const root = path.resolve(path.dirname(settingsPath), '../..');
-const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
-let bundle;
-
-const profilesDoc = {
-  profiles: [{
-    key: 'feminine_reference',
-    display_name: 'Feminine reference',
-    target_bands: {
-      pitch: { low: 165, high: 255 },
-      resonance: { low: 1175, high: 1300 },
-      expressiveness: { low: 3, high: 6 },
-    },
-  }],
-  default_profile: 'feminine_reference',
-};
-const prefsDoc = {
-  target_overrides: {},
-  display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
-};
-
-const settle = async (n = 12) => {
-  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
-};
-// Waits up to five seconds for `condition`; the caller records the state either way.
-const waitFor = async (condition) => {
-  const deadline = Date.now() + 5000;
-  while (!condition() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 5));
-};
-const RUNTIME_ID = 'runtime-1';
-const MODEL_ID = 'speaker@2';
-
-// Browser-only storage operations with in-memory state; `log` records what Settings asked for.
-// `importPreferences` stands for the preferences a backup import writes to storage.
-function fakeDevice(window, spec, log, importPreferences) {
-  const installed = new Map([
-    [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
-      schema_version: 1, runtime_id: RUNTIME_ID,
-      pyodide: { files: [{
-        path: 'pyodide.wasm', sha256: '', size_bytes: 10000000, uncompressed_size_bytes: 24000000,
-      }] },
-      parselmouth: { path: 'parselmouth.whl', sha256: '', size_bytes: 1000000 },
-      application: { path: 'app.whl', sha256: '', size_bytes: 300000 },
-    } }],
-    [MODEL_ID, { id: MODEL_ID, manifestUrl: '/packages/speaker/manifest.json', manifest: {
-      schema_version: 1, kind: 'model', package_id: 'speaker', version: '2',
-      assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
-    } }],
-  ]);
-  let unindexed = ['file-a', 'file-b'];
-  return {
-    state: { runtimeInUse: true },
-    release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
-      runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
-      sourcesUrl: 'http://localhost/sources.html' },
-    watchRuntimeDownload: () => () => {},
-    packages: {
-      status: async (id) => installed.get(id) || null,
-      list: async () => [...installed.values()],
-      install: async () => { throw new Error('install is not part of this scenario'); },
-      remove: async function (id) {
-        log.removedPackages.push(id);
-        if (id === RUNTIME_ID && this.owner.state.runtimeInUse) {
-          throw new window.fixture.PackageInUseError(id);
-        }
-        installed.delete(id);
-      },
-    },
-    usage: async (request) => {
-      log.usageRequests.push(!!request);
-      return { usage: 42000000, quota: 1200000000,
-        persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort' };
-    },
-    exportBackup: async () => new window.Blob(['backup bytes']),
-    importBackup: async (file) => {
-      if (spec.import_fails) throw new window.Error('the file is not a backup');
-      log.imported.push(file.name);
-      importPreferences();
-      return { imported: 2, skipped: 1 };
-    },
-    unindexedFiles: () => [...unindexed],
-    readUnindexedFile: async (id) =>
-      new window.Blob([id === 'file-a' ? 'RIFF\0\0\0\0WAVE' : 'OggS']),
-    removeUnindexedFiles: async (ids) => {
-      log.removedFiles.push(...ids);
-      unindexed = unindexed.filter((id) => !ids.includes(id));
-    },
-  };
-}
-
-async function driveDevice(window, scenario, device, log) {
-  const doc = window.document;
-  const button = (root, text) => Array.from(root.querySelectorAll('button'))
-    .find((b) => b.textContent === text && !b.hidden);
-  const rowOf = (text) => button(doc, text).closest('.set-row');
-  const entry = (id) => doc.querySelector(`[data-package="${id}"]`);
-  const help = (id) => entry(id) && entry(id).querySelector('p.set-help').textContent;
-  const out = { downloads: [], confirms: [] };
-  window.URL.createObjectURL = (blob) => `blob:fixture/${out.downloads.length}`;
-  window.URL.revokeObjectURL = () => {};
-  // jsdom's Blob has no arrayBuffer(); every supported browser does.
-  if (!window.Blob.prototype.arrayBuffer) {
-    window.Blob.prototype.arrayBuffer = function () {
-      return new Promise((resolve) => {
-        const reader = new window.FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.readAsArrayBuffer(this);
-      });
-    };
-  }
-  doc.addEventListener('click', (event) => {
-    const link = event.target;
-    if (link.tagName !== 'A' || !link.download) return;
-    out.downloads.push(link.download);
-    event.preventDefault();
-  }, true);
-  let confirmAnswer = false;
-  window.confirm = (message) => { out.confirms.push(message); return confirmAnswer; };
-  const persistBtn = button(doc, 'Keep storage persistent');
-  const storageRow = persistBtn.parentElement;
-  out.initial = {
-    usage: storageRow.querySelector('p.text-sm').textContent,
-    persistence: storageRow.querySelector('p[role=status]').textContent,
-    packageTitles: Array.from(doc.querySelectorAll('[data-package] h2')).map((h) => h.textContent),
-    packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]'))
-      .map((p) => p.textContent),
-    runtimeHelp: help(RUNTIME_ID),
-    modelHelp: help(MODEL_ID),
-    runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
-      .map((a) => [a.textContent, a.getAttribute('href')]),
-    unindexedHidden: rowOf('Delete files').hidden,
-    unindexedText: rowOf('Delete files').querySelector('.set-help').textContent,
-  };
-  persistBtn.click();
-  await settle();
-  out.persistence = storageRow.querySelector('p[role=status]').textContent;
-  out.persistButtonHidden = persistBtn.style.visibility === 'hidden';
-
-  button(doc, 'Export backup').click();
-  await settle();
-  const backupStatus = rowOf('Export backup').querySelector('p[role=status]');
-  out.exportStatus = backupStatus.textContent;
-  out.exportDownloads = [...out.downloads];
-
-  const input = doc.querySelector('input[type=file][accept=".vab"]');
-  const backup = new window.File(['vab'], 'old-phone.vab');
-  Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
-  if (scenario.device.edit_before_import) {
-    doc.querySelector('button[data-value="full"]').click();
-    await settle();
-  }
-  const readsBeforeImport = log.preferenceReads;
-  input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  await settle(24);
-  out.importStatus = backupStatus.textContent;
-  out.afterImport = {
-    preferenceReads: log.preferenceReads - readsBeforeImport,
-    sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
-    shownResonanceUnit: doc
-      .querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
-      .getAttribute('data-value'),
-    shownTimelineZoom: doc
-      .querySelector('button.on[data-value="full"], button.on[data-value="phrase"]')
-      .getAttribute('data-value'),
-    sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
-    genderSwitch: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
-  };
-  const saveButton = Array.from(doc.querySelectorAll('button'))
-    .find((b) => b.textContent === 'Save changes');
-  const patchesBeforeSave = log.preferencePatches.length;
-  saveButton.click();
-  await settle();
-  out.afterImport.patchesFromSave = log.preferencePatches.slice(patchesBeforeSave);
-
-  button(entry(RUNTIME_ID), 'Remove package').click();
-  await settle();
-  out.inUseStatus = entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
-  device.state.runtimeInUse = false;
-  button(entry(RUNTIME_ID), 'Remove package').click();
-  await settle(24);
-  out.afterRemoval = {
-    runtimeHelp: help(RUNTIME_ID),
-    runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
-  };
-  out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
-    .filter((b) => !b.hidden).map((b) => b.textContent);
-  button(entry(MODEL_ID), 'Remove package').click();
-  await settle(24);
-  out.modelEntryPresent = !!entry(MODEL_ID);
-
-  out.downloads = [];
-  button(doc, 'Download files').click();
-  await settle();
-  out.unindexedDownloads = out.downloads;
-  out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
-  button(doc, 'Delete files').click();
-  await settle();
-  out.removedAfterDeclining = [...log.removedFiles];
-  confirmAnswer = true;
-  button(doc, 'Delete files').click();
-  await settle();
-  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.set-row'))
-    .find((row) => row.textContent.includes('Files without a database entry')).hidden;
-  return out;
-}
-
-// Chooses a backup while this browser's storage is still opening, then lets it open.
-async function importBeforeStoreOpens(window, openStore, log) {
-  const input = window.document.querySelector('input[type=file][accept=".vab"]');
-  const status = input.parentElement.querySelector('p[role=status]');
-  Object.defineProperty(input, 'files', { configurable: true,
-    value: [new window.File(['vab'], 'old-phone.vab')] });
-  input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  await settle();
-  const beforeOpen = { status: status.textContent, imported: [...log.imported] };
-  openStore();
-  await waitFor(() => status.textContent.startsWith('Imported'));
-  return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
-}
-
-// Enrolls "alto" through the form, then deletes the first listed reference,
-// reading the list and the status line after each step.
-async function driveReferences(window, log) {
-  const doc = window.document;
-  const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
-    .map((row) => row.querySelector('.set-label').textContent);
-  const status = () => doc.getElementById('reference-status').textContent;
-  const out = { listed: names(), listedStatus: status() };
-  doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
-  const file = doc.querySelector('input[aria-label="Reference audio"]');
-  Object.defineProperty(file, 'files', { configurable: true,
-    value: [new window.File(['RIFF'], 'alto.wav', { type: 'audio/wav' })] });
-  Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === 'Enroll').click();
-  await waitFor(() => status() === 'Reference enrolled.');
-  out.enrolled = { names: names(), status: status() };
-  doc.querySelector('#reference-list li button').click();
-  await waitFor(() => status() === 'Reference deleted.');
-  out.deleted = { names: names(), status: status() };
-  out.calls = log.referenceCalls;
-  return out;
-}
-
-// Applies a preferences patch the way the server does: display merges per field, and target
-// overrides per metric with null clearing one; other sections are replaced.
-function mergePreferences(stored, patch) {
-  const { display, target_overrides: overrides, ...rest } = patch;
-  Object.assign(stored, rest);
-  if (display) stored.display = { ...stored.display, ...display };
-  if (overrides) {
-    const next = { ...stored.target_overrides };
-    for (const [metric, band] of Object.entries(overrides)) {
-      if (band === null) delete next[metric];
-      else next[metric] = band;
-    }
-    stored.target_overrides = next;
-  }
-}
-
-const shownChoice = (doc, a, b) => doc
-  .querySelector(`button.on[data-value="${a}"], button.on[data-value="${b}"]`)
-  .getAttribute('data-value');
-const shownDisplay = (doc) => ({
-  resonance_unit: shownChoice(doc, 'vtl_cm', 'dispersion_hz'),
-  default_timeline_zoom: shownChoice(doc, 'full', 'phrase'),
-});
-const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
-  .map((input) => [input.getAttribute('aria-label'), input.value]));
-
-async function render(scenario) {
-  const dom = new JSDOM(
-    '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#home', runScripts: 'dangerously', pretendToBeVisual: true },
-  );
-  const { window } = dom;
-  const configDoc = {
-    goal_profile: 'feminine_reference',
-    goal_profile_chosen: true,
-    show_classification: true,
-    whisper_model: 'small',
-    whisper_backend: scenario.whisper_backend,
-    supported_models: ['small'],
-    supported_backends: ['auto', 'faster-whisper', 'mlx'],
-    capabilities: scenario.capabilities,
-    ...(scenario.analysis_settings ? { analysis_settings: scenario.analysis_settings } : {}),
-  };
-  const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
-  if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
-  localPrefs.surface_display = {studio: {gender_coding: 'off'}};
-  const globalCalls = [];
-  let notifications = 0;
-  window.structuredClone = structuredClone;
-  window.eval(bundle);
-  const configUpdates = [];
-  let configReads = 0;
-  const deviceLog = {
-    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
-    preferencePatches: [], referenceCalls: [],
-  };
-  let references = (scenario.references || []).map((name) => ({ name }));
-  window.fixture.installApplication({
-    getConfig: async () => {
-      configReads++;
-      if (configReads === 1) return configDoc;
-      if (scenario.reconcile === 'fail') throw new Error('config read failed');
-      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
-      return configDoc;
-    },
-    updateConfig: async (update) => {
-      configUpdates.push(update);
-      // The browser application refuses the native Whisper fields.
-      const whisper = 'whisper_model' in update || 'whisper_backend' in update;
-      if (scenario.environment === 'browser' && whisper) {
-        throw new Error('Native transcription settings is unavailable in this browser.');
-      }
-      if (scenario.fail_gender_write && 'show_classification' in update) {
-        throw new Error('config write failed');
-      }
-      return Object.assign(configDoc, update);
-    },
-    getProfiles: async () => profilesDoc,
-    getCapabilities: async () => {
-      if (scenario.fail_capabilities) throw new Error('capabilities failed');
-      return {environment: scenario.environment || 'http'};
-    },
-    getPreferences: async () => {
-      deviceLog.preferenceReads++;
-      if (scenario.device && scenario.device.prefs_read_fails && deviceLog.imported.length) {
-        throw new window.Error('preferences are locked');
-      }
-      return JSON.parse(JSON.stringify(localPrefs));
-    },
-    patchPreferences: async (body) => {
-      deviceLog.preferencePatches.push(body);
-      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
-        throw new Error('prefs patch rejected');
-      }
-      // Another tab saved after this page read the preferences, so this write is refused.
-      if (scenario.newer_preferences && deviceLog.preferencePatches.length === 1) {
-        mergePreferences(localPrefs, scenario.newer_preferences);
-        throw new window.fixture.ApplicationError(
-          'PREFERENCES_CONFLICT', 'Preferences changed in another tab.', 409);
-      }
-      mergePreferences(localPrefs, body);
-      return JSON.parse(JSON.stringify(localPrefs));
-    },
-    authStatus: async () => ({required: false}),
-    listReferences: async () => {
-      deviceLog.referenceCalls.push(['list']);
-      return { references };
-    },
-    createReference: async (name, file) => {
-      deviceLog.referenceCalls.push(['create', name, file.name]);
-      references = [...references, { name }];
-      return { name };
-    },
-    deleteReference: async (name) => {
-      deviceLog.referenceCalls.push(['delete', name]);
-      references = references.filter((r) => r.name !== name);
-    },
-  });
-  const setGlobal = window.fixture.genderPrefs.setGlobal;
-  window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
-  window.fixture.genderPrefs.subscribe(() => { notifications++; });
-  let device = null;
-  let openStore = null;
-  if (scenario.device) {
-    device = fakeDevice(window, scenario.device, deviceLog, () => {
-      localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
-      configDoc.show_classification = false;
-    });
-    device.packages.owner = device;
-    if (scenario.device.opens_late) {
-      const opening = new Promise((resolve) => { openStore = () => resolve(device); });
-      window.fixture.installDevice(opening);
-    } else {
-      window.fixture.installDevice(device);
-    }
-  }
-  window.fixture.settings.activate();
-  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  const select = window.document.querySelector('select[aria-label="Whisper backend"]');
-  if (!select) throw new Error('whisper backend <select> not found');
-  // Optional post-load interaction: pick a different backend through the real
-  // change handler (the remediation flow the warning copy points the user at).
-  if (scenario.select_backend) {
-    select.value = scenario.select_backend;
-    select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
-  }
-  const doc = window.document;
-  const analysisControl = (label) => doc.querySelector(`[aria-label="${label}"]`);
-  for (const [label, value] of Object.entries(scenario.edit_analysis || {})) {
-    analysisControl(label).value = value;
-    analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
-    await settle(4);
-  }
-  const genderSwitch = window.document.querySelector('[role="switch"]');
-  if (scenario.toggle_gender) {
-    genderSwitch.click();
-    for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  }
-  const statusEl = window.document.querySelector('p.text-xs.text-fog2');
-  const saveBtn = Array.from(window.document.querySelectorAll('button'))
-    .find((b) => b.textContent === 'Save changes');
-  if (!saveBtn) throw new Error('Save changes button not found');
-  if (scenario.reset) {
-    Array.from(window.document.querySelectorAll('button'))
-      .find(b => b.textContent === 'Reset to defaults').click();
-    for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
-  }
-  if (scenario.edit_preferences) {
-    doc.querySelector('button[data-value="full"]').click();
-    const pitchLow = doc.querySelector('input[aria-label="Speaking pitch (median F0) low"]');
-    pitchLow.value = '150';
-    pitchLow.dispatchEvent(new window.Event('change', { bubbles: true }));
-    await settle(4);
-  }
-  if (scenario.save || scenario.reset) {
-    saveBtn.click();
-    for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
-  }
-  let afterFirstSave = null;
-  if (scenario.save_again) {
-    afterFirstSave = {
-      status: statusEl.textContent,
-      saveDisabled: saveBtn.disabled,
-      display: shownDisplay(doc),
-      bandInputs: bandInputs(doc),
-    };
-    saveBtn.click();
-    await settle(16);
-  }
-  const deviceResult = !device ? null
-    : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
-    : await driveDevice(window, scenario, device, deviceLog);
-  const referenceResult = scenario.drive_references
-    ? await driveReferences(window, deviceLog) : null;
-  const pitchError = analysisControl('Pitch floor').closest('.set-row')
-    .querySelector('div.text-xs');
-  return {
-    analysis: Object.fromEntries(
-      ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
-        .map((label) => [label, analysisControl(label).value])),
-    pitchError: pitchError.hidden ? null : pitchError.textContent,
-    sibilantOptions: Array.from(analysisControl('Sibilant analysis').options).map((o) => o.value),
-    device: deviceResult,
-    references: referenceResult,
-    deviceLog,
-    browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
-      .every(node => node.hidden),
-    nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
-      .every(node => node.hidden),
-    globalCalls,
-    configUpdates,
-    genderChecked: genderSwitch.getAttribute('aria-checked'),
-    notifications,
-    surfaceDisplay: localPrefs.surface_display,
-    storedPreferences: localPrefs,
-    afterFirstSave,
-    value: select.value,
-    status: statusEl ? statusEl.textContent : null,
-    saveDisabled: saveBtn.disabled,
-    bandLabels: Array.from(window.document.querySelectorAll('.set-label'))
-      .map((node) => node.textContent),
-    bandInputs: bandInputs(window.document),
-    options: Array.from(select.options).map((o) => ({
-      value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
-    })),
-  };
-}
-
-(async () => {
-  const {pathToFileURL} = require('url');
-  const moduleEntry = path.join(root, 'tests/web_golden/module-entry.mjs');
-  const {bundleModule} = await import(pathToFileURL(moduleEntry).href);
-  bundle = (await bundleModule({contents: `
-    export {settings} from ${JSON.stringify(settingsPath)};
-    export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
-    export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
-    export {PackageInUseError}
-      from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
-    export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
-    export {ApplicationError}
-      from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};
-  `}, 'fixture')).toString();
-  const out = {};
-  for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
-  process.stdout.write(JSON.stringify(out));
-})().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
-"""
 
 _TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": False}}
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
@@ -705,6 +207,103 @@ _DOM_SCENARIOS = {
         "analysis_settings": _SAVED_ANALYSIS,
         "reset": True,
     },
+    "unchosen_analysis_edited_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Pitch floor": "65"},
+        "save": True,
+    },
+    "unchosen_profile_changed_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "save": True,
+    },
+    "unchosen_profile_confirmed_and_saved": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "confirm_profile": True,
+        "save": True,
+    },
+    # The profile write lands but the gender write fails; the person then
+    # switches the profile back and saves again with an analysis edit.
+    "profile_saved_gender_failed_then_reverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {
+            "Base profile": "feminine_reference",
+            "Pitch floor": "70",
+        },
+    },
+    "unchosen_profile_picked_then_reset": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "reset": True,
+    },
+    "unchosen_profile_confirmed_during_save": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Pitch floor": "65"},
+        "save": True,
+        "confirm_during_save": True,
+    },
+    "analysis_saved_gender_failed_then_reverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "65"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {"Pitch floor": "75"},
+    },
+    "targets_saved_gender_failed_then_reverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "65", "Speaking pitch (median F0) low": "150"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {"Speaking pitch (median F0) low": "165"},
+    },
+    "targets_only_saved_gender_failed": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Speaking pitch (median F0) low": "150"},
+        "fail_gender_write": True,
+        "save": True,
+    },
+    "targets_rejected_config_saved_gender_failed": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "65", "Speaking pitch (median F0) low": "150"},
+        "fail_prefs_patch": True,
+        "fail_gender_write": True,
+        "save": True,
+    },
+    "override_kept_across_profile_change_then_cleared": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "target_overrides": {"pitch": {"low": 165, "high": 255}},
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {
+            "Speaking pitch (median F0) low": "90",
+            "Speaking pitch (median F0) high": "155",
+        },
+    },
     "browser_analysis_edited_and_saved": {
         "environment": "browser",
         "capabilities": _TRANSCRIPTION_NONE,
@@ -768,16 +367,14 @@ def _require_dom_runtime() -> None:
 
 
 @pytest.fixture(scope="module")
-def backend_selector(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
+def backend_selector() -> dict[str, dict]:
     """Render every capability scenario in one node process, keyed by name."""
     _require_dom_runtime()
-    harness = tmp_path_factory.mktemp("settings_dom") / "harness.cjs"
-    harness.write_text(_DOM_HARNESS, encoding="utf-8")
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
     result = subprocess.run(
-        ["node", str(harness), str(SETTINGS_JS)],
+        ["node", str(SETTINGS_HARNESS), str(SETTINGS_JS)],
         capture_output=True,
         text=True,
         timeout=120,
@@ -1220,7 +817,6 @@ def test_settings_shows_the_saved_analysis_defaults(backend_selector: dict[str, 
 def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dict]) -> None:
     rendered = backend_selector["analysis_edited_and_saved"]
     assert rendered["configUpdates"][0] == {
-        "goal_profile": "feminine_reference",
         "pitch_floor": 60,
         "pitch_ceiling": 800,
         "formant_mode": "both",
@@ -1229,6 +825,106 @@ def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dic
         "whisper_backend": "auto",
     }
     assert rendered["status"] == "No unsaved changes."
+
+
+def test_saving_an_analysis_default_does_not_name_the_goal_profile(
+    backend_selector: dict[str, dict],
+) -> None:
+    """Naming goal_profile marks the goal as chosen, so an analysis-only save omits it."""
+    rendered = backend_selector["unchosen_analysis_edited_and_saved"]
+    update = rendered["configUpdates"][0]
+    assert rendered["initialPitchFloor"] == "75"
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert update["pitch_floor"] == 65
+    assert rendered["goalProfileChosen"] is False
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_saving_a_changed_profile_names_it(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["unchosen_profile_changed_and_saved"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
+    assert rendered["goalProfileChosen"] is True
+
+
+def test_confirming_the_displayed_profile_names_it(backend_selector: dict[str, dict]) -> None:
+    rendered = backend_selector["unchosen_profile_confirmed_and_saved"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "feminine_reference"
+    assert rendered["goalProfileChosen"] is True
+    assert rendered["status"] == "No unsaved changes."
+
+
+def test_a_profile_changed_back_after_a_failed_gender_write_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["profile_saved_gender_failed_then_reverted"]
+    profiles = [u["goal_profile"] for u in rendered["configUpdates"] if "goal_profile" in u]
+    assert profiles == ["masculine_reference", "feminine_reference"]
+
+
+def test_reset_after_picking_a_profile_leaves_the_goal_unchosen(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["unchosen_profile_picked_then_reset"]
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert rendered["goalProfileChosen"] is False
+
+
+def test_the_profile_cannot_be_confirmed_while_a_save_is_running(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["unchosen_profile_confirmed_during_save"]
+    assert rendered["confirmDuringSave"] == {"disabled": True}
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert rendered["saveDisabled"] is True
+
+
+def test_an_analysis_default_changed_back_after_a_failed_gender_write_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["analysis_saved_gender_failed_then_reverted"]
+    floors = [u["pitch_floor"] for u in rendered["configUpdates"] if "pitch_floor" in u]
+    assert floors == [65, 75]
+
+
+def test_a_target_changed_back_after_a_failed_gender_write_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["targets_saved_gender_failed_then_reverted"]
+    assert rendered["afterFirstSave"]["status"] == (
+        "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+    )
+    assert rendered["afterFirstSave"]["saveDisabled"] is True
+    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
+    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
+
+
+def test_a_targets_only_save_whose_gender_write_failed_points_to_the_switch(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["targets_only_saved_gender_failed"]
+    assert rendered["status"] == (
+        "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+    )
+    assert rendered["saveDisabled"] is True
+    assert rendered["storedPreferences"]["target_overrides"]["pitch"] == {"low": 150, "high": 255}
+
+
+def test_rejected_targets_are_named_when_the_gender_write_also_failed(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["targets_rejected_config_saved_gender_failed"]
+    assert rendered["status"] == "Saved the rest, but not your targets/display — try Save again."
+    assert rendered["saveDisabled"] is False
+    assert rendered["configUpdates"][0]["pitch_floor"] == 65
+
+
+def test_an_override_cleared_after_a_profile_save_whose_gender_write_failed_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["override_kept_across_profile_change_then_cleared"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
+    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
+    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
 
 
 def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:
@@ -1257,7 +953,6 @@ def test_browser_saves_analysis_defaults_without_whisper_fields(
 ) -> None:
     rendered = backend_selector["browser_analysis_edited_and_saved"]
     assert rendered["configUpdates"][0] == {
-        "goal_profile": "feminine_reference",
         "pitch_floor": 90,
         "pitch_ceiling": 600,
         "formant_mode": "both",
