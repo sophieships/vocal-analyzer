@@ -62,12 +62,13 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
 
 def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     """Phrase frames carry the band reason and no verdict. The recap reports
-    pitch in the target band (190 Hz inside 180 - 18 to 200 + 18 Hz on every
-    voiced frame) and no exercise-adherence cell, neither a percentage nor the
-    reason text, and Save stores no adherence."""
+    pitch in the exercise's band, 180 - 18 to 200 + 18 Hz: 230 Hz is above it
+    on every voiced frame, so 0%. The profile band of the fixture, 165-255 Hz,
+    would read 100%. There is no exercise-adherence cell, neither a percentage
+    nor the reason text, and Save stores no adherence."""
     case = flow["phrase_scored_on_the_band"]
-    assert case["headline"] == "0:10 practiced · 100% pitch in the target band"
-    assert "100%pitch in the target band" in case["stats"]
+    assert case["headline"] == "0:10 practiced · 0% pitch in the target band"
+    assert "0%pitch in the target band" in case["stats"]
     assert not any("exercise adherence" in stat for stat in case["stats"])
     assert not any("scored on the target band" in stat for stat in case["stats"])
     assert case["savedExercise"] == "phrase-read"
@@ -80,7 +81,7 @@ def test_a_phrase_take_draws_the_band_under_the_live_trace(flow) -> None:
     218 Hz) in place of the target line, and shows no on-contour percentage.
     On the 80-280 Hz strip range, 64 units tall: 218 Hz sits at
     64 - 64 * 138 / 200 = 19.8 and 162 Hz at 64 - 64 * 82 / 200 = 37.8.
-    The live trace still draws 190 Hz (y 28.8) at 1, 2 and 3 s of the 9 s
+    The live trace still draws 230 Hz (y 64 - 64 * 150 / 200 = 16.0) at 1, 2 and 3 s of the 9 s
     loop; the voicing-onset gate drops the frame at 0 s."""
     strip = flow["phrase_scored_on_the_band"]["strip"]
     assert strip["shown"] is True
@@ -90,5 +91,5 @@ def test_a_phrase_take_draws_the_band_under_the_live_trace(flow) -> None:
     # No edge stroke: it would draw the band wider than the scored band.
     assert strip["targetStrokeOpacity"] == "0"
     assert strip["targetUnderTrace"] is True
-    assert strip["trace"] == "M 62.2 28.8 L 124.4 28.8 L 186.7 28.8"
+    assert strip["trace"] == "M 62.2 16.0 L 124.4 16.0 L 186.7 16.0"
     assert strip["readout"] == ""

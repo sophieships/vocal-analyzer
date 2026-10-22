@@ -120,7 +120,7 @@ export const EXERCISE_CASES = {
   },
 
   // Phrase is served band-only: every voiced frame carries the band reason
-  // and no verdict, as the server streams it for a flat 190 Hz voice.
+  // and no verdict, as the server streams it for a flat 230 Hz voice.
   async phrase_scored_on_the_band() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
@@ -128,9 +128,9 @@ export const EXERCISE_CASES = {
     [0, 1, 2, 3].forEach((t) => {
       const score = {
         ...exerciseScore("phrase-read", t, false),
-        observed_value: 190, error: null, reason: "scored on the target band",
+        observed_value: 230, error: null, reason: "scored on the target band",
       };
-      ctx.client.cb.onPacket(voiced(190, { exercise: score }));
+      ctx.client.cb.onPacket(voiced(230, { exercise: score }));
     });
     await drain();
     const { contourStrip, contourLabel, contourPct, contourTarget, contourTrace } = ctx.ui;
