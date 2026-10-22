@@ -15,7 +15,6 @@
   "cue": "bright, like calling across a room",
   "stage_kind": "drill",
   "scoring_enabled": true,
-  "separation_policy": null,
   "sequences": [
     {
       "id": "lines",

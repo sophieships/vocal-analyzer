@@ -13,9 +13,11 @@ export async function createTakeContext(exercise: Exercise | null, profile: Cont
   targets: Contracts['Targets'], profileKey: string | null, savedMode: TakeContext['feedback']['saved_mode'],
   machine: SegmentMachine | null, sequenceId: string | null): Promise<TakeContext> {
   const pitch = targets.targets.pitch;
+  // The separation policy reaches comparisons through score_method only, so the digest hashes the definition without it.
+  const { separation_policy: _policy, ...definition } = exercise ?? {};
   return validate('TakeContext', {
     context_version: 'take-context-v1', record_id: crypto.randomUUID(), started_at: new Date().toISOString(),
-    exercise: exercise && { id: exercise.id, schema_version: exercise.schema_version, definition_digest: await definitionDigest(exercise) },
+    exercise: exercise && { id: exercise.id, schema_version: exercise.schema_version, definition_digest: await definitionDigest(definition) },
     score_method: exercise && { score_version: 'exercise-score-v3', error_unit: exercise.tolerance_unit ?? 'hz',
       tolerance: exercise.tolerance, tolerance_unit: exercise.tolerance_unit ?? 'hz', contour_version: exercise.schema_version,
       separation_policy: exercise.separation_policy ?? null },

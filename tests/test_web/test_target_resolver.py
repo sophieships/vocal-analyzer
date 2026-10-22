@@ -161,11 +161,14 @@ def test_definition_digest_matches_typescript_on_a_served_definition():
     from vocal_analyzer.models.profiles import definition_digest
 
     payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
-    assert ExerciseDefinition.from_dict(payload).to_dict() == payload
+    served = ExerciseDefinition.from_dict(payload).to_dict()
+    # The digest covers the served definition without its derived separation policy.
+    assert served.pop("separation_policy") is None
+    assert served == payload
     result = subprocess.run([
         "node_modules/.bin/tsx", "--eval",
         "import {definitionDigest} from './web/app/application/targets.ts';"
         "import definition from './tests/fixtures/web/digest_definition.json';"
         "definitionDigest(definition).then(console.log);",
     ], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
-    assert definition_digest(payload) == result.stdout.strip() == "b88ea9ce480d849e"
+    assert definition_digest(payload) == result.stdout.strip() == "022bc25f298329b5"

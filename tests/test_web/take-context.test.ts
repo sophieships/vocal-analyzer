@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { comparableContexts, createTakeContext, practiceRecord } from '../../web/app/practice/take-context';
+import definition from '../fixtures/web/digest_definition.json';
 import { recordingFile } from '../../web/app/application/wav';
 import { context, storage } from './take-context-fixture';
 
@@ -44,8 +45,20 @@ test('a served separation policy is copied into the score method and splits comp
   assert.equal(unscored.score_method!.separation_policy, 'unscored-narrow-span');
   assert.equal(scored.score_method!.separation_policy, 'scored');
   assert.equal(before.score_method!.separation_policy, null);
+  // The three contexts share one definition digest, so only score_method.separation_policy splits them.
+  assert.equal(unscored.exercise!.definition_digest, scored.exercise!.definition_digest);
+  assert.equal(scored.exercise!.definition_digest, before.exercise!.definition_digest);
   assert.equal(comparableContexts(unscored, scored), false);
   assert.equal(comparableContexts(scored, before), false);
+});
+
+test('a served separation policy leaves the definition digest at its pre-policy value', async () => {
+  const served = { ...definition, separation_policy: null } as unknown as Parameters<typeof createTakeContext>[0];
+
+  const ctx = await createTakeContext(served, null, {targets: {}, target_directions: {}}, null, 'guide', null, null);
+
+  // The digest the fixture had before exercise libraries served a separation policy.
+  assert.equal(ctx.exercise!.definition_digest, '022bc25f298329b5');
 });
 
 test('lost finalization response and concurrent retries reuse one browser analysis identity', async t => {
