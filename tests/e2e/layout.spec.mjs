@@ -238,3 +238,39 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
   await expect.poll(smallestLabel).toBeGreaterThanOrEqual(11);
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
+
+// The "Today's session" pill carries the plan's title. At phone width with 200% text it wraps
+// inside the viewport; at desktop width it stays one line in a one-row transport bar (#971).
+test("the Today's session pill wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
+  const pill = page.getByRole('button', { name: "Today's session Lift & steady", exact: true });
+  const title = pill.getByText('Lift & steady', { exact: true });
+  const bar = page.locator('.practice-bar > div');
+
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openPractice(page);
+  await expect(pill).toBeVisible();
+  await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+  for (const [name, node] of [['pill', pill], ['title', title]]) {
+    const { x, width } = await node.boundingBox();
+    expect(x, name).toBeGreaterThanOrEqual(0);
+    expect(x + width, name).toBeLessThanOrEqual(375);
+  }
+  expect(await bar.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await expect(pill).toBeVisible();
+  const lineHeight = await pill.evaluate(node => parseFloat(getComputedStyle(node).lineHeight));
+  const pillBox = await pill.boundingBox();
+  const start = await page.getByRole('button', { name: 'Start', exact: true }).boundingBox();
+  // One line of text: the pill's content is no taller than its line height.
+  expect(await pill.evaluate(node => {
+    const style = getComputedStyle(node);
+    return node.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  })).toBeLessThanOrEqual(lineHeight + 1);
+  // One row: the pill and Start share a row.
+  expect(Math.abs((pillBox.y + pillBox.height / 2) - (start.y + start.height / 2))).toBeLessThanOrEqual(2);
+});

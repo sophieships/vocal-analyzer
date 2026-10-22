@@ -17,7 +17,8 @@
     cursor: pointer;
     font-size: 0.78rem;
     color: var(--chalk);
-    white-space: nowrap;
+    /* At large text sizes on a phone the title wraps under its label (#971). */
+    flex-wrap: wrap;
     transition:
       background 0.2s,
       border-color 0.2s;
