@@ -65,6 +65,33 @@ test('a disabled ghost button is drawn fainter than an enabled one', async ({ pa
   expect(await opacity(reanalyze)).toBeLessThan(await opacity(customize));
 });
 
+// The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
+// styled only by the bundle, with the colour transition off so the hovered colour is final.
+test('hovering a disabled ghost button leaves it unlit, while an enabled one lights up', async ({ page }) => {
+  await page.goto('/#analyze');
+  await page.evaluate(() => {
+    for (const [id, disabled, left] of [['ghost-enabled', false, '0'], ['ghost-disabled', true, '200px']]) {
+      const button = document.createElement('button');
+      button.className = 'btn-ghost';
+      button.id = id;
+      button.disabled = disabled;
+      button.textContent = id;
+      button.setAttribute('style', `position:fixed;top:0;left:${left};z-index:1000;transition:none`);
+      document.body.appendChild(button);
+    }
+  });
+  const lit = async id => {
+    const button = page.locator(`#${id}`);
+    const read = () => button.evaluate(node => getComputedStyle(node).borderColor);
+    await page.mouse.move(600, 600);
+    const resting = await read();
+    await button.hover({ force: true });
+    return (await read()) !== resting;
+  };
+  expect(await lit('ghost-enabled')).toBe(true);
+  expect(await lit('ghost-disabled')).toBe(false);
+});
+
 test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#home');
