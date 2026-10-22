@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
@@ -40,6 +41,11 @@ export async function boot(t, locks) {
   const warnings = [], errors = [], saves = { failNext: false };
   window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
   window.console.error = (...args) => errors.push(args.map(String).join(' '));
+  // A Practice module that stops fails the test unless the test calls expectModuleError().
+  let moduleErrorExpected = false;
+  t.after(() => {
+    if (!moduleErrorExpected) assert.deepEqual(errors.filter(line => /^Practice module \S+ stopped:/.test(line)), []);
+  });
   M.realtimeClient.create = cb => {
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
       start: async options => { client.options = options; client.storedAtStart = await storedTake(window, hooks.state.take.record_id); },
@@ -66,6 +72,7 @@ export async function boot(t, locks) {
   const click = async node => { node.click(); await drain(); };
   return {
     window, M, hooks, clients, creates, deletes, bodies, clock, phone, click, warnings, errors, saves,
+    expectModuleError() { moduleErrorExpected = true; },
     async activate() { M.practice.activate(); await drain(); },
     async pick(id) {
       hooks.ui.exerciseSelect.value = id;
