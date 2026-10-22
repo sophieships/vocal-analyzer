@@ -63,7 +63,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
       attrs: { type: "button" }, on: { click: function () { showNumbers(picked, ui.showResultsBtn).catch(showRatingError); } } });
     ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(null, ui.skipRatingBtn).catch(showRatingError); } } });
+      attrs: { type: "button" }, on: { click: function () { clearPick(); showNumbers(null, ui.skipRatingBtn).catch(showRatingError); } } });
     ratingActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-4", children: [ui.showResultsBtn, ui.skipRatingBtn] });
     ratingError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
     ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
@@ -86,6 +86,13 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.ratingDots.forEach(function (dot, i) { dot.parentElement!.classList.toggle("on", i < n); });
   }
 
+  // Drop the pick: no dot looks chosen and Save saves no rating until the learner picks again.
+  // Skip rating drops it before its write, so a failed write cannot leave the old pick for Save.
+  function clearPick() {
+    picked = null;
+    (ui.ratingDots || []).forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
+  }
+
   // Write the final rating to the take log row, then show the numbers and lock the rating, so a
   // Save, its retry and recovery after a reload all send the same body. The rating cannot change
   // while the write runs; a failed write rejects, unlocks the rating and keeps the numbers
@@ -102,8 +109,6 @@ export function createRecapDecision(host: RecapDecisionHost) {
     revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
       .then(() => {
         state.selfRating = rating;
-        // Skip rating saves no rating, so no dot may look chosen.
-        if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
         ui.summaryHeadline.textContent += headlineShare;
         veilTakeNumbers(false);
@@ -128,13 +133,13 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // sight and from assistive technology, and show the headline without its share.
   function resetRatingGate(headline: string, share: string) {
     state.selfRating = null;
-    picked = null;
+    clearPick();
     saveClosed = false;
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
     veilTakeNumbers(true);
     if (ratingError) ratingError.style.display = "none";
-    (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
+    (ui.ratingDots || []).forEach(function (dot) { dot.disabled = false; });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
     if (ui.skipRatingBtn) ui.skipRatingBtn.disabled = false;
