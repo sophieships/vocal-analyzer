@@ -47,15 +47,20 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
     points: [],
     lastDot: null,
     reason: null,
+    band: exercise.separation_policy === "band-only",
   };
-  ui.contourTarget.setAttribute(
-    "d",
-    L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
-  );
+  // A band-only exercise (Phrase) fills the band it is scored on in place of its target line.
+  var band = state.contour.band ? L.exerciseBand(exercise) : null;
+  ui.contourTarget.setAttribute("d", band
+    ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
+    : L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H));
+  ui.contourTarget.setAttribute("fill", band ? "color-mix(in srgb, var(--mint) 20%, transparent)" : "none");
+  // The line's wide stroke would reach past the band's edges, which are the scored edges.
+  ui.contourTarget.setAttribute("stroke-opacity", band ? "0" : "1");
   ui.contourTrace.setAttribute("d", "");
   ui.contourDot.setAttribute("visibility", "hidden");
-  ui.contourLabel.textContent = exercise.title + " contour";
-  ui.contourPct.textContent = "—";
+  ui.contourLabel.textContent = exercise.title + (band ? " target band" : " contour");
+  ui.contourPct.textContent = band ? "" : "—";
   ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
 }
 
@@ -82,7 +87,8 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
   // value but no boolean within_target) must not silently count as a miss.
   L.accumulateExerciseScore(c, score, gatedVoiced);
   // A narrow moving contour scores no frame; its reason replaces the percentage.
-  if (score.reason) c.reason = score.reason;
+  // A band-only take (Phrase) is scored on the band, so it has no adherence to explain.
+  if (score.reason && !c.band) c.reason = score.reason;
   var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
   // A null (unvoiced / missing metric) breaks the trace so a gap shows.
   c.points.push(pt);
@@ -105,5 +111,5 @@ export function renderExerciseContour(c: PracticeState["contour"], ui: PracticeU
     setAttr(ui.contourDot, "visibility", "visible");
   }
   var pct = L.onContourPercent(c.within, c.scored);
-  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? "—");
+  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? (c.band ? "" : "—"));
 }

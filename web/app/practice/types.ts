@@ -38,7 +38,7 @@ export interface PracticeState {
   heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
-  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null};
+  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; goalProfileChosen?: boolean; lastSummary?: Recap | null;
 }

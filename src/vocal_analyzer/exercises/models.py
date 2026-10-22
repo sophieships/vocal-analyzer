@@ -123,8 +123,11 @@ class ExerciseTargetPoint:
 
 ErrorUnit: TypeAlias = Literal["cents", "hz"]
 # F20: whether a moving pitch contour separates its targets enough to score.
-SeparationPolicy: TypeAlias = Literal["scored", "unscored-narrow-span"]
-NARROW_SPAN_REASON: Final[str] = "steps too close to score"
+SeparationPolicy: TypeAlias = Literal["scored", "unscored-narrow-span", "band-only"]
+UNSCORED_REASONS: Final[dict[str, str]] = {
+    "unscored-narrow-span": "steps too close to score",
+    "band-only": "scored on the target band",
+}
 MOVING_PITCH_KINDS: Final[tuple[ExerciseKind, ...]] = ("pitch_stair", "pitch_glide", "intonation")
 
 
@@ -202,8 +205,11 @@ class ExerciseDefinition:
 
         The windows around the lowest and highest targets overlap when
         max - tol <= min + tol in Hz, or max * 2^(-tol/1200) <= min * 2^(tol/1200)
-        in cents; then a flat voice would score as a perfect contour.
+        in cents; then a flat voice would score as a perfect contour. Phrase is
+        always "band-only": its take is scored on the band, never on the contour.
         """
+        if self.kind == "phrase_read":
+            return "band-only"
         if self.kind not in MOVING_PITCH_KINDS:
             return None
         low = min(point.value for point in self.targets)

@@ -29,14 +29,14 @@ In the browser version, and in the installed app with the optional speech synthe
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
 | **Intonation Arc** | Follow a small rise and fall, like a question. | Yes |
 | **Resonance Target** | Explore your live resonance. | No |
-| **Phrase — read a line** | Read a short line aloud. | Yes |
+| **Phrase — read a line** | Read a short line aloud. | Yes, on the target band; no target line is scored |
 | **Carryover — say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
 The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. Until you have analyzed recordings, the exercises start from fixed values. Each exercise's target line lasts 8–10 seconds and repeats while you keep going.
 
 The **Focus** card under the exercise gives a cue for how to do it. For **Pitch Glide**, **Resonance Target** and **Phrase — read a line**, the cue follows your base profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile it points toward the band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch Glide** runs from high to low. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
 
-**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch Stair**, **Pitch Glide** or **Intonation Arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of an adherence percentage. For the scored drills and **Phrase — read a line**, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
+**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. **Phrase — read a line** has no exercise adherence: it reports the share of time your pitch was in the target band, which runs from its lowest target minus its tolerance to its highest target plus its tolerance. Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch Stair**, **Pitch Glide** or **Intonation Arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of an adherence percentage. For the scored drills, a strip under the gauges draws your live pitch over the target line in Guide and Glance; for **Phrase — read a line** it draws your live pitch over the target band.
 
 **Resonance Target** is not scored, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](#live-numbers-are-not-the-saved-analysis)).
 
@@ -77,7 +77,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 1. A headline with the time you practised and, when the take has a band, the share of your pitch inside it: the exercise's band, or your target band in free practice.
 2. **Listen back first**: play the take.
 3. "How close did that sound to the voice you're building?": rate it from 1 (**not yet**) to 5 (**close**) by ear, or choose **show the numbers without rating**.
-4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise, voiced time, and how the take compares with your recent average.
+4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise other than **Phrase — read a line**, voiced time, and how the take compares with your recent average.
 
 Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.
 

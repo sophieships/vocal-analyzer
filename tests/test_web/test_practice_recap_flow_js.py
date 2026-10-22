@@ -211,8 +211,8 @@ def test_save_records_the_exercise_as_it_was_when_the_take_stopped(flow) -> None
     must not relabel the take. The record carries the exercise title, id and
     the on-contour adherence (3 of the 4 gate-accepted frames)."""
     record = flow["save_records_the_take_as_practiced"]["record"]
-    assert record["exercise"] == "Phrase — read a line"
-    assert record["exercise_id"] == "phrase-read"
+    assert record["exercise"] == "Warmup — straw hum"
+    assert record["exercise_id"] == "sovte-warmup"
     assert record["exercise_adherence"] == 75
 
 

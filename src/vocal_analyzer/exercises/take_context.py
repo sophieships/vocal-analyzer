@@ -125,7 +125,7 @@ class TakeScoreMethod(_ContextFields):
     tolerance: Annotated[float, Gt(0)]
     tolerance_unit: ErrorUnit
     contour_version: NonEmpty
-    separation_policy: Literal["scored", "unscored-narrow-span"] | None
+    separation_policy: Literal["scored", "unscored-narrow-span", "band-only"] | None
 
 
 @dataclass(frozen=True)

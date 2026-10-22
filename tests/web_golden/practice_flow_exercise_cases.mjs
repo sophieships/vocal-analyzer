@@ -14,11 +14,18 @@ const NARROW_STAIR = JSON.parse(readFileSync(
   resolve(HERE, "..", "fixtures/web/home_practice/practice_narrow_contour.json"), "utf8",
 )).fetch.exercises.items[0];
 
+// The same Pitch Stair at 120/180/270 Hz, wide enough to be served scored.
+const WIDE_STAIR = {
+  ...NARROW_STAIR, separation_policy: "scored",
+  targets: [120, 180, 270, 180, 120].map((value, i) => ({ time_s: i * 2.5, value })),
+};
+
 // Take `exerciseId` with five scored frames, discard it, then take and save
 // Resonance Target, which the library serves unscored.
 async function contourTakeThenResonanceTarget(exerciseId) {
   const bodies = guidedBodies();
   bodies.exercises.items.find((item) => item.id === "resonance-target").scoring_enabled = false;
+  bodies.exercises.items.push(WIDE_STAIR);
   const ctx = await boot({ bodies });
   await ctx.pick(exerciseId);
   await ctx.startTake();
@@ -108,8 +115,40 @@ export const EXERCISE_CASES = {
     return { stairStats, resonanceStats, resonanceHeadline: text(ctx.ui.summaryHeadline) };
   },
 
-  async phrase_contour_then_resonance_target() {
-    return contourTakeThenResonanceTarget("phrase-read");
+  async scored_stair_then_resonance_target() {
+    return contourTakeThenResonanceTarget("pitch-stair");
+  },
+
+  // Phrase is served band-only: every voiced frame carries the band reason
+  // and no verdict, as the server streams it for a flat 164 Hz voice.
+  async phrase_scored_on_the_band() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("phrase-read");
+    await ctx.startTake();
+    [0, 1, 2, 3].forEach((t) => {
+      const score = {
+        ...exerciseScore("phrase-read", t, false),
+        observed_value: 164, error: null, reason: "scored on the target band",
+      };
+      ctx.client.cb.onPacket(voiced(164, { exercise: score }));
+    });
+    await drain();
+    const { contourStrip, contourLabel, contourPct, contourTarget, contourTrace } = ctx.ui;
+    const strip = {
+      shown: contourStrip.style.display !== "none",
+      label: text(contourLabel),
+      readout: text(contourPct),
+      target: contourTarget.getAttribute("d"),
+      targetFill: contourTarget.getAttribute("fill"),
+      targetStrokeOpacity: contourTarget.getAttribute("stroke-opacity"),
+      trace: contourTrace.getAttribute("d"),
+      targetUnderTrace: contourTarget.nextElementSibling === contourTrace,
+    };
+    const stats = await stopAndReadStats(ctx, "job-1");
+    const headline = text(ctx.ui.summaryHeadline);
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    return { strip, stats, headline, savedExercise: record.exercise_id, savedAdherence: record.exercise_adherence };
   },
 
   // The warmup is scored although its strip stays hidden.

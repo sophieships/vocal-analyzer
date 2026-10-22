@@ -169,7 +169,10 @@ When a Pitch Stair, Pitch Glide or Intonation Arc definition places its highest
 and lowest targets so close that one constant pitch falls inside both tolerance
 windows (the exercise library's `separation_policy` is `unscored-narrow-span`),
 each voiced exercise score carries the observed value with `error: null`,
-`within_target: false` and `reason: "steps too close to score"`.
+`within_target: false` and `reason: "steps too close to score"`. Phrase — read
+a line (`separation_policy` `band-only`) sends that shape in place of every verdict
+with `reason: "scored on the target band"`; its take is scored on the band from
+the lowest target minus the tolerance to the highest target plus the tolerance.
 
 ```json
 {

@@ -1179,11 +1179,11 @@ const CASES = {
       },
     };
     const ctx = await boot({ bodies });
-    await ctx.pick("phrase-read");
+    await ctx.pick("sovte-warmup");
     await ctx.startTake();
-    [true, true, false, true, true].forEach((within, i) => {
+    [true, true, false, true, true].forEach((hit, i) => {
       ctx.client.cb.onPacket(voiced(191, {
-        resonance: { formant_dispersion_hz: 1234 }, exercise: exerciseScore("phrase-read", i, within),
+        resonance: { formant_dispersion_hz: 1234 }, exercise: exerciseScore("sovte-warmup", i, hit),
       }));
     });
     await drain();
