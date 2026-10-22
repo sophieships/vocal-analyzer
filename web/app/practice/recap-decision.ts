@@ -206,7 +206,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.saveError.style.display = "none";
     // A failed rating write reports beside the rating, as it does from Show results; any other
     // failure reports under Save. Either gives focus back to Save once Save is enabled again.
-    let ratingFailed = false, failed = false;
+    let ratingFailed = false, failure: string | null = null;
     (async () => {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
@@ -234,17 +234,16 @@ export function createRecapDecision(host: RecapDecisionHost) {
       ui.savedNote.style.display = "";
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
-      failed = true;
-      if (ratingFailed) { showRatingError(err); return; }
+      if (ratingFailed) { failure = errorMessage(err); return; }
       // The save deleted the analysis it made, which no record links; Discard clears the take.
       if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
         saveClosed = true;
-        ui.saveError = showAlert(ui.saveError, TAKE_RECORD_DELETED);
+        failure = TAKE_RECORD_DELETED;
         return;
       }
       if (await storedElsewhere(err, s.recordId)) {
         saveClosed = true;
-        ui.saveError = showAlert(ui.saveError, "Already saved — this take is in your practice log.");
+        failure = "Already saved — this take is in your practice log.";
         return;
       }
       // An auth refusal (401/403) is fixable — point at the key field instead
@@ -254,15 +253,19 @@ export function createRecapDecision(host: RecapDecisionHost) {
       // carries its own advice, such as reloading or freeing space.
       var status = err instanceof ApplicationError ? err.status : undefined;
       var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
-      ui.saveError = showAlert(ui.saveError, authErrorMessage(status)
+      failure = authErrorMessage(status)
         || (status != null && status >= 400 && status < 500
           ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
           : serverFailure
             ? "Couldn't save — check the server and try again."
-            : "Couldn't save — " + errorMessage(err)));
+            : "Couldn't save — " + errorMessage(err));
     }).finally(() => {
       lockRecapDecision(false);
-      if (failed) ui.saveBtn.focus();
+      if (failure === null) return;
+      // Focus first, as Show results does: a focus change cuts off speech already under way.
+      ui.saveBtn.focus();
+      if (ratingFailed) ratingError = showAlert(ratingError, failure);
+      else ui.saveError = showAlert(ui.saveError, failure);
     });
   }
 

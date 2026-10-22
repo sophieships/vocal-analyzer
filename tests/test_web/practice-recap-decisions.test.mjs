@@ -86,6 +86,9 @@ test('each take log write that fails in Save after Show results is announced and
   const writer = c.clients.at(-1).options.take;
   writer.update = async () => { throw new c.window.Error('The browser storage is full.'); };
   const alerts = alertsAdded(c);
+  // Whether a failure was already showing when Save took focus.
+  const shownAtFocus = [];
+  c.hooks.ui.saveBtn.addEventListener('focus', () => shownAtFocus.push(c.hooks.ui.saveError.style.display !== 'none'));
   for (const attempt of [1, 2]) {
     // A browser drops focus to the body when Save disables itself, and the fixture's click
     // focuses nothing, so start from the body.
@@ -96,6 +99,9 @@ test('each take log write that fails in Save after Show results is announced and
     assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn, `attempt ${attempt}`);
   }
   assert.deepEqual(alerts(), ["Couldn't save — The browser storage is full.", "Couldn't save — The browser storage is full."]);
+  // Save takes focus before the failure shows, so the focus change cannot cut the alert off.
+  assert.deepEqual(shownAtFocus, [false, false]);
+  assert.equal([...c.hooks.ui.saveError.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
   assert.equal(c.creates.length, 0);
 });
 
