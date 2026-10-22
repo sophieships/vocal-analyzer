@@ -1,4 +1,43 @@
-from scripts.ci_changes import needs_browser_e2e, needs_full_suite, needs_packaged_artifacts
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts.ci_changes import (
+    needs_browser_e2e,
+    needs_browser_runtime,
+    needs_full_suite,
+    needs_packaged_artifacts,
+)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/vocal_analyzer/exercises/library.py",
+        "src/vocal_analyzer/realtime/session.py",
+        "src/vocal_analyzer/synthesis/klatt.py",
+        "web/app/worker/live-capture.ts",
+        "web/app/practice/session.ts",
+        "web/app/practice.ts",
+        "web/app/practice-logic.ts",
+        "web/app/realtime-client.ts",
+        "web/app/mic-capture-worklet.ts",
+        "web/app/application/catalog.json",
+        "tests/e2e/runtime/practice.spec.mjs",
+        "tests/e2e/runtime-on-demand.spec.mjs",
+        "tests/helpers/streaming_audio.py",
+        "spikes/fixtures/cmu-slt-a0001.wav",
+    ],
+)
+def test_runtime_changes_select_browser_runtime(path: str) -> None:
+    assert needs_browser_runtime([path])
+
+
+def test_practice_docs_only_skips_browser_runtime() -> None:
+    assert not needs_browser_runtime(["docs/user/en/practice.md"])
 
 
 def test_docs_only_skips_full_suite() -> None:
@@ -65,3 +104,36 @@ def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
     ):
         assert needs_packaged_artifacts([path]), path
     assert not needs_packaged_artifacts(["docs/user/en/install.md"])
+
+
+def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "README.md").write_text("start\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "start")
+    git("checkout", "-q", "-b", "docs")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/practice.md").write_text("docs\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "docs")
+    head = git("rev-parse", "HEAD")
+    git("checkout", "-q", "main")
+    (tmp_path / "src/vocal_analyzer/engine").mkdir(parents=True)
+    (tmp_path / "src/vocal_analyzer/engine/pitch.py").write_text("x = 1\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "engine")
+    base = git("rev-parse", "HEAD")
+
+    script = Path(__file__).resolve().parents[1] / "scripts/ci_changes.py"
+    env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": base, "HEAD_SHA": head}
+    output = subprocess.run(
+        [sys.executable, str(script)], cwd=tmp_path, env=env,
+        check=True, capture_output=True, text=True,
+    ).stdout.split()
+    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false"]

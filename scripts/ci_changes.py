@@ -70,6 +70,32 @@ BROWSER_E2E_PATHS = (
     "scripts/build_docs.py",
 )
 
+BROWSER_RUNTIME_PATHS = (
+    "web/browser-runtime/**",
+    "spikes/praat_browser/**",
+    # The parity fixtures: generated signals and the recorded CMU sample.
+    "tests/helpers/streaming_audio.py",
+    "spikes/fixtures/**",
+    "src/vocal_analyzer/__init__.py",
+    "src/vocal_analyzer/pipeline.py",
+    "src/vocal_analyzer/engine/**",
+    "src/vocal_analyzer/models/**",
+    "src/vocal_analyzer/perception/**",
+    "src/vocal_analyzer/summaries/**",
+    "src/vocal_analyzer/visualizations/**",
+    "src/vocal_analyzer/exercises/**",
+    "src/vocal_analyzer/realtime/**",
+    "src/vocal_analyzer/synthesis/**",
+    "benchmarks/metric_lookup.py",
+    "benchmarks/tolerances.py",
+    ".github/workflows/browser-runtime.yml",
+    "scripts/ci_changes.py",
+    "tests/test_ci_changes.py",
+    "tests/e2e/runtime/**",
+    "tests/e2e/runtime*.spec.mjs",
+    *FRONTEND_PATHS,
+)
+
 
 def needs_full_suite(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in FULL_PATHS)
@@ -83,18 +109,29 @@ def needs_browser_e2e(paths):
     return any(fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_E2E_PATHS)
 
 
+def needs_browser_runtime(paths):
+    return any(
+        fnmatch.fnmatch(path, pattern) for path in paths for pattern in BROWSER_RUNTIME_PATHS
+    )
+
+
 if __name__ == "__main__":
     full = True
     artifacts = True
     e2e = True
+    runtime = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = subprocess.check_output(
-            ["git", "diff", "--name-only", os.environ["BASE_SHA"], os.environ["HEAD_SHA"]],
+            # Three dots compare the head with its merge base, so commits that landed
+            # on the base branch after the PR branched do not count as its changes.
+            ["git", "diff", "--name-only", f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}"],
             text=True,
         ).splitlines()
         full = needs_full_suite(paths)
         artifacts = needs_packaged_artifacts(paths)
         e2e = needs_browser_e2e(paths)
+        runtime = needs_browser_runtime(paths)
     print(f"full={str(full).lower()}")
     print(f"artifacts={str(artifacts).lower()}")
     print(f"e2e={str(e2e).lower()}")
+    print(f"runtime={str(runtime).lower()}")
