@@ -15,6 +15,8 @@ from pathlib import Path
 import annotated_types
 import pytest
 
+from scripts.ci_changes import needs_browser_runtime
+
 REQUIRED = ("-fno-fast-math", "-ffp-contract=off", "-ffile-prefix-map=/work=/build")
 GOOD = "-O2 -fno-fast-math -ffp-contract=off -ffile-prefix-map=/work=/build"
 
@@ -317,6 +319,19 @@ def test_application_bundle_carries_the_sketch_service(tmp_path: Path) -> None:
         "annotated_types/__init__.py",
     } <= names
     assert "annotated_types/test_cases.py" not in names
+
+
+def test_every_bundled_source_file_selects_the_runtime_check(tmp_path: Path) -> None:
+    build = load_build()
+
+    build.application_bundle(tmp_path / "application.zip", Path(annotated_types.__file__).parent)
+
+    with zipfile.ZipFile(tmp_path / "application.zip") as archive:
+        sources = [
+            f"src/{name}" for name in archive.namelist() if name.startswith("vocal_analyzer/")
+        ]
+    assert "src/vocal_analyzer/exercises/library.py" in sources
+    assert [path for path in sources if not needs_browser_runtime([path])] == []
 
 
 def test_vendored_package_comes_from_the_pinned_sdist(tmp_path: Path) -> None:
