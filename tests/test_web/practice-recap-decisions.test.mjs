@@ -129,6 +129,8 @@ test('Skip rating shows the numbers and saves no rating, even after a pick', asy
   await c.click(c.hooks.ui.skipRatingBtn);
   assert.equal(blurred(c), false);
   assert.deepEqual(disabled(c), [true, true, true, true, true]);
+  assert.deepEqual(checked(c), [false, false, false, false, false]);
+  assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.parentElement.classList.contains('on')), [false, false, false, false, false]);
   assert.equal((await storedTake(c.window, id)).practice.self_rating, null);
   await c.click(c.hooks.ui.saveBtn);
   assert.deepEqual(c.creates.map(body => body.self_rating), [null]);

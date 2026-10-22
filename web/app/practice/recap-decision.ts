@@ -93,6 +93,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
     revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
       .then(() => {
         state.selfRating = rating;
+        // Skip rating saves no rating, so no dot may look chosen.
+        if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
         if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
       }, error => { setRatingDisabled(false); throw error; })
