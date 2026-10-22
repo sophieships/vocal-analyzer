@@ -61,6 +61,13 @@ export function triggerDownload(url: string, filename: string): void {
   link.remove();
 }
 
+/** Download a blob as a file, then release its object URL. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, filename);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+}
+
 // Offers a take that could not be saved for download.
 export function recordingDownloadButton(recording: File, className?: string): HTMLButtonElement {
   return el("button", {
