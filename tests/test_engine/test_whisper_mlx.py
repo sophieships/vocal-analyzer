@@ -1,9 +1,8 @@
 """Tests for the MLX Whisper backend mapping."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Barrier, Lock
+from threading import Barrier, Event, Lock
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -94,21 +93,28 @@ def test_transcribe_handles_empty_words():
 
 def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
     ready = Barrier(2)
-    recording_lock = Lock()
-    entries = []
+    both_inside = Event()
+    counting = Lock()
     active = peak = 0
+    mock_module = _make_mock_mlx_whisper({})
 
-    def transcribe(audio, **kwargs):
+    # The backend region runs from the mlx_whisper import to the end of transcribe.
+    def import_backend(name):
         nonlocal active, peak
-        with recording_lock:
+        with counting:
             active += 1
             peak = max(peak, active)
-            entries.append("enter")
-        time.sleep(0.05)
+            if active == 2:
+                both_inside.set()
+        # Without serialization the other call enters while this one waits here.
+        both_inside.wait(timeout=0.5)
+        return mock_module
+
+    def transcribe(audio, **kwargs):
+        nonlocal active
         offset = 0 if audio == "first.wav" else 2
         word = f" {Path(audio).stem} "
-        with recording_lock:
-            entries.append("exit")
+        with counting:
             active -= 1
         return {
             "text": word,
@@ -121,19 +127,17 @@ def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
         ready.wait(timeout=5)
         return transcribe_mlx_whisper(Path(audio), "small")
 
-    mock_module = _make_mock_mlx_whisper({})
     mock_module.transcribe.side_effect = transcribe
     with (
         patch(
-            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
-            return_value=mock_module,
+            "vocal_analyzer.engine._whisper_mlx.importlib.import_module",
+            side_effect=import_backend,
         ),
         ThreadPoolExecutor(max_workers=2) as executor,
     ):
         first, second = executor.map(request, ["first.wav", "second.wav"])
 
     assert peak == 1
-    assert entries == ["enter", "exit", "enter", "exit"]
     assert first.full_text == "first"
     assert [(s.text, s.start, s.end) for s in first.segments] == [("first", 0.123, 0.568)]
     assert second.full_text == "second"
