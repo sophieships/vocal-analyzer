@@ -10,7 +10,7 @@ import { createPackageControls } from './packages/controls';
 import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
 import { buildReferencesSection, refreshReferences } from './settings-references';
 import { buildReminderSection } from './settings-reminder';
-import { settingRow } from './settings-row';
+import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
 import { PackageDamagedError } from './packages/installer';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
@@ -18,7 +18,6 @@ import { effectiveBand } from './application/targets';
 import catalog from './application/catalog.json';
 
 const view = document.getElementById('settings-view')!;
-type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
 interface SettingsControls {
   profileSelect: HTMLSelectElement;
   bandsHost: HTMLDivElement;
@@ -182,7 +181,6 @@ interface DeviceControls {
   packages: HTMLDivElement;
 }
 let deviceUi = {} as DeviceControls;
-// Speaker-reference controls (installed app only, a data-native-settings section).
 let deviceOps: DeviceOperations | null = null;
 
 function profileByKey(key: string) {
@@ -641,37 +639,11 @@ function reserveSpace(text: HTMLElement, textClass: string, sizes: string[]) {
   ] });
 }
 
-function buildSeg<T extends string>(options: {value: T; label: string}[], onPick: (value: T) => void) {
-  var seg = el("div", { class: "seg" }) as Segment;
-  seg._buttons = options.map(function (opt) {
-    var btn = el("button", { text: opt.label, attrs: { type: "button", "data-value": opt.value },
-      on: { click: function () { onPick(opt.value); } } });
-    seg.appendChild(btn);
-    return btn;
-  });
-  return seg;
-}
-
-function optionLabel(options: {value: string; label: string}[]) {
-  return function (value: string) {
-    var match = options.find(function (option) { return option.value === value; });
-    return match ? match.label : value;
-  };
-}
-
 function whisperOptionLabel(value: string) {
   if (value === "auto") return "Auto (fastest available)";
   if (value === "mlx") return "MLX (Apple Silicon)";
   if (value === "faster-whisper") return "faster-whisper";
   return value;
-}
-
-function populateOptions(select: HTMLSelectElement, values: string[], labeler?: (value: string) => string) {
-  if (!select) return;
-  while (select.firstChild) select.removeChild(select.firstChild);
-  values.forEach(function (value) {
-    select.appendChild(el("option", { text: labeler ? labeler(value) : value, attrs: { value: value } }));
-  });
 }
 
 // Whether the currently-selected whisper backend (the saved one until the
@@ -947,12 +919,6 @@ function syncNumber(input: HTMLInputElement, value: number) {
   if (Number.isFinite(value) && parseFloat(input.value) !== value) input.value = fmt(value);
 }
 
-function syncSeg(seg: Segment, value: string) {
-  seg._buttons.forEach(function (btn) {
-    btn.classList.toggle("on", btn.getAttribute("data-value") === value);
-  });
-}
-
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── persist ─────────────────────────────────────────────────────────────────
@@ -1018,6 +984,7 @@ function save() {
   // its own saved-state bookkeeping, so a retry only re-sends what failed.
   var prefsSaved = false;
   var configSaved = false;
+  var genderFailed = false;
   var prefsError: unknown = null;
   (prefsPatch ? prefs.patch(prefsPatch) : Promise.resolve(null)).then(function (server) {
     if (!server) return;
@@ -1049,7 +1016,10 @@ function save() {
       configSaved = true;
     });
   }).then(function () {
-    return genderPrefs.setGlobal(state.showClassification);
+    return genderPrefs.setGlobal(state.showClassification).catch(function (err: unknown) {
+      genderFailed = true;
+      throw err;
+    });
   }).then(function () {
     state.loadedShowClassification = state.showClassification;
     state.saving = false;
@@ -1083,13 +1053,27 @@ function save() {
     // Compare later edits with what did land, so a value changed back is saved again.
     if (prefsSaved || configSaved) state.baseline = savedSnapshot();
     var authMsg = authApi ? authApi.authErrorMessage(err instanceof ApplicationError ? err.status : undefined) : null;
-    // Gender coding persists from its switch, so after the config write only that switch can retry it.
-    setStatus(authMsg
-      || (configSaved ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
-        : prefsSaved ? "Saved your targets, but the profile/gender didn't — try Save again."
-        : "Couldn't save — try again."));
+    setStatus(authMsg || partialSaveMessage(prefsSaved || configSaved, [
+      prefsPatch && !prefsSaved ? "targets/display" : "",
+      configChanged && !configSaved ? "profile and analysis defaults" : "",
+      genderFailed && state.showClassification !== state.loadedShowClassification ? "gender coding" : "",
+    ].filter(Boolean), genderFailed));
     syncSaveButton();
   });
+}
+
+// The status after a save that stopped partway. `unsaved` names what the form
+// still holds that the stores do not, so Save is enabled exactly when it is non-empty.
+function partialSaveMessage(anySaved: boolean, unsaved: string[], genderFailed: boolean) {
+  if (!isDirty()) {
+    // Everything Save could send is stored: a failed gender write repeated the
+    // saved value, and only the gender switch can write it again.
+    return genderFailed
+      ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+      : "Saved your settings, but couldn't read the preferences another tab saved — reload the page to see them.";
+  }
+  if (!anySaved || unsaved.length === 0) return "Couldn't save — try again.";
+  return "Saved the rest, but not your " + unsaved.join(" or ") + " — try Save again.";
 }
 
 // ── load + activation ───────────────────────────────────────────────────────
