@@ -310,3 +310,19 @@ def test_practice_recap_with_only_context_less_history_starts_the_comparison(
         "No earlier take with the same setup yet — this one starts the comparison." in dom
     ), "context-less history line missing"
     assert "your first for this exercise" not in dom, "a user with history was told it is a first"
+
+
+def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """A Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance is served as
+    unscored-narrow-span; a flat 180 Hz voice streams frames with an observed
+    value and the reason but no verdict. Nothing is tallied, so the live
+    strip and the recap show "steps too close to score" and no adherence
+    percentage (the scenario's expectedSummary pins adherence null)."""
+    dom = scenario_dom(rendered_scenarios, "practice_narrow_contour.json")
+    assert re.search(
+        r"<div[^>]*>steps too close to score</div>\s*<div[^>]*>exercise adherence</div>", dom
+    ), "recap did not show the narrow-contour reason in the adherence cell"
+    assert "on contour" not in dom
+    assert not re.search(r"<div[^>]*>\d+%</div>\s*<div[^>]*>exercise adherence</div>", dom)

@@ -32,6 +32,22 @@ test('free practice starts a UUID context without an exercise or score method', 
   assert.equal(ctx.feedback.saved_mode, 'blind');
 });
 
+test('a served separation policy is copied into the score method and splits comparisons', async () => {
+  const narrow = { id: 'pitch-stair', schema_version: 'exercise-definition-v2', title: 'Pitch Stair', kind: 'pitch_stair',
+    metric: 'pitch_hz', duration_s: 10, tolerance: 16, tolerance_unit: 'hz', summary: '', cue: '', stage_kind: 'drill',
+    targets: [{time_s: 0, value: 168}, {time_s: 5, value: 192}], separation_policy: 'unscored-narrow-span' } as const;
+  const targets = {targets: {}, target_directions: {}};
+  const unscored = await createTakeContext(narrow, null, targets, null, 'guide', null, null);
+  const scored = await createTakeContext({...narrow, separation_policy: 'scored'}, null, targets, null, 'guide', null, null);
+  const { separation_policy: _served, ...legacy } = narrow;
+  const before = await createTakeContext(legacy, null, targets, null, 'guide', null, null);
+  assert.equal(unscored.score_method!.separation_policy, 'unscored-narrow-span');
+  assert.equal(scored.score_method!.separation_policy, 'scored');
+  assert.equal(before.score_method!.separation_policy, null);
+  assert.equal(comparableContexts(unscored, scored), false);
+  assert.equal(comparableContexts(scored, before), false);
+});
+
 test('lost finalization response and concurrent retries reuse one browser analysis identity', async t => {
   const {store, app} = await storage(t);
   const file = recordingFile([new ArrayBuffer(48000)], 24000, 8000, 'take.wav');

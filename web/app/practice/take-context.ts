@@ -18,7 +18,7 @@ export async function createTakeContext(exercise: Exercise | null, profile: Cont
     exercise: exercise && { id: exercise.id, schema_version: exercise.schema_version, definition_digest: await definitionDigest(exercise) },
     score_method: exercise && { score_version: 'exercise-score-v3', error_unit: exercise.tolerance_unit ?? 'hz',
       tolerance: exercise.tolerance, tolerance_unit: exercise.tolerance_unit ?? 'hz', contour_version: exercise.schema_version,
-      separation_policy: null },
+      separation_policy: exercise.separation_policy ?? null },
     target: { anchor_hz: profile?.pitch_anchor_hz ?? null, anchor_source: profile?.pitch_anchor_source ?? null,
       anchor_source_record_id: null, goal_low_hz: pitch?.low ?? null, goal_high_hz: pitch?.high ?? null,
       goal_direction: targets.target_directions.pitch ?? null,

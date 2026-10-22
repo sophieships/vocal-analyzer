@@ -7,7 +7,7 @@ import type { TakeContext } from './take-context';
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
   duration: number; summary: ReturnType<typeof L.summarize>;
-  exerciseTitle: string | null; exerciseId: string | null; exerciseAdherence: number | null;
+  exerciseTitle: string | null; exerciseId: string | null; exerciseAdherence: number | null; exerciseReason: string | null;
   recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
@@ -38,7 +38,7 @@ export interface PracticeState {
   heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
-  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null};
+  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; goalProfileChosen?: boolean; lastSummary?: Recap | null;
 }
