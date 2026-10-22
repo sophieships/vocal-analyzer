@@ -11,7 +11,7 @@ from vocal_analyzer.exercises.models import (
     ExerciseTargetPoint,
 )
 from vocal_analyzer.exercises.scoring import score_exercise_frame, target_value_at
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 
@@ -66,6 +66,52 @@ def test_constant_pitch_stays_scored_for_a_flat_voice(
     assert exercise.separation_policy is None
     assert {score.within_target for score in take} == {True}
     assert {score.reason for score in take} == {None}
+
+
+def _phrase_on_default_profile() -> ExerciseDefinition:
+    """Phrase on the no-history profile: 160/180/200 Hz, so targets 180, 192, 180, 200."""
+    profile = derive_exercise_target_profile([])
+    library = build_exercise_library(profile, FEMININE_REFERENCE)
+    return {item.id: item for item in library}["phrase-read"]
+
+
+def test_phrase_scores_no_frame_of_a_flat_voice_on_the_default_profile() -> None:
+    phrase = _phrase_on_default_profile()
+
+    take = _flat_take(phrase, 190.0)
+
+    assert len(take) == 450
+    assert [score for score in take if score.error is not None] == []
+    assert {score.within_target for score in take} == {False}
+    assert {score.reason for score in take} == {"scored on the target band"}
+    assert {score.observed_value for score in take} == {190.0}
+
+
+def test_phrase_scores_no_frame_of_a_voice_tracking_the_arc() -> None:
+    phrase = _phrase_on_default_profile()
+    # 180 -> 192 over 0-3 s, back to 180 at 6 s, up to 200 at 9 s.
+    arc = [(0.0, 180.0), (1.5, 186.0), (3.0, 192.0), (4.5, 186.0), (6.0, 180.0), (7.5, 190.0)]
+
+    take = [
+        score_exercise_frame(phrase, timestamp_s=t, voiced=True, f0_hz=hz) for t, hz in arc
+    ]
+
+    assert [score for score in take if score.error is not None] == []
+    assert {score.within_target for score in take} == {False}
+    assert {score.reason for score in take} == {"scored on the target band"}
+
+
+@pytest.mark.parametrize(("low", "anchor", "high"), [(168.0, 180.0, 192.0), (120.0, 180.0, 270.0)])
+def test_phrase_is_scored_on_the_band_on_every_profile(
+    low: float, anchor: float, high: float
+) -> None:
+    phrase = _library(low, anchor, high)["phrase-read"]
+
+    take = _flat_take(phrase, anchor)
+
+    assert phrase.separation_policy == "band-only"
+    assert {score.reason for score in take} == {"scored on the target band"}
+    assert [score for score in take if score.error is not None] == []
 
 
 @pytest.mark.parametrize("exercise_id", MOVING)
@@ -215,6 +261,6 @@ def test_exercise_library_serves_each_policy_name() -> None:
         "chant": None,
         "intonation-arc": "unscored-narrow-span",
         "resonance-target": None,
-        "phrase-read": None,
+        "phrase-read": "band-only",
         "carryover-prompt": None,
     }

@@ -649,7 +649,8 @@
               {
                 "enum": [
                   "scored",
-                  "unscored-narrow-span"
+                  "unscored-narrow-span",
+                  "band-only"
                 ],
                 "type": "string"
               },
@@ -2820,7 +2821,8 @@
               {
                 "enum": [
                   "scored",
-                  "unscored-narrow-span"
+                  "unscored-narrow-span",
+                  "band-only"
                 ],
                 "type": "string"
               },
