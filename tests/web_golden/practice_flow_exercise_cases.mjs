@@ -6,13 +6,45 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { boot, drain, exerciseScore, guidedBodies, text, voiced } from "./practice_flow_fixture.mjs";
+import { boot, drain, exerciseScore, guidedBodies, lastRecord, text, voiced } from "./practice_flow_fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The served Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
 const NARROW_STAIR = JSON.parse(readFileSync(
   resolve(HERE, "..", "fixtures/web/home_practice/practice_narrow_contour.json"), "utf8",
 )).fetch.exercises.items[0];
+
+// Take `exerciseId` with five scored frames, discard it, then take and save
+// Resonance Target, which the library serves unscored.
+async function contourTakeThenResonanceTarget(exerciseId) {
+  const bodies = guidedBodies();
+  bodies.exercises.items.find((item) => item.id === "resonance-target").scoring_enabled = false;
+  const ctx = await boot({ bodies });
+  await ctx.pick(exerciseId);
+  await ctx.startTake();
+  // The voicing-onset gate drops the first frame; the other four score 3 of 4.
+  [true, true, false, true, true].forEach((within, i) => {
+    ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore(exerciseId, i, within) }));
+  });
+  await drain();
+  const contourStats = await stopAndReadStats(ctx, "job-1");
+  await ctx.click(ctx.ui.discardBtn);
+  await ctx.pick("resonance-target");
+  await ctx.startTake();
+  [1100, 1110, 1090].forEach((hz) => {
+    ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz } }));
+  });
+  await drain();
+  const resonanceStats = await stopAndReadStats(ctx, "job-2");
+  await ctx.click(ctx.ui.saveBtn);
+  const record = lastRecord(ctx);
+  return {
+    contourStats,
+    resonanceStats,
+    savedExercise: record.exercise_id,
+    savedAdherence: record.exercise_adherence,
+  };
+}
 
 // Stop the running take after 10 s and return its recap's stat cells.
 async function stopAndReadStats(ctx, jobId) {
@@ -74,5 +106,14 @@ export const EXERCISE_CASES = {
     await drain();
     const resonanceStats = await stopAndReadStats(ctx, "job-2");
     return { stairStats, resonanceStats, resonanceHeadline: text(ctx.ui.summaryHeadline) };
+  },
+
+  async phrase_contour_then_resonance_target() {
+    return contourTakeThenResonanceTarget("phrase-read");
+  },
+
+  // The warmup is scored although its strip stays hidden.
+  async warmup_then_resonance_target() {
+    return contourTakeThenResonanceTarget("sovte-warmup");
   },
 };
