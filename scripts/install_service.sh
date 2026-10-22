@@ -89,7 +89,7 @@ chmod 700 "$SERVICE_CONFIG_DIR"
 # No heredocs in this script: bash 5.2 writes a short heredoc into a pipe
 # before the reader starts, and when macOS is short of pipe memory a new pipe
 # holds only 512 bytes, so the write never returns (#981).
-"$REPO_ROOT/.venv/bin/python" "$(dirname "$0")/write_service_env.py" "$ENV_FILE"
+"$REPO_ROOT/.venv/bin/python" "$REPO_ROOT/scripts/write_service_env.py" "$ENV_FILE"
 
 # --- Install (macOS launchd) ---
 
