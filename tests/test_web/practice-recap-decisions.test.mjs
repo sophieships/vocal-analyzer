@@ -190,6 +190,31 @@ test('Save before Show results locks the picked rating and shows the numbers', a
   await c.click(c.hooks.ui.discardBtn);
 });
 
+// Criterion 4: Save pressed while the rating write is still pending, after a double press of
+// the rating action, waits for that write and creates one record with the rating it wrote.
+for (const [action, rating] of [['showResultsBtn', 4], ['skipRatingBtn', null]]) test(`${action}, pressed twice, then Save while the rating write is pending: one record rated ${rating}`, async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  const stored = conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  const writer = c.clients.at(-1).options.take, update = writer.update.bind(writer), pending = deferred();
+  let held = false;
+  writer.update = async patch => {
+    if (!held && patch.practice && 'self_rating' in patch.practice) { held = true; await pending.promise; }
+    return update(patch);
+  };
+  await c.click(c.hooks.ui.ratingDots[3]);
+  c.hooks.ui[action].click(); c.hooks.ui[action].click();
+  c.hooks.ui.saveBtn.click(); await drain();
+  assert.equal(c.creates.length, 0);
+  assert.equal(blurred(c), true);
+  pending.resolve(); await drain();
+  assert.deepEqual(c.creates.map(body => body.self_rating), [rating]);
+  assert.deepEqual([...stored.keys()], [id]);
+  assert.equal(stored.get(id).self_rating, rating);
+  assert.equal(c.hooks.state.lastSummary, null);
+});
+
 test('rate 4, Show results, lose the Save response, Save again: one record rated 4 and no 409', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   const stored = conflictingStore(c, { loseFirstResponse: true });
