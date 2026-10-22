@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import os
@@ -35,7 +36,11 @@ def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
         try:
             stdout, stderr = process.communicate(timeout=60)
         except BaseException:
-            os.killpg(process.pid, signal.SIGKILL)
+            # The group may already be gone (reaped while an interrupted
+            # communicate() waited, or only zombies left); then there is
+            # nothing to kill, and the original exception must stand.
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
             raise
     if process.returncode:
         raise subprocess.CalledProcessError(process.returncode, process.args, stdout, stderr)
