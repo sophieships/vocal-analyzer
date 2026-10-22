@@ -86,9 +86,9 @@ fi
 # Keep a previously configured key on reinstall when no replacement is supplied.
 mkdir -p "$SERVICE_CONFIG_DIR"
 chmod 700 "$SERVICE_CONFIG_DIR"
-# No heredocs longer than 512 bytes in this script: bash 5.2 writes a short
-# heredoc into a pipe before the reader starts, and when macOS is short of pipe
-# memory a new pipe holds only 512 bytes, so the write never returns (#981).
+# No heredocs in this script: bash 5.2 writes a short heredoc into a pipe
+# before the reader starts, and when macOS is short of pipe memory a new pipe
+# holds only 512 bytes, so the write never returns (#981).
 "$REPO_ROOT/.venv/bin/python" "$(dirname "$0")/write_service_env.py" "$ENV_FILE"
 
 # --- Install (macOS launchd) ---
@@ -194,22 +194,23 @@ install_linux() {
     # EnvironmentFile= takes the rest of the line verbatim, so the path is
     # unquoted: systemd would read a leading quote as part of the filename,
     # reject it as not absolute, and start the server without the secret.
-    cat > "$UNIT_PATH" <<UNIT
-[Unit]
-Description=vocal-analyzer web server
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-EnvironmentFile=$ENV_FILE
-ExecStart=$BINARY serve --host 127.0.0.1 --port $PORT --no-open
-WorkingDirectory=$REPO_ROOT
-Restart=on-failure
-RestartSec=2
-
-[Install]
-WantedBy=default.target
-UNIT
+    # printf, not a heredoc: see the env file above.
+    printf '%s\n' \
+        '[Unit]' \
+        'Description=vocal-analyzer web server' \
+        'After=network-online.target' \
+        'Wants=network-online.target' \
+        '' \
+        '[Service]' \
+        "EnvironmentFile=$ENV_FILE" \
+        "ExecStart=$BINARY serve --host 127.0.0.1 --port $PORT --no-open" \
+        "WorkingDirectory=$REPO_ROOT" \
+        'Restart=on-failure' \
+        'RestartSec=2' \
+        '' \
+        '[Install]' \
+        'WantedBy=default.target' \
+        > "$UNIT_PATH"
 
     systemctl --user daemon-reload
     systemctl --user enable "$UNIT_NAME"
