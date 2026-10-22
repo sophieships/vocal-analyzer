@@ -54,11 +54,12 @@ hardcode hex values in JS or component CSS.
 
 ## Component classes
 
-Component classes live in `web/ui-src/input.css` under `@layer components`
-(explicit rules, so never tree-shaken) and compile into the bundle:
+Component classes live in `web/ui-src/input.css`, `practice.css` and
+`benchmarks.css` under `@layer components` (explicit rules, so never
+tree-shaken) and compile into the bundle:
 
 - **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
-- **Buttons:** `.btn-amber` (primary, incl. a `:disabled` state), `.btn-ghost`,
+- **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
   `.icon-btn`, `.mini-toggle`. Each screen has one primary action in
   `.btn-amber`; every other action is `.btn-ghost`.
 - **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
@@ -90,10 +91,11 @@ fonts`) and committed. `url()`s resolve relative to the served bundle at
 ## Build
 
 The bundle `src/vocal_analyzer/web/static/dist/app.css` is **committed**; it is
-compiled from `web/ui-src/input.css` by the Tailwind v4 CLI.
+compiled from `web/ui-src/input.css`, which imports `practice.css` and
+`benchmarks.css`, by the Tailwind v4 CLI.
 
 - `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
-  `input.css` or `tokens.css` and commit the rebuilt bundle.**
+  any file in `web/ui-src/` or `tokens.css` and commit the rebuilt bundle.**
 - `make css-check` — rebuild the bundle with the lockfile-pinned Tailwind CLI
   and fail if the committed CSS differs. CI runs this drift check.
 - `make css-watch` — rebuild on change (dev loop).

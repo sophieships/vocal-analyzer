@@ -1,7 +1,7 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
-// Practice blind-mode veil, the footer on Practice, the sticky top rail, the rail at phone
-// width, and keyboard access to Home's upload control. phone-layout.spec.mjs covers the phone
-// layout of every route. Runs against the assembled browser release (see README.md).
+// Practice blind-mode veil, the footer on Practice, the sticky top rail, disabled ghost buttons,
+// the rail at phone width, and keyboard access to Home's upload control. phone-layout.spec.mjs
+// covers the phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { chooseGoalIfAsked } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
@@ -53,6 +53,53 @@ test('the top rail stays at the top of the viewport while the page scrolls', asy
 });
 
 // Runs in every engine, WebKit included: it needs no application store.
+test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
+  await page.goto('/#analyze');
+  // With no recording open, Studio's Re-analyze is disabled; the rail's Customize, which Studio
+  // hides, is enabled. Both are ghost buttons.
+  const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
+  const customize = page.locator('header.va-rail').getByRole('button', { name: 'Customize', includeHidden: true });
+  await expect(reanalyze).toBeDisabled();
+  await expect(customize).toBeEnabled();
+  const opacity = button => button.evaluate(node => Number(getComputedStyle(node).opacity));
+  expect(await opacity(reanalyze)).toBeLessThan(await opacity(customize));
+});
+
+// The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
+// styled only by the bundle, with the colour transition off so the hovered colour is final.
+test('hovering a disabled ghost button leaves it unlit, while an enabled one lights up', async ({ page }) => {
+  await page.goto('/#analyze');
+  await page.evaluate(() => {
+    for (const [id, disabled, left] of [['ghost-enabled', false, '0'], ['ghost-disabled', true, '200px']]) {
+      const button = document.createElement('button');
+      button.className = 'btn-ghost';
+      button.id = id;
+      button.disabled = disabled;
+      button.textContent = id;
+      button.setAttribute('style', `position:fixed;top:0;left:${left};z-index:1000;transition:none`);
+      document.body.appendChild(button);
+    }
+  });
+  // The highlight changes the border and the background; reports which of the two changed.
+  const lit = async id => {
+    const button = page.locator(`#${id}`);
+    const read = () => button.evaluate(node => {
+      const { borderColor, backgroundColor } = getComputedStyle(node);
+      return { borderColor, backgroundColor };
+    });
+    await page.mouse.move(600, 600);
+    const resting = await read();
+    await button.hover();
+    const hovered = await read();
+    return {
+      border: hovered.borderColor !== resting.borderColor,
+      background: hovered.backgroundColor !== resting.backgroundColor,
+    };
+  };
+  expect(await lit('ghost-enabled')).toEqual({ border: true, background: true });
+  expect(await lit('ghost-disabled')).toEqual({ border: false, background: false });
+});
+
 test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#home');

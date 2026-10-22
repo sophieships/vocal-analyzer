@@ -1,0 +1,226 @@
+/*
+ * The benchmark dashboard (dev-only). Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* — Benchmark dashboard (#benchmark-view, dev-only; benchmarks.ts). The
+     charts are canvases drawn by bench-charts.ts. — */
+  .bench-dashboard {
+    max-width: 1200px;
+    min-height: calc(100vh - 4rem);
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  .bench-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .bench-header h2 {
+    color: var(--chalk);
+    font-size: 1.1rem;
+    font-weight: 400;
+  }
+  .bench-tabs {
+    display: flex;
+    margin-left: 0.5rem;
+  }
+  .bench-tab {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-right: none;
+    background: transparent;
+    color: var(--fog-2);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .bench-tab:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .bench-tab:last-child {
+    border-right: 1px solid var(--line);
+    border-radius: 0 4px 4px 0;
+  }
+  .bench-tab:hover {
+    color: var(--chalk);
+  }
+  .bench-tab.active {
+    border-color: var(--amber-fill);
+    background: var(--raise);
+    color: var(--amber-ink);
+  }
+  .bench-tab.active + .bench-tab {
+    border-left-color: var(--amber-fill);
+  }
+  .bench-filters {
+    display: flex;
+    gap: 0.75rem;
+    margin-left: auto;
+  }
+  .bench-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--fog-2);
+    font-size: 0.78rem;
+  }
+  .bench-card {
+    padding: 1.2rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--raise);
+  }
+  .bench-chart-card {
+    margin-bottom: 1rem;
+  }
+  .bench-description {
+    margin: 0.25rem 0 0.75rem;
+    color: var(--fog-2);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .bench-meta-item {
+    display: inline-block;
+    margin-right: 1.25rem;
+  }
+  .bench-meta-item strong {
+    color: var(--fog-2);
+    font-weight: 400;
+  }
+  .bench-chart-wrap {
+    position: relative;
+    height: 280px;
+  }
+  .bench-chart-wrap-sm {
+    height: 200px;
+  }
+  /* Chart.js sizes the canvas inline; the wrapper decides its size. */
+  .bench-chart-wrap canvas {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .bench-empty {
+    padding: 3rem 1rem;
+    color: var(--fog-2);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .bench-empty code {
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    background: var(--raise);
+    font-size: 0.8rem;
+  }
+  .bench-table-wrap {
+    margin-top: 0.75rem;
+    overflow-x: auto;
+  }
+  .bench-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  .bench-table th,
+  .bench-table td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    white-space: nowrap;
+  }
+  .bench-table th {
+    color: var(--fog-2);
+    font-size: 0.72rem;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .bench-table tbody tr:hover {
+    background: var(--ink);
+  }
+  .bench-row-link {
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .bench-table tbody .bench-row-link:hover {
+    background: color-mix(in srgb, var(--amber-fill) 8%, transparent);
+  }
+  .bench-run-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    color: var(--fog);
+    font-size: 0.8rem;
+  }
+  .bench-badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .bench-badge-pass {
+    background: color-mix(in srgb, var(--mint) 15%, transparent);
+    color: var(--mint-ink);
+  }
+  .bench-badge-fail {
+    background: color-mix(in srgb, var(--rust) 15%, transparent);
+    color: var(--rust);
+  }
+  .bench-badge-warn {
+    background: color-mix(in srgb, var(--amber-fill) 15%, transparent);
+    color: var(--amber-ink);
+  }
+  /* benchmarks.ts composes these names at runtime ('bench-class-' + a
+     classification label), so a search for a class name will not find its use. */
+  .bench-class-masculine {
+    color: var(--class-masculine);
+  }
+  .bench-class-androgynous {
+    color: var(--class-androgynous);
+  }
+  .bench-class-feminine {
+    color: var(--class-feminine);
+  }
+  .bench-metric-pass {
+    color: var(--mint-ink);
+  }
+  .bench-metric-warn {
+    color: var(--amber-ink);
+  }
+  .bench-metric-fail {
+    color: var(--rust);
+    font-weight: 600;
+  }
+  .bench-metric-expected {
+    display: block;
+    margin-top: 0.1rem;
+    color: var(--fog-2);
+    font-size: 0.68rem;
+  }
+  .bench-drilldown-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 900px) {
+    .bench-header {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .bench-filters {
+      margin-left: 0;
+    }
+    .bench-chart-wrap {
+      height: 220px;
+    }
+    .bench-drilldown-controls {
+      flex-direction: column;
+    }
+  }
+}
