@@ -279,6 +279,7 @@ export function snapshot(ctx) {
     recapShown: shown(ui.recapPanel),
     gaugesShown: shown(ui.gaugePanel),
     headline: text(ui.summaryHeadline),
+    stats: Array.from(ui.summaryStats.children).map(text),
     recapDelta: text(ui.recapDelta),
     saveShown: shown(ui.saveBtn),
     tryAgainShown: shown(ui.tryAgainBtn),

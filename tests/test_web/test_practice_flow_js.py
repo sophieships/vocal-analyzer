@@ -228,7 +228,7 @@ def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
     for name in ("onset_frame_is_gated_from_the_take", "voicing_gate_rearms_for_each_take"):
         recap = flow[name]["recap"]
         assert recap["saveShown"] is False, name
-        assert recap["headline"].endswith("0% pitch in the target band"), name
+        assert "0%pitch in the target band" in recap["stats"], name
     stats = flow["onset_frame_is_gated_from_the_take"]["stats"]
     assert "—median pitch" in stats
     assert "0:00voiced time" in stats
@@ -514,7 +514,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert case["midTake"]["targetText"] == "165\u2013255 Hz"
     assert case["afterSinging"]["cells"][1] == "100%"
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
-    assert case["recap"]["headline"].endswith("100% pitch in the target band")
+    assert "100%pitch in the target band" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]
