@@ -24,7 +24,8 @@ test.describe('phone layout of every route', () => {
   // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
   // release's fixture runtime (release-fixture.mjs).
   let server;
-  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+  // A voiced take, so the recap offers Save.
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
   test.afterAll(async () => { await server?.close(); });
 
   const HEIGHTS = { 375: 667, 390: 844 };
@@ -138,8 +139,23 @@ test.describe('phone layout of every route', () => {
       actions: page => [
         ...[1, 2, 3, 4, 5].map(n => button(page, `${n} of 5`)),
         button(page, 'Discard'),
+        button(page, 'Save and analyze'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
       ],
+      // Save grows with its label, and at 200% text, where Discard and Save cannot share a row,
+      // the row wraps (#968).
+      async problems(page, textSize) {
+        const save = page.getByRole('button', { name: 'Save and analyze', exact: true });
+        const problems = [];
+        if (await save.evaluate(node => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)) {
+          problems.push('the Save and analyze label overflows its button');
+        }
+        const discard = await page.getByRole('button', { name: 'Discard', exact: true }).boundingBox();
+        if (textSize === 200 && (await save.boundingBox()).y < discard.y + discard.height) {
+          problems.push('the recap actions do not wrap: Save and analyze shares a row with Discard');
+        }
+        return problems;
+      },
     },
     {
       name: 'Settings',
@@ -307,6 +323,7 @@ test.describe('phone layout of every route', () => {
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }
               for (const problem of await pageProblems(page)) problems.push(`${at} ${problem}`);
+              for (const problem of await route.problems?.(page, textSize) ?? []) problems.push(`${at} ${problem}`);
               for (const control of await unreachedControls(page)) problems.push(`${at} Tab never reaches ${control}`);
             }
             expect(problems, `${route.name} at ${width} px, ${colorScheme} theme`).toEqual([]);
