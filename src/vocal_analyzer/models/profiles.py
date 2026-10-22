@@ -16,8 +16,12 @@ Issue #100.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from math import inf, isfinite
 from types import MappingProxyType
 
 from vocal_analyzer.models.ranges import (
@@ -229,6 +233,7 @@ def get_profile(key: str) -> VoiceGoalProfile:
 
 # --- Effective-profile resolution (the editability keystone) -----------------
 
+
 @dataclass(frozen=True)
 class BandOverride:
     """A user override of a metric's target band (low/high only).
@@ -264,3 +269,101 @@ def resolve_effective_profile(
         target_bands=targets,
         classify_metrics=base.classify_metrics if show_classification else frozenset(),
     )
+
+
+def _finite_float(value: float | int) -> float:
+    try:
+        number = float(value)
+    except OverflowError:
+        number = inf
+    if isinstance(value, bool) or not isfinite(number):
+        raise ValueError("fingerprint numbers must be finite numbers")
+    return number
+
+
+def _canonical_tenth(value: float | int) -> str:
+    decimal = Decimal(str(_finite_float(value)))
+    with localcontext() as context:
+        context.prec = max(28, decimal.adjusted() + 3)
+        rounded = decimal.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return format(abs(rounded) if rounded == 0 else rounded, ".1f")
+
+
+def effective_goal_fingerprint(
+    profile_key: str,
+    pitch_low: float | None,
+    pitch_high: float | None,
+    resonance_low: float | None,
+    resonance_high: float | None,
+    pitch_direction: str | None,
+    resonance_direction: str | None,
+    rule_version: int,
+) -> str:
+    """Hash the effective bands and directions, independent of display preferences."""
+    if isinstance(rule_version, bool) or not isinstance(rule_version, int):
+        raise ValueError("rule_version must be an integer")
+    bands = [pitch_low, pitch_high, resonance_low, resonance_high]
+    values = [
+        profile_key,
+        *("null" if v is None else _canonical_tenth(v) for v in bands),
+        pitch_direction,
+        resonance_direction,
+        str(rule_version),
+    ]
+    canonical = "|".join("null" if v is None else v for v in values)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def _canonical_number(value: float | int) -> str:
+    """Format a number the way JavaScript's Number.prototype.toString does.
+
+    Both languages print the shortest digits that round-trip; this applies the
+    ECMAScript layout rules to Python's digits so the two canonical strings agree.
+    """
+    number = _finite_float(value)
+    if number == 0:
+        return "0"
+    _, raw_digits, exponent = Decimal(repr(abs(number))).as_tuple()
+    digits = "".join(map(str, raw_digits)).rstrip("0")
+    assert isinstance(exponent, int)
+    point = exponent + len(raw_digits)  # value = 0.digits * 10**point
+    prefix = "-" if number < 0 else ""
+    if len(digits) <= point <= 21:
+        body = digits + "0" * (point - len(digits))
+    elif 0 < point <= 21:
+        body = digits[:point] + "." + digits[point:]
+    elif -6 < point <= 0:
+        body = "0." + "0" * -point + digits
+    else:
+        mantissa = digits[0] + ("." + digits[1:] if len(digits) > 1 else "")
+        body = f"{mantissa}e{point - 1:+d}"
+    return prefix + body
+
+
+def canonical_definition(payload: Mapping[str, object]) -> str:
+    """Serialize a definition as sorted, whitespace-free JSON with JavaScript number formatting."""
+
+    def canonical(value: object) -> str:
+        if isinstance(value, bool) or value is None or isinstance(value, str):
+            return json.dumps(value, ensure_ascii=False)
+        if isinstance(value, (int, float)):
+            return _canonical_number(value)
+        if isinstance(value, Mapping):
+            return (
+                "{"
+                + ",".join(
+                    json.dumps(key, ensure_ascii=False) + ":" + canonical(value[key])
+                    for key in sorted(value)
+                )
+                + "}"
+            )
+        if isinstance(value, (tuple, list)):
+            return "[" + ",".join(canonical(item) for item in value) + "]"
+        raise ValueError("definition_digest requires JSON values")
+
+    return canonical(payload)
+
+
+def definition_digest(payload: Mapping[str, object]) -> str:
+    """Hash the canonical definition: the first 16 hex characters of its SHA-256."""
+    return hashlib.sha256(canonical_definition(payload).encode("utf-8")).hexdigest()[:16]

@@ -21,10 +21,21 @@ async function write(path, contents) {
 
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
 // capture and for opening a saved report: the version check, starting a live session with the
-// requested configuration, whose packet calls return no packets, and presenting a report, which
-// returns it unchanged. Any other Python, such as the practice targets, fails. Its WebAssembly
-// memory is one 64 KiB page, well under the size at which the scheduler retires a worker.
-const FAKE_PYODIDE = `export async function loadPyodide() {
+// requested configuration, whose packet calls return no packets (with `voiced`, a voiced 200 Hz
+// frame for each of the first ten calls, so a take has a pitch and its recap offers Save), and
+// presenting a report, which returns it unchanged. Any other Python, such as the practice
+// targets, fails. Its WebAssembly memory is one 64 KiB page, well under the size at which the
+// scheduler retires a worker.
+//
+// A voiced 200 Hz realtime packet for each of the first ten chunks of a session, then none: the
+// take has a pitch, and the page then repaints no more than for an unvoiced take.
+const VOICED_PACKET = `index => {
+  const t = index * 0.1;
+  return index >= 10 ? [] : [{ schema_version: 'realtime-packet-v2', packet_index: index, timestamp_s: t,
+    input: { sample_count: 1600, duration_s: 0.1, rms: 0.1, peak: 0.3, clipping_fraction: 0 },
+    frame: { timestamp_s: t, duration_s: 0.1, voiced: true, confidence: 'high', f0_hz: 200, rms_dbfs: -18 } }];
+}`;
+const fakePyodide = voiced => `export async function loadPyodide() {
   const globals = new Map();
   return {
     FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
@@ -34,7 +45,9 @@ const FAKE_PYODIDE = `export async function loadPyodide() {
     async runPythonAsync(code) {
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
       if (code.includes('BrowserRealtimeSession(')) {
-        const accept = Object.assign(() => '[]', { destroy() {} });
+        let index = 0;
+        const packets = ${voiced ? VOICED_PACKET : '() => []'};
+        const accept = Object.assign(() => JSON.stringify(packets(index++)), { destroy() {} });
         const started = [globals.get('_live_config_json'), accept];
         return { get: index => started[index], destroy() {} };
       }
@@ -53,15 +66,16 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `runtimeId` and `fill` (the byte every file repeats) let tests build successive releases.
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
-// With `pyodide`, the runtime loads in the acoustic worker (see FAKE_PYODIDE) and live capture runs.
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false } = {}) {
+// With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and live capture runs;
+// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks.
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false } = {}) {
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const contents = {
     'pyodide/pyodide.asm.wasm': Buffer.alloc(assetBytes, fill), 'wheel.whl': Buffer.alloc(assetBytes, fill), 'application.zip': Buffer.alloc(assetBytes, fill),
     'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
     ...pyodide && {
-      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': FAKE_PYODIDE,
+      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': fakePyodide(voiced),
       'pyodide/python_stdlib.zip': Buffer.alloc(10, fill), 'pyodide/pyodide-lock.json': '{}', 'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
     },
   };

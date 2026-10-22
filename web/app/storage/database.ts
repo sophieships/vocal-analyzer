@@ -3,7 +3,7 @@ import { storageError } from './blobs';
 import { readableSummaryOf } from './types';
 import type { StoredJob } from './types';
 
-export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
+export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
 export type StoreName = typeof STORE_NAMES[number];
 export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -16,10 +16,22 @@ export async function jobRows(jobs: IDBObjectStore): Promise<StoredJob[]> {
   return (await request<Array<StoredJob | null>>(jobs.getAll())).filter((row): row is StoredJob => row !== null);
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 3);
+  const opening = factory.open(name, 4);
   opening.onupgradeneeded = event => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
+    }
+    if (event.oldVersion < 4) {
+      const cursor = opening.transaction!.objectStore('tombstones').openCursor();
+      cursor.onsuccess = () => {
+        const entry = cursor.result;
+        if (!entry) return;
+        if (Array.isArray(entry.key) && entry.key[0] === 'practice-record') {
+          opening.transaction!.objectStore('practice_tombstones').put(entry.value, entry.key[1]);
+          entry.delete();
+        }
+        entry.continue();
+      };
     }
     if (event.oldVersion < 2) {
       for (const name of ['sessions', 'jobs']) {

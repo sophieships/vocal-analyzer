@@ -9,7 +9,7 @@ import queue
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -33,6 +33,7 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
     format_pydantic_message,
 )
+from vocal_analyzer.web.realtime_start import take_label
 
 jobs_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -99,6 +100,9 @@ def _analysis_settings_form(
 async def upload_audio(
     file: UploadFile,
     settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
+    record_id: Annotated[str | None, Form(min_length=1, max_length=64)] = None,
+    label: Annotated[str | None, Form()] = None,
+    mode: Annotated[Literal["hold", "analyze"], Form()] = "analyze",
 ) -> JSONResponse:
     """Accept an audio file upload + optional analysis settings.
 
@@ -153,7 +157,7 @@ async def upload_audio(
         ) from exc
 
     try:
-        upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
+        upload_too_large = await uploads.save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to write uploaded audio for job %s.", job_id)
         store.delete(job_id)
@@ -177,7 +181,19 @@ async def upload_audio(
             ),
         )
 
-    analysis_runtime._submit_analysis(job_id, audio_path, plan)
+    label = take_label(label)
+    if record_id or label or mode == "hold":
+        try:
+            accepted = await asyncio.to_thread(
+                analysis_runtime.submit_analysis_job_from_audio,
+                audio_path, filename=filename, settings=settings, hold=mode == "hold",
+                label=label, record_id=record_id,
+            )
+        finally:
+            store.delete(job_id)
+        job_id = accepted
+    else:
+        analysis_runtime._submit_analysis(job_id, audio_path, plan)
 
     return JSONResponse({"job_id": job_id})
 
@@ -359,7 +375,9 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     require_audio_suffix(audio_path)
 
     try:
-        settings = AnalysisSettings(**job.input)
+        settings = AnalysisSettings(
+            **{key: value for key, value in job.input.items() if key != "record_id"}
+        )
         plan = analysis_runtime._plan_analysis(settings)
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)

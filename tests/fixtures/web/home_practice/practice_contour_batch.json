@@ -6,7 +6,7 @@
       "profile": { "history_count": 0, "pitch_anchor_hz": 200, "pitch_low_hz": 165, "pitch_high_hz": 255, "resonance_anchor_hz": 1200 },
       "items": [
         {
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2", "tolerance_unit": "hz", "sequences": [], "syllable_points": [],
           "id": "pitch-glide",
           "title": "Pitch Glide",
           "kind": "pitch_glide",

@@ -10,6 +10,6 @@
     "voicedSeconds": 35,
     "inTargetSeconds": 28,
     "exercise": "ex-res",
-    "exercisesById": { "ex-res": { "title": "Bright forward placement" } }
+    "exercisesById": { "ex-res": {"title": "Bright forward placement", "id": "ex-res", "schema_version": "exercise-definition-v2", "metric": "pitch_hz", "tolerance": 15, "targets": [{"time_s": 0, "value": 180}, {"time_s": 10, "value": 240}]} }
   }
 }

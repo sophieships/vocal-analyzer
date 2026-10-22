@@ -5,9 +5,11 @@ import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
-import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
+import { isCurrentSummary, missing, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
+import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
+import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../web-locks';
 
 export interface StoreOptions {
@@ -19,11 +21,7 @@ export interface StoreOptions {
   locks?: LockManager | null;
   now?: () => number;
 }
-interface Staging { state: 'writing' | 'garbage'; expiresAt: number }
 const defaults = (): PreferencesSnapshot => ({ revision: 0, value: { schema_version: 2 } });
-const missing = (kind: string, id: string): never => {
-  throw new ApplicationError('NOT_FOUND', `${kind} ${id} was not found.`, 404);
-};
 
 export async function openBrowserStore(options: StoreOptions = {}): Promise<BrowserStore> {
   const factory = options.indexedDB ?? globalThis.indexedDB;
@@ -46,7 +44,7 @@ export class BrowserStore {
     readonly database: IDBDatabase,
     readonly blobs: BlobRepository,
     private readonly channel: BroadcastChannel | null,
-    private readonly now: () => number,
+    readonly now: () => number,
     private readonly locks: LockManager | null = null,
   ) {
     if (channel) channel.onmessage = (event: MessageEvent<StoreChange>) => {
@@ -93,24 +91,35 @@ export class BrowserStore {
     });
     await this.removeGarbage(ids);
   }
-  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<void> {
+  async createJob(job: Contracts['Job'], audio: Blob, provenance: AnalysisProvenance, sessionId = job.id): Promise<string> {
     job = structuredClone(validate('Job', job));
     const snapshot = validateProvenance(provenance);
     validateJson(snapshot);
     if (!['queued', 'held'].includes(job.status)) throw new ApplicationError('JOB_STATE', 'New jobs must be queued or held.');
     const audioId = await this.stageBlob(audio);
     try {
-      await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
+      const accepted = await transaction(this.database, ['jobs', 'sessions', 'tombstones', 'staging'], 'readwrite', async tx => {
         if (await request(tx.objectStore('tombstones').get(sessionId))) throw new ApplicationError('SESSION_DELETED', 'This session was deleted.');
         const existing = await jobRows(tx.objectStore('jobs'));
+        const sameTake = job.input?.record_id ? existing.find(row => row.job.input?.record_id === job.input!.record_id) : undefined;
+        if (sameTake) return sameTake.job.id;
         if (existing.some(row => row.sessionId === sessionId) || await request(tx.objectStore('sessions').get(sessionId))) {
           throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
         }
         await this.publishStaged(tx, [audioId]);
         await request(tx.objectStore('jobs').add({ job, audioId, audioType: audio.type, provenance: snapshot, sessionId, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
+        return job.id;
       });
+      if (accepted !== job.id) await this.discardStaged([audioId]);
+      else this.changed({ kind: 'jobs', id: job.id });
+      return accepted;
     } catch (error) { await this.discardStaged([audioId]); throw error; }
-    this.changed({ kind: 'jobs', id: job.id });
+  }
+  async findAnalysis(tx: IDBTransaction, id: string | null | undefined): Promise<StoredJob | StoredSession | undefined> {
+    return id ? await request(tx.objectStore('jobs').get(id)) || await request(tx.objectStore('sessions').get(id)) : undefined;
+  }
+  async hasAnalysis(id: string): Promise<boolean> {
+    return transaction(this.database, ['jobs', 'sessions'], 'readonly', async tx => !!await this.findAnalysis(tx, id));
   }
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
@@ -367,39 +376,9 @@ export class BrowserStore {
     this.changed({ kind: 'preferences' });
     return result;
   }
-  async createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> {
-    record = structuredClone(validate('PracticeRecord', record));
-    const saved = await transaction(this.database, ['settings'], 'readwrite', async tx => {
-      const settings = tx.objectStore('settings');
-      const key = `practice-record:${record.id}`;
-      const existing = await request(settings.get(key));
-      if (existing) return validate('PracticeRecord', existing);
-      await request(settings.add(record, key));
-      return record;
-    });
-    this.changed({ kind: 'settings', id: `practice-record:${record.id}` });
-    return saved;
-  }
-  async listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> {
-    return transaction(this.database, ['settings'], 'readonly', async tx => {
-      const settings = tx.objectStore('settings');
-      const keys = await request(settings.getAllKeys());
-      const records: Contracts['PracticeRecord'][] = [];
-      for (const key of keys) {
-        if (typeof key === 'string' && key.startsWith('practice-record:')) {
-          records.push(validate('PracticeRecord', await request(settings.get(key))));
-        }
-      }
-      return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));
-    });
-  }
-  async deletePracticeRecord(id: string): Promise<void> {
-    await transaction(this.database, ['settings', 'tombstones'], 'readwrite', async tx => {
-      await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, tombstoneKey.practiceRecord(id)));
-      await request(tx.objectStore('settings').delete(`practice-record:${id}`));
-    });
-    this.changed({ kind: 'settings', id: `practice-record:${id}` });
-  }
+  createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> { return createPracticeRecord(this, record); }
+  listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> { return listPracticeRecords(this); }
+  deletePracticeRecord(id: string): Promise<void> { return deletePracticeRecord(this, id); }
   async getSetting<T>(key: string): Promise<T | undefined> { return this.read<T>('settings', key); }
   async putSetting(key: string, value: unknown): Promise<void> {
     validateJson(value);
@@ -437,38 +416,9 @@ export class BrowserStore {
     });
     this.changed({ kind: 'settings', id: key });
   }
-  async putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {
-    const { sha256 } = await import('./interchange');
-    if (await sha256(blob) !== model.sha256) throw new ApplicationError('MODEL_CHECKSUM', 'Downloaded model checksum does not match its manifest.');
-    const blobId = await this.stageBlob(blob);
-    const entry = { ...model, blobId, byteLength: blob.size, mediaType: blob.type };
-    try {
-      await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
-        const models = tx.objectStore('models');
-        const previous: ModelArtifact | undefined = await request(models.get(model.id));
-        await this.publishStaged(tx, [blobId]);
-        await request(models.put(entry, model.id));
-        if (previous) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, previous.blobId));
-      });
-    } catch (error) { await this.discardStaged([blobId]); throw error; }
-    this.changed({ kind: 'models', id: model.id });
-    return entry;
-  }
-  async getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> {
-    const metadata = await this.read<ModelArtifact>('models', id) ?? missing('Model', id);
-    return { metadata, blob: new Blob([await this.blobs.get(metadata.blobId)], { type: metadata.mediaType }) };
-  }
-  async deleteModel(id: string): Promise<void> {
-    await transaction(this.database, ['models', 'staging'], 'readwrite', async tx => {
-      const models = tx.objectStore('models');
-      const row: ModelArtifact | undefined = await request(models.get(id));
-      if (!row) return;
-      await request(models.delete(id));
-      await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, row.blobId));
-    });
-    this.changed({ kind: 'models', id });
-    await this.collectGarbage();
-  }
+  putModel(model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> { return putModel(this, model, blob); }
+  getModel(id: string): Promise<{ metadata: ModelArtifact; blob: Blob }> { return getModel(this, id); }
+  deleteModel(id: string): Promise<void> { return deleteModel(this, id); }
   private async removeGarbage(ids: string[]): Promise<void> {
     for (const id of ids) {
       await this.blobs.remove(id);

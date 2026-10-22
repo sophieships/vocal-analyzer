@@ -112,12 +112,16 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     getTargets: () => json('/targets', 'Targets'),
     getExercises: () => json('/exercises', 'ExerciseLibrary'),
     listPracticeRecords: () => json('/practice-records', 'PracticeRecordList'),
-    createPracticeRecord: (record) =>
-      json(
-        '/practice-records',
-        'PracticeRecord',
-        body(validate('PracticeRecordCreate', record), 'POST'),
-      ),
+    async createPracticeRecord(record) {
+      try {
+        return await json('/practice-records', 'PracticeRecord', body(validate('PracticeRecordCreate', record), 'POST'));
+      } catch (error) {
+        // The same code the browser store raises, so callers handle one conflict.
+        if (error instanceof ApplicationError && error.code === 'practice_record_conflict')
+          throw new ApplicationError('PRACTICE_RECORD_CONFLICT', error.message, error.status, error.details);
+        throw error;
+      }
+    },
     async deletePracticeRecord(id) {
       await request('/practice-records/' + segment(id), { method: 'DELETE' });
     },
@@ -206,6 +210,13 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     async jobAudio(id) {
       return { url: url('/jobs/' + segment(id) + '/audio'), release() {} };
     },
+    finalizeRecording(file, settings, mode, label, recordId) {
+      const body = form(settings, file);
+      body.set('mode', mode);
+      if (label) body.set('label', label);
+      if (recordId) body.set('record_id', recordId);
+      return json('/jobs', 'JobAccepted', { method: 'POST', body });
+    },
     startAnalysis: (file, settings) =>
       json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
     rerunSession: (id, settings) =>
@@ -216,6 +227,13 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     submitHeldJob: (id) =>
       json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),
+    async hasAnalysis(id) {
+      try { await json('/jobs/' + segment(id), 'Job'); return true; }
+      catch (error) {
+        if (error instanceof ApplicationError && error.status === 404) return false;
+        throw error;
+      }
+    },
     async cancelJob(id) {
       segment(id);
       throw new ApplicationError(

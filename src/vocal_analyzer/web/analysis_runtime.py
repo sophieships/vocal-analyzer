@@ -8,18 +8,15 @@ import logging
 import os
 import shutil
 import sqlite3
-import tempfile
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
-
-from fastapi import UploadFile
 
 from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -44,13 +41,14 @@ from vocal_analyzer.pipeline import (
     analysis_settings_payload,
     run_analysis_pipeline,
 )
+from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     save_session_embedding,
 )
-from vocal_analyzer.web import results_view
+from vocal_analyzer.web import results_view, uploads
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -107,9 +105,6 @@ def _resolve_analysis_workers() -> int:
 _executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
-_upload_dir = Path(tempfile.mkdtemp(prefix="vocal-analyzer-"))
-UPLOAD_SIZE_LIMIT_BYTES = 500 * 1024 * 1024
-UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 # Conservative to accommodate slow transcription of long recordings on
 # limited CPU. Heartbeat auto-refreshes on every `_update_job` call, so
 # the effective ceiling is whatever the longest silent stretch inside a
@@ -582,56 +577,7 @@ def prune_errored_jobs(
 def shutdown_resources() -> None:
     """Clean up executor threads and temporary upload artifacts."""
     _executor.shutdown(wait=False, cancel_futures=True)
-
-    if _upload_dir.exists():
-        for leftover_path in _upload_dir.iterdir():
-            if leftover_path.is_file():
-                _safe_unlink(leftover_path)
-        with suppress(OSError):
-            _upload_dir.rmdir()
-
-
-def _safe_unlink(path: Path) -> None:
-    """Best-effort file deletion that never crashes request handling.
-
-    A failure here means a temporary upload artifact is leaking on the
-    filesystem — that's a real resource leak (disk fill, eventual
-    write failures), not a cosmetic warning. Logged at error level so
-    it surfaces in monitoring; the call is still best-effort because
-    raising during cleanup would cascade into the request handler.
-    """
-    try:
-        path.unlink(missing_ok=True)
-    except OSError:
-        logger.error("Failed to remove temporary file %s.", path, exc_info=True)
-
-
-async def _iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
-    """Yield upload chunks until EOF without blocking the event loop."""
-    while True:
-        chunk = await upload.read(UPLOAD_READ_CHUNK_BYTES)
-        if not chunk:
-            break
-        yield chunk
-
-
-async def _save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
-    """Persist an upload while enforcing the shared web upload size limit.
-
-    Returns ``True`` when the upload exceeded ``UPLOAD_SIZE_LIMIT_BYTES``.
-    Cleanup is left to the caller so every route can map the outcome to its
-    own structured API error envelope after the file handle has closed.
-    """
-    bytes_written = 0
-    upload_too_large = False
-    with destination.open("wb") as handle:
-        async for chunk in _iter_upload_chunks(upload):
-            bytes_written += len(chunk)
-            if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
-                upload_too_large = True
-                break
-            handle.write(chunk)
-    return upload_too_large
+    uploads.remove_upload_dir()
 
 
 @dataclass(frozen=True)
@@ -697,6 +643,7 @@ def submit_analysis_job_from_audio(
     move_audio: bool = False,
     hold: bool = False,
     label: str | None = None,
+    record_id: str | None = None,
 ) -> str:
     """Create a durable analysis job from an existing local audio artifact.
 
@@ -710,39 +657,64 @@ def submit_analysis_job_from_audio(
     settings = AnalysisSettings() if settings is None else settings
     plan = _plan_analysis(settings)
 
-    job_id = uuid.uuid4().hex
-    safe_filename = Path(filename).name or "realtime-session.wav"
-    require_audio_suffix(safe_filename)
-    require_audio_suffix(audio_path)
     store = _get_job_store()
-    durable_audio = store.artifact_path(job_id, safe_filename)
-    job = Job.new(
-        id=job_id,
-        input=settings.model_dump(mode="json", exclude_none=True),
-        audio_path=store.stored_audio_path(durable_audio),
-        filename=safe_filename,
-        label=label,
+    job_id = (
+        uuid.uuid5(uuid.NAMESPACE_URL, f"practice-take:{record_id}").hex
+        if record_id else uuid.uuid4().hex
     )
-    if hold:
-        job = job.with_updates(
-            status="held",
-            phase="held",
-            message="Held — waiting for save",
+    with locked_file(store.root / "take-finalization") if record_id else nullcontext():
+        existing = store.get(job_id) if record_id else None
+        if (
+            existing is not None
+            and store.resolve_audio_path(job_id, existing.audio_path) is not None
+            and (existing.error or {}).get("code") != CODE_AUDIO_NOT_FOUND
+        ):
+            return job_id
+        safe_filename = Path(filename).name or "realtime-session.wav"
+        require_audio_suffix(safe_filename)
+        require_audio_suffix(audio_path)
+        durable_audio = store.artifact_path(job_id, safe_filename)
+        job = Job.new(
+            id=job_id,
+            input={
+                **settings.model_dump(mode="json", exclude_none=True),
+                **({"record_id": record_id} if record_id else {}),
+            },
+            audio_path=store.stored_audio_path(durable_audio),
+            filename=safe_filename,
+            label=label,
         )
-    store.create(job)
-    try:
-        if move_audio:
-            shutil.move(str(audio_path), durable_audio)
+        if hold:
+            job = job.with_updates(
+                status="held",
+                phase="held",
+                message="Held — waiting for save",
+            )
+        if existing is None:
+            store.create(job)
         else:
-            shutil.copy2(audio_path, durable_audio)
-    except Exception:
-        store.delete(job_id)
-        raise
+            store.update(
+                job_id, status="error", error={"code": CODE_AUDIO_NOT_FOUND},
+                audio_path=job.audio_path, filename=job.filename, input=job.input, label=job.label,
+            )
+        try:
+            if move_audio:
+                shutil.move(str(audio_path), durable_audio)
+            else:
+                shutil.copy2(audio_path, durable_audio)
+        except Exception:
+            if existing is None:
+                store.delete(job_id)
+            raise
 
-    if hold:
+        if existing is not None:
+            store.update(
+                job_id, status=job.status, phase=job.phase, message=job.message, error=None
+            )
+        if hold:
+            return job_id
+        _submit_analysis(job_id, durable_audio, plan)
         return job_id
-    _submit_analysis(job_id, durable_audio, plan)
-    return job_id
 
 
 atexit.register(shutdown_resources)

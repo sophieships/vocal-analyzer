@@ -36,7 +36,7 @@ The pitch targets come from your own recent analyzed recordings: their median pi
 
 The **Focus** card under the exercise gives a cue for how to do it. For **Pitch Glide**, **Resonance Target** and **Phrase — read a line**, the cue follows your base profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile it points toward the band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch Glide** runs from high to low. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
 
-**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. Moments without voice, and moments where the pitch is uncertain, are not counted. For the scored drills and **Phrase — read a line**, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
+**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch Stair**, **Pitch Glide** or **Intonation Arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of an adherence percentage. For the scored drills and **Phrase — read a line**, a strip under the gauges draws your live pitch over the target line in Guide and Glance.
 
 **Resonance Target** is not scored, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](#live-numbers-are-not-the-saved-analysis)).
 
@@ -83,6 +83,8 @@ Then choose **Save and analyze** or **Discard**. Saving runs the full analysis o
 
 The installed app keeps your newest 500 practice records; the browser version keeps them all until you delete them.
 
+When you delete a practice record on Home, the installed app adds its id to `practice_deleted_ids.json` in the data folder, so a save of the same take that arrives later, from a retry or from recovery, is refused. If that file cannot be read, the installed app refuses every practice save and delete until the file is restored. Removing the file unblocks Practice, but then a delayed save of a deleted take can bring its record back.
+
 ## Microphone messages
 
 | Message | What to do |
@@ -97,7 +99,7 @@ The installed app keeps your newest 500 practice records; the browser version ke
 
 When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
 
-In the browser version, a take is written to storage as you record it. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
+A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
 
 ## Practise safely
 

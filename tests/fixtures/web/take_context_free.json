@@ -1,0 +1,32 @@
+{
+  "context_version": "take-context-v1",
+  "record_id": "free-take",
+  "started_at": "2026-10-19T10:00:00-07:00",
+  "exercise": null,
+  "score_method": null,
+  "target": {
+    "anchor_hz": null,
+    "anchor_source": null,
+    "anchor_source_record_id": null,
+    "goal_fingerprint": null,
+    "goal_low_hz": null,
+    "goal_high_hz": null,
+    "goal_direction": null
+  },
+  "supplied": {
+    "sequence_id": null,
+    "start_segment_id": null,
+    "text_ids": null,
+    "chain_vowel": null,
+    "chain_index": null,
+    "chain_step": null
+  },
+  "feedback": {
+    "saved_mode": "guide",
+    "intervals": [],
+    "excluded_frames": 0
+  },
+  "sequence_outcome": null,
+  "snapshot_source_record_id": null,
+  "assessment_id": null
+}

@@ -88,10 +88,12 @@ export interface ApplicationOperations {
   deleteSession(id: string): Promise<void>;
   sessionAudio(id: string): Promise<AudioArtifact>;
   jobAudio(id: string): Promise<AudioArtifact>;
+  finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<Contracts['JobAccepted']>;
   startAnalysis(file: File, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
   rerunSession(id: string, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   getJob(id: string): Promise<Contracts['Job']>;
+  hasAnalysis(id: string): Promise<boolean>;
   watchJob(
     id: string,
     onEvent: (event: JobEvent) => void,
@@ -101,7 +103,7 @@ export interface ApplicationOperations {
   startLive(
     config: Contracts['RealtimeStart'],
     onEvent: (event: LiveEvent) => void,
-    finalize?: { mode: 'hold'; label?: string },
+    finalize?: { mode: 'hold'; label?: string; record_id?: string },
     settings?: AnalysisSettings,
   ): LiveCapture;
 }

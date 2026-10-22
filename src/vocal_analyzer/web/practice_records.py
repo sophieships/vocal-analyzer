@@ -17,21 +17,25 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
+from vocal_analyzer.exercises.models import ErrorUnit
+from vocal_analyzer.exercises.take_context import TakeContext
+from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
 from vocal_analyzer.storage.atomic import (
     atomic_write_text,
     locked_file,
-    move_aside_unparseable,
-    read_json_for_rewrite,
 )
+from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.json_records import read_json_list, read_json_list_for_write
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
+from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
 
 logger = logging.getLogger(__name__)
 
@@ -40,75 +44,123 @@ MAX_RECORDS = 500  # cap so the file can't grow unbounded
 _WRITE_LOCK = Lock()
 
 
-@dataclass(frozen=True)
-class PracticeRecord:
-    """One lightweight practice-session summary."""
+class PracticeRecordConflictError(Exception):
+    """A ``record_id`` already stored was sent again with a different take."""
 
-    id: str
-    timestamp: str
-    duration_seconds: float
-    # None for a take practiced with no pitch band targeted (tracking-only
-    # profile): there is no band to score against, so an honest record carries
-    # no percentage rather than a fabricated one. Legacy records always have it.
-    percent_in_target: float | None
-    exercise: str | None = None
-    exercise_id: str | None = None
-    exercise_adherence: float | None = None
-    dispersion_estimator: str | None = None
-    retention_dropped_count: int = 0
-    median_pitch_hz: float | None = None
-    median_dispersion_hz: float | None = None
-    target_low: float | None = None
-    target_high: float | None = None
-    # Id of the full analysis session saved from this take, if any. May
-    # dangle (analysis still running, or session later deleted) — readers
-    # must treat an unresolvable id as "no session".
-    session_id: str | None = None
-    # Guided-session metadata (all optional, all additive — legacy records
-    # leave them all None; free-practice takes leave stage_kind/plan_id None
-    # but do carry a feedback_mode, since fading works in free practice too):
-    #   self_rating   the user's ear-first 1-5 self-rating in the recap
-    #   feedback_mode which fading mode the take was practiced under (guide/…)
-    #   stage_kind    the ladder stage this take belonged to (warmup/drill/…)
-    #   plan_id       the guided plan the stage came from
-    self_rating: int | None = None
-    feedback_mode: str | None = None
-    stage_kind: str | None = None
-    plan_id: str | None = None
+    def __init__(self, record_id: str) -> None:
+        super().__init__(f"practice record {record_id} already holds a different take")
+        self.record_id = record_id
 
-    def __post_init__(self) -> None:
-        # The target band is an ordered, all-or-nothing pair — practice-logic.ts
-        # assumes low <= high. A persisted record that violates this is corrupt;
-        # _coerce catches the ValueError and drops it on load.
-        low, high = self.target_low, self.target_high
-        if (low is None) != (high is None):
-            raise ValueError("target_low and target_high must be set together")
-        if low is not None and high is not None and high <= low:
-            raise ValueError("target_high must be greater than target_low")
-        # A self-rating, when present, is the recap's 1-5 dot scale.
-        if self.self_rating is not None and not 1 <= self.self_rating <= 5:
-            raise ValueError("self_rating must be between 1 and 5")
 
-    def to_dict(self) -> dict[str, object]:
-        return asdict(self)
+class PracticeRecordDeletedError(Exception):
+    """A delayed save tried to recreate a committed deletion."""
+
+
+class PracticeHistoryUnreadableError(RuntimeError):
+    """Deletion history must be restored before practice records can change."""
+
+
+def _deleted_ids(records_path: Path) -> tuple[Path, list[str]]:
+    path = records_path.with_name("practice_deleted_ids.json")
+    try:
+        ids = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+        if not isinstance(ids, list) or not all(isinstance(value, str) for value in ids):
+            raise ValueError("Invalid deletion history")
+    except (ValueError, OSError) as exc:
+        raise PracticeHistoryUnreadableError(
+            "Practice deletion history (practice_deleted_ids.json in the data folder) "
+            "could not be read. Restore it before changing practice records; removing it "
+            "lets deleted practice records be saved again."
+        ) from exc
+    return path, ids
 
 
 def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 
 
-def _persist_records(path: Path, records: list[PracticeRecord]) -> None:
+@dataclass(frozen=True)
+class _StoredRow:
+    """A loaded record beside the entry it was read from.
+
+    Writes put the entry back as it was read, so a ``context`` or
+    ``segment_scores`` this build cannot validate (one written by a later
+    version, say) lists as null and still survives every later save or delete.
+    """
+
+    record: PracticeRecord
+    entry: dict[str, Any]
+
+    def writable_entry(self) -> dict[str, Any]:
+        """The entry as read, unless Python's reader let a bare NaN or Infinity through."""
+        try:
+            json.dumps(self.entry, allow_nan=False)
+        except ValueError:
+            logger.warning(
+                "Rewriting practice record %r without its non-finite values.", self.record.id
+            )
+            return self.record.to_dict()
+        return self.entry
+
+
+def _persist_entries(path: Path, entries: list[dict[str, Any]]) -> None:
     """Crash-safely replace the complete practice-record list."""
-    atomic_write_text(path, json.dumps([record.to_dict() for record in records], indent=2) + "\n")
+    atomic_write_text(path, json.dumps(entries, indent=2, allow_nan=False) + "\n")
 
 
-def _coerce(record: dict[str, object]) -> PracticeRecord | None:
+def _coerce_details(record: dict[str, Any]) -> dict[str, Any]:
+    details: dict[str, Any] = {}
+    unit = record.get("error_unit")
+    details["error_unit"] = unit if unit in ("hz", "cents") else None
+    value: Any
+    for name in ("median_offset", "offset_iqr", "scored_seconds"):
+        value = opt_float(record.get(name))
+        if value is not None and (
+            (name != "median_offset" and value < 0)
+            or (name != "scored_seconds" and details["error_unit"] is None)
+        ):
+            logger.warning("Nulling invalid %s on practice record %r.", name, record.get("id"))
+            value = None
+        details[name] = value
+    phrase = opt_str(record.get("phrase_text"))
+    details["phrase_text"] = phrase if phrase is None or len(phrase) <= 500 else None
+    chain = {
+        "chain_vowel": opt_str(record.get("chain_vowel")),
+        "chain_index": opt_int(record.get("chain_index")),
+        "chain_step": opt_int(record.get("chain_step")),
+    }
+    try:
+        check_practice_details(chain)
+    except ValueError as exc:
+        logger.warning("Nulling invalid chain on practice record %r (%s).", record.get("id"), exc)
+        chain = dict.fromkeys(chain)
+    details.update(chain)
+    for name in ("context", "segment_scores"):
+        value = record.get(name)
+        try:
+            if value is not None:
+                if name == "context":
+                    value = TakeContext.from_dict(value)
+                else:
+                    json.dumps(value, allow_nan=False)
+                    check_practice_details({name: value})
+                    value = tuple(value)
+        except (TypeError, ValueError) as exc:
+            logger.warning(
+                "Nulling invalid %s on practice record %r (%s).", name, record.get("id"), exc
+            )
+            value = None
+        details[name] = value
+    return details
+
+
+def _coerce(record: dict[str, Any]) -> PracticeRecord | None:
     """Build a record from a raw dict, logging and dropping anything malformed."""
     # The target band is an all-or-nothing pair: if either edge coerces to
     # None (corrupt/non-finite), drop BOTH so one bad edge costs the band —
     # not the whole record via __post_init__'s "set together" check.
-    target_low = _opt_float(record.get("target_low"))
-    target_high = _opt_float(record.get("target_high"))
+    target_low = opt_float(record.get("target_low"))
+    target_high = opt_float(record.get("target_high"))
     if (target_low is None) != (target_high is None):
         logger.warning("Dropping half-corrupt practice target band on record %r.", record.get("id"))
         target_low = target_high = None
@@ -117,82 +169,26 @@ def _coerce(record: dict[str, object]) -> PracticeRecord | None:
             id=str(record["id"]),
             timestamp=str(record["timestamp"]),
             duration_seconds=_req_float(record["duration_seconds"]),
-            percent_in_target=_opt_float(record.get("percent_in_target")),
-            exercise=(None if record.get("exercise") is None else str(record["exercise"])),
-            exercise_id=None if record.get("exercise_id") is None else str(record["exercise_id"]),
-            exercise_adherence=_opt_float(record.get("exercise_adherence")),
-            dispersion_estimator=(
-                None if record.get("dispersion_estimator") is None
-                else str(record["dispersion_estimator"])
-            ),
-            retention_dropped_count=_opt_int(record.get("retention_dropped_count")) or 0,
-            median_pitch_hz=_opt_float(record.get("median_pitch_hz")),
-            median_dispersion_hz=_opt_float(record.get("median_dispersion_hz")),
+            percent_in_target=opt_float(record.get("percent_in_target")),
+            exercise=opt_str(record.get("exercise")),
+            exercise_id=opt_str(record.get("exercise_id")),
+            exercise_adherence=opt_float(record.get("exercise_adherence")),
+            dispersion_estimator=opt_str(record.get("dispersion_estimator")),
+            retention_dropped_count=opt_int(record.get("retention_dropped_count")) or 0,
+            median_pitch_hz=opt_float(record.get("median_pitch_hz")),
+            median_dispersion_hz=opt_float(record.get("median_dispersion_hz")),
             target_low=target_low,
             target_high=target_high,
-            session_id=(None if record.get("session_id") is None else str(record["session_id"])),
-            self_rating=_opt_rating(record.get("self_rating")),
-            feedback_mode=(
-                None if record.get("feedback_mode") is None else str(record["feedback_mode"])
-            ),
-            stage_kind=(None if record.get("stage_kind") is None else str(record["stage_kind"])),
-            plan_id=(None if record.get("plan_id") is None else str(record["plan_id"])),
+            session_id=opt_str(record.get("session_id")),
+            self_rating=opt_rating(record.get("self_rating"), field="practice self_rating"),
+            feedback_mode=opt_str(record.get("feedback_mode")),
+            stage_kind=opt_str(record.get("stage_kind")),
+            plan_id=opt_str(record.get("plan_id")),
+            **_coerce_details(record),
         )
     except (KeyError, TypeError, ValueError) as exc:
         logger.warning("Ignoring malformed practice record %r (%s).", record.get("id"), exc)
         return None
-
-
-def _opt_float(value: object) -> float | None:
-    """Coerce an optional float field; unparseable AND non-finite values drop
-    to None. ``json.loads`` accepts bare ``Infinity``/``NaN``, and without the
-    finiteness guard an inf band edge kills the whole record in
-    ``__post_init__``'s ordering check while a NaN one sneaks PAST it (NaN
-    comparisons are False) into practice-logic.ts, which assumes real numbers."""
-    if value is None:
-        return None
-    try:
-        numeric = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return None
-    return numeric if math.isfinite(numeric) else None
-
-
-def _opt_int(value: object) -> int | None:
-    """Coerce an optional integer field.
-
-    Bools and unparseable/non-integral values drop to None (a corrupt bool must
-    not pass the 1-5 range check as 1, and 4.7 is not a rating anyone gave);
-    integer-valued floats and integer strings coerce — both are honest JSON
-    round-trip artifacts of an integer. Non-finite floats (``json.loads``
-    accepts ``Infinity``/``NaN``) drop to None instead of raising OverflowError
-    out of the tolerant loader.
-    """
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value) if math.isfinite(value) and value.is_integer() else None
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            return None
-    return None
-
-
-def _opt_rating(value: object) -> int | None:
-    """A load-path self-rating: coerce, then null anything outside the 1-5 dot
-    scale so one corrupt field costs the field, not the whole record (the
-    target band gets the same treatment — as a pair — via ``_opt_float`` plus
-    ``_coerce``'s band unit-drop). The write path still rejects out-of-range
-    ratings loudly (``PracticeRecord.__post_init__`` + the DTO's ``ge=1, le=5``)."""
-    rating = _opt_int(value)
-    if rating is not None and not 1 <= rating <= 5:
-        logger.warning("Nulling out-of-range practice self_rating %r on load.", value)
-        return None
-    return rating
 
 
 def _req_float(value: object) -> float:
@@ -201,10 +197,10 @@ def _req_float(value: object) -> float:
     return float(value)  # type: ignore[arg-type]
 
 
-# Client-supplied payload fields. Excludes ``id`` (identical by construction on
-# the dedupe path) and ``timestamp`` (server-stamped per attempt, so it
-# legitimately differs between a save and its retry) — comparing those would
-# flag every honest retry as a divergence.
+# Client-supplied take fields. Excludes ``id`` (identical by construction on
+# the dedupe path), ``timestamp`` (server-stamped per attempt, so it
+# legitimately differs between a save and its retry) and ``session_id`` (the
+# held analysis can expire between attempts, so a retry may post it as null).
 _PAYLOAD_FIELDS = (
     "duration_seconds",
     "percent_in_target",
@@ -216,58 +212,56 @@ _PAYLOAD_FIELDS = (
     "median_dispersion_hz",
     "target_low",
     "target_high",
-    "session_id",
     "self_rating",
     "feedback_mode",
     "stage_kind",
     "plan_id",
+    "error_unit",
+    "median_offset",
+    "offset_iqr",
+    "scored_seconds",
+    "segment_scores",
+    "phrase_text",
+    "chain_vowel",
+    "chain_index",
+    "chain_step",
+    "context",
 )
 
 
-def _same_payload(a: PracticeRecord, b: PracticeRecord) -> bool:
-    """Whether two records carry the same client-supplied summary (id/timestamp
-    aside) — used to tell an honest retry from an id collision before the no-op."""
-    return all(getattr(a, f) == getattr(b, f) for f in _PAYLOAD_FIELDS)
+def _same_take(stored: PracticeRecord, retry: PracticeRecord) -> bool:
+    """Whether ``retry`` carries the stored take, whatever analysis it links to:
+    an honest retry, as opposed to an id reused for a different take."""
+    return all(getattr(stored, f) == getattr(retry, f) for f in _PAYLOAD_FIELDS)
+
+
+def _analysis_of(
+    stored: PracticeRecord, session_id: str, get_job: Callable[[str], Job | None] | None
+) -> bool:
+    """Whether ``session_id`` names an analysis made for the stored take, so a
+    retry naming it is honest."""
+    analysis = get_job(session_id) if get_job else None
+    return analysis is not None and analysis.input.get("record_id") == stored.id
 
 
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
     """Load all records (newest first), tolerating a missing/malformed file."""
     records_path = path or get_practice_path()
-    if not records_path.exists():
-        return []
-    try:
-        data = json.loads(records_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        logger.warning("Failed to read %s (%s); ignoring.", records_path, exc)
-        return []
-    if not isinstance(data, list):
-        logger.warning("Practice records file %s is not a list; ignoring.", records_path)
-        return []
-    return _records_from_entries(data, records_path)
+    rows = _stored_rows(read_json_list(records_path, label="Practice records"), records_path)
+    return [row.record for row in rows]
 
 
-def _records_from_entries(data: list[object], records_path: Path) -> list[PracticeRecord]:
-    records: list[PracticeRecord] = []
+def _stored_rows(data: list[object], records_path: Path) -> list[_StoredRow]:
+    rows: list[_StoredRow] = []
     for raw in data:
         if not isinstance(raw, dict):
             logger.warning("Ignoring non-object practice entry in %s.", records_path)
             continue
         coerced = _coerce(raw)
         if coerced is not None:
-            records.append(coerced)
-    records.sort(key=lambda r: r.timestamp, reverse=True)
-    return records
-
-
-def _load_entries_for_write(records_path: Path) -> list[object]:
-    """Raw entries of the file a write is about to replace (see ``read_json_for_rewrite``).
-
-    An unparseable file is moved aside at once and reads as empty.
-    """
-    entries, unparseable = read_json_for_rewrite(records_path, list)
-    if unparseable:
-        move_aside_unparseable(records_path)
-    return [] if entries is None else entries
+            rows.append(_StoredRow(coerced, raw))
+    rows.sort(key=lambda row: row.record.timestamp, reverse=True)
+    return rows
 
 
 @contextmanager
@@ -286,13 +280,15 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
     """Remove one record by id under the write lock.
 
     Returns whether a record was actually removed, so the API can answer 404
-    honestly for unknown ids. A missing file is just "nothing to delete".
+    honestly for unknown ids. A missing file is just "nothing to delete". An
+    unreadable deletion history refuses every delete, known id or not.
     """
     records_path = path or get_practice_path()
     with _locked(records_path):
-        entries = _load_entries_for_write(records_path)
-        existing = _records_from_entries(entries, records_path)
-        kept = [r for r in existing if r.id != record_id]
+        deleted_path, ids = _deleted_ids(records_path)
+        entries = read_json_list_for_write(records_path)
+        existing = _stored_rows(entries, records_path)
+        kept = [row for row in existing if row.record.id != record_id]
         if len(kept) == len(existing):
             return False
         # The rewrite persists the tolerant-load view: entries _coerce dropped
@@ -308,7 +304,10 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
                 "y" if dropped == 1 else "ies",
                 record_id,
             )
-        _persist_records(records_path, kept)
+        if record_id not in ids:
+            ids.append(record_id)
+            atomic_write_text(deleted_path, json.dumps(ids, allow_nan=False))
+        _persist_entries(records_path, [row.writable_entry() for row in kept])
     return True
 
 
@@ -329,29 +328,34 @@ def append_practice_record(
     feedback_mode: str | None = None,
     stage_kind: str | None = None,
     plan_id: str | None = None,
+    error_unit: ErrorUnit | None = None,
+    median_offset: float | None = None,
+    offset_iqr: float | None = None,
+    scored_seconds: float | None = None,
+    segment_scores: tuple[dict[str, Any], ...] | None = None,
+    phrase_text: str | None = None,
+    chain_vowel: str | None = None,
+    chain_index: int | None = None,
+    chain_step: int | None = None,
+    context: TakeContext | None = None,
     timestamp: str,
     path: Path | None = None,
     record_id: str | None = None,
-) -> PracticeRecord:
-    """Append a practice record under a lock, capping the file at MAX_RECORDS.
+    get_job: Callable[[str], Job | None] | None = None,
+) -> tuple[PracticeRecord, bool]:
+    """Return (stored record, created) after an append capped at MAX_RECORDS.
 
-    When a non-empty ``record_id`` is supplied and a record with that id already
-    exists, the append is a no-op that returns the stored record unchanged. This
-    makes a retried Save idempotent: a lost POST response that the client
-    re-sends with the same client-minted id can never duplicate the row (issue
-    #341). The dedupe keys on the id alone and keeps the first write verbatim, so
-    a retry that resolved its session link differently (e.g. the held take
-    expired between attempts, so the retry carries ``session_id=None``) cannot
-    blank the originally-linked record.
-
-    First-write-wins means an id reused by a *different* recap would be discarded.
-    Client ids are collision-free UUIDs, so that is misuse, not a retry — it is
-    logged (never silently dropped) so a vanished-but-"saved" session is
-    debuggable. The dedupe scan only sees the retained ``MAX_RECORDS`` window; a
-    retry delayed past that many newer saves would not find its id and re-append,
-    but a real network-blip retry lands within seconds, far inside the window.
+    Retries preserve the first summary. A missing analysis link can be repaired
+    with an existing analysis for the same take while holding the record write lock.
     """
     records_path = path or get_practice_path()
+    # A take context names the record it belongs to, so it supplies a missing id.
+    if context is not None:
+        if record_id and record_id != context.record_id:
+            raise ValueError(
+                f"record_id {record_id} does not match context.record_id {context.record_id}"
+            )
+        record_id = context.record_id
     record = PracticeRecord(
         id=record_id or uuid.uuid4().hex[:12],
         timestamp=timestamp,
@@ -370,31 +374,60 @@ def append_practice_record(
         feedback_mode=feedback_mode,
         stage_kind=stage_kind,
         plan_id=plan_id,
+        error_unit=error_unit,
+        median_offset=median_offset,
+        offset_iqr=offset_iqr,
+        scored_seconds=scored_seconds,
+        segment_scores=segment_scores,
+        phrase_text=phrase_text,
+        chain_vowel=chain_vowel,
+        chain_index=chain_index,
+        chain_step=chain_step,
+        context=context,
     )
     with _locked(records_path):
-        existing = _records_from_entries(_load_entries_for_write(records_path), records_path)
+        _, deleted = _deleted_ids(records_path)
+        if record.id in deleted:
+            raise PracticeRecordDeletedError("This practice record was deleted.")
+        existing = _stored_rows(read_json_list_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
         # Guard on truthiness (not `is not None`) so an empty id falls through to
         # the server-minted path above rather than scanning for an id that the
         # `record_id or uuid...` fallback never actually stored.
         if record_id:
-            for stored in existing:
+            for stored in (row.record for row in existing):
                 if stored.id == record_id:
-                    if not _same_payload(stored, record):
-                        logger.warning(
-                            "Practice record_id %s reused with a different payload; "
-                            "keeping the first write and discarding the new one.",
-                            record_id,
-                        )
-                    return stored
+                    # A retry of a lost response carries the same take; a different
+                    # take under the same id is a second take that would vanish.
+                    if not _same_take(stored, record):
+                        raise PracticeRecordConflictError(record_id)
+                    if session_id is None or session_id == stored.session_id:
+                        return stored, False
+                    if not _analysis_of(stored, session_id, get_job):
+                        raise PracticeRecordConflictError(record_id)
+                    # The stored link wins while its analysis exists; a retry
+                    # repairs only a dead link.
+                    if stored.session_id and get_job and get_job(stored.session_id):
+                        return stored, False
+                    repaired = replace(stored, session_id=session_id)
+                    # Only the link changes: every stored entry is written back as read.
+                    _persist_entries(
+                        records_path,
+                        [
+                            {**row.writable_entry(), "session_id": session_id}
+                            if row.record.id == record_id
+                            else row.writable_entry()
+                            for row in existing
+                        ],
+                    )
+                    return repaired, False
         dropped = max(0, len(existing) + 1 - MAX_RECORDS)
         if dropped:
             logger.warning(
                 "Practice retention limit %d drops %d oldest records.", MAX_RECORDS, dropped
             )
             record = replace(record, retention_dropped_count=dropped)
-        existing.insert(0, record)
-        trimmed = existing[:MAX_RECORDS]
-        _persist_records(records_path, trimmed)
-    return record
+        entries = [record.to_dict(), *(row.writable_entry() for row in existing)]
+        _persist_entries(records_path, entries[:MAX_RECORDS])
+    return record, True

@@ -12,6 +12,8 @@ export interface HeldTake {
   startedAt: string | null;
   label: string | null;
   durationSeconds: number | null;
+  /** The practice record the take was recorded for, which also names its Practice take log. */
+  recordId: string | null;
 }
 
 // Without Web Locks a held take counts as abandoned once its recap has had this long.
@@ -116,7 +118,7 @@ export function createDeviceOperations(options: {
         ? !held.has(heldRecapLock(job.id))
         : now() - Date.parse(job.created_at ?? '') > UNLOCKED_HOLD_MS));
       return Promise.all(jobs.map(async job => ({
-        id: job.id, startedAt: job.created_at ?? null, label: job.label ?? null,
+        id: job.id, startedAt: job.created_at ?? null, label: job.label ?? null, recordId: typeof job.input?.record_id === 'string' ? job.input.record_id : null,
         // A recording that cannot be read is still offered, without its length, so it can be discarded.
         durationSeconds: await store.jobAudio(job.id).then(audioDurationSeconds).catch(() => null),
       })));

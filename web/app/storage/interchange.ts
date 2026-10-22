@@ -1,8 +1,9 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
+import { sha256 } from './blobs';
 import type { BrowserStore } from './store';
-import { summaryOf, tombstoneKey, validateProvenance } from './types';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -24,9 +25,6 @@ const EMBEDDINGS_KEY = 'speaker-embeddings';
 const REFERENCES_KEY = 'speaker-references';
 const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
-export async function sha256(blob: Blob): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
-}
 export function validateJson(value: unknown, depth = 0): void {
   if (depth > 80) invalid('Archive metadata is nested too deeply.');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
@@ -168,9 +166,9 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     if (item.key === 'app-config') validate('AppConfig', item.value);
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
       || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
-    if (item.key.startsWith('practice-record:')) {
-      const record = validate('PracticeRecord', item.value);
-      if (item.key !== `practice-record:${record.id}`) invalid('Practice record identity does not match its storage key.');
+    if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
+      const record = normalizePracticeRecord(item.value);
+      if (item.key !== RECORD_KEY_PREFIX.PracticeRecord + record.id) invalid('Practice record identity does not match its storage key.');
     }
   }
   return { manifest, artifacts: artifactBlobs };
@@ -227,7 +225,7 @@ export async function importArchive(
   let published = false;
   try {
     for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
-    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
+    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
       const sessions = tx.objectStore('sessions');
       const jobs = await jobRows(tx.objectStore('jobs'));
       const reserved = new Set(jobs.map(row => row.sessionId));
@@ -274,8 +272,8 @@ export async function importArchive(
       const tombstones = tx.objectStore('tombstones');
       for (const setting of manifest.settings) {
         let imported = setting.value;
-        if (setting.key.startsWith('practice-record:')
-          && await request(tombstones.get(tombstoneKey.practiceRecord((imported as { id: string }).id)))) continue;
+        if (setting.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)
+          && await request(tx.objectStore('practice_tombstones').get((imported as { id: string }).id))) continue;
         if (setting.key === REFERENCES_KEY && Array.isArray(imported)) {
           const retained = [];
           for (const row of imported) {

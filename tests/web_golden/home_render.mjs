@@ -257,7 +257,7 @@ async function setHashAndWait(window, hash) {
 // post-Stop recap renders from data exactly as a live Stop would — minus
 // the un-unit-testable live-mic streaming. Reads practiceTestHooks, which
 // practice.ts exports and tests/web_golden/app-entry.ts re-exports.
-function renderPracticeSummary(window, seed) {
+async function renderPracticeSummary(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.finishSession !== "function" || !hooks.state) {
     throw new Error(
@@ -288,6 +288,7 @@ function renderPracticeSummary(window, seed) {
   state.heldJobId = seed.heldJobId || null;
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};
+  await hooks.freezeTake();
   hooks.finishSession();
 }
 
@@ -333,7 +334,7 @@ function driveHomeInflight(window, seed) {
 // the tallies/session-stat DOM update exactly as a live take would — used to
 // prove stats accumulate under a faded feedback mode (glance/blind) without any
 // microphone. Skips finishSession: this is the *live* half, not the recap.
-function drivePracticePackets(window, seed) {
+async function drivePracticePackets(window, seed) {
   const hooks = window.vaTestModules.practiceTestHooks;
   if (!hooks || typeof hooks.handlePacket !== "function" || !hooks.state) {
     throw new Error(
@@ -367,12 +368,7 @@ function drivePracticePackets(window, seed) {
     // every consumer reads the take's frozen pair through takeBands(), and
     // scenarios that mutate the live bands mid-stream (see midStream below)
     // pin that the frozen pair keeps governing scoring AND display.
-    if (seed.exercise) hooks.freezeTake();
-    else state.take = {
-      target: state.target,
-      resonanceTarget: state.resonanceTarget,
-      targetLoadFailed: state.targetLoadFailed,
-    };
+    await hooks.freezeTake();
   }
   (seed.packets || []).forEach((packet, index) => {
     // Optional mid-stream target refresh: after `afterPackets` packets,
@@ -522,9 +518,9 @@ async function renderScenario(scenarioPath) {
       // A scenario with `packets` drives the live path (feedback-mode tests);
       // otherwise it seeds the post-Stop recap via finishSession.
       if (scenario.practice && Array.isArray(scenario.practice.packets)) {
-        drivePracticePackets(window, scenario.practice);
+        await drivePracticePackets(window, scenario.practice);
       } else {
-        renderPracticeSummary(window, scenario.practice || {});
+        await renderPracticeSummary(window, scenario.practice || {});
       }
       await drainMicrotasks(3);
     } else {
