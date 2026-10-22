@@ -417,3 +417,35 @@ export function errorLogs(ctx) {
 export function warnLogs(ctx) {
   return ctx.logs.filter(([level]) => level === "warn").map(([, message]) => message);
 }
+
+export function closeWindow(window) {
+  if (!OPEN_WINDOWS.delete(window)) return;
+  window.close();
+}
+
+// Run each case in CASES (or only those named on the command line) and write
+// {case: observations} as JSON to stdout; a failed case fails the harness.
+export function runCases(CASES) {
+  async function main() {
+    const only = process.argv.slice(2);
+    const results = {};
+    for (const [name, run] of Object.entries(CASES)) {
+      if (only.length && !only.includes(name)) continue;
+      try {
+        results[name] = await run();
+      } catch (err) {
+        throw new Error(`case ${name} failed: ${err.stack || err.message}`);
+      } finally {
+        for (const window of OPEN_WINDOWS) window.close();
+        OPEN_WINDOWS.clear();
+      }
+    }
+    await new Promise((res, rej) => process.stdout.write(JSON.stringify(results), (e) => (e ? rej(e) : res())));
+  }
+
+  main().catch((err) => {
+    for (const window of OPEN_WINDOWS) window.close();
+    process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
+    process.exit(1);
+  });
+}
