@@ -1,8 +1,10 @@
 // The Practice recap's self-rating by keyboard alone (#949): from the first rating, the arrow
 // keys move the choice through all five, each focused rating shows the focus ring, and picking
 // never shows the numbers; Show results and Skip rating are reached with Tab and pressed with
-// Enter. Before either, no number is on screen or in the accessibility tree. The take runs on
-// the fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
+// Enter. Before either, no number is on screen or in the accessibility tree. Once Show results
+// locks the rating, the dots look locked (#997), in both themes and in forced colours, and the
+// chosen rating stays readable. The take runs on the fixture runtime's stand-in Pyodide loader
+// (release-fixture.mjs) and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
@@ -107,6 +109,14 @@ const dotLook = dot => dot.evaluate(label => {
   };
 });
 
+// Press Show results and wait for its end state: the rating write has finished and the buttons
+// are gone, so the rating is locked for good.
+async function showResultsAndWait(page) {
+  const button = page.getByRole('button', { name: 'Show results', exact: true });
+  await button.click();
+  await expect(button).toBeHidden();
+}
+
 for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show results after rating ${rating} locks the self-rating visibly in the ${theme} theme, and the chosen rating stays readable`, async ({ page }) => {
   await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
   const group = await stopATake(page);
@@ -119,8 +129,7 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
   const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
   await settled();
   const before = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
-  await page.getByRole('button', { name: 'Show results', exact: true }).click();
-  await expect(group.getByRole('radio', { name: '5 of 5', exact: true })).toBeDisabled();
+  await showResultsAndWait(page);
   await settled();
   const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
 
@@ -137,6 +146,28 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
     expect(after.unchosen).toBeLessThan(before.unchosen);
     expect(after.chosen.opacity).toBeGreaterThan(after.unchosen);
   }
+});
+
+// Forced colours replace the amber with system colours, so the lock needs its own cue there.
+// Playwright emulates forced colours in all three engines; WebKit skips this spec, as it skips
+// the others here, where its file system access fails.
+test('Show results after rating 5 locks the self-rating visibly in forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  await group.getByRole('radio', { name: '5 of 5', exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  const look = () => dots.nth(4).evaluate(dot => {
+    const style = getComputedStyle(dot);
+    return { border: style.borderTopColor, numeral: style.color };
+  });
+  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  await settled();
+  const before = await look();
+  await showResultsAndWait(page);
+  await settled();
+  const after = await look();
+  expect(after.border !== before.border || after.numeral !== before.numeral, `locked ${JSON.stringify(after)}, open ${JSON.stringify(before)}`).toBe(true);
 });
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
