@@ -41,10 +41,10 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
 
 @pytest.mark.parametrize(
     "case_name",
-    ["phrase_contour_then_resonance_target", "warmup_then_resonance_target"],
+    ["scored_stair_then_resonance_target", "warmup_then_resonance_target"],
 )
 def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_name) -> None:
-    """A scored take (a phrase contour, or the warmup, whose strip is hidden)
+    """A scored take (a wide Pitch Stair, or the warmup, whose strip is hidden)
     lands three of its four gated frames on the contour and recaps 75%
     adherence. After it is discarded, a saved take of Resonance Target, which
     the library serves unscored, has no adherence cell and saves no adherence:
@@ -57,4 +57,18 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
         "0:02voiced time",
     ]
     assert case["savedExercise"] == "resonance-target"
+    assert case["savedAdherence"] is None
+
+
+def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
+    """Phrase frames carry the band reason and no verdict. The recap reports
+    pitch in the target band (190 Hz inside 180 - 18 to 200 + 18 Hz on every
+    voiced frame) and no exercise-adherence cell, neither a percentage nor the
+    reason text, and Save stores no adherence."""
+    case = flow["phrase_scored_on_the_band"]
+    assert case["headline"] == "0:10 practiced · 100% pitch in the target band"
+    assert "100%pitch in the target band" in case["stats"]
+    assert not any("exercise adherence" in stat for stat in case["stats"])
+    assert not any("scored on the target band" in stat for stat in case["stats"])
+    assert case["savedExercise"] == "phrase-read"
     assert case["savedAdherence"] is None

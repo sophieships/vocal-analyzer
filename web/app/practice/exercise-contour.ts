@@ -47,6 +47,7 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
     points: [],
     lastDot: null,
     reason: null,
+    band: exercise.separation_policy === "band-only",
   };
   ui.contourTarget.setAttribute(
     "d",
@@ -82,7 +83,8 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
   // value but no boolean within_target) must not silently count as a miss.
   L.accumulateExerciseScore(c, score, gatedVoiced);
   // A narrow moving contour scores no frame; its reason replaces the percentage.
-  if (score.reason) c.reason = score.reason;
+  // A band-only take (Phrase) is scored on the band, so it has no adherence to explain.
+  if (score.reason && !c.band) c.reason = score.reason;
   var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
   // A null (unvoiced / missing metric) breaks the trace so a gap shows.
   c.points.push(pt);
