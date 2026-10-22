@@ -189,7 +189,9 @@
     box-shadow: 0 0 9px var(--glow);
   }
   /* Each dot is the label of a visually hidden radio: the ring marks keyboard focus, and a
-     locked rating keeps its lit dots but stops reacting. */
+     locked rating stops reacting. Locked, the unlit dots fade as other disabled controls do
+     and the lit dots lose their fill tint and glow, so a rating of 5 changes too; the lit dots
+     keep their amber border and numeral, so the chosen rating reads at full contrast. */
   .rate-dot:has(:focus-visible) {
     outline: 2px solid var(--amber-ink);
     outline-offset: 2px;
@@ -197,6 +199,21 @@
   .rate-dot:has(:disabled) {
     cursor: default;
     pointer-events: none;
+    box-shadow: none;
+  }
+  .rate-dot:not(.on):has(:disabled) {
+    opacity: 0.45;
+  }
+  .rate-dot.on:has(:disabled) {
+    background: transparent;
+  }
+  /* Forced colours replace the amber border and numeral with CanvasText, so a locked rating of 5
+     would look open; the platform's disabled colour marks the lock there. */
+  @media (forced-colors: active) {
+    .rate-dot:has(:disabled) {
+      border-color: GrayText;
+      color: GrayText;
+    }
   }
 
   /* — feedback ring + live trace (Practice) — */

@@ -1,8 +1,10 @@
 // The Practice recap's self-rating by keyboard alone (#949): from the first rating, the arrow
 // keys move the choice through all five, each focused rating shows the focus ring, and picking
 // never shows the numbers; Show results and Skip rating are reached with Tab and pressed with
-// Enter. Before either, no number is on screen or in the accessibility tree. The take runs on
-// the fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
+// Enter. Before either, no number is on screen or in the accessibility tree. Once Show results
+// locks the rating, the dots look locked (#997), in both themes and in forced colours, and the
+// chosen rating stays readable. The take runs on the fixture runtime's stand-in Pyodide loader
+// (release-fixture.mjs) and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
@@ -64,6 +66,109 @@ const lineShown = line => line.evaluate(path => {
 });
 
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
+
+// A dot's drawn look: its opacity, fill, glow, border and numeral colours, and WCAG contrasts:
+// its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
+// composited from the page's own down), and its numeral against the dot's fill over that.
+const dotLook = dot => dot.evaluate(label => {
+  const rgba = text => {
+    const srgb = text.match(/^color\(srgb ([^)]+)\)$/)?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    if (srgb) return { r: srgb[0] * 255, g: srgb[1] * 255, b: srgb[2] * 255, a: srgb[3] ?? 1 };
+    const parts = text.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+    if (!parts) throw new Error(`unparsed colour ${text}`);
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+  };
+  const over = (under, layer) => ({
+    r: layer.r * layer.a + under.r * (1 - layer.a),
+    g: layer.g * layer.a + under.g * (1 - layer.a),
+    b: layer.b * layer.a + under.b * (1 - layer.a),
+  });
+  const layers = [];
+  for (let node = label.parentElement; node; node = node.parentElement) {
+    const layer = rgba(getComputedStyle(node).backgroundColor);
+    if (layer.a > 0) layers.push(layer);
+    if (layer.a === 1) break;
+  }
+  const behind = layers.reverse().reduce(over, { r: 255, g: 255, b: 255 });
+  const luminance = ({ r, g, b }) => [r, g, b].map(value => value / 255)
+    .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => {
+    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+  const style = getComputedStyle(label);
+  return {
+    opacity: Number(style.opacity),
+    fill: style.backgroundColor,
+    glow: style.boxShadow,
+    border: style.borderTopColor,
+    numeral: style.color,
+    borderContrast: contrast(rgba(style.borderTopColor), behind),
+    numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
+  };
+});
+
+// Press Show results and wait for its end state: the rating write has finished and the buttons
+// are gone, so the rating is locked for good.
+async function showResultsAndWait(page) {
+  const button = page.getByRole('button', { name: 'Show results', exact: true });
+  await button.click();
+  await expect(button).toBeHidden();
+}
+
+for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show results after rating ${rating} locks the self-rating visibly in the ${theme} theme, and the chosen rating stays readable`, async ({ page }) => {
+  await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
+  const group = await stopATake(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await group.getByRole('radio', { name: `${rating} of 5`, exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  const chosen = dots.nth(rating - 1);
+  const unchosen = rating < 5 ? dots.nth(4) : null;
+  // The dots ease their colours in over 0.2 s; read them once they have settled.
+  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  await settled();
+  const before = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
+  await showResultsAndWait(page);
+  await settled();
+  const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
+
+  // A lit dot loses its fill once the rating is locked, whatever the rating, and keeps its
+  // opacity, border and numeral, with the border at the 3:1 non-text contrast WCAG asks of a
+  // control and the numeral at the 4.5:1 it asks of text.
+  expect(after.chosen.fill).not.toEqual(before.chosen.fill);
+  expect({ opacity: after.chosen.opacity, border: after.chosen.border, numeral: after.chosen.numeral })
+    .toEqual({ opacity: before.chosen.opacity, border: before.chosen.border, numeral: before.chosen.numeral });
+  expect(after.chosen.borderContrast).toBeGreaterThanOrEqual(3);
+  expect(after.chosen.numeralContrast).toBeGreaterThanOrEqual(4.5);
+  // An unchosen dot fades, and the chosen dot stays apart from it.
+  if (unchosen) {
+    expect(after.unchosen).toBeLessThan(before.unchosen);
+    expect(after.chosen.opacity).toBeGreaterThan(after.unchosen);
+  }
+});
+
+// Forced colours replace the amber with system colours, so the lock needs its own cue there.
+// Playwright emulates forced colours in all three engines; WebKit skips this spec, as it skips
+// the others here, where its file system access fails.
+test('Show results after rating 5 locks the self-rating visibly in forced colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  await group.getByRole('radio', { name: '5 of 5', exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  const look = () => dots.nth(4).evaluate(dot => {
+    const style = getComputedStyle(dot);
+    return { border: style.borderTopColor, numeral: style.color };
+  });
+  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  await settled();
+  const before = await look();
+  await showResultsAndWait(page);
+  await settled();
+  const after = await look();
+  expect(after.border !== before.border || after.numeral !== before.numeral, `locked ${JSON.stringify(after)}, open ${JSON.stringify(before)}`).toBe(true);
+});
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
   const group = await stopATake(page);
