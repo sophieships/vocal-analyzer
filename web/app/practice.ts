@@ -1891,7 +1891,6 @@ async function finishSession(notice = "Stopped.") {
   state.heldJobId = null;
   endingFeedback = null;
   resetTransport(writeError ? errorMessage(writeError) : notice);
-  decision.resetRatingGate(); // fresh recap: numbers blurred until the ear rates them
 
   // Listen-back player: point it at the held take's audio, or hide it when
   // there is no held job (a connection drop left no audio to review). A
@@ -1928,9 +1927,9 @@ async function finishSession(notice = "Stopped.") {
   }
 
   var bandLabel = takeExercise && takeExercise.metric === "formant_dispersion_hz" ? "live resonance in the target band" : "pitch in the target band";
-  ui.summaryHeadline.textContent = summary.percentInTarget == null
-    ? clock(durationS) + " practiced"
-    : clock(durationS) + " practiced · " + Math.round(summary.percentInTarget) + "% " + bandLabel;
+  // Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
+  decision.resetRatingGate(clock(durationS) + " practiced",
+    summary.percentInTarget == null ? "" : " · " + Math.round(summary.percentInTarget) + "% " + bandLabel);
   while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
   var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
   var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";

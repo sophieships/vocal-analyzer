@@ -40,7 +40,7 @@ def test_stop_is_single_shot_and_the_recap_duration_freezes_at_the_click(flow) -
 def test_stop_opens_the_recap_in_place_of_the_gauges(flow) -> None:
     """The recap replaces the gauges, holds one decision (Start stays disabled
     until Save or Discard), plays back the held take, keeps the numbers
-    blurred until rated, and reads listen → rate → numbers → act."""
+    blurred until shown, and reads listen → rate → numbers → act."""
     case = flow["stop_and_recap"]
     recap = case["recap"]
     assert recap["recapShown"] is True
@@ -63,6 +63,8 @@ def test_stop_opens_the_recap_in_place_of_the_gauges(flow) -> None:
 
 def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     case = flow["save_linked"]
+    # Picking a rating only selects it; Show results un-blurs the numbers.
+    assert case["rated"]["blurredAfterPick"] is True
     assert case["rated"]["numbersBlurred"] is False
     assert case["submitted"] == [["job-1"]]
     record = case["record"]

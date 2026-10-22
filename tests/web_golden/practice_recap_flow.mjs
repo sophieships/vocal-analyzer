@@ -57,7 +57,7 @@ const CASES = {
       audioSrc: ui.recapAudio.getAttribute("src"),
       numbersBlurred: ui.numbersBlock.classList.contains("blurred"),
       readOrder,
-      ratingScale: Array.from(ui.ratingDots[0].parentElement.children).map(text),
+      ratingScale: Array.from(ui.ratingDots[0].parentElement.parentElement.children).map(text),
     };
   },
 
@@ -66,7 +66,9 @@ const CASES = {
     const ctx = await boot({ ops: { submitHeldJob: () => submit.promise } });
     await ctx.takeToRecap({ jobId: "job-1" });
     await ctx.click(ctx.ui.ratingDots[3]);
-    const rated = { numbersBlurred: ctx.ui.numbersBlock.classList.contains("blurred") };
+    const blurredAfterPick = ctx.ui.numbersBlock.classList.contains("blurred");
+    await ctx.click(ctx.ui.showResultsBtn);
+    const rated = { blurredAfterPick, numbersBlurred: ctx.ui.numbersBlock.classList.contains("blurred") };
     await ctx.click(ctx.ui.saveBtn);
     const inFlight = snapshot(ctx);
     await ctx.click(ctx.ui.discardBtn);

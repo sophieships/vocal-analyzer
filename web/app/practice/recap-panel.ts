@@ -34,7 +34,9 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   // shape (finishSession fills it) so the objective read is unchanged.
   ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-5 text-center" });
   ui.recapDelta = el("p", { class: "text-fog2 text-sm mt-4 leading-relaxed", text: "" });
-  ui.numbersBlock = el("div", { class: "recap-numbers blurred w-full mt-6", children: [
+  // tabindex -1: Show results and Skip rating hide themselves and move focus here. inert: while
+  // blurred, assistive technology cannot read the numbers either.
+  ui.numbersBlock = el("div", { class: "recap-numbers blurred w-full mt-6", attrs: { tabindex: "-1", inert: "" }, children: [
     el("p", { class: "kicker justify-center mb-3", text: "Now the numbers" }),
     ui.summaryStats,
     ui.recapDelta,

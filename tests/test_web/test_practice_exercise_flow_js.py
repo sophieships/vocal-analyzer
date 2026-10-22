@@ -17,9 +17,13 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     """A formant-dispersion exercise scores the dispersion samples against the
     exercise's own band (1100 Hz ± 90: four of five inside), labels the
     recap as live resonance, and counts every resonance frame toward
-    adherence (the pitch voicing gate does not drop resonance scores)."""
+    adherence (the pitch voicing gate does not drop resonance scores). The
+    headline's share is one of the numbers: it shows only once the rating is
+    done, and the next take's recap hides it again."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
+    assert case["headlineBeforeRating"] == "0:10 practiced"
     assert case["headline"] == "0:10 practiced · 80% live resonance in the target band"
+    assert case["nextHeadline"] == "0:10 practiced"
     assert "80%live resonance in the target band" in case["stats"]
     assert "80%exercise adherence" in case["stats"]
     assert not any(stat.endswith("pitch in the target band") for stat in case["stats"])
@@ -61,12 +65,13 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
 
 
 def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
-    """Phrase frames carry the band reason and no verdict. The recap reports
-    pitch in the exercise's band, 180 - 18 to 200 + 18 Hz: 164 Hz is inside it
-    on every voiced frame, so 100%. The fixture's profile band, 165-255 Hz,
-    would read 0%, and so would a count of the frames' within_target verdicts,
-    which are all false. There is no exercise-adherence cell, neither a
-    percentage nor the reason text, and Save stores no adherence."""
+    """Phrase frames carry the band reason and no verdict. Once the numbers
+    show (here by Skip rating), the recap reports pitch in the exercise's band,
+    180 - 18 to 200 + 18 Hz: 164 Hz is inside it on every voiced frame, so
+    100%. The fixture's profile band, 165-255 Hz, would read 0%, and so would a
+    count of the frames' within_target verdicts, which are all false. There is
+    no exercise-adherence cell, neither a percentage nor the reason text, and
+    Save stores no adherence."""
     case = flow["phrase_scored_on_the_band"]
     assert case["headline"] == "0:10 practiced · 100% pitch in the target band"
     assert "100%pitch in the target band" in case["stats"]

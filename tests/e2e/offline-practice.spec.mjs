@@ -43,7 +43,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByText('Take recap')).toBeVisible();
-    await expect(page.getByText(/^0:0[2-9] practiced · \d+% pitch in the target band$/)).toBeVisible();
+    await expect(page.getByText(/^0:0[2-9] practiced$/)).toBeVisible();
   } finally {
     await server.close();
   }
