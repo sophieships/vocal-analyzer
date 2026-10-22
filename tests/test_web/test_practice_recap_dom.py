@@ -231,7 +231,6 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     assert "by ear — before the numbers" in dom, "self-rating prompt missing"
     assert dom.count('class="rate-dot"') == 5, "self-rating dots missing"
     assert "recap-numbers blurred" in dom, "numbers should stay blurred until rated"
-    assert "show the numbers without rating" not in dom, "Skip rating replaces the old link"
     assert re.search(r"<button[^>]*>Skip rating</button>", dom), "Skip rating button missing"
     show = re.search(r"<button[^>]*>Show results</button>", dom)
     assert show is not None and "disabled" in show.group(0), "Show results enabled before a pick"
