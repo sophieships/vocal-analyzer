@@ -338,7 +338,7 @@
     border-radius: 999px;
     background: var(--mint);
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 60%, transparent);
-    animation: ping 1.6s ease-out infinite;
+    animation: live-ring 1.6s ease-out infinite;
   }
   /* A pulsing green dot next to "Stopped." reads as still recording. */
   .dot-live.idle {
@@ -346,7 +346,7 @@
     box-shadow: none;
     animation: none;
   }
-  @keyframes ping {
+  @keyframes live-ring {
     0% {
       box-shadow: 0 0 0 0 color-mix(in srgb, var(--mint) 55%, transparent);
     }
