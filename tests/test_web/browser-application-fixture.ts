@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { IDBFactory } from 'fake-indexeddb';
+import { memoryLocks } from './web-locks-fixture';
+import type { BrowserContext } from '../../web/app/application/browser';
+import { validate } from '../../web/app/application/contracts';
+import { openBrowserStore } from '../../web/app/storage/store';
+import type { BlobRepository } from '../../web/app/storage/blobs';
+import catalog from '../../web/app/application/catalog.json';
+
+export const report = validate('AnalysisReport', {
+  analysis: {audio_info: {duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav'}, pitch: {mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1}, formants: {}, harmonicity: {mean_hnr_db: null}, spectral_tilt: null},
+  timeline: {duration: 1, pitch_contour: [[0, null]], formant_tracks: [], intensity_contour: [], waveform_samples: [], waveform_sample_rate: 4000}, metrics: [],
+});
+export async function setup(locks: LockManager | null = memoryLocks()) {
+  const files = new Map<string, Blob>();
+  const blobs: BlobRepository = {
+    async put(id, blob) {files.set(id, blob);},
+    async get(id) {return files.get(id) ?? Promise.reject(new DOMException('Missing', 'NotFoundError'));},
+    async remove(id) {files.delete(id);},
+    async keys() {return [...files.keys()];},
+  };
+  let now = 1000;
+  const options = {indexedDB: new IDBFactory(), blobs, channel: null, locks, now: () => now};
+  const store = await openBrowserStore(options);
+  const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
+    async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
+    async presentReport(value) {return value;}, cancel() {}, dispose() {},
+    async synthesize() {assert.fail('No sketch was requested.');},
+  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
+  return {context, options, files, advance: (delta: number) => { now += delta; }};
+}

@@ -33,6 +33,10 @@ permissions:
   contents: read
   actions: read
 
+# Skip npm's post-install audit request; ci.yml explains why.
+env:
+  NPM_CONFIG_AUDIT: "false"
+
 jobs:
   package:
     runs-on: ${{ vars.CI_RUNNER }}

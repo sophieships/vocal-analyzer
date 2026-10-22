@@ -34,7 +34,14 @@ from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.dto.synthesis import SketchRequest, SketchView
-from vocal_analyzer.web.preferences import LAYOUT_SURFACES, SCHEMA_VERSION, Preferences
+from vocal_analyzer.web.dto.take_context import TakeContextView
+from vocal_analyzer.web.preferences import (
+    CHANT_LEVEL_MAX,
+    CHANT_LEVEL_MIN,
+    LAYOUT_SURFACES,
+    SCHEMA_VERSION,
+    Preferences,
+)
 from vocal_analyzer.web.ui_catalog import SurfaceCatalog
 
 
@@ -110,6 +117,7 @@ def build_schema() -> dict:
     definitions["AppConfig"]["properties"]["analysis_settings"] = settings
     model("Profiles", ProfilesView)
     model("ExerciseLibrary", ExerciseLibraryView)
+    model("TakeContext", TakeContextView)
     model("PracticeRecordCreate", PracticeRecordCreate)
     model("PracticeRecord", PracticeRecordView)
     model("PracticeRecordList", PracticeRecordList)
@@ -147,6 +155,10 @@ def build_schema() -> dict:
         definitions["Preferences"]["properties"][section]["propertyNames"] = {
             "enum": list(LAYOUT_SURFACES)
         }
+    definitions["SurfaceDisplayPrefs"]["properties"]["chant_level"] |= {
+        "minimum": CHANT_LEVEL_MIN,
+        "maximum": CHANT_LEVEL_MAX,
+    }
     model("PreferencesPatch", PreferencesPatch)
     metric = model("MetricDisplay", MetricDisplay)
     definitions["HeadlineMethodVersions"] = {
@@ -379,6 +391,7 @@ def build_schema() -> dict:
                 "ConfigUpdate",
                 "Profiles",
                 "ExerciseLibrary",
+                "TakeContext",
                 "PracticeRecordCreate",
                 "PracticeRecord",
                 "PracticeRecordList",

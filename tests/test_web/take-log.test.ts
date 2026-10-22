@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { IDBFactory } from 'fake-indexeddb';
+import { openTakeLog } from '../../web/app/storage/takes';
+import { memoryLocks } from './web-locks-fixture';
+import { context } from './take-context-fixture';
+
+test('writer serializes context writes and a full context supersedes a failed write', async t => {
+  const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const update = log.update.bind(log); const writes: number[] = []; let release!: () => void;
+  t.mock.method(log, 'update', async (id, patch) => {
+    writes.push(patch.context!.feedback.excluded_frames);
+    if (writes.length === 1) { await new Promise<void>(resolve => { release = resolve; }); throw new Error('storage failed'); }
+    await update(id, patch);
+  });
+  const first = context(); first.feedback.excluded_frames = 1;
+  const second = context(); second.feedback.excluded_frames = 2;
+  const rejected = assert.rejects(writer.update({context: first}), /storage failed/);
+  const next = writer.update({context: second});
+  await new Promise(setImmediate); assert.deepEqual(writes, [1]); release(); await rejected; await next;
+  assert.equal((await log.read(writer.id)).record!.context!.feedback.excluded_frames, 2);
+  await writer.remove();
+});
+
+test('failed removal retains ownership and retries deletion', async t => {
+  const log = await openTakeLog({indexedDB: new IDBFactory(), locks: memoryLocks()}); t.after(() => log.close());
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  const remove = (log as any).deleteRows.bind(log); let fail = true;
+  t.mock.method(log as any, 'deleteRows', async (id: string) => { if (fail) throw new Error('delete failed'); await remove(id); });
+  await assert.rejects(writer.remove(), /delete failed/);
+  assert.equal((await log.list()).length, 0);
+  await assert.rejects(log.withLock(writer.id, async () => {}), {code: 'TAKE_BUSY'});
+  fail = false; await writer.remove();
+  assert.equal((await log.list(true)).length, 0);
+});
+
+test('a hung context update times out in ten seconds; retry persists and late completion cannot overwrite it', async t => {
+  const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null});
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  writer.append(new ArrayBuffer(48000)); await writer.flush();
+  const update = log.update.bind(log); let release!: () => void, late!: Promise<void>;
+  t.mock.method(log, 'update', (id, patch, signal) => {
+    if (!patch.practice) return update(id, patch, signal);
+    return late = new Promise<void>(resolve => { release = resolve; }).then(() => update(id, patch, signal));
+  });
+  t.after(async () => { release(); await late.catch(() => {}); await writer.close().catch(() => {}); log.close(); });
+  t.mock.timers.enable({apis: ['setTimeout']});
+  let failure = '';
+  void writer.update({practice: {self_rating: 1}}).catch(error => { failure = error.message; });
+  await new Promise(setImmediate); t.mock.timers.tick(10000); await new Promise(setImmediate);
+  assert.match(failure, /10 seconds/);
+  await writer.update({context: context()}); await writer.flush();
+  const lateRejected = assert.rejects(late); release(); await lateRejected;
+  assert.equal((await log.read(writer.id)).record!.practice, undefined);
+  assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
+  await writer.remove();
+});

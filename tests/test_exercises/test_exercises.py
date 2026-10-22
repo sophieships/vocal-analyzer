@@ -10,7 +10,6 @@ from vocal_analyzer.exercises.library import (
     present_exercise_library,
 )
 from vocal_analyzer.exercises.models import (
-    EXERCISE_SCORE_SCHEMA_VERSION,
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseSessionSummary,
@@ -190,7 +189,6 @@ def test_score_exercise_frame_interpolates_targets_and_scores_adherence() -> Non
     assert score.score > 0.95
     assert "target_met" in score.reasons
     assert ExerciseFrameScore.from_dict(score.to_dict()) == score
-    assert score.schema_version == EXERCISE_SCORE_SCHEMA_VERSION == "exercise-score-v2"
 
 
 def test_score_exercise_frame_reports_directional_pitch_misses() -> None:
@@ -339,3 +337,97 @@ def test_target_profile_widens_single_sample_history_after_clamping() -> None:
     assert profile.pitch_low_hz == 676.0
     assert profile.pitch_high_hz == 700.0
     assert profile.pitch_high_hz - profile.pitch_low_hz >= 24.0
+
+
+@pytest.mark.parametrize(("patch", "field"), [
+    ({"sequences": [{"id": "same"}, {"id": "same"}]}, "sequences"),
+    ({"sequences": [{"segments": []}]}, "segments"),
+    ({"scoring_enabled": False,
+      "sequences": [{"segments": [{"id": "a", "advance": "steady"}]}]}, "steady"),
+    ({"duration_s": None,
+      "sequences": [{"segments": [{"id": "a", "advance": "loop"}]}]}, "duration_s"),
+    ({"sequences": [{"segments": [{"id": "a", "syllables": ["ma"]}]}]}, "syllables"),
+    ({"sequences": [{"segments": [{"id": "a", "shows_supplied_text": True}]}]}, "supplied_group"),
+    ({"sequences": [{"supplied_group": "level"}]}, "supplied_group"),
+    ({"sequences": [{"group": "level", "supplied_group": "level"}]}, "supplied_group"),
+    ({"sequences": [{"segments": [{"id": "a"}, {"id": "a"}]}]}, "segment ids"),
+    ({"sequences": [{"segments": [{"id": "a" * 33}]}]}, "segment id"),
+    ({"syllable_points": [{"time_s": 9, "value": 180}]}, "syllable_points"),
+    ({"syllable_points": [{"time_s": 0, "value": 180}],
+      "sequences": [{"segments": [{"id": "a", "syllables": ["ma", "ma"]}]}]}, "syllables"),
+])
+def test_segment_definition_rejects_invalid_contract(patch, field):
+    payload = _by_id("constant-pitch").to_dict()
+    patch = dict(patch)
+    if "sequences" in patch:
+        patch["sequences"] = [
+            {"id": "sequence", "title": "Sequence", "end": "stop", "start": "first",
+             "segments": [{"id": "a"}], **row} for row in patch["sequences"]
+        ]
+    with pytest.raises(ValueError, match=field):
+        ExerciseDefinition.from_dict({**payload, **patch})
+
+
+def test_segment_errors_name_the_sequence_and_segment_position():
+    payload = _by_id("constant-pitch").to_dict()
+    payload["sequences"] = [
+        {"id": "first", "title": "First", "end": "stop", "start": "first",
+         "segments": [{"id": "a"}]},
+        {"id": "second", "title": "Second", "end": "stop", "start": "first",
+         "segments": [{"id": "a"}, {"id": ""}]},
+    ]
+    with pytest.raises(ValueError, match=r"sequences\[1\]\.segments\[1\]: id must be"):
+        ExerciseDefinition.from_dict(payload)
+    payload["sequences"][1]["segments"][1] = {"id": "b", "extra": 1}
+    with pytest.raises(ValueError, match=r"sequences\[1\]\.segments\[1\] has unknown field extra"):
+        ExerciseDefinition.from_dict(payload)
+    payload["sequences"][1]["segments"][1] = {"id": "b"}
+    payload["sequences"][1]["end"] = "never"
+    with pytest.raises(ValueError, match=r"sequences\[1\]: unsupported end"):
+        ExerciseDefinition.from_dict(payload)
+
+
+def test_definition_without_sequences_and_supplied_text_roundtrip():
+    payload = _by_id("constant-pitch").to_dict()
+    del payload["sequences"]
+    assert ExerciseDefinition.from_dict(payload).sequences == ()
+    payload["sequences"] = [
+        {"id": "chant", "title": "Chant", "end": "stop", "start": "first",
+         "supplied_group": "level", "segments": [{"id": "speak", "shows_supplied_text": True}]},
+        {"id": "chant-level-1", "title": "Level 1", "end": "wrap", "start": "daily",
+         "group": "level", "segments": [{"id": "sentence", "text": "Hello"}]},
+    ]
+    parsed = ExerciseDefinition.from_dict(payload)
+    assert parsed.sequences[1].segments[0].text == "Hello"
+    assert parsed.to_dict()["sequences"][0]["supplied_group"] == "level"
+
+
+def test_v2_cents_definition_scores_an_octave_in_cents():
+    exercise = ExerciseDefinition.from_dict({
+        **_by_id("constant-pitch").to_dict(), "tolerance_unit": "cents", "tolerance": 1300,
+    })
+    score = score_exercise_frame(exercise, timestamp_s=0, voiced=True, f0_hz=360)
+    assert score.error == pytest.approx(1200)
+    assert score.error_unit == "cents"
+    assert score.within_target is True
+    assert score.score == pytest.approx(0.53846153846)
+
+
+def test_summary_payloads_reject_invalid_anchor_source():
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    with pytest.raises(ValueError, match="pitch_anchor_source"):
+        ExerciseSessionSummary.from_dict({**summary.to_dict(), "pitch_anchor_source": "bogus"})
+
+
+def test_frame_scores_carry_no_anchor_source():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    assert not hasattr(score, "pitch_anchor_source")
+    assert "pitch_anchor_source" not in score.to_dict()
+
+
+def test_score_payloads_reject_a_non_string_reason():
+    score = score_exercise_frame(_by_id("constant-pitch"), timestamp_s=0, voiced=True, f0_hz=180)
+    summary = ExerciseSessionSummary("constant-pitch", 1, 1, 1.0, 0)
+    for original in (score, summary):
+        with pytest.raises(ValueError, match="reason must be a string"):
+            type(original).from_dict({**original.to_dict(), "reason": 7})

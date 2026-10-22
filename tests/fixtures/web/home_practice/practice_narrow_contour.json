@@ -1,0 +1,157 @@
+{
+  "view": "practice",
+  "fetch": {
+    "exercises": {
+      "schema_version": "exercise-library-v1",
+      "profile": {
+        "history_count": 4,
+        "pitch_anchor_hz": 180,
+        "pitch_low_hz": 168,
+        "pitch_high_hz": 192,
+        "resonance_anchor_hz": 1100
+      },
+      "items": [
+        {
+          "schema_version": "exercise-definition-v2",
+          "tolerance_unit": "hz",
+          "sequences": [],
+          "syllable_points": [],
+          "id": "pitch-stair",
+          "title": "Pitch Stair",
+          "kind": "pitch_stair",
+          "metric": "pitch_hz",
+          "stage_kind": "drill",
+          "duration_s": 10,
+          "tolerance": 16,
+          "targets": [
+            {
+              "time_s": 0,
+              "value": 168
+            },
+            {
+              "time_s": 2.5,
+              "value": 180
+            },
+            {
+              "time_s": 5,
+              "value": 192
+            },
+            {
+              "time_s": 7.5,
+              "value": 180
+            },
+            {
+              "time_s": 10,
+              "value": 168
+            }
+          ],
+          "summary": "Step between low, middle, and high targets.",
+          "cue": "Step up and down like walking a few stairs.",
+          "separation_policy": "unscored-narrow-span"
+        }
+      ],
+      "session_plan": {
+        "schema_version": "session-plan-v1",
+        "plan_id": "guided-x",
+        "title": "Bright & steady",
+        "rationale": "leans brighter",
+        "stages": [
+          {
+            "exercise_id": "pitch-stair",
+            "stage_kind": "drill",
+            "title": "Drill",
+            "duration_s": 180
+          }
+        ]
+      }
+    }
+  },
+  "practice": {
+    "exercise": "pitch-stair",
+    "target": {
+      "low": 165,
+      "high": 255
+    },
+    "packets": [
+      {
+        "frame": {
+          "voiced": true,
+          "f0_hz": 180,
+          "duration_s": 0.5,
+          "rms_dbfs": -18
+        },
+        "exercise": {
+          "schema_version": "exercise-score-v3",
+          "exercise_id": "pitch-stair",
+          "timestamp_s": 0.0,
+          "metric": "pitch_hz",
+          "target_value": 168,
+          "observed_value": 180,
+          "error": null,
+          "error_unit": "hz",
+          "reason": "steps too close to score",
+          "within_target": false,
+          "score": 0,
+          "reasons": [
+            "live_preview"
+          ]
+        }
+      },
+      {
+        "frame": {
+          "voiced": true,
+          "f0_hz": 180,
+          "duration_s": 0.5,
+          "rms_dbfs": -18
+        },
+        "exercise": {
+          "schema_version": "exercise-score-v3",
+          "exercise_id": "pitch-stair",
+          "timestamp_s": 2.5,
+          "metric": "pitch_hz",
+          "target_value": 180,
+          "observed_value": 180,
+          "error": null,
+          "error_unit": "hz",
+          "reason": "steps too close to score",
+          "within_target": false,
+          "score": 0,
+          "reasons": [
+            "live_preview"
+          ]
+        }
+      },
+      {
+        "frame": {
+          "voiced": true,
+          "f0_hz": 180,
+          "duration_s": 0.5,
+          "rms_dbfs": -18
+        },
+        "exercise": {
+          "schema_version": "exercise-score-v3",
+          "exercise_id": "pitch-stair",
+          "timestamp_s": 5.0,
+          "metric": "pitch_hz",
+          "target_value": 192,
+          "observed_value": 180,
+          "error": null,
+          "error_unit": "hz",
+          "reason": "steps too close to score",
+          "within_target": false,
+          "score": 0,
+          "reasons": [
+            "live_preview"
+          ]
+        }
+      }
+    ],
+    "finish": true,
+    "durationSeconds": 3,
+    "expectedSummary": {
+      "exerciseId": "pitch-stair",
+      "exerciseAdherence": null,
+      "exerciseReason": "steps too close to score"
+    }
+  }
+}

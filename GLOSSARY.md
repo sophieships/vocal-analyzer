@@ -1,0 +1,68 @@
+# Vocal Analyzer practice
+
+How the app names the things a learner practises against and the records a take leaves behind. Use these terms in code, interface copy and documentation.
+
+## Language
+
+**Goal band**:
+The learner's effective pitch or resonance band from the goal profile and overrides, e.g. 165–255 Hz.
+_Avoid_: target, reference profile
+
+**Exercise target**:
+The instantaneous value a drill scores against, e.g. 180 Hz, or a contour of targets over time.
+_Avoid_: goal
+
+**Tolerance**:
+The exercise's accepted deviation from its target, in cents (`tolerance_unit`), e.g. ±95 cents.
+_Avoid_: near margin
+
+**Exercise window**:
+Target ± tolerance, e.g. about 170–190 Hz.
+_Avoid_: band
+
+**Near margin**:
+The display-only extension of a goal band's edge (R2: 1 ST pitch, 0.5 ST resonance, 2× tolerance floor).
+_Avoid_: tolerance
+
+**Anchor**:
+The pitch an exercise target derives from, with a source: default (180 Hz), recording-derived (history median), saved (practice override), assessment.
+_Avoid_: recent median
+
+**Live snapshot reference**:
+A pinned resonance value from the current live estimator with its vowel, chain step and pitch context; neutral, unscored.
+_Avoid_: goal, target
+
+**Supplied text**:
+The sentence, line, passage or chain step shown to the learner, with a content ID from its corpus (practice corpus or assessment stimulus).
+_Avoid_: prompt, phrase (except `phrase_text`, kept for compatibility)
+
+**Segment**:
+One unit of supplied text with its own feedback visibility and advance rule.
+_Avoid_: step, line, stage, sentence (in code)
+
+**Sequence**:
+An ordered list of segments with an end rule and a start rule.
+_Avoid_: set, chain, passage, level (in code)
+
+**Feedback exposure**:
+Which of Guide, Glance or Blind the learner saw, per capture-clock interval.
+_Avoid_: mode (when recorded)
+
+**Take context**:
+Everything frozen at Start that identifies what a score means.
+_Avoid_: metadata
+
+**Score method**:
+`score_version`, `error_unit`, tolerance and unit, contour version and the F20 separation policy.
+_Avoid_: scoring
+
+## Interface copy
+
+"Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference". Docs and tour use the same strings.
+
+## Comparison identity
+
+Comparison identity uses the effective goal bands and directions, independent of
+units, theme and chant level. Its fingerprint rounds Hz half away from zero to
+one decimal place. Definition digests use sorted JSON keys and the same precision
+for all numbers (including integer-valued numbers), with no whitespace.

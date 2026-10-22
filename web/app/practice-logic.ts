@@ -3,7 +3,7 @@ export type FeedbackState = 'in' | 'near' | 'out';
 export interface Point { x: number; y: number }
 export interface TargetPoint { time_s?: number; value: number }
 export interface Exercise { targets: TargetPoint[]; tolerance: number; scoring_enabled?: boolean }
-export interface Score { metric?: string; observed_value?: number | null; within_target?: boolean | null; error?: number | null; timestamp_s?: number }
+export interface Score { metric?: string; observed_value?: number | null; within_target?: boolean | null; error?: number | null; timestamp_s?: number; reason?: string | null }
 export interface ScoreTally { scored: number; within: number; errorSum?: number; errorCount?: number }
 export interface SessionTallies { target: Band | null; inTargetS: number; pitchScoredS: number }
 export interface SessionCell { label: string; timeS?: number | null; pct?: number | null }
@@ -208,7 +208,7 @@ export function exerciseBand(exercise?: Exercise | null) {
     high: Math.max.apply(null, values) + exercise.tolerance };
 }
 export function accumulateExerciseScore(tally: ScoreTally, score: Score | null | undefined, gatedVoiced: boolean) {
-  if (!score || (score.metric === "pitch_hz" && !gatedVoiced) ||
+  if (!score || (score.metric === "pitch_hz" && !gatedVoiced) || score.reason ||
       !Number.isFinite(score.observed_value) || typeof score.within_target !== "boolean") return false;
   tally.scored += 1;
   if (score.within_target) tally.within += 1;

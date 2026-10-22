@@ -1,3 +1,4 @@
+import { invalidPracticeDetails, practiceRecord } from './practice-record-fixture';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -380,4 +381,58 @@ test('a preferences read that answers after a patch does not replace the patch E
   await tab.patchPreferences({ display: { default_timeline_zoom: 'full' } });
 
   assert.deepEqual(preconditions, ['"v1"', '"v2"']);
+});
+
+for (const {name, fields} of invalidPracticeDetails) test(`practice contract rejects ${name}`, () => {
+  assert.throws(() => validate('PracticeRecordCreate', {duration_seconds: 5, ...fields}), ApplicationError);
+  assert.throws(() => validate('PracticeRecord', {...practiceRecord('invalid'), ...fields}), ApplicationError);
+});
+for (const level of [true, '3', 0, 5]) test(`chant level rejects ${JSON.stringify(level)}`, () => {
+  assert.throws(() => validate('PreferencesPatch', {surface_display: {practice: {chant_level: level}}}), ApplicationError);
+  assert.throws(() => validate('Preferences', {schema_version: 2, surface_display: {practice: {chant_level: level}}}), ApplicationError);
+});
+
+test('realtime contracts reject the malformed segments the Python worker rejects', () => {
+  const exercise = defaults.exercises.feminine_reference.items[0];
+  const config = { schema_version: 'realtime-config-v1', sample_rate_hz: 16000, channel_count: 1 };
+  const sequence = { id: 'sequence', title: 'Sequence', end: 'stop', start: 'first', segments: [{ id: 'a' }] };
+  const withSequence = (patch: object) => ({ ...config, exercise: { ...exercise, sequences: [{ ...sequence, ...patch }] } });
+  assert.doesNotThrow(() => validate('RealtimeConfig', withSequence({})));
+  assert.doesNotThrow(() => validate('RealtimeStart', withSequence({})));
+  for (const patch of [
+    { segments: [] },
+    { segments: [{ id: 'a', extra: 1 }] },
+    { segments: [{ id: 'a'.repeat(33) }] },
+    { segments: [{ id: '' }] },
+    { extra: 1 },
+    { id: '' },
+  ]) {
+    assert.throws(() => validate('RealtimeConfig', withSequence(patch)), ApplicationError);
+    assert.throws(() => validate('RealtimeStart', withSequence(patch)), ApplicationError);
+  }
+});
+
+test('v1 exercise definitions fail each browser boundary before dispatch', () => {
+  const library = structuredClone(defaults.exercises.feminine_reference);
+  assert.doesNotThrow(() => validate('ExerciseLibrary', library));
+  library.items[0].schema_version = 'exercise-definition-v1' as never;
+  assert.throws(() => validate('ExerciseLibrary', library), ApplicationError);
+  for (const name of ['RealtimeStart', 'RealtimeConfig'] as const) {
+    const config = {schema_version: 'realtime-config-v1', sample_rate_hz: 48000,
+      exercise: library.items[0]};
+    assert.doesNotThrow(() => validate(name, {...config, exercise: {...config.exercise,
+      schema_version: 'exercise-definition-v2'}}));
+    assert.throws(() => validate(name, config), ApplicationError);
+  }
+});
+
+test('native analysis availability accepts completed jobs, reports absence, and propagates read failures', async () => {
+  for (const status of [200, 404, 503]) {
+    const app = createHttpApplication(environment(async () => Response.json(
+      status === 200 ? {id: 'completed', status: 'done'} : {code: 'read_failed', message: 'unavailable'}, {status},
+    )));
+    if (status === 503) await assert.rejects(app.hasAnalysis('completed'), {status: 503});
+    else if (status === 200) assert.equal(await app.hasAnalysis('completed'), true);
+    else assert.equal(await app.hasAnalysis('completed'), false);
+  }
 });

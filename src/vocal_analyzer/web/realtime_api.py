@@ -19,11 +19,7 @@ from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 
 from vocal_analyzer.engine.audio import AudioTooShortError, UnusableAudioError
-from vocal_analyzer.realtime.models import (
-    REALTIME_CONFIG_SCHEMA,
-    REALTIME_PACKET_BATCH_TYPE,
-    RealtimeConfig,
-)
+from vocal_analyzer.realtime.models import REALTIME_PACKET_BATCH_TYPE
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.realtime.transport import decode_pcm_frame
 from vocal_analyzer.web import analysis_runtime
@@ -43,6 +39,12 @@ from vocal_analyzer.web.realtime_sessions import (
     RealtimeSessionDurationExceededError,
     RealtimeSessionManager,
 )
+from vocal_analyzer.web.realtime_start import (
+    config_from_start_message,
+    finalize_intent_from_start_message,
+    record_id_from_start_message,
+    settings_from_start_message,
+)
 from vocal_analyzer.web.security import is_same_origin_websocket, websocket_secret_matches
 
 realtime_router = APIRouter()
@@ -55,24 +57,6 @@ CODE_REALTIME_AUDIO_INVALID = "realtime_audio_invalid"
 CODE_REALTIME_SESSION_LIMIT = "realtime_session_limit"
 CODE_REALTIME_TIMEOUT = "realtime_timeout"
 
-_FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
-    {
-        "profile",
-        "goal_profile",
-        "pitch_floor",
-        "pitch_ceiling",
-        "formant_mode",
-        "adaptive_pitch",
-        "optimize_formant_ceiling",
-        "model",
-        "backend",
-        "sibilant_method",
-        "alignment_backend",
-        "alignment_language",
-        "speaker_similarity_method",
-        "speaker_reference",
-    }
-)
 _CONTROL_TYPES: Final[frozenset[str]] = frozenset({"start", "stop", "discard"})
 _FINAL_FILENAME: Final[str] = "realtime-session.wav"
 REALTIME_START_TIMEOUT_S: Final[float] = DEFAULT_IDLE_TIMEOUT_S
@@ -92,6 +76,7 @@ class _RealtimeConnection:
     # disk, analysis deferred to the Save decision) instead of submitting.
     hold_final_audio: bool = False
     final_label: str | None = None
+    record_id: str | None = None
 
 
 class _RealtimeReceiveTimeoutError(RuntimeError):
@@ -391,8 +376,9 @@ async def _handle_text_message(
             )
             return True, connection
         try:
-            config = _config_from_start_message(payload)
-            settings = _settings_from_start_message(payload)
+            config = config_from_start_message(payload)
+            settings = settings_from_start_message(payload)
+            record_id = record_id_from_start_message(payload)
             recorder = PcmRecorder(
                 sample_rate_hz=config.sample_rate_hz,
                 channel_count=config.channel_count,
@@ -402,7 +388,7 @@ async def _handle_text_message(
             except Exception:
                 recorder.discard()
                 raise
-            hold, final_label = _finalize_intent_from_start_message(payload)
+            hold, final_label = finalize_intent_from_start_message(payload)
             connection = _RealtimeConnection(
                 session=session,
                 recorder=recorder,
@@ -410,6 +396,7 @@ async def _handle_text_message(
                 settings=settings,
                 hold_final_audio=hold,
                 final_label=final_label,
+                record_id=record_id,
             )
         except ValidationError as exc:
             await _send_control_error_and_close(
@@ -490,89 +477,13 @@ async def _handle_text_message(
     return True, connection
 
 
-def _finalize_intent_from_start_message(
-    payload: Mapping[str, Any],
-) -> tuple[bool, str | None]:
-    """Parse the optional ``finalize`` block of a start message.
-
-    ``{"finalize": {"mode": "hold", "label": "Pitch glide"}}`` asks every
-    finalize path to create a held job named for the session. Anything other
-    than ``mode: "hold"`` (including the block being absent or malformed)
-    keeps the default submit-on-stop behaviour.
-    """
-    raw = payload.get("finalize")
-    if not isinstance(raw, Mapping) or raw.get("mode") != "hold":
-        return False, None
-    label = raw.get("label")
-    if not isinstance(label, str):
-        return True, None
-    label = label.strip()[:120]
-    return True, label or None
-
-
-def _config_from_start_message(payload: Mapping[str, Any]) -> RealtimeConfig:
-    raw_config = payload.get("config")
-    if raw_config is None:
-        raw_config = {
-            key: value
-            for key, value in payload.items()
-            if key != "type" and key not in _FINAL_ANALYSIS_KEYS
-        }
-    if not isinstance(raw_config, Mapping):
-        raise ValueError("config must be an object")
-    config_payload = {
-        key: value for key, value in raw_config.items() if key not in _FINAL_ANALYSIS_KEYS
-    }
-    config_payload.setdefault("schema_version", REALTIME_CONFIG_SCHEMA)
-    return RealtimeConfig.from_dict(config_payload)
-
-
-def _settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings:
-    raw_config = payload.get("config")
-    sources = [payload]
-    if isinstance(raw_config, Mapping):
-        sources.insert(0, raw_config)
-    settings_payload: dict[str, Any] = {}
-    for source in sources:
-        _copy_if_present(source, settings_payload, "profile", "goal_profile")
-        _copy_if_present(source, settings_payload, "goal_profile", "goal_profile")
-        _copy_if_present(source, settings_payload, "pitch_floor_hz", "pitch_floor")
-        _copy_if_present(source, settings_payload, "pitch_ceiling_hz", "pitch_ceiling")
-        for key in (
-            "pitch_floor",
-            "pitch_ceiling",
-            "formant_mode",
-            "adaptive_pitch",
-            "optimize_formant_ceiling",
-            "model",
-            "backend",
-            "goal_profile",
-            "sibilant_method",
-            "alignment_backend",
-            "alignment_language",
-            "speaker_similarity_method",
-            "speaker_reference",
-        ):
-            _copy_if_present(source, settings_payload, key, key)
-    return AnalysisSettings(**settings_payload)
-
-
-def _copy_if_present(
-    source: Mapping[str, Any],
-    destination: dict[str, Any],
-    source_key: str,
-    destination_key: str,
-) -> None:
-    if source_key in source:
-        destination[destination_key] = source[source_key]
-
-
 def _finalize_and_submit(
     recorder: PcmRecorder,
     settings: AnalysisSettings,
     *,
     hold: bool = False,
     label: str | None = None,
+    record_id: str | None = None,
 ) -> str:
     wav_path = recorder.finalize_wav()
     return analysis_runtime.submit_analysis_job_from_audio(
@@ -582,6 +493,7 @@ def _finalize_and_submit(
         move_audio=True,
         hold=hold,
         label=label,
+        record_id=record_id,
     )
 
 
@@ -631,6 +543,7 @@ async def _finalize_and_send_stop(
             connection.settings,
             hold=connection.hold_final_audio,
             label=connection.final_label,
+            record_id=connection.record_id,
         )
         connection.final_audio_submitted = True
     except (AudioTooShortError, UnusableAudioError) as exc:

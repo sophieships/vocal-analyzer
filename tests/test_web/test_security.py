@@ -20,7 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.security import (
     AUTH_HEADER,
@@ -267,7 +267,7 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     upload_dir = tmp_path / "uploads"
     upload_dir.mkdir()
     store = JobStore(tmp_path / "jobstore")
-    monkeypatch.setattr(analysis_runtime, "_upload_dir", upload_dir)
+    monkeypatch.setattr(uploads, "upload_dir", upload_dir)
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
     monkeypatch.setattr(
         analysis_runtime,

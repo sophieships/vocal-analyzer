@@ -37,7 +37,7 @@ from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
 )
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import uploads
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.errors import (
@@ -103,19 +103,19 @@ async def create_reference(
     require_audio_suffix(filename)
     # A directory per upload lets the saved file keep the user's filename, so
     # loader errors name the file the user picked.
-    upload_dir = Path(tempfile.mkdtemp(dir=analysis_runtime._upload_dir))
+    upload_dir = Path(tempfile.mkdtemp(dir=uploads.upload_dir))
     audio_path = upload_dir / filename
     try:
         return await _enroll_upload(file, audio_path, normalized_name)
     finally:
-        analysis_runtime._safe_unlink(audio_path)
+        uploads.safe_unlink(audio_path)
         with suppress(OSError):
             upload_dir.rmdir()
 
 
 async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> ReferenceView:
     try:
-        upload_too_large = await analysis_runtime._save_bounded_upload(file, audio_path)
+        upload_too_large = await uploads.save_bounded_upload(file, audio_path)
     except OSError as exc:
         logger.exception("Failed to save uploaded reference audio.")
         raise RaisedApiError(

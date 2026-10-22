@@ -118,3 +118,57 @@ def test_exercises_from_analysis_sections_match_full_reports(
     projected = [{"analysis": report["analysis"]} for report in reports]
     assert json.loads(entry.exercises_json(_exercises_request(projected))) == full
     assert full != json.loads(entry.exercises_json(_exercises_request([])))
+
+
+@pytest.mark.parametrize("case", json.loads(
+    (REPO_ROOT / "tests/fixtures/web/goal_fingerprint_cases.json").read_text()
+), ids=lambda case: case["name"])
+def test_effective_goal_fingerprint(case):
+    from vocal_analyzer.models.profiles import effective_goal_fingerprint
+
+    if "error" in case:
+        with pytest.raises(ValueError, match=case["error"]):
+            effective_goal_fingerprint(*case["args"])
+    else:
+        assert effective_goal_fingerprint(*case["args"]) == case["expected"]
+
+
+def test_fingerprint_rejects_an_integer_too_large_for_a_double():
+    from vocal_analyzer.models.profiles import effective_goal_fingerprint
+
+    with pytest.raises(ValueError, match="finite"):
+        effective_goal_fingerprint("feminine_reference", 10**400, 255, 1100, 1300, "up", "up", 1)
+
+
+def test_canonical_definition_formats_numbers_like_javascript():
+    from vocal_analyzer.models.profiles import canonical_definition, definition_digest
+
+    payload = {"b": 1e21, "g": [True, None, "x"], "a": 0.25, "c": 8.0, "d": -0.0, "e": 1e-7,
+               "f": 1000000000000000128, "😀": 1, "\ufffd": 2}
+    assert canonical_definition(payload) == (
+        '{"a":0.25,"b":1e+21,"c":8,"d":0,"e":1e-7,"f":1000000000000000100,'
+        '"g":[true,null,"x"],"\ufffd":2,"😀":1}'
+    )
+    assert definition_digest({"time_s": 0.21}) != definition_digest({"time_s": 0.24})
+    assert definition_digest({"time_s": 8}) == definition_digest({"time_s": 8.0})
+    with pytest.raises(ValueError, match="finite"):
+        definition_digest({"value": float("inf")})
+
+
+@pytest.mark.requires_node
+def test_definition_digest_matches_typescript_on_a_served_definition():
+    from vocal_analyzer.exercises.models import ExerciseDefinition
+    from vocal_analyzer.models.profiles import definition_digest
+
+    payload = json.loads((REPO_ROOT / "tests/fixtures/web/digest_definition.json").read_text())
+    served = ExerciseDefinition.from_dict(payload).to_dict()
+    # The digest covers the served definition without its derived separation policy.
+    assert served.pop("separation_policy") is None
+    assert served == payload
+    result = subprocess.run([
+        "node_modules/.bin/tsx", "--eval",
+        "import {definitionDigest} from './web/app/application/targets.ts';"
+        "import definition from './tests/fixtures/web/digest_definition.json';"
+        "definitionDigest(definition).then(console.log);",
+    ], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
+    assert definition_digest(payload) == result.stdout.strip() == "022bc25f298329b5"

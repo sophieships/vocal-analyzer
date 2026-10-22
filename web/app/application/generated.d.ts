@@ -238,18 +238,42 @@ export type Kind =
   | "phrase_read"
   | "carryover_prompt";
 export type Metric = "pitch_hz" | "formant_dispersion_hz";
-export type SchemaVersion = string;
+export type SchemaVersion = "exercise-definition-v2";
 export type ScoringEnabled = boolean;
+export type SeparationPolicy = ("scored" | "unscored-narrow-span") | null;
+export type Description = string;
+export type End4 = "wrap" | "stop" | "finish";
+export type Group = string | null;
+export type Id1 = string;
+/**
+ * @minItems 1
+ */
+export type Segments1 = [SegmentView, ...SegmentView[]];
+export type Advance = "manual" | "steady" | "loop" | "take";
+export type Feedback = "default" | "shown" | "hidden";
+export type Id2 = string;
+export type Instruction = string | null;
+export type ShowsSuppliedText = boolean;
+export type Syllables = string[];
+export type Text2 = string | null;
+export type Title = string | null;
+export type Start4 = "first" | "daily";
+export type SuppliedGroup = string | null;
+export type Title1 = string;
+export type Sequences = SegmentSequenceView[];
 export type StageKind = "warmup" | "drill" | "phrase" | "carryover";
 export type Summary = string;
 export type TimeS = number;
 export type Value1 = number;
+export type SyllablePoints = ExerciseTargetPointView[];
 export type Targets = ExerciseTargetPointView[];
-export type Title = string;
+export type Title2 = string;
 export type Tolerance = number;
+export type ToleranceUnit = "cents" | "hz";
 export type Items = ExerciseDefinitionView[];
 export type HistoryCount = number;
 export type PitchAnchorHz = number;
+export type PitchAnchorSource = "default" | "history" | "saved" | "assessment";
 export type PitchHighHz = number;
 export type PitchLowHz = number;
 export type ResonanceAnchorHz = number;
@@ -260,21 +284,88 @@ export type SchemaVersion2 = string;
 export type DurationS1 = number;
 export type ExerciseId = string;
 export type StageKind1 = "warmup" | "drill" | "phrase" | "carryover";
-export type Title1 = string;
+export type Title3 = string;
 export type Stages = SessionStageView[];
-export type Title2 = string;
+export type Title4 = string;
+export type PracticeRecordView = (
+  | {
+      chain_index: number;
+      chain_step: number;
+      chain_vowel: string;
+    }
+  | {
+      chain_index?: null;
+      chain_step?: null;
+      chain_vowel?: null;
+    }
+) &
+  PracticeRecord;
+export type ChainIndex = number | null;
+export type ChainStep = number | null;
+export type ChainVowel = string | null;
+export type AssessmentId = string | null;
+export type ContextVersion = "take-context-v1";
+export type DefinitionDigest = string;
+export type Id3 = string;
+export type SchemaVersion3 = string;
+export type ExcludedFrames = number;
+export type EndS = number | null;
+export type Mode = "guide" | "glance" | "blind";
+export type SegmentId = string;
+export type SequenceId = string;
+export type StartS = number;
+export type Intervals = FeedbackInterval[];
+export type SavedMode = "guide" | "glance" | "blind";
+export type RecordId = string;
+export type ContourVersion = string;
+export type ErrorUnit = "cents" | "hz";
+export type ScoreVersion = string;
+export type SeparationPolicy1 = ("scored" | "unscored-narrow-span") | null;
+export type Tolerance1 = number;
+export type ToleranceUnit1 = "cents" | "hz";
+export type SequenceOutcome = ("complete" | "incomplete") | null;
+export type SnapshotSourceRecordId = string | null;
+export type StartedAt = string;
+export type ChainIndex1 = number | null;
+export type ChainStep1 = number | null;
+export type ChainVowel1 = string | null;
+export type SequenceId1 = string | null;
+export type StartSegmentId = string | null;
+export type TextIds = string[] | null;
+export type AnchorHz = number | null;
+export type AnchorSource = ("default" | "history" | "saved" | "assessment") | null;
+export type AnchorSourceRecordId = string | null;
+export type GoalDirection = ("up" | "down" | "center") | null;
+export type GoalFingerprint = string | null;
+export type GoalHighHz = number | null;
+export type GoalLowHz = number | null;
 export type DispersionEstimator = string | null;
 export type DurationSeconds1 = number;
+export type ErrorUnit1 = ("cents" | "hz") | null;
 export type Exercise = string | null;
 export type ExerciseAdherence = number | null;
 export type ExerciseId1 = string | null;
 export type FeedbackMode = string | null;
-export type Id1 = string;
+export type Id4 = string;
 export type MedianDispersionHz = number | null;
+export type MedianOffset = number | null;
 export type MedianPitchHz = number | null;
+export type OffsetIqr = number | null;
 export type PercentInTarget = number | null;
+export type PhraseText = string | null;
 export type PlanId1 = string | null;
 export type RetentionDroppedCount = number;
+export type ScoredSeconds = number | null;
+export type SegmentScores = SegmentScoreView[] | null;
+export type Eligible = boolean;
+export type ErrorUnit2 = "cents" | "hz";
+export type GoalDwellS = number | null;
+export type MedianOffset1 = number | null;
+export type OffsetIqr1 = number | null;
+export type PercentWithin = number | null;
+export type Reason1 = string | null;
+export type ScoredSeconds1 = number;
+export type SegmentId1 = string;
 export type SelfRating = number | null;
 export type SessionId = string | null;
 export type StageKind2 = string | null;
@@ -287,7 +378,20 @@ export type Timestamp1 = string;
  * The server stamps the timestamp; the client supplies the small summary it
  * computed from the live session.
  */
-export type PracticeRecordCreate = PracticeRecordCreate1 & PracticeRecordCreate2;
+export type PracticeRecordCreate = (
+  | {
+      chain_index: number;
+      chain_step: number;
+      chain_vowel: string;
+    }
+  | {
+      chain_index?: null;
+      chain_step?: null;
+      chain_vowel?: null;
+    }
+) &
+  PracticeRecordCreate1 &
+  PracticeRecordCreate2;
 export type PracticeRecordCreate1 =
   | {
       percent_in_target: number;
@@ -299,33 +403,64 @@ export type PracticeRecordCreate1 =
       target_high?: null;
       target_low?: null;
     };
+export type ChainIndex2 = number | null;
+export type ChainStep2 = number | null;
+export type ChainVowel2 = string | null;
 export type DurationSeconds2 = number;
+export type ErrorUnit3 = ("cents" | "hz") | null;
 export type Exercise1 = string | null;
 export type ExerciseAdherence1 = number | null;
 export type ExerciseId2 = string | null;
 export type FeedbackMode1 = string | null;
 export type MedianDispersionHz1 = number | null;
+export type MedianOffset2 = number | null;
 export type MedianPitchHz1 = number | null;
+export type OffsetIqr2 = number | null;
 export type PercentInTarget1 = number | null;
+export type PhraseText1 = string | null;
 export type PlanId2 = string | null;
-export type RecordId = string | null;
+export type RecordId1 = string | null;
+export type ScoredSeconds2 = number | null;
+export type SegmentScores1 = SegmentScoreView[] | null;
 export type SelfRating1 = number | null;
 export type SessionId1 = string | null;
 export type StageKind3 = string | null;
 export type TargetHigh1 = number | null;
 export type TargetLow1 = number | null;
+export type PracticeRecordView1 = (
+  | {
+      chain_index: number;
+      chain_step: number;
+      chain_vowel: string;
+    }
+  | {
+      chain_index?: null;
+      chain_step?: null;
+      chain_vowel?: null;
+    }
+) &
+  PracticeRecordView2;
+export type ChainIndex3 = number | null;
+export type ChainStep3 = number | null;
+export type ChainVowel3 = string | null;
 export type DispersionEstimator1 = string | null;
 export type DurationSeconds3 = number;
+export type ErrorUnit4 = ("cents" | "hz") | null;
 export type Exercise2 = string | null;
 export type ExerciseAdherence2 = number | null;
 export type ExerciseId3 = string | null;
 export type FeedbackMode2 = string | null;
-export type Id2 = string;
+export type Id5 = string;
 export type MedianDispersionHz2 = number | null;
+export type MedianOffset3 = number | null;
 export type MedianPitchHz2 = number | null;
+export type OffsetIqr3 = number | null;
 export type PercentInTarget2 = number | null;
+export type PhraseText2 = string | null;
 export type PlanId3 = string | null;
 export type RetentionDroppedCount1 = number;
+export type ScoredSeconds3 = number | null;
+export type SegmentScores2 = SegmentScoreView[] | null;
 export type SelfRating2 = number | null;
 export type SessionId2 = string | null;
 export type StageKind4 = string | null;
@@ -336,35 +471,41 @@ export type Items1 = PracticeRecordView1[];
 export type DefaultTimelineZoom = "phrase" | "full";
 export type ResonanceUnit = "dispersion_hz" | "vtl_cm";
 export type Fields = string[];
-export type Id3 = string;
+export type Id6 = string;
 export type Type1 = string;
+export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
 export type GenderCoding = "inherit" | "on" | "off";
+export type TourSeen = boolean;
 export type Anchor = number | null;
 export type High = number | null;
 export type Low = number | null;
+export type StepContext = string | null;
 export type DefaultTimelineZoom1 = "phrase" | "full";
 export type ResonanceUnit1 = "dispersion_hz" | "vtl_cm";
 export type Layout1 = {
   [k: string]: LayoutBlockDTO[];
 } | null;
 export type Fields1 = string[];
-export type Id4 = string;
+export type Id7 = string;
 export type Type2 = string;
 export type SurfaceDisplay1 = {
   [k: string]: SurfaceDisplayDTO | null;
 } | null;
+export type ChantLevel1 = number;
 export type FeedbackMode4 = "guide" | "glance" | "blind";
 export type GenderCoding1 = "inherit" | "on" | "off";
+export type TourSeen1 = boolean;
 export type TargetOverrides1 = {
   [k: string]: TargetOverrideDTO | null;
 } | null;
 export type Anchor1 = number | null;
 export type High1 = number | null;
 export type Low1 = number | null;
+export type StepContext1 = string | null;
 export type DefaultProfile = string;
 export type ClassifyMetrics = string[];
-export type Description = string;
+export type Description1 = string;
 export type DisplayName = string;
 export type Key1 = string;
 export type High2 = number;
@@ -374,7 +515,7 @@ export type ChannelCount = number;
 export type EnabledMetrics = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
 export type Cue1 = string;
 export type DurationS2 = number;
-export type Id5 = string;
+export type Id8 = string;
 export type Kind1 =
   | "constant_pitch"
   | "pitch_glide"
@@ -386,15 +527,37 @@ export type Kind1 =
   | "phrase_read"
   | "carryover_prompt";
 export type Metric1 = "pitch_hz" | "formant_dispersion_hz";
-export type SchemaVersion3 = string;
+export type SchemaVersion4 = "exercise-definition-v2";
 export type ScoringEnabled1 = boolean;
+export type Description2 = string;
+export type End5 = "wrap" | "stop" | "finish";
+export type Group1 = string | null;
+export type Id9 = string;
+/**
+ * @minItems 1
+ */
+export type Segments2 = [Segment, ...Segment[]];
+export type Advance1 = "manual" | "steady" | "loop" | "take";
+export type Feedback1 = "default" | "shown" | "hidden";
+export type Id10 = string;
+export type Instruction1 = string | null;
+export type ShowsSuppliedText1 = boolean;
+export type Syllables1 = string[];
+export type Text3 = string | null;
+export type Title5 = string | null;
+export type Start5 = "first" | "daily";
+export type SuppliedGroup1 = string | null;
+export type Title6 = string;
+export type Sequences1 = SegmentSequence[];
 export type StageKind5 = "warmup" | "drill" | "phrase" | "carryover";
 export type Summary1 = string;
 export type TimeS1 = number;
 export type Value2 = number;
+export type SyllablePoints1 = ExerciseTargetPoint[];
 export type Targets1 = ExerciseTargetPoint[];
-export type Title3 = string;
-export type Tolerance1 = number;
+export type Title7 = string;
+export type Tolerance2 = number;
+export type ToleranceUnit2 = "cents" | "hz";
 export type MinLevelDbfs = number;
 export type PacketDurationS = number;
 export type PitchCeilingHz = number;
@@ -402,9 +565,11 @@ export type PitchFloorHz = number;
 export type RollingWindowS = number;
 export type SampleRateHz = number;
 export type Error = number | null;
+export type ErrorUnit5 = "cents" | "hz";
 export type ExerciseId4 = string;
 export type Metric2 = "pitch_hz" | "formant_dispersion_hz";
 export type ObservedValue = number | null;
+export type Reason2 = string | null;
 export type Reasons1 = (
   | "target_met"
   | "below_target"
@@ -416,7 +581,7 @@ export type Reasons1 = (
   | "experimental_resonance"
   | "uncalibrated_estimator"
 )[];
-export type SchemaVersion4 = string;
+export type SchemaVersion5 = string;
 export type Score1 = number;
 export type TargetValue = number;
 export type TimestampS = number;
@@ -585,7 +750,7 @@ export type Points = SimilarityTrajectoryPointView[];
 export type CreatedAt2 = string;
 export type EmbeddingModelName3 = string;
 export type EmbeddingModelVersion3 = string;
-export type Id6 = string;
+export type Id11 = string;
 export type Kind2 = "earliest_session" | "speaker_reference";
 export type Label5 = string;
 export type UnavailableSessionCount = number;
@@ -615,6 +780,12 @@ export type Provenance = string[];
 export type TiltDb = number;
 export type Vowel1 = string | null;
 export type WavBase64 = string;
+export type AssessmentId1 = string | null;
+export type ContextVersion1 = "take-context-v1";
+export type RecordId2 = string;
+export type SequenceOutcome1 = ("complete" | "incomplete") | null;
+export type SnapshotSourceRecordId1 = string | null;
+export type StartedAt1 = string;
 export type WorkerEvent =
   | {
       capabilities: string[];
@@ -1316,6 +1487,7 @@ export interface ApplicationContracts {
   SimilarityTrajectory?: SimilarityTrajectoryView;
   SketchRequest?: SketchRequest;
   SketchView?: SketchView;
+  TakeContext?: TakeContextView1;
   Targets?: Targets2;
   WorkerEvent?: WorkerEvent;
   WorkerRequest?: WorkerRequest;
@@ -1903,11 +2075,35 @@ export interface ExerciseDefinitionView {
   metric: Metric;
   schema_version: SchemaVersion;
   scoring_enabled?: ScoringEnabled;
+  separation_policy?: SeparationPolicy;
+  sequences?: Sequences;
   stage_kind: StageKind;
   summary: Summary;
+  syllable_points?: SyllablePoints;
   targets: Targets;
-  title: Title;
+  title: Title2;
   tolerance: Tolerance;
+  tolerance_unit?: ToleranceUnit;
+}
+export interface SegmentSequenceView {
+  description?: Description;
+  end: End4;
+  group?: Group;
+  id: Id1;
+  segments: Segments1;
+  start: Start4;
+  supplied_group?: SuppliedGroup;
+  title: Title1;
+}
+export interface SegmentView {
+  advance?: Advance;
+  feedback?: Feedback;
+  id: Id2;
+  instruction?: Instruction;
+  shows_supplied_text?: ShowsSuppliedText;
+  syllables?: Syllables;
+  text?: Text2;
+  title?: Title;
 }
 export interface ExerciseTargetPointView {
   time_s: TimeS;
@@ -1916,6 +2112,7 @@ export interface ExerciseTargetPointView {
 export interface ExerciseTargetProfileView {
   history_count: HistoryCount;
   pitch_anchor_hz: PitchAnchorHz;
+  pitch_anchor_source?: PitchAnchorSource;
   pitch_high_hz: PitchHighHz;
   pitch_low_hz: PitchLowHz;
   resonance_anchor_hz: ResonanceAnchorHz;
@@ -1925,13 +2122,13 @@ export interface SessionPlanView {
   rationale: Rationale;
   schema_version: SchemaVersion2;
   stages: Stages;
-  title: Title2;
+  title: Title4;
 }
 export interface SessionStageView {
   duration_s: DurationS1;
   exercise_id: ExerciseId;
   stage_kind: StageKind1;
-  title: Title1;
+  title: Title3;
 }
 export interface Job {
   created_at?: string;
@@ -1966,19 +2163,29 @@ export interface JobProgress {
   message: string;
   phase: string;
 }
-export interface PracticeRecordView {
+export interface PracticeRecord {
+  chain_index?: ChainIndex;
+  chain_step?: ChainStep;
+  chain_vowel?: ChainVowel;
+  context?: TakeContextView | null;
   dispersion_estimator: DispersionEstimator;
   duration_seconds: DurationSeconds1;
+  error_unit?: ErrorUnit1;
   exercise: Exercise;
   exercise_adherence: ExerciseAdherence;
   exercise_id: ExerciseId1;
   feedback_mode: FeedbackMode;
-  id: Id1;
+  id: Id4;
   median_dispersion_hz: MedianDispersionHz;
+  median_offset?: MedianOffset;
   median_pitch_hz: MedianPitchHz;
+  offset_iqr?: OffsetIqr;
   percent_in_target: PercentInTarget;
+  phrase_text?: PhraseText;
   plan_id: PlanId1;
   retention_dropped_count: RetentionDroppedCount;
+  scored_seconds?: ScoredSeconds;
+  segment_scores?: SegmentScores;
   self_rating: SelfRating;
   session_id: SessionId;
   stage_kind: StageKind2;
@@ -1986,17 +2193,93 @@ export interface PracticeRecordView {
   target_low: TargetLow;
   timestamp: Timestamp1;
 }
+export interface TakeContextView {
+  assessment_id?: AssessmentId;
+  context_version?: ContextVersion;
+  exercise: TakeExercise | null;
+  feedback: TakeFeedback;
+  record_id: RecordId;
+  score_method: TakeScoreMethod | null;
+  sequence_outcome?: SequenceOutcome;
+  snapshot_source_record_id?: SnapshotSourceRecordId;
+  started_at: StartedAt;
+  supplied: TakeSupplied;
+  target: TakeTarget;
+}
+export interface TakeExercise {
+  definition_digest: DefinitionDigest;
+  id: Id3;
+  schema_version: SchemaVersion3;
+}
+export interface TakeFeedback {
+  excluded_frames: ExcludedFrames;
+  intervals: Intervals;
+  saved_mode: SavedMode;
+}
+export interface FeedbackInterval {
+  end_s: EndS;
+  mode: Mode;
+  segment_id: SegmentId;
+  sequence_id: SequenceId;
+  start_s: StartS;
+}
+export interface TakeScoreMethod {
+  contour_version: ContourVersion;
+  error_unit: ErrorUnit;
+  score_version: ScoreVersion;
+  separation_policy: SeparationPolicy1;
+  tolerance: Tolerance1;
+  tolerance_unit: ToleranceUnit1;
+}
+export interface TakeSupplied {
+  chain_index: ChainIndex1;
+  chain_step: ChainStep1;
+  chain_vowel: ChainVowel1;
+  sequence_id: SequenceId1;
+  start_segment_id: StartSegmentId;
+  text_ids: TextIds;
+}
+export interface TakeTarget {
+  anchor_hz: AnchorHz;
+  anchor_source: AnchorSource;
+  anchor_source_record_id: AnchorSourceRecordId;
+  goal_direction: GoalDirection;
+  goal_fingerprint: GoalFingerprint;
+  goal_high_hz: GoalHighHz;
+  goal_low_hz: GoalLowHz;
+}
+export interface SegmentScoreView {
+  eligible: Eligible;
+  error_unit: ErrorUnit2;
+  goal_dwell_s: GoalDwellS;
+  median_offset: MedianOffset1;
+  offset_iqr: OffsetIqr1;
+  percent_within: PercentWithin;
+  reason: Reason1;
+  scored_seconds: ScoredSeconds1;
+  segment_id: SegmentId1;
+}
 export interface PracticeRecordCreate2 {
+  chain_index?: ChainIndex2;
+  chain_step?: ChainStep2;
+  chain_vowel?: ChainVowel2;
+  context?: TakeContextView | null;
   duration_seconds: DurationSeconds2;
+  error_unit?: ErrorUnit3;
   exercise?: Exercise1;
   exercise_adherence?: ExerciseAdherence1;
   exercise_id?: ExerciseId2;
   feedback_mode?: FeedbackMode1;
   median_dispersion_hz?: MedianDispersionHz1;
+  median_offset?: MedianOffset2;
   median_pitch_hz?: MedianPitchHz1;
+  offset_iqr?: OffsetIqr2;
   percent_in_target?: PercentInTarget1;
+  phrase_text?: PhraseText1;
   plan_id?: PlanId2;
-  record_id?: RecordId;
+  record_id?: RecordId1;
+  scored_seconds?: ScoredSeconds2;
+  segment_scores?: SegmentScores1;
   self_rating?: SelfRating1;
   session_id?: SessionId1;
   stage_kind?: StageKind3;
@@ -2006,19 +2289,29 @@ export interface PracticeRecordCreate2 {
 export interface PracticeRecordList {
   items: Items1;
 }
-export interface PracticeRecordView1 {
+export interface PracticeRecordView2 {
+  chain_index?: ChainIndex3;
+  chain_step?: ChainStep3;
+  chain_vowel?: ChainVowel3;
+  context?: TakeContextView | null;
   dispersion_estimator: DispersionEstimator1;
   duration_seconds: DurationSeconds3;
+  error_unit?: ErrorUnit4;
   exercise: Exercise2;
   exercise_adherence: ExerciseAdherence2;
   exercise_id: ExerciseId3;
   feedback_mode: FeedbackMode2;
-  id: Id2;
+  id: Id5;
   median_dispersion_hz: MedianDispersionHz2;
+  median_offset?: MedianOffset3;
   median_pitch_hz: MedianPitchHz2;
+  offset_iqr?: OffsetIqr3;
   percent_in_target: PercentInTarget2;
+  phrase_text?: PhraseText2;
   plan_id: PlanId3;
   retention_dropped_count: RetentionDroppedCount1;
+  scored_seconds?: ScoredSeconds3;
+  segment_scores?: SegmentScores2;
   self_rating: SelfRating2;
   session_id: SessionId2;
   stage_kind: StageKind4;
@@ -2055,7 +2348,7 @@ export interface Layout {
  */
 export interface LayoutBlock {
   fields?: Fields;
-  id: Id3;
+  id: Id6;
   type: Type1;
 }
 export interface SurfaceDisplay {
@@ -2069,8 +2362,10 @@ export interface SurfaceDisplay {
  * means "no exception here — follow the global default".
  */
 export interface SurfaceDisplayPrefs {
+  chant_level?: ChantLevel;
   feedback_mode?: FeedbackMode3;
   gender_coding?: GenderCoding;
+  tour_seen?: TourSeen;
 }
 export interface TargetOverrides {
   [k: string]: TargetOverride;
@@ -2088,6 +2383,7 @@ export interface TargetOverride {
   anchor?: Anchor;
   high?: High;
   low?: Low;
+  step_context?: StepContext;
 }
 /**
  * Partial update. Omitted sections are untouched; a ``target_overrides``
@@ -2105,17 +2401,20 @@ export interface DisplayPrefsDTO {
 }
 export interface LayoutBlockDTO {
   fields?: Fields1;
-  id: Id4;
+  id: Id7;
   type: Type2;
 }
 export interface SurfaceDisplayDTO {
+  chant_level?: ChantLevel1;
   feedback_mode?: FeedbackMode4;
   gender_coding?: GenderCoding1;
+  tour_seen?: TourSeen1;
 }
 export interface TargetOverrideDTO {
   anchor?: Anchor1;
   high?: High1;
   low?: Low1;
+  step_context?: StepContext1;
 }
 export interface ProfilesView {
   default_profile: DefaultProfile;
@@ -2123,7 +2422,7 @@ export interface ProfilesView {
 }
 export interface ProfileView {
   classify_metrics: ClassifyMetrics;
-  description: Description;
+  description: Description1;
   display_name: DisplayName;
   key: Key1;
   target_bands: TargetBands;
@@ -2170,16 +2469,39 @@ export interface RealtimeConfig {
 export interface ExerciseDefinition {
   cue?: Cue1;
   duration_s: DurationS2;
-  id: Id5;
+  id: Id8;
   kind: Kind1;
   metric: Metric1;
-  schema_version?: SchemaVersion3;
+  schema_version?: SchemaVersion4;
   scoring_enabled?: ScoringEnabled1;
+  sequences?: Sequences1;
   stage_kind?: StageKind5;
   summary?: Summary1;
+  syllable_points?: SyllablePoints1;
   targets: Targets1;
-  title: Title3;
-  tolerance: Tolerance1;
+  title: Title7;
+  tolerance: Tolerance2;
+  tolerance_unit?: ToleranceUnit2;
+}
+export interface SegmentSequence {
+  description?: Description2;
+  end: End5;
+  group?: Group1;
+  id: Id9;
+  segments: Segments2;
+  start: Start5;
+  supplied_group?: SuppliedGroup1;
+  title: Title6;
+}
+export interface Segment {
+  advance?: Advance1;
+  feedback?: Feedback1;
+  id: Id10;
+  instruction?: Instruction1;
+  shows_supplied_text?: ShowsSuppliedText1;
+  syllables?: Syllables1;
+  text?: Text3;
+  title?: Title5;
 }
 /**
  * One timestamped target point in an exercise contour.
@@ -2209,11 +2531,13 @@ export interface RealtimePacket {
  */
 export interface ExerciseFrameScore {
   error: Error;
+  error_unit?: ErrorUnit5;
   exercise_id: ExerciseId4;
   metric: Metric2;
   observed_value: ObservedValue;
+  reason?: Reason2;
   reasons: Reasons1;
-  schema_version?: SchemaVersion4;
+  schema_version?: SchemaVersion5;
   score: Score1;
   target_value: TargetValue;
   timestamp_s: TimestampS;
@@ -2415,7 +2739,7 @@ export interface SimilarityTrajectoryReferenceView {
   created_at: CreatedAt2;
   embedding_model_name: EmbeddingModelName3;
   embedding_model_version: EmbeddingModelVersion3;
-  id: Id6;
+  id: Id11;
   kind: Kind2;
   label: Label5;
 }
@@ -2440,6 +2764,19 @@ export interface SketchParamsView {
   provenance: Provenance;
   tilt_db: TiltDb;
   vowel: Vowel1;
+}
+export interface TakeContextView1 {
+  assessment_id?: AssessmentId1;
+  context_version?: ContextVersion1;
+  exercise: TakeExercise | null;
+  feedback: TakeFeedback;
+  record_id: RecordId2;
+  score_method: TakeScoreMethod | null;
+  sequence_outcome?: SequenceOutcome1;
+  snapshot_source_record_id?: SnapshotSourceRecordId1;
+  started_at: StartedAt1;
+  supplied: TakeSupplied;
+  target: TakeTarget;
 }
 export interface Targets2 {
   target_directions: {

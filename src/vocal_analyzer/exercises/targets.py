@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from statistics import median
-from typing import Final
+from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -14,6 +14,9 @@ DEFAULT_RESONANCE_ANCHOR_HZ: Final[float] = 1100.0
 MIN_PITCH_TARGET_HZ: Final[float] = 60.0
 MAX_PITCH_TARGET_HZ: Final[float] = 700.0
 MIN_PITCH_SPAN_HZ: Final[float] = 24.0
+
+
+PitchAnchorSource: TypeAlias = Literal["default", "history", "saved", "assessment"]
 
 
 @dataclass(frozen=True)
@@ -25,14 +28,16 @@ class ExerciseTargetProfile:
     pitch_high_hz: float
     resonance_anchor_hz: float
     history_count: int
+    pitch_anchor_source: PitchAnchorSource = "default"
 
-    def to_dict(self) -> dict[str, float | int]:
+    def to_dict(self) -> dict[str, float | int | str]:
         return {
             "pitch_anchor_hz": self.pitch_anchor_hz,
             "pitch_low_hz": self.pitch_low_hz,
             "pitch_high_hz": self.pitch_high_hz,
             "resonance_anchor_hz": self.resonance_anchor_hz,
             "history_count": self.history_count,
+            "pitch_anchor_source": self.pitch_anchor_source,
         }
 
 
@@ -81,6 +86,7 @@ def derive_exercise_target_profile(
         pitch_high_hz=round(min(700.0, observed_high), 2),
         resonance_anchor_hz=round(max(300.0, resonance_anchor), 2),
         history_count=len(result_list),
+        pitch_anchor_source="history" if pitch_medians else "default",
     )
 
 

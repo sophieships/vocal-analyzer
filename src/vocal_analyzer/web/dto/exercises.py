@@ -2,19 +2,33 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
+from pydantic import ConfigDict, Field, model_validator
+
 from vocal_analyzer.exercises.library import (
     EXERCISE_LIBRARY_SCHEMA_VERSION,
     SessionPlan,
     SessionStage,
 )
 from vocal_analyzer.exercises.models import (
+    ErrorUnit,
     ExerciseDefinition,
     ExerciseKind,
     ExerciseMetric,
     ExerciseTargetPoint,
+    SeparationPolicy,
     StageKind,
 )
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile
+from vocal_analyzer.exercises.segments import (
+    FeedbackVisibility,
+    Segment,
+    SegmentAdvance,
+    SegmentSequence,
+    SequenceEnd,
+    SequenceStart,
+)
+from vocal_analyzer.exercises.targets import ExerciseTargetProfile, PitchAnchorSource
 from vocal_analyzer.web.dto._base import BaseDTO
 
 
@@ -24,6 +38,7 @@ class ExerciseTargetProfileView(BaseDTO):
     pitch_high_hz: float
     resonance_anchor_hz: float
     history_count: int
+    pitch_anchor_source: PitchAnchorSource = "default"
 
     @classmethod
     def from_domain(cls, profile: ExerciseTargetProfile) -> ExerciseTargetProfileView:
@@ -33,6 +48,7 @@ class ExerciseTargetProfileView(BaseDTO):
             pitch_high_hz=profile.pitch_high_hz,
             resonance_anchor_hz=profile.resonance_anchor_hz,
             history_count=profile.history_count,
+            pitch_anchor_source=profile.pitch_anchor_source,
         )
 
 
@@ -45,8 +61,39 @@ class ExerciseTargetPointView(BaseDTO):
         return cls(**point.to_dict())
 
 
+class SegmentView(BaseDTO):
+    id: str = Field(min_length=1, max_length=32)
+    text: str | None = None
+    title: str | None = None
+    instruction: str | None = None
+    syllables: tuple[str, ...] = ()
+    feedback: FeedbackVisibility = "default"
+    shows_supplied_text: bool = False
+    advance: SegmentAdvance = "manual"
+
+    @classmethod
+    def from_domain(cls, segment: Segment) -> SegmentView:
+        return cls.model_validate(segment.to_dict())
+
+
+class SegmentSequenceView(BaseDTO):
+    id: str
+    title: str
+    segments: tuple[SegmentView, ...] = Field(min_length=1)
+    end: SequenceEnd
+    start: SequenceStart
+    description: str = ""
+    group: str | None = None
+    supplied_group: str | None = None
+
+    @classmethod
+    def from_domain(cls, sequence: SegmentSequence) -> SegmentSequenceView:
+        return cls.model_validate(sequence.to_dict())
+
+
 class ExerciseDefinitionView(BaseDTO):
-    schema_version: str
+    model_config = ConfigDict(allow_inf_nan=False)
+    schema_version: Literal["exercise-definition-v2"]
     id: str
     title: str
     scoring_enabled: bool = True
@@ -54,27 +101,23 @@ class ExerciseDefinitionView(BaseDTO):
     metric: ExerciseMetric
     duration_s: float
     tolerance: float
+    tolerance_unit: ErrorUnit = "hz"
+    sequences: tuple[SegmentSequenceView, ...] = ()
+    syllable_points: tuple[ExerciseTargetPointView, ...] = ()
     targets: tuple[ExerciseTargetPointView, ...]
     summary: str
     cue: str
     stage_kind: StageKind
+    separation_policy: SeparationPolicy | None = None
+
+    @model_validator(mode="after")
+    def _check_definition(self) -> ExerciseDefinitionView:
+        ExerciseDefinition.from_dict(self.model_dump(mode="json"))
+        return self
 
     @classmethod
     def from_domain(cls, exercise: ExerciseDefinition) -> ExerciseDefinitionView:
-        return cls(
-            schema_version=exercise.schema_version,
-            id=exercise.id,
-            title=exercise.title,
-            kind=exercise.kind,
-            scoring_enabled=exercise.scoring_enabled,
-            metric=exercise.metric,
-            duration_s=exercise.duration_s,
-            tolerance=exercise.tolerance,
-            targets=tuple(ExerciseTargetPointView.from_domain(point) for point in exercise.targets),
-            summary=exercise.summary,
-            cue=exercise.cue,
-            stage_kind=exercise.stage_kind,
-        )
+        return cls.model_validate(exercise.to_dict())
 
 
 class SessionStageView(BaseDTO):

@@ -11,6 +11,7 @@
     "pyodide_build": "0.39.0",
     "pybind11": "2.13.6",
     "platformdirs": "4.11.12",
+    "annotated_types": "0.7.0",
     "klattwerk": "0.2.1"
   },
   "abi": "cp313-cp313-pyemscripten_2025_0_wasm32",
@@ -69,6 +70,10 @@
     "platformdirs_source": {
       "url": "https://files.pythonhosted.org/packages/ea/dd/65804b0c2925a1c821a05502ea57517b69a073ff400d25ab9faa3a2cf012/platformdirs-4.11.12.tar.gz",
       "sha256": "e8dc1cb58f1153fd7f61db1374317770baababec2480b37b8f01c6cc25b45267"
+    },
+    "annotated_types_source": {
+      "url": "https://files.pythonhosted.org/packages/ee/67/531ea369ba64dcff5ec9c3402f9f51bf748cec26dde048a2f973a4eea7f5/annotated_types-0.7.0.tar.gz",
+      "sha256": "aff07c09a53a08bc8cfccb9c85b05f1aa9a2a6f23728d790723543408344ce89"
     }
   },
   "synthesis": {
@@ -114,6 +119,9 @@
     ],
     "platformdirs": [
       "platformdirs_source/LICENSE"
+    ],
+    "annotated_types": [
+      "annotated_types_source/LICENSE"
     ],
     "emscripten": [
       "emscripten/LICENSE",

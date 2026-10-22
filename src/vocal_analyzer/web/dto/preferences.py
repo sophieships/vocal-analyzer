@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from vocal_analyzer.web.dto._base import BaseDTO
 from vocal_analyzer.web.preferences import (
+    CHANT_LEVEL_MAX,
+    CHANT_LEVEL_MIN,
     DEFAULT_FEEDBACK_MODE,
     DEFAULT_GENDER_CODING,
     DEFAULT_RESONANCE_UNIT,
@@ -21,6 +23,7 @@ class TargetOverrideDTO(BaseDTO):
     low: float | None = None
     high: float | None = None
     anchor: float | None = None
+    step_context: str | None = None
 
 
 class LayoutBlockDTO(BaseDTO):
@@ -42,6 +45,8 @@ class DisplayPrefsDTO(BaseDTO):
 class SurfaceDisplayDTO(BaseDTO):
     gender_coding: GenderCoding = DEFAULT_GENDER_CODING
     feedback_mode: FeedbackMode = DEFAULT_FEEDBACK_MODE
+    chant_level: int = Field(default=1, ge=CHANT_LEVEL_MIN, le=CHANT_LEVEL_MAX, strict=True)
+    tour_seen: StrictBool = False
 
 
 class PreferencesPatch(BaseDTO):

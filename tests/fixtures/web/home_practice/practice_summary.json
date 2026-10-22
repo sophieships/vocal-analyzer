@@ -9,6 +9,6 @@
     "voicedSeconds": 60,
     "inTargetSeconds": 42,
     "exercise": "ex-ah",
-    "exercisesById": { "ex-ah": { "title": "Sustained ah" } }
+    "exercisesById": { "ex-ah": {"title": "Sustained ah", "id": "ex-ah", "schema_version": "exercise-definition-v2", "metric": "pitch_hz", "tolerance": 15, "targets": [{"time_s": 0, "value": 180}, {"time_s": 10, "value": 240}]} }
   }
 }
