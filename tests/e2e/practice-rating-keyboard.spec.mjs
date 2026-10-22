@@ -11,7 +11,7 @@ import { skipWithoutFileSystem } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 // Record a take of at least two seconds and stop it; returns the recap's rating group.
@@ -43,6 +43,14 @@ async function accessibleNames(page) {
   return nodes.filter(node => !node.ignored && node.name?.value).map(node => node.name.value.toLowerCase());
 }
 
+// The take's percentages and Hz values: the text of the recap's numbers and of the side panel's
+// "This session" scores, which the page holds before the rating, blurred and inert.
+async function takeValues(page) {
+  const text = (await page.locator('.recap-numbers, .session-cells').allTextContents()).join(' ');
+  return [...new Set(text.match(/\d+(?:\.\d+)?\s?(?:%|Hz)/g))].map(value => value.toLowerCase());
+}
+const readValues = (values, names) => values.filter(value => names.some(name => name.includes(value)));
+
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
@@ -73,7 +81,9 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   const group = await stopATake(page);
   const numbers = page.locator('.recap-numbers');
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced$/);
-  if (browserName === 'chromium') expect(await accessibleNames(page)).not.toContain('median pitch');
+  const values = await takeValues(page);
+  expect(values.length).toBeGreaterThan(0);
+  if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual([]);
   await group.getByRole('radio', { name: '1 of 5', exact: true }).focus();
   // Show results is enabled by a pick; with no pick, Tab passes it and lands on Skip rating.
   if (action === 'Show results') await page.keyboard.press('Space');
@@ -87,5 +97,5 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: `${n} of 5`, exact: true })).toBeDisabled();
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(action === 'Show results' ? 1 : 0);
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced · \d+% pitch in the target band$/);
-  if (browserName === 'chromium') expect(await accessibleNames(page)).toContain('median pitch');
+  if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual(values);
 });

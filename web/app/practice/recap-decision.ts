@@ -107,7 +107,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
         ui.summaryHeadline.textContent += headlineShare;
-        if (ui.numbersBlock) { ui.numbersBlock.classList.remove("blurred"); ui.numbersBlock.removeAttribute("inert"); }
+        veilTakeNumbers(false);
         if (pressed && ui.numbersBlock) ui.numbersBlock.focus();
       }, error => { setRatingDisabled(false); pressed?.focus(); throw error; })
       .finally(() => { revealing = null; });
@@ -133,12 +133,21 @@ export function createRecapDecision(host: RecapDecisionHost) {
     saveClosed = false;
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
-    if (ui.numbersBlock) { ui.numbersBlock.classList.add("blurred"); ui.numbersBlock.setAttribute("inert", ""); }
+    veilTakeNumbers(true);
     if (ratingError) ratingError.style.display = "none";
     (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
     if (ui.skipRatingBtn) ui.skipRatingBtn.disabled = false;
+  }
+
+  // The take's numbers: the recap's numbers block and the side panel's scores, duration, voiced
+  // share and pitch trace. Veiled, they are blurred and inert, so assistive technology cannot
+  // read them either.
+  function veilTakeNumbers(veiled: boolean) {
+    const nodes = [...ui.main.querySelectorAll('.session-cells, .practice-score, section[data-block="trace"]')];
+    if (ui.numbersBlock) nodes.push(ui.numbersBlock);
+    nodes.forEach(node => { node.classList.toggle("blurred", veiled); node.toggleAttribute("inert", veiled); });
   }
 
   function lockRecapDecision(locked: boolean) {
@@ -168,6 +177,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       }
       registry.forEach(module => module.onDiscard?.(state.take, state));
       state.lastSummary = null;
+      veilTakeNumbers(false);
       host.clearSessionPanel();
       host.showGauges();
       return true;
