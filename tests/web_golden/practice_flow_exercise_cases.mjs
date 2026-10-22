@@ -1,0 +1,119 @@
+// Exercise-scoring cases for practice_flow.mjs: what a take's recap reports for
+// the exercise it was scored against. practice_flow.mjs runs them with its own
+// cases; tests/test_web/test_practice_exercise_flow_js.py asserts on them.
+
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { boot, drain, exerciseScore, guidedBodies, lastRecord, text, voiced } from "./practice_flow_fixture.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+// The served Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
+const NARROW_STAIR = JSON.parse(readFileSync(
+  resolve(HERE, "..", "fixtures/web/home_practice/practice_narrow_contour.json"), "utf8",
+)).fetch.exercises.items[0];
+
+// Take `exerciseId` with five scored frames, discard it, then take and save
+// Resonance Target, which the library serves unscored.
+async function contourTakeThenResonanceTarget(exerciseId) {
+  const bodies = guidedBodies();
+  bodies.exercises.items.find((item) => item.id === "resonance-target").scoring_enabled = false;
+  const ctx = await boot({ bodies });
+  await ctx.pick(exerciseId);
+  await ctx.startTake();
+  // The voicing-onset gate drops the first frame; the other four score 3 of 4.
+  [true, true, false, true, true].forEach((within, i) => {
+    ctx.client.cb.onPacket(voiced(191, { exercise: exerciseScore(exerciseId, i, within) }));
+  });
+  await drain();
+  const contourStats = await stopAndReadStats(ctx, "job-1");
+  await ctx.click(ctx.ui.discardBtn);
+  await ctx.pick("resonance-target");
+  await ctx.startTake();
+  [1100, 1110, 1090].forEach((hz) => {
+    ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz } }));
+  });
+  await drain();
+  const resonanceStats = await stopAndReadStats(ctx, "job-2");
+  await ctx.click(ctx.ui.saveBtn);
+  const record = lastRecord(ctx);
+  return {
+    contourStats,
+    resonanceStats,
+    savedExercise: record.exercise_id,
+    savedAdherence: record.exercise_adherence,
+  };
+}
+
+// Stop the running take after 10 s and return its recap's stat cells.
+async function stopAndReadStats(ctx, jobId) {
+  ctx.clock.now += 10_000;
+  await ctx.click(ctx.ui.transportBtn);
+  ctx.client.cb.onStopped(jobId);
+  await drain();
+  return Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent);
+}
+
+export const EXERCISE_CASES = {
+  async resonance_exercise_scores_against_its_dispersion_range() {
+    const ctx = await boot({ bodies: guidedBodies() });
+    await ctx.pick("resonance-target"); // targets 1100 Hz dispersion, tolerance 90
+    await ctx.startTake();
+    [1100, 1110, 1090, 1400, 1105].forEach((hz, i) => {
+      const score = {
+        ...exerciseScore("resonance-target", i, hz < 1200),
+        metric: "formant_dispersion_hz", target_value: 1100, observed_value: hz,
+      };
+      ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz }, exercise: score }));
+    });
+    await drain();
+    ctx.clock.now += 10_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    return {
+      headline: text(ctx.ui.summaryHeadline),
+      stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
+    };
+  },
+
+  async narrow_stair_then_resonance_target() {
+    // The library serves Resonance Target unscored, as the real one is.
+    const bodies = guidedBodies();
+    const resonance = bodies.exercises.items.find((item) => item.id === "resonance-target");
+    resonance.scoring_enabled = false;
+    bodies.exercises.items.push(NARROW_STAIR);
+    const ctx = await boot({ bodies });
+    await ctx.pick("pitch-stair");
+    await ctx.startTake();
+    [0, 2.5, 5].forEach((t) => {
+      const score = {
+        ...exerciseScore("pitch-stair", t, false),
+        observed_value: 180, error: null, reason: "steps too close to score",
+      };
+      ctx.client.cb.onPacket(voiced(180, { exercise: score }));
+    });
+    await drain();
+    const stairStats = await stopAndReadStats(ctx, "job-1");
+    await ctx.click(ctx.ui.discardBtn);
+    await drain();
+    await ctx.pick("resonance-target");
+    await ctx.startTake();
+    [1100, 1110, 1090].forEach((hz) => {
+      ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz } }));
+    });
+    await drain();
+    const resonanceStats = await stopAndReadStats(ctx, "job-2");
+    return { stairStats, resonanceStats, resonanceHeadline: text(ctx.ui.summaryHeadline) };
+  },
+
+  async phrase_contour_then_resonance_target() {
+    return contourTakeThenResonanceTarget("phrase-read");
+  },
+
+  // The warmup is scored although its strip stays hidden.
+  async warmup_then_resonance_target() {
+    return contourTakeThenResonanceTarget("sovte-warmup");
+  },
+};

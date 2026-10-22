@@ -26,6 +26,10 @@ concurrency:
   group: browser-runtime-${{ github.ref }}
   cancel-in-progress: true
 
+# Skip npm's post-install audit request; ci.yml explains why.
+env:
+  NPM_CONFIG_AUDIT: "false"
+
 jobs:
   build-and-probe:
     runs-on: ${{ vars.CI_RUNNER }}
@@ -79,7 +83,7 @@ jobs:
       - name: Install native oracle and browser
         run: |
           uv venv --python 3.13.2 "$RUNNER_TEMP/native-oracle"
-          python -c 'import json; d=json.load(open("web/browser-runtime/runtime.lock.json"))["versions"]; print("numpy=="+d["numpy"]); print("praat-parselmouth=="+d["parselmouth"]); print("platformdirs=="+d["platformdirs"])' > "$RUNNER_TEMP/native-requirements.txt"
+          python -c 'import json; d=json.load(open("web/browser-runtime/runtime.lock.json"))["versions"]; print("numpy=="+d["numpy"]); print("praat-parselmouth=="+d["parselmouth"]); print("platformdirs=="+d["platformdirs"]); print("annotated-types=="+d["annotated_types"])' > "$RUNNER_TEMP/native-requirements.txt"
           uv pip install --python "$RUNNER_TEMP/native-oracle/bin/python" -r "$RUNNER_TEMP/native-requirements.txt"
           npm install --prefix "$RUNNER_TEMP/browser-probe" playwright@1.58.2
           read -ra browsers <<< "$PARITY_BROWSERS"

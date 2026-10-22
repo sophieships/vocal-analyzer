@@ -36,6 +36,13 @@ needs fixing.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
   `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 
+## Agent skills
+
+- Issues are GitHub Issues in this repo; `docs/agents/issue-tracker.md` has the `gh` conventions.
+- `ready-for-agent` marks a fully specified ticket; `needs-decision` marks one waiting on Sophie
+  (`docs/agents/triage-labels.md`).
+- Read `GLOSSARY.md` and `docs/adr/` before exploring; `docs/agents/domain.md` has the rules.
+
 ## Invariants
 
 - Whole-recording formants are the continuity baseline for history, benchmarks and
@@ -52,3 +59,12 @@ needs fixing.
 - Frontend code builds DOM with `createElement`, `textContent` and `setAttribute`
   because rendered strings include user labels and transcripts. Raw-HTML setters such
   as `innerHTML` are not used.
+
+## Design
+
+- Designs live in the Figma folder the maintainer's Figma folder (not public):
+  "Vocal Analyzer — Design System" (variables, styles and components, with CSS names in
+  each variable's code syntax and each component's description), "Vocal Analyzer — App"
+  (screens, one page per surface) and "Vocal Analyzer — Flows & feedback" (FigJam).
+  Use the Figma MCP tools to read them. They hold the redesign, which the code does not
+  implement yet, so the shipped UI and Figma are expected to differ.

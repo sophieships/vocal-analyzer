@@ -17,9 +17,19 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# npm sends an audit request after every install, and CI never reads the
+# result. While the registry's audit endpoint hangs, each install waits out
+# npm's 300 s fetch timeout (2026-10-22: three lint-and-test attempts hit their
+# 10-minute limit that way).
+env:
+  NPM_CONFIG_AUDIT: "false"
+
 jobs:
   changes:
     runs-on: ${{ vars.CI_RUNNER }}
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       full: ${{ steps.filter.outputs.full }}
       artifacts: ${{ steps.filter.outputs.artifacts }}
@@ -34,6 +44,21 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci_changes.py >> "$GITHUB_OUTPUT"
+
+  repo-gates:
+    name: repo-gates
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: sophieships/repo-gates@50fbfb24ad8bad2df9930d03681d31fd8d062751
 
   docs-and-shell:
     runs-on: ${{ vars.CI_RUNNER }}
@@ -211,3 +236,18 @@ jobs:
         run: docker compose logs
       - if: always()
         run: docker compose down -v --rmi local
+
+  ci-success:
+    name: CI success
+    needs: [repo-gates, changes, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::One or more CI jobs failed or were cancelled."
+          exit 1

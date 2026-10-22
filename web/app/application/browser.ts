@@ -30,7 +30,6 @@ export interface BrowserContext {
   dispose?(): void;
 }
 export interface BrowserApplication extends ApplicationOperations {
-  finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string): Promise<Contracts['JobAccepted']>;
   dispose(): void;
 }
 const defaults = {
@@ -130,7 +129,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       progress.delete(id);
     }
   }
-  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null) {
+  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string) {
     validateSettings(settings);
     const {store, identity, models, requestPersistence} = await contextForUse();
     const file = await analyzableFile(upload);
@@ -140,12 +139,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
     const id = crypto.randomUUID();
     const timestamp = new Date().toISOString();
-    await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings}, error: null}, file,
+    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {})}, error: null}, file,
       {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: (await readPreferences()).value}, runtime: identity, models: models ?? []});
     // A failed request leaves storage best-effort; the recording is already saved.
     if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
-    if (mode === 'queued') void run(id);
-    return {job_id: id};
+    if (mode === 'queued' && accepted === id) void run(id);
+    return {job_id: accepted};
   }
   /**
    * Reads preferences without changing the revision that `patchPreferences` checks. Only the
@@ -233,10 +232,11 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings) { return enqueue(file, settings); },
-    finalizeRecording(file, settings, mode, label) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null); },
+    finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
     async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label); },
     async submitHeldJob(id) { const {store} = await contextForUse(); const job = await store.getJob(id); if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id); void run(id); return {job_id: id}; },
     async getJob(id) { return (await contextForUse()).store.getJob(id); },
+    async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },
     watchJob(id, callback) {
       let callbacks = listeners.get(id); if (!callbacks) {callbacks = new Set(); listeners.set(id, callbacks);} callbacks.add(callback);
       void publish(id);
@@ -254,8 +254,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       // The schema carries the all-or-nothing band; it cannot compare the two bounds.
       if (record.target_low != null && record.target_high! <= record.target_low) throw new ApplicationError('PRACTICE_INVALID', 'target_high must be greater than target_low.');
       const value = validate('PracticeRecord', {
-        duration_seconds: record.duration_seconds, id: record.record_id ?? crypto.randomUUID(), timestamp: new Date().toISOString(), retention_dropped_count: 0,
-        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id'].map(key => [key, record[key as keyof typeof record] ?? null])),
+        duration_seconds: record.duration_seconds, id: record.record_id ?? record.context?.record_id ?? crypto.randomUUID(), timestamp: new Date().toISOString(), retention_dropped_count: 0,
+        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id','error_unit','median_offset','offset_iqr','scored_seconds','segment_scores','phrase_text','chain_vowel','chain_index','chain_step','context'].map(key => [key, record[key as keyof typeof record] ?? null])),
         dispersion_estimator: record.median_dispersion_hz == null ? null : catalogData.live_resonance_estimator,
       });
       return (await contextForUse()).store.createPracticeRecord(value);

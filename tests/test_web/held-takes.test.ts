@@ -68,7 +68,7 @@ test('a held take is offered once no open recap holds it', async t => {
   const releaseRecap = await holdLock(locks, heldRecapLock('on-recap'));
 
   assert.deepEqual(await device.heldTakes(), [
-    { id: 'abandoned', startedAt: '2026-10-11T11:58:00.000Z', label: 'Warm-up', durationSeconds: 3 },
+    { id: 'abandoned', startedAt: '2026-10-11T11:58:00.000Z', label: 'Warm-up', durationSeconds: 3, recordId: null },
   ]);
 
   await releaseRecap();

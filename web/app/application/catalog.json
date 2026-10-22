@@ -691,10 +691,13 @@
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "warmup",
           "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -706,7 +709,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -714,10 +718,13 @@
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Hold a steady pitch near your recent median.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -729,7 +736,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
@@ -737,10 +745,13 @@
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Glide across your recent comfortable pitch span.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -752,7 +763,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -760,10 +772,13 @@
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Step between low, middle, and high targets.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -787,7 +802,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -795,10 +811,13 @@
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -810,7 +829,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -818,10 +838,13 @@
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "unscored-narrow-span",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Practice a small phrase-like pitch arc.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -841,7 +864,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
@@ -849,10 +873,13 @@
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -864,7 +891,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -872,10 +900,13 @@
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "phrase",
           "summary": "Read a short line aloud, carrying what you built in the drill.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -895,7 +926,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -903,10 +935,13 @@
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "carryover",
           "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -918,12 +953,14 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -970,10 +1007,13 @@
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "warmup",
           "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -985,7 +1025,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -993,10 +1034,13 @@
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Hold a steady pitch near your recent median.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1008,7 +1052,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Slide smoothly across your easy range \u2014 no destination, just an even glide. If it feels effortful, shrink the glide.",
@@ -1016,10 +1061,13 @@
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Glide across your recent comfortable pitch span.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1031,7 +1079,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1039,10 +1088,13 @@
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Step between low, middle, and high targets.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1066,7 +1118,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1074,10 +1127,13 @@
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1089,7 +1145,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1097,10 +1154,13 @@
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "unscored-narrow-span",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Practice a small phrase-like pitch arc.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1120,7 +1180,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Play with the space \u2014 try a brighter vowel, then a darker one, and listen to how the colour shifts.",
@@ -1128,10 +1189,13 @@
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1143,7 +1207,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, your easy voice riding along underneath the words.",
@@ -1151,10 +1216,13 @@
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "phrase",
           "summary": "Read a short line aloud, carrying what you built in the drill.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1174,7 +1242,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1182,10 +1251,13 @@
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "carryover",
           "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1197,12 +1269,14 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -1249,10 +1323,13 @@
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "warmup",
           "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1264,7 +1341,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -1272,10 +1350,13 @@
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Hold a steady pitch near your recent median.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1287,7 +1368,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the note float up and over \u2014 bright and light, like calling to a friend across a small room. If it feels effortful, shrink the glide.",
@@ -1295,10 +1377,13 @@
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Glide across your recent comfortable pitch span.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1310,7 +1395,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1318,10 +1404,13 @@
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Step between low, middle, and high targets.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1345,7 +1434,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1353,10 +1443,13 @@
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1368,7 +1461,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1376,10 +1470,13 @@
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "unscored-narrow-span",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Practice a small phrase-like pitch arc.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1399,7 +1496,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Keep the sound bright and forward \u2014 imagine the tone landing behind your top teeth, in a smaller, sunnier space.",
@@ -1407,10 +1505,13 @@
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1422,7 +1523,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the brightness riding along underneath the words.",
@@ -1430,10 +1532,13 @@
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "phrase",
           "summary": "Read a short line aloud, carrying what you built in the drill.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1453,7 +1558,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1461,10 +1567,13 @@
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "carryover",
           "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1476,12 +1585,14 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0
@@ -1528,10 +1639,13 @@
           "id": "sovte-warmup",
           "kind": "sovte_warmup",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "warmup",
           "summary": "Gentle semi-occluded warmup \u2014 hum easily, no target to chase.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1543,7 +1657,8 @@
             }
           ],
           "title": "Warmup \u2014 straw hum",
-          "tolerance": 30.0
+          "tolerance": 30.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Rest the tone on a single, easy note \u2014 like holding an 'ah' you could keep going all afternoon.",
@@ -1551,10 +1666,13 @@
           "id": "constant-pitch",
           "kind": "constant_pitch",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Hold a steady pitch near your recent median.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1566,7 +1684,8 @@
             }
           ],
           "title": "Constant Pitch",
-          "tolerance": 12.0
+          "tolerance": 12.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the note settle down and under \u2014 warm and unhurried, like a relaxed 'hmm' while you think something over. If it feels effortful, shrink the glide.",
@@ -1574,10 +1693,13 @@
           "id": "pitch-glide",
           "kind": "pitch_glide",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Glide across your recent comfortable pitch span.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1589,7 +1711,8 @@
             }
           ],
           "title": "Pitch Glide",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Step up and down like walking a few stairs \u2014 settle on each step before you take the next.",
@@ -1597,10 +1720,13 @@
           "id": "pitch-stair",
           "kind": "pitch_stair",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "scored",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Step between low, middle, and high targets.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1624,7 +1750,8 @@
             }
           ],
           "title": "Pitch Stair",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Chant on one note, like a soft 'na-na-na' \u2014 keep it even and unhurried.",
@@ -1632,10 +1759,13 @@
           "id": "chant",
           "kind": "chant",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Keep the tone narrow around your recent pitch anchor.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1647,7 +1777,8 @@
             }
           ],
           "title": "Chant",
-          "tolerance": 10.0
+          "tolerance": 10.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Ride the little rise and fall of a friendly question \u2014 lift toward the end like you mean 'right?'.",
@@ -1655,10 +1786,13 @@
           "id": "intonation-arc",
           "kind": "intonation",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": "unscored-narrow-span",
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Practice a small phrase-like pitch arc.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1678,7 +1812,8 @@
             }
           ],
           "title": "Intonation Arc",
-          "tolerance": 16.0
+          "tolerance": 16.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Let the sound open up and settle back \u2014 imagine the tone filling a bigger, warmer room, with space behind your tongue.",
@@ -1686,10 +1821,13 @@
           "id": "resonance-target",
           "kind": "resonance_target",
           "metric": "formant_dispersion_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1701,7 +1839,8 @@
             }
           ],
           "title": "Resonance Target",
-          "tolerance": 120.0
+          "tolerance": 120.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Read it the way you'd tell a friend some good news \u2014 natural rhythm, the warmth and depth riding along underneath the words.",
@@ -1709,10 +1848,13 @@
           "id": "phrase-read",
           "kind": "phrase_read",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "phrase",
           "summary": "Read a short line aloud, carrying what you built in the drill.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1732,7 +1874,8 @@
             }
           ],
           "title": "Phrase \u2014 read a line",
-          "tolerance": 18.0
+          "tolerance": 18.0,
+          "tolerance_unit": "hz"
         },
         {
           "cue": "Answer out loud, like a real conversation: what did you have for breakfast? Let the voice you've been building just show up on its own.",
@@ -1740,10 +1883,13 @@
           "id": "carryover-prompt",
           "kind": "carryover_prompt",
           "metric": "pitch_hz",
-          "schema_version": "exercise-definition-v1",
+          "schema_version": "exercise-definition-v2",
           "scoring_enabled": true,
+          "separation_policy": null,
+          "sequences": [],
           "stage_kind": "carryover",
           "summary": "Speak spontaneously \u2014 no gauges, just your ear. Reviewed after.",
+          "syllable_points": [],
           "targets": [
             {
               "time_s": 0.0,
@@ -1755,12 +1901,14 @@
             }
           ],
           "title": "Carryover \u2014 say it like you'd say it",
-          "tolerance": 24.0
+          "tolerance": 24.0,
+          "tolerance_unit": "hz"
         }
       ],
       "profile": {
         "history_count": 0,
         "pitch_anchor_hz": 180.0,
+        "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
         "pitch_low_hz": 160.0,
         "resonance_anchor_hz": 1100.0

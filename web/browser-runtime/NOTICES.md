@@ -52,6 +52,7 @@ Each component keeps its own license. The license texts are in `LICENSES/`:
 - NumPy 2.2.5: BSD 3-Clause, `LICENSES/numpy_source/LICENSE.txt`, with its
   bundled-library notices in `LICENSES/numpy_source/LICENSES_bundled.txt`.
 - platformdirs 4.11.12: MIT, `LICENSES/platformdirs_source/LICENSE`.
+- annotated-types 0.7.0: MIT, `LICENSES/annotated_types_source/LICENSE`.
 - klattwerk 0.2.1, the NumPy-only render wheel
   `synthesis/klattwerk_lite-0.2.1-py3-none-any.whl` that the synthesis sketches
   load: MIT, `LICENSES/klattwerk/LICENSE`. The wheel carries its Python source.
@@ -76,6 +77,7 @@ Upstream projects and corresponding versioned sources:
 - https://github.com/numpy/numpy/tree/v2.2.5
 - https://github.com/python/cpython/tree/v3.13.2
 - https://github.com/tox-dev/platformdirs/tree/4.11.12
+- https://github.com/annotated-types/annotated-types/tree/v0.7.0
 - https://github.com/emscripten-core/emscripten/tree/4.0.9
 - https://github.com/libffi/libffi/tree/f08493d249d2067c8b3207ba46693dd858f95db3
 - https://github.com/emscripten-ports/bzip2/tree/1.0.6

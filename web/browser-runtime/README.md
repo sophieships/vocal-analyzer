@@ -73,7 +73,8 @@ disabled. The source archive includes the exact patch and binding replacement.
 `pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`) and the pinned NumPy wheel.
 The Node command-line launchers, TypeScript declarations and `pyodide.js` in the Pyodide
 core release are not copied; the source archive keeps the complete Pyodide source.
-`application.zip` contains the scientific-report modules and platformdirs. Optional
+`application.zip` contains the scientific-report modules, platformdirs and
+annotated-types. Optional
 inference dependencies and model weights require their separate installers.
 `synthesis/klattwerk_lite-0.2.1-py3-none-any.whl` is klattwerk's NumPy-only render
 wheel (klattwerk v0.2.1, MIT). It is committed under `vendor/` because its GitHub

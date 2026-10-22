@@ -16,7 +16,7 @@ const { resolve: resolvePath } = require('path');
 const assert = require('assert');
 const [prefsPath] = process.argv.slice(2);
 global.window = { location: { origin: 'http://localhost' } };
-const { createStore: makeStore } = require(resolvePath(prefsPath));
+const { createStore: makeStore, patchSurfaceDisplays } = require(resolvePath(prefsPath));
 const { ApplicationError } = require(resolvePath(prefsPath, '../application/contracts.ts'));
 
 function deferred() {
@@ -41,6 +41,30 @@ const silent = { surface_display: { practice: { feedback_mode: 'silent' } } };
     layout: {},
     display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
   };
+
+  const surfaces = makeStore({ operations: {
+    getPreferences: async () => ({ ...loaded, surface_display: {
+      practice: { gender_coding: 'off', feedback_mode: 'blind', chant_level: 2 },
+      studio: { gender_coding: 'on' },
+    } }),
+    patchPreferences: async (body) => {
+      assert.deepStrictEqual(body, { surface_display: {
+        practice: { tour_seen: true, chant_level: 3 }, studio: { gender_coding: 'inherit' },
+      } });
+      throw new Error('refused');
+    },
+  } });
+  await surfaces.load();
+  const patch = patchSurfaceDisplays(surfaces, {
+    practice: { tour_seen: true, chant_level: 3 }, studio: { gender_coding: 'inherit' },
+  });
+  assert.deepStrictEqual(surfaces.get().surface_display, {
+    practice: { gender_coding: 'off', feedback_mode: 'blind', chant_level: 3, tour_seen: true },
+    studio: { gender_coding: 'inherit' },
+  });
+  await assert.rejects(patch, /refused/);
+  assert.strictEqual(surfaces.get().surface_display.practice.chant_level, 2);
+  assert.strictEqual(surfaces.get().surface_display.studio.gender_coding, 'on');
 
   // load() caches and notifies
   const seen = [];

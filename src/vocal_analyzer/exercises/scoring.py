@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from math import fabs
+from math import fabs, isfinite, log2
 
 from vocal_analyzer.exercises.models import (
+    NARROW_SPAN_REASON,
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseReasonCode,
@@ -53,11 +54,32 @@ def score_exercise_frame(
     if exercise.metric == "pitch_hz" and pitch_ambiguous:
         reasons.append("pitch_ambiguous")
         return _unscored(exercise, timestamp_s, target, reasons)
-    if observed is None:
+    if observed is None or (
+        exercise.tolerance_unit == "cents" and not (isfinite(observed) and observed > 0)
+    ):
         reasons.append("missing_metric")
         return _unscored(exercise, timestamp_s, target, reasons)
+    if exercise.separation_policy == "unscored-narrow-span":
+        # The observed value stays so the live trace still draws; no verdict.
+        return ExerciseFrameScore(
+            exercise_id=exercise.id,
+            timestamp_s=timestamp_s,
+            metric=exercise.metric,
+            target_value=target,
+            observed_value=observed,
+            error=None,
+            within_target=False,
+            score=0.0,
+            reasons=tuple(reasons),
+            error_unit=exercise.tolerance_unit,
+            reason=NARROW_SPAN_REASON,
+        )
 
-    error = observed - target
+    error = (
+        1200.0 * log2(observed / target)
+        if exercise.tolerance_unit == "cents"
+        else observed - target
+    )
     abs_error = fabs(error)
     within = abs_error <= exercise.tolerance
     if within:
@@ -76,6 +98,7 @@ def score_exercise_frame(
         within_target=within,
         score=max(0.0, 1.0 - (abs_error / (exercise.tolerance * 2.0))),
         reasons=tuple(reasons),
+        error_unit=exercise.tolerance_unit,
     )
 
 
@@ -95,4 +118,5 @@ def _unscored(
         within_target=False,
         score=0.0,
         reasons=tuple(reasons),
+        error_unit=exercise.tolerance_unit,
     )
