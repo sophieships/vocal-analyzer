@@ -86,11 +86,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.ratingDots.forEach(function (dot, i) { dot.parentElement!.classList.toggle("on", i < n); });
   }
 
-  // Skip rating drops the pick at once, so if its write fails no dot looks chosen and Save
-  // saves no rating, as the learner chose, until they pick again.
+  // Drop the pick: no dot looks chosen and Save saves no rating until the learner picks again.
+  // Skip rating drops it before its write, so a failed write cannot leave the old pick for Save.
   function clearPick() {
     picked = null;
-    ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
+    (ui.ratingDots || []).forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
   }
 
   // Write the final rating to the take log row, then show the numbers and lock the rating, so a
@@ -133,13 +133,13 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // sight and from assistive technology, and show the headline without its share.
   function resetRatingGate(headline: string, share: string) {
     state.selfRating = null;
-    picked = null;
+    clearPick();
     saveClosed = false;
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
     veilTakeNumbers(true);
     if (ratingError) ratingError.style.display = "none";
-    (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
+    (ui.ratingDots || []).forEach(function (dot) { dot.disabled = false; });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
     if (ui.skipRatingBtn) ui.skipRatingBtn.disabled = false;
