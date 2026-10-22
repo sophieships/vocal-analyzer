@@ -88,6 +88,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
   function showNumbers(rating: number | null): Promise<void> {
     if (ratingActions.hidden) return Promise.resolve();
     if (revealing) return revealing;
+    // Show results or Skip rating hides itself, so focus moves on to the numbers it showed.
+    const moveFocus = ratingActions.contains(document.activeElement);
     setRatingDisabled(true);
     const writer = host.writer();
     revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
@@ -97,6 +99,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
         if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+        if (moveFocus && ui.numbersBlock) ui.numbersBlock.focus();
       }, error => { setRatingDisabled(false); throw error; })
       .finally(() => { revealing = null; });
     return revealing;

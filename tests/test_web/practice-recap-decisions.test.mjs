@@ -109,8 +109,10 @@ test('picking a rating only selects it, and Show results shows the numbers and l
   assert.equal(blurred(c), true);
   assert.equal(c.hooks.ui.showResultsBtn.disabled, false);
   assert.equal((await storedTake(c.window, id)).practice.self_rating, undefined);
+  c.hooks.ui.showResultsBtn.focus();
   await c.click(c.hooks.ui.showResultsBtn);
   assert.equal(blurred(c), false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.numbersBlock);
   assert.deepEqual(disabled(c), [true, true, true, true, true]);
   assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, true);
   assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
@@ -126,8 +128,10 @@ test('Skip rating shows the numbers and saves no rating, even after a pick', asy
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
   await c.click(c.hooks.ui.ratingDots[1]);
+  c.hooks.ui.skipRatingBtn.focus();
   await c.click(c.hooks.ui.skipRatingBtn);
   assert.equal(blurred(c), false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.numbersBlock);
   assert.deepEqual(disabled(c), [true, true, true, true, true]);
   assert.deepEqual(checked(c), [false, false, false, false, false]);
   assert.deepEqual([...c.hooks.ui.ratingDots].map(dot => dot.parentElement.classList.contains('on')), [false, false, false, false, false]);
