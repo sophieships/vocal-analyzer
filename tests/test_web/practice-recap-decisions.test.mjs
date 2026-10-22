@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { IDBObjectStore } from 'fake-indexeddb';
-import { drain, deferred, boot, storedTake, conflictingStore } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, storedTake, conflictingStore, alertsAdded } from './practice-registry-fixture.mjs';
 
 test('Discard synchronously locks every recap decision until deletion settles', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
@@ -77,7 +77,7 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   await c.click(c.hooks.ui.discardBtn);
 });
 
-test('a take log write that fails in Save after Show results is announced and focus returns to Save', async t => {
+test('each take log write that fails in Save after Show results is announced and focus returns to Save', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   conflictingStore(c);
   await c.start(); await c.stop('held-1');
@@ -85,15 +85,17 @@ test('a take log write that fails in Save after Show results is announced and fo
   await c.click(c.hooks.ui.showResultsBtn);
   const writer = c.clients.at(-1).options.take;
   writer.update = async () => { throw new c.window.Error('The browser storage is full.'); };
-  // A browser drops focus to the body when Save disables itself; jsdom keeps it, so start there.
-  c.window.document.activeElement.blur();
-  await c.click(c.hooks.ui.saveBtn);
-  const alert = c.hooks.ui.saveError;
-  assert.equal(alert.getAttribute('role'), 'alert');
-  assert.equal(alert.textContent, "Couldn't save — The browser storage is full.");
-  assert.equal(alert.style.display, '');
-  assert.equal(c.hooks.ui.saveBtn.disabled, false);
-  assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn);
+  const alerts = alertsAdded(c);
+  for (const attempt of [1, 2]) {
+    // A browser drops focus to the body when Save disables itself, and the fixture's click
+    // focuses nothing, so start from the body.
+    c.window.document.activeElement.blur();
+    await c.click(c.hooks.ui.saveBtn);
+    assert.equal(c.hooks.ui.saveError.style.display, '', `attempt ${attempt}`);
+    assert.equal(c.hooks.ui.saveBtn.disabled, false, `attempt ${attempt}`);
+    assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn, `attempt ${attempt}`);
+  }
+  assert.deepEqual(alerts(), ["Couldn't save — The browser storage is full.", "Couldn't save — The browser storage is full."]);
   assert.equal(c.creates.length, 0);
 });
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drain, deferred, boot, storedTake, conflictingStore } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, storedTake, conflictingStore, alertsAdded } from './practice-registry-fixture.mjs';
 
 const checked = c => [...c.hooks.ui.ratingDots].map(dot => dot.checked);
 const disabled = c => [...c.hooks.ui.ratingDots].map(dot => dot.disabled);
@@ -78,6 +78,9 @@ test('a failed rating write keeps the numbers hidden, reports the failure beside
   assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, false);
   assert.equal(c.hooks.ui.showResultsBtn.disabled, false);
   assert.equal((await storedTake(c.window, id)).practice.self_rating, undefined);
+  const alerts = alertsAdded(c);
+  await c.click(c.hooks.ui.showResultsBtn);
+  assert.deepEqual(alerts(), ['The browser storage is full.']);
   fail = false;
   await c.click(c.hooks.ui.showResultsBtn);
   assert.equal(blurred(c), false);

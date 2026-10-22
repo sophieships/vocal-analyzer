@@ -119,8 +119,18 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   function showRatingError(error: unknown) {
-    ratingError.textContent = errorMessage(error);
-    ratingError.style.display = "";
+    ratingError = showAlert(ratingError, errorMessage(error));
+  }
+
+  // Show a failure in a copy of the alert that replaces it. A screen reader announces an alert
+  // when it is added; one hidden and shown again with the same text, within one frame, is not
+  // announced again.
+  function showAlert<T extends HTMLElement>(alert: T, text: string): T {
+    const shown = alert.cloneNode(false) as T;
+    shown.textContent = text;
+    shown.style.display = "";
+    alert.replaceWith(shown);
+    return shown;
   }
 
   function setRatingDisabled(disabled: boolean) {
@@ -229,14 +239,12 @@ export function createRecapDecision(host: RecapDecisionHost) {
       // The save deleted the analysis it made, which no record links; Discard clears the take.
       if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
         saveClosed = true;
-        ui.saveError.textContent = TAKE_RECORD_DELETED;
-        ui.saveError.style.display = "";
+        ui.saveError = showAlert(ui.saveError, TAKE_RECORD_DELETED);
         return;
       }
       if (await storedElsewhere(err, s.recordId)) {
         saveClosed = true;
-        ui.saveError.textContent = "Already saved — this take is in your practice log.";
-        ui.saveError.style.display = "";
+        ui.saveError = showAlert(ui.saveError, "Already saved — this take is in your practice log.");
         return;
       }
       // An auth refusal (401/403) is fixable — point at the key field instead
@@ -246,13 +254,12 @@ export function createRecapDecision(host: RecapDecisionHost) {
       // carries its own advice, such as reloading or freeing space.
       var status = err instanceof ApplicationError ? err.status : undefined;
       var serverFailure = status != null || (err instanceof ApplicationError && err.code === "NETWORK_ERROR");
-      ui.saveError.textContent = authErrorMessage(status)
+      ui.saveError = showAlert(ui.saveError, authErrorMessage(status)
         || (status != null && status >= 400 && status < 500
           ? "The server refused this session (HTTP " + status + ") — it can't be saved as-is."
           : serverFailure
             ? "Couldn't save — check the server and try again."
-            : "Couldn't save — " + errorMessage(err));
-      ui.saveError.style.display = "";
+            : "Couldn't save — " + errorMessage(err)));
     }).finally(() => {
       lockRecapDecision(false);
       if (failed) ui.saveBtn.focus();

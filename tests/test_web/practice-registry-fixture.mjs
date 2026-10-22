@@ -101,3 +101,13 @@ export function conflictingStore(c, { loseFirstResponse = false } = {}) {
   c.M.application.listPracticeRecords = async () => ({ items: [...stored.values()] });
   return stored;
 }
+
+// The text of every alert added to the page from now on, read by calling the returned function.
+// A screen reader announces an alert when it is added, so each failure should add one.
+export function alertsAdded(c) {
+  const texts = [];
+  const record = list => list.forEach(m => m.addedNodes.forEach(n => { if (n.getAttribute?.('role') === 'alert') texts.push(n.textContent); }));
+  const observer = new c.window.MutationObserver(record);
+  observer.observe(c.window.document, { childList: true, subtree: true });
+  return () => { record(observer.takeRecords()); return texts; };
+}
