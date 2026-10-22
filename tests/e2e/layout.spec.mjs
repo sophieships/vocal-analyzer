@@ -1,7 +1,7 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
-// Practice blind-mode veil, the footer on Practice, the sticky top rail, the rail at phone
-// width, and keyboard access to Home's upload control. phone-layout.spec.mjs covers the phone
-// layout of every route. Runs against the assembled browser release (see README.md).
+// Practice blind-mode veil, the footer on Practice, the sticky top rail, disabled ghost buttons,
+// the rail at phone width, and keyboard access to Home's upload control. phone-layout.spec.mjs
+// covers the phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { chooseGoalIfAsked } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
@@ -53,6 +53,18 @@ test('the top rail stays at the top of the viewport while the page scrolls', asy
 });
 
 // Runs in every engine, WebKit included: it needs no application store.
+test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
+  await page.goto('/#analyze');
+  // With no recording open, Studio's Re-analyze is disabled; the rail's Customize, which Studio
+  // hides, is enabled. Both are ghost buttons.
+  const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
+  const customize = page.locator('header.va-rail').getByRole('button', { name: 'Customize', includeHidden: true });
+  await expect(reanalyze).toBeDisabled();
+  await expect(customize).toBeEnabled();
+  const opacity = button => button.evaluate(node => Number(getComputedStyle(node).opacity));
+  expect(await opacity(reanalyze)).toBeLessThan(await opacity(customize));
+});
+
 test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#home');
