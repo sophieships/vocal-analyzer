@@ -65,64 +65,78 @@ const lineShown = line => line.evaluate(path => {
 
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
-// A dot's drawn look: its opacity, glow, border and numeral colours, and the WCAG contrast of its
-// border against what the page paints behind the dot (the nearest ancestors' backgrounds,
-// composited from the page's own down).
+// A dot's drawn look: its opacity, fill, glow, border and numeral colours, and WCAG contrasts:
+// its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
+// composited from the page's own down), and its numeral against the dot's fill over that.
 const dotLook = dot => dot.evaluate(label => {
   const rgba = text => {
+    const srgb = text.match(/^color\(srgb ([^)]+)\)$/)?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    if (srgb) return { r: srgb[0] * 255, g: srgb[1] * 255, b: srgb[2] * 255, a: srgb[3] ?? 1 };
     const parts = text.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[,\s/]+/).filter(Boolean).map(Number);
     if (!parts) throw new Error(`unparsed colour ${text}`);
     return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
   };
+  const over = (under, layer) => ({
+    r: layer.r * layer.a + under.r * (1 - layer.a),
+    g: layer.g * layer.a + under.g * (1 - layer.a),
+    b: layer.b * layer.a + under.b * (1 - layer.a),
+  });
   const layers = [];
   for (let node = label.parentElement; node; node = node.parentElement) {
     const layer = rgba(getComputedStyle(node).backgroundColor);
     if (layer.a > 0) layers.push(layer);
     if (layer.a === 1) break;
   }
-  const behind = layers.reverse().reduce((under, over) => ({
-    r: over.r * over.a + under.r * (1 - over.a),
-    g: over.g * over.a + under.g * (1 - over.a),
-    b: over.b * over.a + under.b * (1 - over.a),
-  }), { r: 255, g: 255, b: 255 });
+  const behind = layers.reverse().reduce(over, { r: 255, g: 255, b: 255 });
   const luminance = ({ r, g, b }) => [r, g, b].map(value => value / 255)
     .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
     .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => {
+    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
   const style = getComputedStyle(label);
-  const [lighter, darker] = [luminance(rgba(style.borderTopColor)), luminance(behind)].sort((a, b) => b - a);
   return {
     opacity: Number(style.opacity),
+    fill: style.backgroundColor,
     glow: style.boxShadow,
     border: style.borderTopColor,
     numeral: style.color,
-    contrast: (lighter + 0.05) / (darker + 0.05),
+    borderContrast: contrast(rgba(style.borderTopColor), behind),
+    numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
   };
 });
 
-for (const theme of ['light', 'dark']) test(`Show results locks the self-rating visibly in the ${theme} theme, and the chosen rating keeps its look`, async ({ page }) => {
+for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show results after rating ${rating} locks the self-rating visibly in the ${theme} theme, and the chosen rating stays readable`, async ({ page }) => {
   await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
   const group = await stopATake(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  await group.getByRole('radio', { name: '3 of 5', exact: true }).check({ force: true });
-  const chosen = page.locator('.rate-dot').nth(2);
-  const unchosen = page.locator('.rate-dot').nth(4);
+  await group.getByRole('radio', { name: `${rating} of 5`, exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  const chosen = dots.nth(rating - 1);
+  const unchosen = rating < 5 ? dots.nth(4) : null;
   // The dots ease their colours in over 0.2 s; read them once they have settled.
-  const settled = () => expect.poll(() => page.locator('.rate-dot').evaluateAll(dots => dots.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
   await settled();
-  const before = { chosen: await dotLook(chosen), unchosen: await dotLook(unchosen) };
+  const before = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
   await page.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(group.getByRole('radio', { name: '5 of 5', exact: true })).toBeDisabled();
   await settled();
-  const after = { chosen: await dotLook(chosen), unchosen: await dotLook(unchosen) };
+  const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
 
-  // An unchosen dot fades once the rating is locked.
-  expect(after.unchosen.opacity).toBeLessThan(before.unchosen.opacity);
-  // The chosen dot keeps its opacity, border and numeral, stays apart from the faded dots and
-  // keeps its border at the 3:1 non-text contrast WCAG asks of a control.
+  // A lit dot loses its fill once the rating is locked, whatever the rating, and keeps its
+  // opacity, border and numeral, with the border at the 3:1 non-text contrast WCAG asks of a
+  // control and the numeral at the 4.5:1 it asks of text.
+  expect(after.chosen.fill).not.toEqual(before.chosen.fill);
   expect({ opacity: after.chosen.opacity, border: after.chosen.border, numeral: after.chosen.numeral })
     .toEqual({ opacity: before.chosen.opacity, border: before.chosen.border, numeral: before.chosen.numeral });
-  expect(after.chosen.opacity).toBeGreaterThan(after.unchosen.opacity);
-  expect(after.chosen.contrast).toBeGreaterThanOrEqual(3);
+  expect(after.chosen.borderContrast).toBeGreaterThanOrEqual(3);
+  expect(after.chosen.numeralContrast).toBeGreaterThanOrEqual(4.5);
+  // An unchosen dot fades, and the chosen dot stays apart from it.
+  if (unchosen) {
+    expect(after.unchosen).toBeLessThan(before.unchosen);
+    expect(after.chosen.opacity).toBeGreaterThan(after.unchosen);
+  }
 });
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
