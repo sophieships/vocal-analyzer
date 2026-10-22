@@ -223,7 +223,8 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
     averaging 70% in band; the take reads 100% in band, so the delta caption
     reports the gain. The numbers block still carries the `blurred` gate class
-    (unrated in the render), proving the ear-first reveal.
+    and is inert, so assistive technology cannot read it either (unrated in
+    the render), proving the ear-first reveal.
     """
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     assert 'data-block="summary"' in dom, "recap block missing"
@@ -234,7 +235,9 @@ def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
     # Ear-first self-rating with the numbers gated behind the `blurred` class.
     assert "by ear — before the numbers" in dom, "self-rating prompt missing"
     assert dom.count('class="rate-dot"') == 5, "self-rating dots missing"
-    assert "recap-numbers blurred" in dom, "numbers should stay blurred until rated"
+    assert re.search(r'<div class="recap-numbers blurred[^"]*"[^>]* inert=""', dom), (
+        "numbers should stay blurred and inert until rated"
+    )
     assert re.search(r"<button[^>]*>Skip rating</button>", dom), "Skip rating button missing"
     show = re.search(r"<button[^>]*>Show results</button>", dom)
     assert show is not None and "disabled" in show.group(0), "Show results enabled before a pick"

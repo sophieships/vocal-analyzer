@@ -96,6 +96,7 @@ function conflictingStore(c, { loseFirstResponse = false } = {}) {
 const checked = c => [...c.hooks.ui.ratingDots].map(dot => dot.checked);
 const disabled = c => [...c.hooks.ui.ratingDots].map(dot => dot.disabled);
 const blurred = c => c.hooks.ui.numbersBlock.classList.contains('blurred');
+const inert = c => c.hooks.ui.numbersBlock.hasAttribute('inert');
 
 test('picking a rating only selects it, and Show results shows the numbers and locks the rating', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
@@ -107,11 +108,13 @@ test('picking a rating only selects it, and Show results shows the numbers and l
   await c.click(c.hooks.ui.ratingDots[3]);
   assert.deepEqual(checked(c), [false, false, false, true, false]);
   assert.equal(blurred(c), true);
+  assert.equal(inert(c), true);
   assert.equal(c.hooks.ui.showResultsBtn.disabled, false);
   assert.equal((await storedTake(c.window, id)).practice.self_rating, undefined);
   c.hooks.ui.showResultsBtn.focus();
   await c.click(c.hooks.ui.showResultsBtn);
   assert.equal(blurred(c), false);
+  assert.equal(inert(c), false);
   assert.equal(c.window.document.activeElement, c.hooks.ui.numbersBlock);
   assert.deepEqual(disabled(c), [true, true, true, true, true]);
   assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, true);
@@ -131,6 +134,7 @@ test('Skip rating shows the numbers and saves no rating, even after a pick', asy
   c.hooks.ui.skipRatingBtn.focus();
   await c.click(c.hooks.ui.skipRatingBtn);
   assert.equal(blurred(c), false);
+  assert.equal(inert(c), false);
   assert.equal(c.window.document.activeElement, c.hooks.ui.numbersBlock);
   assert.deepEqual(disabled(c), [true, true, true, true, true]);
   assert.deepEqual(checked(c), [false, false, false, false, false]);
@@ -203,6 +207,7 @@ test('rate 4, Show results, lose the Save response, Save again: one record rated
   assert.deepEqual(disabled(c), [false, false, false, false, false]);
   assert.deepEqual(checked(c), [false, false, false, false, false]);
   assert.equal(blurred(c), true);
+  assert.equal(inert(c), true);
   assert.equal(c.hooks.ui.showResultsBtn.disabled, true);
   assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, false);
   await c.click(c.hooks.ui.discardBtn);

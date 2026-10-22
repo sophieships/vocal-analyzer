@@ -101,7 +101,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
         ui.summaryHeadline.textContent += headlineShare;
-        if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+        if (ui.numbersBlock) { ui.numbersBlock.classList.remove("blurred"); ui.numbersBlock.removeAttribute("inert"); }
         if (moveFocus && ui.numbersBlock) ui.numbersBlock.focus();
       }, error => { setRatingDisabled(false); throw error; })
       .finally(() => { revealing = null; });
@@ -114,15 +114,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.showResultsBtn.disabled = disabled || picked === null;
   }
 
-  // Reset the rating gate for a fresh recap: clear and unlock the rating, hide the numbers and
-  // show the headline without its share.
+  // Reset the rating gate for a fresh recap: clear and unlock the rating, hide the numbers, from
+  // sight and from assistive technology, and show the headline without its share.
   function resetRatingGate(headline: string, share: string) {
     state.selfRating = null;
     picked = null;
     saveClosed = false;
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
-    if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
+    if (ui.numbersBlock) { ui.numbersBlock.classList.add("blurred"); ui.numbersBlock.setAttribute("inert", ""); }
     (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
