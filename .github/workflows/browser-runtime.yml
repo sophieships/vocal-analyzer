@@ -3,21 +3,6 @@ name: Browser acoustic runtime
 on:
   workflow_dispatch:
   pull_request:
-    # The analysis import closure bundled into application.zip, the runtime recipe and
-    # lock, the parity harness, and the aggregate tolerances the gate applies.
-    paths:
-      - web/browser-runtime/**
-      - spikes/praat_browser/**
-      - src/vocal_analyzer/__init__.py
-      - src/vocal_analyzer/pipeline.py
-      - src/vocal_analyzer/engine/**
-      - src/vocal_analyzer/models/**
-      - src/vocal_analyzer/perception/**
-      - src/vocal_analyzer/summaries/**
-      - src/vocal_analyzer/visualizations/**
-      - benchmarks/metric_lookup.py
-      - benchmarks/tolerances.py
-      - .github/workflows/browser-runtime.yml
 
 permissions:
   contents: read
@@ -31,7 +16,24 @@ env:
   NPM_CONFIG_AUDIT: "false"
 
 jobs:
+  changes:
+    runs-on: ${{ vars.CI_RUNNER }}
+    outputs:
+      runtime: ${{ steps.filter.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_changes.py >> "$GITHUB_OUTPUT"
+
   build-and-probe:
+    needs: changes
+    if: needs.changes.outputs.runtime == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 90
     env:

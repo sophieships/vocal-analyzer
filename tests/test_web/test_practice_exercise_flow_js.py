@@ -37,3 +37,24 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
         "1100 Hzformant disp.",
         "0:02voiced time",
     ]
+
+
+@pytest.mark.parametrize(
+    "case_name",
+    ["phrase_contour_then_resonance_target", "warmup_then_resonance_target"],
+)
+def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_name) -> None:
+    """A scored take (a phrase contour, or the warmup, whose strip is hidden)
+    lands three of its four gated frames on the contour and recaps 75%
+    adherence. After it is discarded, a saved take of Resonance Target, which
+    the library serves unscored, has no adherence cell and saves no adherence:
+    the earlier take's tally does not carry over."""
+    case = flow[case_name]
+    assert "75%exercise adherence" in case["contourStats"]
+    assert case["resonanceStats"] == [
+        "200 Hzmedian pitch",
+        "1100 Hzformant disp.",
+        "0:02voiced time",
+    ]
+    assert case["savedExercise"] == "resonance-target"
+    assert case["savedAdherence"] is None

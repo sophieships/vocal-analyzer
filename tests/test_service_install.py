@@ -29,6 +29,8 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
     binary = bins / "vocal-analyzer"
     binary.write_text("#!/bin/sh\nexit 0\n")
     binary.chmod(0o755)
+    (repo / "scripts").mkdir()
+    (repo / "scripts/write_service_env.py").symlink_to(ROOT / "scripts/write_service_env.py")
     mocks = tmp_path / "bin"
     mocks.mkdir()
     commands = {
