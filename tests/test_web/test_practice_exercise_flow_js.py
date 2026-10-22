@@ -65,12 +65,13 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
 
 
 def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
-    """Phrase frames carry the band reason and no verdict. The recap reports
-    pitch in the exercise's band, 180 - 18 to 200 + 18 Hz: 164 Hz is inside it
-    on every voiced frame, so 100%. The fixture's profile band, 165-255 Hz,
-    would read 0%, and so would a count of the frames' within_target verdicts,
-    which are all false. There is no exercise-adherence cell, neither a
-    percentage nor the reason text, and Save stores no adherence."""
+    """Phrase frames carry the band reason and no verdict. Once the numbers
+    show (here by Skip rating), the recap reports pitch in the exercise's band,
+    180 - 18 to 200 + 18 Hz: 164 Hz is inside it on every voiced frame, so
+    100%. The fixture's profile band, 165-255 Hz, would read 0%, and so would a
+    count of the frames' within_target verdicts, which are all false. There is
+    no exercise-adherence cell, neither a percentage nor the reason text, and
+    Save stores no adherence."""
     case = flow["phrase_scored_on_the_band"]
     assert case["headline"] == "0:10 practiced · 100% pitch in the target band"
     assert "100%pitch in the target band" in case["stats"]

@@ -151,6 +151,8 @@ export const EXERCISE_CASES = {
       targetUnderTrace: contourTarget.nextElementSibling === contourTrace,
     };
     const stats = await stopAndReadStats(ctx, "job-1");
+    // The headline's band share shows with the numbers.
+    await ctx.click(ctx.ui.skipRatingBtn);
     const headline = text(ctx.ui.summaryHeadline);
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
