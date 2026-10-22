@@ -134,6 +134,33 @@ test('Skip rating shows the numbers and saves no rating, even after a pick', asy
   assert.deepEqual(c.creates.map(body => body.self_rating), [null]);
 });
 
+test('a failed rating write keeps the numbers hidden, reports the failure and leaves the rating open', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const id = c.hooks.state.take.record_id;
+  const writer = c.clients.at(-1).options.take, update = writer.update.bind(writer);
+  let fail = true;
+  writer.update = async patch => {
+    if (fail && patch.practice && 'self_rating' in patch.practice) throw new c.window.Error('The browser storage is full.');
+    return update(patch);
+  };
+  await c.click(c.hooks.ui.ratingDots[3]);
+  await c.click(c.hooks.ui.showResultsBtn);
+  assert.equal(blurred(c), true);
+  assert.equal(c.hooks.ui.status.textContent, 'The browser storage is full.');
+  assert.deepEqual(disabled(c), [false, false, false, false, false]);
+  assert.deepEqual(checked(c), [false, false, false, true, false]);
+  assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, false);
+  assert.equal(c.hooks.ui.showResultsBtn.disabled, false);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, undefined);
+  fail = false;
+  await c.click(c.hooks.ui.showResultsBtn);
+  assert.equal(blurred(c), false);
+  assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
+  await c.click(c.hooks.ui.discardBtn);
+});
+
 test('Save before Show results locks the picked rating and shows the numbers', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   conflictingStore(c, { loseFirstResponse: true });

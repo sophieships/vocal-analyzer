@@ -57,9 +57,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
     });
     dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
     ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(picked); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(picked).catch(error => setStatus(errorMessage(error))); } } });
     ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(null); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(null).catch(error => setStatus(errorMessage(error))); } } });
     ratingActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-4", children: [ui.showResultsBtn, ui.skipRatingBtn] });
     ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
       // min-w-0: a fieldset is at least as wide as its content, which would widen the page.
@@ -80,16 +80,30 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.ratingDots.forEach(function (dot, i) { dot.parentElement!.classList.toggle("on", i < n); });
   }
 
-  // Show the numbers and lock the rating. The take log row takes the final rating now, so a
-  // Save, its retry and recovery after a reload all send the same body. Save reaches this too.
-  function showNumbers(rating: number | null) {
-    if (ratingActions.hidden) return;
-    state.selfRating = rating;
-    ui.ratingDots.forEach(dot => { dot.disabled = true; });
-    ratingActions.hidden = true;
+  // Write the final rating to the take log row, then show the numbers and lock the rating, so a
+  // Save, its retry and recovery after a reload all send the same body. The rating cannot change
+  // while the write runs; a failed write rejects, unlocks the rating and keeps the numbers
+  // hidden. Save reaches this too.
+  let revealing: Promise<void> | null = null;
+  function showNumbers(rating: number | null): Promise<void> {
+    if (ratingActions.hidden) return Promise.resolve();
+    if (revealing) return revealing;
+    setRatingDisabled(true);
     const writer = host.writer();
-    if (writer && state.take) void writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }).catch(error => setStatus(errorMessage(error)));
-    if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+    revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
+      .then(() => {
+        state.selfRating = rating;
+        ratingActions.hidden = true;
+        if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
+      }, error => { setRatingDisabled(false); throw error; })
+      .finally(() => { revealing = null; });
+    return revealing;
+  }
+
+  function setRatingDisabled(disabled: boolean) {
+    ui.ratingDots.forEach(dot => { dot.disabled = disabled; });
+    ui.skipRatingBtn.disabled = disabled;
+    ui.showResultsBtn.disabled = disabled || picked === null;
   }
 
   // Reset the rating gate for a fresh recap: clear and unlock the rating and hide the numbers.
@@ -101,6 +115,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;
+    if (ui.skipRatingBtn) ui.skipRatingBtn.disabled = false;
   }
 
   function lockRecapDecision(locked: boolean) {
@@ -141,9 +156,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
     if (deciding || !state.lastSummary) return;
     var s = state.lastSummary;
     lockRecapDecision(true);
-    showNumbers(picked);
     ui.saveError.style.display = "none";
     (async () => {
+      await showNumbers(picked);
       const log = await practiceTakeLog();
       const writer = host.writer()!;
       await writer.update({ context: state.take!, practice: { ...host.practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
