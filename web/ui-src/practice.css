@@ -153,6 +153,12 @@
     pointer-events: none;
     user-select: none;
   }
+  /* A blurred line keeps its colour and rough shape, and the pitch trace is
+     coloured by the take's last pitch state, so the veiled trace draws
+     nothing. */
+  .blurred .practice-trace {
+    visibility: hidden;
+  }
   .rate-dot {
     width: 2.4rem;
     height: 2.4rem;

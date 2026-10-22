@@ -51,6 +51,18 @@ async function takeValues(page) {
 }
 const readValues = (values, names) => values.filter(value => names.some(name => name.includes(value)));
 
+// Whether a drawn line reaches the eye: not hidden by `visibility`, nor by `display` or an opacity
+// of 0 on it or an ancestor. A flat line has no height, which Playwright's visibility check
+// counts as hidden.
+const lineShown = line => line.evaluate(path => {
+  if (getComputedStyle(path).visibility !== 'visible') return false;
+  for (let node = path; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.display === 'none' || Number(style.opacity) === 0) return false;
+  }
+  return true;
+});
+
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
@@ -84,6 +96,11 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   const values = await takeValues(page);
   expect(values.length).toBeGreaterThan(0);
   if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual([]);
+  // The pitch trace's line keeps the colour of the take's last pitch state, so a blur alone
+  // would still show whether the take ended in the band.
+  const traceLine = page.locator('section[data-block="trace"] svg path');
+  await expect(traceLine).toHaveAttribute('d', /^M /);
+  expect(await lineShown(traceLine)).toBe(false);
   await group.getByRole('radio', { name: '1 of 5', exact: true }).focus();
   // Show results is enabled by a pick; with no pick, Tab passes it and lands on Skip rating.
   if (action === 'Show results') await page.keyboard.press('Space');
@@ -94,6 +111,7 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
 
   await expect(numbers).not.toHaveClass(/\bblurred\b/);
   await expect(numbers).toBeFocused();
+  expect(await lineShown(traceLine)).toBe(true);
   for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: `${n} of 5`, exact: true })).toBeDisabled();
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(action === 'Show results' ? 1 : 0);
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced · \d+% pitch in the target band$/);
