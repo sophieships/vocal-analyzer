@@ -140,6 +140,7 @@ export const EXERCISE_CASES = {
       readout: text(contourPct),
       target: contourTarget.getAttribute("d"),
       targetFill: contourTarget.getAttribute("fill"),
+      targetStrokeOpacity: contourTarget.getAttribute("stroke-opacity"),
       trace: contourTrace.getAttribute("d"),
       targetUnderTrace: contourTarget.nextElementSibling === contourTrace,
     };

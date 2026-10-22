@@ -87,6 +87,8 @@ def test_a_phrase_take_draws_the_band_under_the_live_trace(flow) -> None:
     assert strip["label"] == "Phrase — read a line target band"
     assert strip["target"] == "M 0 19.8 L 560 19.8 L 560 37.8 L 0 37.8 Z"
     assert strip["targetFill"] != "none"
+    # No edge stroke: it would draw the band wider than the scored band.
+    assert strip["targetStrokeOpacity"] == "0"
     assert strip["targetUnderTrace"] is True
     assert strip["trace"] == "M 62.2 28.8 L 124.4 28.8 L 186.7 28.8"
     assert strip["readout"] == ""
