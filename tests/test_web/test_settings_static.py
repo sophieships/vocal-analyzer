@@ -39,82 +39,11 @@ const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 const path = require('path');
 const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
-const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } =
+const { settle, fakeDevice, driveDevice, importBeforeStoreOpens } =
   require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
+const { profilesDoc, prefsDoc, driveReferences, mergePreferences, shownDisplay, bandInputs } =
+  require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
-
-const profilesDoc = {
-  profiles: [{
-    key: 'feminine_reference',
-    display_name: 'Feminine reference',
-    target_bands: {
-      pitch: { low: 165, high: 255 },
-      resonance: { low: 1175, high: 1300 },
-      expressiveness: { low: 3, high: 6 },
-    },
-  }, {
-    key: 'masculine_reference',
-    display_name: 'Masculine reference',
-    target_bands: {
-      pitch: { low: 90, high: 155 },
-      resonance: { low: 990, high: 1100 },
-      expressiveness: { low: 3, high: 6 },
-    },
-  }],
-  default_profile: 'feminine_reference',
-};
-const prefsDoc = {
-  target_overrides: {},
-  display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
-};
-
-// Enrolls "alto" through the form, then deletes the first listed reference,
-// reading the list and the status line after each step.
-async function driveReferences(window, log) {
-  const doc = window.document;
-  const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
-    .map((row) => row.querySelector('.set-label').textContent);
-  const status = () => doc.getElementById('reference-status').textContent;
-  const out = { listed: names(), listedStatus: status() };
-  doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
-  const file = doc.querySelector('input[aria-label="Reference audio"]');
-  Object.defineProperty(file, 'files', { configurable: true,
-    value: [new window.File(['RIFF'], 'alto.wav', { type: 'audio/wav' })] });
-  Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === 'Enroll').click();
-  await waitFor(() => status() === 'Reference enrolled.');
-  out.enrolled = { names: names(), status: status() };
-  doc.querySelector('#reference-list li button').click();
-  await waitFor(() => status() === 'Reference deleted.');
-  out.deleted = { names: names(), status: status() };
-  out.calls = log.referenceCalls;
-  return out;
-}
-
-// Applies a preferences patch the way the server does: display merges per field, and target
-// overrides per metric with null clearing one; other sections are replaced.
-function mergePreferences(stored, patch) {
-  const { display, target_overrides: overrides, ...rest } = patch;
-  Object.assign(stored, rest);
-  if (display) stored.display = { ...stored.display, ...display };
-  if (overrides) {
-    const next = { ...stored.target_overrides };
-    for (const [metric, band] of Object.entries(overrides)) {
-      if (band === null) delete next[metric];
-      else next[metric] = band;
-    }
-    stored.target_overrides = next;
-  }
-}
-
-const shownChoice = (doc, a, b) => doc
-  .querySelector(`button.on[data-value="${a}"], button.on[data-value="${b}"]`)
-  .getAttribute('data-value');
-const shownDisplay = (doc) => ({
-  resonance_unit: shownChoice(doc, 'vtl_cm', 'dispersion_hz'),
-  default_timeline_zoom: shownChoice(doc, 'full', 'phrase'),
-});
-const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
-  .map((input) => [input.getAttribute('aria-label'), input.value]));
 
 async function render(scenario) {
   const dom = new JSDOM(
@@ -271,8 +200,15 @@ async function render(scenario) {
     pitchLow.dispatchEvent(new window.Event('change', { bubbles: true }));
     await settle(4);
   }
+  let confirmDuringSave = null;
   if (scenario.save || scenario.reset) {
     saveBtn.click();
+    if (scenario.confirm_during_save) {
+      const confirm = Array.from(doc.querySelectorAll('button'))
+        .find(b => b.textContent === 'Use this profile');
+      confirmDuringSave = {disabled: confirm.disabled};
+      confirm.click();
+    }
     for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
   }
   let afterFirstSave = null;
@@ -300,6 +236,7 @@ async function render(scenario) {
     .querySelector('div.text-xs');
   return {
     initialPitchFloor,
+    confirmDuringSave,
     goalProfileChosen: configDoc.goal_profile_chosen,
     analysis: Object.fromEntries(
       ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
@@ -564,6 +501,30 @@ _DOM_SCENARIOS = {
             "Base profile": "feminine_reference",
             "Pitch floor": "70",
         },
+    },
+    "unchosen_profile_picked_then_reset": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "reset": True,
+    },
+    "unchosen_profile_confirmed_during_save": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "goal_profile_chosen": False,
+        "edit_analysis": {"Pitch floor": "65"},
+        "save": True,
+        "confirm_during_save": True,
+    },
+    "analysis_saved_gender_failed_then_reverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "65"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {"Pitch floor": "75"},
     },
     "browser_analysis_edited_and_saved": {
         "environment": "browser",
@@ -1122,6 +1083,31 @@ def test_a_profile_changed_back_after_a_failed_gender_write_is_sent(
     rendered = backend_selector["profile_saved_gender_failed_then_reverted"]
     profiles = [u["goal_profile"] for u in rendered["configUpdates"] if "goal_profile" in u]
     assert profiles == ["masculine_reference", "feminine_reference"]
+
+
+def test_reset_after_picking_a_profile_leaves_the_goal_unchosen(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["unchosen_profile_picked_then_reset"]
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert rendered["goalProfileChosen"] is False
+
+
+def test_the_profile_cannot_be_confirmed_while_a_save_is_running(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["unchosen_profile_confirmed_during_save"]
+    assert rendered["confirmDuringSave"] == {"disabled": True}
+    assert all("goal_profile" not in u for u in rendered["configUpdates"])
+    assert rendered["saveDisabled"] is True
+
+
+def test_an_analysis_default_changed_back_after_a_failed_gender_write_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["analysis_saved_gender_failed_then_reverted"]
+    floors = [u["pitch_floor"] for u in rendered["configUpdates"] if "pitch_floor" in u]
+    assert floors == [65, 75]
 
 
 def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:

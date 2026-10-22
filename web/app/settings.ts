@@ -7,6 +7,7 @@ import { application, device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import * as DL from './device-logic';
 import { createPackageControls } from './packages/controls';
+import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
 import { buildReminderSection } from './settings-reminder';
 import { settingRow } from './settings-row';
 import { PackageDamagedError } from './packages/installer';
@@ -33,6 +34,7 @@ interface SettingsControls {
   status: HTMLParagraphElement;
   resetBtn: HTMLButtonElement;
   saveBtn: HTMLButtonElement;
+  confirmProfileBtn: HTMLButtonElement;
   authKeyInput: HTMLInputElement;
   authStatus: HTMLDivElement;
 }
@@ -317,7 +319,7 @@ function build() {
       el("label", { class: "flex items-center flex-wrap gap-2.5 text-sm min-w-0 max-w-full", children: [
         el("span", { class: "text-fog2", text: "Base profile" }), ui.profileSelect,
       ] }),
-      el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-sm", attrs: { type: "button" },
+      ui.confirmProfileBtn = el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-sm", attrs: { type: "button" },
         text: "Use this profile", on: { click: function () { state.profileSelected = true; syncControls(); } } }),
     ] }),
     el("p", { class: "set-help mb-2", text:
@@ -388,7 +390,7 @@ function build() {
     type: "password", autocomplete: "off", autocapitalize: "none",
     spellcheck: "false", placeholder: "Paste your access key",
     "aria-label": "Remote access key" },
-    on: { change: function (e) { onAuthKeyChange(this.value); } } });
+    on: { change: function (e) { onAuthKeyChange(ui.authStatus, this.value); } } });
   ui.authStatus = el("div", { class: "set-help", text: "" });
   main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("p", { class: "kicker mb-2", text: "Remote access" }),
@@ -905,7 +907,7 @@ function toggleGender(value?: boolean | Event) {
   if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
   var prevLoaded = state.loadedShowClassification;
   state.loadedShowClassification = next;
-  rebaselineGender(next);
+  rebaseline({ gender: next });
   syncControls();
   var write = genderPrefs.setGlobal(next);
   write.then(function () {
@@ -923,27 +925,26 @@ function toggleGender(value?: boolean | Event) {
         var saved = cfg ? cfg.show_classification !== false : prevLoaded;
         state.showClassification = saved;
         state.loadedShowClassification = saved;
-        rebaselineGender(saved);
+        rebaseline({ gender: saved });
         syncControls();
         setStatus("Couldn't save gender coding — the switch shows the saved value.");
       });
   });
 }
 
-// Surgical baseline update for the self-persisting switch: move only the
-// saved gender value so flipping it never blesses (or dirties) the other
-// pending form edits.
-function rebaselineGender(value: boolean) {
+// Surgical baseline update for a write that saved only some fields (the
+// self-persisting gender switch, or the config half of a save): move only
+// those fields so the other pending form edits are neither blessed nor dirtied.
+function rebaseline(fields: Record<string, unknown>) {
   if (state.baseline === null) return;
   try {
-    var base = JSON.parse(state.baseline) as {gender: boolean};
-    base.gender = value;
-    state.baseline = JSON.stringify(base);
+    state.baseline = JSON.stringify({ ...JSON.parse(state.baseline), ...fields });
   } catch (_err) { /* unparseable baseline — leave it alone */ }
 }
 
 function resetDefaults() {
   state.profileKey = state.defaultProfile;
+  state.profileSelected = false;
   toggleGender(true);
   state.whisperModel = WHISPER_MODEL_FALLBACK;
   state.whisperBackend = WHISPER_BACKEND_FALLBACK;
@@ -953,56 +954,6 @@ function resetDefaults() {
   initBands();
   renderBands();
   syncControls();
-}
-
-// ── remote access key (client-local, self-persisting) ───────────────────────
-
-
-function onAuthKeyChange(value: string) {
-  if (!authApi) return;
-  authApi.setKey(window, value);
-  if (!(value && value.trim())) {
-    setAuthStatus("Cleared on this device.");
-    return;
-  }
-  // Verify, don't just store: an unconditional "Saved." leaves a wrong key
-  // falsely green with no surface anywhere saying so. POST /auth/check is a
-  // server-side no-op that the write guard covers like any real write — the
-  // fetch wrapper attaches the just-stored key, so a 200 proves this key
-  // works and a 401/403 proves it doesn't. On a server with no guard it
-  // returns 200 for anything, which reads as "writes accepted" — still true.
-  setAuthStatus("Checking the key…");
-  application.checkAuth().then(function () {
-    setAuthStatus("Key accepted — saved on this device.");
-  }).catch(function (error: unknown) {
-    const status = error instanceof ApplicationError ? error.status : undefined;
-    setAuthStatus(status === 401 || status === 403
-      ? "This server refused that key — check it and paste it again."
-      : status ? "Saved on this device — couldn't verify it (HTTP " + status + ")."
-      : "Saved on this device — couldn't reach the server to verify it.");
-  });
-}
-
-function setAuthStatus(msg: string) {
-  if (ui.authStatus) ui.authStatus.textContent = msg;
-}
-
-// Reflect the stored key and whether the server requires one. Failure to read
-// /auth (offline, old server) is non-fatal — the field still works.
-function loadAuthStatus() {
-  if (!authApi || !ui.authKeyInput) return;
-  ui.authKeyInput.value = authApi.getKey(window) || "";
-  application.authStatus()
-    .catch(function () { return null; })
-    .then(function (data) {
-      if (data && data.required) {
-        setAuthStatus(authApi.getKey(window)
-          ? "This server requires a key — set on this device."
-          : "This server requires a key — paste it to enable saving.");
-      } else if (data) {
-        setAuthStatus("This server doesn't require a key.");
-      }
-    });
 }
 
 function resetLayouts() {
@@ -1020,6 +971,8 @@ function resetLayouts() {
 function syncSaveButton() {
   ui.saveBtn.disabled =
     state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid();
+  // A confirmation made mid-save would miss that save's request and then be cleared with it.
+  ui.confirmProfileBtn.disabled = state.saving;
 }
 
 function syncControls() {
@@ -1125,6 +1078,7 @@ function save() {
   state.saving = true;
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
+  ui.confirmProfileBtn.disabled = true;
   var prefsPatch = preferencesPatch();
   var configChanged = state.profileSelected || state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
@@ -1155,21 +1109,23 @@ function save() {
       update.whisper_model = state.whisperModel;
       update.whisper_backend = state.whisperBackend;
     }
-    return application.updateConfig(update);
-  }).then(function (cfg) {
-    return genderPrefs.setGlobal(state.showClassification).then(function () { return cfg; });
-  }).then(function (cfg) {
-    if (cfg) {
+    return application.updateConfig(update).then(function (cfg) {
+      // The config write landed, so later saves compare against it even when
+      // the gender write below fails.
       state.whisperModel = cfg.whisper_model || state.whisperModel;
       state.whisperBackend = cfg.whisper_backend || state.whisperBackend;
-
-    }
-    state.loadedProfileKey = state.profileKey;
-    state.profileSelected = false;
+      state.loadedProfileKey = state.profileKey;
+      state.profileSelected = false;
+      state.loadedWhisperModel = state.whisperModel;
+      state.loadedWhisperBackend = state.whisperBackend;
+      state.loadedAnalysis = { ...state.analysis };
+      rebaseline({ profile: state.profileKey, profileSelected: false, whisper_model: state.whisperModel,
+        whisper_backend: state.whisperBackend, analysis: state.analysis });
+    });
+  }).then(function () {
+    return genderPrefs.setGlobal(state.showClassification);
+  }).then(function () {
     state.loadedShowClassification = state.showClassification;
-    state.loadedWhisperModel = state.whisperModel;
-    state.loadedWhisperBackend = state.whisperBackend;
-    state.loadedAnalysis = { ...state.analysis };
     state.saving = false;
     if (prefsError instanceof ApplicationError && prefsError.code === "PREFERENCES_CONFLICT") {
       return prefs.reload().then(function (newer) {
@@ -1290,7 +1246,7 @@ function load() {
     state.baseline = snapshot();
     renderBands();
     syncControls();
-    if (state.environment === "http") loadAuthStatus();
+    if (state.environment === "http") loadAuthStatus(ui.authKeyInput, ui.authStatus);
   }).catch(function (err) {
     // Leaving the pre-load state with a null baseline silently bricked the
     // form: Save stayed disabled (nothing is "dirty" against no baseline)
