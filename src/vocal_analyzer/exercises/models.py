@@ -122,6 +122,10 @@ class ExerciseTargetPoint:
 
 
 ErrorUnit: TypeAlias = Literal["cents", "hz"]
+# F20: whether a moving pitch contour separates its targets enough to score.
+SeparationPolicy: TypeAlias = Literal["scored", "unscored-narrow-span"]
+NARROW_SPAN_REASON: Final[str] = "steps too close to score"
+MOVING_PITCH_KINDS: Final[tuple[ExerciseKind, ...]] = ("pitch_stair", "pitch_glide", "intonation")
 
 
 @dataclass(frozen=True)
@@ -192,6 +196,24 @@ class ExerciseDefinition:
                 if segment.syllables and len(segment.syllables) != len(self.syllable_points):
                     raise ValueError("syllables require one syllable per syllable_points entry")
 
+    @property
+    def separation_policy(self) -> SeparationPolicy | None:
+        """Leave a moving pitch contour unscored when one constant pitch fits every target.
+
+        The windows around the lowest and highest targets overlap when
+        max - tol <= min + tol in Hz, or max * 2^(-tol/1200) <= min * 2^(tol/1200)
+        in cents; then a flat voice would score as a perfect contour.
+        """
+        if self.kind not in MOVING_PITCH_KINDS:
+            return None
+        low = min(point.value for point in self.targets)
+        high = max(point.value for point in self.targets)
+        if self.tolerance_unit == "cents":
+            top, bottom = high * 2 ** (-self.tolerance / 1200), low * 2 ** (self.tolerance / 1200)
+        else:
+            top, bottom = high - self.tolerance, low + self.tolerance
+        return "unscored-narrow-span" if top <= bottom else "scored"
+
     def to_dict(self) -> dict[str, object]:
         return {
             "schema_version": self.schema_version,
@@ -209,6 +231,7 @@ class ExerciseDefinition:
             "tolerance_unit": self.tolerance_unit,
             "sequences": [sequence.to_dict() for sequence in self.sequences],
             "syllable_points": [point.to_dict() for point in self.syllable_points],
+            "separation_policy": self.separation_policy,
         }
 
     @classmethod

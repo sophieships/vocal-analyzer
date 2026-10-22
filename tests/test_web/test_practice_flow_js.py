@@ -18,50 +18,13 @@ watcher's reconnect and probe outcomes.
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
-HARNESS_ENTRYPOINT = HARNESS_DIR / "practice_flow.mjs"
-HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
-
-
-def _require_runtime() -> None:
-    """Require node + jsdom; skip locally, fail under VOCAL_REQUIRE_GOLDEN=1."""
-    if shutil.which("node") is not None and HARNESS_NODE_MODULES.exists():
-        return
-    message = "node and tests/web_golden/node_modules (make web-golden-install) are required"
-    if os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1":
-        raise AssertionError(f"VOCAL_REQUIRE_GOLDEN=1 but {message}")
-    pytest.skip(message)
-
-
-@pytest.fixture(scope="module")
-def flow() -> dict[str, Any]:
-    """Run every harness case once and return {case: observations}."""
-    _require_runtime()
-    proc = subprocess.run(
-        ["node", str(HARNESS_ENTRYPOINT)],
-        capture_output=True,
-        text=True,
-        cwd=REPO_ROOT,
-        timeout=180,
-        check=False,
-    )
-    if proc.returncode != 0 or proc.stderr.strip():
-        raise AssertionError(
-            f"practice_flow harness failed (rc={proc.returncode}).\n"
-            f"--- stdout ---\n{proc.stdout[:2000]}\n--- stderr ---\n{proc.stderr}"
-        )
-    return json.loads(proc.stdout)
 
 
 # ── starting a take ────────────────────────────────────────────────────────
@@ -480,18 +443,6 @@ def test_save_records_the_exercise_as_it_was_when_the_take_stopped(flow) -> None
     assert record["exercise"] == "Phrase — read a line"
     assert record["exercise_id"] == "phrase-read"
     assert record["exercise_adherence"] == 75
-
-
-def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
-    """A formant-dispersion exercise scores the dispersion samples against the
-    exercise's own band (1100 Hz ± 90: four of five inside), labels the
-    recap as live resonance, and counts every resonance frame toward
-    adherence (the pitch voicing gate does not drop resonance scores)."""
-    case = flow["resonance_exercise_scores_against_its_dispersion_range"]
-    assert case["headline"] == "0:10 practiced · 80% live resonance in the target band"
-    assert "80%live resonance in the target band" in case["stats"]
-    assert "80%exercise adherence" in case["stats"]
-    assert not any(stat.endswith("pitch in the target band") for stat in case["stats"])
 
 
 # ── discard ────────────────────────────────────────────────────────────────

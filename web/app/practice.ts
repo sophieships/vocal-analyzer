@@ -10,7 +10,7 @@ import { createRecapDecision } from './practice/recap-decision';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { recapComparisonText } from './practice/recap-comparison';
 import { createLibraryLoader } from './practice/library-loader';
-import { CONTOUR_H, CONTOUR_W, exerciseHasContour, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
+import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
@@ -99,7 +99,7 @@ var state: PracticeState = {
   plan: null,
   sessionMachine: null,
   feedbackMode: "guide",
-  contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [], lastDot: null },
+  contour: { active: false, id: null, duration: 0, min: 0, max: 0, within: 0, scored: 0, points: [], lastDot: null, reason: null },
   selfRating: null,
   practiceRecords: [],
   practiceRecordsFailed: false,
@@ -1315,42 +1315,15 @@ function contourMetricRange(exercise: Exercise | null) {
     : L.pitchRange(L.exerciseBand(exercise) || takeBands().target);
 }
 
-// Draw the target contour for the armed exercise and reset the live tally, or
-// hide the strip when the current selection has no contour. Called whenever
-// the exercise selection changes (manual pick or a stage advance).
+// Re-arm the live contour for the current selection and tell the registered
+// modules, whether the strip shows or not.
 function setupExerciseContour() {
   if (!ui.contourStrip) return;
   var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   var range = contourMetricRange(exercise);
-  const notifyContour = () => registry.forEach(module => module.onContourSetup?.(
+  resetExerciseContour(state, ui, exercise, range);
+  registry.forEach(module => module.onContourSetup?.(
     exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state));
-  if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
-    state.contour.active = false;
-    ui.contourStrip.style.display = "none";
-    notifyContour();
-    return;
-  }
-  state.contour = {
-    active: true,
-    id: exercise.id,
-    duration: exercise.duration_s,
-    min: range.min,
-    max: range.max,
-    within: 0,
-    scored: 0,
-    points: [],
-    lastDot: null,
-  };
-  ui.contourTarget.setAttribute(
-    "d",
-    L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
-  );
-  ui.contourTrace.setAttribute("d", "");
-  ui.contourDot.setAttribute("visibility", "hidden");
-  ui.contourLabel.textContent = exercise.title + " contour";
-  ui.contourPct.textContent = "—";
-  ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
-  notifyContour();
 }
 
 function scoreCell(label: string, valueNode: HTMLElement) {
@@ -1946,6 +1919,7 @@ async function finishSession(notice = "Stopped.") {
     exerciseTitle: exercise ? exercise.title : null,
     exerciseId: exercise ? exercise.id : null,
     exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
+    exerciseReason: exercise ? state.contour.reason : null,
     recordId: state.take!.record_id,
     heldJobId: state.heldJobId,
     // The band the take was actually scored against (or null for a
@@ -2030,6 +2004,8 @@ async function finishSession(notice = "Stopped.") {
   }
   if (state.lastSummary.exerciseAdherence != null) {
     stats.push(["exercise adherence", state.lastSummary.exerciseAdherence + "%"]);
+  } else if (state.lastSummary.exerciseReason) {
+    stats.push(["exercise adherence", state.lastSummary.exerciseReason]);
   }
   stats.push(["voiced time", clock(state.voicedS)]);
   stats.forEach(function (pair) {

@@ -644,6 +644,21 @@
             "title": "Scoring Enabled",
             "type": "boolean"
           },
+          "separation_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scored",
+                  "unscored-narrow-span"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separation Policy"
+          },
           "sequences": {
             "default": [],
             "items": {

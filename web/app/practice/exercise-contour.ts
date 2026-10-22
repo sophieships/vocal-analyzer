@@ -23,6 +23,39 @@ export function exerciseHasContour(exercise: Exercise | null) {
   );
 }
 
+// Draw the target contour for the armed exercise and reset the live tally, or
+// hide the strip when the current selection has no contour. Called whenever
+// the exercise selection changes (manual pick or a stage advance).
+export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exercise: Exercise | null, range: { min: number; max: number }) {
+  if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
+    state.contour.active = false;
+    state.contour.reason = null;
+    ui.contourStrip.style.display = "none";
+    return;
+  }
+  state.contour = {
+    active: true,
+    id: exercise.id,
+    duration: exercise.duration_s,
+    min: range.min,
+    max: range.max,
+    within: 0,
+    scored: 0,
+    points: [],
+    lastDot: null,
+    reason: null,
+  };
+  ui.contourTarget.setAttribute(
+    "d",
+    L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
+  );
+  ui.contourTrace.setAttribute("d", "");
+  ui.contourDot.setAttribute("visibility", "hidden");
+  ui.contourLabel.textContent = exercise.title + " contour";
+  ui.contourPct.textContent = "—";
+  ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
+}
+
 // Fold one streamed exercise-frame score into the live contour tally + trace
 // buffer. Pure ACCUMULATION, no DOM: it must run once per packet (a batched
 // drain has to count every frame's verdict and plot every observed point, or
@@ -45,6 +78,8 @@ export function ingestExerciseScore(c: PracticeState["contour"], score: Contract
   // Tally only frames with a real verdict: a malformed score frame (observed
   // value but no boolean within_target) must not silently count as a miss.
   L.accumulateExerciseScore(c, score, gatedVoiced);
+  // A narrow moving contour scores no frame; its reason replaces the percentage.
+  if (score.reason) c.reason = score.reason;
   var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
   // A null (unvoiced / missing metric) breaks the trace so a gap shows.
   c.points.push(pt);
@@ -67,5 +102,5 @@ export function renderExerciseContour(c: PracticeState["contour"], ui: PracticeU
     setAttr(ui.contourDot, "visibility", "visible");
   }
   var pct = L.onContourPercent(c.within, c.scored);
-  setText(ui.contourPct, pct == null ? "—" : "on contour " + pct + "%");
+  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? "—");
 }

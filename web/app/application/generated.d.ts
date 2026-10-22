@@ -240,6 +240,7 @@ export type Kind =
 export type Metric = "pitch_hz" | "formant_dispersion_hz";
 export type SchemaVersion = "exercise-definition-v2";
 export type ScoringEnabled = boolean;
+export type SeparationPolicy = ("scored" | "unscored-narrow-span") | null;
 export type Description = string;
 export type End4 = "wrap" | "stop" | "finish";
 export type Group = string | null;
@@ -319,7 +320,7 @@ export type RecordId = string;
 export type ContourVersion = string;
 export type ErrorUnit = "cents" | "hz";
 export type ScoreVersion = string;
-export type SeparationPolicy = ("scored" | "unscored-narrow-span") | null;
+export type SeparationPolicy1 = ("scored" | "unscored-narrow-span") | null;
 export type Tolerance1 = number;
 export type ToleranceUnit1 = "cents" | "hz";
 export type SequenceOutcome = ("complete" | "incomplete") | null;
@@ -2074,6 +2075,7 @@ export interface ExerciseDefinitionView {
   metric: Metric;
   schema_version: SchemaVersion;
   scoring_enabled?: ScoringEnabled;
+  separation_policy?: SeparationPolicy;
   sequences?: Sequences;
   stage_kind: StageKind;
   summary: Summary;
@@ -2225,7 +2227,7 @@ export interface TakeScoreMethod {
   contour_version: ContourVersion;
   error_unit: ErrorUnit;
   score_version: ScoreVersion;
-  separation_policy: SeparationPolicy;
+  separation_policy: SeparationPolicy1;
   tolerance: Tolerance1;
   tolerance_unit: ToleranceUnit1;
 }
