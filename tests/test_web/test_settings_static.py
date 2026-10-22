@@ -41,7 +41,7 @@ const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
 const { settle, fakeDevice, driveDevice, importBeforeStoreOpens } =
   require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
-const { profilesDoc, prefsDoc, driveReferences, mergePreferences, shownDisplay, bandInputs } =
+const { prefsDoc, stubApplication, driveReferences, shownDisplay, bandInputs } =
   require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
 
@@ -70,74 +70,12 @@ async function render(scenario) {
   window.structuredClone = structuredClone;
   window.eval(bundle);
   const configUpdates = [];
-  let configReads = 0;
   const deviceLog = {
     usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
     preferencePatches: [], referenceCalls: [],
   };
-  let references = (scenario.references || []).map((name) => ({ name }));
-  window.fixture.installApplication({
-    getConfig: async () => {
-      configReads++;
-      if (configReads === 1) return configDoc;
-      if (scenario.reconcile === 'fail') throw new Error('config read failed');
-      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
-      return configDoc;
-    },
-    updateConfig: async (update) => {
-      configUpdates.push(update);
-      // The browser application refuses the native Whisper fields.
-      const whisper = 'whisper_model' in update || 'whisper_backend' in update;
-      if (scenario.environment === 'browser' && whisper) {
-        throw new Error('Native transcription settings is unavailable in this browser.');
-      }
-      if (scenario.fail_gender_write && 'show_classification' in update) {
-        throw new Error('config write failed');
-      }
-      if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
-      return Object.assign(configDoc, update);
-    },
-    getProfiles: async () => profilesDoc,
-    getCapabilities: async () => {
-      if (scenario.fail_capabilities) throw new Error('capabilities failed');
-      return {environment: scenario.environment || 'http'};
-    },
-    getPreferences: async () => {
-      deviceLog.preferenceReads++;
-      if (scenario.device && scenario.device.prefs_read_fails && deviceLog.imported.length) {
-        throw new window.Error('preferences are locked');
-      }
-      return JSON.parse(JSON.stringify(localPrefs));
-    },
-    patchPreferences: async (body) => {
-      deviceLog.preferencePatches.push(body);
-      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
-        throw new Error('prefs patch rejected');
-      }
-      // Another tab saved after this page read the preferences, so this write is refused.
-      if (scenario.newer_preferences && deviceLog.preferencePatches.length === 1) {
-        mergePreferences(localPrefs, scenario.newer_preferences);
-        throw new window.fixture.ApplicationError(
-          'PREFERENCES_CONFLICT', 'Preferences changed in another tab.', 409);
-      }
-      mergePreferences(localPrefs, body);
-      return JSON.parse(JSON.stringify(localPrefs));
-    },
-    authStatus: async () => ({required: false}),
-    listReferences: async () => {
-      deviceLog.referenceCalls.push(['list']);
-      return { references };
-    },
-    createReference: async (name, file) => {
-      deviceLog.referenceCalls.push(['create', name, file.name]);
-      references = [...references, { name }];
-      return { name };
-    },
-    deleteReference: async (name) => {
-      deviceLog.referenceCalls.push(['delete', name]);
-      references = references.filter((r) => r.name !== name);
-    },
-  });
+  window.fixture.installApplication(
+    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates }));
   const setGlobal = window.fixture.genderPrefs.setGlobal;
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
   window.fixture.genderPrefs.subscribe(() => { notifications++; });
@@ -525,6 +463,29 @@ _DOM_SCENARIOS = {
         "save": True,
         "save_again": True,
         "edit_before_save_again": {"Pitch floor": "75"},
+    },
+    "targets_saved_gender_failed_then_reverted": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "edit_analysis": {"Pitch floor": "65"},
+        "edit_preferences": True,
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {"Speaking pitch (median F0) low": "165"},
+    },
+    "override_kept_across_profile_change_then_cleared": {
+        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "whisper_backend": "auto",
+        "target_overrides": {"pitch": {"low": 165, "high": 255}},
+        "edit_analysis": {"Base profile": "masculine_reference"},
+        "fail_gender_write": True,
+        "save": True,
+        "save_again": True,
+        "edit_before_save_again": {
+            "Speaking pitch (median F0) low": "90",
+            "Speaking pitch (median F0) high": "155",
+        },
     },
     "browser_analysis_edited_and_saved": {
         "environment": "browser",
@@ -1108,6 +1069,27 @@ def test_an_analysis_default_changed_back_after_a_failed_gender_write_is_sent(
     rendered = backend_selector["analysis_saved_gender_failed_then_reverted"]
     floors = [u["pitch_floor"] for u in rendered["configUpdates"] if "pitch_floor" in u]
     assert floors == [65, 75]
+
+
+def test_a_target_changed_back_after_a_failed_gender_write_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["targets_saved_gender_failed_then_reverted"]
+    assert rendered["afterFirstSave"]["status"] == (
+        "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+    )
+    assert rendered["afterFirstSave"]["saveDisabled"] is True
+    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
+    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
+
+
+def test_an_override_cleared_after_a_profile_save_whose_gender_write_failed_is_sent(
+    backend_selector: dict[str, dict],
+) -> None:
+    rendered = backend_selector["override_kept_across_profile_change_then_cleared"]
+    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
+    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
+    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
 
 
 def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:

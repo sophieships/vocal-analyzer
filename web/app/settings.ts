@@ -8,6 +8,7 @@ import type { DeviceOperations } from './application/device';
 import * as DL from './device-logic';
 import { createPackageControls } from './packages/controls';
 import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
+import { buildReferencesSection, refreshReferences } from './settings-references';
 import { buildReminderSection } from './settings-reminder';
 import { settingRow } from './settings-row';
 import { PackageDamagedError } from './packages/installer';
@@ -182,14 +183,6 @@ interface DeviceControls {
 }
 let deviceUi = {} as DeviceControls;
 // Speaker-reference controls (installed app only, a data-native-settings section).
-interface ReferenceControls {
-  list: HTMLUListElement;
-  form: HTMLFormElement;
-  name: HTMLInputElement;
-  file: HTMLInputElement;
-  status: HTMLParagraphElement;
-}
-let referenceUi = {} as ReferenceControls;
 let deviceOps: DeviceOperations | null = null;
 
 function profileByKey(key: string) {
@@ -214,8 +207,8 @@ function profileDefaults(key: string) {
 
 // The band Practice scores against with these overrides, for each metric the
 // profile targets.
-function bandsFor(overrides: SettingsState["overrides"]) {
-  var defs = profileDefaults(state.profileKey);
+function bandsFor(overrides: SettingsState["overrides"], profileKey = state.profileKey) {
+  var defs = profileDefaults(profileKey);
   var bands: Record<string, L.Band> = {};
   Object.keys(defs).forEach(function (m) {
     bands[m] = effectiveBand(defs[m], overrides[m]);
@@ -236,17 +229,28 @@ function displayChoices(pr: Preferences): DisplayChoices {
 }
 
 // A stable serialization of everything that gets persisted, for dirty checks.
-function snapshot(display = state.display, bands = state.bands) {
+function serialize(profile: string, profileSelected: boolean, gender: boolean, whisperModel: string,
+  whisperBackend: string, analysis: AnalysisDefaults, display: DisplayChoices, bands: Record<string, L.Band>) {
   return JSON.stringify({
-    profile: state.profileKey,
-    profileSelected: state.profileSelected,
-    gender: state.showClassification,
-    whisper_model: state.whisperModel,
-    whisper_backend: state.whisperBackend,
-    analysis: state.analysis,
+    profile: profile,
+    profileSelected: profileSelected,
+    gender: gender,
+    whisper_model: whisperModel,
+    whisper_backend: whisperBackend,
+    analysis: analysis,
     display: display,
-    overrides: L.diffOverrides(profileDefaults(state.profileKey), bands),
+    overrides: L.diffOverrides(profileDefaults(profile), bands),
   });
+}
+function snapshot(display = state.display, bands = state.bands) {
+  return serialize(state.profileKey, state.profileSelected, state.showClassification, state.whisperModel,
+    state.whisperBackend, state.analysis, display, bands);
+}
+// What the stores hold, as far as this page last saved or loaded them.
+function savedSnapshot() {
+  return serialize(state.loadedProfileKey, false, state.loadedShowClassification, state.loadedWhisperModel,
+    state.loadedWhisperBackend, state.loadedAnalysis, state.loadedDisplay,
+    bandsFor(state.loadedOverrides, state.loadedProfileKey));
 }
 function isDirty() { return state.baseline !== null && snapshot() !== state.baseline; }
 
@@ -483,86 +487,6 @@ function buildDeviceSections(main: HTMLElement) {
       "Analysis runs in this browser with packages downloaded from this site. They are stored with your recordings." }),
     deviceUi.packages,
   ] }));
-}
-
-// Speaker references: the enrolled voices speaker similarity compares an
-// analysis against. Installed app only. Enrolling and deleting apply at once,
-// outside the one-save form.
-function buildReferencesSection(main: HTMLElement) {
-  referenceUi.list = el("ul", { attrs: { id: "reference-list", "aria-label": "Enrolled references" } });
-  referenceUi.name = el("input", { class: "sel", attrs: {
-    id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
-    placeholder: "Name", "aria-label": "Reference name" } });
-  referenceUi.file = el("input", { class: "text-sm", attrs: {
-    id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio" } });
-  referenceUi.form = el("form", { class: "flex flex-col items-stretch gap-2 shrink-0", style: "min-width:16rem",
-    attrs: { id: "reference-form" }, on: { submit: enrollReference }, children: [
-      referenceUi.name, referenceUi.file,
-      el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm", text: "Enroll", attrs: { type: "submit" } }),
-    ] });
-  referenceUi.status = el("p", { class: "set-help", attrs: { id: "reference-status", role: "status" } });
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Speaker references" }),
-    el("p", { class: "set-help mb-2", text:
-      "A reference is an enrolled recording of a voice. Speaker similarity compares an analysis against it when "
-      + "the analysis names it, with --speaker-reference on the command line. Enrolling and deleting apply immediately." }),
-    referenceUi.list,
-    settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
-    referenceUi.status,
-  ] }));
-}
-
-function setReferenceStatus(message: string, isError = false) {
-  referenceUi.status.textContent = message;
-  referenceUi.status.style.color = isError ? "var(--rust)" : "";
-}
-
-function renderReferences(references: Contracts["ReferenceList"]["references"]) {
-  referenceUi.list.replaceChildren(...references.filter(ref => ref && typeof ref.name === "string" && ref.name)
-    .map(ref => el("li", { class: "set-row", children: [
-      el("span", { class: "set-label min-w-0 truncate", text: ref.name }),
-      el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Delete",
-        attrs: { type: "button", "aria-label": "Delete " + ref.name }, on: { click: () => deleteReference(ref.name) } }),
-    ] })));
-  if (references.length === 0) setReferenceStatus("No references enrolled.");
-}
-
-async function refreshReferences() {
-  let payload;
-  try {
-    payload = await application.listReferences();
-  } catch (_err) {
-    setReferenceStatus("References unavailable.", true);
-    return;
-  }
-  renderReferences(Array.isArray(payload.references) ? payload.references : []);
-}
-
-async function deleteReference(name: string) {
-  try {
-    await application.deleteReference(name);
-    setReferenceStatus("Reference deleted.");
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
-}
-
-async function enrollReference(event: SubmitEvent) {
-  event.preventDefault();
-  const file = referenceUi.file.files?.[0];
-  if (!referenceUi.name.value || !file) {
-    setReferenceStatus("Choose a name and audio file.", true);
-    return;
-  }
-  try {
-    await application.createReference(referenceUi.name.value, file);
-    referenceUi.form.reset();
-    setReferenceStatus("Reference enrolled.");
-    await refreshReferences();
-  } catch (err) {
-    setReferenceStatus(errorMessage(err), true);
-  }
 }
 
 function loadDevice() {
@@ -907,7 +831,7 @@ function toggleGender(value?: boolean | Event) {
   if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
   var prevLoaded = state.loadedShowClassification;
   state.loadedShowClassification = next;
-  rebaseline({ gender: next });
+  rebaselineGender(next);
   syncControls();
   var write = genderPrefs.setGlobal(next);
   write.then(function () {
@@ -925,20 +849,22 @@ function toggleGender(value?: boolean | Event) {
         var saved = cfg ? cfg.show_classification !== false : prevLoaded;
         state.showClassification = saved;
         state.loadedShowClassification = saved;
-        rebaseline({ gender: saved });
+        rebaselineGender(saved);
         syncControls();
         setStatus("Couldn't save gender coding — the switch shows the saved value.");
       });
   });
 }
 
-// Surgical baseline update for a write that saved only some fields (the
-// self-persisting gender switch, or the config half of a save): move only
-// those fields so the other pending form edits are neither blessed nor dirtied.
-function rebaseline(fields: Record<string, unknown>) {
+// Surgical baseline update for the self-persisting switch: move only the
+// saved gender value so flipping it never blesses (or dirties) the other
+// pending form edits.
+function rebaselineGender(value: boolean) {
   if (state.baseline === null) return;
   try {
-    state.baseline = JSON.stringify({ ...JSON.parse(state.baseline), ...fields });
+    var base = JSON.parse(state.baseline) as {gender: boolean};
+    base.gender = value;
+    state.baseline = JSON.stringify(base);
   } catch (_err) { /* unparseable baseline — leave it alone */ }
 }
 
@@ -1091,6 +1017,7 @@ function save() {
   // silently block the profile / gender / whisper write. Each half updates
   // its own saved-state bookkeeping, so a retry only re-sends what failed.
   var prefsSaved = false;
+  var configSaved = false;
   var prefsError: unknown = null;
   (prefsPatch ? prefs.patch(prefsPatch) : Promise.resolve(null)).then(function (server) {
     if (!server) return;
@@ -1119,8 +1046,7 @@ function save() {
       state.loadedWhisperModel = state.whisperModel;
       state.loadedWhisperBackend = state.whisperBackend;
       state.loadedAnalysis = { ...state.analysis };
-      rebaseline({ profile: state.profileKey, profileSelected: false, whisper_model: state.whisperModel,
-        whisper_backend: state.whisperBackend, analysis: state.analysis });
+      configSaved = true;
     });
   }).then(function () {
     return genderPrefs.setGlobal(state.showClassification);
@@ -1135,10 +1061,11 @@ function save() {
       });
     }
     if (prefsError) {
-      // Config landed; the baseline stays put so the form remains dirty and
-      // a retry re-sends only the preferences half (configChanged is false
-      // now that loaded* moved). An auth refusal points at the key field on
-      // this page instead of suggesting a retry that will fail identically.
+      // Config landed and the preferences did not: the form stays dirty for the
+      // preferences half only, so a retry re-sends just that. An auth refusal
+      // points at the key field on this page instead of suggesting a retry
+      // that will fail identically.
+      state.baseline = savedSnapshot();
       console.warn("Settings save failed (preferences)", prefsError);
       var prefsAuthMsg = authApi
         ? authApi.authErrorMessage(prefsError instanceof ApplicationError ? prefsError.status : undefined)
@@ -1153,10 +1080,13 @@ function save() {
   }).catch(function (err) {
     console.warn("Settings save failed", err);
     state.saving = false;
+    // Compare later edits with what did land, so a value changed back is saved again.
+    if (prefsSaved || configSaved) state.baseline = savedSnapshot();
     var authMsg = authApi ? authApi.authErrorMessage(err instanceof ApplicationError ? err.status : undefined) : null;
+    // Gender coding persists from its switch, so after the config write only that switch can retry it.
     setStatus(authMsg
-      || (prefsSaved
-        ? "Saved your targets, but the profile/gender didn't — try Save again."
+      || (configSaved ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+        : prefsSaved ? "Saved your targets, but the profile/gender didn't — try Save again."
         : "Couldn't save — try again."));
     syncSaveButton();
   });

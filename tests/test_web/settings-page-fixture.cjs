@@ -1,6 +1,6 @@
-// The server documents and page readers test_settings_static.py's Settings harness uses:
-// the stub profiles and preferences, the server's preferences merge, and readers for the
-// rendered display choices, band inputs and references section.
+// The stub application test_settings_static.py's Settings harness installs, with its
+// profiles, preferences and the server's preferences merge, and readers for the rendered
+// display choices, band inputs and references section.
 const { waitFor } = require('./settings-device-fixture.cjs');
 
 const profilesDoc = {
@@ -76,4 +76,73 @@ const shownDisplay = (doc) => ({
 const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
   .map((input) => [input.getAttribute('aria-label'), input.value]));
 
-module.exports = { profilesDoc, prefsDoc, driveReferences, mergePreferences, shownDisplay, bandInputs };
+// The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
+// configUpdates (which the harness reads back), failing where the scenario asks.
+function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates }) {
+  let configReads = 0;
+  let references = (scenario.references || []).map((name) => ({ name }));
+  return {
+    getConfig: async () => {
+      configReads++;
+      if (configReads === 1) return configDoc;
+      if (scenario.reconcile === 'fail') throw new Error('config read failed');
+      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
+      return configDoc;
+    },
+    updateConfig: async (update) => {
+      configUpdates.push(update);
+      // The browser application refuses the native Whisper fields.
+      const whisper = 'whisper_model' in update || 'whisper_backend' in update;
+      if (scenario.environment === 'browser' && whisper) {
+        throw new Error('Native transcription settings is unavailable in this browser.');
+      }
+      if (scenario.fail_gender_write && 'show_classification' in update) {
+        throw new Error('config write failed');
+      }
+      if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
+      return Object.assign(configDoc, update);
+    },
+    getProfiles: async () => profilesDoc,
+    getCapabilities: async () => {
+      if (scenario.fail_capabilities) throw new Error('capabilities failed');
+      return {environment: scenario.environment || 'http'};
+    },
+    getPreferences: async () => {
+      deviceLog.preferenceReads++;
+      if (scenario.device && scenario.device.prefs_read_fails && deviceLog.imported.length) {
+        throw new window.Error('preferences are locked');
+      }
+      return JSON.parse(JSON.stringify(localPrefs));
+    },
+    patchPreferences: async (body) => {
+      deviceLog.preferencePatches.push(body);
+      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
+        throw new Error('prefs patch rejected');
+      }
+      // Another tab saved after this page read the preferences, so this write is refused.
+      if (scenario.newer_preferences && deviceLog.preferencePatches.length === 1) {
+        mergePreferences(localPrefs, scenario.newer_preferences);
+        throw new window.fixture.ApplicationError(
+          'PREFERENCES_CONFLICT', 'Preferences changed in another tab.', 409);
+      }
+      mergePreferences(localPrefs, body);
+      return JSON.parse(JSON.stringify(localPrefs));
+    },
+    authStatus: async () => ({required: false}),
+    listReferences: async () => {
+      deviceLog.referenceCalls.push(['list']);
+      return { references };
+    },
+    createReference: async (name, file) => {
+      deviceLog.referenceCalls.push(['create', name, file.name]);
+      references = [...references, { name }];
+      return { name };
+    },
+    deleteReference: async (name) => {
+      deviceLog.referenceCalls.push(['delete', name]);
+      references = references.filter((r) => r.name !== name);
+    },
+  };
+}
+
+module.exports = { profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, bandInputs };
