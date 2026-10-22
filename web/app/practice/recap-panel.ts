@@ -51,8 +51,8 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   // Saving a take in a guided session also advances the ladder; say so.
   ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
   // Save failures report here, under the button the user just clicked —
-  // the top-bar status line is across the page and easy to miss.
-  ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)" });
+  // the top-bar status line is across the page and easy to miss. An alert, so it is announced.
+  ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
   return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
     el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
     ui.summaryHeadline,

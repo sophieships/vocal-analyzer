@@ -194,9 +194,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
     var s = state.lastSummary;
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
-    // A failed rating write reports beside the rating, as it does from Show results, and gives
-    // focus back to Save once Save is enabled again.
-    let ratingFailed = false;
+    // A failed rating write reports beside the rating, as it does from Show results; any other
+    // failure reports under Save. Either gives focus back to Save once Save is enabled again.
+    let ratingFailed = false, failed = false;
     (async () => {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
@@ -224,6 +224,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       ui.savedNote.style.display = "";
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
+      failed = true;
       if (ratingFailed) { showRatingError(err); return; }
       // The save deleted the analysis it made, which no record links; Discard clears the take.
       if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
@@ -254,7 +255,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       ui.saveError.style.display = "";
     }).finally(() => {
       lockRecapDecision(false);
-      if (ratingFailed) ui.saveBtn.focus();
+      if (failed) ui.saveBtn.focus();
     });
   }
 

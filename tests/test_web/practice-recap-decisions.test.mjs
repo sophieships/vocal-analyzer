@@ -77,6 +77,26 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   await c.click(c.hooks.ui.discardBtn);
 });
 
+test('a take log write that fails in Save after Show results is announced and focus returns to Save', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  await c.click(c.hooks.ui.ratingDots[3]);
+  await c.click(c.hooks.ui.showResultsBtn);
+  const writer = c.clients.at(-1).options.take;
+  writer.update = async () => { throw new c.window.Error('The browser storage is full.'); };
+  // A browser drops focus to the body when Save disables itself; jsdom keeps it, so start there.
+  c.window.document.activeElement.blur();
+  await c.click(c.hooks.ui.saveBtn);
+  const alert = c.hooks.ui.saveError;
+  assert.equal(alert.getAttribute('role'), 'alert');
+  assert.equal(alert.textContent, "Couldn't save — The browser storage is full.");
+  assert.equal(alert.style.display, '');
+  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn);
+  assert.equal(c.creates.length, 0);
+});
+
 test('a 409 for a take already in the practice log says so, and Discard keeps its analysis', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   const stored = conflictingStore(c);
