@@ -26,6 +26,10 @@ concurrency:
   group: browser-runtime-${{ github.ref }}
   cancel-in-progress: true
 
+# Skip npm's post-install audit request; ci.yml explains why.
+env:
+  NPM_CONFIG_AUDIT: "false"
+
 jobs:
   build-and-probe:
     runs-on: ${{ vars.CI_RUNNER }}
