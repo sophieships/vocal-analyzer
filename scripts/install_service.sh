@@ -86,31 +86,10 @@ fi
 # Keep a previously configured key on reinstall when no replacement is supplied.
 mkdir -p "$SERVICE_CONFIG_DIR"
 chmod 700 "$SERVICE_CONFIG_DIR"
-"$REPO_ROOT/.venv/bin/python" - "$ENV_FILE" <<'PYENV'
-import json
-import os
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-if "VOCAL_WEB_SECRET" in os.environ or not path.exists():
-    secret = os.environ.get("VOCAL_WEB_SECRET", "")
-    if any(ord(c) < 32 or ord(c) == 127 for c in secret):
-        sys.exit("VOCAL_WEB_SECRET must not contain control characters")
-    # An empty VOCAL_WEB_SECRET is the documented way to disable the guard, and
-    # a stale empty export looks the same — say which key is being cleared.
-    if not secret and path.exists() and json.loads(path.read_text().split("=", 1)[1]):
-        print(
-            f"VOCAL_WEB_SECRET is empty — clearing the key in {path}; "
-            "the write guard will be off."
-        )
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    os.fchmod(fd, 0o600)
-    with os.fdopen(fd, "w") as stream:
-        stream.write("VOCAL_WEB_SECRET=" + json.dumps(secret, ensure_ascii=False) + "\n")
-else:
-    path.chmod(0o600)
-PYENV
+# No heredocs longer than 512 bytes in this script: bash 5.2 writes a short
+# heredoc into a pipe before the reader starts, and when macOS is short of pipe
+# memory a new pipe holds only 512 bytes, so the write never returns (#981).
+"$REPO_ROOT/.venv/bin/python" "$(dirname "$0")/write_service_env.py" "$ENV_FILE"
 
 # --- Install (macOS launchd) ---
 
@@ -137,43 +116,44 @@ install_macos() {
     mkdir -p "$LOG_DIR" "$(dirname "$PLIST")"
 
     # launchd gives jobs only /usr/bin:/bin:/usr/sbin:/sbin — no Homebrew — so
-    # ffmpeg (whisper transcription) needs the explicit prefix dirs.
-    cat > "$PLIST" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key>
-    <string>$LABEL</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>$REPO_ROOT/.venv/bin/python</string>
-        <string>$REPO_ROOT/scripts/run_service.py</string>
-        <string>$ENV_FILE</string>
-        <string>$BINARY</string>
-        <string>serve</string>
-        <string>--port</string>
-        <string>$PORT</string>
-        <string>--no-open</string>
-    </array>
-    <key>WorkingDirectory</key>
-    <string>$REPO_ROOT</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PATH</key>
-        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
-    </dict>
-    <key>RunAtLoad</key>
-    <true/>
-    <key>KeepAlive</key>
-    <true/>
-    <key>StandardOutPath</key>
-    <string>$LOG_DIR/serve.log</string>
-    <key>StandardErrorPath</key>
-    <string>$LOG_DIR/serve.log</string>
-</dict>
-</plist>
-PLIST
+    # ffmpeg (whisper transcription) needs the explicit prefix dirs. printf, not
+    # a heredoc: see the env file above.
+    printf '%s\n' \
+        '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+        '<plist version="1.0">' \
+        '<dict>' \
+        '    <key>Label</key>' \
+        "    <string>$LABEL</string>" \
+        '    <key>ProgramArguments</key>' \
+        '    <array>' \
+        "        <string>$REPO_ROOT/.venv/bin/python</string>" \
+        "        <string>$REPO_ROOT/scripts/run_service.py</string>" \
+        "        <string>$ENV_FILE</string>" \
+        "        <string>$BINARY</string>" \
+        '        <string>serve</string>' \
+        '        <string>--port</string>' \
+        "        <string>$PORT</string>" \
+        '        <string>--no-open</string>' \
+        '    </array>' \
+        '    <key>WorkingDirectory</key>' \
+        "    <string>$REPO_ROOT</string>" \
+        '    <key>EnvironmentVariables</key>' \
+        '    <dict>' \
+        '        <key>PATH</key>' \
+        '        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>' \
+        '    </dict>' \
+        '    <key>RunAtLoad</key>' \
+        '    <true/>' \
+        '    <key>KeepAlive</key>' \
+        '    <true/>' \
+        '    <key>StandardOutPath</key>' \
+        "    <string>$LOG_DIR/serve.log</string>" \
+        '    <key>StandardErrorPath</key>' \
+        "    <string>$LOG_DIR/serve.log</string>" \
+        '</dict>' \
+        '</plist>' \
+        > "$PLIST"
 
     if ! launchctl bootstrap "gui/$(id -u)" "$PLIST"; then
         echo "launchctl bootstrap failed — a previous instance may still be unloading. Try:" >&2
