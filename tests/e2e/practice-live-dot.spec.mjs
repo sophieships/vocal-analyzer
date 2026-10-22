@@ -3,7 +3,7 @@
 // stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
+import { assembleRelease, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -14,14 +14,8 @@ test.afterAll(async () => { await server?.close(); });
 
 test('the live dot pulses a ring during a take', async ({ page }) => {
   await skipWithoutFileSystem(page, server.url);
-  await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
-  const start = page.getByRole('button', { name: 'Start', exact: true });
-  await expect(start).toBeEnabled();
-  await start.click();
-  const listening = page.getByText('Listening…');
-  await agreeToRuntimeDownload(page, 'start', listening);
-  await expect(listening).toBeVisible();
+  await startPracticeTake(page);
+  await expect(page.getByText('Listening…')).toBeVisible();
 
   const dot = page.locator('.dot-live:not(.idle)');
   const frames = await dot.evaluate(element => element.getAnimations().flatMap(animation =>
