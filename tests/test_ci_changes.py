@@ -1,3 +1,8 @@
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from scripts.ci_changes import (
@@ -97,3 +102,36 @@ def test_image_build_and_boot_inputs_run_packaged_smoke() -> None:
     ):
         assert needs_packaged_artifacts([path]), path
     assert not needs_packaged_artifacts(["docs/user/en/install.md"])
+
+
+def test_a_docs_only_branch_behind_main_skips_the_expensive_work(tmp_path: Path) -> None:
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, check=True, capture_output=True, text=True,
+        ).stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    (tmp_path / "README.md").write_text("start\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "start")
+    git("checkout", "-q", "-b", "docs")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/practice.md").write_text("docs\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "docs")
+    head = git("rev-parse", "HEAD")
+    git("checkout", "-q", "main")
+    (tmp_path / "src/vocal_analyzer/engine").mkdir(parents=True)
+    (tmp_path / "src/vocal_analyzer/engine/pitch.py").write_text("x = 1\n")
+    git("add", ".")
+    git("commit", "-q", "-m", "engine")
+    base = git("rev-parse", "HEAD")
+
+    script = Path(__file__).resolve().parents[1] / "scripts/ci_changes.py"
+    env = {**os.environ, "EVENT_NAME": "pull_request", "BASE_SHA": base, "HEAD_SHA": head}
+    output = subprocess.run(
+        [sys.executable, str(script)], cwd=tmp_path, env=env,
+        check=True, capture_output=True, text=True,
+    ).stdout.split()
+    assert output == ["full=false", "artifacts=false", "e2e=false", "runtime=false"]

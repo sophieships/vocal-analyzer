@@ -119,7 +119,9 @@ if __name__ == "__main__":
     runtime = True
     if os.environ["EVENT_NAME"] == "pull_request":
         paths = subprocess.check_output(
-            ["git", "diff", "--name-only", os.environ["BASE_SHA"], os.environ["HEAD_SHA"]],
+            # Three dots compare the head with its merge base, so commits that landed
+            # on the base branch after the PR branched do not count as its changes.
+            ["git", "diff", "--name-only", f"{os.environ['BASE_SHA']}...{os.environ['HEAD_SHA']}"],
             text=True,
         ).splitlines()
         full = needs_full_suite(paths)
