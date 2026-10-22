@@ -10,7 +10,7 @@ import { createRecapDecision } from './practice/recap-decision';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { recapComparisonText } from './practice/recap-comparison';
 import { createLibraryLoader } from './practice/library-loader';
-import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
+import { CONTOUR_H, CONTOUR_W, exerciseHasContour, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
@@ -1313,20 +1313,6 @@ function contourMetricRange(exercise: Exercise | null) {
   return exercise && exercise.metric === "formant_dispersion_hz"
     ? { min: RES_MIN, max: RES_MAX }
     : L.pitchRange(L.exerciseBand(exercise) || takeBands().target);
-}
-
-// Only drill/phrase exercises with target points carry a live contour STRIP.
-// The server still scores every armed exercise (a warmup streams score
-// frames like any other); this only decides whether the strip renders —
-// warmup keeps its gentle no-numbers framing, carryover stays ear-first, and
-// free practice has no exercise at all.
-function exerciseHasContour(exercise: Exercise | null) {
-  return !!(
-    exercise &&
-    (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&
-    exercise.targets &&
-    exercise.targets.length
-  );
 }
 
 // Draw the target contour for the armed exercise and reset the live tally, or

@@ -1,13 +1,27 @@
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
 import { setAttr, setText } from '../dom-helpers';
-import type { PracticeState, PracticeUI } from './types';
+import type { Exercise, PracticeState, PracticeUI } from './types';
 
 // Exercise-contour strip geometry (viewBox units) + how many observed points
 // the live trace keeps (one exercise loop at the 20 ms packet cadence covers
 // the strip; the cap bounds memory during a long take).
 export var CONTOUR_W = 560, CONTOUR_H = 64;
 var CONTOUR_POINTS_MAX = 600;
+
+// Only drill/phrase exercises with target points carry a live contour STRIP.
+// The server still scores every armed exercise (a warmup streams score
+// frames like any other); this only decides whether the strip renders —
+// warmup keeps its gentle no-numbers framing, carryover stays ear-first, and
+// free practice has no exercise at all.
+export function exerciseHasContour(exercise: Exercise | null) {
+  return !!(
+    exercise &&
+    (exercise.stage_kind === "drill" || exercise.stage_kind === "phrase") &&
+    exercise.targets &&
+    exercise.targets.length
+  );
+}
 
 // Fold one streamed exercise-frame score into the live contour tally + trace
 // buffer. Pure ACCUMULATION, no DOM: it must run once per packet (a batched
